@@ -499,14 +499,10 @@ def _check_logsums(g, decl, where, model: ChoiceModel, made, aliases, detail, se
             g.problems.append(f"{where} {model.name}: logsums go round in a loop through {name}")
             continue
         try:
-            sub = load_spec(path)
+            sub = load_spec(path, name=name)
         except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
             g.problems.append(f"{where} {model.name}: logsums: {name}: {exc}")
             continue
-        if sub.name != name:
-            g.problems.append(
-                f"{where} {model.name}: logsums: {name} names {Path(path).name}, whose model is {sub.name!r}"
-            )
         detail.append(f"logsum of {name}")
         as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
         dest = sub.od.get("dest")  # filled with each candidate destination

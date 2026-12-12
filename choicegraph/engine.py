@@ -474,9 +474,20 @@ class BoundModel:
     def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of
         the alternative columns in `inputs` (sub-model chooser column -> alt.<column>),
-        e.g. tour mode logsums per (out_period, in_period) of a departure-duration choice."""
+        e.g. tour mode logsums per (out_period, in_period) of a departure-duration choice.
+        With a sample: it sees each chooser once per drawn alternative."""
         assert self.spec.alternatives_from is not None
         alts = self.ctx.table(self.spec.alternatives_from)
+        if self.picks is not None:  # sample: drawn pairs only; the rest are unavailable
+            rows, cols = np.nonzero(self.picks)
+            out = np.zeros((self.n, self.J))
+            if rows.size:
+                base = choosers.drop([c for c in inputs if c in choosers.columns])
+                pairs = base[rows].with_columns(
+                    [pl.Series(c, alts[ref.name].to_numpy()[cols]) for c, ref in inputs.items()]
+                )
+                out[rows, cols] = sub.bind(self.ctx, pairs, apply_filter=False, unit=self.spec.choosers).logsums()
+            return out
         keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
         uniq = keys.unique(maintain_order=True)
         inverse = (

@@ -15,5 +15,12 @@ from .accessibility import accessibility
 from .cdap import cdap
 from .generation import generation
 from .participation import participation
+from .stops import stops
 
-KINDS = {"accessibility": accessibility, "cdap": cdap, "generation": generation, "participation": participation}
+KINDS = {
+    "accessibility": accessibility,
+    "cdap": cdap,
+    "generation": generation,
+    "participation": participation,
+    "stops": stops,
+}

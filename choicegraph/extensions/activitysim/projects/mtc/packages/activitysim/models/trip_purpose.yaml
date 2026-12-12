@@ -6,8 +6,7 @@ model: trip_purpose
 unit: trips
 prepare:
   derived:
-    # trip_purpose_annotate_trips_preprocessor
-    primary_purpose: tour.primary_purpose
+    # trip_purpose_annotate_trips_preprocessor (primary_purpose is a trips column)
     person_type: >
       where(person.ptype == 1, 'PTYPE_FULL', where(person.ptype == 2, 'PTYPE_PART',
       where(person.ptype == 3, 'PTYPE_UNIVERSITY', where(person.ptype == 4, 'PTYPE_NONWORK',

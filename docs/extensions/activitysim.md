@@ -34,7 +34,7 @@ covers every model ActivitySim 1.6.0 registers.
 | group | models | status |
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table) |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
@@ -274,6 +274,27 @@ purpose, the direction, the person type and the tour's start hour. On ActivitySi
 noise (chi-square 1.4 on 7 degrees of freedom), and every last trip gets ActivitySim's
 rule.
 
+`activitysim.trip_destination` picks each stop's zone with the
+[stops kind](#stops): one trip number at a time, so each stop starts where the one before
+it ended. The MTC spec is ActivitySim's `trip_destination.csv` with one coefficient
+segment per primary purpose: the detour's distance, the trip purpose's size term and the
+trip mode logsums of both legs (origin to stop, stop to the half tour's end), among 30
+zones drawn from the sample spec. Both logsums use `trip_mode_choice.yaml`, the trip mode
+spec, under two names; the second sets the trip's origin to each zone with
+`logsum_inputs:`. The trip columns the two specs share (the tour's mode, the person's
+value of time, the half tour's end, the origin's density) are in the MTC package's
+`entities.yaml`. ActivitySim's spec swaps the work coefficients of its two distance rows
+and reads stop-to-home distance on different legs in the sample and main specs; the MTC
+spec keeps both as they are.
+
+On ActivitySim's own 15,519 stops over 4 seeds, with ActivitySim's origins, the trip mode
+logsums and the sample probabilities match ActivitySim's saved sample within float32
+rounding, and given ActivitySim's drawn zones the spec predicts its choices within noise
+(chi-square 15.1 on 24 degrees of freedom, seed 1). The stops of our own runs land in the
+same zones as ActivitySim's (chi-square 7.7 on 12 degrees of freedom by zone, 49.8 on 58
+by purpose and zone). Neither run has a failed stop on MTC, so ActivitySim's
+trip_purpose_and_destination step, which retries failed stops, isn't ported yet.
+
 ## Kinds
 
 ### accessibility
@@ -407,6 +428,25 @@ reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM
 - model: models/joint_tour_participation.yaml
   kind: activitysim.participation
   with: {participate: participate, max_iterations: 5000}   # the alternative that means going
+```
+
+### stops
+
+Each stop's zone, one round at a time (ActivitySim's trip_destination). Trips choose
+in ascending order of the `round` column; after each round the chosen zone becomes the
+trip's link (`link:`) and the `next` link of the trip with the same `leg` columns and
+the next round number. A trip with no zone available fails as in ActivitySim: it keeps
+its destination, the next trip starts where it started, and the trip's `failed` column
+is set (the chooser table must declare `failed` if any stop fails). It runs in micro
+mode only.
+
+```yaml
+trip_destination:                    # the extension's models.yaml
+  choosers: trips
+  filter: chooser.trip_num < chooser.trip_count
+  kind: stops
+  link: destination
+  with: {round: trip_num, leg: [tour, direction], next: origin}
 ```
 
 :::{note}

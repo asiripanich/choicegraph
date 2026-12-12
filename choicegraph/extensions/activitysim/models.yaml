@@ -234,6 +234,19 @@ models:
     choosers: trips
     filter: chooser.trip_num < chooser.trip_count
     as: purpose
+  trip_destination:
+    description: >
+      The zone of each stop (ActivitySim's trip_destination), chosen among a sample of
+      zones with the trip purpose's size term and the trip mode logsums from the trip's
+      origin to the zone and from the zone to the half tour's end. Stops are chosen in
+      trip_num order, so each starts where the one before it ended: the trip's destination
+      link is set, and the next trip's origin. A stop with no zone available keeps its
+      destination and is marked failed (trips.failed); the next trip starts where it started.
+    choosers: trips
+    filter: chooser.trip_num < chooser.trip_count
+    kind: stops
+    link: destination
+    with: {round: trip_num, leg: [tour, direction], next: origin}
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
