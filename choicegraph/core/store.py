@@ -41,13 +41,24 @@ class World:
         if problems:
             raise DataError("declarations do not fit together:\n  " + "\n  ".join(problems))
         self.decl = decl
-        self.skims = skims
+        self._skims = skims
         self.zones = zones
         self._rows: dict[str, pl.DataFrame] = {}
         self._links: dict[str, pl.DataFrame] = {}
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
         self._snapshots: dict[int, Snapshot] = {}
+
+    # ---------------------------------------------------------------- skims
+    def use_skims(self, skims: Skims | None, zones: str = "zones") -> None:
+        """Set the skims models read (done once, by the project's data loader)."""
+        self._skims, self.zones = skims, zones
+
+    @property
+    def skims(self):
+        raise DataError("skims are not read through the world: a model reads them through od./do. terms in "
+                        "its spec, and a python step through step.skims, after naming them under skims: "
+                        "in package.yaml")
 
     # ---------------------------------------------------------------- writes
     def _changed(self) -> None:
@@ -379,4 +390,4 @@ class Snapshot:
         if alt_table is not None:
             tables[zones] = alt_table
         ids = {n: decl.entities[n].key for n in tables}
-        return DataContext(tables, ids, rel, self.world.skims, zones)
+        return DataContext(tables, ids, rel, self.world._skims, zones)

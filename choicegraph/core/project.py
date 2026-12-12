@@ -45,6 +45,7 @@ from ..rng import RandomStreams
 from ..spec import ChoiceModel, SpecError
 from .choice import ChoiceResult, EntityChoice, compile_any, load_model, run_entity, run_named
 from .decl import Declarations, PackageDecl, StepDecl, load_package
+from .extensions import package_roots
 from .log import ChoiceLog
 from .store import World
 
@@ -87,7 +88,7 @@ class ProjectDecl:
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations()
         for name in packages or self.packages:
-            decl.add(load_package(self.root / "packages" / name))
+            decl.add(load_package(package_roots(self.root, name)))
         return decl
 
 
@@ -107,6 +108,18 @@ def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
     if base_year and first < base_year:
         raise SpecError(f"years {text!r}: the base year is {base_year}, so years cannot start before it")
     return first, last
+
+
+def _overlay_coefficients(model, pkg: PackageDecl, spec_path: str) -> None:
+    """A project may replace only an extension's coefficients: the file with the
+    same relative path in an earlier folder of the package wins."""
+    spec = model.spec if isinstance(model, EntityChoice) else model
+    if not spec.coefficients or len(pkg.roots) < 2:
+        return
+    rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
+    found = pkg.find(rel)
+    if found is not None:
+        object.__setattr__(spec, "coefficients", str(found.resolve()))
 
 
 def _load_function(root: Path, ref: str):
@@ -141,6 +154,7 @@ class Project:
     def model(self, step: StepDecl):
         if step.target not in self._models:
             m = load_model(step.target)
+            _overlay_coefficients(m, self.declarations.packages[step.package], step.target)
             self._models[step.target] = (m, compile_any(m))
         return self._models[step.target]
 
@@ -319,6 +333,12 @@ class StepContext:
     def table(self, entity: str) -> pl.DataFrame:
         return self.project.view(entity, self.year)
 
+    @property
+    def skims(self) -> "DeclaredSkims":
+        """The skims this step names under skims: in package.yaml, and no others."""
+        return DeclaredSkims(self.world._skims, self.step.options.get("skims") or [],
+                             f"{self.package.name}.{self.step.label}")
+
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         self.project.attach(entity, self.year, df)
 
@@ -331,6 +351,44 @@ class StepContext:
         """Keyed uniform draws for a python step (same rules as model draws)."""
         return self.project.streams.step(f"{self.package.name}.{name}@{self.year}").uniform(
             np.asarray(keys, np.int64))[:, 0]
+
+
+class DeclaredSkims:
+    """A python step's window on the skims: only the matrices it declared, so
+    lint, the graph and prefetching see every skim a step reads."""
+
+    def __init__(self, skims, declared: list[str], where: str):
+        self._s, self._declared, self._where = skims, list(declared), where
+
+    def _check(self, name: str) -> None:
+        if name not in self._declared:
+            raise DataError(f"{self._where}: reads skim {name!r} without declaring it; add it under skims: "
+                            f"for this step in package.yaml (declared: {self._declared or 'none'})")
+        if self._s is None:
+            raise DataError(f"{self._where}: the project has no skims")
+        if name not in self._s.names():
+            raise DataError(f"{self._where}: skim {name!r} is declared but not in the skims")
+
+    def names(self) -> set[str]:
+        return set(self._declared) & (self._s.names() if self._s is not None else set())
+
+    def periods(self) -> list[str]:
+        return self._s.periods()
+
+    @property
+    def zone_ids(self) -> np.ndarray:
+        return self._s.zone_ids
+
+    def positions(self, zones) -> np.ndarray:
+        return self._s.positions(zones)
+
+    def matrix(self, name: str, period: str) -> np.ndarray:
+        self._check(name)
+        return self._s.matrix(name, period)
+
+    def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        self._check(name)
+        return self._s.lookup(name, orig, dest, period)
 
 
 def open(root: str | Path, packages: list[str] | None = None, **options) -> Project:   # noqa: A001

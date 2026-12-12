@@ -28,6 +28,7 @@ so travel can declare the persons it needs and demography can add birth_year.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import sys
 from dataclasses import dataclass, field
@@ -95,7 +96,7 @@ class MeasureDecl:
 @dataclass
 class PackageDecl:
     name: str
-    root: Path
+    roots: list[Path]             # folders files are looked up in, first match wins
     entities: dict[str, EntityDecl]
     links: dict[str, LinkDecl]
     steps: list[StepDecl]
@@ -103,14 +104,39 @@ class PackageDecl:
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
 
+    @property
+    def root(self) -> Path:
+        """The first folder: the project's own when it overlays an extension."""
+        return self.roots[0]
+
+    def find(self, rel: str | Path) -> Path | None:
+        """A file of the package, from the first folder that has it."""
+        for r in self.roots:
+            p = r / rel
+            if p.exists():
+                return p
+        return None
+
+    def relative(self, path: str | Path) -> Path:
+        """`path` relative to whichever of the package's folders holds it."""
+        path = Path(path).resolve()
+        for r in self.roots:
+            try:
+                return path.relative_to(r.resolve())
+            except ValueError:
+                continue
+        raise SpecError(f"package {self.name}: {path} is not in any of its folders")
+
     def module(self, name: str):
         """Import a Python module that sits in the package folder."""
-        qual = f"choicegraph_pkg_{self.name}_{name}"
+        path = self.find(f"{name}.py")
+        if path is None:
+            raise SpecError(f"package {self.name}: no module {name}.py")
+        # keyed by file, so two projects with a package of the same name never share a module
+        tag = hashlib.sha1(str(path.resolve()).encode()).hexdigest()[:10]
+        qual = f"choicegraph_pkg_{self.name}_{name}_{tag}"
         if qual in sys.modules:
             return sys.modules[qual]
-        path = self.root / f"{name}.py"
-        if not path.exists():
-            raise SpecError(f"package {self.name}: no module {name}.py")
         spec = importlib.util.spec_from_file_location(qual, path)
         mod = importlib.util.module_from_spec(spec)
         sys.modules[qual] = mod
@@ -158,16 +184,24 @@ def _link(name: str, body: dict, pkg: str) -> LinkDecl:
                     bool(body.get("many", False)), [pkg])
 
 
-def load_package(root: str | Path) -> PackageDecl:
-    root = Path(root)
-    path = root / "package.yaml"
-    if not path.exists():
+def load_package(roots: str | Path | list) -> PackageDecl:
+    """A package from one folder, or from several where the first folder that
+    has a file wins (a project's files over an installed extension)."""
+    roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
+    root = roots[0]
+
+    def find(rel):
+        return next((r / rel for r in roots if (r / rel).exists()), None)
+
+    path = find("package.yaml")
+    if path is None:
         raise SpecError(f"{root}: no package.yaml")
     raw = yaml.safe_load(path.read_text()) or {}
-    name = raw.get("package") or root.name
+    name = raw.get("package") or path.parent.name
     decl_raw = dict(raw)
-    if (root / "entities.yaml").exists():
-        extra = yaml.safe_load((root / "entities.yaml").read_text()) or {}
+    ent_path = find("entities.yaml")
+    if ent_path is not None:
+        extra = yaml.safe_load(ent_path.read_text()) or {}
         for k in ("entities", "links"):
             clash = set(extra.get(k) or {}) & set(decl_raw.get(k) or {})
             if clash:
@@ -182,17 +216,23 @@ def load_package(root: str | Path) -> PackageDecl:
         kind = "model" if "model" in s else "python"
         target = s[kind]
         if kind == "model":
-            target = str((root / target).resolve())
-            if not Path(target).exists():
+            found = find(target)
+            if found is None:
                 raise SpecError(f"{name}.steps[{i}]: model spec {s['model']!r} not found")
-        unknown = set(s) - {kind, "as", "link", "then", "explain", "description"}
+            target = str(found.resolve())
+        unknown = set(s) - {kind, "as", "link", "then", "explain", "description", "skims"}
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
+        if "skims" in s:
+            if kind != "python":
+                raise SpecError(f"{name}.steps[{i}]: skims: is for python steps; a model names its skims "
+                                f"with od./do. terms in its spec")
+            s = {**s, "skims": [str(x) for x in _as_list(s["skims"])]}
         steps.append(StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind}))
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
-    return PackageDecl(name, root, entities, links, steps, _as_list(raw.get("reads")), publishes,
+    return PackageDecl(name, roots, entities, links, steps, _as_list(raw.get("reads")), publishes,
                        raw.get("description", ""))
 
 

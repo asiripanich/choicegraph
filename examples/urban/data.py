@@ -70,7 +70,7 @@ def build(world, year: int, *, packages=None, households: int = 1500, firms: int
             world.link(name, src, dst, year)
 
     xy, jobs, dist = _zones(rng)
-    world.skims, world.zones = _skims(dist), "zones"
+    world.use_skims(_skims(dist), "zones")
 
     # ---- households and persons --------------------------------------------
     n_hh = households // segment_size

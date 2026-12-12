@@ -7,7 +7,7 @@ friendlier to AI tooling. It is a design prototype, not a production model.
 
 What it has today:
 
-- **Specs:** YAML or a Python DSL, both compiled to one immutable model IR
+- **Specs:** YAML, compiled to one immutable model IR
   (format 2 adds `p.` parameters, indexing, WTP space, set templates, derived locals
   and Box-Cox).
 - **Data:** Polars tables with schema checks; dense, memory-mapped skims.
@@ -31,13 +31,31 @@ comparison against ActivitySim.
 ## Layout
 
 ```
-choicegraph/          the package (spec, dsl, data, engine, fused, rng, pipeline, shadow, cli)
+choicegraph/          the package (spec, data, engine, fused, rng, pipeline, shadow, cli)
 choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
+choicegraph/extensions/  packages that ship with choicegraph (found like any installed extension)
 tests/                pytest suite
 examples/             example specs, coefficients, toy data and runnable scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
 benchmarks/skims/     skim file formats: why OMX is slow, and the skim store
 ```
+
+## Extensions
+
+A project's `project.yaml` names packages. Each name is looked up in the project's own
+`packages/<name>/` folder and in the installed extensions, in that order, file by file. An
+extension is a package folder inside an installed Python distribution, registered under the
+`choicegraph.packages` entry point group:
+
+```toml
+[project.entry-points."choicegraph.packages"]
+mymodels = "mymodels_pkg"        # an importable module; its folder holds package.yaml
+```
+
+The extensions that ship with choicegraph are registered the same way. To change an
+extension for one region, put only the files that differ in `packages/<name>/` with the same
+relative path (a spec, its coefficients CSV, or `package.yaml` for a different step list); every
+other file still comes from the extension, like ActivitySim's stacked config folders.
 
 ## Running the tests
 

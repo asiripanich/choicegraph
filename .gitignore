@@ -16,7 +16,6 @@ venv/
 
 # Benchmark data and generated outputs (see benchmarks/activitysim/README.md)
 benchmarks/activitysim/inputs/
-benchmarks/activitysim/stmchoice_tuned/
 benchmarks/activitysim/results/*.parquet
 benchmarks/activitysim/runs/
 
