@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from .spec import Ref
+from .spec import Ref, SKIM_NS
 
 
 class DataError(ValueError):
@@ -265,11 +265,11 @@ class DataContext:
                         problems.append(f"{r}: no column {r.name!r} on {table}")
             elif r.ns in ("orig", "dest") and r.name not in zone_cols:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
-            elif r.ns in ("od", "do") and (self.skims is None or r.name not in self.skims.names()):
+            elif r.ns in SKIM_NS and (self.skims is None or r.name not in self.skims.names()):
                 problems.append(f"{r}: no skim named {r.name!r}")
             elif r.ns == "logsum" and r.name not in submodels:
                 problems.append(f"{r}: no sub-model {r.name!r} was passed to compile()")
-            elif r.ns not in ("chooser", "orig", "dest", "od", "do", "logsum") and r.ns not in self.relations:
+            elif r.ns not in ("chooser", "orig", "dest", "logsum", "alt", *SKIM_NS) and r.ns not in self.relations:
                 problems.append(f"{r}: namespace {r.ns!r} has no relation in the data context")
         return problems
 
