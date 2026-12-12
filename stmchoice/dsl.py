@@ -6,13 +6,13 @@ touched while a spec is built. The finished tree is handed to the same
 parser the YAML path uses, so the grammar, linearity and structure checks
 are shared, not duplicated.
 
-    from stmchoice.dsl import alternative, chooser, coef, hh, model, nest, skim
+    from stmchoice.dsl import alternative, chooser, coef, hh, model, nest, od
 
     spec = model(
         "tour_mode", choosers="tours",
         od=dict(orig=chooser.home_zone, dest=chooser.dest_zone, period=chooser.period),
         alternatives=dict(
-            car=alternative(coef.asc_car + coef.b_ivt * skim.car_time,
+            car=alternative(coef.asc_car + coef.b_ivt * od.car_time,
                             available=hh.cars > 0),
             ...
         ),
@@ -30,7 +30,7 @@ from pathlib import Path
 from .spec import NAMESPACES, ChoiceModel, SpecError, parse_spec
 
 __all__ = [
-    "E", "coef", "chooser", "person", "hh", "orig", "dest", "skim", "logsum",
+    "E", "coef", "chooser", "person", "hh", "orig", "dest", "od", "do", "logsum",
     "log", "exp", "minimum", "maximum", "where", "clip", "absolute", "sqrt",
     "alternative", "nest", "model", "load_python_spec",
 ]
@@ -110,7 +110,7 @@ class E:
 
 
 class _Namespace:
-    """Data references: skim.car_time or skim["car_time"]."""
+    """Data references: od.car_time or od["car_time"]."""
 
     def __init__(self, ns: str):
         object.__setattr__(self, "_ns", ns)
@@ -140,8 +140,8 @@ class _Coefficients:
 
 
 coef = _Coefficients()
-chooser, person, hh, orig, dest, skim, logsum = (
-    _Namespace(n) for n in ("chooser", "person", "hh", "orig", "dest", "skim", "logsum")
+chooser, person, hh, orig, dest, od, do, logsum = (
+    _Namespace(n) for n in ("chooser", "person", "hh", "orig", "dest", "od", "do", "logsum")
 )
 
 

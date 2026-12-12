@@ -25,52 +25,52 @@ derived:
   parking: where(chooser.tour_type == 'work' and person.free_parking_at_work, 0,
                  where(chooser.tour_category == 'mandatory', dest.PRKCST, dest.OPRKCST)) * chooser.duration
   walk_acc_egr: 2 * 2 * 6.66 + 2 * 2 * 6.66      # 0.333 mi at 3 mph each end, weight 2, both legs
-  hvy_key_ivt: (skim.WALK_HVY_KEYIVT + skim_back.WALK_HVY_KEYIVT) / 100
+  hvy_key_ivt: (od.WALK_HVY_KEYIVT + do.WALK_HVY_KEYIVT) / 100
   in_cbd: dest.area_type < 2
 
 utilities:
   DRIVEALONEFREE: >
-    p.ivt[purpose] * (skim.SOV_TIME + skim_back.SOV_TIME + terminal
-      + cost_time * (18.29 * (skim.SOV_DIST + skim_back.SOV_DIST) + parking
-                     + skim.SOV_BTOLL + skim_back.SOV_BTOLL))
+    p.ivt[purpose] * (od.SOV_TIME + do.SOV_TIME + terminal
+      + cost_time * (18.29 * (od.SOV_DIST + do.SOV_DIST) + parking
+                     + od.SOV_BTOLL + do.SOV_BTOLL))
     + p.age1619_da[purpose] * (16 <= person.age <= 19)
   SHARED2FREE: >
-    p.ivt[purpose] * (skim.HOV2_TIME + skim_back.HOV2_TIME + terminal
-      + cost_time * (18.29 * (skim.HOV2_DIST + skim_back.HOV2_DIST)
-                     + (parking + skim.HOV2_BTOLL + skim_back.HOV2_BTOLL) / 1.75))
+    p.ivt[purpose] * (od.HOV2_TIME + do.HOV2_TIME + terminal
+      + cost_time * (18.29 * (od.HOV2_DIST + do.HOV2_DIST)
+                     + (parking + od.HOV2_BTOLL + do.HOV2_BTOLL) / 1.75))
     + p.hhsize1_sr[purpose] * (hh.hhsize == 1) + p.hhsize2_sr[purpose] * (hh.hhsize == 2)
     + p.age16p_sr[purpose] * (person.age >= 16)
     + indiv * p.asc['SHARED2FREE', hh.autos, purpose] + joint * p.joint_asc['SHARED2FREE', hh.autos, purpose]
   SHARED3FREE: >
-    p.ivt[purpose] * (skim.HOV3_TIME + skim_back.HOV3_TIME + terminal
-      + cost_time * (18.29 * (skim.HOV3_DIST + skim_back.HOV3_DIST)
-                     + (parking + skim.HOV3_BTOLL + skim_back.HOV3_BTOLL) / 2.5))
+    p.ivt[purpose] * (od.HOV3_TIME + do.HOV3_TIME + terminal
+      + cost_time * (18.29 * (od.HOV3_DIST + do.HOV3_DIST)
+                     + (parking + od.HOV3_BTOLL + do.HOV3_BTOLL) / 2.5))
     + p.hhsize1_sr[purpose] * (hh.hhsize == 1) + p.hhsize2_sr[purpose] * (hh.hhsize == 2)
     + p.age16p_sr[purpose] * (person.age >= 16)
     + indiv * p.asc['SHARED3FREE', hh.autos, purpose] + joint * p.joint_asc['SHARED3FREE', hh.autos, purpose]
   WALK: >
     p.ivt[purpose] * (
-        2 * (min(skim.DISTWALK, 1.5) + min(skim_back.DISTWALK, 1.5)) * 60 / 3
-      + 10 * (max(skim.DISTWALK - 1.5, 0) + max(skim_back.DISTWALK - 1.5, 0)) * 60 / 3
+        2 * (min(od.DISTWALK, 1.5) + min(do.DISTWALK, 1.5)) * 60 / 3
+      + 10 * (max(od.DISTWALK - 1.5, 0) + max(do.DISTWALK - 1.5, 0)) * 60 / 3
       - 0.2 * orig.density_index + p.topology_walk * dest.TOPOLOGY)
     + indiv * p.asc['WALK', hh.autos, purpose] + joint * p.joint_asc['WALK', hh.autos, purpose]
   BIKE: >
     p.ivt[purpose] * (
-        4 * (min(skim.DISTBIKE, 6) + min(skim_back.DISTBIKE, 6)) * 60 / 12
-      + 20 * (max(skim.DISTBIKE - 6, 0) + max(skim_back.DISTBIKE - 6, 0)) * 60 / 12
+        4 * (min(od.DISTBIKE, 6) + min(do.DISTBIKE, 6)) * 60 / 12
+      + 20 * (max(od.DISTBIKE - 6, 0) + max(do.DISTBIKE - 6, 0)) * 60 / 12
       - 0.2 * orig.density_index + p.topology_bike * dest.TOPOLOGY)
     + indiv * p.asc['BIKE', hh.autos, purpose] + joint * p.joint_asc['BIKE', hh.autos, purpose]
   for alt in transit: >
     p.ivt[purpose] * (
-        (skim[alt].TOTIVT + skim_back[alt].TOTIVT) / 100
+        (od[alt].TOTIVT + do[alt].TOTIVT) / 100
       + p.key_ivt_adj[alt] * hvy_key_ivt
-      + 2 * (min(skim[alt].IWAIT / 100, 10) + min(skim_back[alt].IWAIT / 100, 10))
-      + max(skim[alt].IWAIT / 100 - 10, 0) + max(skim_back[alt].IWAIT / 100 - 10, 0)
-      + 2 * (skim[alt].XWAIT + skim_back[alt].XWAIT) / 100
-      + 10 * (max(skim[alt].BOARDS - 1, 0) + max(skim_back[alt].BOARDS - 1, 0))
+      + 2 * (min(od[alt].IWAIT / 100, 10) + min(do[alt].IWAIT / 100, 10))
+      + max(od[alt].IWAIT / 100 - 10, 0) + max(do[alt].IWAIT / 100 - 10, 0)
+      + 2 * (od[alt].XWAIT + do[alt].XWAIT) / 100
+      + 10 * (max(od[alt].BOARDS - 1, 0) + max(do[alt].BOARDS - 1, 0))
       + walk_acc_egr
-      + 2 * (skim[alt].WAUX + skim_back[alt].WAUX) / 100
-      + cost_time * (skim[alt].FAR + skim_back[alt].FAR)
+      + 2 * (od[alt].WAUX + do[alt].WAUX) / 100
+      + cost_time * (od[alt].FAR + do[alt].FAR)
       - 0.2 * dest.density_index + p.topology_trn * dest.TOPOLOGY)
     + p.age010_trn[purpose] * (person.age <= 10)
     + p.mode_asc[alt, purpose] + p.cbd_asc[purpose] * in_cbd
@@ -78,14 +78,14 @@ utilities:
 
 availability:
   DRIVEALONEFREE: >
-    skim.SOV_TIME > 0 and skim_back.SOV_TIME > 0 and hh.auto_ownership > 0
+    od.SOV_TIME > 0 and do.SOV_TIME > 0 and hh.auto_ownership > 0
     and person.age >= 16 and indiv and chooser.tour_type != 'escort'
-  SHARED2FREE: skim.HOV2_TIME + skim_back.HOV2_TIME > 0 and not (joint and chooser.number_of_participants > 2)
-  SHARED3FREE: skim.HOV3_TIME > 0 and skim_back.HOV3_TIME > 0
-  WALK: max(skim.DISTWALK, skim_back.DISTWALK) <= 3
-  BIKE: max(skim.DISTBIKE, skim_back.DISTBIKE) <= 8
-  WALK_LOC: skim.WALK_LOC_TOTIVT > 0 and skim_back.WALK_LOC_TOTIVT > 0
-  WALK_HVY: skim.WALK_HVY_TOTIVT > 0 and skim_back.WALK_HVY_TOTIVT > 0 and hvy_key_ivt > 0
+  SHARED2FREE: od.HOV2_TIME + do.HOV2_TIME > 0 and not (joint and chooser.number_of_participants > 2)
+  SHARED3FREE: od.HOV3_TIME > 0 and do.HOV3_TIME > 0
+  WALK: max(od.DISTWALK, do.DISTWALK) <= 3
+  BIKE: max(od.DISTBIKE, do.DISTBIKE) <= 8
+  WALK_LOC: od.WALK_LOC_TOTIVT > 0 and do.WALK_LOC_TOTIVT > 0
+  WALK_HVY: od.WALK_HVY_TOTIVT > 0 and do.WALK_HVY_TOTIVT > 0 and hvy_key_ivt > 0
 
 nests:
   auto: p.mu_auto

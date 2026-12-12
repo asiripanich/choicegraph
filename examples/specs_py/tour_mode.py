@@ -2,7 +2,7 @@
 
 Same coefficients file, same parsed spec, same probabilities.
 """
-from stmchoice.dsl import alternative, chooser, coef, dest, hh, model, nest, person, skim
+from stmchoice.dsl import alternative, chooser, coef, dest, hh, model, nest, person, od
 
 
 def cost(dollars):
@@ -19,26 +19,26 @@ spec = model(
     alternatives=dict(
         car_driver=alternative(
             coef.asc_car_driver
-            + coef.b_ivt * skim.car_time
-            + cost(skim.car_cost + dest.parking_cost)
+            + coef.b_ivt * od.car_time
+            + cost(od.car_cost + dest.parking_cost)
             + coef.b_cars * hh.cars,
             available=person.licensed_adult & (hh.cars > 0),
         ),
         car_passenger=alternative(
             coef.asc_car_passenger
-            + coef.b_ivt * skim.car_time,
+            + coef.b_ivt * od.car_time,
         ),
         pt=alternative(
             coef.asc_pt
-            + coef.b_ivt * skim.pt_ivt
-            + coef.b_wait * skim.pt_wait
-            + cost(skim.pt_fare),
-            available=skim.pt_ivt < 999,
+            + coef.b_ivt * od.pt_ivt
+            + coef.b_wait * od.pt_wait
+            + cost(od.pt_fare),
+            available=od.pt_ivt < 999,
         ),
         walk=alternative(
             coef.asc_walk
-            + coef.b_walk_dist * skim.dist,
-            available=skim.dist <= 3,
+            + coef.b_walk_dist * od.dist,
+            available=od.dist <= 3,
         ),
     ),
     nests=dict(car=nest(coef.mu_car, ["car_driver", "car_passenger"])),

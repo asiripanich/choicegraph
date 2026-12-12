@@ -14,26 +14,26 @@ alternatives:
   car_driver:
     utility: >
       asc_car_driver
-      + b_ivt * skim.car_time
-      + b_cost * (skim.car_cost + dest.parking_cost) / hh.income_k
+      + b_ivt * od.car_time
+      + b_cost * (od.car_cost + dest.parking_cost) / hh.income_k
       + b_cars * hh.cars
     available: person.licensed_adult and hh.cars > 0
   car_passenger:
     utility: >
       asc_car_passenger
-      + b_ivt * skim.car_time
+      + b_ivt * od.car_time
   pt:
     utility: >
       asc_pt
-      + b_ivt * skim.pt_ivt
-      + b_wait * skim.pt_wait
-      + b_cost * skim.pt_fare / hh.income_k
-    available: skim.pt_ivt < 999
+      + b_ivt * od.pt_ivt
+      + b_wait * od.pt_wait
+      + b_cost * od.pt_fare / hh.income_k
+    available: od.pt_ivt < 999
   walk:
     utility: >
       asc_walk
-      + b_walk_dist * skim.dist
-    available: skim.dist <= 3
+      + b_walk_dist * od.dist
+    available: od.dist <= 3
 
 nests:
   car:

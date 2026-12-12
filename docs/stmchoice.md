@@ -70,14 +70,14 @@ The first kernel call compiles it (a few seconds); the result is cached on disk.
 Recognised by a `utilities:` block. Parameters carry a `p.` prefix and can be
 indexed by alternatives and by data: `p.asc[alt, person.income_group]`.
 `for alt in pt:` writes one utility for every alternative in the set `pt`;
-`skim[alt].fare` means the skim `<alt>_fare`. Local names go under `derived:`
+`od[alt].fare` means the skim `<alt>_fare`. Local names go under `derived:`
 (data only). Functions include `clamp` and `boxcox`.
 
 The parser rewrites every utility as a sum of
 `effective coefficient x data expression`. An effective coefficient is an
 expression of parameters, so willingness-to-pay space
 `p.b_cost * (cost + p.wtp * time)` becomes `b_cost x cost + (b_cost*wtp) x time`.
-Parameters inside a data transform (`boxcox(skim.dist, p.lambda_walk)`) are fixed
+Parameters inside a data transform (`boxcox(od.dist, p.lambda_walk)`) are fixed
 when the model is bound. Utilities stay linear in effective coefficients, so
 tracing, the design matrix and the compiled kernel all keep working.
 
@@ -102,8 +102,8 @@ Skims stay dense arrays. `Skims.save(folder)` writes one `.npy` per matrix and
 
 ## Return legs
 
-Tour models need both legs of the tour. `skim.X` is looked up at
-(orig, dest, period); `skim_back.X` at (dest, orig, back_period), with
+Tour models need both legs of the tour. `od.X` is looked up at
+(orig, dest, period); `do.X` at (dest, orig, back_period), with
 `back_period` set in the spec's `od` block:
 
 ```yaml
@@ -111,8 +111,10 @@ od: {orig: chooser.origin, dest: chooser.destination,
      period: chooser.out_period, back_period: chooser.in_period}
 ```
 
-`skim_back[alt].X` works in set templates like `skim[alt].X`. Destination
-models (`alternatives_from`) and the fused kernel refuse `skim_back`.
+`do[alt].X` works in set templates like `od[alt].X`. Destination
+models (`alternatives_from`) and the fused kernel refuse `do.`.
+The earlier names `skim.` and `skim_back.` are rejected with an error
+that names `od.` or `do.`.
 
 ## Fractional runs
 

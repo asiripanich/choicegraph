@@ -48,18 +48,18 @@ def test_draft_with_fixes_loads_and_expands():
     assert any("'vot' is never used" in n for n in m.notes)
     keys = set(m.effective)
     assert {"b_cost*wtp_auto_time", "b_cost*wtp_ivt[ferry]", "asc[train,person.income_group]"} <= keys
-    assert {"skim.ferry_transfers", "household.autos", "person.income_group"} <= {str(r) for r in m.requires()}
+    assert {"od.ferry_transfers", "household.autos", "person.income_group"} <= {str(r) for r in m.requires()}
     assert "person.value_of_time" not in {str(r) for r in m.requires()}       # unused local adds no need
     assert [(n.name, n.scale) for n in m.nests] == [("auto", "mu_auto"), ("pt", "mu_pt")]
 
 
 # ---------------------------------------------------------------- grammar
 @pytest.mark.parametrize("utility, message", [
-    ("b_cost * skim.car_time", "unknown name 'b_cost'; parameters need the p. prefix"),
-    ("p.b * skim.car_time[0]", "only parameters can be indexed"),
+    ("b_cost * od.car_time", "unknown name 'b_cost'; parameters need the p. prefix"),
+    ("p.b * od.car_time[0]", "only parameters can be indexed"),
     ("p.b * p.x[p.y]", "a parameter index must be"),
-    ("p.b * open(skim.dist)", "unknown function"),
-    ("p.b * skim.dist.km", "not a data reference or parameter"),
+    ("p.b * open(od.dist)", "unknown function"),
+    ("p.b * od.dist.km", "not a data reference or parameter"),
 ])
 def test_grammar_errors(utility, message):
     with pytest.raises(SpecError, match=message):
@@ -67,14 +67,14 @@ def test_grammar_errors(utility, message):
 
 
 @pytest.mark.parametrize("extra, message", [
-    ({"derived": {"x": "p.b * skim.dist"}}, "derived variables are data only"),
-    ({"availability": {"a": "skim.dist < p.limit"}}, "availability conditions are data only"),
+    ({"derived": {"x": "p.b * od.dist"}}, "derived variables are data only"),
+    ({"availability": {"a": "od.dist < p.limit"}}, "availability conditions are data only"),
     ({"type": "nested_logit"}, "no nests are given"),
-    ({"nests": {"n": {"scale": "skim.dist", "members": ["a", "b"]}}}, "the scale must be a parameter"),
+    ({"nests": {"n": {"scale": "od.dist", "members": ["a", "b"]}}}, "the scale must be a parameter"),
 ])
 def test_structure_errors(extra, message):
     with pytest.raises(SpecError, match=message):
-        v2({"a": "p.ka + p.b * skim.dist", "b": "p.kb"}, **extra)
+        v2({"a": "p.ka + p.b * od.dist", "b": "p.kb"}, **extra)
 
 
 def test_template_errors():
@@ -86,12 +86,12 @@ def test_template_errors():
 
 # ---------------------------------------------------------------- same model, different spellings
 def test_wtp_space_equals_preference_space(ctx):
-    wtp = v2({"car": "p.b_cost * (skim.car_cost + p.wtp_time * skim.car_time)",
-              "pt": "p.asc_pt + p.b_cost * (skim.pt_fare + p.wtp_time * skim.pt_ivt)"},
-             availability={"pt": "skim.pt_ivt < 999"})
-    pref = v2({"car": "p.b_cost * skim.car_cost + p.b_time * skim.car_time",
-               "pt": "p.asc_pt + p.b_cost * skim.pt_fare + p.b_time * skim.pt_ivt"},
-              availability={"pt": "skim.pt_ivt < 999"})
+    wtp = v2({"car": "p.b_cost * (od.car_cost + p.wtp_time * od.car_time)",
+              "pt": "p.asc_pt + p.b_cost * (od.pt_fare + p.wtp_time * od.pt_ivt)"},
+             availability={"pt": "od.pt_ivt < 999"})
+    pref = v2({"car": "p.b_cost * od.car_cost + p.b_time * od.car_time",
+               "pt": "p.asc_pt + p.b_cost * od.pt_fare + p.b_time * od.pt_ivt"},
+              availability={"pt": "od.pt_ivt < 999"})
     b_cost, wtp_time = -0.3, 0.25
     P1 = compile_model(wtp, {"b_cost": b_cost, "wtp_time": wtp_time, "asc_pt": -0.2}).bind(ctx).probabilities()
     P2 = compile_model(pref, {"b_cost": b_cost, "b_time": b_cost * wtp_time, "asc_pt": -0.2}).bind(ctx).probabilities()
@@ -138,7 +138,7 @@ def test_boxcox_parameter_is_applied_when_bound(ctx, mode7):
     flat = mode7.with_coefficients(mode7.coefficients.with_columns(
         value=pl.when(pl.col("name") == "lambda_walk").then(0.0).otherwise(pl.col("value")))).bind(ctx)
     k_a, k_b = (mode7.coef_names.index(c) for c in ("asc_walk[hh.income_group]", "b_walk_dist"))
-    dist = b._resolve(next(r for r in mode7.spec.requires() if str(r) == "skim.dist"), False)
+    dist = b._resolve(next(r for r in mode7.spec.requires() if str(r) == "od.dist"), False)
     expected = flat.beta[ok, k_a] + flat.beta[ok, k_b] * np.log(dist[ok])        # lambda = 0 -> log
     assert np.allclose(flat.utilities()[ok, walk], expected)
     assert not np.allclose(flat.utilities()[ok, walk], b.utilities()[ok, walk])

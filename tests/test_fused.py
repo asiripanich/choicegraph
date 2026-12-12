@@ -34,7 +34,7 @@ def test_terms_are_sorted_by_what_they_vary_with():
 def _mode_variant(**alts):
     raw = {"model": "tour_mode", "choosers": "tours",
            "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
-           "alternatives": {"car": "b_ivt * skim.car_time", "walk": "asc_walk + b_walk * skim.dist", **alts}}
+           "alternatives": {"car": "b_ivt * od.car_time", "walk": "asc_walk + b_walk * od.dist", **alts}}
     return parse_spec(raw)
 
 
@@ -44,13 +44,13 @@ def _compile(spec):
 
 
 def test_non_separable_mixed_term_is_refused():
-    m = _compile(_mode_variant(pt="asc_pt + b_x * min(skim.dist, hh.income_k)"))
+    m = _compile(_mode_variant(pt="asc_pt + b_x * min(od.dist, hh.income_k)"))
     with pytest.raises(FusedSpecError, match="not a simple product"):
         compile_fused(dest, m)
 
 
 def test_mixed_availability_is_refused():
-    m = _compile(_mode_variant(pt={"utility": "asc_pt", "available": "skim.dist < hh.income_k"}))
+    m = _compile(_mode_variant(pt={"utility": "asc_pt", "available": "od.dist < hh.income_k"}))
     with pytest.raises(FusedSpecError, match="availability"):
         compile_fused(dest, m)
 
@@ -58,7 +58,7 @@ def test_mixed_availability_is_refused():
 def test_deep_nests_are_refused():
     raw = {"model": "tour_mode", "choosers": "tours",
            "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
-           "alternatives": {"a": "k_a * skim.dist", "b": "k_b * skim.dist", "c": "k_c * skim.dist"},
+           "alternatives": {"a": "k_a * od.dist", "b": "k_b * od.dist", "c": "k_c * od.dist"},
            "nests": {"inner": {"scale": "mu_i", "members": ["a", "b"]},
                      "outer": {"scale": "mu_o", "members": ["inner", "c"]}}}
     with pytest.raises(FusedSpecError, match="deeper than one level"):

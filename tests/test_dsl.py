@@ -10,7 +10,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 from stmchoice import SpecError, compile_model, load_spec  # noqa: E402
 from stmchoice.dsl import (  # noqa: E402
-    alternative, coef, hh, lint_python_spec, load_python_spec, model, person, skim,
+    alternative, coef, hh, lint_python_spec, load_python_spec, model, person, od,
 )
 from toy_data import build_context  # noqa: E402
 
@@ -53,7 +53,7 @@ def test_python_and_yaml_give_the_same_probabilities(ctx):
 def test_generated_alternatives():
     m = load_python_spec(EX / "specs_py/pt_submodes.py")
     assert m.alternative_names == ("bus", "train", "ferry", "light_rail")
-    assert {"skim.ferry_ivt", "skim.light_rail_fare"} <= {str(r) for r in m.requires()}
+    assert {"od.ferry_ivt", "od.light_rail_fare"} <= {str(r) for r in m.requires()}
     assert {"asc_bus", "asc_ferry", "mu_rail"} <= m.coefficient_names()
 
 
@@ -62,7 +62,7 @@ def test_python_keywords_fail_loudly_instead_of_silently():
     with pytest.raises(TypeError, match="use & | ~"):
         person.licensed_adult and hh.cars > 0
     with pytest.raises(TypeError, match="chained comparisons"):
-        0 < skim.dist < 3
+        0 < od.dist < 3
 
 
 def test_missing_brackets_fail_loudly():
@@ -79,7 +79,7 @@ def test_ampersand_form_builds_the_condition():
 def test_same_linearity_check_as_yaml():
     with pytest.raises(SpecError, match="exactly one coefficient"):
         model("m", choosers="tours", alternatives=dict(
-            a=alternative(coef.b_ivt * coef.b_cost * skim.car_time), b=alternative(0)))
+            a=alternative(coef.b_ivt * coef.b_cost * od.car_time), b=alternative(0)))
 
 
 def test_lint_keeps_spec_modules_declarative(tmp_path):

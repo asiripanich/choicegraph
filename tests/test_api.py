@@ -31,11 +31,11 @@ def mnl_spec(pt_asc_name="asc_pt"):
         "model": "tour_mode_mnl", "choosers": "tours",
         "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
         "alternatives": {
-            "car": {"utility": "b_ivt * skim.car_time + b_cost * skim.car_cost / hh.income_k",
+            "car": {"utility": "b_ivt * od.car_time + b_cost * od.car_cost / hh.income_k",
                     "available": "hh.cars > 0"},
-            "pt": {"utility": f"{pt_asc_name} + b_ivt * skim.pt_ivt + b_cost * skim.pt_fare / hh.income_k",
-                   "available": "skim.pt_ivt < 999"},
-            "walk": {"utility": "asc_walk + b_walk * skim.dist"},
+            "pt": {"utility": f"{pt_asc_name} + b_ivt * od.pt_ivt + b_cost * od.pt_fare / hh.income_k",
+                   "available": "od.pt_ivt < 999"},
+            "walk": {"utility": "asc_walk + b_walk * od.dist"},
         },
     })
 
@@ -47,10 +47,10 @@ MNL_COEFS = {"b_ivt": -0.03, "b_cost": -15.0, "asc_pt": -0.3, "asc_walk": 0.5, "
 @pytest.mark.parametrize("bad, message", [
     ("__import__('os').system('ls')", "unknown function"),
     ("b_ivt * df.car_time", "unknown namespace"),
-    ("b_ivt * skim.car_time[0]", "not allowed"),
-    ("b_ivt * b_cost * skim.car_time", "exactly one coefficient"),
-    ("exp(b_ivt) * skim.car_time", "not linear"),
-    ("skim.car_time / b_ivt", "not linear"),
+    ("b_ivt * od.car_time[0]", "not allowed"),
+    ("b_ivt * b_cost * od.car_time", "exactly one coefficient"),
+    ("exp(b_ivt) * od.car_time", "not linear"),
+    ("od.car_time / b_ivt", "not linear"),
 ])
 def test_grammar_rejects_unsafe_or_nonlinear(bad, message):
     with pytest.raises(SpecError, match=message):
@@ -59,13 +59,13 @@ def test_grammar_rejects_unsafe_or_nonlinear(bad, message):
 
 def test_requires_is_derived_from_expressions():
     req = {str(r) for r in mnl_spec().requires()}
-    assert {"skim.car_time", "hh.income_k", "hh.cars", "chooser.home_zone"} <= req
+    assert {"od.car_time", "hh.income_k", "hh.cars", "chooser.home_zone"} <= req
 
 
 def test_terms_split_into_coefficient_and_data():
     alt = mnl_spec().alternatives[0]
     assert [t.coef for t in alt.terms] == ["b_ivt", "b_cost"]
-    assert alt.terms[1].expr.source == "1.0 * skim.car_cost / hh.income_k"
+    assert alt.terms[1].expr.source == "1.0 * od.car_cost / hh.income_k"
 
 
 # ---------------------------------------------------------------- compile + bind checks
