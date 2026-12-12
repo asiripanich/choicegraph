@@ -50,7 +50,8 @@ A model step logs its choices and can then:
   (`as: {relocating: move}` makes it true or false instead; alternatives named by whole
   numbers, `alternatives: [0, 1, 2, 3, 4]`, make a number column that later specs can
   count and compare with),
-- `link: building` move the chooser to the chosen entity, as a dated link,
+- `link: building` move the chooser to the chosen entity, as a dated link (a
+  destination model, `alternatives_from: zones`, chooses an entity too: `link: work_zone`),
 - `then: steps.post_rents` call a Python function with the result.
 
 Packages share entities through the world. Land use and travel can both declare

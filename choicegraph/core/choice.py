@@ -335,15 +335,26 @@ def _finish(model, chooser, bound_ids, P, LS, w, kind, streams, year, X, beta, f
 
 
 def run_named(compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, year: int, streams: RandomStreams,
-              kind: str = "micro", explain: bool = True, weight: str = "weight") -> ChoiceResult:
-    """A model with named alternatives (any spec the engine reads)."""
+              kind: str = "micro", explain: bool = True, weight: str = "weight",
+              entity: str | None = None) -> ChoiceResult:
+    """A model with named alternatives (any spec the engine reads).
+
+    entity names the table a destination model's alternatives come from
+    (alternatives_from: zones). The choice is then logged as that entity's key,
+    like a choice among entities, so a step can move each chooser with link:.
+    """
     bound = compiled.bind(ctx, choosers)
     P, LS = bound.probabilities(), bound.logsums()
     w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
+    names, ids = _term_names(compiled), bound.ids.astype(np.int64)
+    if entity is not None:
+        alt_ids = bound.alt_ids.astype(np.int64)
+        return _finish(compiled.spec.name, compiled.spec.choosers, ids, P, LS, w, kind, streams, year,
+                       bound.X, bound.beta, bound.fixed, names, explain, alt_ids, alternatives=entity,
+                       alt_ids=alt_ids)
     labels = [str(a) for a in bound.alt_names]
-    return _finish(compiled.spec.name, compiled.spec.choosers, bound.ids.astype(np.int64), P, LS, w, kind,
-                   streams, year, bound.X, bound.beta, bound.fixed, _term_names(compiled), explain,
-                   np.arange(len(labels)), labels=labels)
+    return _finish(compiled.spec.name, compiled.spec.choosers, ids, P, LS, w, kind, streams, year,
+                   bound.X, bound.beta, bound.fixed, names, explain, np.arange(len(labels)), labels=labels)
 
 
 def run_entity(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.DataFrame, alternatives: pl.DataFrame,
