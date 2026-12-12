@@ -19,7 +19,7 @@ def test_starter_project_runs_activitysim_models_in_order():
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
     assert [s.label for s in steps] == ["accessibility_peak", "accessibility_offpeak", "school_location",
                                         "workplace_location", "auto_ownership", "initialize_vehicles",
-                                        "vehicle_type_choice"]
+                                        "vehicle_type_choice", "cdap"]
 
 
 def test_use_step_takes_the_extensions_definition():

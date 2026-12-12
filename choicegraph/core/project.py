@@ -286,7 +286,14 @@ class Project:
             label = None if label is None else str(label)      # as: {cars: 0} names alternative 0
             if label is not None and label not in (result.labels or []):
                 raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
-            self._views.setdefault((year, result.chooser), {})[column] = (result.model, label)
+            e = self.declarations.entities[result.chooser]
+            if column in e.attrs:                      # a declared column is stored, so formulas over it see it
+                v = self.log.view(result.model, year=year, run=self.run_id, name=column).select("key", column)
+                if label is not None:
+                    v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
+                self.world.update(result.chooser, v.rename({"key": e.key}), year)
+            else:
+                self._views.setdefault((year, result.chooser), {})[column] = (result.model, label)
         if "link" in step.options:
             if ctx.mode != "micro":
                 raise SpecError(f"{result.model}: 'link:' moves each chooser to one entity, which needs micro mode")

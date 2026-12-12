@@ -38,6 +38,15 @@ models:
       step vehicles.initialize_vehicles makes, and a vehicle_types table to choose from;
       the spec's sequence: block keeps the chosen columns on the vehicles.
     choosers: vehicles
+  cdap:
+    description: >
+      Each person's daily activity pattern (ActivitySim's cdap_simulate): M (mandatory),
+      N (non-mandatory) or H (home), chosen together by the household's members. The
+      kind ranks the members first, as ActivitySim does, since only the first
+      max_members interact; the step's with: names the worker and child person types.
+    choosers: persons
+    kind: cdap
+    as: cdap_activity
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do

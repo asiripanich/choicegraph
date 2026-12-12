@@ -294,8 +294,9 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
             if sp.member != decl.entities[chooser].key:
                 g.problems.append(f"{where} {sp.name}: member {sp.member!r} should be {chooser}'s key "
                                   f"{decl.entities[chooser].key!r}")
+            filled = {sp.order} if "kind" in step.options else set()   # a kind may rank the members itself
             for col in (sp.order, sp.member_type):
-                if col and col not in known:
+                if col and col not in known | filled:
                     g.problems.append(f"{where} {sp.name}: reads {chooser}.{col}, which {chooser} does not declare")
         for part in [model.member] + ([model.overflow] if model.overflow else []):
             _check_named_refs(g, decl, where, part, part.requires(), made, aliases)

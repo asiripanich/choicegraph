@@ -23,8 +23,10 @@ def build(world, year, *, data_dir, skim_store, vehicle_types, households=None, 
     data = (root / data_dir).resolve()
     decl = world.decl
 
-    def keep(entity, df):
-        return df.select([c for c in df.columns if c in decl.entities[entity].columns])
+    def keep(entity, df):                          # declared columns the inputs lack (cdap_activity) start empty
+        e = decl.entities[entity]
+        return df.select([c for c in df.columns if c in e.columns]).with_columns(
+            pl.lit(None).alias(a) for a in e.attrs if a not in df.columns)
 
     store = root / skim_store
     if not (store / "manifest.json").exists():

@@ -10,6 +10,7 @@ a project can't see in its own files.
       with: {makes: tours, link: person, counts: mandatory_tour_frequency_alternatives.csv, ...}
 """
 from .accessibility import accessibility
+from .cdap import cdap
 from .generation import generation
 
-KINDS = {"accessibility": accessibility, "generation": generation}
+KINDS = {"accessibility": accessibility, "cdap": cdap, "generation": generation}

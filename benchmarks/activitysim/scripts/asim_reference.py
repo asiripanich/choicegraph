@@ -1,0 +1,68 @@
+"""ActivitySim reference runs for parity checks: the example's own models, up to one.
+
+    python benchmarks/activitysim/scripts/asim_reference.py EXAMPLE OUT --upto cdap_simulate \
+        --seeds 1 2 [--configs configs_extended/configs configs] [--tables households persons tours] \
+        [--activitysim /home/user/asimenv/bin/activitysim] [--jobs 2]
+
+Each seed k runs in OUT/runK with rng_base_seed k * 390451572 (spread apart, since
+neighbouring seeds give correlated runs) and every household, keeping the example's
+models list up to and including --upto, then write_tables. A run that already has
+its final_ tables is skipped, so the runs are made once and kept.
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import yaml
+
+
+def main(argv=None):
+    a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    a.add_argument("example", type=Path)
+    a.add_argument("out", type=Path)
+    a.add_argument("--upto", required=True)
+    a.add_argument("--seeds", type=int, nargs="+", required=True)
+    a.add_argument("--configs", nargs="+", default=["configs"])
+    a.add_argument("--tables", nargs="+", default=["households", "persons"])
+    a.add_argument("--activitysim", default="/home/user/asimenv/bin/activitysim")
+    a.add_argument("--jobs", type=int, default=2)
+    o = a.parse_args(argv)
+    ex = o.example.resolve()
+    models = None
+    for c in o.configs:                            # the first settings.yaml with a models list wins
+        s = yaml.safe_load((ex / c / "settings.yaml").read_text()) or {}
+        if "models" in s:
+            models = s["models"]
+            break
+    if not models or o.upto not in models:
+        raise SystemExit(f"{o.upto} is not in the example's models list")
+    keep = [m for m in models[: models.index(o.upto) + 1]
+            if m not in ("input_checker", "initialize_proto_population", "compute_disaggregate_accessibility")]
+
+    def run(k: int) -> str:
+        d = o.out.resolve() / f"run{k}"
+        if all((d / f"final_{t}.csv").exists() for t in o.tables):
+            return f"run{k}: kept"
+        (d / "cfg").mkdir(parents=True, exist_ok=True)
+        (d / "cfg" / "settings.yaml").write_text(yaml.safe_dump({
+            "inherit_settings": True, "rng_base_seed": k * 390451572, "households_sample_size": 0,
+            "models": keep + ["write_tables"],
+            "output_tables": {"h5_store": False, "action": "include", "prefix": "final_", "tables": o.tables}}))
+        cmd = [o.activitysim, "run", "-c", str(d / "cfg")]
+        for c in o.configs:
+            cmd += ["-c", c]
+        cmd += ["-o", str(d), "-d", "data"]
+        r = subprocess.run(cmd, cwd=ex, capture_output=True, text=True)
+        (d / "run.log").write_text(r.stdout + r.stderr)
+        return f"run{k}: {'ok' if r.returncode == 0 else f'FAILED, see {d}/run.log'}"
+
+    with ThreadPoolExecutor(o.jobs) as pool:
+        for line in pool.map(run, o.seeds):
+            print(line)
+
+
+if __name__ == "__main__":
+    main()
