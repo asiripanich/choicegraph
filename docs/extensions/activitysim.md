@@ -494,7 +494,7 @@ work_and_school,1,1
     makes: tours                 # entity of the new rows
     link: person                 # link from the new rows to the choosers, or
                                  # {person: point_person}: a link that takes the chooser's column
-    counts: mandatory_tour_frequency_alternatives.csv
+    counts: models/mandatory_tour_frequency_alternatives.csv
     types: [work, school]        # count columns, in the order rows are numbered
     columns: {type: tour_type, num: tour_num, count: tour_count,
               type_num: tour_type_num, type_count: tour_type_count}
@@ -519,7 +519,7 @@ alternatives file:
 ```yaml
 - use: activitysim.mandatory_tour_frequency
   spec: models/mandatory_tour_frequency.yaml       # filter: chooser.cdap_activity == 'M'
-  with: {counts: mandatory_tour_frequency_alternatives.csv}
+  with: {counts: models/mandatory_tour_frequency_alternatives.csv}
 ```
 
 `slots:` takes the place of `types:` when each alternative lists its rows one at a
@@ -552,7 +552,7 @@ probabilities file beside `package.yaml` with the `by:` chooser columns,
   spec: models/non_mandatory_tour_frequency.yaml   # alternatives_from: nmtf_alts
   with:
     extend:
-      probs: non_mandatory_tour_frequency_extension_probs.csv
+      probs: models/non_mandatory_tour_frequency_extension_probs.csv
       by: [ptype, has_mandatory_tour, has_joint_tour]
 ```
 
