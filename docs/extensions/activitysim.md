@@ -29,7 +29,7 @@ covers every model ActivitySim 1.6.0 registers.
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition, trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done; vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable) |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum) |
-| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done |
+| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory tour frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
@@ -156,6 +156,16 @@ work_and_school,1,1
               type_num: tour_type_num, type_count: tour_type_count}
     set: {tour_category: mandatory}
     lasts: year                  # year: the rows are gone next year; forever: they stay
+```
+
+The extension defines `activitysim.mandatory_tour_frequency` with all of these
+options but `counts:`, so the MTC project's step names only its spec and the
+alternatives file:
+
+```yaml
+- use: activitysim.mandatory_tour_frequency
+  spec: models/mandatory_tour_frequency.yaml       # filter: chooser.cdap_activity == 'M'
+  with: {counts: mandatory_tour_frequency_alternatives.csv}
 ```
 
 `columns:` needs `type`; the numbering columns are optional. In a micro run each

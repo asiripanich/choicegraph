@@ -47,6 +47,22 @@ models:
     choosers: persons
     kind: cdap
     as: cdap_activity
+  mandatory_tour_frequency:
+    description: >
+      Each person's work and school tours (ActivitySim's mandatory_tour_frequency): an
+      alternative such as work2 or work_and_school makes that many tours rows, numbered
+      as ActivitySim numbers them. The project's spec filters to those with a mandatory
+      pattern; the step's with: names the alternatives file (counts:).
+    choosers: persons
+    kind: generation
+    as: mandatory_tour_frequency
+    with:
+      makes: tours
+      link: person
+      types: [work, school]
+      columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
+      set: {tour_category: mandatory}
+      lasts: year
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
