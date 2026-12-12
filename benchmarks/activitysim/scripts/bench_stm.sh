@@ -1,8 +1,10 @@
 #!/bin/bash
 # stmchoice timings: scales x1 x10 x40, 3 reps each, appended to results/stm_runs.jsonl.
 # Rep 1 also writes probabilities for the check against ActivitySim.
-# usage: bench_stm.sh [snapshot|tuned]   (snapshot = the prototype as copied, plus skim_back;
-#                                         tuned = snapshot plus two lookup fixes)
+# usage: bench_stm.sh [snapshot|tuned|package]
+#   snapshot = the prototype as copied, plus skim_back
+#   tuned    = snapshot plus two lookup fixes
+#   package  = the stmchoice package at the top of this repository
 # PY overrides the Python to use (default: python).
 set -e
 cd "$(dirname "$0")/.."
@@ -12,7 +14,11 @@ if [ "$VARIANT" = tuned ] && [ ! -d stmchoice_tuned ]; then
   cp -r stmchoice_snapshot stmchoice_tuned
   (cd stmchoice_tuned && patch -p1 < ../stmchoice_tuned.patch)
 fi
-export PYTHONPATH="$PWD/stmchoice_$VARIANT"
+if [ "$VARIANT" = package ]; then
+  export PYTHONPATH="$(cd ../.. && pwd)"
+else
+  export PYTHONPATH="$PWD/stmchoice_$VARIANT"
+fi
 PY=${PY:-python}
 for scale in x1 x10 x40; do
   for rep in 1 2 3; do

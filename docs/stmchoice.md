@@ -100,6 +100,20 @@ derived("households", "income_k", (pl.col("income") / 1000).clip(10, 250))
 Skims stay dense arrays. `Skims.save(folder)` writes one `.npy` per matrix and
 `Skims.open(folder)` memory-maps them read-only.
 
+## Return legs
+
+Tour models need both legs of the tour. `skim.X` is looked up at
+(orig, dest, period); `skim_back.X` at (dest, orig, back_period), with
+`back_period` set in the spec's `od` block:
+
+```yaml
+od: {orig: chooser.origin, dest: chooser.destination,
+     period: chooser.out_period, back_period: chooser.in_period}
+```
+
+`skim_back[alt].X` works in set templates like `skim[alt].X`. Destination
+models (`alternatives_from`) and the fused kernel refuse `skim_back`.
+
 ## Fractional runs
 
 - `branch(weight, into, values)` splits each row into one row per alternative,

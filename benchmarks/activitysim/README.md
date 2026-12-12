@@ -43,11 +43,11 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 
 ## What I changed in stmchoice, and why
 
-1. **Return-leg skims (`skim_back`)**, in `stmchoice_snapshot`. Tour mode choice needs the outbound skim (origin to destination at the outbound period) and the return skim (destination to origin at the return period). stmchoice had no way to express the return leg. I added a `skim_back[...]` namespace and an `od.back_period` key: 6 small edits, and the original tests still pass. **The main `stmchoice` package at the top of this repository still lacks this.**
+1. **Return-leg skims (`skim_back`)**, in `stmchoice_snapshot`. Tour mode choice needs the outbound skim (origin to destination at the outbound period) and the return skim (destination to origin at the return period). stmchoice had no way to express the return leg. I added a `skim_back[...]` namespace and an `od.back_period` key: 6 small edits, and the original tests still pass. The main `stmchoice` package at the top of this repository now has it too.
 2. **Two speed fixes**, in `stmchoice_tuned.patch`, applied on top of `stmchoice_snapshot`. The 73 snapshot tests pass.
    - Skim lookups sorted the period strings again on every lookup (`np.unique` on an object array, 48 times per bind). Periods are now grouped once per bind.
    - Indexed parameters such as `p.asc[alt, hh.autos, purpose]` joined strings row by row. Index values are now coded once as integers.
-   Both slow spots are still in the main `stmchoice` package (`engine.py` around line 317 and `data.py` line 145).
+   The main `stmchoice` package now has both fixes. Run against it with `scripts/bench_stm.sh package`; on the 9k-tour inputs its probabilities are identical to the tuned copy's.
 
 ## Findings for the framework design
 

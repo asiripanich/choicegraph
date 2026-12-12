@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from .data import DataContext, DataError
+from .data import PeriodGroups, DataContext, DataError
 from .rng import RandomStreams, StepStream
 from .shadow import ALL, ShadowPrices
 from .spec import ChoiceModel, Nest, Ref, SpecError
@@ -197,6 +197,14 @@ class BoundModel:
 
     # ---- data resolution -------------------------------------------------
     def _od(self, key: str):
+        if key in ("period", "back_period"):           # tuned: grouped once, reused per skim
+            ck = ("od_groups", key)
+            if ck not in self._cache:
+                value = self.spec.od.get(key)
+                raw = self._resolve(value, template=False) if isinstance(value, Ref) else np.full(self.n, value)
+                labels, codes = np.unique(np.asarray(raw).astype(str), return_inverse=True)
+                self._cache[ck] = PeriodGroups(labels, codes.ravel())
+            return self._cache[ck]
         value = self.spec.od.get(key)
         if isinstance(value, Ref):
             return self._resolve(value, template=False)
@@ -225,9 +233,13 @@ class BoundModel:
                 shape = (self.n, self.J)
                 out = ctx.skims.lookup(ref.name, np.broadcast_to(orig[:, None], shape),
                                        np.broadcast_to(self.alt_ids[None, :], shape),
-                                       np.broadcast_to(period[:, None], shape))
+                                       period.broadcast(shape))
             else:
                 out = ctx.skims.lookup(ref.name, orig, self._od("dest"), period)
+        elif ref.ns == "skim_back":                    # return leg: dest -> orig at back_period
+            if template:
+                raise SpecError("skim_back is not supported with alternatives_from (destination choice)")
+            out = ctx.skims.lookup(ref.name, self._od("dest"), self._od("orig"), self._od("back_period"))
         elif ref.ns == "logsum":
             out = self._submodel_logsum(ref.name, template)
         else:
@@ -304,24 +316,41 @@ class BoundModel:
             elts = sub.slice.elts if isinstance(sub.slice, ast.Tuple) else [sub.slice]
             for e in elts:
                 if isinstance(e, ast.Constant):
-                    idx.append(np.full(self.n, str(e.value), dtype=object))
+                    idx.append((np.array([str(e.value)]), np.zeros(self.n, dtype=np.int64)))
                 else:
-                    idx.append(self._resolve(Ref(e.value.id, e.attr), template=False).astype(str).astype(object))
+                    idx.append(self._factor(Ref(e.value.id, e.attr)))
         elif self.spec.segment_by is not None:          # format 1: every parameter by segment
-            idx.append(self._resolve(self.spec.segment_by, template=False).astype(str).astype(object))
+            idx.append(self._factor(self.spec.segment_by))
         cache_key = ("param", ast.unparse(node))
         if cache_key not in self._cache:
             if not idx:
                 values = np.full(self.n, self.compiled.parameter(name, ()))
             else:
-                joined = idx[0] if len(idx) == 1 else np.array(["|".join(t) for t in zip(*idx)], dtype=object)
-                uniq, inverse = np.unique(joined.astype(str), return_inverse=True)
-                lookup = np.array([self.compiled.parameter(name, tuple(u.split("|")) if len(idx) > 1 else (u,))
-                                   for u in uniq])
+                # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
+                code = np.zeros(self.n, dtype=np.int64)
+                for labels, inv in idx:
+                    code = code * len(labels) + inv
+                uniq, inverse = np.unique(code, return_inverse=True)
+                lookup = np.empty(len(uniq))
+                for i, c in enumerate(uniq):
+                    key = []
+                    for labels, _ in reversed(idx):
+                        c, r = divmod(int(c), len(labels))
+                        key.append(str(labels[r]))
+                    lookup[i] = self.compiled.parameter(name, tuple(reversed(key)))
                 values = lookup[inverse.ravel()] if self.n else np.empty(0)
             self._cache[cache_key] = values
         values = self._cache[cache_key]
         return values[:, None] if template else values
+
+    def _factor(self, ref: Ref):
+        """(labels, codes) for a data reference, computed once per bind (tuned)."""
+        key = ("factor", ref)
+        if key not in self._cache:
+            values = self._resolve(ref, template=False)
+            labels, codes = np.unique(np.asarray(values).astype(str), return_inverse=True)
+            self._cache[key] = (labels, codes.ravel())
+        return self._cache[key]
 
     def _coefficient_matrix(self) -> np.ndarray:
         """Effective coefficients per chooser: one column per key in spec.effective."""
