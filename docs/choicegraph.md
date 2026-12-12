@@ -261,6 +261,19 @@ same entity must agree on its key; their attributes are merged. Every row has a
 weight (1 when not declared), so a micro population and STM segments are the
 same table.
 
+A derived attribute can read a skim with `skim('NAME', 'PERIOD', origin, destination)`,
+where origin and destination are columns or link paths:
+
+```yaml
+derived:
+  distance_to_school: skim('DIST', 'MD', household.home_zone, school_zone)
+  roundtrip_auto_time_to_school: skim('SOV_TIME', 'MD', household.home_zone, school_zone) + skim('SOV_TIME', 'MD', school_zone, household.home_zone)
+```
+
+A row with no origin or destination (null or negative) gets null. The skim name and
+period are written out, so `choicegraph graph` draws which skims each table reads and
+no Python needs to name a skim (ActivitySim's annotate steps become YAML).
+
 A derived attribute can also sum up related rows with `count`, `sum`, `any` or `mean`.
 The rows are a link to many rows from this entity, or the `back:` name of a link that
 points at it:

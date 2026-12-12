@@ -7,6 +7,11 @@ into Polars expressions so filters and derived columns run inside Polars:
     year - birth_year
     where(income_k < 60, 'low', where(income_k < 120, 'mid', 'high'))
     clip(income / 1000, 10, 250)
+    skim('DIST', 'MD', household.home_zone, school_zone)
+
+`skim(name, period, orig, dest)` reads one skim per row; the name and period
+are written out, so lint, the graph and the skim store see every skim a table
+reads. A row with no origin or destination (null or negative) gets null.
 
 Bare names are columns of the table the expression runs on; `year` is the
 simulation year. Link paths such as parcel.zone_id are resolved by the
@@ -16,11 +21,12 @@ from __future__ import annotations
 
 import ast
 
+import numpy as np
 import polars as pl
 
 from ..spec import SpecError
 
-_FUNCS = {"log", "exp", "abs", "sqrt", "min", "max", "clip", "where", "log1p"}
+_FUNCS = {"log", "exp", "abs", "sqrt", "min", "max", "clip", "where", "log1p", "skim"}
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
 AGGREGATES = {"count", "sum", "any", "mean"}
 _BIN = {ast.Add: "__add__", ast.Sub: "__sub__", ast.Mult: "__mul__", ast.Div: "__truediv__",
@@ -47,6 +53,10 @@ def parse(source: str, where: str = "") -> ast.AST:
                 if any(isinstance(c, ast.Call) and c.func.id in AGGREGATES for a in node.args[1:]
                        for c in ast.walk(a)):
                     raise SpecError(f"{where}: an aggregate cannot hold another aggregate: {text!r}")
+            if node.func.id == "skim" and (len(node.args) != 4 or not all(
+                    isinstance(a, ast.Constant) and isinstance(a.value, str) for a in node.args[:2])):
+                raise SpecError(f"{where}: write skim('NAME', 'PERIOD', origin, destination) with the skim's "
+                                f"name and period in quotes: {text!r}")
         elif isinstance(node, ast.Attribute):
             if not isinstance(node.value, (ast.Name, ast.Attribute)):
                 raise SpecError(f"{where}: {ast.unparse(node)!r} is not a column or link path")
@@ -86,8 +96,35 @@ def paths(tree: ast.AST) -> set[str]:
     return out
 
 
-def to_polars(tree: ast.AST, year: int | None = None) -> pl.Expr:
+def skims_used(tree: ast.AST) -> set[tuple[str, str]]:
+    """(name, period) of every skim() an expression reads."""
+    return {(n.args[0].value, n.args[1].value) for n in ast.walk(tree)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "skim"}
+
+
+def _skim_lookup(skims, name: str, period: str):
+    def look(s: pl.Series) -> pl.Series:
+        o = s.struct.field("o").cast(pl.Float64).fill_null(-1).to_numpy()
+        d = s.struct.field("d").cast(pl.Float64).fill_null(-1).to_numpy()
+        ok = (o >= 0) & (d >= 0)
+        out = np.full(len(o), np.nan)
+        if ok.any():
+            out[ok] = skims.lookup(name, o[ok].astype(np.int64), d[ok].astype(np.int64), period)
+        return pl.Series(out).fill_nan(None)
+    return look
+
+
+def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
     def go(n):
+        if isinstance(n, ast.Call) and n.func.id == "skim":
+            if skims is None:
+                raise SpecError(f"{ast.unparse(n)}: no skims are loaded")
+            name, period = n.args[0].value, n.args[1].value
+            if name not in skims.names():
+                raise SpecError(f"{ast.unparse(n)}: no skim named {name!r}")
+            o, d = go(n.args[2]), go(n.args[3])
+            return pl.struct(o.alias("o"), d.alias("d")).map_batches(
+                _skim_lookup(skims, name, period), return_dtype=pl.Float64)
         if isinstance(n, ast.Constant):
             return pl.lit(n.value)
         if isinstance(n, ast.Name):

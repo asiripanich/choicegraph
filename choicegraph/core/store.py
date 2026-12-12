@@ -339,7 +339,7 @@ class Snapshot:
             extra = [c for c in got.columns if c not in df.columns]
             if extra:
                 df = df.with_columns(got.select(extra))
-            self._partial[name] = df.with_columns(cexpr.to_polars(tree, self.year).alias(d)).drop(tmp)
+            self._partial[name] = df.with_columns(cexpr.to_polars(tree, self.year, self.world._skims).alias(d)).drop(tmp)
         finally:
             self._building.discard((name, d))
 
@@ -362,7 +362,7 @@ class Snapshot:
             for p in sorted(cexpr.paths(inner)):
                 rows = rows.with_columns(self.path_values(related, rows, p).alias(p))
                 tmp.append(p)
-            rows = rows.select(rkey, cexpr.to_polars(inner, self.year).alias("_v"))
+            rows = rows.select(rkey, cexpr.to_polars(inner, self.year, self.world._skims).alias("_v"))
         else:
             rows = rows.select(rkey, pl.lit(True).alias("_v"))
         joined = pairs.join(rows, on=rkey, how="inner")

@@ -22,6 +22,25 @@ file of an extension (a spec, its coefficients, the step list in
 package.yaml) by putting a file with the same relative path in its own
 folder, the way ActivitySim stacks config folders. A name with neither is
 an error.
+
+Model kinds
+-----------
+An extension can also supply model kinds: library code that runs a model step
+whose spec the project owns, for choices YAML alone cannot run (sampled
+destination choice with size terms, choices that make rows). The extension
+module lists them in ``KINDS``::
+
+    KINDS = {"location": location.run}
+
+and a project's step names one as ``<extension>.<kind>``::
+
+    - model: models/workplace_location.yaml
+      kind: activitysim.location
+      with: {sample: 30}            # the kind's own options
+
+A kind is called as ``run(step, model, compiled)`` with the step context, the
+parsed spec and the compiled model, and returns the ChoiceResult that the
+project logs (and applies ``as:``, ``link:`` and ``then:`` to) like any model's.
 """
 from __future__ import annotations
 
@@ -52,6 +71,36 @@ def installed() -> dict[str, Path]:
             if (p / "package.yaml").exists() and p.name not in found:
                 found[p.name] = p
     return found
+
+
+def modules() -> dict[str, str]:
+    """name -> importable module of every installed extension (entry points, then built-ins)."""
+    found: dict[str, str] = {}
+    for ep in importlib.metadata.entry_points(group=GROUP):
+        found.setdefault(ep.name, ep.value.split(":")[0])
+    if _BUILTIN.is_dir():
+        for p in sorted(_BUILTIN.iterdir()):
+            if (p / "__init__.py").exists() and p.name not in found:
+                found[p.name] = f"choicegraph.extensions.{p.name}"
+    return found
+
+
+def find_kind(name: str):
+    """The callable of a model kind named `<extension>.<kind>`."""
+    ext, _, kind = str(name).partition(".")
+    if not ext or not kind:
+        raise SpecError(f"kind {name!r}: write <extension>.<kind>, for example activitysim.location")
+    mods = modules()
+    if ext not in mods:
+        raise SpecError(f"kind {name!r}: no installed extension {ext!r} (installed: {sorted(mods)})")
+    try:
+        mod = importlib.import_module(mods[ext])
+    except ImportError as exc:
+        raise SpecError(f"kind {name!r}: cannot import {mods[ext]!r}: {exc}") from None
+    kinds = getattr(mod, "KINDS", {}) or {}
+    if kind not in kinds:
+        raise SpecError(f"kind {name!r}: extension {ext} has no kind {kind!r} (kinds: {sorted(kinds)})")
+    return kinds[kind]
 
 
 def package_roots(project_root: str | Path, name: str) -> list[Path]:
