@@ -68,7 +68,7 @@ the tour frequency alternatives. Specs choose among a table with
 | group | models | status |
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); telecommute status done on MWCOG (SANDAG ABM3's spec, its 2-3 days a week counted as 2.5; over 3 seeds the share telecommuting by days a week is within 1.8 standard errors of days / 5); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices done on MTC (from prototype_mtc_extended), its escort tours and trips not yet |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind); trip scheduling choice and trip departure done (ARC's specs, run on MTC in place of trip scheduling; leg_departures kind) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
@@ -435,8 +435,21 @@ logsums and the sample probabilities match ActivitySim's saved sample within flo
 rounding, and given ActivitySim's drawn zones the spec predicts its choices within noise
 (chi-square 15.1 on 24 degrees of freedom, seed 1). The stops of our own runs land in the
 same zones as ActivitySim's (chi-square 7.7 on 12 degrees of freedom by zone, 49.8 on 58
-by purpose and zone). Neither run has a failed stop on MTC, so ActivitySim's
-trip_purpose_and_destination step, which retries failed stops, isn't ported yet.
+by purpose and zone). Neither run has a failed stop on MTC, so the next step,
+`trips.trip_purpose_and_destination`, has nothing to do there. Where a stop does fail, it
+gives the stop's leg (the trips of the same tour and direction) another try, as
+ActivitySim's trip_purpose_and_destination does: the purposes again with the project's
+`trip_purpose` step, then the zones with its `trip_destination` step, up to
+`max_iterations` times (5 on MTC), each try with random numbers of its own and logged
+as `trip_purpose.retry1`, `trip_destination.retry1` and so on. What still fails after the
+last try is dropped as ActivitySim's cleanup_failed_trips drops it: the rest of the leg is
+numbered again, and each trip but the first out starts where the trip before it in the
+tour ended.
+
+```yaml
+- python: trips.trip_purpose_and_destination
+  with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
+```
 
 `activitysim.trip_scheduling` picks the hour each trip leaves with the
 [departures kind](#departures). The first trip out leaves when the tour starts, the last
