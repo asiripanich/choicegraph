@@ -46,7 +46,7 @@ from ..spec import ChoiceModel, SpecError
 from .rounds import owner_entity, run_rounds, timetable_for
 from .choice import ChoiceResult, EntityChoice, compile_any, load_model, run_entity, run_named
 from .decl import Declarations, PackageDecl, StepDecl, load_package
-from .extensions import package_roots
+from .extensions import find_kind, package_roots
 from .log import ChoiceLog
 from .store import World
 
@@ -209,7 +209,9 @@ class Project:
         model, compiled = self.model(step)
         explain = step.options.get("explain", True)
         snap = self.world.snapshot(year)
-        if isinstance(model, EntityChoice):
+        if "kind" in step.options:                     # an extension's model kind runs the project's spec
+            result = find_kind(step.options["kind"])(ctx, model, compiled)
+        elif isinstance(model, EntityChoice):
             result = run_entity(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
                                 self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain,
                                 table=ctx.table)
