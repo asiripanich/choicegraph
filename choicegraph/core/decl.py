@@ -1,0 +1,291 @@
+"""Declarations: what a package says exists, before any data is loaded.
+
+A package is a folder with a package.yaml (and optionally an entities.yaml
+that holds its entity and link declarations):
+
+    package: landuse
+    reads: [travel.logsum]
+    steps:
+      - model: models/firm_location.yaml
+        link: occupies
+      - python: steps.update_vacancy
+
+    # entities.yaml
+    entities:
+      buildings: {key: bldg_id, attrs: [floorspace, use], derived: {zone: located_on.zone_id}}
+      firms:     {key: firm_id, attrs: [sector, employees], weight: true}
+    links:
+      located_on: {from: buildings, to: parcels}
+      occupies:   {from: firms, to: buildings, dated: true}
+
+The core knows nothing about households or tours. Several packages may
+declare the same entity: the keys must agree and the attributes are united,
+so travel can declare the persons it needs and demography can add birth_year.
+"""
+from __future__ import annotations
+
+import importlib.util
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from ..spec import SpecError
+from . import expr as cexpr
+
+WEIGHT = "weight"
+
+
+@dataclass
+class EntityDecl:
+    name: str
+    key: str
+    attrs: list[str] = field(default_factory=list)
+    derived: dict[str, str] = field(default_factory=dict)   # name -> expression or link path
+    weight: bool = False          # True: inputs must carry a weight; otherwise weight = 1
+    alias: str | None = None      # namespace in specs (persons -> person)
+    packages: list[str] = field(default_factory=list)
+
+    @property
+    def columns(self) -> list[str]:
+        return [self.key, *self.attrs, WEIGHT]
+
+
+@dataclass
+class LinkDecl:
+    name: str
+    source: str                   # from entity
+    target: str                   # to entity
+    dated: bool = False           # can change over time (a move, a new job)
+    many: bool = False            # a source can hold several targets at once
+    packages: list[str] = field(default_factory=list)
+
+
+@dataclass
+class StepDecl:
+    package: str
+    kind: str                     # "model" | "python"
+    target: str                   # spec path (model) or module.function (python)
+    options: dict = field(default_factory=dict)
+
+    @property
+    def label(self) -> str:
+        if self.kind == "model":
+            return Path(self.target).stem
+        return self.target.split(".")[-1]
+
+
+@dataclass
+class MeasureDecl:
+    package: str
+    name: str                     # published as package.name
+    key: str                      # entity the measure is keyed by (zones)
+    by: list[str] = field(default_factory=list)   # extra index columns (purpose)
+
+    @property
+    def qualified(self) -> str:
+        return f"{self.package}.{self.name}"
+
+
+@dataclass
+class PackageDecl:
+    name: str
+    root: Path
+    entities: dict[str, EntityDecl]
+    links: dict[str, LinkDecl]
+    steps: list[StepDecl]
+    reads: list[str] = field(default_factory=list)
+    publishes: dict[str, MeasureDecl] = field(default_factory=dict)
+    description: str = ""
+
+    def module(self, name: str):
+        """Import a Python module that sits in the package folder."""
+        qual = f"choicegraph_pkg_{self.name}_{name}"
+        if qual in sys.modules:
+            return sys.modules[qual]
+        path = self.root / f"{name}.py"
+        if not path.exists():
+            raise SpecError(f"package {self.name}: no module {name}.py")
+        spec = importlib.util.spec_from_file_location(qual, path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[qual] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    def function(self, dotted: str):
+        mod, _, fn = dotted.rpartition(".")
+        if not mod:
+            raise SpecError(f"package {self.name}: python step {dotted!r} must be module.function")
+        try:
+            return getattr(self.module(mod), fn)
+        except AttributeError:
+            raise SpecError(f"package {self.name}: {mod}.py has no function {fn!r}") from None
+
+
+def _as_list(v) -> list:
+    if v is None:
+        return []
+    return [v] if isinstance(v, str) else list(v)
+
+
+def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
+    where = f"{pkg}.entities.{name}"
+    if not isinstance(body, dict) or "key" not in body:
+        raise SpecError(f"{where}: needs a mapping with at least 'key'")
+    unknown = set(body) - {"key", "attrs", "derived", "weight", "as"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+    derived = {str(k): str(v) for k, v in (body.get("derived") or {}).items()}
+    for k, v in derived.items():
+        cexpr.parse(v, f"{where}.derived.{k}")
+    return EntityDecl(name, body["key"], _as_list(body.get("attrs")), derived,
+                      bool(body.get("weight", False)), body.get("as"), [pkg])
+
+
+def _link(name: str, body: dict, pkg: str) -> LinkDecl:
+    where = f"{pkg}.links.{name}"
+    if not isinstance(body, dict) or "from" not in body or "to" not in body:
+        raise SpecError(f"{where}: needs 'from' and 'to'")
+    unknown = set(body) - {"from", "to", "dated", "many"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+    return LinkDecl(name, body["from"], body["to"], bool(body.get("dated", False)),
+                    bool(body.get("many", False)), [pkg])
+
+
+def load_package(root: str | Path) -> PackageDecl:
+    root = Path(root)
+    path = root / "package.yaml"
+    if not path.exists():
+        raise SpecError(f"{root}: no package.yaml")
+    raw = yaml.safe_load(path.read_text()) or {}
+    name = raw.get("package") or root.name
+    decl_raw = dict(raw)
+    if (root / "entities.yaml").exists():
+        extra = yaml.safe_load((root / "entities.yaml").read_text()) or {}
+        for k in ("entities", "links"):
+            clash = set(extra.get(k) or {}) & set(decl_raw.get(k) or {})
+            if clash:
+                raise SpecError(f"{name}: {k} {sorted(clash)} are declared in both package.yaml and entities.yaml")
+            decl_raw[k] = {**(decl_raw.get(k) or {}), **(extra.get(k) or {})}
+    entities = {n: _entity(n, b, name) for n, b in (decl_raw.get("entities") or {}).items()}
+    links = {n: _link(n, b, name) for n, b in (decl_raw.get("links") or {}).items()}
+    steps = []
+    for i, s in enumerate(raw.get("steps") or []):
+        if not isinstance(s, dict) or len({"model", "python"} & set(s)) != 1:
+            raise SpecError(f"{name}.steps[{i}]: each step needs exactly one of 'model' or 'python'")
+        kind = "model" if "model" in s else "python"
+        target = s[kind]
+        if kind == "model":
+            target = str((root / target).resolve())
+            if not Path(target).exists():
+                raise SpecError(f"{name}.steps[{i}]: model spec {s['model']!r} not found")
+        unknown = set(s) - {kind, "as", "link", "then", "explain", "description"}
+        if unknown:
+            raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
+        steps.append(StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind}))
+    publishes = {}
+    for m, body in (raw.get("publishes") or {}).items():
+        publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
+    return PackageDecl(name, root, entities, links, steps, _as_list(raw.get("reads")), publishes,
+                       raw.get("description", ""))
+
+
+@dataclass
+class Declarations:
+    """Everything every loaded package declared, merged."""
+    packages: dict[str, PackageDecl] = field(default_factory=dict)
+    entities: dict[str, EntityDecl] = field(default_factory=dict)
+    links: dict[str, LinkDecl] = field(default_factory=dict)
+    measures: dict[str, MeasureDecl] = field(default_factory=dict)
+
+    def add(self, pkg: PackageDecl) -> None:
+        if pkg.name in self.packages:
+            raise SpecError(f"package {pkg.name!r} is loaded twice")
+        self.packages[pkg.name] = pkg
+        for e in pkg.entities.values():
+            have = self.entities.get(e.name)
+            if have is None:
+                self.entities[e.name] = EntityDecl(e.name, e.key, list(e.attrs), dict(e.derived),
+                                                   e.weight, e.alias, list(e.packages))
+                continue
+            if have.key != e.key:
+                raise SpecError(f"entity {e.name!r}: key {e.key!r} in {pkg.name} but {have.key!r} "
+                                f"in {have.packages}")
+            if e.alias and have.alias and e.alias != have.alias:
+                raise SpecError(f"entity {e.name!r}: alias {e.alias!r} in {pkg.name} but {have.alias!r} elsewhere")
+            for k, v in e.derived.items():
+                if k in have.derived and have.derived[k] != v:
+                    raise SpecError(f"entity {e.name!r}: derived {k!r} differs between packages")
+            have.attrs += [a for a in e.attrs if a not in have.attrs]
+            have.derived.update(e.derived)
+            have.weight = have.weight or e.weight
+            have.alias = have.alias or e.alias
+            have.packages.append(pkg.name)
+        for link in pkg.links.values():
+            have = self.links.get(link.name)
+            if have is None:
+                self.links[link.name] = LinkDecl(link.name, link.source, link.target, link.dated,
+                                                 link.many, list(link.packages))
+            elif (have.source, have.target, have.many) != (link.source, link.target, link.many):
+                raise SpecError(f"link {link.name!r} is declared differently in {pkg.name} and {have.packages}")
+            else:
+                have.dated = have.dated or link.dated
+                have.packages.append(pkg.name)
+        for m in pkg.publishes.values():
+            self.measures[m.qualified] = m
+
+    def check(self) -> list[str]:
+        """Problems that need no data: dangling links, name clashes, bad derived inputs."""
+        problems = []
+        for link in self.links.values():
+            for end in (link.source, link.target):
+                if end not in self.entities:
+                    problems.append(f"link {link.name}: entity {end!r} is not declared by any loaded package")
+            if link.name in self.entities.get(link.source, EntityDecl("", "")).attrs:
+                problems.append(f"link {link.name}: clashes with an attribute of {link.source}")
+        aliases = {}
+        for e in self.entities.values():
+            if e.alias:
+                if e.alias in aliases:
+                    problems.append(f"alias {e.alias!r} is used by {aliases[e.alias]} and {e.name}")
+                aliases[e.alias] = e.name
+            known = set(e.columns) | set(e.derived) | {link.name for link in self.one_links(e.name)}
+            for d, src in e.derived.items():
+                tree = cexpr.parse(src)
+                for n in cexpr.names(tree):
+                    if n not in known:
+                        problems.append(f"{e.name}.{d}: reads {n!r}, which {e.name} does not declare")
+                for p in cexpr.paths(tree):
+                    if self.resolve_path(e.name, p) is None:
+                        problems.append(f"{e.name}.{d}: link path {p!r} does not resolve")
+        for pkg in self.packages.values():
+            for r in pkg.reads:
+                if r not in self.measures:
+                    problems.append(f"package {pkg.name} reads {r!r}, which no loaded package publishes")
+        return problems
+
+    def one_links(self, entity: str) -> list[LinkDecl]:
+        return [link for link in self.links.values() if link.source == entity and not link.many]
+
+    def resolve_path(self, entity: str, path: str) -> tuple[list[LinkDecl], str] | None:
+        """located_on.zone_id from buildings -> ([located_on], 'zone_id'); None if it does not resolve."""
+        parts = path.split(".")
+        hops, current = [], entity
+        for p in parts[:-1]:
+            link = self.links.get(p)
+            if link is None or link.source != current or link.many:
+                return None
+            hops.append(link)
+            current = link.target
+        last = parts[-1]
+        e = self.entities.get(current)
+        if e is None:
+            return None
+        if last in e.columns or last in e.derived:
+            return hops, last
+        link = self.links.get(last)
+        if link is not None and link.source == current and not link.many:
+            return hops, last
+        return None

@@ -172,6 +172,17 @@ shadow_price:
 In the example project (in-vehicle times to zone 105 halved), re-solving keeps
 zone 105 within 0.5% of its target; frozen prices let it overshoot by about 9%.
 
+### Capacity for any chooser
+
+`choicegraph.core.capacity.balance` is the same idea for any chooser and any
+alternatives (households and dwellings, firms and floorspace), given a
+chooser-by-alternative utility matrix, each chooser's demand and each
+alternative's supply. `balance: target` is shadow pricing as
+before (demand matches supply shares, `c += ln(T/A)`). `balance: shadow` treats
+supply as a ceiling (constants stay at or below 0). `balance: price` does the same
+and converts each constant into a price rise through the price coefficient, so a
+step can post next year's rents.
+
 ## Kernel limits
 
 The kernel refuses (FusedSpecError) mixed terms that are not a product of an
@@ -192,3 +203,25 @@ Not in the prototype: shadow pricing in format 2 specs, format 2 for destination
 for the Python DSL, estimation export for models with parameters inside data
 transforms, JAX backend, sampling of alternatives, explicit error
 terms for nested logit, logsums by car level, OMX/Zarr readers, multiprocess runs.
+
+## The general core
+
+`choicegraph.core` puts travel, land use and demography on one data model.
+Each package declares the entities and links it uses; the world holds them all,
+dated.
+
+**Entities** are declared per package in `entities.yaml` with a key, attributes,
+derived attributes (an expression, or a link path such as
+`made_by.member_of.lives_in`) and an optional weight. Packages that declare the
+same entity must agree on its key; their attributes are merged. Every row has a
+weight (1 when not declared), so a micro population and STM segments are the
+same table.
+
+**Links** (`from`, `to`, `dated`, `many`) join entities: a person is a member of a
+household, a household lives in a zone, a firm occupies a building. A link with
+one target per source reads as a column in a snapshot.
+
+**Time is a column.** Entity rows and links are versions valid from one year to
+another. `world.snapshot(2031)` is the world as of 2031; a move closes one link
+and opens another, a rent rise adds a version of the building row. Only changed
+rows are stored, so a 15-year run stays close to the size of one year.
