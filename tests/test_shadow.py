@@ -179,6 +179,7 @@ def test_damping_still_converges(dsp, frac):
     assert res.converged and res.iterations > solve_shadow_prices(dsp, frac, "w").iterations
 
 
+@pytest.mark.slow
 def test_kernel_matches_numpy(dsp, frac, kernel):
     a = solve_shadow_prices(dsp, frac, "w")
     b = solve_shadow_prices(dsp, frac, "w", kernel=kernel)
@@ -189,6 +190,7 @@ def test_kernel_matches_numpy(dsp, frac, kernel):
     np.testing.assert_allclose(a.logsums(shadow=False), b.logsums(shadow=False), atol=1e-9)
 
 
+@pytest.mark.slow
 def test_kernel_float32_halves_memory_and_converges(dsp, frac, kernel):
     d64 = kernel.destination_utilities(frac, "w")
     d32 = kernel.destination_utilities(frac, "w", dtype=np.float32)
@@ -197,6 +199,7 @@ def test_kernel_float32_halves_memory_and_converges(dsp, frac, kernel):
     assert res.converged and res.max_relative_error < TOL
 
 
+@pytest.mark.slow
 def test_kernel_od_matrices_hit_targets(dsp, frac, kernel):
     res = solve_shadow_prices(dsp, frac, "w", kernel=kernel)
     od = kernel.run(frac, "w", shadow=res.prices)
