@@ -150,6 +150,23 @@ class ShadowPrice:
 
 
 @dataclass(frozen=True)
+class Prepare:
+    """Columns one model makes on its choosers before it runs; never saved to the table.
+
+    derived: name -> formula over the chooser's columns and link paths, in any order.
+    python: an optional package function that gets the choosers and returns their key
+    plus the `adds:` columns, for logic a formula can't say.
+    """
+    derived: dict = field(default_factory=dict)
+    python: str | None = None
+    adds: tuple[str, ...] = ()
+
+    @property
+    def columns(self) -> tuple[str, ...]:
+        return tuple(self.derived) + self.adds
+
+
+@dataclass(frozen=True)
 class Sequence:
     """`sequence:` - choose round by round, each round seeing the choices before it.
 
@@ -190,6 +207,7 @@ class ChoiceModel:
     # registered under the name in alternatives_from, with one id column of that name
     alternatives_table: object = field(default=None, compare=False, repr=False)
     sequence: Sequence | None = None              # round-by-round choice (scheduling)
+    prepare: Prepare | None = None                # columns this model makes on its choosers
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -408,7 +426,33 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         logsum_inputs=logsum_inputs,
         alternatives_table=alt_table,
         sequence=_parse_sequence(raw.get("sequence"), alt_from, alt_table, f"{where}.sequence"),
+        prepare=_parse_prepare(raw.get("prepare"), f"{where}.prepare"),
     )
+
+
+def _parse_prepare(raw, where: str) -> Prepare | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: expected derived:, python: and adds:")
+    unknown = set(raw) - {"derived", "python", "adds"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use derived:, python: and adds:")
+    from .core import expr as cexpr                  # here to avoid an import cycle
+    derived = {}
+    for name, src in (raw.get("derived") or {}).items():
+        if not str(name).isidentifier():
+            raise SpecError(f"{where}.derived: {name!r} is not a valid column name")
+        cexpr.parse(str(src), f"{where}.derived.{name}")
+        derived[str(name)] = str(src)
+    python, adds = raw.get("python"), tuple(str(a) for a in (raw.get("adds") or []))
+    if bool(python) != bool(adds):
+        raise SpecError(f"{where}: python: and adds: go together; adds: lists the only columns "
+                        f"the function may return")
+    clash = sorted(set(derived) & set(adds))
+    if clash:
+        raise SpecError(f"{where}: {clash} are both derived and added by python")
+    return Prepare(derived, python, adds)
 
 
 def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
