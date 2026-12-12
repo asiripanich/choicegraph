@@ -1,4 +1,5 @@
 """Models see this year's view columns on linked tables, not only on the chooser."""
+
 import shutil
 from pathlib import Path
 
@@ -22,11 +23,12 @@ def test_a_household_column_attached_this_year_reaches_a_tour_model(tmp_path):
     pkg = proj / "packages" / "travel"
     (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEP)
     y = (pkg / "package.yaml").read_text()
-    (pkg / "package.yaml").write_text(y.replace("  - model: models/tour_mode.yaml",
-                                                "  - python: steps.no_cars\n  - model: models/tour_mode.yaml"))
+    (pkg / "package.yaml").write_text(
+        y.replace("  - model: models/tour_mode.yaml", "  - python: steps.no_cars\n  - model: models/tour_mode.yaml")
+    )
     p = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
     (proj / "project.yaml").write_text(p)
     cg = choicegraph.open(proj, households=300)
     cg.run("travel", 2025)
     shares = cg.log.where(model="tour_mode").shares()
-    assert "drive_alone" not in shares["label"].to_list()      # tours read hh.cars through person.household
+    assert "drive_alone" not in shares["label"].to_list()  # tours read hh.cars through person.household

@@ -12,6 +12,7 @@ engine through a read-only DataContext. Knows nothing about choice models.
 Tables are Polars DataFrames with an explicit ID column (no row index). The
 engine pulls numeric columns out as NumPy arrays, zero-copy where possible.
 """
+
 from __future__ import annotations
 
 import json
@@ -40,7 +41,7 @@ _DTYPE_CHECKS = {
 
 @dataclass(frozen=True)
 class Column:
-    dtype: str                 # "int", "float", "bool", "category", "str"
+    dtype: str  # "int", "float", "bool", "category", "str"
     ge: float | None = None
     le: float | None = None
     nullable: bool = False
@@ -90,6 +91,7 @@ class Derived:
 @dataclass
 class DerivedRegistry:
     """derived("households", "income_k", (pl.col("income") / 1000).clip(10, 250))"""
+
     items: list[Derived] = field(default_factory=list)
 
     def __call__(self, table: str, name: str, expr: pl.Expr) -> Derived:
@@ -99,7 +101,7 @@ class DerivedRegistry:
 
     def apply(self, tables: dict[str, pl.DataFrame]) -> dict[str, pl.DataFrame]:
         out = dict(tables)
-        for d in self.items:                       # registration order = dependency order
+        for d in self.items:  # registration order = dependency order
             df = out[d.table]
             missing = [c for c in d.inputs if c not in df.columns]
             if missing:
@@ -109,7 +111,7 @@ class DerivedRegistry:
 
 
 # ---------------------------------------------------------------- skims
-PARALLEL_GATHER_MIN = 200_000   # rows; below this numpy's single-threaded gather is quicker than starting threads
+PARALLEL_GATHER_MIN = 200_000  # rows; below this numpy's single-threaded gather is quicker than starting threads
 _gather_kernel = None
 
 
@@ -131,9 +133,15 @@ def gather_od(m: np.ndarray, o: np.ndarray, d: np.ndarray, rows: np.ndarray, out
             for i in numba.prange(rows.size):
                 r = rows[i]
                 out[r] = m[o[r], d[r]]
+
         _gather_kernel = kernel
-    _gather_kernel(np.asarray(m), np.ascontiguousarray(o, dtype=np.int64), np.ascontiguousarray(d, dtype=np.int64),
-                   np.ascontiguousarray(rows, dtype=np.int64), out)
+    _gather_kernel(
+        np.asarray(m),
+        np.ascontiguousarray(o, dtype=np.int64),
+        np.ascontiguousarray(d, dtype=np.int64),
+        np.ascontiguousarray(rows, dtype=np.int64),
+        out,
+    )
 
 
 class PeriodGroups:
@@ -151,7 +159,7 @@ class PeriodGroups:
             flat = self.codes.ravel()
             order = np.argsort(flat, kind="stable")
             bounds = np.searchsorted(flat[order], np.arange(len(self.labels) + 1))
-            self._rows = [(str(self.labels[i]), order[bounds[i]:bounds[i + 1]]) for i in range(len(self.labels))]
+            self._rows = [(str(self.labels[i]), order[bounds[i] : bounds[i + 1]]) for i in range(len(self.labels))]
         return self._rows
 
 
@@ -185,7 +193,7 @@ class Skims:
         return self._order[pos].reshape(zones.shape)
 
     def lookup(self, name: str, orig, dest, period) -> np.ndarray:
-        if isinstance(period, PeriodGroups):            # tuned path: no per-call string sort
+        if isinstance(period, PeriodGroups):  # tuned path: no per-call string sort
             o, d = self.positions(orig).ravel(), self.positions(dest).ravel()
             out = np.empty(o.shape, dtype=float)
             for label, rows in period.rows():
@@ -215,8 +223,9 @@ class Skims:
     @classmethod
     def open(cls, folder: str | Path, **kw) -> "Skims":
         folder = Path(folder)
-        if (folder / "manifest.json").exists():        # skim store: lazy, float32, shared
+        if (folder / "manifest.json").exists():  # skim store: lazy, float32, shared
             from .skimstore import SkimStore
+
             return SkimStore.open(folder, **kw)
         index = json.loads((folder / "index.json").read_text())
         mats = {(e["name"], e["period"]): np.load(folder / e["file"], mmap_mode="r") for e in index}
@@ -238,6 +247,7 @@ class DataContext:
     population segment, so the same spec that reads hh.cars from a households
     table in micro-simulation reads it from the segment row instead.
     """
+
     tables: dict[str, pl.DataFrame]
     ids: dict[str, str]
     relations: dict[str, tuple[str, str] | str] = field(default_factory=dict)
@@ -248,14 +258,14 @@ class DataContext:
     # specs read chooser x alternative features from it, e.g. tt.fits, tt.adjacent_before
     timetables: dict = field(default_factory=dict)
 
-
     def with_table(self, name: str, df: pl.DataFrame, id_column: str | None = None) -> "DataContext":
         """New context with one table replaced; the original is untouched."""
         ids = {**self.ids, name: id_column or self.ids[name]}
         if ids[name] not in df.columns:
             raise DataError(f"table {name!r} has no id column {ids[name]!r}")
-        return DataContext({**self.tables, name: df}, ids, self.relations, self.skims, self.zones,
-                           timetables=self.timetables)  # keep timetables
+        return DataContext(
+            {**self.tables, name: df}, ids, self.relations, self.skims, self.zones, timetables=self.timetables
+        )  # keep timetables
 
     def table(self, name: str) -> pl.DataFrame:
         try:
@@ -282,7 +292,9 @@ class DataContext:
             raise DataError(f"{int(bad.sum())} keys have no match in {table}")
         return order[pos]
 
-    def check(self, choosers: pl.DataFrame, refs: set[Ref], submodels: set[str] | frozenset[str] = frozenset()) -> list[str]:
+    def check(
+        self, choosers: pl.DataFrame, refs: set[Ref], submodels: set[str] | frozenset[str] = frozenset()
+    ) -> list[str]:
         """List every reference that cannot be resolved, without computing anything."""
         problems = []
         chooser_cols = set(choosers.columns)
@@ -306,6 +318,7 @@ class DataContext:
                 problems.append(f"{r}: no skim named {r.name!r}")
             elif r.ns in self.timetables:  # timetable features
                 from .timetable import FEATURES
+
                 tt, owner = self.timetables[r.ns]
                 if r.name not in FEATURES:
                     problems.append(f"{r}: unknown timetable feature; known: {sorted(FEATURES)}")

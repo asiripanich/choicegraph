@@ -15,6 +15,7 @@ uv run pytest --runslow                                            # also run te
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
 uv run pytest -q --runslow                                         # what CI runs on every PR
 uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
+uv run ruff format --check .                                       # formatting; run `uv run ruff format .` to fix
 uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
 uv run pytest -q --runslow --cov                                   # tests with coverage; CI fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
@@ -27,10 +28,11 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
-before pushing; CI runs the same commands. Ruff checks bug rules only (config in
-`pyproject.toml`); for style, match the surrounding code. Fix a finding rather than
-silencing it; a `# noqa` or `# type: ignore[code]` needs a reason after it. Type new
-functions' parameters and returns; narrow `X | None` with a check instead of ignoring it.
+before pushing; CI runs the same commands. Ruff checks bug rules only, and
+`uv run ruff format .` sets the style (config in `pyproject.toml`). Fix a finding
+rather than silencing it; a `# noqa` or `# type: ignore[code]` needs a reason after it.
+Type new functions' parameters and returns; narrow `X | None` with a check instead of
+ignoring it.
 
 Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV, and

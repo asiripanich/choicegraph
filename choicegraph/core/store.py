@@ -16,6 +16,7 @@ close to the size of one year.
     snap.table("buildings")     # attrs + links as columns + derived attrs, as of 2031
     snap.context("tours")       # a DataContext for the choice engine
 """
+
 from __future__ import annotations
 
 import ast
@@ -36,12 +37,13 @@ from .decl import WEIGHT, Declarations
 
 FOREVER = 2**31 - 1
 _FROM, _TO = "_from", "_to"
-_RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}     # person and hh are ordinary names here
+_RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 
 
 class World:
-    def __init__(self, decl: Declarations, skims: Skims | None = None, zones: str = "zones",
-                 streams: RandomStreams | None = None):
+    def __init__(
+        self, decl: Declarations, skims: Skims | None = None, zones: str = "zones", streams: RandomStreams | None = None
+    ):
         problems = decl.check()
         if problems:
             raise DataError("declarations do not fit together:\n  " + "\n  ".join(problems))
@@ -62,9 +64,11 @@ class World:
 
     @property
     def skims(self):
-        raise DataError("skims are not read through the world: a model reads them through od./do. terms in "
-                        "its spec, and a python step through step.skims, after naming them under skims: "
-                        "in package.yaml")
+        raise DataError(
+            "skims are not read through the world: a model reads them through od./do. terms in "
+            "its spec, and a python step through step.skims, after naming them under skims: "
+            "in package.yaml"
+        )
 
     # ---------------------------------------------------------------- random inputs
     def draw(self, name: str, keys) -> np.ndarray:
@@ -150,7 +154,8 @@ class World:
         rows = self._rows[name]
         active = (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)
         self._rows[name] = rows.with_columns(
-            pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+            pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO)
+        )
         for lname, link in self.decl.links.items():
             if lname not in self._links:
                 continue
@@ -163,7 +168,8 @@ class World:
             if cond is not None:
                 lf = self._links[lname]
                 self._links[lname] = lf.with_columns(
-                    pl.when(cond & (pl.col(_TO) > year)).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+                    pl.when(cond & (pl.col(_TO) > year)).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO)
+                )
         self._changed()
 
     def link(self, name: str, sources, targets, year: int) -> None:
@@ -171,8 +177,9 @@ class World:
         For a one-target link the source's current link is closed first (a move, a new job)."""
         decl = self.decl.links.get(name)
         if decl is None:
-            raise DataError(f"link {name!r} is not declared; name a link by its entity and name, "
-                            f"such as persons.household")
+            raise DataError(
+                f"link {name!r} is not declared; name a link by its entity and name, such as persons.household"
+            )
         sources = np.asarray(sources, dtype=np.int64)
         targets = np.asarray(targets, dtype=np.int64)
         if sources.shape != targets.shape:
@@ -185,14 +192,21 @@ class World:
                 src = pl.Series(sources).implode()
                 open_ = (pl.col(_TO) > year) & pl.col("source").is_in(src)
                 if not decl.dated and current.filter(open_ & (pl.col(_FROM) < year)).height:
-                    raise DataError(f"link {name} is not dated, so it cannot change after it is set; "
-                                    f"declare it with dated: true")
+                    raise DataError(
+                        f"link {name} is not dated, so it cannot change after it is set; declare it with dated: true"
+                    )
                 current = current.filter(~(open_ & (pl.col(_FROM) == year)))
                 current = current.with_columns(
-                    pl.when(open_).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
-        new = pl.DataFrame({"source": sources, "target": targets,
-                            _FROM: np.full(len(sources), year, np.int32),
-                            _TO: np.full(len(sources), FOREVER, np.int32)})
+                    pl.when(open_).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO)
+                )
+        new = pl.DataFrame(
+            {
+                "source": sources,
+                "target": targets,
+                _FROM: np.full(len(sources), year, np.int32),
+                _TO: np.full(len(sources), FOREVER, np.int32),
+            }
+        )
         self._links[name] = new if current is None else pl.concat([current, new], how="vertical_relaxed")
         self._changed()
 
@@ -203,7 +217,10 @@ class World:
         lf = self._links[name]
         self._links[name] = lf.with_columns(
             pl.when((pl.col(_TO) > year) & pl.col("source").is_in(src))
-            .then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+            .then(pl.lit(year, pl.Int32))
+            .otherwise(pl.col(_TO))
+            .alias(_TO)
+        )
         self._changed()
 
     def publish(self, measure: str, df: pl.DataFrame, year: int) -> None:
@@ -244,8 +261,9 @@ class World:
         return self._rows[name]
 
     def link_history(self, name: str) -> pl.DataFrame:
-        return self._links.get(name, pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64,
-                                                          _FROM: pl.Int32, _TO: pl.Int32}))
+        return self._links.get(
+            name, pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64, _FROM: pl.Int32, _TO: pl.Int32})
+        )
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path) -> None:
@@ -283,8 +301,8 @@ class Snapshot:
 
     def __post_init__(self) -> None:
         self._tables: dict[str, pl.DataFrame] = {}
-        self._partial: dict[str, pl.DataFrame] = {}    # derived columns worked out so far
-        self._building: set[tuple[str, str]] = set()   # (entity, derived column) being worked out
+        self._partial: dict[str, pl.DataFrame] = {}  # derived columns worked out so far
+        self._building: set[tuple[str, str]] = set()  # (entity, derived column) being worked out
 
     def _active(self, df: pl.DataFrame) -> pl.DataFrame:
         return df.filter((pl.col(_FROM) <= self.year) & (pl.col(_TO) > self.year)).drop(_FROM, _TO)
@@ -353,7 +371,9 @@ class Snapshot:
             extra = [c for c in got.columns if c not in df.columns]
             if extra:
                 df = df.with_columns(got.select(extra))
-            self._partial[name] = df.with_columns(cexpr.to_polars(tree, self.year, self.world._skims).alias(d)).drop(tmp)
+            self._partial[name] = df.with_columns(cexpr.to_polars(tree, self.year, self.world._skims).alias(d)).drop(
+                tmp
+            )
         finally:
             self._building.discard((name, d))
 
@@ -365,9 +385,9 @@ class Snapshot:
         inner = agg.args[1] if len(agg.args) > 1 else None
         need = set() if inner is None else cexpr.names(inner) | {q.split(".")[0] for q in cexpr.paths(inner)}
         rows = self.columns(related, need)
-        if link.many:                                 # this entity -> many related rows
+        if link.many:  # this entity -> many related rows
             pairs = self.links(link.id).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
-        else:                                         # related rows point here (back:)
+        else:  # related rows point here (back:)
             pairs = rows.select(pl.col(rkey), pl.col(link.name).alias("_owner"))
         f = agg.func.id
         if len(agg.args) > 1:
@@ -380,10 +400,16 @@ class Snapshot:
         else:
             rows = rows.select(rkey, pl.lit(True).alias("_v"))
         joined = pairs.join(rows, on=rkey, how="inner")
-        value = {"count": pl.col("_v").cast(pl.Int64).sum(), "sum": pl.col("_v").sum(),
-                 "any": pl.col("_v").cast(pl.Boolean).any(), "mean": pl.col("_v").mean()}[f]
+        value = {
+            "count": pl.col("_v").cast(pl.Int64).sum(),
+            "sum": pl.col("_v").sum(),
+            "any": pl.col("_v").cast(pl.Boolean).any(),
+            "mean": pl.col("_v").mean(),
+        }[f]
         per = joined.group_by("_owner").agg(value.alias("_agg"))
-        out = df.select(pl.col(key)).join(per, left_on=key, right_on="_owner", how="left", maintain_order="left")["_agg"]
+        out = df.select(pl.col(key)).join(per, left_on=key, right_on="_owner", how="left", maintain_order="left")[
+            "_agg"
+        ]
         if f in ("count", "sum"):
             out = out.fill_null(0)
         elif f == "any":
@@ -400,8 +426,9 @@ class Snapshot:
         for link in hops[1:]:
             source_table = self.columns(link.source, set())
             k = self.world._entity(link.source).key
-            keys = pl.DataFrame({k: keys}).join(source_table.select(k, link.name), on=k, how="left",
-                                                maintain_order="left")[link.name]
+            keys = pl.DataFrame({k: keys}).join(
+                source_table.select(k, link.name), on=k, how="left", maintain_order="left"
+            )[link.name]
         target = hops[-1].target if hops else name
         t = self.columns(target, {last})
         k = self.world._entity(target).key
@@ -416,7 +443,7 @@ class Snapshot:
         """
         decl = self.world.decl
         out: dict[str, tuple[str, str]] = {}
-        frontier: list[tuple[str, str | None]] = [(chooser, None)]   # (entity, namespace that reaches it)
+        frontier: list[tuple[str, str | None]] = [(chooser, None)]  # (entity, namespace that reaches it)
         seen = {chooser}
         while frontier:
             nxt: list[tuple[str, str | None]] = []
@@ -433,13 +460,18 @@ class Snapshot:
                             out[ns] = (target, key)
                     if target not in seen:
                         seen.add(target)
-                        nxt.append((target, names[-1] if names[-1] in out and out[names[-1]][1] == key
-                                    else link.name))
+                        nxt.append((target, names[-1] if names[-1] in out and out[names[-1]][1] == key else link.name))
             frontier = nxt
         return out
 
-    def context(self, chooser: str, choosers: pl.DataFrame | None = None, alternatives: str | None = None,
-                alt_table: pl.DataFrame | None = None, table=None) -> DataContext:
+    def context(
+        self,
+        chooser: str,
+        choosers: pl.DataFrame | None = None,
+        alternatives: str | None = None,
+        alt_table: pl.DataFrame | None = None,
+        table=None,
+    ) -> DataContext:
         """A DataContext for the engine, with namespaces from the declared links.
 
         `table(name)` supplies every table (default: this snapshot's); a project

@@ -8,6 +8,7 @@ travel-only STM run and the full three-package run.
 segment_size > 1 turns the population into weighted rows: each household row
 stands for segment_size households, which is how an STM segment is held.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -55,8 +56,9 @@ def _skims(dist):
     return Skims(ZONES, mats)
 
 
-def build(world, year: int, *, packages=None, households: int = 1500, firms: int = 300,
-          segment_size: int = 1, seed: int = 7) -> None:
+def build(
+    world, year: int, *, packages=None, households: int = 1500, firms: int = 300, segment_size: int = 1, seed: int = 7
+) -> None:
     rng = np.random.default_rng(seed)
     decl = world.decl
 
@@ -76,23 +78,39 @@ def build(world, year: int, *, packages=None, households: int = 1500, firms: int
     n_hh = households // segment_size
     attract = np.where(ZONES == CBD, 0.5, 1.0) * rng.uniform(0.6, 1.4, len(ZONES))
     home = rng.choice(ZONES, n_hh, p=attract / attract.sum())
-    hh = pl.DataFrame({"hh_id": np.arange(1, n_hh + 1), "income": rng.lognormal(11.3, 0.5, n_hh).round(),
-                       "cars": rng.choice([0, 1, 2, 3], n_hh, p=[0.1, 0.4, 0.4, 0.1]),
-                       "weight": np.full(n_hh, float(segment_size))})
+    hh = pl.DataFrame(
+        {
+            "hh_id": np.arange(1, n_hh + 1),
+            "income": rng.lognormal(11.3, 0.5, n_hh).round(),
+            "cars": rng.choice([0, 1, 2, 3], n_hh, p=[0.1, 0.4, 0.4, 0.1]),
+            "weight": np.full(n_hh, float(segment_size)),
+        }
+    )
     size = rng.choice([1, 2, 3, 4], n_hh, p=[0.25, 0.35, 0.2, 0.2])
     member = np.repeat(hh["hh_id"].to_numpy(), size)
     n_p = len(member)
     age = rng.integers(0, 90, n_p)
     worker = (age >= 22) & (age < 67) & (rng.random(n_p) < 0.75)
-    persons = pl.DataFrame({
-        "person_id": np.arange(1, n_p + 1), "birth_year": year - age, "female": rng.random(n_p) < 0.5,
-        "has_licence": (age >= 17) & (rng.random(n_p) < 0.85), "worker": worker,
-        "weight": np.full(n_p, float(segment_size)),
-    })
+    persons = pl.DataFrame(
+        {
+            "person_id": np.arange(1, n_p + 1),
+            "birth_year": year - age,
+            "female": rng.random(n_p) < 0.5,
+            "has_licence": (age >= 17) & (rng.random(n_p) < 0.85),
+            "worker": worker,
+            "weight": np.full(n_p, float(segment_size)),
+        }
+    )
     used = np.bincount(np.searchsorted(ZONES, home), minlength=len(ZONES)) * segment_size
-    zones = pl.DataFrame({"zone_id": ZONES, "jobs": jobs, "dwellings": np.ceil(used * 1.15 + 5),
-                          "parking_cost": np.where(ZONES == CBD, 20.0, 0.0),
-                          "is_cbd": (ZONES == CBD).astype(np.int64)})
+    zones = pl.DataFrame(
+        {
+            "zone_id": ZONES,
+            "jobs": jobs,
+            "dwellings": np.ceil(used * 1.15 + 5),
+            "parking_cost": np.where(ZONES == CBD, 20.0, 0.0),
+            "is_cbd": (ZONES == CBD).astype(np.int64),
+        }
+    )
     add("zones", zones)
     add("households", hh)
     add("persons", persons)
@@ -105,9 +123,14 @@ def build(world, year: int, *, packages=None, households: int = 1500, firms: int
     if "firms" not in decl.entities:
         return
     parcel_zone = np.repeat(ZONES, 3)
-    parcels = pl.DataFrame({"parcel_id": np.arange(1, len(parcel_zone) + 1), "zone_id": parcel_zone,
-                            "area_m2": rng.uniform(2000, 8000, len(parcel_zone)).round(),
-                            "zoning": rng.choice(["commercial", "mixed"], len(parcel_zone))})
+    parcels = pl.DataFrame(
+        {
+            "parcel_id": np.arange(1, len(parcel_zone) + 1),
+            "zone_id": parcel_zone,
+            "area_m2": rng.uniform(2000, 8000, len(parcel_zone)).round(),
+            "zoning": rng.choice(["commercial", "mixed"], len(parcel_zone)),
+        }
+    )
     add("parcels", parcels)
     b_parcel = np.repeat(parcels["parcel_id"].to_numpy(), 2)
     b_zone = np.repeat(parcel_zone, 2)
@@ -118,13 +141,23 @@ def build(world, year: int, *, packages=None, households: int = 1500, firms: int
     employees = np.clip(rng.lognormal(2.6, 0.9, n_f).round(), 2, 400)
     pick = rng.choice(nb, n_f, p=np.exp(-centre / 8) / np.exp(-centre / 8).sum())
     need = np.bincount(pick, weights=employees * 25, minlength=nb)
-    buildings = pl.DataFrame({"bldg_id": np.arange(1, nb + 1), "floorspace": np.round(need * 1.3 + 400),
-                              "use": rng.choice(["office", "industrial", "retail"], nb, p=[0.5, 0.3, 0.2]),
-                              "price": price.round(1)})
+    buildings = pl.DataFrame(
+        {
+            "bldg_id": np.arange(1, nb + 1),
+            "floorspace": np.round(need * 1.3 + 400),
+            "use": rng.choice(["office", "industrial", "retail"], nb, p=[0.5, 0.3, 0.2]),
+            "price": price.round(1),
+        }
+    )
     add("buildings", buildings)
     link("buildings.parcel", buildings["bldg_id"].to_numpy(), b_parcel)
-    f = pl.DataFrame({"firm_id": np.arange(1, n_f + 1),
-                      "sector": rng.choice(["services", "industry", "retail"], n_f), "employees": employees,
-                      "weight": np.ones(n_f)})
+    f = pl.DataFrame(
+        {
+            "firm_id": np.arange(1, n_f + 1),
+            "sector": rng.choice(["services", "industry", "retail"], n_f),
+            "employees": employees,
+            "weight": np.ones(n_f),
+        }
+    )
     add("firms", f)
     link("firms.building", f["firm_id"].to_numpy(), buildings["bldg_id"].to_numpy()[pick])

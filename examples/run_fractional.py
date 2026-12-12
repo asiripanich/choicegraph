@@ -4,6 +4,7 @@ The same four specs run two ways:
   fractional : weighted segments, branch / expected / aggregate, no random draws
   micro      : the same population as individuals, simulate at every step
 """
+
 import time
 from pathlib import Path
 
@@ -43,8 +44,7 @@ def run_fractional(ctx):
 
 def run_micro(ctx, seed):
     s = RandomStreams(seed)
-    persons = ctx.table("segments").with_columns(
-        cars=pl.Series(car.bind(ctx).choose(s)).replace_strict(CARS))
+    persons = ctx.table("segments").with_columns(cars=pl.Series(car.bind(ctx).choose(s)).replace_strict(CARS))
     ctx = ctx.with_table("segments", persons)
     n = pl.Series(freq.bind(ctx).choose(s)).replace_strict(TOURS).to_numpy()
     tours = persons[np.repeat(np.arange(persons.height), n)].with_columns(tour_id=pl.int_range(1, n.sum() + 1))
@@ -74,12 +74,14 @@ if __name__ == "__main__":
     cells = frac.rename({"weight": "fractional"})
     for r in runs:
         cells = cells.join(r, on=KEYS, how="full", coalesce=True)
-    cells = cells.fill_null(0.0).with_columns(
-        micro_mean=pl.mean_horizontal([f"run_{s}" for s in range(10)]))
+    cells = cells.fill_null(0.0).with_columns(micro_mean=pl.mean_horizontal([f"run_{s}" for s in range(10)]))
 
     print("\ntours by mode")
-    print(cells.group_by("alternative").agg(pl.col("fractional", "micro_mean", "run_0").sum().round(0))
-          .sort("alternative"))
+    print(
+        cells.group_by("alternative")
+        .agg(pl.col("fractional", "micro_mean", "run_0").sum().round(0))
+        .sort("alternative")
+    )
 
     def misallocated(col):
         return 0.5 * (cells[col] - cells["fractional"]).abs().sum() / cells["fractional"].sum()

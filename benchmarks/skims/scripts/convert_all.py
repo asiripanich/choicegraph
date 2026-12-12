@@ -1,6 +1,7 @@
 """Convert the source OMX into every candidate format, timing each writer.
 usage: convert_all.py SRC.omx OUTDIR [formats,...]
 All outputs hold float32 (the source is float64)."""
+
 import json, os, sys, time, shutil
 import numpy as np
 import h5py
@@ -26,7 +27,7 @@ if on("npy") or not os.path.exists(npy):
     os.makedirs(npy, exist_ok=True)
     for n in names:
         a = np.empty((Z, Z), np.float32)
-        f["data"][n].read_direct(a)          # h5py casts f64 -> f32 while reading
+        f["data"][n].read_direct(a)  # h5py casts f64 -> f32 while reading
         np.save(f"{npy}/{n}.npy", a)
     np.save(f"{npy}/_zones.npy", zones)
     json.dump(names, open(f"{npy}/_names.json", "w"))
@@ -46,10 +47,11 @@ def omx_variant(path, **kw):
     return time.time() - t
 
 
-if on("omx_f32_gzip"):    # conforming OMX: chunked + gzip, row-band chunks
-    times["omx_f32_gzip"] = omx_variant(f"{outdir}/omx_f32_gzip.omx", chunks=(64, Z), compression="gzip",
-                                        compression_opts=1, shuffle=True)
-if on("omx_f32_raw"):     # conforming OMX: chunked, no compression
+if on("omx_f32_gzip"):  # conforming OMX: chunked + gzip, row-band chunks
+    times["omx_f32_gzip"] = omx_variant(
+        f"{outdir}/omx_f32_gzip.omx", chunks=(64, Z), compression="gzip", compression_opts=1, shuffle=True
+    )
+if on("omx_f32_raw"):  # conforming OMX: chunked, no compression
     times["omx_f32_raw"] = omx_variant(f"{outdir}/omx_f32_raw.omx", chunks=(64, Z))
 if on("omx_f32_contig"):  # contiguous: fails OMX validator check 6, but every HDF5 reader opens it
     times["omx_f32_contig"] = omx_variant(f"{outdir}/omx_f32_contig.omx")
@@ -57,8 +59,11 @@ if on("omx_f32_contig"):  # contiguous: fails OMX validator check 6, but every H
 if on("zarr_lz4") or on("zarr_zstd"):
     import zarr
     from zarr.codecs import BloscCodec
-    for fmt, codec in (("zarr_lz4", BloscCodec(cname="lz4", clevel=5, shuffle="shuffle")),
-                       ("zarr_zstd", BloscCodec(cname="zstd", clevel=3, shuffle="shuffle"))):
+
+    for fmt, codec in (
+        ("zarr_lz4", BloscCodec(cname="lz4", clevel=5, shuffle="shuffle")),
+        ("zarr_zstd", BloscCodec(cname="zstd", clevel=3, shuffle="shuffle")),
+    ):
         if not on(fmt):
             continue
         t = time.time()
@@ -73,15 +78,19 @@ if on("zarr_lz4") or on("zarr_zstd"):
 
 if on("feather") or on("feather_lz4") or on("parquet"):
     import pyarrow as pa, pyarrow.feather as pf, pyarrow.parquet as pq
+
     tab = pa.table({n: pa.array(np.asarray(mats[n]).ravel()) for n in names})
     if on("feather"):
-        t = time.time(); pf.write_feather(tab, f"{outdir}/wide.feather", compression="uncompressed")
+        t = time.time()
+        pf.write_feather(tab, f"{outdir}/wide.feather", compression="uncompressed")
         times["feather"] = time.time() - t
     if on("feather_lz4"):
-        t = time.time(); pf.write_feather(tab, f"{outdir}/wide_lz4.feather", compression="lz4")
+        t = time.time()
+        pf.write_feather(tab, f"{outdir}/wide_lz4.feather", compression="lz4")
         times["feather_lz4"] = time.time() - t
     if on("parquet"):
-        t = time.time(); pq.write_table(tab, f"{outdir}/wide.parquet", compression="zstd", row_group_size=1 << 20)
+        t = time.time()
+        pq.write_table(tab, f"{outdir}/wide.parquet", compression="zstd", row_group_size=1 << 20)
         times["parquet"] = time.time() - t
 
 old = json.load(open(f"{outdir}/_convert_times.json")) if os.path.exists(f"{outdir}/_convert_times.json") else {}

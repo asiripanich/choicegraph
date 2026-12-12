@@ -19,6 +19,7 @@ The columns go on the zones for this year, for later steps to read. Nothing is
 chosen, so the step logs nothing. Columns at other periods go in a second spec
 and step.
 """
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -33,8 +34,10 @@ from ...spec import SpecError
 def accessibility(step, model, compiled):
     zones = model.choosers
     if model.alternatives_from:
-        raise SpecError(f"{model.name}: an accessibility spec names its columns as options; "
-                        f"leave out alternatives_from, every {zones} row is a destination")
+        raise SpecError(
+            f"{model.name}: an accessibility spec names its columns as options; "
+            f"leave out alternatives_from, every {zones} row is a destination"
+        )
     table = step.table(zones)
     key = step.project.declarations.entities[zones].key
     data = step.snapshot.context(zones, choosers=table, table=step.table)

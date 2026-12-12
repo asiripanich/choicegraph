@@ -46,6 +46,7 @@ addopts = "--durations=5"
 
 [tool.ruff]
 target-version = "py311"
+line-length = 120
 
 [tool.ruff.lint]
 # Bug rules only: syntax errors, pyflakes (undefined or unused names) and bugbear.

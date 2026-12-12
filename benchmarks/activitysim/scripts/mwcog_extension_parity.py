@@ -13,6 +13,7 @@ parking and telecommute frequency over the seeds. Work zones and workplace logsu
 come from each run's workplace_location checkpoint, so every model sees ActivitySim's
 inputs.
 """
+
 import sys
 from pathlib import Path
 
@@ -33,8 +34,12 @@ def read(seed, table):
 
 
 def project(seed):
-    cg = choicegraph.open(MWCOG, data_dir=D, skim_store=S,
-                          workplaces=f"{R}/ref{seed}/pipeline.parquetpipeline/persons/workplace_location.parquet")
+    cg = choicegraph.open(
+        MWCOG,
+        data_dir=D,
+        skim_store=S,
+        workplaces=f"{R}/ref{seed}/pipeline.parquetpipeline/persons/workplace_location.parquet",
+    )
     cg.streams = RandomStreams(seed)
     return cg
 
@@ -54,30 +59,110 @@ def check(name, ours, theirs, key, cols, tol=1e-6):
 
 
 cg = project(0)
-check("land_use", cg.world.snapshot(YEAR).table("zones"), read(0, "land_use"), "zone_id", ["household_density", "employment_density", "density_index"])
+check(
+    "land_use",
+    cg.world.snapshot(YEAR).table("zones"),
+    read(0, "land_use"),
+    "zone_id",
+    ["household_density", "employment_density", "density_index"],
+)
 cg.simulate()
-acc = read(0, "accessibility")       # ActivitySim writes zone ids as TAZ numbers
+acc = read(0, "accessibility")  # ActivitySim writes zone ids as TAZ numbers
 check("accessibility", cg.view("zones", YEAR), acc, "zone_id", [c for c in acc.columns if c != "zone_id"], tol=1e-3)
 hh = cg.view("households", YEAR)
-check("households", hh, read(0, "households"), "household_id",
-      ["income_in_thousands", "income_segment", "num_workers", "num_non_workers", "num_drivers", "num_adults",
-       "num_children", "num_young_children", "num_children_5_to_15", "num_children_6_to_12",
-       "num_children_16_to_17", "num_college_age", "num_young_adults", "non_family", "family", "home_is_urban",
-       "home_is_rural", "num_predrive_child", "num_nonworker_adults", "num_fullTime_workers",
-       "num_partTime_workers", "retired_adults_only_hh", "hh_work_auto_savings_ratio"])
+check(
+    "households",
+    hh,
+    read(0, "households"),
+    "household_id",
+    [
+        "income_in_thousands",
+        "income_segment",
+        "num_workers",
+        "num_non_workers",
+        "num_drivers",
+        "num_adults",
+        "num_children",
+        "num_young_children",
+        "num_children_5_to_15",
+        "num_children_6_to_12",
+        "num_children_16_to_17",
+        "num_college_age",
+        "num_young_adults",
+        "non_family",
+        "family",
+        "home_is_urban",
+        "home_is_rural",
+        "num_predrive_child",
+        "num_nonworker_adults",
+        "num_fullTime_workers",
+        "num_partTime_workers",
+        "retired_adults_only_hh",
+        "hh_work_auto_savings_ratio",
+    ],
+)
 per = cg.view("persons", YEAR)
 wp = pl.read_parquet(f"{R}/ref0/pipeline.parquetpipeline/persons/workplace_location.parquet")
-check("persons", per, wp, "person_id",
-      ["age_0_to_5", "age_6_to_12", "age_16_to_19", "age_16_p", "adult", "young", "old", "male", "female",
-       "pemploy", "pstudent", "ptype", "has_non_worker", "has_retiree", "has_preschool_kid", "has_driving_kid",
-       "has_school_kid", "has_full_time", "has_part_time", "has_university", "student_is_employed",
-       "nonstudent_to_school", "is_student", "is_gradeschool", "is_highschool", "is_university", "school_segment",
-       "is_worker", "PNUM", "income", "income_in_thousands", "income_segment", "is_fulltime_worker",
-       "is_parttime_worker", "is_income_less25K", "is_income_25K_to_60K", "is_income_60K_to_120K",
-       "is_income_greater60K", "is_income_greater120K", "is_non_worker_in_HH", "is_all_adults_full_time_workers",
-       "is_pre_drive_child_in_HH", "has_young_children", "has_children_6_to_12", "hh_child", "distance_to_work",
-       "workplace_in_cbd", "work_zone_area_type", "roundtrip_auto_time_to_work", "work_auto_savings",
-       "work_auto_savings_ratio"], tol=1e-3)
+check(
+    "persons",
+    per,
+    wp,
+    "person_id",
+    [
+        "age_0_to_5",
+        "age_6_to_12",
+        "age_16_to_19",
+        "age_16_p",
+        "adult",
+        "young",
+        "old",
+        "male",
+        "female",
+        "pemploy",
+        "pstudent",
+        "ptype",
+        "has_non_worker",
+        "has_retiree",
+        "has_preschool_kid",
+        "has_driving_kid",
+        "has_school_kid",
+        "has_full_time",
+        "has_part_time",
+        "has_university",
+        "student_is_employed",
+        "nonstudent_to_school",
+        "is_student",
+        "is_gradeschool",
+        "is_highschool",
+        "is_university",
+        "school_segment",
+        "is_worker",
+        "PNUM",
+        "income",
+        "income_in_thousands",
+        "income_segment",
+        "is_fulltime_worker",
+        "is_parttime_worker",
+        "is_income_less25K",
+        "is_income_25K_to_60K",
+        "is_income_60K_to_120K",
+        "is_income_greater60K",
+        "is_income_greater120K",
+        "is_non_worker_in_HH",
+        "is_all_adults_full_time_workers",
+        "is_pre_drive_child_in_HH",
+        "has_young_children",
+        "has_children_6_to_12",
+        "hh_child",
+        "distance_to_work",
+        "workplace_in_cbd",
+        "work_zone_area_type",
+        "roundtrip_auto_time_to_work",
+        "work_auto_savings",
+        "work_auto_savings_ratio",
+    ],
+    tol=1e-3,
+)
 
 MODELS = [  # (table, column, our value -> ActivitySim's)
     ("persons", "work_from_home", [False, True]),
@@ -111,4 +196,6 @@ for table, column, values in MODELS:
     se = np.sqrt((o.var(0, ddof=1) + t.var(0, ddof=1)) / SEEDS + 1e-12)
     print(f" {column}")
     for i, v in enumerate(values):
-        print(f"   {str(v):>15}  {o[:, i].mean():.4f}  {t[:, i].mean():.4f}  {(o[:, i].mean() - t[:, i].mean()) / se[i]:+.2f}")
+        print(
+            f"   {str(v):>15}  {o[:, i].mean():.4f}  {t[:, i].mean():.4f}  {(o[:, i].mean() - t[:, i].mean()) / se[i]:+.2f}"
+        )

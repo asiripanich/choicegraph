@@ -1,4 +1,5 @@
 """Skim store: conversion from OMX, lazy float32 access, engine wiring."""
+
 import sys
 from pathlib import Path
 
@@ -9,8 +10,17 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
 from toy_data import build_context  # noqa: E402
 
-from choicegraph import DataContext, DataError, SkimStore, SkimStoreWriter, Skims, compile_model, \
-    convert_omx, export_omx, load_spec  # noqa: E402
+from choicegraph import (
+    DataContext,
+    DataError,
+    SkimStore,
+    SkimStoreWriter,
+    Skims,
+    compile_model,
+    convert_omx,
+    export_omx,
+    load_spec,
+)  # noqa: E402
 from choicegraph.skimstore import store_digest, sync_store  # noqa: E402
 
 h5py = pytest.importorskip("h5py")
@@ -58,7 +68,7 @@ def test_convert_keeps_names_periods_and_zone_mapping(omx, tmp_path):
 
 
 def test_convert_keeps_an_attribute_with_no_value_as_null(omx, tmp_path):
-    path, mats, zones = omx                     # ActivitySim's prototype_mwcog skims have such attributes
+    path, mats, zones = omx  # ActivitySim's prototype_mwcog skims have such attributes
     with h5py.File(path, "a") as f:
         f["data"]["DIST"].attrs["description"] = h5py.Empty("S1")
     s = SkimStore(convert_omx(path, tmp_path / "store"))
@@ -172,7 +182,7 @@ def test_sync_to_local_copy_and_reuse(omx, tmp_path):
     s = SkimStore.open(src, local_copy=tmp_path / "local")
     assert s.folder == tmp_path / "local" and store_digest(src) == store_digest(s.folder)
     first = (tmp_path / "local" / "CAR_TIME__AM.npy").stat().st_mtime_ns
-    sync_store(src, tmp_path / "local")                      # identical: nothing copied
+    sync_store(src, tmp_path / "local")  # identical: nothing copied
     assert (tmp_path / "local" / "CAR_TIME__AM.npy").stat().st_mtime_ns == first
 
 
@@ -204,7 +214,7 @@ def test_skims_open_detects_a_store_and_engine_results_are_unchanged(tmp_path):
 
 def test_float32_store_changes_probabilities_negligibly(tmp_path):
     ctx = build_context(n_tours=300)
-    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:   # float32 default
+    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:  # float32 default
         for (n, p), m in ctx.skims._m.items():
             w.add(n, p, m)
     ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(tmp_path / "store"), ctx.zones)
@@ -215,6 +225,7 @@ def test_float32_store_changes_probabilities_negligibly(tmp_path):
 @pytest.mark.slow
 def test_parallel_gather_matches_numpy():
     from choicegraph.data import PARALLEL_GATHER_MIN, gather_od
+
     rng = np.random.default_rng(3)
     m = rng.random((50, 50)).astype(np.float32)
     n = PARALLEL_GATHER_MIN + 7
@@ -242,10 +253,10 @@ def test_binding_reads_only_the_declared_skims_up_front(tmp_path):
     declared = {r.name for r in mode.spec.requires() if r.ns in ("od", "do", "od_back", "do_out", "dp")}
     am = ctx2.table("tours").filter(pl.col("period") == "AM")
     mode.bind(ctx2, am)
-    assert store._warm == {(n, "AM") for n in declared}       # only declared names, only periods used
+    assert store._warm == {(n, "AM") for n in declared}  # only declared names, only periods used
     assert declared < store.names()
-    assert store.warm(declared, {"AM"}) == 0.0                 # already read: nothing to do
-    b = mode.bind(ctx2).probabilities()                        # IP now read too; results unchanged
+    assert store.warm(declared, {"AM"}) == 0.0  # already read: nothing to do
+    b = mode.bind(ctx2).probabilities()  # IP now read too; results unchanged
     assert {p for _, p in store._warm} == {"AM", "IP"}
     assert np.abs(mode.bind(ctx).probabilities() - b).max() < 1e-6
 

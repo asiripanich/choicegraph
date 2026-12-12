@@ -23,6 +23,7 @@ tour, with `inside:` naming the parent's start and end, so only that span is fre
 Every round is drawn with the model's own random stream, keyed by chooser, and
 the rounds are logged together as one record of the model.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -38,35 +39,47 @@ def owner_link(model, decl):
     seq = model.sequence
     link = decl.link(model.choosers, seq.timetable)
     if link is None:
-        raise SpecError(f"{model.name}: sequence.timetable must name a link from {model.choosers} "
-                        f"(for example person); {seq.timetable!r} is not one")
+        raise SpecError(
+            f"{model.name}: sequence.timetable must name a link from {model.choosers} "
+            f"(for example person); {seq.timetable!r} is not one"
+        )
     if link.many and seq.previous_by == seq.timetable:
-        raise SpecError(f"{model.name}: sequence.timetable {seq.timetable} links to many rows, so name the "
-                        f"chooser column whose last choice fills <col>_previous with previous_by: (e.g. household)")
+        raise SpecError(
+            f"{model.name}: sequence.timetable {seq.timetable} links to many rows, so name the "
+            f"chooser column whose last choice fills <col>_previous with previous_by: (e.g. household)"
+        )
     if link.many and seq.inside:
         raise SpecError(f"{model.name}: sequence.inside needs a timetable link to one row")
     return link
 
 
-def inside_timetable(alts: pl.DataFrame, id_col: str, owners: pl.DataFrame, owner_key: str, span, model: str) -> Timetable:
+def inside_timetable(
+    alts: pl.DataFrame, id_col: str, owners: pl.DataFrame, owner_key: str, span, model: str
+) -> Timetable:
     """Windows where only each owner's own span (its start..end columns) is free."""
     tt = Timetable.from_alternatives(alts, owners[owner_key].to_numpy(), id_col=id_col)
     missing = [c for c in span if c not in owners.columns]
     if missing:
-        raise SpecError(f"{model}: sequence.inside reads {missing}, which the timetable owner lacks "
-                        f"(write them with keep: in the step that schedules the owner)")
+        raise SpecError(
+            f"{model}: sequence.inside reads {missing}, which the timetable owner lacks "
+            f"(write them with keep: in the step that schedules the owner)"
+        )
     have = owners.filter(pl.col(span[0]).is_not_null() & pl.col(span[1]).is_not_null())
     if have.height:
-        pos = have.select(pl.col(span[0]).cast(pl.Int64).alias("start"), pl.col(span[1]).cast(pl.Int64).alias("end")).join(
-            alts.select("start", "end").with_row_index("_pos"), on=["start", "end"], how="left", maintain_order="left")["_pos"]
+        pos = have.select(
+            pl.col(span[0]).cast(pl.Int64).alias("start"), pl.col(span[1]).cast(pl.Int64).alias("end")
+        ).join(
+            alts.select("start", "end").with_row_index("_pos"), on=["start", "end"], how="left", maintain_order="left"
+        )["_pos"]
         if pos.null_count():
             raise SpecError(f"{model}: {pos.null_count()} owners have a span that is not an alternative")
         tt.mask_outside(have[owner_key].to_numpy(), pos.to_numpy())
     return tt
 
 
-def timetable_for(store: dict, key: tuple, alts: pl.DataFrame, id_col: str, owners: np.ndarray,
-                  model: str) -> Timetable:
+def timetable_for(
+    store: dict, key: tuple, alts: pl.DataFrame, id_col: str, owners: np.ndarray, model: str
+) -> Timetable:
     """The year's timetable for (year, owner entity, alternatives table), made empty on first use."""
     for col in ("start", "end"):
         if col not in alts.columns:
@@ -74,16 +87,32 @@ def timetable_for(store: dict, key: tuple, alts: pl.DataFrame, id_col: str, owne
     tt = store.get(key)
     if tt is None:
         tt = store[key] = Timetable.from_alternatives(alts, owners, id_col=id_col)
-    elif (len(tt.alt_ids) != alts.height or (tt.alt_ids != alts[id_col].to_numpy()).any()
-          or (tt.starts != alts["start"].to_numpy()).any() or (tt.ends != alts["end"].to_numpy()).any()):
-        raise SpecError(f"{model}: its alternatives differ from those of an earlier step that filled "
-                        f"the same {key[1]} windows; use one alternatives table for both")
+    elif (
+        len(tt.alt_ids) != alts.height
+        or (tt.alt_ids != alts[id_col].to_numpy()).any()
+        or (tt.starts != alts["start"].to_numpy()).any()
+        or (tt.ends != alts["end"].to_numpy()).any()
+    ):
+        raise SpecError(
+            f"{model}: its alternatives differ from those of an earlier step that filled "
+            f"the same {key[1]} windows; use one alternatives table for both"
+        )
     return tt
 
 
-def run_rounds(compiled, data, choosers: pl.DataFrame, tt: Timetable, alts: pl.DataFrame, *, year: int,
-               streams, explain: bool = True, members: pl.DataFrame | None = None,
-               last: dict | None = None) -> ChoiceResult:
+def run_rounds(
+    compiled,
+    data,
+    choosers: pl.DataFrame,
+    tt: Timetable,
+    alts: pl.DataFrame,
+    *,
+    year: int,
+    streams,
+    explain: bool = True,
+    members: pl.DataFrame | None = None,
+    last: dict | None = None,
+) -> ChoiceResult:
     """Choose round by round, filling `tt` and the `<carry>_previous` columns as it goes.
 
     members: (owner, member) rows when the timetable link goes to many rows: each round
@@ -103,22 +132,23 @@ def run_rounds(compiled, data, choosers: pl.DataFrame, tt: Timetable, alts: pl.D
     carry = {c: alts[c].to_numpy() for c in seq.carry}
     if members is None:
         data.timetables = {**data.timetables, "tt": (tt, seq.timetable)}
-    last = {} if last is None else last                # previous_by key -> chosen position
+    last = {} if last is None else last  # previous_by key -> chosen position
     parts: list[ChoiceResult] = []
     for r in sorted(choosers[seq.rounds].drop_nulls().unique().to_list()):
         df = choosers.filter(pl.col(seq.rounds) == r)
         chains = df[seq.previous_by].to_list()
-        prev = np.array([last.get(k, 0) for k in chains], dtype=np.int64)   # ActivitySim: first alternative
+        prev = np.array([last.get(k, 0) for k in chains], dtype=np.int64)  # ActivitySim: first alternative
         df = df.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in carry.items()})
-        if members is not None:                       # the union of the participants' windows
+        if members is not None:  # the union of the participants' windows
             m = members.filter(pl.col("owner").is_in(df[id_col].implode()))
             group = tt.union(df[id_col].to_numpy(), m["owner"].to_numpy(), m["member"].to_numpy(), tt)
             data.timetables = {**data.timetables, "tt": (group, id_col)}
         res = run_named(compiled, data, df, year=year, streams=streams, kind="micro", explain=explain)
         if len(res.keys) == 0:
             continue
-        chosen = df.join(pl.DataFrame({"_k": res.keys, "_pos": res.options}),
-                         left_on=id_col, right_on="_k", how="inner")
+        chosen = df.join(
+            pl.DataFrame({"_k": res.keys, "_pos": res.options}), left_on=id_col, right_on="_k", how="inner"
+        )
         if members is None:
             tt.assign(chosen[seq.timetable].to_numpy(), chosen["_pos"].to_numpy())
         else:
@@ -133,13 +163,32 @@ def combine(parts: list[ChoiceResult], spec, labels=None) -> ChoiceResult:
     """The rounds' results as one record of the model (no rounds: an empty one)."""
     if not parts:
         none = np.array([], dtype=np.int64)
-        return ChoiceResult(spec.name, spec.choosers, none, none, none.astype(float), none.astype(float),
-                            none.astype(float), "micro", labels=labels)
+        return ChoiceResult(
+            spec.name,
+            spec.choosers,
+            none,
+            none,
+            none.astype(float),
+            none.astype(float),
+            none.astype(float),
+            "micro",
+            labels=labels,
+        )
     first = parts[0]
     cat = lambda name: np.concatenate([getattr(p, name) for p in parts])
     reasons = None
     if all(p.reasons is not None for p in parts):
         reasons = pl.concat([p.reasons for p in parts if p.reasons is not None])
-    return ChoiceResult(first.model, first.chooser, cat("keys"), cat("options"), cat("prob"), cat("logsum"),
-                        cat("weight"), "micro", labels=first.labels, alternatives=first.alternatives,
-                        reasons=reasons)
+    return ChoiceResult(
+        first.model,
+        first.chooser,
+        cat("keys"),
+        cat("options"),
+        cat("prob"),
+        cat("logsum"),
+        cat("weight"),
+        "micro",
+        labels=first.labels,
+        alternatives=first.alternatives,
+        reasons=reasons,
+    )

@@ -1,4 +1,5 @@
 """Aggregates over related rows in entity derived columns: count, sum, any, mean."""
+
 import pytest
 
 import choicegraph
@@ -30,7 +31,7 @@ entities:
       with_car_owners: count(participants, household.cars > 0)
 """
 
-DATA = '''
+DATA = """
 import polars as pl
 
 def build(world, year, **_):
@@ -40,7 +41,7 @@ def build(world, year, **_):
     world.link("persons.household", [11, 12, 13, 21], [1, 1, 1, 2], year)
     world.add("tours", pl.DataFrame({"tour_id": [100, 200, 300], "purpose": ["shop", "eat", "none"]}), year)
     world.link("tours.participants", [100, 100, 200, 200], [11, 13, 12, 21], year)
-'''
+"""
 
 
 def make(tmp_path, entities=ENTITIES):
@@ -70,7 +71,8 @@ def test_aggregates_over_back_and_many_links(tmp_path):
 def test_lint_checks_rows_and_their_columns(tmp_path):
     assert not describe(make(tmp_path)).problems
     bad = ENTITIES.replace("count(members, worker)", "count(members, works)").replace(
-        "count(participants)", "count(people)")
+        "count(participants)", "count(people)"
+    )
     problems = describe(make(tmp_path / "bad", bad)).problems
     assert any("members rows read 'works'" in p for p in problems)
     assert any("'people' is neither" in p for p in problems)
@@ -84,12 +86,15 @@ def test_aggregate_syntax(tmp_path, bad):
 
 
 def test_households_count_persons_while_persons_read_household_columns(tmp_path):
-    both_ways = ENTITIES.replace("    attrs: [age, worker]\n", """    attrs: [age, worker]
+    both_ways = ENTITIES.replace(
+        "    attrs: [age, worker]\n",
+        """    attrs: [age, worker]
     derived:
       child: age < 18
       other_workers: household.n_workers - worker
       household_cars: household.cars
-""").replace("      has_child: any(members, age < 18)", "      has_child: any(members, child)")
+""",
+    ).replace("      has_child: any(members, age < 18)", "      has_child: any(members, child)")
     snap = choicegraph.open(make(tmp_path, both_ways)).world.snapshot(2025)
     p = snap.table("persons").sort("person_id")
     assert p["other_workers"].to_list() == [1, 1, 2, 0]
@@ -98,10 +103,13 @@ def test_households_count_persons_while_persons_read_household_columns(tmp_path)
 
 
 def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):
-    loop = ENTITIES.replace("    attrs: [age, worker]\n", """    attrs: [age, worker]
+    loop = ENTITIES.replace(
+        "    attrs: [age, worker]\n",
+        """    attrs: [age, worker]
     derived:
       busy: household.n_people > 2
-""").replace("      n_people: count(members)", "      n_people: count(members, busy)")
+""",
+    ).replace("      n_people: count(members)", "      n_people: count(members, busy)")
     snap = choicegraph.open(make(tmp_path, loop)).world.snapshot(2025)
     with pytest.raises(choicegraph.DataError, match="n_people.*loop"):
         snap.table("households")

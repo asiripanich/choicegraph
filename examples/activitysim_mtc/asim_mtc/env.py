@@ -1,4 +1,5 @@
 """Run environment for the ported chain: skims, zones, compiled models, random streams."""
+
 from __future__ import annotations
 from dataclasses import dataclass, field
 import polars as pl
@@ -10,7 +11,7 @@ from asim_mtc.common import SPECS
 @dataclass
 class Env:
     seed: int = 0
-    mode: str = "micro"                       # "micro" or "fractional"
+    mode: str = "micro"  # "micro" or "fractional"
     skims: object = None
     lu: pl.DataFrame | None = None
     streams: RandomStreams | None = None

@@ -3,6 +3,7 @@ a time, micro runs draw inside the kernel, and nothing leaks between chunks.
 Small fixtures only (8 to 30 zones); the 5,000-zone numbers come from
 benchmarks/dest_memory/profile_dest.py, not from the test suite. Tests that
 compile the Numba kernel are marked slow, as in tests/test_fused.py."""
+
 import gc
 import sys
 from pathlib import Path
@@ -39,7 +40,7 @@ def _numpy_choices(model, ctx, chunk=None, shadow=None):
 @pytest.mark.slow
 def test_auto_engine_uses_the_kernel_for_destination_with_mode_logsum():
     assert dest.fused() is not None
-    assert mode.fused() is None                      # not a destination model
+    assert mode.fused() is None  # not a destination model
 
 
 @pytest.mark.slow
@@ -88,7 +89,7 @@ def test_float32_and_disk_output(frac, tmp_path):
     disk = k.run(frac, "w", dtype=np.float32, out_dir=tmp_path / "od")
     for key, m in ref.items():
         assert f32[key].dtype == np.float32
-        assert np.array_equal(f32[key], m.astype(np.float32))     # summed in float64, rounded once
+        assert np.array_equal(f32[key], m.astype(np.float32))  # summed in float64, rounded once
         assert isinstance(disk[key], np.memmap)
         assert np.array_equal(np.asarray(disk[key]), f32[key])
     assert (tmp_path / "od" / "manifest.json").exists()
@@ -101,7 +102,7 @@ def test_micro_with_shadow_prices_matches_numpy_path(micro):
     segments = tuple(sorted(set(bound.shadow_segments().astype(str).tolist())))
     rng = np.random.default_rng(5)
     values = rng.normal(0, 0.5, (len(segments), len(bound.alt_ids)))
-    values[:, 2] = -np.inf                            # a zone with no target
+    values[:, 2] = -np.inf  # a zone with no target
     prices = ShadowPrices(np.asarray(bound.alt_ids), segments, values)
     want = _numpy_choices(dsp, micro, shadow=prices)
     got = dsp.simulate(micro, RandomStreams(3), shadow=prices, engine="fused")

@@ -25,6 +25,7 @@ may use parameters that are fixed when the model is bound (Box-Cox lambda).
 Utilities stay linear in the effective coefficients, which is what keeps
 term-by-term tracing, estimation export and the compiled kernel working.
 """
+
 from __future__ import annotations
 
 import ast
@@ -39,17 +40,17 @@ if TYPE_CHECKING:
 
 NAMESPACES = {
     "chooser",  # the chooser table itself (e.g. tours)
-    "person",   # related tables, declared in the data layer
+    "person",  # related tables, declared in the data layer
     "hh",
-    "orig",     # zone attributes at the origin
-    "dest",     # zone attributes at the destination / candidate zone
-    "od",       # level of service, origin to destination at the outbound period
-    "do",       # level of service, destination to origin at the return period (back_period)
+    "orig",  # zone attributes at the origin
+    "dest",  # zone attributes at the destination / candidate zone
+    "od",  # level of service, origin to destination at the outbound period
+    "do",  # level of service, destination to origin at the return period (back_period)
     "od_back",  # origin to destination at the return period (e.g. a toll charged one way)
-    "do_out",   # destination to origin at the outbound period
-    "logsum",   # logsum of another compiled model
-    "alt",      # columns of the alternatives table (alternatives_from)
-    "dp",       # second leg of a detour: dest (or each alternative) to od.primary at the period
+    "do_out",  # destination to origin at the outbound period
+    "logsum",  # logsum of another compiled model
+    "alt",  # columns of the alternatives table (alternatives_from)
+    "dp",  # second leg of a detour: dest (or each alternative) to od.primary at the period
 }
 # namespaces read from the skims: (from, to, period) = od (orig, dest, period), do (dest, orig,
 # back_period), od_back (orig, dest, back_period), do_out (dest, orig, period), dp (dest, primary, period)
@@ -63,10 +64,34 @@ OLD_NAMESPACES = {
 FUNCTIONS = {"log", "exp", "min", "max", "where", "clip", "clamp", "abs", "sqrt", "boxcox"}
 
 _ALLOWED_NODES = (
-    ast.Expression, ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.Call,
-    ast.Name, ast.Attribute, ast.Constant, ast.Load, ast.Subscript, ast.Tuple,
-    ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.USub, ast.UAdd, ast.Not,
-    ast.And, ast.Or, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE,
+    ast.Expression,
+    ast.BinOp,
+    ast.UnaryOp,
+    ast.BoolOp,
+    ast.Compare,
+    ast.Call,
+    ast.Name,
+    ast.Attribute,
+    ast.Constant,
+    ast.Load,
+    ast.Subscript,
+    ast.Tuple,
+    ast.Add,
+    ast.Sub,
+    ast.Mult,
+    ast.Div,
+    ast.Pow,
+    ast.USub,
+    ast.UAdd,
+    ast.Not,
+    ast.And,
+    ast.Or,
+    ast.Eq,
+    ast.NotEq,
+    ast.Lt,
+    ast.LtE,
+    ast.Gt,
+    ast.GtE,
 )
 _TEMPLATE = re.compile(r"for\s+([A-Za-z_]\w*)\s+in\s+([A-Za-z_]\w*)")
 
@@ -83,14 +108,18 @@ def _old_name_error(where: str, old: str) -> SpecError:
 def _reject_old_names(tree: ast.AST, where: str) -> None:
     """skim./skim_back. (and skim[alt]) are gone: say what replaced them."""
     for node in ast.walk(tree):
-        if (isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.value, ast.Name)
-                and node.value.id in OLD_NAMESPACES):
+        if (
+            isinstance(node, (ast.Attribute, ast.Subscript))
+            and isinstance(node.value, ast.Name)
+            and node.value.id in OLD_NAMESPACES
+        ):
             raise _old_name_error(where, node.value.id)
 
 
 @dataclass(frozen=True)
 class Ref:
     """A data reference such as od.car_time or person.age."""
+
     ns: str
     name: str
 
@@ -101,6 +130,7 @@ class Ref:
 @dataclass(frozen=True)
 class Expr:
     """A validated expression. Data expressions may contain fixed parameters."""
+
     source: str
     tree: ast.AST
 
@@ -116,6 +146,7 @@ class Expr:
 @dataclass(frozen=True)
 class Term:
     """One additive utility term: effective coefficient x data expression."""
+
     coef: str | None  # key into ChoiceModel.effective; None = coefficient fixed at 1
     expr: Expr
     source: str
@@ -126,13 +157,13 @@ class Alternative:
     name: str
     terms: tuple[Term, ...]
     available: Expr | None = None
-    utility: Expr | None = None   # the expanded utility as written
+    utility: Expr | None = None  # the expanded utility as written
 
 
 @dataclass(frozen=True)
 class Nest:
     name: str
-    scale: str             # key into ChoiceModel.effective (0 < mu <= 1)
+    scale: str  # key into ChoiceModel.effective (0 < mu <= 1)
     members: tuple[str, ...]
 
 
@@ -145,8 +176,9 @@ class ShadowPrice:
     The engine adds shadow_price[zone, segment] to each destination's utility
     as a separate named term.
     """
-    target: Ref                    # dest.<column>
-    segment: Ref | None = None     # chooser.<column>, hh.<column>, ...
+
+    target: Ref  # dest.<column>
+    segment: Ref | None = None  # chooser.<column>, hh.<column>, ...
 
     def __str__(self) -> str:
         return f"target={self.target}" + (f", segment={self.segment}" if self.segment else "")
@@ -160,6 +192,7 @@ class Prepare:
     python: an optional package function that gets the choosers and returns their key
     plus the `adds:` columns, for logic a formula can't say.
     """
+
     derived: dict = field(default_factory=dict)
     python: str | None = None
     adds: tuple[str, ...] = ()
@@ -194,6 +227,7 @@ class Sequence:
     next round, so the next round's formulas and aggregates (count(vehicles, ...))
     see the choices before it.
     """
+
     rounds: str
     timetable: str | None = None
     previous_by: str | None = None
@@ -213,8 +247,9 @@ class Sample:
     sample model, and chooses among the ones drawn, as ActivitySim does. The utility
     gains min(log(pick_count / prob), 60) for each drawn alternative, the correction
     for sampling, and the model's logsums are worked out for drawn pairs only."""
+
     size: int
-    spec: str                                     # path, resolved relative to the spec file
+    spec: str  # path, resolved relative to the spec file
 
 
 @dataclass(frozen=True)
@@ -224,22 +259,22 @@ class ChoiceModel:
     alternatives: tuple[Alternative, ...]
     nests: tuple[Nest, ...] = ()
     filter: Expr | None = None
-    od: dict = field(default_factory=dict)        # {"orig": Ref, "dest": Ref, "period": Ref | str}
-    alternatives_from: str | None = None          # e.g. "zones" for destination choice
-    coefficients: str | None = None               # path, resolved relative to the spec file
+    od: dict = field(default_factory=dict)  # {"orig": Ref, "dest": Ref, "period": Ref | str}
+    alternatives_from: str | None = None  # e.g. "zones" for destination choice
+    coefficients: str | None = None  # path, resolved relative to the spec file
     effective: dict = field(default_factory=dict)  # key -> Expr over parameters
-    notes: tuple[str, ...] = ()                   # parse-time warnings
-    shadow_price: ShadowPrice | None = None       # destination models only
+    notes: tuple[str, ...] = ()  # parse-time warnings
+    shadow_price: ShadowPrice | None = None  # destination models only
     # sub-model logsums evaluated per alternative (alternatives_from models):
     # sub-model name -> {sub-model chooser column: Ref to an alternatives-table column (alt.x)}
     logsum_inputs: dict = field(default_factory=dict)
     # the alternatives table when the spec builds it itself (alternatives_from: {grid: ...});
     # registered under the name in alternatives_from, with one id column of that name
     alternatives_table: pl.DataFrame | None = field(default=None, compare=False, repr=False)
-    sequence: Sequence | None = None              # round-by-round choice (scheduling)
-    logsums: dict = field(default_factory=dict)   # logsum.<name> -> spec file of that model
-    prepare: Prepare | None = None                # columns this model makes on its choosers
-    sample: Sample | None = None                  # destination models: choose among a sample of zones
+    sequence: Sequence | None = None  # round-by-round choice (scheduling)
+    logsums: dict = field(default_factory=dict)  # logsum.<name> -> spec file of that model
+    prepare: Prepare | None = None  # columns this model makes on its choosers
+    sample: Sample | None = None  # destination models: choose among a sample of zones
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -310,13 +345,16 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
     sub = load_spec(model.sample.spec)
     where = f"{model.name}: sample: {Path(model.sample.spec).name}"
     if sub.choosers != model.choosers or sub.alternatives_from != model.alternatives_from:
-        raise SpecError(f"{where} must choose among {model.alternatives_from} for {model.choosers}, "
-                        f"as {model.name} does; it chooses among {sub.alternatives_from} for {sub.choosers}")
+        raise SpecError(
+            f"{where} must choose among {model.alternatives_from} for {model.choosers}, "
+            f"as {model.name} does; it chooses among {sub.alternatives_from} for {sub.choosers}"
+        )
     if sub.sample:
         raise SpecError(f"{where} has a sample of its own; a sample model chooses among every alternative")
     if sub.prepare:
-        raise SpecError(f"{where} has a prepare: block, which never runs; it reads the columns "
-                        f"{model.name}'s prepare: makes")
+        raise SpecError(
+            f"{where} has a prepare: block, which never runs; it reads the columns {model.name}'s prepare: makes"
+        )
     return sub
 
 
@@ -365,11 +403,17 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     alts = raw.get("alternatives")
     if not isinstance(alts, list) or not alts:
         raise SpecError(f"{where}: alternatives must be a list of names")
-    alts = [str(a) for a in alts]                    # alternatives: [0, 1, 2] are named "0", "1", "2"
+    alts = [str(a) for a in alts]  # alternatives: [0, 1, 2] are named "0", "1", "2"
     if len(set(alts)) != len(alts):
         raise SpecError(f"{where}: alternatives are listed more than once")
-    raw = {**raw, **{k: {str(a): v for a, v in raw[k].items()}
-                     for k in ("utilities", "availability") if isinstance(raw.get(k), dict)}}
+    raw = {
+        **raw,
+        **{
+            k: {str(a): v for a, v in raw[k].items()}
+            for k in ("utilities", "availability")
+            if isinstance(raw.get(k), dict)
+        },
+    }
 
     sets = {k: [str(m) for m in v] for k, v in (raw.get("sets") or {}).items()}
     for s, members in sets.items():
@@ -381,19 +425,22 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     local_trees: dict[str, ast.AST] = {}
     used: set[str] = set()
     for lname, src in (raw.get("derived") or {}).items():
-        if (not str(lname).isidentifier() or lname in FUNCTIONS or lname == PARAM
-                or lname in NAMESPACES or lname in OLD_NAMESPACES):
+        if (
+            not str(lname).isidentifier()
+            or lname in FUNCTIONS
+            or lname == PARAM
+            or lname in NAMESPACES
+            or lname in OLD_NAMESPACES
+        ):
             raise SpecError(f"{where}.derived: {lname!r} is not a valid local name")
         tree = _parse_expr(src, f"{where}.derived.{lname}", local_trees, None, used)
         if _param_names(tree):
-            raise SpecError(f"{where}.derived.{lname}: derived variables are data only; "
-                            f"put parameters in the utility")
+            raise SpecError(f"{where}.derived.{lname}: derived variables are data only; put parameters in the utility")
         local_trees[lname] = tree
-    used.clear()        # only count uses from utilities, availability and filter
+    used.clear()  # only count uses from utilities, availability and filter
 
     utilities = _expand_block(raw["utilities"], alts, sets, f"{where}.utilities", require_all=True)
-    availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability",
-                                 require_all=False)
+    availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability", require_all=False)
 
     effective: dict[str, Expr] = {}
     alternatives = []
@@ -414,8 +461,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
             for extra in parts[1:]:
                 data = ast.BinOp(data, ast.Add(), extra)
             _fix_locations(data)
-            text = _unparse(data) if key is None else (
-                key if _is_one(data) else f"{key} * {_unparse(data)}")
+            text = _unparse(data) if key is None else (key if _is_one(data) else f"{key} * {_unparse(data)}")
             terms.append(Term(key, Expr(_unparse(data), data), text))
         avail = None
         if alt in availability:
@@ -455,15 +501,17 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         od[key] = _parse_ref(value, f"{where}.od.{key}", strict=False) if "." in str(value) else value
 
     notes = tuple(f"{where}: derived {n!r} is never used" for n in local_trees if n not in used)
-    logsum_inputs = {}                               
+    logsum_inputs = {}
     for sub, cols in (raw.get("logsum_inputs") or {}).items():
         refs: dict[str, Ref | bool | int | float | str] = {}
         for col, value in (cols or {}).items():
             if not (isinstance(value, str) and re.match(r"[A-Za-z_]\w*\.[A-Za-z_]", value)):
                 if not isinstance(value, (bool, int, float, str)):
-                    raise SpecError(f"{where}.logsum_inputs.{sub}.{col}: give an alternatives column "
-                                    f"(alt.<name>) or one value (a number, true/false or text)")
-                refs[str(col)] = value                 # the same value for every chooser
+                    raise SpecError(
+                        f"{where}.logsum_inputs.{sub}.{col}: give an alternatives column "
+                        f"(alt.<name>) or one value (a number, true/false or text)"
+                    )
+                refs[str(col)] = value  # the same value for every chooser
                 continue
             ref = _parse_ref(value, f"{where}.logsum_inputs.{sub}.{col}")
             if ref.ns != "alt":
@@ -471,7 +519,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
             refs[str(col)] = ref
         logsum_inputs[str(sub)] = refs
     alt_from, alt_table = raw.get("alternatives_from"), None
-    if isinstance(alt_from, dict):                   # the spec builds its own alternatives table
+    if isinstance(alt_from, dict):  # the spec builds its own alternatives table
         alt_from = alts[0]
         alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
     return ChoiceModel(
@@ -484,7 +532,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         coefficients=raw.get("coefficients"),
         effective=effective,
         notes=notes,
-        alternatives_from=alt_from,   # destination and other table-based models
+        alternatives_from=alt_from,  # destination and other table-based models
         shadow_price=_parse_shadow_price(raw.get("shadow_price"), name),
         logsum_inputs=logsum_inputs,
         alternatives_table=alt_table,
@@ -516,8 +564,9 @@ def _parse_logsums(raw, where: str) -> dict:
     out = {}
     for name, file in raw.items():
         if not str(name).isidentifier() or not str(file).endswith(".yaml"):
-            raise SpecError(f"{where}: expected model name: spec file, e.g. tour_mode: tour_mode.yaml; "
-                            f"got {name}: {file}")
+            raise SpecError(
+                f"{where}: expected model name: spec file, e.g. tour_mode: tour_mode.yaml; got {name}: {file}"
+            )
         out[str(name)] = str(file)
     return out
 
@@ -530,7 +579,8 @@ def _parse_prepare(raw, where: str) -> Prepare | None:
     unknown = set(raw) - {"derived", "python", "adds"}
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use derived:, python: and adds:")
-    from .core import expr as cexpr                  # here to avoid an import cycle
+    from .core import expr as cexpr  # here to avoid an import cycle
+
     derived = {}
     for name, src in (raw.get("derived") or {}).items():
         if not str(name).isidentifier():
@@ -539,8 +589,7 @@ def _parse_prepare(raw, where: str) -> Prepare | None:
         derived[str(name)] = str(src)
     python, adds = raw.get("python"), tuple(str(a) for a in (raw.get("adds") or []))
     if bool(python) != bool(adds):
-        raise SpecError(f"{where}: python: and adds: go together; adds: lists the only columns "
-                        f"the function may return")
+        raise SpecError(f"{where}: python: and adds: go together; adds: lists the only columns the function may return")
     clash = sorted(set(derived) & set(adds))
     if clash:
         raise SpecError(f"{where}: {clash} are both derived and added by python")
@@ -554,8 +603,9 @@ def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
         raise SpecError(f"{where}: write a mapping, e.g. {{rounds: tour_num, timetable: person, carry: [start, end]}}")
     unknown = set(raw) - {"rounds", "timetable", "previous_by", "carry", "keep", "inside"}
     if unknown:
-        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use rounds, timetable, previous_by, "
-                        f"carry, keep, inside")
+        raise SpecError(
+            f"{where}: unknown keys {sorted(unknown)}; use rounds, timetable, previous_by, carry, keep, inside"
+        )
     for key in ("rounds", "timetable"):
         if (key == "rounds" or key in raw) and (not isinstance(raw.get(key), str) or not raw[key].isidentifier()):
             raise SpecError(f"{where}.{key}: name one chooser column")
@@ -563,11 +613,15 @@ def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
     if timetable is None:
         given = sorted({"previous_by", "carry", "inside"} & set(raw))
         if given:
-            raise SpecError(f"{where}: {given} read time windows, which need timetable:; without it each "
-                            f"round sees the earlier rounds through the kept columns")
+            raise SpecError(
+                f"{where}: {given} read time windows, which need timetable:; without it each "
+                f"round sees the earlier rounds through the kept columns"
+            )
     if not alt_from and (timetable is not None or raw.get("keep")):
-        raise SpecError(f"{where}: needs an alternatives table (alternatives_from), as "
-                        + ("time windows are read per alternative" if timetable else "keep: copies its columns"))
+        raise SpecError(
+            f"{where}: needs an alternatives table (alternatives_from), as "
+            + ("time windows are read per alternative" if timetable else "keep: copies its columns")
+        )
     lists = {}
     for key in ("carry", "keep", "inside"):
         v = raw.get(key) or []
@@ -578,8 +632,14 @@ def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
                 raise SpecError(f"{where}.{key}: {missing} are not columns of the alternatives table")
     if lists["inside"] and len(lists["inside"]) != 2:
         raise SpecError(f"{where}.inside: name the owner's start and end columns, e.g. [start, end]")
-    return Sequence(raw["rounds"], timetable, raw.get("previous_by") or timetable,
-                    tuple(lists["carry"]), tuple(lists["keep"]), tuple(lists["inside"]))
+    return Sequence(
+        raw["rounds"],
+        timetable,
+        raw.get("previous_by") or timetable,
+        tuple(lists["carry"]),
+        tuple(lists["keep"]),
+        tuple(lists["inside"]),
+    )
 
 
 _RANGE = re.compile(r"^\s*([A-Za-z_]\w*|-?\d+)\s*\.\.\s*([A-Za-z_]\w*|-?\d+)\s*$")
@@ -625,6 +685,7 @@ def build_grid(raw: dict, id_name: str, where: str):
             if text not in row:
                 raise SpecError(f"{where}.grid.{_col}: {text!r} is not an earlier grid column")
             return int(row[text])
+
         rows = [{**r, col: v} for r in rows for v in range(end(m.group(1), r), end(m.group(2), r) + 1)]
     if not rows:
         raise SpecError(f"{where}: the grid has no rows")
@@ -671,7 +732,7 @@ class _Expand(ast.NodeTransformer):
 
     def visit_Name(self, node):
         if self.loop and node.id == self.loop[0]:
-            v = self.loop[1]                   # alternatives [5, 6, 7]: the loop variable is a number
+            v = self.loop[1]  # alternatives [5, 6, 7]: the loop variable is a number
             return ast.Constant(int(v) if isinstance(v, str) and v.lstrip("-").isdigit() else v)
         if node.id in self.locals:
             self.used.add(node.id)
@@ -685,7 +746,7 @@ class _Expand(ast.NodeTransformer):
 
     def visit_Attribute(self, node):
         v = node.value
-        if isinstance(v, ast.Name):            # namespace.name: never substitute the namespace
+        if isinstance(v, ast.Name):  # namespace.name: never substitute the namespace
             return node
         if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ("od", "do"):
             v.slice = self.visit(v.slice)
@@ -695,7 +756,7 @@ class _Expand(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Call(self, node):
-        node.args = [self.visit(a) for a in node.args]   # keep function names as they are
+        node.args = [self.visit(a) for a in node.args]  # keep function names as they are
         return node
 
 
@@ -726,14 +787,15 @@ def _fix_locations(body: ast.AST) -> ast.AST:
 
 def _unparse(body: ast.AST) -> str:
     """ast.unparse that prints a shared local by its name instead of expanding it."""
+
     def collapse(n):
         if n is not body and getattr(n, "_local_key", None) is not None:
             return ast.Name(n._local_key[0], ast.Load())
         if not isinstance(n, ast.AST):
             return n
-        fields = {f: ([collapse(x) for x in v] if isinstance(v, list) else collapse(v))
-                  for f, v in ast.iter_fields(n)}
+        fields = {f: ([collapse(x) for x in v] if isinstance(v, list) else collapse(v)) for f, v in ast.iter_fields(n)}
         return type(n)(**fields, **{a: getattr(n, a) for a in n._attributes if hasattr(n, a)})
+
     return ast.unparse(collapse(body))
 
 
@@ -767,15 +829,19 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
             if not _is_param_leaf(node):
                 raise SpecError(f"{where}: only parameters can be indexed (p.name[...]): {ast.unparse(node)!r}")
             for idx in _index_nodes(node):
-                if not (isinstance(idx, ast.Constant) or
-                        (isinstance(idx, ast.Attribute) and isinstance(idx.value, ast.Name)
-                         and idx.value.id != PARAM)):
-                    raise SpecError(f"{where}: a parameter index must be an alternative, a quoted "
-                                    f"value or a data reference: {ast.unparse(node)!r}")
+                if not (
+                    isinstance(idx, ast.Constant)
+                    or (isinstance(idx, ast.Attribute) and isinstance(idx.value, ast.Name) and idx.value.id != PARAM)
+                ):
+                    raise SpecError(
+                        f"{where}: a parameter index must be an alternative, a quoted "
+                        f"value or a data reference: {ast.unparse(node)!r}"
+                    )
     for node in _walk_own(body):
         if isinstance(node, ast.Name) and id(node) not in allowed_names:
-            raise SpecError(f"{where}: unknown name {node.id!r}; parameters need the p. prefix "
-                            f"and local names go under derived:")
+            raise SpecError(
+                f"{where}: unknown name {node.id!r}; parameters need the p. prefix and local names go under derived:"
+            )
 
 
 # ---------------------------------------------------------------- parameters
@@ -786,8 +852,7 @@ def _param_leaf(name: str) -> ast.AST:
 def _is_param_leaf(node) -> bool:
     if isinstance(node, ast.Subscript):
         node = node.value
-    return (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-            and node.value.id == PARAM)
+    return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == PARAM
 
 
 def _param_name(node) -> str:
@@ -884,14 +949,19 @@ def _linearise(node) -> list[tuple]:
             right = [(p, _neg(d)) for p, d in right]
         return _linearise(node.left) + right
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
-        return [(_mul(pa, pb), _mul(da, db) or ast.Constant(1.0))
-                for pa, da in _linearise(node.left) for pb, db in _linearise(node.right)]
+        return [
+            (_mul(pa, pb), _mul(da, db) or ast.Constant(1.0))
+            for pa, da in _linearise(node.left)
+            for pb, db in _linearise(node.right)
+        ]
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
         if not _param_names(node.right):
             return [(p, ast.BinOp(d, ast.Div(), node.right)) for p, d in _linearise(node.left)]
         if not _has_data_outside_params(node.right):
-            return [(ast.BinOp(p if p is not None else ast.Constant(1.0), ast.Div(), node.right), d)
-                    for p, d in _linearise(node.left)]
+            return [
+                (ast.BinOp(p if p is not None else ast.Constant(1.0), ast.Div(), node.right), d)
+                for p, d in _linearise(node.left)
+            ]
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         return [(p, _neg(d)) for p, d in _linearise(node.operand)]
     return [(None, node)]
@@ -913,6 +983,7 @@ def _param_key(node) -> str:
         def wrap(n):
             k = _param_key(n)
             return f"({k})" if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub)) else k
+
         return f"{wrap(node.left)}{sym}{wrap(node.right)}"
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         return f"-{_param_key(node.operand)}"

@@ -16,6 +16,7 @@ Everything outside the blocks is written by hand. Run from anywhere:
     python scripts/update_agents_md.py          # rewrite AGENTS.md
     python scripts/update_agents_md.py --check  # exit 1 if AGENTS.md is stale (tests run this)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -56,9 +57,12 @@ def _step_run(workflow: dict, step_name: str, required: bool = True) -> str | No
 
 
 # CI checks listed in AGENTS.md, by step name in tests.yml; run them before pushing.
-CHECKS = {"Lint": "lint (bug rules only); CI fails on any finding",
-          "Type check": "mypy on choicegraph/ at its default level; CI fails on any error",
-          "Coverage": "tests with coverage; CI fails below the floor in pyproject.toml"}
+CHECKS = {
+    "Lint": "lint (bug rules only); CI fails on any finding",
+    "Format check": "formatting; run `uv run ruff format .` to fix",
+    "Type check": "mypy on choicegraph/ at its default level; CI fails on any error",
+    "Coverage": "tests with coverage; CI fails below the floor in pyproject.toml",
+}
 
 
 def _pytest_options() -> list[tuple[str, str]]:
@@ -77,9 +81,14 @@ def commands() -> str:
     project = pyproject["project"]
     extras = ", ".join(project.get("optional-dependencies", {}))
     groups = ", ".join(g for g in pyproject.get("dependency-groups", {}) if g != "dev")
-    lines = [("uv sync", f"setup: environment from uv.lock, Python {project['requires-python']}; "
-                         f"add --extra ({extras}) or --group ({groups})"),
-             ("uv run pytest", "quick suite; run this while developing (tiers in tests/conftest.py)")]
+    lines = [
+        (
+            "uv sync",
+            f"setup: environment from uv.lock, Python {project['requires-python']}; "
+            f"add --extra ({extras}) or --group ({groups})",
+        ),
+        ("uv run pytest", "quick suite; run this while developing (tiers in tests/conftest.py)"),
+    ]
     lines += [(f"uv run pytest {flag}", help_) for flag, help_ in _pytest_options()]
     tests = _workflow("tests.yml")
     lines.append((_step_run(tests, "Run tests"), "what CI runs on every PR"))
@@ -87,6 +96,7 @@ def commands() -> str:
 
     sys.path.insert(0, str(ROOT))
     from choicegraph.cli import build_parser
+
     sub = next(a for a in build_parser()._actions if a.__class__.__name__ == "_SubParsersAction")
     helps = {c.dest: c.help for c in sub._choices_actions}
     for name, parser in sub.choices.items():
@@ -103,8 +113,7 @@ def commands() -> str:
 def _required_folders() -> list[str]:
     files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
     folders = {f.split("/")[0] + "/" for f in files if "/" in f and not f.startswith(".")}
-    folders |= {f.rsplit("/", 1)[0] + "/" for f in files
-                if f.startswith("choicegraph/") and f.endswith("/__init__.py")}
+    folders |= {f.rsplit("/", 1)[0] + "/" for f in files if f.startswith("choicegraph/") and f.endswith("/__init__.py")}
     folders |= {f.rsplit("/", 1)[0] + "/" for f in files if f.endswith("/project.yaml")}
     return sorted(folders)
 
@@ -129,6 +138,7 @@ def render(text: str) -> str:
         name = m.group(2)
         body = {"commands": lambda _: commands(), "map": folder_map}[name](m.group(3))
         return m.group(1) + body + m.group(4)
+
     return BLOCK.sub(fill, text)
 
 

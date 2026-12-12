@@ -5,6 +5,7 @@ python -m asim_mtc.chain run SEED [OUT] [--households N]
     # run all steps, write final tables + timings to OUT; --households N runs on a fixed
     # sample of N households (same sample for every seed), for quick development
 """
+
 from __future__ import annotations
 import importlib
 import json
@@ -18,15 +19,31 @@ from asim_mtc import inputs
 from asim_mtc.env import Env
 
 STEPS = [
-    "school_location", "workplace_location", "auto_ownership", "free_parking",
-    "cdap_simulate", "mandatory_tour_frequency", "mandatory_tour_scheduling",
-    "joint_tour_frequency", "joint_tour_composition", "joint_tour_participation",
-    "joint_tour_destination", "joint_tour_scheduling",
-    "non_mandatory_tour_frequency", "non_mandatory_tour_destination", "non_mandatory_tour_scheduling",
+    "school_location",
+    "workplace_location",
+    "auto_ownership",
+    "free_parking",
+    "cdap_simulate",
+    "mandatory_tour_frequency",
+    "mandatory_tour_scheduling",
+    "joint_tour_frequency",
+    "joint_tour_composition",
+    "joint_tour_participation",
+    "joint_tour_destination",
+    "joint_tour_scheduling",
+    "non_mandatory_tour_frequency",
+    "non_mandatory_tour_destination",
+    "non_mandatory_tour_scheduling",
     "tour_mode",
-    "atwork_subtour_frequency", "atwork_subtour_destination", "atwork_subtour_scheduling",
+    "atwork_subtour_frequency",
+    "atwork_subtour_destination",
+    "atwork_subtour_scheduling",
     "atwork_subtour_mode_choice",
-    "stop_frequency", "trip_purpose", "trip_destination", "trip_scheduling", "trip_mode_choice",
+    "stop_frequency",
+    "trip_purpose",
+    "trip_destination",
+    "trip_scheduling",
+    "trip_mode_choice",
 ]
 
 
@@ -50,8 +67,13 @@ def initial_state(env: Env, households: int | None = None) -> dict:
         hh = hh.sample(households, seed=0).sort("household_id")
         p = p.filter(pl.col("household_id").is_in(hh["household_id"].implode()))
     empty_tours = pl.DataFrame()
-    return {"households": hh, "persons": p, "tours": empty_tours,
-            "joint_tour_participants": pl.DataFrame(), "trips": pl.DataFrame()}
+    return {
+        "households": hh,
+        "persons": p,
+        "tours": empty_tours,
+        "joint_tour_participants": pl.DataFrame(),
+        "trips": pl.DataFrame(),
+    }
 
 
 def run(seed: int = 0, out: str | None = None, steps=STEPS, households: int | None = None) -> dict:
@@ -81,6 +103,7 @@ def run(seed: int = 0, out: str | None = None, steps=STEPS, households: int | No
 
 def main(argv=None):
     import argparse
+
     ap = argparse.ArgumentParser(prog="python -m asim_mtc.chain")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build")

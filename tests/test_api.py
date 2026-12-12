@@ -1,4 +1,5 @@
 """Tests for the prototype. Each layer is tested on its own, then together."""
+
 import sys
 from pathlib import Path
 
@@ -27,32 +28,37 @@ def mode():
 
 def mnl_spec(pt_asc_name="asc_pt"):
     """The mode model without the nest, written inline as a dict."""
-    return parse_spec({
-        "model": "tour_mode_mnl", "unit": "tours",
-        "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
-        "alternatives": ["car", "pt", "walk"],
-        "utilities": {
-            "car": "p.b_ivt * od.car_time + p.b_cost * od.car_cost / hh.income_k",
-            "pt": f"p.{pt_asc_name} + p.b_ivt * od.pt_ivt + p.b_cost * od.pt_fare / hh.income_k",
-            "walk": "p.asc_walk + p.b_walk * od.dist",
-        },
-        "availability": {"car": "hh.cars > 0", "pt": "od.pt_ivt < 999"},
-    })
+    return parse_spec(
+        {
+            "model": "tour_mode_mnl",
+            "unit": "tours",
+            "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
+            "alternatives": ["car", "pt", "walk"],
+            "utilities": {
+                "car": "p.b_ivt * od.car_time + p.b_cost * od.car_cost / hh.income_k",
+                "pt": f"p.{pt_asc_name} + p.b_ivt * od.pt_ivt + p.b_cost * od.pt_fare / hh.income_k",
+                "walk": "p.asc_walk + p.b_walk * od.dist",
+            },
+            "availability": {"car": "hh.cars > 0", "pt": "od.pt_ivt < 999"},
+        }
+    )
 
 
 MNL_COEFS = {"b_ivt": -0.03, "b_cost": -15.0, "asc_pt": -0.3, "asc_walk": 0.5, "b_walk": -1.0}
 
 
 # ---------------------------------------------------------------- spec layer
-@pytest.mark.parametrize("bad, message", [
-    ("__import__('os').system('ls')", "unknown function"),
-    ("p.b_ivt * (lambda: 1)", "not allowed"),
-    ("p.b_ivt * od.car_time[0]", "only parameters can be indexed"),
-])
+@pytest.mark.parametrize(
+    "bad, message",
+    [
+        ("__import__('os').system('ls')", "unknown function"),
+        ("p.b_ivt * (lambda: 1)", "not allowed"),
+        ("p.b_ivt * od.car_time[0]", "only parameters can be indexed"),
+    ],
+)
 def test_grammar_rejects_unsafe_expressions(bad, message):
     with pytest.raises(SpecError, match=message):
-        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"],
-                    "utilities": {"a": bad, "b": "0"}})
+        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": {"a": bad, "b": "0"}})
 
 
 def test_spec_without_utilities_is_rejected():
@@ -95,10 +101,13 @@ def test_probabilities_sum_to_one_and_respect_availability(ctx, mode):
 
 def test_nest_scale_of_one_equals_mnl(ctx, mode):
     coefs = mode.coefficients.with_columns(
-        value=pl.when(pl.col("name") == "mu_car").then(1.0).otherwise(pl.col("value")))
+        value=pl.when(pl.col("name") == "mu_car").then(1.0).otherwise(pl.col("value"))
+    )
     nl = mode.with_coefficients(coefs).bind(ctx)
-    flat = compile_model(parse_spec({**_raw(SPECS / "tour_mode.yaml"), "type": "mnl", "nests": None}),
-                         coefs.filter(pl.col("name") != "mu_car")).bind(ctx)
+    flat = compile_model(
+        parse_spec({**_raw(SPECS / "tour_mode.yaml"), "type": "mnl", "nests": None}),
+        coefs.filter(pl.col("name") != "mu_car"),
+    ).bind(ctx)
     assert np.allclose(nl.probabilities(), flat.probabilities())
     assert np.allclose(nl.logsums(), flat.logsums())
 
@@ -154,12 +163,19 @@ def test_eet_only_moves_people_toward_the_improved_alternative(ctx):
 
     mc_b, mc_p = base.choose(s), better.choose(s)
     mc_moved = mc_b != mc_p
-    assert (mc_p[mc_moved] != "walk").any()    # spurious switches between unchanged modes
+    assert (mc_p[mc_moved] != "walk").any()  # spurious switches between unchanged modes
 
 
 def test_choosers_with_no_alternative_are_reported(ctx):
-    spec = parse_spec({"model": "m", "unit": "tours", "alternatives": ["a"],
-                       "utilities": {"a": "p.k * 1"}, "availability": {"a": "hh.cars > 99"}})
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["a"],
+            "utilities": {"a": "p.k * 1"},
+            "availability": {"a": "hh.cars > 99"},
+        }
+    )
     with pytest.raises(DataError, match="no available alternative"):
         compile_model(spec, {"k": 1.0}).bind(ctx)
 
@@ -188,6 +204,7 @@ def test_design_matrix_round_trip(ctx):
 
 def _raw(path):
     import yaml
+
     raw = yaml.safe_load(Path(path).read_text())
     raw.pop("coefficients", None)
     return raw

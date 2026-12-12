@@ -1,4 +1,5 @@
 """The activitysim extension's starter MTC project: it lints clean without its data."""
+
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ from choicegraph.core.graph import describe
 MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 
 
-@pytest.mark.slow   # lints every MTC model, about 3 s
+@pytest.mark.slow  # lints every MTC model, about 3 s
 def test_starter_project_lints_clean():
     d = describe(MTC)
     assert not d.problems, d.problems
@@ -17,19 +18,33 @@ def test_starter_project_lints_clean():
 
 def test_starter_project_runs_activitysim_models_in_order():
     from choicegraph.core.project import ProjectDecl
+
     decl = ProjectDecl.load(MTC)
     assert decl.packages == ["mtc", "activitysim"]
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
-    assert [s.label for s in steps] == ["accessibility_peak", "accessibility_offpeak", "school_location",
-                                        "workplace_location", "auto_ownership", "free_parking", "initialize_vehicles",
-                                        "vehicle_type_choice", "cdap", "mandatory_tour_frequency",
-                                        "mandatory_tour_scheduling_work", "mandatory_tour_scheduling_school",
-                                        "joint_tour_frequency", "joint_tour_composition",
-                                        "joint_tour_participation", "joint_tour_destination"]
+    assert [s.label for s in steps] == [
+        "accessibility_peak",
+        "accessibility_offpeak",
+        "school_location",
+        "workplace_location",
+        "auto_ownership",
+        "free_parking",
+        "initialize_vehicles",
+        "vehicle_type_choice",
+        "cdap",
+        "mandatory_tour_frequency",
+        "mandatory_tour_scheduling_work",
+        "mandatory_tour_scheduling_school",
+        "joint_tour_frequency",
+        "joint_tour_composition",
+        "joint_tour_participation",
+        "joint_tour_destination",
+    ]
 
 
 def test_use_step_takes_the_extensions_definition():
     from choicegraph.core.project import ProjectDecl
+
     decl = ProjectDecl.load(MTC)
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
     step = steps[4]
@@ -42,6 +57,7 @@ def test_use_step_takes_the_extensions_definition():
 
 def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
     from choicegraph.core.project import ProjectDecl
+
     decl = ProjectDecl.load(MTC)
     step = decl.declarations(decl.packages).packages["activitysim"].steps[7]
     assert step.options["use"] == "activitysim.vehicle_type_choice" and step.options["choosers"] == "vehicles"
@@ -49,6 +65,7 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
 
 def test_mandatory_tour_frequency_merges_the_projects_counts_file():
     from choicegraph.core.project import ProjectDecl
+
     decl = ProjectDecl.load(MTC)
     step = decl.declarations(decl.packages).packages["activitysim"].steps[9]
     w = step.options["with"]
@@ -65,12 +82,19 @@ def test_initialize_vehicles_makes_one_row_per_car():
     from choicegraph.extensions.activitysim.vehicles import initialize_vehicles
 
     calls = []
-    world = SimpleNamespace(add=lambda *a: calls.append(("add", *a)), link=lambda *a: calls.append(("link", *a)),
-                            remove=lambda *a: calls.append(("remove", *a)))
+    world = SimpleNamespace(
+        add=lambda *a: calls.append(("add", *a)),
+        link=lambda *a: calls.append(("link", *a)),
+        remove=lambda *a: calls.append(("remove", *a)),
+    )
     hh = pl.DataFrame({"household_id": [1, 2, 3], "auto_ownership": [2, 0, 1], "weight": [1.0, 1.0, 2.0]})
     vehicles = SimpleNamespace(attrs=["vehicle_num", "body_type"])
-    ctx = SimpleNamespace(table=lambda name: hh, world=world, year=2020,
-                          project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": vehicles})))
+    ctx = SimpleNamespace(
+        table=lambda name: hh,
+        world=world,
+        year=2020,
+        project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": vehicles})),
+    )
     initialize_vehicles(ctx)
     (_, table, df, year), (_, link, ids, parents, _), (_, _, gone, until) = calls
     assert (table, year, link, until) == ("vehicles", 2020, "vehicles.household", 2021)

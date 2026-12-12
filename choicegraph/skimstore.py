@@ -18,6 +18,7 @@ Layout (format "choicegraph-skims/1")
 Matrices without a period are stored under period "ALL" and are returned for
 any period asked for.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -87,8 +88,9 @@ class SkimStore(Skims):
             e = self._entries.get(key)
             if e is None:
                 have = sorted(p for n, p in self._entries if n == name)
-                raise DataError(f"skim {name!r} has no period {period!r}"
-                                + (f" (has {have})" if have else " (no such skim)"))
+                raise DataError(
+                    f"skim {name!r} has no period {period!r}" + (f" (has {have})" if have else " (no such skim)")
+                )
             m = np.load(self.folder / e["file"], mmap_mode="r")
             if self.access == "random":
                 # no read-ahead. Measured slower for OD lookups at 5,000 zones (59 s vs 6 s for
@@ -110,7 +112,7 @@ class SkimStore(Skims):
         return super().positions(zones)
 
     def lookup(self, name: str, orig, dest, period) -> np.ndarray:
-        if isinstance(period, PeriodGroups):            # periods factorised once per bind
+        if isinstance(period, PeriodGroups):  # periods factorised once per bind
             o, d = self.positions(orig).ravel(), self.positions(dest).ravel()
             out = np.empty(o.shape, dtype=float)
             for label, rows in period.rows():
@@ -143,8 +145,12 @@ class SkimStore(Skims):
         held in the page cache (not counted against each process)."""
         keys = self.keys_for(names, periods)
         nbytes = len(keys) * int(np.prod(self.shape)) * self.dtype.itemsize
-        return {"matrices": len(keys), "bytes": nbytes, "gb": round(nbytes / 1e9, 2),
-                "per_matrix_mb": round(float(np.prod(self.shape)) * self.dtype.itemsize / 1e6, 1)}
+        return {
+            "matrices": len(keys),
+            "bytes": nbytes,
+            "gb": round(nbytes / 1e9, 2),
+            "per_matrix_mb": round(float(np.prod(self.shape)) * self.dtype.itemsize / 1e6, 1),
+        }
 
     def prefetch(self, names=None, periods=None) -> float:
         """Read the chosen matrices once, sequentially, into the page cache.
@@ -187,13 +193,21 @@ class SkimStore(Skims):
 
     def __repr__(self) -> str:
         z = self.shape[0]
-        return (f"SkimStore({str(self.folder)!r}: {len(self._entries)} matrices, {z} zones, "
-                f"{self.dtype}, {len(self.names())} names x {len(self.periods())} periods)")
+        return (
+            f"SkimStore({str(self.folder)!r}: {len(self._entries)} matrices, {z} zones, "
+            f"{self.dtype}, {len(self.names())} names x {len(self.periods())} periods)"
+        )
 
     # -- copies -----------------------------------------------------------
     @classmethod
-    def open(cls, folder: str | Path, *, local_copy: str | Path | None = None,  # type: ignore[override]  # narrows Skims.open's **kw to the store's options
-             access: str = "normal", prefetch: str = "declared") -> "SkimStore":
+    def open(  # type: ignore[override]  # narrows Skims.open's **kw to the store's options
+        cls,
+        folder: str | Path,
+        *,
+        local_copy: str | Path | None = None,
+        access: str = "normal",
+        prefetch: str = "declared",
+    ) -> "SkimStore":
         """Open a store. With ``local_copy``, first sync it to that folder (a
         local disk) and open the copy: the right thing when the store sits on
         a network drive, since every process on the machine then shares one
@@ -206,6 +220,7 @@ class SkimStore(Skims):
 def _madvise(m: np.memmap, advice: str) -> None:
     try:
         import mmap
+
         m._mmap.madvise(getattr(mmap, advice))  # type: ignore[attr-defined]  # np.memmap's private mmap object
     except (AttributeError, OSError, ValueError):
         pass
@@ -217,8 +232,10 @@ def _bad_zones(flat, dense) -> str:
     bad[ok] = dense[flat[ok]] < 0
     vals = np.unique(flat[bad])
     rows = np.flatnonzero(bad)[:5]
-    return (f"zone ids not in skim zone system: {vals[:10].tolist()}"
-            f"{' ...' if len(vals) > 10 else ''} (first at positions {rows.tolist()})")
+    return (
+        f"zone ids not in skim zone system: {vals[:10].tolist()}"
+        f"{' ...' if len(vals) > 10 else ''} (first at positions {rows.tolist()})"
+    )
 
 
 def sync_store(src: str | Path, dst: str | Path) -> Path:
@@ -252,12 +269,13 @@ class _Entry:
 class SkimStoreWriter:
     """Write a store one matrix at a time (never holds more than one in memory).
 
-        with SkimStoreWriter("skims/2026_base", zone_ids) as w:
-            w.add("CAR_TIME", "AM", array)
+    with SkimStoreWriter("skims/2026_base", zone_ids) as w:
+        w.add("CAR_TIME", "AM", array)
     """
 
-    def __init__(self, folder: str | Path, zone_ids, *, dtype="float32", source: dict | None = None,
-                 overwrite: bool = False):
+    def __init__(
+        self, folder: str | Path, zone_ids, *, dtype="float32", source: dict | None = None, overwrite: bool = False
+    ):
         self.folder = Path(folder)
         if (self.folder / "manifest.json").exists() and not overwrite:
             raise FileExistsError(f"{self.folder} already holds a skim store (pass overwrite=True)")
@@ -298,19 +316,24 @@ class SkimStoreWriter:
             "format": FORMAT,
             "shape": list(self.shape),
             "dtype": self.dtype.name,
-            "zones": {"file": "zones.npy", "count": len(self.zone_ids),
-                      "mapping": self.source.get("mapping")},
+            "zones": {"file": "zones.npy", "count": len(self.zone_ids), "mapping": self.source.get("mapping")},
             "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "source": self.source,
-            "matrices": [{"name": e.name, "period": e.period, "file": e.file,
-                          **({"source_name": e.source} if e.source else {}),
-                          **({"note": self.notes[e.file]} if e.file in self.notes else {})}
-                         for e in self.entries],
+            "matrices": [
+                {
+                    "name": e.name,
+                    "period": e.period,
+                    "file": e.file,
+                    **({"source_name": e.source} if e.source else {}),
+                    **({"note": self.notes[e.file]} if e.file in self.notes else {}),
+                }
+                for e in self.entries
+            ],
         }
         np.save(self.folder / "zones.npy", self.zone_ids)
         tmp = self.folder / "manifest.json.tmp"
         tmp.write_text(json.dumps(manifest, indent=1))
-        os.replace(tmp, self.folder / "manifest.json")   # store becomes valid only now
+        os.replace(tmp, self.folder / "manifest.json")  # store becomes valid only now
         return self.folder
 
     def __enter__(self):
@@ -327,9 +350,18 @@ def _check_name(s: str) -> None:
 
 
 # ------------------------------------------------------------------ OMX in / out
-def convert_omx(omx_paths, folder: str | Path, *, dtype: str = "float32", sep: str = "__",
-                mapping: str | None = None, rename: dict[str, str] | None = None,
-                include=None, overwrite: bool = False, check_precision: bool = True) -> Path:
+def convert_omx(
+    omx_paths,
+    folder: str | Path,
+    *,
+    dtype: str = "float32",
+    sep: str = "__",
+    mapping: str | None = None,
+    rename: dict[str, str] | None = None,
+    include=None,
+    overwrite: bool = False,
+    check_precision: bool = True,
+) -> Path:
     """One-off conversion of one or more OMX files to a skim store.
 
     * Matrix names are split on ``sep`` into (name, period), ActivitySim style:
@@ -383,10 +415,18 @@ def convert_omx(omx_paths, folder: str | Path, *, dtype: str = "float32", sep: s
         if (n, per) in seen:
             raise DataError(f"{n}/{per} is in both {seen[(n, per)]} and {p}:{k}")
         seen[(n, per)] = f"{p}:{k}"
-    source = {"omx": [{"path": str(p.resolve()), "bytes": p.stat().st_size,
-                       "modified": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(p.stat().st_mtime))}
-                      for p in omx_paths],
-              "mapping": map_name, "zones_from": "omx mapping" if map_name else "numbered 1..Z (no mapping)"}
+    source = {
+        "omx": [
+            {
+                "path": str(p.resolve()),
+                "bytes": p.stat().st_size,
+                "modified": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(p.stat().st_mtime)),
+            }
+            for p in omx_paths
+        ],
+        "mapping": map_name,
+        "zones_from": "omx mapping" if map_name else "numbered 1..Z (no mapping)",
+    }
     w = SkimStoreWriter(folder, zone_ids, dtype=dtype, source=source, overwrite=overwrite)
     for p in omx_paths:
         with h5py.File(p, "r") as f:
@@ -396,20 +436,20 @@ def convert_omx(omx_paths, folder: str | Path, *, dtype: str = "float32", sep: s
                 ds = f["data"][k]
                 tgt = w.target(n, per, source=k)
                 note = {"source_dtype": ds.dtype.name}
-                band = max(1, (64 << 20) // (shape[1] * 8))           # ~64 MB of source rows at a time
+                band = max(1, (64 << 20) // (shape[1] * 8))  # ~64 MB of source rows at a time
                 worst, nan = 0.0, 0
                 for r0 in range(0, shape[0], band):
-                    block = ds[r0:r0 + band]
-                    tgt[r0:r0 + band] = block
+                    block = ds[r0 : r0 + band]
+                    tgt[r0 : r0 + band] = block
                     if check_precision and block.dtype != w.dtype:
-                        back = tgt[r0:r0 + band].astype(block.dtype)
+                        back = tgt[r0 : r0 + band].astype(block.dtype)
                         diff = np.abs(back - block)
                         with np.errstate(invalid="ignore", divide="ignore"):
                             rel = np.where(block != 0, diff / np.abs(block), diff)
                         if np.isfinite(rel).any():
                             worst = max(worst, float(np.nanmax(np.where(np.isfinite(rel), rel, 0))))
                         if w.dtype.kind == "f":
-                            nan += int(np.count_nonzero(np.isfinite(block) & ~np.isfinite(tgt[r0:r0 + band])))
+                            nan += int(np.count_nonzero(np.isfinite(block) & ~np.isfinite(tgt[r0 : r0 + band])))
                     nan_src = ds.attrs.get("NA")
                     if nan_src is not None:
                         note["na_value"] = float(nan_src)
@@ -427,7 +467,7 @@ def convert_omx(omx_paths, folder: str | Path, *, dtype: str = "float32", sep: s
 
 
 def _jsonable(v):
-    if type(v).__name__ == "Empty":            # h5py's attribute with a type but no value
+    if type(v).__name__ == "Empty":  # h5py's attribute with a type but no value
         return None
     if isinstance(v, bytes):
         return v.decode(errors="replace")
@@ -438,8 +478,15 @@ def _jsonable(v):
     return v
 
 
-def export_omx(store: SkimStore | str | Path, path: str | Path, *, sep: str = "__", mapping: str | None = None,
-               compression: int | None = 1, dtype: str | None = None) -> Path:
+def export_omx(
+    store: SkimStore | str | Path,
+    path: str | Path,
+    *,
+    sep: str = "__",
+    mapping: str | None = None,
+    compression: int | None = 1,
+    dtype: str | None = None,
+) -> Path:
     """Write a store back to a standard OMX file (chunked, gzip) for tools
     that still need OMX: Cube, Emme, TransCAD, ActivitySim, viewers."""
     import h5py

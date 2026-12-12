@@ -67,6 +67,7 @@ The step then runs as a model step with the extension's ``as:``, ``link:``,
 ``kind:`` and ``with:``; the project may add ``with:`` options the extension
 leaves open (a file of its own, say) but not change the extension's.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -175,8 +176,10 @@ def package_roots(project_root: str | Path, name: str) -> list[Path]:
     if ext is not None:
         roots.append(ext)
     if not roots:
-        raise SpecError(f"package {name!r}: no folder packages/{name} in the project and no installed "
-                        f"extension of that name (installed: {sorted(installed())})")
+        raise SpecError(
+            f"package {name!r}: no folder packages/{name} in the project and no installed "
+            f"extension of that name (installed: {sorted(installed())})"
+        )
     if not any((r / "package.yaml").exists() for r in roots):
         raise SpecError(f"package {name!r}: no package.yaml in {', '.join(str(r) for r in roots)}")
     return roots

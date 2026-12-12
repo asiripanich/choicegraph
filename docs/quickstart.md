@@ -71,7 +71,7 @@ project.simulate()
 project.save("runs/urban")
 
 shares = project.log.where(model="tour_mode", year=2031).shares()
-modes = project.log.view("tour_mode", year=2031)      # key, tour_mode, prob
+modes = project.log.view("tour_mode", year=2031)  # key, tour_mode, prob
 ```
 
 Next: the [concepts](concepts/index.md) behind entities, links and the choice log.

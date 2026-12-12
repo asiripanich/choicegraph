@@ -1,4 +1,5 @@
 """Read ActivitySim's pipeline state at a checkpoint (parquet pipeline), for step-level checks."""
+
 from pathlib import Path
 import polars as pl
 

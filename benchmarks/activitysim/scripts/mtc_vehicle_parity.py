@@ -13,6 +13,7 @@ type, fuel type and age band, for first vehicles and for later ones (which see t
 vehicles chosen before them), and the mean age and operating cost. A difference is
 reported in standard errors of the difference of the means.
 """
+
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -53,7 +54,9 @@ ALL = [f"first {x}" for x in LABELS] + [f"later {x}" for x in LABELS] + ["mean a
 def activitysim(run: Path) -> pl.DataFrame:
     v = pl.read_csv(run / "final_vehicles.csv")
     parts = v["vehicle_type"].str.split("_")
-    return v.with_columns(body_type=parts.list.get(0), age=parts.list.get(1).cast(pl.Int64), fuel_type=parts.list.get(2))
+    return v.with_columns(
+        body_type=parts.list.get(0), age=parts.list.get(1).cast(pl.Int64), fuel_type=parts.list.get(2)
+    )
 
 
 ours, theirs = [], []
@@ -64,7 +67,9 @@ for seed, run in enumerate(RUNS):
     theirs.append(summary(activitysim(run)))
 o, t = np.array(ours), np.array(theirs)
 z = (o.mean(0) - t.mean(0)) / np.sqrt((o.var(0) + t.var(0)) / len(o) + 1e-12)
-print(f"over {len(RUNS)} seeds of each: largest |diff| {np.abs(z).max():.2f} se ({ALL[int(np.abs(z).argmax())]}), "
-      f"{int((np.abs(z) > 2).sum())} of {len(z)} over 2 se")
+print(
+    f"over {len(RUNS)} seeds of each: largest |diff| {np.abs(z).max():.2f} se ({ALL[int(np.abs(z).argmax())]}), "
+    f"{int((np.abs(z) > 2).sum())} of {len(z)} over 2 se"
+)
 for name, a, b, d in zip(ALL, o.mean(0), t.mean(0), z):
     print(f"   {name:<28} choicegraph {a:8.4f}  activitysim {b:8.4f}  diff/se {d:6.2f}")

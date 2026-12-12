@@ -1,4 +1,5 @@
 """The activitysim.participation kind: who goes on each joint tour."""
+
 import numpy as np
 import polars as pl
 import pytest
@@ -44,7 +45,7 @@ utilities:
 coefficients: coef.csv
 """
 
-DATA = '''
+DATA = """
 import polars as pl
 
 def build(world, year, **_):
@@ -58,18 +59,20 @@ def build(world, year, **_):
                                      "composition": ["mixed", "adults", "children", "mixed"],
                                      "number_of_participants": [None] * 4}), year)
     world.link("tours.person", [100, 200, 300, 301], [2, 4, 6, 6], year)
-'''
+"""
 
 
 def make(tmp_path, with_="{participate: participate, max_iterations: 5000}"):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\n"
-                                           "run: {base: [travel]}\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/jtp.yaml\n"
-                                      f"    kind: activitysim.participation\n    with: {with_}\n")
+    (pkg / "package.yaml").write_text(
+        f"package: travel\nsteps:\n  - model: models/jtp.yaml\n    kind: activitysim.participation\n    with: {with_}\n"
+    )
     (pkg / "models" / "jtp.yaml").write_text(SPEC)
     (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb,*,1.0,\n")
     return tmp_path
@@ -82,15 +85,19 @@ def test_every_party_fits_and_tours_point_to_participant_one(tmp_path):
     tours = cg.view("tours", 2025).sort("tour_id")
     persons = cg.view("persons", 2025).select(pl.col("person_id").alias("person"), "adult")
     p = parts.join(persons, on="person")
-    by = p.group_by("tour").agg(pl.len().alias("n"), pl.col("adult").sum().alias("adults"),
-                                pl.col("person").min().alias("first"),
-                                pl.col("participant_num").sort().alias("nums"))
-    by = by.sort("tour").join(tours.select(pl.col("tour_id").alias("tour"), "composition", "person",
-                                           "number_of_participants"), on="tour")
+    by = p.group_by("tour").agg(
+        pl.len().alias("n"),
+        pl.col("adult").sum().alias("adults"),
+        pl.col("person").min().alias("first"),
+        pl.col("participant_num").sort().alias("nums"),
+    )
+    by = by.sort("tour").join(
+        tours.select(pl.col("tour_id").alias("tour"), "composition", "person", "number_of_participants"), on="tour"
+    )
     for row in by.iter_rows(named=True):
         assert row["n"] >= 2 and row["n"] == row["number_of_participants"]
         assert row["nums"] == list(range(1, row["n"] + 1))
-        assert row["person"] == row["first"]                    # participant 1 leads the tour
+        assert row["person"] == row["first"]  # participant 1 leads the tour
         if row["composition"] == "adults":
             assert row["adults"] == row["n"]
         if row["composition"] == "children":
@@ -103,7 +110,7 @@ def test_every_party_fits_and_tours_point_to_participant_one(tmp_path):
     assert cg.view("tour_participants", 2026).height == 0
     assert set(parts["participant_id"].to_list()) <= {t * 100 + n for t in (100, 200, 300, 301) for n in (1, 2, 3)}
     log = cg.log.frame.filter(pl.col("model") == "joint_tour_participation")
-    assert log.height == 3 + 2 + 2 + 3                          # one logged choice per candidate
+    assert log.height == 3 + 2 + 2 + 3  # one logged choice per candidate
 
 
 def test_a_run_is_reproducible(tmp_path):
@@ -111,8 +118,11 @@ def test_a_run_is_reproducible(tmp_path):
     b = choicegraph.open(make(tmp_path / "b"))
     a.simulate()
     b.simulate()
-    assert a.view("tour_participants", 2025).sort("participant_id").equals(
-        b.view("tour_participants", 2025).sort("participant_id"))
+    assert (
+        a.view("tour_participants", 2025)
+        .sort("participant_id")
+        .equals(b.view("tour_participants", 2025).sort("participant_id"))
+    )
 
 
 def test_with_names_the_alternative_that_means_going(tmp_path):

@@ -1,4 +1,5 @@
 """activitysim.generation: a frequency choice that makes tour rows."""
+
 import polars as pl
 import pytest
 
@@ -25,27 +26,31 @@ coefficients: coef.csv
 
 COUNTS = "alt,work,school\nnone,0,0\nwork1,1,0\nwork_and_school,1,1\n"
 
-WITH = ("{makes: tours, link: person, counts: counts.csv, types: [work, school], lasts: year, "
-        "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
-        "type_count: tour_type_count}, set: {tour_category: mandatory}}")
+WITH = (
+    "{makes: tours, link: person, counts: counts.csv, types: [work, school], lasts: year, "
+    "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
+    "type_count: tour_type_count}, set: {tour_category: mandatory}}"
+)
 
-DATA = '''
+DATA = """
 import polars as pl
 
 def build(world, year, **_):
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "worker": [1, 1, 1, 0]}), year)
-'''
+"""
 
 
 def make(tmp_path, with_=WITH):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\nseed: 1\ndata: data.py:build\n"
-                                           "run: {base: [travel]}\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/mtf.yaml\n"
-                                      f"    kind: activitysim.generation\n    with: {with_}\n")
+    (pkg / "package.yaml").write_text(
+        f"package: travel\nsteps:\n  - model: models/mtf.yaml\n    kind: activitysim.generation\n    with: {with_}\n"
+    )
     (pkg / "models" / "mtf.yaml").write_text(SPEC)
     (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb_work,*,3.0,\nb_both,*,2.0,\n")
     (pkg / "counts.csv").write_text(COUNTS)
@@ -55,36 +60,45 @@ def make(tmp_path, with_=WITH):
 def test_micro_makes_a_row_per_count(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.simulate()
-    chosen = dict(cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency")
-                  .select("key", "option").iter_rows())        # options: 0 none, 1 work1, 2 work_and_school
+    chosen = dict(
+        cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency").select("key", "option").iter_rows()
+    )  # options: 0 none, 1 work1, 2 work_and_school
     tours = cg.view("tours", 2025).sort("person", "tour_num")
     assert tours.group_by("person").len().sort("person").rows() == sorted((p, o) for p, o in chosen.items() if o)
     assert set(tours["tour_category"]) <= {"mandatory"}
     for _, g in tours.group_by("person"):
         assert g["tour_num"].to_list() == list(range(1, g.height + 1))
-        assert g["tour_type"].to_list()[0] == "work"     # types in the listed order
+        assert g["tour_type"].to_list()[0] == "work"  # types in the listed order
         assert (g["tour_count"] == g.height).all()
         assert (g["tour_type_num"] == 1).all() and (g["tour_type_count"] == 1).all()
-    assert cg.view("tours", 2026).height == 0              # lasts: year
+    assert cg.view("tours", 2026).height == 0  # lasts: year
 
 
 def test_links_follow_the_choosers_links_by_type(tmp_path):
     # tours get a destination from the person's work or school zone, and unscheduled
     # columns the tours declare (start) start empty
-    root = make(tmp_path, WITH.replace("set: {tour_category: mandatory}}",
-                                       "set: {tour_category: mandatory}, "
-                                       "links: {destination: {work: work_zone, school: school_zone}}}"))
+    root = make(
+        tmp_path,
+        WITH.replace(
+            "set: {tour_category: mandatory}}",
+            "set: {tour_category: mandatory}, links: {destination: {work: work_zone, school: school_zone}}}",
+        ),
+    )
     pkg = root / "packages" / "travel"
     (pkg / "entities.yaml").write_text(
         "entities:\n"
         "  zones: {key: zone_id, attrs: []}\n"
         "  persons: {key: person_id, attrs: [worker], links: {work_zone: {to: zones}, school_zone: {to: zones}}}\n"
         "  tours: {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, "
-        "tour_type_count, start], links: {person: {to: persons}, destination: {to: zones}}}\n")
-    (root / "data.py").write_text(DATA + '''    world.add("zones", pl.DataFrame({"zone_id": [7, 8]}), year)
+        "tour_type_count, start], links: {person: {to: persons}, destination: {to: zones}}}\n"
+    )
+    (root / "data.py").write_text(
+        DATA
+        + """    world.add("zones", pl.DataFrame({"zone_id": [7, 8]}), year)
     world.link("persons.work_zone", [1, 2, 3], [7, 7, 8], year)
     world.link("persons.school_zone", [1, 2, 3], [8, 8, 7], year)
-''')
+"""
+    )
     cg = choicegraph.open(root)
     cg.simulate()
     t = cg.view("tours", 2025)
@@ -108,14 +122,17 @@ def test_lints_clean(tmp_path):
     assert not g.problems, g.problems
 
 
-@pytest.mark.parametrize("with_, msg", [
-    ("{makes: tours}", "needs"),
-    (WITH.replace("link: person", "link: nobody"), "link must name"),
-    (WITH.replace("lasts: year", "lasts: week"), "lasts"),
-    (WITH.replace("counts.csv", "missing.csv"), "not beside"),
-    (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
-    (WITH[:-1] + ", order: 1}", "unknown"),
-])
+@pytest.mark.parametrize(
+    "with_, msg",
+    [
+        ("{makes: tours}", "needs"),
+        (WITH.replace("link: person", "link: nobody"), "link must name"),
+        (WITH.replace("lasts: year", "lasts: week"), "lasts"),
+        (WITH.replace("counts.csv", "missing.csv"), "not beside"),
+        (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
+        (WITH[:-1] + ", order: 1}", "unknown"),
+    ],
+)
 def test_errors(tmp_path, with_, msg):
     with pytest.raises(SpecError, match=msg):
         choicegraph.open(make(tmp_path, with_)).simulate()
@@ -130,16 +147,18 @@ def test_rows_can_link_to_a_choosers_column(tmp_path):
         "  households: {key: household_id, attrs: [worker, lead]}\n"
         "  persons: {key: person_id, attrs: []}\n"
         "  tours: {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, "
-        "tour_type_count], links: {person: {to: persons}}}\n")
-    (pkg / "models" / "mtf.yaml").write_text(SPEC.replace("unit: persons", "unit: households")
-                                             + "prepare:\n  derived:\n    point_person: lead * 10\n")
-    (root / "data.py").write_text('''
+        "tour_type_count], links: {person: {to: persons}}}\n"
+    )
+    (pkg / "models" / "mtf.yaml").write_text(
+        SPEC.replace("unit: persons", "unit: households") + "prepare:\n  derived:\n    point_person: lead * 10\n"
+    )
+    (root / "data.py").write_text("""
 import polars as pl
 
 def build(world, year, **_):
     world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "worker": [1, 1, 1], "lead": [1, 2, 3]}), year)
     world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}), year)
-''')
+""")
     assert not describe(root).problems
     cg = choicegraph.open(root)
     cg.simulate()

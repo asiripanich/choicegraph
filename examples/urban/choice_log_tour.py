@@ -5,6 +5,7 @@
 Every model writes its choices to one log. Columns such as a tour's mode are
 views of it, and questions ("why did these firms pick the CBD?") are asked of it.
 """
+
 import tempfile
 from pathlib import Path
 
@@ -13,11 +14,17 @@ import polars as pl
 import choicegraph
 
 HERE = Path(__file__).parent
-pl.Config(tbl_rows=8, tbl_hide_dataframe_shape=True, tbl_hide_column_data_types=True, fmt_str_lengths=20,
-          float_precision=3, tbl_width_chars=100)
+pl.Config(
+    tbl_rows=8,
+    tbl_hide_dataframe_shape=True,
+    tbl_hide_column_data_types=True,
+    fmt_str_lengths=20,
+    float_precision=3,
+    tbl_width_chars=100,
+)
 
 cg = choicegraph.open(HERE, households=600, firms=400)
-cg.simulate(years="2026-2027")          # base year 2025 (travel), then 2026-2027 all packages
+cg.simulate(years="2026-2027")  # base year 2025 (travel), then 2026-2027 all packages
 log = cg.log
 
 print("1. One row per choice. Columns:", ", ".join(log.frame.columns))
@@ -33,8 +40,10 @@ print("\n3. Queries. Work tours to zone 412 in 2026, by mode (log joined to the 
 tours = cg.world.snapshot(2026).table("tours").select("tour_id", "home_zone", "dest_zone")
 to_412 = mode.join(tours, left_on="key", right_on="tour_id").filter(pl.col("dest_zone") == 412)
 print(to_412.group_by("tour_mode").len().sort("len", descending=True).head(4))
-print("   Firms that chose a building in zone 412 in 2027:",
-      cg.log.where(model="firm_location", year=2027, chosen_zone=412).count())
+print(
+    "   Firms that chose a building in zone 412 in 2027:",
+    cg.log.where(model="firm_location", year=2027, chosen_zone=412).count(),
+)
 
 print("\n4. explain(): each term's pull toward the chosen option, averaged over the choices")
 print("  ", log.where(model="firm_location", year=2027, chosen_zone=412).explain())
@@ -51,8 +60,10 @@ print(f"   {seg['key'].n_unique()} segment rows, {seg.height} log rows, total we
 print("\n6. Size and storage")
 per_year = log.frame.group_by("year").len().sort("year")
 print("   choices per year:", dict(per_year.iter_rows()))
-print(f"   in memory: choices {log.frame.estimated_size('mb'):.2f} MB, reasons {log.reasons.estimated_size('mb'):.2f} MB "
-      f"({log.reasons.height:,} reason rows)")
+print(
+    f"   in memory: choices {log.frame.estimated_size('mb'):.2f} MB, reasons {log.reasons.estimated_size('mb'):.2f} MB "
+    f"({log.reasons.height:,} reason rows)"
+)
 with tempfile.TemporaryDirectory() as d:
     log.save(d)
     for f in sorted(Path(d).iterdir()):

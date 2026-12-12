@@ -3,6 +3,7 @@ under each appraisal treatment.
 
     python examples/run_shadow_pricing.py
 """
+
 import tempfile
 import time
 from pathlib import Path
@@ -38,15 +39,21 @@ if __name__ == "__main__":
     w = ctx.table("tours")["w"].to_numpy()
 
     t = time.perf_counter()
-    base = run_destination(dest, ctx, weight="w", how="branch", save=Path(tempfile.gettempdir()) / "base_shadow_prices.parquet")
-    print(f"base: {base.shadow.iterations} iterations, max error {base.shadow.max_relative_error:.4%}, "
-          f"{time.perf_counter() - t:.2f}s (NumPy)")
+    base = run_destination(
+        dest, ctx, weight="w", how="branch", save=Path(tempfile.gettempdir()) / "base_shadow_prices.parquet"
+    )
+    print(
+        f"base: {base.shadow.iterations} iterations, max error {base.shadow.max_relative_error:.4%}, "
+        f"{time.perf_counter() - t:.2f}s (NumPy)"
+    )
 
     kernel = compile_fused(dest, mode)
     t = time.perf_counter()
     k = solve_shadow_prices(dest, ctx, "w", kernel=kernel, dtype=np.float32)
-    print(f"kernel float32: {k.iterations} iterations, max error {k.max_relative_error:.4%}, "
-          f"{time.perf_counter() - t:.2f}s incl. compile")
+    print(
+        f"kernel float32: {k.iterations} iterations, max error {k.max_relative_error:.4%}, "
+        f"{time.perf_counter() - t:.2f}s incl. compile"
+    )
 
     proj_ctx = with_new_line(ctx)
     print("\nproject run, zone 105 attractions and destination logsum gain per tour:")

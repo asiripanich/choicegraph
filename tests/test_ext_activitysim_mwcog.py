@@ -1,4 +1,5 @@
 """The activitysim extension's starter MWCOG project: it lints clean without its data."""
+
 from pathlib import Path
 
 import choicegraph
@@ -6,8 +7,14 @@ from choicegraph.core.graph import describe
 from choicegraph.core.project import ProjectDecl
 
 MWCOG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mwcog"
-MODELS = ["work_from_home", "transit_pass_subsidy", "transit_pass_ownership",
-          "auto_ownership", "free_parking", "telecommute_frequency"]
+MODELS = [
+    "work_from_home",
+    "transit_pass_subsidy",
+    "transit_pass_ownership",
+    "auto_ownership",
+    "free_parking",
+    "telecommute_frequency",
+]
 
 
 def _steps():

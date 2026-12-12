@@ -1,10 +1,11 @@
 """One reader per candidate format, all with the same small interface:
-    open(path)            -> handle (lazy: reads only metadata)
-    names(h)              -> matrix names
-    full(h, name, out)    -> fill a float32 (Z, Z) buffer with the whole matrix
-    view(h, name)         -> something indexable as [o, d] or [rows]; may be lazy (mmap)
-                             or may force a full read for formats that cannot do random access
+open(path)            -> handle (lazy: reads only metadata)
+names(h)              -> matrix names
+full(h, name, out)    -> fill a float32 (Z, Z) buffer with the whole matrix
+view(h, name)         -> something indexable as [o, d] or [rows]; may be lazy (mmap)
+                         or may force a full read for formats that cannot do random access
 """
+
 import json, os
 import numpy as np
 
@@ -13,10 +14,12 @@ DATA = os.environ.get("SKIM_DATA", os.environ.get("SKIM_DATA", "data"))
 
 class H5:
     """OMX via h5py (openmatrix 0.4 reads this way)."""
+
     lazy = False
 
     def __init__(self, path):
         import h5py
+
         self.f = h5py.File(path, "r")
         self.d = self.f["data"]
 
@@ -24,7 +27,7 @@ class H5:
         return sorted(self.d.keys())
 
     def full(self, name, out):
-        out[:] = self.d[name][:]          # same as ActivitySim: a[:] = omx_file[key][:]
+        out[:] = self.d[name][:]  # same as ActivitySim: a[:] = omx_file[key][:]
 
     def view(self, name):
         return self.d[name][:].astype(np.float32, copy=False)
@@ -35,6 +38,7 @@ class Tables(H5):
 
     def __init__(self, path):
         import tables
+
         self.f = tables.open_file(path, "r")
         self.d = self.f.root.data
 
@@ -50,6 +54,7 @@ class Tables(H5):
 
 class H5Contig(H5):
     """Contiguous HDF5 dataset memory-mapped straight from the file."""
+
     lazy = True
 
     def __init__(self, path):
@@ -86,6 +91,7 @@ class Zarr:
 
     def __init__(self, path):
         import zarr
+
         self.g = zarr.open_group(path, mode="r")
 
     def names(self):
@@ -100,14 +106,16 @@ class Zarr:
 
 class Feather:
     """Wide Arrow IPC: one column per matrix, row = o*Z + d. Uncompressed maps zero-copy."""
+
     def __init__(self, path):
         import pyarrow as pa, pyarrow.ipc as ipc
+
         self.lazy = "lz4" not in path
         self.path = path
         src = pa.memory_map(path, "r") if self.lazy else pa.OSFile(path, "r")
         self.r = ipc.open_file(src)
         self.Z = None
-        self._t = self.r.read_all() if self.lazy else None   # zero-copy when uncompressed
+        self._t = self.r.read_all() if self.lazy else None  # zero-copy when uncompressed
 
     def names(self):
         return self.r.schema.names
@@ -117,6 +125,7 @@ class Feather:
             col = self._t.column(name)
         else:
             import pyarrow.feather as pf
+
             col = pf.read_table(self.path, columns=[name], memory_map=False).column(0)
         a = col.to_numpy() if col.num_chunks == 1 else np.concatenate([c.to_numpy() for c in col.chunks])
         Z = int(round(len(a) ** 0.5))
@@ -134,6 +143,7 @@ class Parquet:
 
     def __init__(self, path):
         import pyarrow.parquet as pq
+
         self.pf = pq.ParquetFile(path)
 
     def names(self):

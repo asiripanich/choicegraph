@@ -66,8 +66,10 @@ def test_a_bare_link_name_is_not_enough_for_the_world(tmp_path):
 
 def test_the_old_links_list_is_refused(tmp_path):
     with pytest.raises(SpecError, match="under the entity"):
-        _decl(tmp_path, "entities:\n  zones: {key: zone_id}\n  firms: {key: firm_id}\n"
-                        "links:\n  zone: {from: firms, to: zones}\n")
+        _decl(
+            tmp_path,
+            "entities:\n  zones: {key: zone_id}\n  firms: {key: firm_id}\nlinks:\n  zone: {from: firms, to: zones}\n",
+        )
 
 
 def test_two_links_into_one_table_need_their_own_back_names(tmp_path):

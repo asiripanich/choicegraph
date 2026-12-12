@@ -8,6 +8,7 @@ The preprocessor rows that are row-wise import as `derived:`. Rows that aggregat
 (household person counts, tours per person/household, `persons.query(...).groupby`) are computed
 here in the data layer (`annotate`), because the IR evaluates one chooser row at a time.
 """
+
 from __future__ import annotations
 
 import time
@@ -21,12 +22,26 @@ from asim_mtc.models import _trips
 
 ALTS = list(_trips.STOP_ALTS)
 # preprocessor targets computed in annotate() (aggregations over rows)
-DATA_LAYER = {"primary_purpose", "_HH_PERSON_COUNT", "num_full", "num_part", "num_student", "num_age_0_4",
-              "num_age_5_15", "num_adult", "num_school_tours", "num_shop_tours", "num_maint_tours",
-              "num_eatout_tours", "num_social_tours", "num_atwork_subtours", "num_hh_shop_tours",
-              "num_hh_maint_tours", "_tour_starts_in_peak"}
-FLAGS = dict(TOUR_FLAGS, **{"reindex:accessibility:df.destination": "dest",
-                            "reindex:land_use:df.destination": "dest"})
+DATA_LAYER = {
+    "primary_purpose",
+    "_HH_PERSON_COUNT",
+    "num_full",
+    "num_part",
+    "num_student",
+    "num_age_0_4",
+    "num_age_5_15",
+    "num_adult",
+    "num_school_tours",
+    "num_shop_tours",
+    "num_maint_tours",
+    "num_eatout_tours",
+    "num_social_tours",
+    "num_atwork_subtours",
+    "num_hh_shop_tours",
+    "num_hh_maint_tours",
+    "_tour_starts_in_peak",
+}
+FLAGS = dict(TOUR_FLAGS, **{"reindex:accessibility:df.destination": "dest", "reindex:land_use:df.destination": "dest"})
 
 
 def segments():
@@ -37,14 +52,21 @@ def segments():
 def build(out=SPECS):
     y = yaml_cfg("stop_frequency.yaml")
     const = constants("stop_frequency.yaml")
-    derived, skipped_pre = imp.import_preprocessor(cfg(y["preprocessor"]["SPEC"] + ".csv"), constants=const,
-                                                   flags=FLAGS, skip=DATA_LAYER)
+    derived, skipped_pre = imp.import_preprocessor(
+        cfg(y["preprocessor"]["SPEC"] + ".csv"), constants=const, flags=FLAGS, skip=DATA_LAYER
+    )
     models = {}
     for seg, spec, coef in segments():
-        m = imp.import_spec(cfg(spec), imp.read_coefficients(cfg(coef)), model=f"stop_frequency_{seg}",
-                            unit="tours", constants=const, derived=derived, flags=FLAGS,
-                            od={"orig": "chooser.origin", "dest": "chooser.destination",
-                                "period": "chooser.out_period"})
+        m = imp.import_spec(
+            cfg(spec),
+            imp.read_coefficients(cfg(coef)),
+            model=f"stop_frequency_{seg}",
+            unit="tours",
+            constants=const,
+            derived=derived,
+            flags=FLAGS,
+            od={"orig": "chooser.origin", "dest": "chooser.destination", "period": "chooser.out_period"},
+        )
         m.skipped = skipped_pre + m.skipped
         m.write(out)
         models[seg] = m
@@ -57,18 +79,20 @@ def annotate(tours, persons, households, lu) -> pl.DataFrame:
     c = constants("stop_frequency.yaml")
     p = persons.select("household_id", "ptype", "pstudent", "age")
     hh = p.group_by("household_id").agg(
-        num_full=(pl.col("ptype") == c["PEMPLOY_FULL"]).sum(),          # sic: ptype == PEMPLOY_FULL
+        num_full=(pl.col("ptype") == c["PEMPLOY_FULL"]).sum(),  # sic: ptype == PEMPLOY_FULL
         num_part=(pl.col("ptype") == c["PEMPLOY_PART"]).sum(),
         num_student=(pl.col("pstudent") != c["PSTUDENT_NOT"]).sum(),
         num_age_0_4=(pl.col("age") < 5).sum(),
         num_age_5_15=((pl.col("age") >= 5) & (pl.col("age") < 16)).sum(),
-        num_adult=(pl.col("age") >= 16).sum())
+        num_adult=(pl.col("age") >= 16).sum(),
+    )
     t = t.drop([x for x in hh.columns[1:] if x in t.columns]).join(hh, on="household_id", how="left")
     joint = pl.col("tour_category") == "joint"
 
     def per(mask, by="person_id", name="n", key="person_id"):
         cnt = t.filter(mask).group_by(by).agg(pl.len().alias(name)).rename({by: key})
         return cnt
+
     counts = {
         "num_school_tours": per(pl.col("primary_purpose") == c["SCHOOL_TOUR"], name="num_school_tours"),
         "num_shop_tours": per(~joint & (pl.col("tour_type") == c["SHOP_TOUR"]), name="num_shop_tours"),
@@ -84,9 +108,12 @@ def annotate(tours, persons, households, lu) -> pl.DataFrame:
         t = t.join(cnt, on="person_id", how="left").with_columns(pl.col(name).fill_null(0))
     sub = c["num_atwork_subtours_map"]
     t = t.with_columns(
-        num_atwork_subtours=pl.col("atwork_subtour_frequency").cast(pl.String).replace_strict(
-            sub, default=0, return_dtype=pl.Int64).fill_null(0),
-        _tour_starts_in_peak=pl.col("out_period").is_in(["AM", "PM"]))
+        num_atwork_subtours=pl.col("atwork_subtour_frequency")
+        .cast(pl.String)
+        .replace_strict(sub, default=0, return_dtype=pl.Int64)
+        .fill_null(0),
+        _tour_starts_in_peak=pl.col("out_period").is_in(["AM", "PM"]),
+    )
     return t
 
 
@@ -108,7 +135,8 @@ def run(state: dict, env) -> dict:
         res.append(pl.DataFrame({"tour_id": ch["tour_id"], "stop_frequency": b.choose(stream)}))
     res = pl.concat(res).join(t.select("tour_id", "primary_purpose"), on="tour_id")
     tours = tours.drop([c for c in ("stop_frequency", "primary_purpose") if c in tours.columns]).join(
-        res, on="tour_id", how="left")
+        res, on="tour_id", how="left"
+    )
     state["tours"] = tours
     state["trips"] = _trips.initialize_from_tours(tours)
     return state
@@ -116,6 +144,7 @@ def run(state: dict, env) -> dict:
 
 def check(n_seeds=10, env=None):
     from asim_mtc.env import Env
+
     env = env or Env.load()
     models = _models(env)
     t0 = time.time()
@@ -140,8 +169,9 @@ def check(n_seeds=10, env=None):
             acts.append(act)
         overall.append(chk.compare(np.vstack(Ps), ALTS, np.concatenate(acts), "stop_frequency"))
         # trips table: row count and ids from ActivitySim's own stop frequencies
-        mine = _trips.initialize_from_tours(t.select("tour_id", "person_id", "household_id", "origin",
-                                                     "destination").join(res, on="tour_id"))
+        mine = _trips.initialize_from_tours(
+            t.select("tour_id", "person_id", "household_id", "origin", "destination").join(res, on="tour_id")
+        )
         theirs = st.read(R, "trips", "stop_frequency")
         assert mine["trip_id"].to_list() == theirs.sort("trip_id")["trip_id"].to_list(), "trip ids differ"
     out = pl.concat([chk.pooled(overall), chk.pooled(byseg)]).filter(pl.col("expected") + pl.col("asim") > 0)

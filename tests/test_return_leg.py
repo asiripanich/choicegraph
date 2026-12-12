@@ -1,4 +1,5 @@
 """Return-leg skims: do.X is looked up at (dest, orig, back_period), od.X at (orig, dest, period)."""
+
 import sys
 from pathlib import Path
 
@@ -15,8 +16,12 @@ from choicegraph.fused import FusedSpecError, compile_fused  # noqa: E402
 from toy_data import build_context  # noqa: E402
 
 EX = ROOT / "examples"
-OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone",
-      "period": "chooser.period", "back_period": "chooser.back_period"}
+OD = {
+    "orig": "chooser.home_zone",
+    "dest": "chooser.dest_zone",
+    "period": "chooser.period",
+    "back_period": "chooser.back_period",
+}
 
 
 def _code(i, j, period):
@@ -43,8 +48,9 @@ def ctx():
 
 
 def _model(ctx, utilities, **extra):
-    spec = parse_spec({"model": "rt", "unit": "tours", "od": OD,
-                       "alternatives": list(utilities), "utilities": utilities, **extra})
+    spec = parse_spec(
+        {"model": "rt", "unit": "tours", "od": OD, "alternatives": list(utilities), "utilities": utilities, **extra}
+    )
     return compile_model(spec, {"b": 1.0})
 
 
@@ -66,16 +72,23 @@ def test_return_leg_reads_dest_to_orig_at_the_return_period(ctx):
 def test_round_trip_is_the_sum_of_both_legs(ctx):
     m = _model(ctx, {"trip": "p.b * (od.asym + do.asym)", "zero": "0 * p.b"})
     U = m.bind(ctx).utilities()
-    expected = (_expected(ctx, "home_zone", "dest_zone", "period")
-                + _expected(ctx, "dest_zone", "home_zone", "back_period"))
+    expected = _expected(ctx, "home_zone", "dest_zone", "period") + _expected(
+        ctx, "dest_zone", "home_zone", "back_period"
+    )
     assert np.array_equal(U[:, 0], expected)
 
 
 def test_return_leg_works_in_set_templates(ctx):
-    spec = parse_spec({"model": "rt", "unit": "tours", "od": OD,
-                       "alternatives": ["train", "bus"],
-                       "sets": {"pt": ["train", "bus"]},
-                       "utilities": {"for alt in pt": "p.b * (od[alt].asym + 1000000 * do[alt].asym)"}})
+    spec = parse_spec(
+        {
+            "model": "rt",
+            "unit": "tours",
+            "od": OD,
+            "alternatives": ["train", "bus"],
+            "sets": {"pt": ["train", "bus"]},
+            "utilities": {"for alt in pt": "p.b * (od[alt].asym + 1000000 * do[alt].asym)"},
+        }
+    )
     U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
     out = _expected(ctx, "home_zone", "dest_zone", "period")
     ret = _expected(ctx, "dest_zone", "home_zone", "back_period")
@@ -84,8 +97,15 @@ def test_return_leg_works_in_set_templates(ctx):
 
 
 def test_missing_return_skim_is_reported(ctx):
-    spec = parse_spec({"model": "rt", "unit": "tours", "od": OD,
-                       "alternatives": ["a", "b"], "utilities": {"a": "p.b * do.nope", "b": "0 * p.b"}})
+    spec = parse_spec(
+        {
+            "model": "rt",
+            "unit": "tours",
+            "od": OD,
+            "alternatives": ["a", "b"],
+            "utilities": {"a": "p.b * do.nope", "b": "0 * p.b"},
+        }
+    )
     problems = ctx.check(ctx.table("tours"), set(spec.requires()))
     assert any("do.nope" in p and "no skim named" in p for p in problems)
 
@@ -98,49 +118,103 @@ def test_destination_choice_reads_every_leg_for_each_destination(ctx):
     o = np.array([pos[z] for z in tours["home_zone"].to_list()])
     d = np.arange(len(zones))[None, :]
     period, back = tours["period"].to_numpy()[:, None], tours["back_period"].to_numpy()[:, None]
-    expected = {"od": _code(o[:, None], d, period), "do": _code(d, o[:, None], back),
-                "od_back": _code(o[:, None], d, back), "do_out": _code(d, o[:, None], period)}
+    expected = {
+        "od": _code(o[:, None], d, period),
+        "do": _code(d, o[:, None], back),
+        "od_back": _code(o[:, None], d, back),
+        "do_out": _code(d, o[:, None], period),
+    }
     for ns, want in expected.items():
-        spec = parse_spec({"model": f"dest_{ns}", "unit": "tours", "alternatives_from": "zones", "od": od,
-                           "alternatives": ["zone"], "utilities": {"zone": f"p.b * {ns}.asym"}})
+        spec = parse_spec(
+            {
+                "model": f"dest_{ns}",
+                "unit": "tours",
+                "alternatives_from": "zones",
+                "od": od,
+                "alternatives": ["zone"],
+                "utilities": {"zone": f"p.b * {ns}.asym"},
+            }
+        )
         U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
         assert np.array_equal(U, want), ns
 
 
 def test_kernel_refuses_return_leg_mode_models():
-    mode = compile_model(parse_spec({"model": "tour_mode", "unit": "tours", "od": OD,
-                                     "alternatives": ["car", "pt"],
-                                     "utilities": {"car": "p.b * od.car_time", "pt": "p.b * do.pt_ivt"}}),
-                         {"b": -0.1})
-    dest = compile_model(load_spec(EX / "specs/work_destination.yaml"),
-                         submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode.yaml"))})
+    mode = compile_model(
+        parse_spec(
+            {
+                "model": "tour_mode",
+                "unit": "tours",
+                "od": OD,
+                "alternatives": ["car", "pt"],
+                "utilities": {"car": "p.b * od.car_time", "pt": "p.b * do.pt_ivt"},
+            }
+        ),
+        {"b": -0.1},
+    )
+    dest = compile_model(
+        load_spec(EX / "specs/work_destination.yaml"),
+        submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode.yaml"))},
+    )
     with pytest.raises(FusedSpecError, match=r"do\."):
         compile_fused(dest, mode)
 
 
 # ---------------------------------------------------------------- old names
-@pytest.mark.parametrize("utility, old, new", [
-    ("p.b * skim.asym", "skim", "od"),
-    ("p.b * skim_back.asym", "skim_back", "do"),
-])
+@pytest.mark.parametrize(
+    "utility, old, new",
+    [
+        ("p.b * skim.asym", "skim", "od"),
+        ("p.b * skim_back.asym", "skim_back", "do"),
+    ],
+)
 def test_old_names_are_errors_that_name_the_new_one(utility, old, new):
     with pytest.raises(SpecError, match=rf"'{old}\.' was renamed; write '{new}\.'"):
-        parse_spec({"model": "m", "unit": "tours", "od": OD, "alternatives": ["a", "z"],
-                    "utilities": {"a": utility, "z": "0 * p.b"}})
+        parse_spec(
+            {
+                "model": "m",
+                "unit": "tours",
+                "od": OD,
+                "alternatives": ["a", "z"],
+                "utilities": {"a": utility, "z": "0 * p.b"},
+            }
+        )
 
 
 def test_old_names_are_errors_in_templates_and_refs():
     with pytest.raises(SpecError, match=r"'skim_back\.' was renamed; write 'do\.'"):
-        parse_spec({"model": "rt", "unit": "tours", "od": OD,
-                    "alternatives": ["train", "bus"], "sets": {"pt": ["train", "bus"]},
-                    "utilities": {"for alt in pt": "p.b * (od[alt].asym + skim_back[alt].asym)"}})
+        parse_spec(
+            {
+                "model": "rt",
+                "unit": "tours",
+                "od": OD,
+                "alternatives": ["train", "bus"],
+                "sets": {"pt": ["train", "bus"]},
+                "utilities": {"for alt in pt": "p.b * (od[alt].asym + skim_back[alt].asym)"},
+            }
+        )
     with pytest.raises(SpecError, match=r"'skim\.' was renamed"):
-        parse_spec({"model": "rt", "unit": "tours", "od": {**OD, "dest": "skim.asym"},
-                    "alternatives": ["a", "z"], "utilities": {"a": "p.b * od.asym", "z": "0 * p.b"}})
+        parse_spec(
+            {
+                "model": "rt",
+                "unit": "tours",
+                "od": {**OD, "dest": "skim.asym"},
+                "alternatives": ["a", "z"],
+                "utilities": {"a": "p.b * od.asym", "z": "0 * p.b"},
+            }
+        )
 
 
 def test_local_names_cannot_shadow_namespaces():
     for name in ("od", "do", "skim"):
         with pytest.raises(SpecError, match="not a valid local name"):
-            parse_spec({"model": "m", "unit": "tours", "od": OD, "alternatives": ["a"],
-                        "derived": {name: "od.asym"}, "utilities": {"a": "p.b * od.asym"}})
+            parse_spec(
+                {
+                    "model": "m",
+                    "unit": "tours",
+                    "od": OD,
+                    "alternatives": ["a"],
+                    "derived": {name: "od.asym"},
+                    "utilities": {"a": "p.b * od.asym"},
+                }
+            )

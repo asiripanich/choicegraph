@@ -21,6 +21,7 @@ person within each tour (participant_num), and they last for the year. Each
 tour's person becomes participant 1, tours.number_of_participants counts them,
 and tours.participants links each tour to its participants' persons.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -31,7 +32,7 @@ from choicegraph.rng import pick
 from choicegraph.spec import SpecError
 
 TABLE = "tour_participants"
-MAX_PNUM = 100                       # ActivitySim's MAX_PARTICIPANT_PNUM
+MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 
 
 def participation(step, model, compiled):
@@ -39,8 +40,7 @@ def participation(step, model, compiled):
     opts = step.step.options.get("with") or {}
     unknown = set(opts) - {"participate", "max_iterations"}
     if unknown or set(opts) != {"participate", "max_iterations"}:
-        raise SpecError(f"{where}: with: takes participate (the alternative that means taking part) "
-                        f"and max_iterations")
+        raise SpecError(f"{where}: with: takes participate (the alternative that means taking part) and max_iterations")
     if model.choosers != TABLE:
         raise SpecError(f"{where}: the spec's unit is {TABLE}, the candidates this kind makes")
     if step.mode != "micro":
@@ -58,10 +58,19 @@ def participation(step, model, compiled):
     if str(opts["participate"]) not in labels:
         raise SpecError(f"{where}: participate: {opts['participate']!r} is not an alternative of the spec")
     yes = labels.index(str(opts["participate"]))
-    redraw = _until_parties_fit(cand, yes, int(opts["max_iterations"]), step.project.streams, model.name,
-                                step.year, where)
-    result = run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, kind="micro",
-                       explain=step.step.options.get("explain", True), redraw=redraw)
+    redraw = _until_parties_fit(
+        cand, yes, int(opts["max_iterations"]), step.project.streams, model.name, step.year, where
+    )
+    result = run_named(
+        compiled,
+        data,
+        choosers,
+        year=step.year,
+        streams=step.project.streams,
+        kind="micro",
+        explain=step.step.options.get("explain", True),
+        redraw=redraw,
+    )
     _keep_participants(step, cand, result.keys[result.options == yes])
     return result
 
@@ -77,16 +86,25 @@ def candidates(step) -> pl.DataFrame:
             raise SpecError(f"joint tour participation reads persons.{col}; declare it")
     persons = persons.select(pl.col(pkey).alias("person_id"), "household", "adult", "PNUM")
     home = tours.select(pl.col(tkey).alias("tour_id"), "composition", pl.col("person").alias("point")).join(
-        persons.select(pl.col("person_id").alias("point"), "household"), on="point", how="inner")
+        persons.select(pl.col("person_id").alias("point"), "household"), on="point", how="inner"
+    )
     c = home.join(persons, on="household", how="inner")
-    c = c.filter(~(((pl.col("composition") == "adults") & ~pl.col("adult"))
-                   | ((pl.col("composition") == "children") & pl.col("adult"))))
+    c = c.filter(
+        ~(
+            ((pl.col("composition") == "adults") & ~pl.col("adult"))
+            | ((pl.col("composition") == "children") & pl.col("adult"))
+        )
+    )
     if c.height and int(c["PNUM"].max()) >= MAX_PNUM:
-        raise SpecError(f"joint tour participation keys participants tour_id * {MAX_PNUM} + PNUM, "
-                        f"so PNUM must stay below {MAX_PNUM}")
-    return (c.with_columns((pl.col("tour_id") * MAX_PNUM + pl.col("PNUM")).alias("participant_id"))
-            .select("participant_id", "tour_id", "person_id", "adult", "composition")
-            .sort("participant_id"))
+        raise SpecError(
+            f"joint tour participation keys participants tour_id * {MAX_PNUM} + PNUM, "
+            f"so PNUM must stay below {MAX_PNUM}"
+        )
+    return (
+        c.with_columns((pl.col("tour_id") * MAX_PNUM + pl.col("PNUM")).alias("participant_id"))
+        .select("participant_id", "tour_id", "person_id", "adult", "composition")
+        .sort("participant_id")
+    )
 
 
 def fits(tour: np.ndarray, adult: np.ndarray, composition: np.ndarray, going: np.ndarray, tours: np.ndarray):
@@ -119,6 +137,7 @@ def _until_parties_fit(cand, yes, max_iterations, streams, name, year, where):
             u = streams.step(f"{name}.retry{it}@{year}").uniform(ids[again])[:, 0]
             j[again] = pick(P[again], u)
         raise SpecError(f"{where}: {todo.size} joint tours have no party that fits after {max_iterations} draws")
+
     return redraw
 
 
@@ -129,7 +148,7 @@ def _keep_participants(step, cand, going_ids) -> None:
     going = going.with_columns(pl.int_range(1, pl.len() + 1).over("tour_id").alias("participant_num"))
     gone = cand.filter(~pl.col("participant_id").is_in(going_ids))["participant_id"].to_numpy()
     if gone.size:
-        step.world.remove(TABLE, gone, step.year)           # never alive: candidates who stay home
+        step.world.remove(TABLE, gone, step.year)  # never alive: candidates who stay home
     step.world.update(TABLE, going.select("participant_id", "participant_num"), step.year)
     step.world.remove(TABLE, going["participant_id"].to_numpy(), step.year + 1)
     lead = going.filter(pl.col("participant_num") == 1)

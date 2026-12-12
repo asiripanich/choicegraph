@@ -3,11 +3,15 @@ prototype_mtc tour mode choice: 7 alternatives (drive alone, shared 2, shared 3+
 walk, bike, walk-local-bus, walk-heavy-rail), 3 nests, same rows, same
 coefficients and purpose-specific coefficient template. Writes an ActivitySim
 config folder that overrides only the tour mode choice files."""
+
 import csv, sys, re
+
 src, dst = sys.argv[1], sys.argv[2]
 KEEP = ["DRIVEALONEFREE", "SHARED2FREE", "SHARED3FREE", "WALK", "BIKE", "WALK_LOC", "WALK_HVY"]
 rows = list(csv.reader(open(f"{src}/tour_mode_choice.csv")))
-hdr = rows[0]; alts = hdr[3:]; idx = [3 + alts.index(a) for a in KEEP]
+hdr = rows[0]
+alts = hdr[3:]
+idx = [3 + alts.index(a) for a in KEEP]
 out = [hdr[:3] + KEEP]
 for r in rows[1:]:
     if r[0].startswith("#"):
@@ -18,8 +22,10 @@ for r in rows[1:]:
 with open(f"{dst}/tour_mode_choice.csv", "w", newline="") as f:
     csv.writer(f).writerows(out)
 # preprocessor: drop ridehail, tolled-auto and non-kept transit lines
-DROP = re.compile(r"Taxi|TNC|density_measure|origin_density|dest_density\b|WaitTime|totalWait|"
-                  r"sovtoll|hov2toll|hov3toll|walk_commuter|walk_express|walk_lrf|walk_ferry|drive_")
+DROP = re.compile(
+    r"Taxi|TNC|density_measure|origin_density|dest_density\b|WaitTime|totalWait|"
+    r"sovtoll|hov2toll|hov3toll|walk_commuter|walk_express|walk_lrf|walk_ferry|drive_"
+)
 pre = list(csv.reader(open(f"{src}/tour_mode_choice_annotate_choosers_preprocessor.csv")))
 kept_pre = [pre[0]] + [r for r in pre[1:] if r and not r[0].startswith("#") and not DROP.search(",".join(r[1:]))]
 with open(f"{dst}/tour_mode_choice_annotate_choosers_preprocessor.csv", "w", newline="") as f:

@@ -1,4 +1,5 @@
 """Fractional (sample enumeration) runs: weight bookkeeping and agreement with micro-simulation."""
+
 import sys
 from pathlib import Path
 
@@ -12,7 +13,15 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 from choicegraph import DataError  # noqa: E402
 from choicegraph.engine import BRANCH_ID  # noqa: E402
 from run_fractional import (  # noqa: E402
-    CARS, KEYS, TOURS, car, freq, mode, run_fractional, run_micro, tours_from_segments,
+    CARS,
+    KEYS,
+    TOURS,
+    car,
+    freq,
+    mode,
+    run_fractional,
+    run_micro,
+    tours_from_segments,
 )
 from toy_data import build_fractional_context, micro_population  # noqa: E402
 
@@ -44,7 +53,7 @@ def test_branch_conserves_weight_per_parent(ctx):
 
 def test_branch_drops_unavailable_alternatives(ctx):
     tctx = tours_from_segments(ctx)
-    tours = tctx.table("tours").with_columns(dest_zone=pl.lit(104))      # zone 104 has no PT
+    tours = tctx.table("tours").with_columns(dest_zone=pl.lit(104))  # zone 104 has no PT
     out = mode.bind(tctx.with_table("tours", tours)).branch(weight="w", into="mode")
     assert "pt" not in set(out["mode"].to_list())
     assert np.isclose(out["w"].sum(), tours["w"].sum())
@@ -69,8 +78,12 @@ def test_aggregate_equals_branch_then_sum(ctx):
     tours = tctx.table("tours").with_columns(dest_zone=pl.lit(101))
     b = mode.bind(tctx.with_table("tours", tours))
     agg = b.aggregate(weight="w", by=["home_zone", "alternative"])
-    via_branch = (b.branch(weight="w", into="alternative")
-                  .group_by("home_zone", "alternative").agg(pl.col("w").sum()).sort("home_zone", "alternative"))
+    via_branch = (
+        b.branch(weight="w", into="alternative")
+        .group_by("home_zone", "alternative")
+        .agg(pl.col("w").sum())
+        .sort("home_zone", "alternative")
+    )
     assert np.allclose(agg["weight"].to_numpy(), via_branch["w"].to_numpy())
     assert np.isclose(agg["weight"].sum(), tours["w"].sum())
 
@@ -88,8 +101,9 @@ def test_fractional_chain_matches_micro_simulation_on_average(ctx, frac):
     micro_ctx = micro_population(ctx)
     cells = frac.rename({"weight": "fractional"})
     for seed in range(5):
-        cells = cells.join(run_micro(micro_ctx, seed).rename({"weight": f"r{seed}"}),
-                           on=KEYS, how="full", coalesce=True)
+        cells = cells.join(
+            run_micro(micro_ctx, seed).rename({"weight": f"r{seed}"}), on=KEYS, how="full", coalesce=True
+        )
     cells = cells.fill_null(0.0).with_columns(micro=pl.mean_horizontal([f"r{s}" for s in range(5)]))
     assert abs(cells["micro"].sum() / cells["fractional"].sum() - 1) < 0.02
     by_mode = cells.group_by("alternative").agg(pl.col("fractional", "micro").sum())
@@ -108,7 +122,6 @@ def test_chooser_relation_reports_missing_columns(ctx):
 
 
 def test_negative_weights_are_rejected(ctx):
-    seg = ctx.table("segments").with_columns(
-        w=pl.when(pl.col("seg_id") == 1).then(-1.0).otherwise(pl.col("w")))
+    seg = ctx.table("segments").with_columns(w=pl.when(pl.col("seg_id") == 1).then(-1.0).otherwise(pl.col("w")))
     with pytest.raises(DataError, match="must be finite and >= 0"):
         car.bind(ctx.with_table("segments", seg)).branch(weight="w", into="cars")
