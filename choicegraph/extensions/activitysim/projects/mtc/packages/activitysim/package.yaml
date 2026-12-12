@@ -50,3 +50,5 @@ steps:
         by: [ptype, has_mandatory_tour, has_joint_tour]
   - use: activitysim.non_mandatory_tour_destination
     spec: models/non_mandatory_tour_destination.yaml
+  - use: activitysim.non_mandatory_tour_scheduling
+    spec: models/non_mandatory_tour_scheduling.yaml
