@@ -17,6 +17,9 @@ engine compiles. A spec is a YAML file with one utility per alternative under
 * functions              -> log, exp, min, max, where, clip, clamp, abs,
                             sqrt, boxcox
 
+A spec may instead draw from a table of probabilities, with `probabilities:`
+in place of `utilities:` (see Lookup).
+
 Every utility is reduced to a sum of terms
     effective coefficient x data expression
 where an effective coefficient is an expression of parameters (b_cost, or
@@ -196,10 +199,44 @@ class Prepare:
     derived: dict = field(default_factory=dict)
     python: str | None = None
     adds: tuple[str, ...] = ()
+    lookup: Lookup | None = None  # a probabilities: model's row of its table
 
     @property
     def columns(self) -> tuple[str, ...]:
-        return tuple(self.derived) + self.adds
+        return tuple(self.derived) + self.adds + (self.lookup.columns if self.lookup else ())
+
+
+@dataclass(frozen=True)
+class Lookup:
+    """`probabilities:` - the model draws from a table instead of a logit:
+
+        probabilities:
+          table: trip_purpose_probs.csv           # relative to the spec file
+          match: [primary_purpose, outbound]      # columns of both the choosers and the table
+          between: {start: [start_from, start_to]}  # chooser column within two table columns
+
+    Every chooser matches exactly one row: the same values in the match: columns
+    and, for each between: column, a value from the row's low to its high column,
+    both included. The alternatives are the table's other columns (or those listed
+    under alternatives:); each row is scaled to sum to 1. Before the model runs, each
+    chooser gets its row as columns probability_<alternative>, and each alternative's
+    utility is the log of its probability, so the draw, the fractions and the choice
+    log work as for any logit."""
+
+    table: str  # the CSV file
+    match: tuple[str, ...]
+    between: tuple[tuple[str, str, str], ...]  # (chooser column, low column, high column)
+    alternatives: tuple[str, ...]
+    rows: pl.DataFrame = field(compare=False, repr=False)  # match, low, high and probability_<alt> columns
+
+    @property
+    def columns(self) -> tuple[str, ...]:
+        return tuple(f"probability_{a}" for a in self.alternatives)
+
+    @property
+    def keys(self) -> tuple[str, ...]:
+        """The chooser columns the lookup reads."""
+        return self.match + tuple(b[0] for b in self.between)
 
 
 @dataclass(frozen=True)
@@ -279,6 +316,8 @@ class ChoiceModel:
     # ---- introspection used by the engine and by tooling -----------------
     @property
     def kind(self) -> str:
+        if self.prepare is not None and self.prepare.lookup is not None:
+            return "probabilities"
         return "nested_logit" if self.nests else "mnl"
 
     @property
@@ -336,7 +375,7 @@ def load_spec(path: str | Path, filter: str | None = None, name: str | None = No
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
     if name is not None:
         raw = {**raw, "model": name}
-    model = parse_spec(raw)
+    model = parse_spec(raw, path.parent)
     if model.coefficients:
         object.__setattr__(model, "coefficients", str((path.parent / model.coefficients).resolve()))
     if model.logsums:
@@ -367,12 +406,95 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
     return sub
 
 
-def parse_spec(raw: dict) -> ChoiceModel:
+def parse_spec(raw: dict, base: str | Path = ".") -> ChoiceModel:
+    """The spec in raw; base is the folder a probabilities: table is read from."""
+    lookup = None
+    if "probabilities" in raw:
+        raw, lookup = _parse_probabilities(raw, Path(base))
     if "utilities" not in raw:
-        raise SpecError(f"{raw.get('model', 'spec')}: needs a utilities: block with one utility per alternative")
+        raise SpecError(
+            f"{raw.get('model', 'spec')}: needs a utilities: block with one utility per alternative, "
+            f"or a probabilities: table"
+        )
     model = _parse_spec(raw)
+    if lookup is not None:
+        prep = model.prepare or Prepare()
+        if set(prep.columns) & set(lookup.columns):
+            raise SpecError(f"{model.name}.prepare: {sorted(set(prep.columns) & set(lookup.columns))} are the table's")
+        object.__setattr__(model, "prepare", Prepare(prep.derived, prep.python, prep.adds, lookup))
     _check_structure(model)
     return model
+
+
+_NOT_WITH_PROBABILITIES = (
+    "utilities",
+    "availability",
+    "coefficients",
+    "nests",
+    "derived",
+    "sets",
+    "sample",
+    "sequence",
+    "logsums",
+    "logsum_inputs",
+    "shadow_price",
+    "alternatives_from",
+    "od",
+)
+
+
+def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
+    """raw with the utilities and availability that draw from the table, and the lookup."""
+    import polars as pl
+
+    where = f"{raw.get('model', 'spec')}.probabilities"
+    clash = [k for k in _NOT_WITH_PROBABILITIES if k in raw]
+    if clash:
+        raise SpecError(f"{where}: the model draws from its table, so it takes no {clash}")
+    body = raw["probabilities"]
+    if not isinstance(body, dict) or not {"table", "match"} <= set(body) or set(body) - {"table", "match", "between"}:
+        raise SpecError(
+            f"{where}: expected table:, match: and optionally between:, e.g. "
+            f"{{table: probs.csv, match: [purpose], between: {{start: [start_from, start_to]}}}}"
+        )
+    file = (base / str(body["table"])).resolve()
+    if not file.is_file():
+        raise SpecError(f"{where}.table: {file} not found")
+    df = pl.read_csv(file)
+    match = [body["match"]] if isinstance(body["match"], str) else [str(m) for m in body["match"]]
+    between = []
+    for col, ends in (body.get("between") or {}).items():
+        if not isinstance(ends, list) or len(ends) != 2:
+            raise SpecError(
+                f"{where}.between.{col}: name the table's low and high columns, e.g. [start_from, start_to]"
+            )
+        between.append((str(col), str(ends[0]), str(ends[1])))
+    given = match + [e for _, lo, hi in between for e in (lo, hi)]
+    missing = [c for c in given if c not in df.columns]
+    if missing:
+        raise SpecError(f"{where}: {missing} are not columns of {file.name}")
+    alts = [str(a) for a in raw["alternatives"]] if "alternatives" in raw else [c for c in df.columns if c not in given]
+    missing = [a for a in alts if a not in df.columns]
+    if missing:
+        raise SpecError(f"{where}: alternatives {missing} are not columns of {file.name}")
+    if not alts:
+        raise SpecError(f"{where}: {file.name} has no probability columns besides match: and between:")
+    for a in alts:
+        if not f"probability_{a}".isidentifier():
+            raise SpecError(f"{where}: alternative {a!r} must be a name, as it becomes the column probability_{a}")
+        if not df.schema[a].is_numeric() or df[a].null_count() or (df[a] < 0).any():
+            raise SpecError(f"{where}: column {a} of {file.name} must hold numbers of 0 or more in every row")
+    total = df.select(pl.sum_horizontal(alts)).to_series()
+    if (total <= 0).any():
+        raise SpecError(f"{where}: row {int((total <= 0).arg_true()[0]) + 2} of {file.name} has no probability above 0")
+    rows = df.select(*given, *[(pl.col(a) / total).alias(f"probability_{a}") for a in alts])
+    lookup = Lookup(str(file), tuple(match), tuple(between), tuple(alts), rows)
+    out = {k: v for k, v in raw.items() if k != "probabilities"}
+    out["alternatives"] = alts
+    # log(0) never runs: those alternatives are unavailable
+    out["utilities"] = {a: f"log(max(chooser.probability_{a}, 1e-300))" for a in alts}
+    out["availability"] = {a: f"chooser.probability_{a} > 0" for a in alts}
+    return out, lookup
 
 
 # ================================================================ parsing

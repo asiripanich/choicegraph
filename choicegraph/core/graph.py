@@ -375,7 +375,11 @@ def _add_step(
         prep = model.prepare
         if prep is not None:  # columns this model makes, for itself only
             made = {**made, chooser: made.get(chooser, set()) | set(prep.columns)}
-            detail.append("prepares " + ", ".join(prep.columns))
+            own = [c for c in prep.columns if not prep.lookup or c not in prep.lookup.columns]
+            if own:
+                detail.append("prepares " + ", ".join(own))
+            if prep.lookup:
+                detail.append(f"draws from {Path(prep.lookup.table).name} by " + ", ".join(prep.lookup.keys))
             _check_prepare(g, decl, pkg, where, model, made)
         _check_logsums(g, decl, where, model, made, aliases, detail)
         _check_sample(g, decl, where, model, made, aliases, detail)
@@ -546,6 +550,9 @@ def _check_prepare(g, decl, pkg: PackageDecl, where, model: ChoiceModel, made) -
         for path in sorted(cexpr.paths(tree)):
             if decl.resolve_path(chooser, path, made) is None:
                 g.problems.append(f"{where} {model.name}: prepare {n}: link path {path!r} does not resolve")
+    for col in prep.lookup.keys if prep.lookup else ():
+        if col not in known:
+            g.problems.append(f"{where} {model.name}: probabilities match on {col!r}, which {chooser} does not declare")
     if prep.python and not _scan_function(pkg, prep.python).found:
         g.problems.append(
             f"{where} {model.name}: prepare python function {prep.python!r} not found in the package folder"
