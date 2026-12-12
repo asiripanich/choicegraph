@@ -428,6 +428,25 @@ sequence: {rounds: tour_num, timetable: participants, previous_by: household, ke
 sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end]}
 ```
 
+`keep:` columns that the chooser entity declares as attributes are stored in the
+world from that year (a lasting property, like a vehicle's type); the others are
+kept for the year only (a tour's start and end).
+
+A sequence without `timetable:` chooses one round at a time with no windows, as
+ActivitySim's vehicle type choice does for a household's first, second and third
+vehicle. Each round makes the choosers' `prepare:` columns afresh and stores its
+`keep:` columns before the next round, so the next round's formulas and aggregates
+see the choices before it:
+
+```yaml
+alternatives_from: vehicle_types
+prepare:
+  derived: {has_van: hh_vans > 0}   # vehicles: hh_vans = household.n_vans = count(vehicles, ...)
+sequence: {rounds: vehicle_num, keep: [body_type, fuel_type]}
+```
+
+`previous_by:`, `carry:` and `inside:` read windows, so they need `timetable:`.
+
 `logsum_inputs` evaluates a sub-model's logsum once per distinct alternative
 attribute instead of once per alternative:
 

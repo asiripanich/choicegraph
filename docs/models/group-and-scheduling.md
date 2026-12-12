@@ -48,13 +48,14 @@ Joint tours read the union of their members' windows and write to all of them.
 
 ```yaml
 model: work_tour_schedule
-alternatives:
+alternatives: [tdd]
+alternatives_from:
   grid: {start: 5..23, end: start..23}
-  derived: {duration: end - start}
+  columns: {duration: end - start}
 availability:
   tdd: tt.fits
 sequence:
-  rounds: by tour_num               # first tours for everyone, then second tours
+  rounds: tour_num                  # first tours for everyone, then second tours
   timetable: person                 # whose windows each choice fills
   carry: [start, end]               # seen by the next round as start_previous, end_previous
 ```
@@ -63,8 +64,14 @@ Each choice changes the windows the next one sees, so scheduling and group choic
 run as micro simulation.
 
 :::{note}
-**Planned:** the `sequence:` block and the alternatives `grid:`, and interactions
-in a CSV beside the spec instead of a long list. Today a scheduling model names
-its alternatives table with `alternatives_from:` and is driven by
-`choicegraph.timetable.schedule_rounds`.
+**Planned:** interactions in a CSV beside the spec instead of a long list.
 :::
+
+Without `timetable:`, a `sequence:` chooses one round at a time with no windows
+(a household's first vehicle, then its second). Each round prepares the choosers
+afresh after the round before stored its `keep:` columns, so the next round sees
+what was chosen:
+
+```yaml
+sequence: {rounds: vehicle_num, keep: [body_type, fuel_type]}
+```

@@ -44,7 +44,7 @@ from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY
 from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
-from .rounds import inside_timetable, owner_link, run_rounds, timetable_for
+from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (ChoiceResult, EntityChoice, JointModel, compile_any, load_model, run_entity, run_joint,
                      run_named)
 from . import expr as cexpr
@@ -257,6 +257,8 @@ class Project:
             result = run_entity(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
                                 self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain,
                                 table=ctx.table)
+        elif model.sequence is not None and model.sequence.timetable is None:
+            result = self._run_plain_rounds(model, compiled, ctx)
         else:
             chooser = model.choosers
             if chooser not in self.declarations.entities:
@@ -366,14 +368,59 @@ class Project:
             members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
         result = run_rounds(compiled, data, choosers, tt, alts, year=ctx.year,
                             streams=self.streams, explain=ctx.step.options.get("explain", True), members=members)
-        if seq.keep and len(result.keys):              # the chosen times, on the chooser rows for the year
-            key = self.declarations.entities[model.choosers].key
-            new = pl.DataFrame({key: result.keys, **{c: alts[c].to_numpy()[result.options] for c in seq.keep}})
-            have = self._extra.get((ctx.year, model.choosers))
-            if have is not None and all(c in have.columns for c in seq.keep):   # another step kept them for other rows
-                new = have.select(key, *seq.keep).update(new, on=key, how="full")
-            self.attach(model.choosers, ctx.year, new)
+        if seq.keep and len(result.keys):              # the chosen times, on the chooser rows
+            self._keep(model, ctx.year, result.keys,
+                       {c: alts[c].to_numpy()[result.options] for c in seq.keep})
         return result
+
+    def _run_plain_rounds(self, model, compiled, ctx: "StepContext") -> ChoiceResult:
+        """A `sequence:` model without a timetable: round by round, each round preparing
+        the choosers afresh after the round before stored its kept columns."""
+        if ctx.mode != "micro":
+            raise SpecError(f"{model.name}: sequence: chooses round by round, each round seeing the "
+                            f"choices the one before made, so it runs in micro mode only")
+        chooser, seq, year = model.choosers, model.sequence, ctx.year
+        if chooser not in self.declarations.entities:
+            raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
+        first = ctx.table(chooser)
+        if seq.rounds not in first.columns:
+            raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
+        entity = (model.alternatives_from if model.alternatives_table is None
+                  and model.alternatives_from in self.declarations.entities else None)
+        explain = ctx.step.options.get("explain", True)
+        parts = []
+        for r in sorted(first[seq.rounds].drop_nulls().unique().to_list()):
+            snap = self.world.snapshot(year)           # what the rounds before stored
+            choosers = self._prepare(model, ctx, snap).filter(pl.col(seq.rounds) == r)
+            data = snap.context(chooser, choosers=choosers, table=ctx.table)
+            res = run_named(compiled, data, choosers, year=year, streams=self.streams, kind="micro",
+                            explain=explain, entity=entity)
+            if len(res.keys) == 0:
+                continue
+            if seq.keep:
+                alts = model.alternatives_table if entity is None else data.table(entity)
+                alt_id = model.alternatives_from if entity is None else data.id_column(entity)
+                got = pl.DataFrame({alt_id: res.options}).with_columns(pl.col(alt_id).cast(alts[alt_id].dtype)).join(
+                    alts.select(alt_id, *seq.keep), on=alt_id, how="left", maintain_order="left")
+                self._keep(model, year, res.keys, {c: got[c] for c in seq.keep})
+            parts.append(res)
+        return combine(parts, model)
+
+    def _keep(self, model, year: int, keys, values: dict) -> None:
+        """A sequence's kept columns on the chooser rows: the ones the chooser entity
+        declares are stored in the world from `year`, the others kept for the year."""
+        e = self.declarations.entities[model.choosers]
+        new = pl.DataFrame({e.key: keys, **values})
+        stored = [c for c in values if c in e.attrs]
+        if stored:
+            self.world.update(model.choosers, new.select(e.key, *stored), year)
+        rest = [c for c in values if c not in e.attrs]
+        if rest:
+            new = new.select(e.key, *rest)
+            have = self._extra.get((year, model.choosers))
+            if have is not None and all(c in have.columns for c in rest):   # another step kept them for other rows
+                new = have.select(e.key, *rest).update(new, on=e.key, how="full")
+            self.attach(model.choosers, year, new)
 
     def view(self, entity: str, year: int) -> pl.DataFrame:
         """The entity as of `year`, with the columns that this year's choices made."""
