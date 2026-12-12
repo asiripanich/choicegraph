@@ -292,9 +292,11 @@ class Snapshot:
         return self._active(self.world.link_history(name))
 
     def raw(self, name: str) -> pl.DataFrame:
+        """The entity's live rows; before any row is added, its columns have no type yet, so
+        formulas over them (count(vehicles, body == 'Van')) work on strings and numbers alike."""
         if name not in self.world._rows:
             e = self.world._entity(name)
-            return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Float64 for a in e.attrs}, WEIGHT: pl.Float64})
+            return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Null for a in e.attrs}, WEIGHT: pl.Float64})
         return self._active(self.world._rows[name])
 
     def table(self, name: str) -> pl.DataFrame:
