@@ -1,0 +1,24 @@
+model: work_from_home
+type: mnl
+unit: persons
+filter: chooser.is_worker                 # CHOOSER_FILTER_COLUMN_NAME in work_from_home.yaml
+coefficients: work_from_home.csv
+alternatives: [work_at_home, work_away_from_home]
+utilities:
+  # Left out, as they add nothing in ActivitySim's run: util_education_ba_plus (its expression is 0)
+  # and util_female_worker_preschool_child, whose preprocessor expression
+  # `df.SEX==2 & other_than(...)` reads as `df.SEX == (2 & other_than(...))` and is never true.
+  work_at_home: |-
+    p.coef_work_from_home_constant
+    + p.coef_full_time_worker * (chooser.pemploy == 1)
+    + p.coef_female_worker * (chooser.SEX == 2)
+    + p.coef_access_to_workplaces * chooser.workplace_location_logsum
+    + p.coef_non_working_adult_in_hh * chooser.has_non_worker
+    + p.coef_low_income * (chooser.income < 30000)
+    + p.coef_age_lt_35 * (chooser.age < 35)
+    + p.coef_age_35_to_45 * (chooser.age >= 35 and chooser.age <= 45)
+    + p.coef_age_45_to_55 * (chooser.age >= 45 and chooser.age <= 55)
+    + p.coef_age_55_to_65 * (chooser.age >= 55 and chooser.age <= 65)
+    + p.coef_age_65_plus * (chooser.age > 65)
+    + p.coef_calibration
+  work_away_from_home: '0'

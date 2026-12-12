@@ -29,19 +29,20 @@ Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DAT
 
 <!-- BEGIN GENERATED: map -->
 ```
-benchmarks/                                       # activitysim, skims and dest_memory comparisons with results
-choicegraph/                                      # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
-choicegraph/core/                                 # general core: declarations, store, choice log, capacity, project, graph, rounds
-choicegraph/extensions/                           # extensions that ship with choicegraph, one folder each
-choicegraph/extensions/activitysim/               # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
-choicegraph/extensions/activitysim/projects/mtc/  # starter project on prototype_mtc data: a demo and parity check
-docs/                                             # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
-docs/choicegraph.md                               # full design notes
-examples/                                         # example specs, coefficients, toy data and runnable scripts
-examples/activitysim_mtc/                         # the older MTC port and its parity checks
-examples/urban/                                   # a project on the general core (project.yaml + packages/)
-scripts/                                          # repository tooling, such as update_agents_md.py
-tests/                                            # pytest suite; tiers and markers in tests/conftest.py
+benchmarks/                                         # activitysim, skims and dest_memory comparisons with results
+choicegraph/                                        # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
+choicegraph/core/                                   # general core: declarations, store, choice log, capacity, project, graph, rounds
+choicegraph/extensions/                             # extensions that ship with choicegraph, one folder each
+choicegraph/extensions/activitysim/                 # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
+choicegraph/extensions/activitysim/projects/mtc/    # starter project on prototype_mtc data: a demo and parity check
+choicegraph/extensions/activitysim/projects/mwcog/  # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
+docs/                                               # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
+docs/choicegraph.md                                 # full design notes
+examples/                                           # example specs, coefficients, toy data and runnable scripts
+examples/activitysim_mtc/                           # the older MTC port and its parity checks
+examples/urban/                                     # a project on the general core (project.yaml + packages/)
+scripts/                                            # repository tooling, such as update_agents_md.py
+tests/                                              # pytest suite; tiers and markers in tests/conftest.py
 ```
 <!-- END GENERATED: map -->
 

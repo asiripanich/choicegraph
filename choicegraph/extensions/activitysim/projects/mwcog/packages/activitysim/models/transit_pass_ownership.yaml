@@ -1,0 +1,23 @@
+model: transit_pass_ownership
+type: mnl
+unit: persons
+coefficients: transit_pass_ownership.csv
+alternatives: [no_pass, pass]
+utilities:
+  # util_un tests ptype == PTYPE_SCHOOL (7), as in ActivitySim's file. The NAICS terms are
+  # commented out there and left out here.
+  no_pass: '0'
+  pass: |-
+    p.coef_ft_pass * (chooser.pemploy == 1)
+    + p.coef_pt_pass * (chooser.pemploy == 2)
+    + p.coef_un_pass * (chooser.ptype == 7)
+    + p.coef_nw_pass * (chooser.ptype == 4)
+    + p.coef_rt_pass * (chooser.ptype == 5)
+    + p.coef_inc1_pass * (chooser.income >= 0 and chooser.income <= 9000)
+    + p.coef_inc2_pass * (chooser.income >= 10000 and chooser.income <= 24000)
+    + p.coef_inc3_pass * (chooser.income >= 25000 and chooser.income <= 34000)
+    + p.coef_inc4_pass * (chooser.income >= 35000 and chooser.income <= 49000)
+    + p.coef_inc10_pass * (chooser.income >= 250000)
+    + p.coef_wrkamt_pas * chooser.work_auto_savings * -1
+    + p.coef_subs_pas * chooser.transit_pass_subsidy
+    + p.coef_pass_asc
