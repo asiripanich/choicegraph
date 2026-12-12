@@ -23,7 +23,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ..spec import ChoiceModel, SpecError, load_spec
+from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
@@ -338,6 +338,7 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
             detail.append("prepares " + ", ".join(prep.columns))
             _check_prepare(g, decl, pkg, where, model, made)
         _check_logsums(g, decl, where, model, made, aliases, detail)
+        _check_sample(g, decl, where, model, made, aliases, detail)
         seq = model.sequence
         if seq is not None:                            # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
@@ -454,6 +455,20 @@ def _check_logsums(g, decl, where, model: ChoiceModel, made, aliases, detail, se
         if name not in wanted:
             g.problems.append(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
         _check_logsums(g, decl, where, sub, made, aliases, [], (*seen, model.name))
+
+
+def _check_sample(g, decl, where, model: ChoiceModel, made, aliases, detail) -> None:
+    """A sample model scores the same choosers, so its columns are checked on them too."""
+    if not model.sample:
+        return
+    try:
+        sub = load_sample_spec(model)
+    except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
+        g.problems.append(f"{where} {model.name}: sample: {exc}")
+        return
+    detail.append(f"draws {model.sample.size} {model.alternatives_from} from {sub.name}")
+    _check_named_refs(g, decl, f"{where} {model.name} sample", sub, set(sub.requires()), made, aliases)
+    _check_logsums(g, decl, where, sub, made, aliases, [], (model.name,))
 
 
 def _check_prepare(g, decl, pkg: PackageDecl, where, model: ChoiceModel, made) -> None:

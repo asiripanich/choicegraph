@@ -30,6 +30,9 @@ from .rng import RandomStreams, StepStream
 from .shadow import ALL, ShadowPrices
 from .spec import SKIM_NS, ChoiceModel, Nest, Ref, SpecError
 
+# where a destination model's compiled sample model (sample: spec:) sits among its sub-models
+SAMPLE_KEY = "@sample"
+
 BRANCH_ID = "row_id"
 
 def _boxcox(x, lam):
@@ -147,10 +150,11 @@ class CompiledModel:
 
     def bind(self, ctx: DataContext, choosers: pl.DataFrame | None = None,
              apply_filter: bool = True, shadow: ShadowPrices | None = None,
-             unit: str | None = None) -> "BoundModel":
+             unit: str | None = None, draws: StepStream | None = None) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
-        zone, as the logsum of a location model, binds to persons."""
+        zone, as the logsum of a location model, binds to persons. draws is the random
+        stream a model with sample: draws its alternatives from."""
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
         if problems:
@@ -159,7 +163,7 @@ class CompiledModel:
             pre = BoundModel(self, ctx, df, build=False, unit=unit)
             keep = np.asarray(pre._eval(self.spec.filter.tree, template=False), dtype=bool)
             df = df.filter(pl.Series(keep))
-        bound = BoundModel(self, ctx, df, unit=unit)
+        bound = BoundModel(self, ctx, df, unit=unit, draws=draws)
         return bound.with_shadow(shadow) if shadow is not None else bound
 
     def simulate(self, ctx: DataContext, streams: RandomStreams, chunk_size: int | None = None,
@@ -178,14 +182,15 @@ class CompiledModel:
         if fused is not None:
             return fused.simulate(ctx, streams, shadow=shadow, block=block)
         df = ctx.table(self.spec.choosers)
+        draws = streams.step(f"{self.spec.name}.sample") if self.spec.sample else None
         if not chunk_size:
-            return self.bind(ctx, df, shadow=shadow).simulate(streams, method)
-        return pl.concat([self.bind(ctx, df.slice(i, chunk_size), shadow=shadow).simulate(streams, method)
+            return self.bind(ctx, df, shadow=shadow, draws=draws).simulate(streams, method)
+        return pl.concat([self.bind(ctx, df.slice(i, chunk_size), shadow=shadow, draws=draws).simulate(streams, method)
                           for i in range(0, df.height, chunk_size)])
 
     def _fused_pair(self):
         logsums = {r.name for r in self.spec.requires() if r.ns == "logsum"}
-        if not self.spec.alternatives_from or len(logsums) != 1:
+        if not self.spec.alternatives_from or len(logsums) != 1 or self.spec.sample:
             from .fused import FusedSpecError
             raise FusedSpecError(f"{self.spec.name}: the kernel needs a destination model with one mode logsum")
         return self, self.submodels[logsums.pop()]
@@ -222,7 +227,7 @@ def compile_model(spec: ChoiceModel, coefficients=None,
 # ---------------------------------------------------------------- bound model
 class BoundModel:
     def __init__(self, compiled: CompiledModel, ctx: DataContext, choosers: pl.DataFrame, build: bool = True,
-                 unit: str | None = None):
+                 unit: str | None = None, draws: StepStream | None = None):
         if compiled.spec.alternatives_table is not None:      # the spec's own alternatives (grid:)
             name = compiled.spec.alternatives_from
             ctx = ctx.with_table(name, compiled.spec.alternatives_table, name)
@@ -242,7 +247,11 @@ class BoundModel:
         else:
             self.alt_names = self.spec.alternative_names
         self.J = len(self.alt_names)
+        self.picks: np.ndarray | None = None          # times each alternative was drawn (sample:)
+        self.pick_prob: np.ndarray | None = None      # its probability in the sample model
         if build:
+            if self.spec.sample:
+                self._draw_sample(draws, unit)
             self._warm_skims()
             self.X, self.fixed, self.avail = self._design()
             self.beta = self._coefficient_matrix()
@@ -251,6 +260,30 @@ class BoundModel:
             if stranded.any() and not getattr(compiled, "allow_stranded", False):
                 raise DataError(f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
                                 f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}")
+
+    def _draw_sample(self, draws: StepStream | None, unit: str | None) -> None:
+        """Each chooser draws sample.size alternatives, with replacement, from the
+        sample model's probabilities (never more draws than alternatives, as in
+        ActivitySim). Alternatives not drawn become unavailable."""
+        if draws is None:
+            raise DataError(f"{self.spec.name}: samples its alternatives, so it needs random draws "
+                            f"(bind(..., draws=streams.step(...)))")
+        sampler = self.compiled.submodels.get(SAMPLE_KEY)
+        if sampler is None:
+            raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
+        sb = sampler.bind(self.ctx, self.choosers, apply_filter=False, unit=unit)
+        if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
+            raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
+        Q = sb.probabilities()
+        k = min(self.spec.sample.size, self.J)
+        cum = np.cumsum(Q, axis=1)
+        cum /= cum[:, -1:]
+        u = draws.uniform(self.ids, k)
+        picks = np.zeros((self.n, self.J), dtype=np.int64)
+        rows = np.arange(self.n)
+        for d in range(k):                             # one inverse-CDF draw per round
+            np.add.at(picks, (rows, np.argmax(cum > u[:, d:d + 1], axis=1)), 1)
+        self.picks, self.pick_prob = picks, Q
 
     def _warm_skims(self) -> None:
         """Ask a lazy skim store to read, up front, the skims this step declares
@@ -357,6 +390,13 @@ class BoundModel:
         dest = sub.spec.od.get("dest")
         if not (isinstance(dest, Ref) and dest.ns == "chooser"):
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
+        if self.picks is not None:                     # sample: drawn pairs only; the rest are unavailable
+            rows, cols = np.nonzero(self.picks)
+            out = np.zeros((self.n, self.J))
+            if rows.size:
+                pairs = self.choosers[rows].with_columns(pl.Series(dest.name, self.alt_ids[cols]))
+                out[rows, cols] = sub.bind(self.ctx, pairs, apply_filter=False, unit=self.spec.choosers).logsums()
+            return out
         expanded = self.choosers[np.repeat(np.arange(self.n), self.J)].with_columns(
             pl.Series(dest.name, np.tile(self.alt_ids, self.n)))
         return sub.bind(self.ctx, expanded, apply_filter=False,
@@ -433,6 +473,11 @@ class BoundModel:
                     X[:, cols, k_of[term.coef]] += value
             if alt.available is not None:
                 avail[:, cols] &= np.broadcast_to(np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape)
+        if self.picks is not None:                     # sample: drawn alternatives only, with the correction
+            drawn = self.picks > 0
+            avail &= drawn
+            with np.errstate(divide="ignore"):
+                fixed += np.where(drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0)
         return X, fixed, avail
 
     def _param(self, node, template: bool):

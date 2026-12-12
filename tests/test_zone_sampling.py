@@ -1,0 +1,140 @@
+"""sample: a destination model chooses among a sample of zones drawn from a simpler
+model, with ActivitySim's correction min(log(pick_count / prob), 60)."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
+
+from choicegraph import SpecError, compile_model, parse_spec  # noqa: E402
+from choicegraph.data import DataError  # noqa: E402
+from choicegraph.engine import SAMPLE_KEY  # noqa: E402
+from choicegraph.rng import RandomStreams  # noqa: E402
+from choicegraph.spec import load_sample_spec, load_spec  # noqa: E402
+from toy_data import build_context  # noqa: E402
+
+OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
+PLACE = "log(dest.jobs) + p.b_dist * od.dist"
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return build_context(n_tours=3000)
+
+
+def _dest(utility, sample=None, logsums=None):
+    raw = {"model": "place", "unit": "tours", "od": OD, "alternatives_from": "zones",
+           "alternatives": ["zone"], "utilities": {"zone": utility}}
+    if sample is not None:
+        raw["sample"] = {"size": sample, "spec": "place_sample.yaml"}
+    if logsums:
+        raw["logsums"] = logsums
+    return parse_spec(raw)
+
+
+def _sampler():
+    return compile_model(parse_spec({"model": "place_sample", "unit": "tours", "od": OD,
+                                     "alternatives_from": "zones", "alternatives": ["zone"],
+                                     "utilities": {"zone": PLACE}}), {"b_dist": -0.3})
+
+
+def _mode():
+    return compile_model(parse_spec({"model": "mode", "unit": "tours",
+                                     "od": {**OD, "dest": "chooser.dest_zone"},
+                                     "alternatives": ["walk", "car"],
+                                     "utilities": {"walk": "p.b_walk * od.dist", "car": "p.b_time * od.car_time"}}),
+                         {"b_walk": -1.0, "b_time": -0.1})
+
+
+def test_with_the_same_model_each_zone_is_chosen_as_often_as_it_was_drawn(ctx):
+    # V_i + log(n_i / p_i) = logsum + log(n_i), so the choice probability is n_i / draws:
+    # exact per chooser, and the true probability on average
+    model = compile_model(_dest(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
+    k = min(4, bound.J)
+    assert (bound.picks.sum(axis=1) == k).all()
+    assert np.allclose(bound.probabilities(), bound.picks / k)
+    full = compile_model(_dest(PLACE), {"b_dist": -0.3}).bind(ctx).probabilities()
+    assert np.abs(bound.probabilities().mean(axis=0) - full.mean(axis=0)).max() < 0.01
+
+
+def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
+    utility = PLACE + " + p.theta * logsum.mode"
+    coefs = {"b_dist": -0.3, "theta": 0.6}
+    subs = {"mode": _mode()}
+    sampled = compile_model(_dest(utility, sample=3, logsums={"mode": "mode.yaml"}), coefs,
+                            {**subs, SAMPLE_KEY: _sampler()}).bind(ctx, draws=RandomStreams(5).step("s"))
+    full = compile_model(_dest(utility, logsums={"mode": "mode.yaml"}), coefs, subs).bind(ctx)
+    drawn = sampled.picks > 0
+    correction = np.log(sampled.picks / np.where(drawn, sampled.pick_prob, 1.0), where=drawn,
+                        out=np.zeros(drawn.shape))
+    U_s, U_f = sampled.utilities(), full.utilities()
+    assert np.allclose(U_s[drawn], U_f[drawn] + correction[drawn])
+    assert (sampled.probabilities()[~drawn] == 0).all()
+
+
+def test_draws_depend_only_on_the_chooser(ctx):
+    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    streams = RandomStreams(9)
+    whole = model.simulate(ctx, streams)
+    chunked = model.simulate(ctx, streams, chunk_size=700)
+    assert whole.equals(chunked)
+
+
+def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
+    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    with pytest.raises(DataError, match="needs random draws"):
+        model.bind(ctx)
+    with pytest.raises(SpecError, match="sample needs a destination model"):
+        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"],
+                    "utilities": {"a": "0", "b": "0"}, "sample": {"size": 3, "spec": "s.yaml"}})
+    with pytest.raises(SpecError, match="whole number"):
+        _dest(PLACE, sample=0)
+
+
+def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers(tmp_path):
+    (tmp_path / "place.yaml").write_text(
+        "model: place\nunit: tours\nalternatives_from: zones\nalternatives: [zone]\n"
+        "utilities: {zone: log(dest.jobs)}\nsample: {size: 30, spec: place_sample.yaml}\n")
+    (tmp_path / "place_sample.yaml").write_text(
+        "model: place_sample\nunit: persons\nalternatives_from: zones\nalternatives: [zone]\n"
+        "utilities: {zone: log(dest.jobs)}\n")
+    with pytest.raises(SpecError, match="must choose among zones for tours"):
+        load_sample_spec(load_spec(tmp_path / "place.yaml"))
+
+
+def test_a_project_step_draws_its_sample(tmp_path):
+    import choicegraph
+    from choicegraph.core.graph import describe
+
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\n"
+                                           "run: {base: [travel]}\n")
+    (tmp_path / "data.py").write_text(
+        "import polars as pl\n\ndef build(world, year, **_):\n"
+        "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}), year)\n"
+        "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 4001))}), year)\n")
+    (pkg / "entities.yaml").write_text("entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
+                                       "  persons: {key: person_id, attrs: []}\n"
+                                       "links:\n  work_zone: {from: persons, to: zones}\n")
+    zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: log(dest.jobs)}\n" \
+           "coefficients: coef.csv\n"
+    (pkg / "models" / "place.yaml").write_text("model: place\nunit: persons\n"
+                                               "sample: {size: 2, spec: place_sample.yaml}\n" + zone)
+    (pkg / "models" / "place_sample.yaml").write_text("model: place_sample\nunit: persons\n" + zone)
+    (pkg / "models" / "coef.csv").write_text("name,value\n")
+    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/place.yaml\n"
+                                      "    link: work_zone\n")
+    g = describe(tmp_path)
+    assert not g.problems
+    assert any("draws 2 zones from place_sample" in line for n in g.nodes.values() for line in n.detail)
+    cg = choicegraph.open(tmp_path)
+    cg.run("travel", 2025)
+    option = cg.log.frame.filter(cg.log.frame["model"] == "place")["option"].to_numpy()
+    assert set(option) <= {1, 2, 3, 4, 5}
+    # same model drawn from: each zone is chosen in proportion to jobs, in expectation
+    assert abs((option == 5).mean() - 5 / 15) < 0.03

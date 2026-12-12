@@ -42,7 +42,8 @@ import yaml
 
 from ..data import DataError
 from ..rng import RandomStreams
-from ..spec import ChoiceModel, SpecError, load_spec
+from ..engine import SAMPLE_KEY
+from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from .rounds import inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (ChoiceResult, EntityChoice, JointModel, compile_any, load_model, run_entity, run_joint,
                      run_named)
@@ -149,6 +150,10 @@ def _logsum_models(model, pkg: PackageDecl, seen: tuple[str, ...] = ()) -> dict:
             raise SpecError(f"{model.name}: logsums: {name} names {Path(path).name}, whose model is {sub.name!r}")
         _overlay_coefficients(sub, pkg, path)
         out[name] = compile_any(sub, _logsum_models(sub, pkg, (*seen, model.name)))
+    if model.sample:
+        sub = load_sample_spec(model)
+        _overlay_coefficients(sub, pkg, model.sample.spec)
+        out[SAMPLE_KEY] = compile_any(sub, _logsum_models(sub, pkg, (*seen, model.name)))
     return out
 
 

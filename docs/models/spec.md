@@ -48,6 +48,32 @@ nests:
 | `coefficients` | the CSV of parameter values, beside the spec |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
 | `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}` |
+| `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
+
+## Sampling alternatives
+
+With many zones, working out a mode logsum for every zone and every chooser is the
+slow part of a destination model. `sample:` makes each chooser draw `size`
+alternatives, with replacement, from the probabilities of a simpler model (usually
+the same utility without the logsum), and choose among the ones drawn, as ActivitySim
+does:
+
+```yaml
+model: work_location
+unit: persons
+alternatives_from: zones
+logsums: {tour_mode: tour_mode.yaml}
+sample: {size: 30, spec: work_location_sample.yaml}
+```
+
+The sample model chooses among the same alternatives for the same choosers, reads the
+columns this model's `prepare:` makes, and has no `prepare:` or `sample:` of its own.
+It can share this model's coefficients file. Never more draws are made than there are
+alternatives. Each drawn alternative's utility gains `min(log(pick_count / prob), 60)`,
+the correction for sampling (`pick_count` is how often it was drawn, `prob` its
+probability in the sample model); alternatives not drawn are unavailable, and logsums
+are worked out for drawn pairs only. The draws come from the model's own random
+stream, so they depend only on the chooser.
 
 ## Names in expressions
 

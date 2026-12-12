@@ -343,7 +343,9 @@ def run_named(compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, year: int
     (alternatives_from: zones). The choice is then logged as that entity's key,
     like a choice among entities, so a step can move each chooser with link:.
     """
-    bound = compiled.bind(ctx, choosers)
+    sampled = getattr(compiled.spec, "sample", None)
+    draws = streams.step(f"{compiled.spec.name}.sample@{year}") if sampled else None
+    bound = compiled.bind(ctx, choosers, draws=draws)
     P, LS = bound.probabilities(), bound.logsums()
     w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
     names, ids = _term_names(compiled), bound.ids.astype(np.int64)
