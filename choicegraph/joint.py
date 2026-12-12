@@ -197,7 +197,11 @@ def _parse_option(raw, alts, where: str) -> GroupOption | None:
     if raw is None:
         return None
     w = f"{where}.group_option"
-    if not isinstance(raw, dict) or not raw.get("label") or set(raw) - {"label", "requires", "member_model", "terms", "skip_all_members"}:
+    if (
+        not isinstance(raw, dict)
+        or not raw.get("label")
+        or set(raw) - {"label", "requires", "member_model", "terms", "skip_all_members"}
+    ):
         raise SpecError(f"{w}: takes label (required), requires, member_model, terms and skip_all_members")
     if raw.get("requires"):
         _check_constraint(str(raw["requires"]), alts, f"{w}.requires")
@@ -318,7 +322,9 @@ def compile_joint(
         have_option = {n: v for n, idx, v in option.coefficients.iter_rows() if idx in ("", "*")}
         for _, coef in spec.option.terms:
             if coef not in have_option:
-                raise SpecError(f"{spec.name}: group_option term {coef} is missing from {option.spec.name}'s coefficients")
+                raise SpecError(
+                    f"{spec.name}: group_option term {coef} is missing from {option.spec.name}'s coefficients"
+                )
             values[coef] = have_option[coef]
         needed = needed - set(values)
     if needed:

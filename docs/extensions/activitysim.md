@@ -215,8 +215,9 @@ alternatives of `jtfc_alts`. Each alternative lists up to two tours, one slot ea
 purpose code (`purpose1`, `purpose2`) and a party code (`party1`, `party2`). The MTC
 project carries SANDAG's spec, coefficients and alternatives; to run it, put its step in
 place of the two above (package.yaml shows how). There is no alternative without a tour,
-since SANDAG's households choose only when CDAP gave them a joint tour, and that CDAP
-option isn't built yet; the MTC step uses `participates_in_jtf_model` instead.
+since SANDAG's households choose only when CDAP gave them a joint tour
+(`has_joint_tour`, from CDAP's joint tour option, see cdap below); the MTC step, which
+runs CDAP without that option, uses `participates_in_jtf_model` instead.
 `shopping_accessibility` and `othdiscr_accessibility` come from disaggregate
 accessibility, which isn't built either, so the spec sets them to 0. A few of SANDAG's
 terms read a column other than their name says (the spec's header lists them); they are
@@ -482,6 +483,17 @@ the youngest first within each group. The step names the person types:
 The choice goes to `persons.cdap_activity`, which the MTC project declares, so its
 household counts (`num_travel_active` and the others from `annotate_households_cdap.csv`)
 read it.
+
+With a `group_option:` in the spec (ActivitySim's `ADD_JOINT_TOUR_UTILITY`), the kind also
+writes whether each household takes the joint tour option to `households.has_joint_tour`
+(1 or 0). The MTC project's cdap.yaml carries the option as a commented block, since
+prototype_mtc runs without it; uncomment it to run it. Its member spec
+`cdap_joint_tour.yaml` and coefficients `cdap_joint_tour.csv` come from SANDAG ABM3's
+`cdap_joint_tour_coefficients.csv`. On 2,000 MTC households over 3 seeds, every joint
+utility matches ActivitySim's for households of 2 to 5 members (largest difference 7e-15),
+with the two inputs below at 0 on both sides.
+Two terms are left at 0 until disaggregate accessibility and the workplace logsum feed
+CDAP: shopping accessibility and the work tour logsum.
 
 ### departures
 
