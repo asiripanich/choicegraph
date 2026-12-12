@@ -360,15 +360,20 @@ class Snapshot:
         return out
 
     def context(self, chooser: str, choosers: pl.DataFrame | None = None, alternatives: str | None = None,
-                alt_table: pl.DataFrame | None = None) -> DataContext:
-        """A DataContext for the engine, with namespaces from the declared links."""
+                alt_table: pl.DataFrame | None = None, table=None) -> DataContext:
+        """A DataContext for the engine, with namespaces from the declared links.
+
+        `table(name)` supplies every table (default: this snapshot's); a project
+        passes its year view, so columns a choice or step made this year are
+        seen through links too (person.household.cars)."""
+        table = table or self.table
         decl = self.world.decl
         rel = self.relations(chooser)
         names = {chooser, *(t for t, _ in rel.values())}
         zones = alternatives or self.world.zones
         if zones in decl.entities:
             names.add(zones)
-        tables = {n: self.table(n) for n in names}
+        tables = {n: table(n) for n in names}
         if choosers is not None:
             tables[chooser] = choosers
         if alt_table is not None:

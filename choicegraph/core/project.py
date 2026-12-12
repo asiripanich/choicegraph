@@ -195,12 +195,13 @@ class Project:
         snap = self.world.snapshot(year)
         if isinstance(model, EntityChoice):
             result = run_entity(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
-                                self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain)
+                                self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain,
+                                table=ctx.table)
         else:
             chooser = model.choosers
             if chooser not in self.declarations.entities:
                 raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
-            data = snap.context(chooser, choosers=ctx.table(chooser))
+            data = snap.context(chooser, choosers=ctx.table(chooser), table=ctx.table)
             result = run_named(compiled, data, ctx.table(chooser), year=year, streams=self.streams,
                                kind=ctx.mode, explain=explain)
         self.log.record(run=self.run_id, year=year, model=result.model, chooser=result.chooser, keys=result.keys,
