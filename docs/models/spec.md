@@ -154,6 +154,44 @@ parameters: {access: 0.8, rent: -0.006, office: 0.4}
 - `balance: price` does the same and turns each balancing constant into a price
   change through the price coefficient, so a step can post next year's rents.
 
+`available:` keeps only the alternatives a chooser can take, in the same words as
+the utility: `available: zone != chooser.home_zone`.
+
+### Matching
+
+`match:` pairs choosers with alternatives that choose them back: partners,
+flatmates, a worker and a vacancy. Each alternative goes to one chooser at most,
+and only if both sides accept the pair:
+
+```yaml
+model: partner_match
+chooser: persons[seeking and female]
+alternatives: persons[seeking and not female]
+utility:
+  - p.age_gap * abs(chooser.age - age)
+available: household != chooser.household
+match: {reply: p.reply_age_gap * abs(chooser.age - age), by: [region]}
+coefficients: partner_match.csv
+```
+
+- `utility:` is the choosers' view of each alternative. `reply:` is the
+  alternatives' view of each chooser, written the same way round: `chooser.x` is
+  the one replying and bare names are the one it looks at. Without `reply:` both
+  sides use `utility:`.
+- `available:` must hold both ways for a pair to be possible.
+- Each side adds a Gumbel error drawn for the pair, keyed by both keys, and the
+  pairs are a stable matching: no chooser and alternative would both rather have
+  each other than the partners they got. The choosers propose, so each gets the
+  best partner a stable matching can give them; anyone left without an
+  acceptable partner stays unmatched.
+- `by:` splits the market into groups with the same values on both sides, so the
+  pairs are worked out a group at a time.
+
+The log holds one row per pair, keyed by the chooser, with the alternative's key
+as the option, so `link: partner` on the step links each chooser to its match.
+`prob` is the chooser's logit probability of that partner before the match. A
+match runs in micro mode, on rows of weight 1.
+
 A model that chooses from a table of alternatives, such as time-of-day options,
 names it with `alternatives_from:` and reads its columns as `alt.x`.
 
