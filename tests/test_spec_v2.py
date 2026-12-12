@@ -153,6 +153,7 @@ def test_design_matrix_columns_are_effective_coefficients(ctx, mode7):
 
 
 # ---------------------------------------------------------------- compiled kernel
+@pytest.mark.slow
 def test_kernel_runs_the_format_2_model_and_matches_numpy():
     dest = compile_model(load_spec(EX / "specs/work_destination.yaml"),
                          submodels={"tour_mode": compile_model(load_spec(EX / "specs_v2/tour_mode.yaml"))})

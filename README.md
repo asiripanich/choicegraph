@@ -44,10 +44,15 @@ Python 3.11 or newer.
 
 ```
 python -m pip install -e ".[test]"
-python -m pytest
+python -m pytest                 # quick suite, a few seconds
+python -m pytest --runslow       # also the Numba kernel tests (about 20 s the first time)
 ```
 
-The first run compiles the Numba kernels, so it takes longer than later runs.
+Tests are sized for quick development: the default run skips tests marked `slow`
+(they compile the Numba kernels) and `benchmark` (they need data from outside the
+repository). CI runs `--runslow`. The ActivitySim parity check is a benchmark test:
+`CHOICEGRAPH_BENCH_DATA=<folder with x1/ and skims_stm/> python -m pytest --runbenchmark tests/test_activitysim_parity.py`.
+Keep new tests to well under a second; mark anything slower.
 
 ## Running an example
 

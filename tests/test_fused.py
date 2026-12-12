@@ -15,6 +15,7 @@ from run_fractional import dest, mode, tours_from_segments  # noqa: E402
 from toy_data import build_fractional_context  # noqa: E402
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("zones", [8, 30])
 def test_kernel_matches_numpy_path(zones):
     ctx = tours_from_segments(build_fractional_context(zones=zones))
