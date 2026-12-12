@@ -22,12 +22,16 @@ import html
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
 from .extensions import find_kind, package_roots
+
+if TYPE_CHECKING:
+    from ..joint import JointSpec
 
 SKIM_NS = {"od", "do"}
 ZONE_NS = {"orig", "dest"}
@@ -282,6 +286,7 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
     except (SpecError, OSError, KeyError, ValueError) as exc:
         g.problems.append(f"{where} {step.label}: {exc}")
 
+    spec: JointSpec | ChoiceModel
     if isinstance(model, JointModel):                  # CDAP: members of a group choose together
         spec, chooser, alts, measures = model.spec, model.choosers, None, []
         sp = model.spec
@@ -481,6 +486,7 @@ def _check_sample(g, decl, where, model: ChoiceModel, made, aliases, detail) -> 
 def _check_prepare(g, decl, pkg: PackageDecl, where, model: ChoiceModel, made) -> None:
     """A prepare: block reads the chooser's columns, link paths and its own columns."""
     chooser, prep = model.choosers, model.prepare
+    assert prep is not None
     if chooser not in decl.entities:
         return
     known = _known(decl, chooser) | made.get(chooser, set()) | made.get("*", set())
@@ -671,7 +677,7 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     lane_y: dict[str, float] = {}
 
     for k, p in enumerate(g.packages):
-        y0 = TOP + k * (LANE_H + CH)
+        y0: float = TOP + k * (LANE_H + CH)
         lane_y[p] = y0
         for j, n in enumerate(steps[p]):
             pos[n.id] = (LANE_X + 24 + j * (SW + GAP), y0 + LANE_HEAD + 8, SW, SH)
@@ -695,7 +701,7 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
               and (e.dst if e.src == n.id else e.src) in pos]
         return min(ys) if ys else lanes_bottom
     ins.sort(key=first_lane)
-    y_free = TOP
+    y_free: float = TOP
     for n in ins:
         y = max(first_lane(n) - 8, y_free)
         pos[n.id] = (IN_X, y, IN_W, IN_H)
@@ -771,6 +777,7 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
         if step not in pos or inp not in pos:
             continue
         pkg = g.nodes[step].package
+        assert pkg is not None
         t = by_lane.get(pkg, 0)
         by_lane[pkg] = t + 1
         sx, sy, sw, sh = pos[step]

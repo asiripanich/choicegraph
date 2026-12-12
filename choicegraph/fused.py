@@ -49,11 +49,12 @@ from __future__ import annotations
 import ast
 import functools
 from dataclasses import dataclass
+from typing import Any, Callable, cast
 
 import numpy as np
 from numba import njit, prange
 
-from .data import DataContext
+from .data import DataContext, DataError
 from .engine import _BINOPS, _CMPOPS, _FUNCS, BoundModel, CompiledModel
 from .shadow import ShadowPrices
 from .spec import Ref, SpecError
@@ -115,12 +116,13 @@ def split_term(node, where: str):
         return SEG, None, node
     if side == "od":
         return OD, node, None
-    num, den = [], []
+    num: list[ast.expr] = []
+    den: list[ast.expr] = []
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         num.append(ast.Constant(-1.0))
         node = node.operand
     _factors(node, num, den)
-    groups = {"od": ([], []), "seg": ([], [])}
+    groups: dict[str, tuple[list[ast.expr], list[ast.expr]]] = {"od": ([], []), "seg": ([], [])}
     for bucket, factors in ((0, num), (1, den)):
         for f in factors:
             s = _side(f)
@@ -207,7 +209,7 @@ class FusedDestinationMode:
             out = {(j, p): full[p, j] for p in range(P) for j in range(J)}
         for lo, hi, args in self._blocks(a, block):
             buf = np.zeros((P, J, hi - lo, Z))
-            _kernel(*args, sp, sp_seg, MODE_OD, np.zeros((1, 1)), buf, *_NO_DRAW)
+            _kernel(*args, sp, sp_seg, MODE_OD, np.zeros((1, 1)), buf, *_NO_DRAW)  # type: ignore[call-arg]  # numba Dispatcher stub
             for (j, p), m in out.items():
                 m[lo:hi] = buf[p, j]
         if out_dir is not None:
@@ -227,7 +229,7 @@ class FusedDestinationMode:
         V = np.full((a["n"], a["Z"]), -np.inf, dtype=dtype)
         sp, sp_seg = self._shadow_arrays(a, None)
         for lo, hi, args in self._blocks(a, block):
-            _kernel(*args, sp, sp_seg, MODE_STORE_V, V, np.zeros((1, 1, 1, 1)), *_NO_DRAW)
+            _kernel(*args, sp, sp_seg, MODE_STORE_V, V, np.zeros((1, 1, 1, 1)), *_NO_DRAW)  # type: ignore[call-arg]  # numba Dispatcher stub
         labels = a["pre"].shadow_segments().astype(str) if self.dest.spec.shadow_price else \
             np.full(a["n"], "*", dtype=object).astype(str)
         return DestinationUtilities(V, a["w"], labels, a["zone_ids"], a["pre"])
@@ -241,7 +243,7 @@ class FusedDestinationMode:
         V = np.full((a["n"], a["Z"]), -np.inf)
         sp, sp_seg = self._shadow_arrays(a, None)
         for lo, hi, args in self._blocks(a, block):
-            _kernel(*args, sp, sp_seg, MODE_STORE_V, V, np.zeros((1, 1, 1, 1)), *_NO_DRAW)
+            _kernel(*args, sp, sp_seg, MODE_STORE_V, V, np.zeros((1, 1, 1, 1)), *_NO_DRAW)  # type: ignore[call-arg]  # numba Dispatcher stub
         if shadow is not None:
             sp, codes = self._shadow_arrays(a, shadow)
             V = V + sp[codes]
@@ -266,7 +268,7 @@ class FusedDestinationMode:
         sp, sp_seg = self._shadow_arrays(a, shadow)
         draw = (u, a["alt_pos"], choice)
         for lo, hi, args in self._blocks(a, block):
-            _kernel(*args, sp, sp_seg, MODE_DRAW, np.zeros((1, 1)), np.zeros((1, 1, 1, 1)), *draw)
+            _kernel(*args, sp, sp_seg, MODE_DRAW, np.zeros((1, 1)), np.zeros((1, 1, 1, 1)), *draw)  # type: ignore[call-arg]  # numba Dispatcher stub
         if (choice < 0).any():
             from .data import DataError
             bad = pre.ids[choice < 0]
@@ -297,6 +299,8 @@ class FusedDestinationMode:
         owners = {"mode": (self.mode, mb), "dest": (self.dest, pre)}
         n = choosers.height
         skims = ctx.skims
+        if skims is None:
+            raise DataError(f"{dspec.name}: the compiled path needs skims; the data context has none")
         zone_ids = skims.zone_ids
         periods = skims.periods()
         Z, P = len(zone_ids), len(periods)
@@ -440,8 +444,10 @@ def compile_fused(dest: CompiledModel, mode: CompiledModel) -> FusedDestinationM
             nest_of[alt_index[m]] = k
         scales.append(nest.scale)
 
-    od_nodes, seg_nodes = [], []          # (node, owner) with owner "mode" or "dest"
-    od_key, seg_key = {}, {}
+    od_nodes: list[tuple[ast.expr, str]] = []          # (node, owner) with owner "mode" or "dest"
+    seg_nodes: list[tuple[ast.expr, str]] = []
+    od_key: dict[tuple[str, str], int] = {}
+    seg_key: dict[tuple[str, str], int] = {}
 
     def store(node, owner, nodes, keys):
         has_params = any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "p"
@@ -467,7 +473,8 @@ def compile_fused(dest: CompiledModel, mode: CompiledModel) -> FusedDestinationM
             if any(r.ns == "logsum" for r in _refs(t.expr.tree)):
                 raise FusedSpecError(f"{mspec.name}.{alt.name}: logsum terms are not supported in the mode model")
             add(mterms, j, t.coef, mode.coef_names, t.expr.tree, f"{mspec.name}.{alt.name}", "mode")
-        a_od, a_seg = [], []
+        a_od: list[ast.expr] = []
+        a_seg: list[ast.expr] = []
         for c in (_conjuncts(alt.available.tree) if alt.available else []):
             s = _side(c)
             if s == "both":
@@ -500,16 +507,21 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
     Parameters inside it must have constant indices (fixed for the run)."""
     if isinstance(node, ast.Constant):
         return node.value
-    if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and node.value.id == "p"):
+    if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                                           and node.value.id == "p"):
         sub = node if isinstance(node, ast.Subscript) else None
-        name = (sub.value if sub else node).attr
+        leaf = sub.value if sub else node
+        assert isinstance(leaf, ast.Attribute)
+        name = leaf.attr
         elts = [] if sub is None else (sub.slice.elts if isinstance(sub.slice, ast.Tuple) else [sub.slice])
         if any(not isinstance(e, ast.Constant) for e in elts):
             raise FusedSpecError(f"parameter {ast.unparse(node)!r} varies by chooser inside a zone-level term")
-        return model.parameter(name, tuple(str(e.value) for e in elts))
+        return model.parameter(name, tuple(str(e.value) for e in elts if isinstance(e, ast.Constant)))
     if isinstance(node, ast.Attribute):
+        assert isinstance(node.value, ast.Name)
         ns, name = node.value.id, node.attr
         if ns == "od":
+            assert ctx.skims is not None
             return np.asarray(ctx.skims.matrix(name, period)[rows], dtype=float)
         if ns == "dest":
             return ctx.zone_values(name, zone_ids)[None, :]
@@ -532,7 +544,8 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
             left = right
         return result
     if isinstance(node, ast.Call):
-        return _FUNCS[node.func.id](*[ev(a) for a in node.args])
+        assert isinstance(node.func, ast.Name)
+        return cast(Callable[..., Any], _FUNCS[node.func.id])(*[ev(a) for a in node.args])
     raise FusedSpecError(f"cannot evaluate {ast.unparse(node)!r} on the zone grid")
 
 

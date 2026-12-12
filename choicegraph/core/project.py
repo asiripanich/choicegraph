@@ -35,6 +35,7 @@ import importlib.util
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
@@ -52,6 +53,9 @@ from .decl import Declarations, PackageDecl, StepDecl, load_package
 from .extensions import find_kind, package_roots
 from .log import ChoiceLog
 from .store import World
+
+if TYPE_CHECKING:
+    from ..joint import JointSpec
 
 KINDS = ("micro", "fractional")
 
@@ -114,13 +118,14 @@ def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
     return first, last
 
 
-def _overlay_coefficients(model, pkg: PackageDecl, spec_path: str) -> None:
+def _overlay_coefficients(model: ChoiceModel | EntityChoice | JointModel, pkg: PackageDecl, spec_path: str) -> None:
     """A project may replace only an extension's coefficients: the file with the
     same relative path in an earlier folder of the package wins."""
     if len(pkg.roots) < 2:
         return
+    specs: list[ChoiceModel | JointSpec]
     if isinstance(model, JointModel):
-        specs = [model.spec, model.member] + ([model.overflow] if model.overflow else [])
+        specs = [model.spec, model.member, *([model.overflow] if model.overflow else [])]
     else:
         specs = [model.spec if isinstance(model, EntityChoice) else model]
     for spec in specs:
@@ -161,6 +166,8 @@ def _load_function(root: Path, ref: str):
     file, _, fn = ref.partition(":")
     path = root / file
     spec = importlib.util.spec_from_file_location(f"choicegraph_project_{root.name}_{path.stem}", path)
+    if spec is None or spec.loader is None:
+        raise SpecError(f"cannot load {path} as a Python module")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return getattr(mod, fn)
@@ -351,6 +358,7 @@ class Project:
 
     def _prepare_python(self, model: ChoiceModel, ctx: "StepContext", df: pl.DataFrame) -> pl.DataFrame:
         p, key = model.prepare, self.declarations.entities[model.choosers].key
+        assert p is not None and p.python is not None
         out = ctx.package.function(p.python)(ctx, df)
         if not isinstance(out, pl.DataFrame) or set(out.columns) != {key, *p.adds}:
             got = list(out.columns) if isinstance(out, pl.DataFrame) else type(out).__name__

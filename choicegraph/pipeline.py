@@ -72,7 +72,7 @@ class ShadowPriceResult:
     history: list                     # max relative error after each evaluation
     converged: bool
     treatment: str = "solve"
-    evaluator: object = None          # for logsums with or without the shadow price term
+    evaluator: _NumpyEvaluator | _KernelEvaluator | None = None  # for logsums with or without the shadow price term
 
     @property
     def max_relative_error(self) -> float:
@@ -90,6 +90,8 @@ class ShadowPriceResult:
     def logsums(self, shadow: bool = True) -> np.ndarray:
         """Destination logsum per chooser at these prices. shadow=False strips
         the shadow price term (appraisal switch 2); True counts it (switch 1)."""
+        if self.evaluator is None:
+            raise ValueError("this shadow price result has no evaluator to compute logsums with")
         return self.evaluator.logsums(self.prices, shadow)
 
 
@@ -102,6 +104,8 @@ class _NumpyEvaluator:
 
     def targets(self, ctx: DataContext, segments) -> np.ndarray:
         totals = {s: self.totals.get(s, 0.0) for s in segments}
+        if self.bound.spec.shadow_price is None:
+            raise SpecError(f"{self.bound.spec.name}: the spec has no shadow_price block")
         return ctx.shadow_targets(self.bound.spec.shadow_price.target.name, self.zone_ids, totals)
 
     def attractions(self, prices: ShadowPrices) -> np.ndarray:
@@ -174,6 +178,7 @@ def solve_shadow_prices(model: CompiledModel, ctx: DataContext, weight: str | No
         sp = sp.update(A, T, damping)
     if save:
         sp.save(save)
+    assert A is not None
     return ShadowPriceResult(sp, T, A, it, history, converged, "solve", ev)
 
 
@@ -225,8 +230,10 @@ def run_destination(model: CompiledModel, ctx: DataContext, *, weight: str | Non
     if treatment != "solve" and base is None:
         raise ValueError(f"treatment {treatment!r} needs the base run's DestinationResult")
     if treatment == "freeze_locations":
+        assert base is not None
         return DestinationResult(base.rows, base.shadow, treatment)
     if treatment == "freeze_prices":
+        assert base is not None
         result = apply_shadow_prices(model, ctx, base.shadow.prices, weight)
     else:
         start = base.shadow.prices if base is not None else solve_options.pop("start", None)

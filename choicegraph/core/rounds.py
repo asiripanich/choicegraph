@@ -139,7 +139,7 @@ def combine(parts: list[ChoiceResult], spec, labels=None) -> ChoiceResult:
     cat = lambda name: np.concatenate([getattr(p, name) for p in parts])
     reasons = None
     if all(p.reasons is not None for p in parts):
-        reasons = pl.concat([p.reasons for p in parts])
+        reasons = pl.concat([p.reasons for p in parts if p.reasons is not None])
     return ChoiceResult(first.model, first.chooser, cat("keys"), cat("options"), cat("prob"), cat("logsum"),
                         cat("weight"), "micro", labels=first.labels, alternatives=first.alternatives,
                         reasons=reasons)
