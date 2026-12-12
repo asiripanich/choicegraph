@@ -145,7 +145,7 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | JointModel, pkg: P
         return
     specs: list[ChoiceModel | JointSpec]
     if isinstance(model, JointModel):
-        specs = [model.spec, model.member, *([model.overflow] if model.overflow else [])]
+        specs = [model.spec, *model.parts()]
     else:
         specs = [model.spec if isinstance(model, EntityChoice) else model]
     for spec in specs:
@@ -285,6 +285,11 @@ class Project:
             if result is None:  # the kind wrote columns; nothing was chosen
                 return None
         elif isinstance(model, JointModel):  # CDAP: a group's members choose together
+            if model.spec.option is not None:
+                raise SpecError(
+                    f"{model.name}: group_option's pick is stored by a model kind (activitysim.cdap); "
+                    "a plain joint step would lose it"
+                )
             members = ctx.table(model.choosers)
             data = snap.context(model.choosers, choosers=members, table=ctx.table)
             result = run_joint(model, compiled, data, members, year=year, streams=self.streams, kind=ctx.mode)

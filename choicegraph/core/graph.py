@@ -320,7 +320,7 @@ def _add_step(
         spec, chooser, alts, measures = model.spec, model.choosers, None, []
         sp = model.spec
         detail = [f"{chooser} choose {', '.join(sp.member_alternatives)} together by {sp.group} (joint)"]
-        refs = set(model.member.requires()) | (set(model.overflow.requires()) if model.overflow else set())
+        refs = set().union(*(m.requires() for m in model.parts()))
         if chooser in decl.entities:
             known = _known(decl, chooser) | made.get(chooser, set()) | made.get("*", set())
             if sp.group not in known:
@@ -333,8 +333,9 @@ def _add_step(
             for col in (sp.order, sp.member_type):
                 if col and col not in known | filled:
                     g.problems.append(f"{where} {sp.name}: reads {chooser}.{col}, which {chooser} does not declare")
-        for part in [model.member] + ([model.overflow] if model.overflow else []):
-            _check_named_refs(g, decl, where, part, part.requires(), made, aliases)
+        ranked = {**made, chooser: made.get(chooser, set()) | {sp.order}} if "kind" in step.options else made
+        for part in model.parts():  # a member model may read the rank the kind fills
+            _check_named_refs(g, decl, where, part, part.requires(), ranked, aliases)
     elif isinstance(model, EntityChoice):
         spec = model.spec
         chooser, alts = model.chooser, model.alternatives
@@ -446,7 +447,7 @@ def _add_step(
         a = opts["as"]
         g.edge(sid, _eid(chooser), "writes", a if isinstance(a, str) else next(iter(a)), dashed=True)
     if "kind" in opts:
-        if _kind_writes(step):  # a kind that works out columns chooses nothing
+        if _kind_writes(step) and "as" not in opts:  # a kind that works out columns chooses nothing
             detail[0] = f"works out {chooser} columns; nothing is chosen"
         for ent, cols in _kind_writes(step).items():
             detail.append("writes " + ", ".join(f"{ent}.{c}" for c in cols))

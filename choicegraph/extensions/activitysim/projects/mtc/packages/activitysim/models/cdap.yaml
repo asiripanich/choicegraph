@@ -15,6 +15,15 @@ max_cardinality: 3
 member_model: cdap_indiv.yaml
 overflow_model: cdap_extra.yaml
 interactions_min_group: 2         # one-person households: member utilities only
+# ActivitySim's joint tour option (ADD_JOINT_TOUR_UTILITY, as in SANDAG ABM3) is off in
+# prototype_mtc. To turn it on, add this block; the cdap kind then stores households.has_joint_tour:
+# group_option:
+#   label: J
+#   requires: "n('M') + n('N') >= 2"
+#   member_model: cdap_joint_tour.yaml
+#   terms:   # no adult goes out (ActivitySim's _pxprod row; true too when all members are children)
+#     - {when: "n('M', member.cdap_adult) + n('N', member.cdap_adult) == 0", coef: coef_joint_tour_all_adults_home}
+#   skip_all_members: true   # as ActivitySim: the all_members terms below go on MMM, not on MMMJ
 coefficients: cdap.csv
 interactions:
   - {alt: H, types: [1, 1], coef: coef_H_11}

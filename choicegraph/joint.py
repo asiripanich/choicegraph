@@ -50,6 +50,22 @@ Spec (YAML), `type: joint`:
     interactions_min_group: 2    # groups smaller than this get member terms only
     constraint: "n('participate') > 1"
 
+* `group_option` (optional) is a yes/no the group takes together with its combination
+  (ActivitySim's CDAP joint tour option): every combination also comes with the option,
+  labelled with `label` added (MMJ), where `requires` holds. Those alternatives add a
+  second member model's utility, member by member (`member_model`, same member
+  alternatives; a term on every alternative of one member is a group term), and each
+  `terms` coefficient (from the member model's coefficients file, if it has one) where
+  its count expression holds:
+
+    group_option:
+      label: J
+      requires: "n('M') + n('N') >= 2"
+      member_model: cdap_joint_tour.yaml
+      terms:
+        - {when: "n('M', member.adult) + n('N', member.adult) == 0", coef: coef_adults_home}
+      skip_all_members: true   # ActivitySim adds all_members interactions to MMM, not MMMJ
+
 Coefficients at or below -999 make the alternatives they touch unavailable
 (the importer's convention for ActivitySim's -999 terms).
 """
@@ -86,6 +102,15 @@ class Interaction:
 
 
 @dataclass(frozen=True)
+class GroupOption:
+    label: str
+    requires: str | None = None
+    member_model: str | None = None
+    terms: tuple[tuple[str, str], ...] = ()  # (when, coef)
+    skip_all_members: bool = False  # all_members interactions leave the option's alternatives out
+
+
+@dataclass(frozen=True)
 class JointSpec:
     name: str
     group: str
@@ -101,9 +126,10 @@ class JointSpec:
     overflow_model: str | None = None
     constraint: str | None = None
     coefficients: str | None = None
+    option: GroupOption | None = None
 
     def parameter_names(self) -> set[str]:
-        return {r.coef for r in self.interactions}
+        return {r.coef for r in self.interactions} | {c for _, c in (self.option.terms if self.option else ())}
 
 
 # ---------------------------------------------------------------- spec
@@ -147,6 +173,7 @@ def parse_joint_spec(raw: dict) -> JointSpec:
     constraint = raw.get("constraint")
     if constraint:
         _check_constraint(constraint, alts, where)
+    option = _parse_option(raw.get("group_option"), alts, where)
     return JointSpec(
         name=where,
         group=raw["group"],
@@ -162,7 +189,31 @@ def parse_joint_spec(raw: dict) -> JointSpec:
         overflow_model=raw.get("overflow_model"),
         constraint=constraint,
         coefficients=raw.get("coefficients"),
+        option=option,
     )
+
+
+def _parse_option(raw, alts, where: str) -> GroupOption | None:
+    if raw is None:
+        return None
+    w = f"{where}.group_option"
+    if not isinstance(raw, dict) or not raw.get("label") or set(raw) - {"label", "requires", "member_model", "terms", "skip_all_members"}:
+        raise SpecError(f"{w}: takes label (required), requires, member_model, terms and skip_all_members")
+    if raw.get("requires"):
+        _check_constraint(str(raw["requires"]), alts, f"{w}.requires")
+    terms = []
+    for i, t in enumerate(raw.get("terms") or []):
+        if not isinstance(t, dict) or set(t) != {"when", "coef"}:
+            raise SpecError(f"{w}.terms[{i}]: each term is {{when: <count expression>, coef: <name>}}")
+        _check_constraint(str(t["when"]), alts, f"{w}.terms[{i}]")
+        coef = str(t["coef"])
+        terms.append((str(t["when"]), coef[2:] if coef.startswith("p.") else coef))
+    if not raw.get("member_model") and not terms:
+        raise SpecError(f"{w}: needs member_model or terms, or the option adds nothing")
+    skip = raw.get("skip_all_members", False)
+    if not isinstance(skip, bool):
+        raise SpecError(f"{w}.skip_all_members: true or false")
+    return GroupOption(str(raw["label"]), raw.get("requires"), raw.get("member_model"), tuple(terms), skip)
 
 
 def load_joint_spec(path: str | Path) -> JointSpec:
@@ -233,13 +284,18 @@ class CompiledJoint:
     member: CompiledModel
     coefficients: dict
     overflow: CompiledModel | None = None
+    option: CompiledModel | None = None
 
     def bind(self, ctx: DataContext, members: pl.DataFrame) -> "BoundJoint":
         return BoundJoint(self, ctx, members)
 
 
 def compile_joint(
-    spec: JointSpec, member: CompiledModel, coefficients=None, overflow: CompiledModel | None = None
+    spec: JointSpec,
+    member: CompiledModel,
+    coefficients=None,
+    overflow: CompiledModel | None = None,
+    option: CompiledModel | None = None,
 ) -> CompiledJoint:
     if tuple(map(str, member.spec.alternative_names)) != spec.member_alternatives:
         raise SpecError(
@@ -248,23 +304,34 @@ def compile_joint(
         )
     if overflow is not None and tuple(map(str, overflow.spec.alternative_names)) != spec.member_alternatives:
         raise SpecError(f"{spec.name}: overflow model alternatives differ from member_alternatives")
+    if (option is not None) != bool(spec.option and spec.option.member_model):
+        raise SpecError(f"{spec.name}: group_option.member_model and the compiled option model go together")
+    if option is not None and tuple(map(str, option.spec.alternative_names)) != spec.member_alternatives:
+        raise SpecError(f"{spec.name}: group_option member model alternatives differ from member_alternatives")
     if spec.max_members and len(spec.member_alternatives) ** spec.max_members > MAX_JOINT_ALTERNATIVES:
         raise SpecError(
             f"{spec.name}: {len(spec.member_alternatives)}^{spec.max_members} joint alternatives is too many"
         )
     values = {}
     needed = spec.parameter_names()
+    if option is not None and spec.option is not None:  # the option's terms read its member model's file
+        have_option = {n: v for n, idx, v in option.coefficients.iter_rows() if idx in ("", "*")}
+        for _, coef in spec.option.terms:
+            if coef not in have_option:
+                raise SpecError(f"{spec.name}: group_option term {coef} is missing from {option.spec.name}'s coefficients")
+            values[coef] = have_option[coef]
+        needed = needed - set(values)
     if needed:
         src = coefficients if coefficients is not None else spec.coefficients
         if src is None:
-            raise SpecError(f"{spec.name}: interactions need a coefficients file")
+            raise SpecError(f"{spec.name}: interactions and group_option terms need a coefficients file")
         table = _as_coef_table(src)
         have = {n: v for n, idx, v in table.iter_rows() if idx in ("", "*")}
         missing = sorted(needed - set(have))
         if missing:
             raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
-        values = {n: have[n] for n in needed}
-    return CompiledJoint(spec, member, values, overflow)
+        values |= {n: have[n] for n in needed}
+    return CompiledJoint(spec, member, values, overflow, option)
 
 
 class BoundJoint:
@@ -298,6 +365,12 @@ class BoundJoint:
         )
         self._member_bound = compiled.member.bind(mctx, self.modelled, apply_filter=False)
         self.member_utilities = self._member_bound.utilities()
+        self.option_utilities = None  # (n_modelled x A): the group option's member terms
+        if compiled.option is not None:
+            octx = ctx.with_table(
+                compiled.option.spec.choosers, self.modelled, ids.get(compiled.option.spec.choosers, sp.member)
+            )
+            self.option_utilities = compiled.option.bind(octx, self.modelled, apply_filter=False).utilities()
         # groups by size class
         g = self.modelled[sp.group].to_numpy()
         starts = np.flatnonzero(np.r_[True, g[1:] != g[:-1]])
@@ -308,18 +381,22 @@ class BoundJoint:
             sel = sizes == s
             rows = starts[sel][:, None] + np.arange(s)[None, :]  # member row positions
             alts = np.array(list(itertools.product(range(self.A), repeat=s)), dtype=np.int8).reshape(-1, s)
-            self.classes[s] = {"groups": g[starts[sel]], "rows": rows, "alts": alts}
+            option = np.zeros(len(alts), bool)
+            if sp.option is not None:  # every combination again, with the option taken
+                alts, option = np.vstack([alts, alts]), np.r_[option, ~option]
+            self.classes[s] = {"groups": g[starts[sel]], "rows": rows, "alts": alts, "option": option}
         self._U: dict[int, np.ndarray] = {}
 
     # ---- utilities ----------------------------------------------------------
     def alternative_labels(self, s: int) -> list[str]:
-        names = self.spec.member_alternatives
+        names, c = self.spec.member_alternatives, self.classes[s]
         sep = "" if all(len(a) == 1 for a in names) else ","
-        return [sep.join(names[i] for i in row) for row in self.classes[s]["alts"]]
+        label = self.spec.option.label if self.spec.option else ""
+        return [sep.join(names[i] for i in row) + (label if opt else "") for row, opt in zip(c["alts"], c["option"])]
 
-    def _member_part(self, s: int) -> np.ndarray:
+    def _member_part(self, s: int, utilities: np.ndarray | None = None) -> np.ndarray:
         c = self.classes[s]
-        Um = self.member_utilities[c["rows"]]  # (G, s, A)
+        Um = (self.member_utilities if utilities is None else utilities)[c["rows"]]  # (G, s, A)
         U = np.zeros((len(c["groups"]), len(c["alts"])))
         for i in range(s):
             U += Um[:, i, :][:, c["alts"][:, i]]
@@ -352,6 +429,8 @@ class BoundJoint:
         for r in sp.interactions:
             if r.types is None and r.size == s:
                 amask = (c["alts"] == alt_ix[r.alt]).all(axis=1)
+                if sp.option is not None and sp.option.skip_all_members:
+                    amask &= ~c["option"]
                 yield r, tuple(range(s)), np.ones(len(c["groups"]), bool), amask
 
     def utilities(self, s: int) -> np.ndarray:
@@ -368,6 +447,20 @@ class BoundJoint:
                 U[np.ix_(gmask, amask)] += beta
         if self.spec.constraint:
             avail &= self._constraint(s)
+        op = self.spec.option
+        if op is not None:
+            opt = self.classes[s]["option"]
+            if self.option_utilities is not None:
+                U[:, opt] += self._member_part(s, self.option_utilities)[:, opt]
+            for when, coef in op.terms:
+                beta = self.compiled.coefficients[coef]
+                hit = self._constraint(s, when) & opt[None, :]
+                if beta <= UNAVAILABLE:
+                    avail &= ~hit
+                else:
+                    U += np.where(hit, beta, 0.0)
+            if op.requires:
+                avail &= ~opt[None, :] | self._constraint(s, op.requires)
         U = np.where(avail & np.isfinite(U), U, -np.inf)
         stranded = ~np.isfinite(U).any(axis=1)
         if stranded.any():
@@ -378,7 +471,8 @@ class BoundJoint:
         self._U[s] = U
         return U
 
-    def _constraint(self, s: int) -> np.ndarray:
+    def _constraint(self, s: int, src: str | None = None) -> np.ndarray:
+        """Where a count expression (the spec's constraint, or src) holds: (groups, alternatives)."""
         c, sp = self.classes[s], self.spec
         alt_ix = {a: i for i, a in enumerate(sp.member_alternatives)}
         first = self.modelled[c["rows"][:, 0]] if len(c["groups"]) else self.modelled.head(0)
@@ -430,8 +524,9 @@ class BoundJoint:
                 return out
             raise SpecError(f"{sp.name}.constraint: unsupported {type(node).__name__}")
 
-        assert sp.constraint is not None
-        res = ev(ast.parse(sp.constraint, mode="eval"))
+        src = src or sp.constraint
+        assert src is not None
+        res = ev(ast.parse(src, mode="eval"))
         return np.broadcast_to(np.asarray(res, dtype=bool), (len(c["groups"]), len(c["alts"])))
 
     # ---- outputs ------------------------------------------------------------
@@ -494,12 +589,14 @@ class BoundJoint:
         member_choice = np.empty(self.modelled.height, dtype=object)
         groups: list[np.ndarray] = []
         labels: list[str] = []
+        taken: list[np.ndarray] = []
         for s, c in self.classes.items():
             idx = pick(self.probabilities(s), stream.uniform(c["groups"])[:, 0])
             chosen = c["alts"][idx]  # (G, s)
             for i in range(s):
                 member_choice[c["rows"][:, i]] = names[chosen[:, i]]
             groups.append(c["groups"])
+            taken.append(c["option"][idx])
             lab = self.alternative_labels(s)
             labels.extend(lab[j] for j in idx)
         out = [
@@ -517,9 +614,13 @@ class BoundJoint:
                 )
             )
         members = pl.concat(out).rename({"_pos": "position"}).sort(sp.group, "position")
-        gtab = pl.DataFrame({sp.group: np.concatenate(groups) if groups else np.array([]), "pattern": labels}).sort(
-            sp.group
-        )
+        gtab = pl.DataFrame(
+            {
+                sp.group: np.concatenate(groups) if groups else np.array([]),
+                "pattern": labels,
+                "option": np.concatenate(taken) if taken else np.array([], bool),
+            }
+        ).sort(sp.group)
         return members, gtab
 
     def explain(self, group_id) -> pl.DataFrame:
@@ -551,6 +652,19 @@ class BoundJoint:
                 who = ",".join(str(mids[i]) for i in S)
                 for jj in np.flatnonzero(amask):
                     rows.append((labels[jj], f"{r} on members {who}", beta))
+        op = self.spec.option
+        if op is not None:
+            opt = np.flatnonzero(c["option"])
+            if self.option_utilities is not None:
+                Uo = self.option_utilities[c["rows"][g]]
+                for i in range(s):
+                    for k in opt:
+                        a = sp.member_alternatives[c["alts"][k, i]]
+                        rows.append((labels[k], f"{op.label}: member {mids[i]} ({a})", float(Uo[i, c["alts"][k, i]])))
+            for when, coef in op.terms:
+                hit = self._constraint(s, when)[g]
+                for k in opt[hit[opt]]:
+                    rows.append((labels[k], f"{op.label}: {when} * {coef}", self.compiled.coefficients[coef]))
         U, P = self.utilities(s)[g], self.probabilities(s)[g]
         for j, lab in enumerate(labels):
             rows.append((lab, "= utility", float(U[j])))

@@ -170,3 +170,66 @@ def test_spec_errors():
         compile_joint(joint(member_alternatives=["A", "B"]), member_model())
     with pytest.raises(SpecError, match="too many"):
         compile_joint(joint(max_members=11), member_model())
+
+
+def option_joint(**opt):
+    return joint(
+        interactions=[{"alt": "M", "all_members": 3, "coef": "call3"}],
+        group_option={
+            "label": "J",
+            "requires": "n('M') + n('N') >= 2",
+            "terms": [{"when": "n('M', member.adult) + n('N', member.adult) == 0", "coef": "p.c_noadult"}],
+            **opt,
+        },
+    )
+
+
+def test_group_option_doubles_the_alternatives_and_adds_its_terms():
+    cf = coefs(call3=-0.6, c_noadult=0.7)
+    b = compile_joint(option_joint(skip_all_members=True), member_model(), coefficients=cf).bind(ctx(), MEMBERS)
+    base = compile_joint(joint(), member_model()).bind(ctx(), MEMBERS)
+    l2 = b.alternative_labels(2)
+    assert len(l2) == 18 and l2[9:12] == ["MMJ", "MNJ", "MHJ"]
+    u2 = b.utilities(2)[0]
+    assert not np.isfinite(u2[l2.index("HMJ")])  # requires two members out
+    assert u2[l2.index("MNJ")] == pytest.approx(u2[l2.index("MN")])
+    l3, u3, b3 = b.alternative_labels(3), b.utilities(3)[0], base.utilities(3)[0]
+    assert u3[l3.index("MMM")] - b3[l3.index("MMM")] == pytest.approx(-0.6)
+    assert u3[l3.index("MMMJ")] - b3[l3.index("MMM")] == pytest.approx(0)  # all_members skips the option
+    l4, u4 = b.alternative_labels(4), b.utilities(4)[0]
+    assert u4[l4.index("HHMNJ")] - u4[l4.index("HHMN")] == pytest.approx(0.7)  # only children out
+    assert u4[l4.index("MHMNJ")] == pytest.approx(u4[l4.index("MHMN")])
+    keep = compile_joint(option_joint(), member_model(), coefficients=cf).bind(ctx(), MEMBERS)
+    u3k = keep.utilities(3)[0]
+    assert u3k[l3.index("MMMJ")] - b3[l3.index("MMM")] == pytest.approx(-0.6)
+    members, groups = b.choose(RandomStreams(3).step("j"))
+    assert groups["option"].dtype == pl.Boolean and members.height == 9
+
+
+def test_group_option_member_model_adds_member_terms():
+    mm = member_model()
+    sp = joint(group_option={"label": "J", "member_model": "mem"})
+    b = compile_joint(sp, mm, option=mm).bind(ctx(), MEMBERS)
+    l2, u2, um = b.alternative_labels(2), b.utilities(2)[0], b.member_utilities
+    assert u2[l2.index("MNJ")] - u2[l2.index("MN")] == pytest.approx(um[0, 0] + um[1, 1])
+    ex = b.explain(10).filter(pl.col("alternative") == "MNJ")
+    assert ex.filter(pl.col("term") == "J: member 1 (M)")["value"][0] == pytest.approx(um[0, 0])
+    total = ex.filter(~pl.col("term").str.starts_with("="))["value"].sum()
+    assert total == pytest.approx(ex.filter(pl.col("term") == "= utility")["value"][0])
+
+
+def test_group_option_errors():
+    mm = member_model()
+    with pytest.raises(SpecError, match="label"):
+        joint(group_option={"terms": [{"when": "n('M') > 1", "coef": "c"}]})
+    with pytest.raises(SpecError, match="skip_all_members"):
+        joint(group_option={"label": "J", "member_model": "mem", "skip": True})
+    with pytest.raises(SpecError, match="true or false"):
+        joint(group_option={"label": "J", "member_model": "mem", "skip_all_members": "yes"})
+    with pytest.raises(SpecError, match="adds nothing"):
+        joint(group_option={"label": "J"})
+    with pytest.raises(SpecError, match="go together"):
+        compile_joint(joint(group_option={"label": "J", "member_model": "mem"}), mm)
+    sp = joint(group_option={"label": "J", "member_model": "mem", "terms": [{"when": "n('M') > 1", "coef": "c"}]})
+    with pytest.raises(SpecError, match="missing"):
+        compile_joint(sp, mm, option=mm)

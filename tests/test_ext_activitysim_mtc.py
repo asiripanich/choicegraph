@@ -151,3 +151,20 @@ def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
     pkg.write_text(text.replace(old, new))
     d = describe(root)
     assert not d.problems, d.problems
+
+
+@pytest.mark.slow  # lints every MTC model, about 3 s
+def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
+    # the commented group_option block in cdap.yaml, switched on
+    import re
+    import shutil
+
+    root = tmp_path / "mtc"
+    shutil.copytree(MTC, root, ignore=shutil.ignore_patterns("__pycache__"))
+    spec = root / "packages/activitysim/models/cdap.yaml"
+    text = spec.read_text()
+    block = re.search(r"^# group_option:\n(?:#   .*\n)+", text, re.M)
+    assert block is not None
+    spec.write_text(text.replace(block[0], re.sub(r"^# ", "", block[0], flags=re.M)))
+    d = describe(root)
+    assert not d.problems, d.problems
