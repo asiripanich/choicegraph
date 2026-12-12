@@ -27,7 +27,7 @@ covers every model ActivitySim 1.6.0 registers.
 
 | group | models | status |
 | --- | --- | --- |
-| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable) |
+| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination and non-mandatory tour destination done on MTC |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint and non-mandatory tour frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint and non-mandatory tour scheduling done on MTC |
@@ -191,6 +191,15 @@ person's own windows, which mandatory and joint scheduling filled, and `tt.remai
 gives ActivitySim's remaining unscheduled hours. As in ActivitySim there is no mode choice
 logsum here. Over 4 seeds the mean start was 12.82 here and 12.77 in ActivitySim (1.4 se)
 and the mean duration 2.80 hours in both, every tour type within noise.
+
+`activitysim.tour_mode_choice` then picks each tour's main mode with the nested logit in
+`tour_mode_choice.yaml`, the spec the location and scheduling models already read for
+their logsums. For the step itself the spec's `prepare:` block adds the tour's columns:
+its purpose, its out and in skim periods from the scheduled hours, and the flags and
+person columns of ActivitySim's preprocessor. Given ActivitySim's own tours (destination,
+hours, person and household columns), the logsum here matched ActivitySim's
+`mode_choice_logsum` to within 1e-6 on all 36,297 tours of 4 seeds, and ActivitySim's
+chosen modes were within noise of the probabilities here (chi-square p = 0.29).
 
 ## Kinds
 

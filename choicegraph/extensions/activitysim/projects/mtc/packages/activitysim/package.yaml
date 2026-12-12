@@ -52,3 +52,5 @@ steps:
     spec: models/non_mandatory_tour_destination.yaml
   - use: activitysim.non_mandatory_tour_scheduling
     spec: models/non_mandatory_tour_scheduling.yaml
+  - use: activitysim.tour_mode_choice
+    spec: models/tour_mode_choice.yaml

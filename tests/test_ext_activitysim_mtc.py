@@ -43,6 +43,7 @@ def test_starter_project_runs_activitysim_models_in_order():
         "non_mandatory_tour_frequency",
         "non_mandatory_tour_destination",
         "non_mandatory_tour_scheduling",
+        "tour_mode_choice",
     ]
 
 
