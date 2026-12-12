@@ -204,6 +204,26 @@ models:
       participants' time windows, which mandatory scheduling filled, and its choice fills all
       of them. The spec's sequence: block keeps start, end and duration on the tours.
     choosers: tours
+  tour_scheduling_probabilistic:
+    description: >
+      Each tour's start and end hour drawn from a table of observed shares (ActivitySim's
+      tour_scheduling_probabilistic, from SANDAG's cross-border model): the project's spec
+      is that table, a probabilities: spec whose columns are named <start>_<end>, matched
+      on the tour's purpose. Sets the tours' start, end and duration.
+    choosers: tours
+    kind: start_end
+  tour_od_choice:
+    description: >
+      Each tour's origin and destination, chosen together (ActivitySim's tour_od_choice,
+      from SANDAG's cross-border model): the project's spec is a destination choice from
+      the origin in a chooser column, run once for every origin zone, and the tour
+      chooses among all the (origin, destination) pairs, sampled as ActivitySim samples
+      them. The step's with: names the zones column that marks the origins (SANDAG's
+      ports of entry). Sets the tours' origin and destination links (the project's package
+      declares tours.origin, a link to zones; the MTC-style models read the origin from
+      home instead) and, with: home, the household's home zone.
+    choosers: tours
+    kind: od
   vehicle_allocation:
     description: >
       Which of the household's vehicles each tour would use, or one from outside the
