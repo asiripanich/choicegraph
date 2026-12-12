@@ -1,0 +1,87 @@
+# Columns read from ActivitySim's prototype_mtc inputs, and ActivitySim's
+# annotate_*.csv steps as derived columns. Code numbers follow constants.yaml:
+# ptype 1 full-time, 2 part-time, 3 university, 4 non-worker, 5 retired,
+# 6 driving-age student, 7 school child, 8 preschool; pemploy 1 full, 2 part;
+# pstudent 1 grade or high school, 2 university, 3 not a student.
+entities:
+  zones:
+    key: zone_id
+    attrs: [DISTRICT, SD, county_id, TOTHH, HHPOP, TOTPOP, EMPRES, SFDU, MFDU, HHINCQ1, HHINCQ2, HHINCQ3, HHINCQ4,
+            TOTACRE, RESACRE, CIACRE, SHPOP62P, TOTEMP, AGE0004, AGE0519, AGE2044, AGE4564, AGE65P, RETEMPN,
+            FPSEMPN, HEREMPN, OTHEMPN, AGREMPN, MWTEMPN, PRKCST, OPRKCST, area_type, HSENROLL, COLLFTE, COLLPTE,
+            TOPOLOGY, TERMINAL]
+    derived:                                    # annotate_landuse.csv
+      household_density: TOTHH / (RESACRE + CIACRE)
+      employment_density: TOTEMP / (RESACRE + CIACRE)
+      density_index: (household_density * employment_density) / clip(household_density + employment_density, 1, 1e30)
+      is_cbd: area_type == 1
+  households:
+    key: household_id
+    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers]
+    derived:                                    # annotate_households.csv
+      income_in_thousands: clip(income / 1000, 0, 1e30)
+      income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
+      num_non_workers: hhsize - num_workers
+      num_drivers: count(members, age >= 16)
+      num_adults: count(members, age >= 18)
+      num_children: count(members, age < 18)
+      num_young_children: count(members, age <= 5)
+      num_children_5_to_15: count(members, 5 <= age <= 15)
+      num_children_16_to_17: count(members, 16 <= age <= 17)
+      num_college_age: count(members, 18 <= age <= 24)
+      num_young_adults: count(members, 25 <= age <= 34)
+      non_family: HHT >= 4
+      family: (HHT >= 1) and (HHT <= 3)
+      home_is_urban: home_zone.area_type < 4      # setting urban_threshold
+      home_is_rural: home_zone.area_type > 6      # setting rural_threshold
+      # members of each type, for persons' has_* columns
+      n_nonworker: count(members, ptype == 4)
+      n_retiree: count(members, ptype == 5)
+      n_preschool: count(members, ptype == 8)
+      n_driving_kid: count(members, ptype == 6)
+      n_school_kid: count(members, ptype == 7)
+      n_full_time: count(members, pemploy == 1)
+      n_part_time: count(members, pemploy == 2)
+      n_university: count(members, ptype == 3)
+      hh_work_auto_savings_ratio: sum(members, work_auto_savings_ratio)   # annotate_households_workplace.csv
+  persons:
+    key: person_id
+    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype]
+    derived:                                    # annotate_persons.csv
+      age_16_to_19: 16 <= age <= 19
+      age_16_p: age >= 16
+      adult: age >= 18
+      male: sex == 1
+      female: sex == 2
+      has_non_worker: household.n_nonworker - (ptype == 4) > 0
+      has_retiree: household.n_retiree - (ptype == 5) > 0
+      has_preschool_kid: household.n_preschool - (ptype == 8) > 0
+      has_driving_kid: household.n_driving_kid - (ptype == 6) > 0
+      has_school_kid: household.n_school_kid - (ptype == 7) > 0
+      has_full_time: household.n_full_time - (pemploy == 1) > 0
+      has_part_time: household.n_part_time - (pemploy == 2) > 0
+      has_university: household.n_university - (ptype == 3) > 0
+      student_is_employed: ((ptype == 3) or (ptype == 6)) and ((pemploy == 1) or (pemploy == 2))
+      nonstudent_to_school: (ptype == 1 or ptype == 2 or ptype == 4 or ptype == 5) and (pstudent_input == 1 or pstudent_input == 2)
+      # ActivitySim's corrections of pstudent, in its order
+      pstudent: where(age <= 5, 1, where((ptype == 6) or (ptype == 7), 1, where(ptype == 1, 3, where(ptype == 3, 2, pstudent_input))))
+      is_student: (pstudent == 1) or (pstudent == 2)
+      is_gradeschool: (pstudent == 1) and (age <= 14)
+      is_highschool: (pstudent == 1) and (age > 14)
+      is_university: pstudent == 2
+      school_segment: where(is_university, 3, where(is_highschool, 2, where(is_gradeschool, 1, 0)))
+      is_worker: (pemploy == 1) or (pemploy == 2)
+      home_zone_id: household.home_zone
+      # annotate_persons_workplace.csv (TRANSIT_SCALE_FACTOR 100, walk 3 mph, 999 when no walk path)
+      distance_to_work: skim('DIST', 'MD', home_zone_id, work_zone)
+      workplace_in_cbd: where(work_zone.area_type < 2, True, False)   # setting cbd_threshold; false with no work zone
+      work_zone_area_type: work_zone.area_type
+      roundtrip_auto_time_to_work: where(work_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, work_zone) + skim('SOV_TIME', 'MD', work_zone, home_zone_id), 0)
+      walk_time_to_work: 20 * (skim('DISTWALK', 'MD', home_zone_id, work_zone) + skim('DISTWALK', 'MD', work_zone, home_zone_id))
+      work_walk_available: (skim('DISTWALK', 'MD', home_zone_id, work_zone) > 0) and (skim('DISTWALK', 'MD', work_zone, home_zone_id) > 0)
+      roundtrip_walk_time_to_work: where(work_walk_available, walk_time_to_work, 999)
+      work_transit_available: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, work_zone) > 0) and (skim('WLK_TRN_WLK_IVT', 'MD', work_zone, home_zone_id) > 0)
+      roundtrip_transit_time_to_work: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_IVT', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_IWAIT', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_IWAIT', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_XWAIT', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_XWAIT', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_WAUX', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_WAUX', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_WACC', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_WACC', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_WEGR', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_WEGR', 'MD', work_zone, home_zone_id)) / 100
+      min_work_walk_transit: where(work_transit_available, min(roundtrip_transit_time_to_work, roundtrip_walk_time_to_work), roundtrip_walk_time_to_work)
+      work_auto_savings: where(is_worker, min_work_walk_transit - roundtrip_auto_time_to_work, 0)
+      work_auto_savings_ratio: clip(work_auto_savings / 120.0, -1.0, 1.0)

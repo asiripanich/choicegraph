@@ -59,3 +59,19 @@ Extensions are packages of ready-made models that ship with choicegraph as
 modules, such as [`choicegraph.extensions.activitysim`](../extensions/activitysim.md)
 for the ActivitySim example model system. They are written against the same core
 and spec format as your own packages, so the code a reviewer reads stays small.
+
+An extension defines its models in `models.yaml`: what each one is, who chooses,
+where the choice goes and which of the extension's kinds runs it. A project's step
+uses one by name and gives the spec, which the project owns with its coefficients:
+
+```yaml
+steps:
+  - use: activitysim.auto_ownership
+    spec: models/auto_ownership.yaml
+```
+
+The step runs as a model step with the extension's `as:`, `link:`, `kind:` and
+`with:`. The project may add `with:` options that the extension leaves open, such
+as a file of its own, but can't change the extension's. `choicegraph graph` and
+`lint` show each step's `use:` beside the spec, and lint checks that the spec's
+choosers are the ones the extension's model names.

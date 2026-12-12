@@ -1,0 +1,13 @@
+# ActivitySim's models: what each one is, who chooses and where the choice goes.
+# A project's step uses one by name and gives its own spec and coefficients:
+#
+#   - use: activitysim.auto_ownership
+#     spec: models/auto_ownership.yaml
+#
+# Models are added here as they are ported and checked against ActivitySim 1.6.0;
+# see docs/extensions/activitysim.md for the coverage list.
+models:
+  auto_ownership:
+    description: Number of cars each household owns (ActivitySim's auto_ownership_simulate).
+    choosers: households
+    as: auto_ownership

@@ -215,8 +215,10 @@ def load_package(roots: str | Path | list) -> PackageDecl:
     links = {n: _link(n, b, name) for n, b in (decl_raw.get("links") or {}).items()}
     steps = []
     for i, s in enumerate(raw.get("steps") or []):
-        if not isinstance(s, dict) or len({"model", "python"} & set(s)) != 1:
-            raise SpecError(f"{name}.steps[{i}]: each step needs exactly one of 'model' or 'python'")
+        if not isinstance(s, dict) or len({"model", "python", "use"} & set(s)) != 1:
+            raise SpecError(f"{name}.steps[{i}]: each step needs exactly one of 'model', 'python' or 'use'")
+        if "use" in s:
+            s = _use_step(s, f"{name}.steps[{i}]")
         kind = "model" if "model" in s else "python"
         target = s[kind]
         if kind == "model":
@@ -224,7 +226,8 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             if found is None:
                 raise SpecError(f"{name}.steps[{i}]: model spec {s['model']!r} not found")
             target = str(found.resolve())
-        unknown = set(s) - {kind, "as", "link", "then", "explain", "description", "skims", "kind", "with"}
+        unknown = set(s) - {kind, "as", "link", "then", "explain", "description", "skims", "kind", "with",
+                            "use", "choosers"}
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
         if ("kind" in s or "with" in s) and kind != "model":
@@ -244,6 +247,35 @@ def load_package(roots: str | Path | list) -> PackageDecl:
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
     return PackageDecl(name, roots, entities, links, steps, _as_list(raw.get("reads")), publishes,
                        raw.get("description", ""))
+
+
+def _use_step(s: dict, where: str) -> dict:
+    """A step that uses an extension's model, as the model step it stands for: the
+    project's spec with the extension's choosers, as:, link:, kind: and with:."""
+    from .extensions import extension_model       # here to avoid an import cycle
+    unknown = set(s) - {"use", "spec", "description", "explain", "with"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; a use: step takes spec:, with:, "
+                        f"description: and explain:, and the extension's model says the rest")
+    if "spec" not in s:
+        raise SpecError(f"{where}: use: {s['use']} needs spec:, the project's spec file for it")
+    model = extension_model(s["use"])
+    step = {"model": s["spec"], "use": str(s["use"]), "choosers": model["choosers"]}
+    step.update({k: model[k] for k in ("as", "link", "kind") if k in model})
+    step["description"] = s.get("description") or model.get("description", "")
+    if "explain" in s:
+        step["explain"] = s["explain"]
+    extra = s.get("with") or {}
+    if not isinstance(extra, dict):
+        raise SpecError(f"{where}: with: must be a mapping of the kind's options")
+    if extra and "kind" not in model:
+        raise SpecError(f"{where}: with: gives a kind's options, and {s['use']} has no kind")
+    clash = sorted(set(extra) & set(model.get("with") or {}))
+    if clash:
+        raise SpecError(f"{where}: with: {clash} are set by {s['use']} in the extension")
+    if "kind" in model:
+        step["with"] = {**(model.get("with") or {}), **extra}
+    return step
 
 
 @dataclass

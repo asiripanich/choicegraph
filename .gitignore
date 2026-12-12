@@ -29,3 +29,7 @@ benchmarks/skims/data/
 # docs build output
 docs/_build/
 docs/_generated/
+
+# activitysim starter project: example data and its skim store
+choicegraph/extensions/activitysim/projects/*/prototype_mtc/
+choicegraph/extensions/activitysim/projects/*/skims/

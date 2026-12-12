@@ -1,0 +1,14 @@
+# ActivitySim's prototype_mtc example on choicegraph: a starter project to copy.
+# Get ActivitySim's example data with `activitysim create -e prototype_mtc -d <folder>`
+# and point data_dir at its data folder.
+name: activitysim_mtc
+packages: [mtc, activitysim]
+base_year: 2025
+seed: 0
+data: inputs.py:build
+options:
+  data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
+  skim_store: skims              # float32 skim store made from skims.omx on first run
+  households: null               # null: all; a number: the first n households
+run:
+  base: [mtc, activitysim]

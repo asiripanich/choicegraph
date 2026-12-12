@@ -41,12 +41,34 @@ and a project's step names one as ``<extension>.<kind>``::
 A kind is called as ``run(step, model, compiled)`` with the step context, the
 parsed spec and the compiled model, and returns the ChoiceResult that the
 project logs (and applies ``as:``, ``link:`` and ``then:`` to) like any model's.
+
+Extension models
+----------------
+An extension defines its models in ``models.yaml`` beside its package.yaml: what
+each model is, who chooses, where the choice goes and which kind runs it::
+
+    models:
+      auto_ownership:
+        description: Number of cars each household owns.
+        choosers: households
+        as: auto_ownership
+
+A project's step uses one by name and gives the spec, which the project owns::
+
+    - use: activitysim.auto_ownership
+      spec: models/auto_ownership.yaml
+
+The step then runs as a model step with the extension's ``as:``, ``link:``,
+``kind:`` and ``with:``; the project may add ``with:`` options the extension
+leaves open (a file of its own, say) but not change the extension's.
 """
 from __future__ import annotations
 
 import importlib
 import importlib.metadata
 from pathlib import Path
+
+import yaml
 
 from ..spec import SpecError
 
@@ -101,6 +123,39 @@ def find_kind(name: str):
     if kind not in kinds:
         raise SpecError(f"kind {name!r}: extension {ext} has no kind {kind!r} (kinds: {sorted(kinds)})")
     return kinds[kind]
+
+
+_MODEL_KEYS = {"description", "choosers", "as", "link", "kind", "with"}
+
+
+def extension_model(name: str) -> dict:
+    """The definition of an extension's model named `<extension>.<model>`, with its
+    kind written in full (<extension>.<kind>)."""
+    ext, _, model = str(name).partition(".")
+    if not ext or not model:
+        raise SpecError(f"use {name!r}: write <extension>.<model>, for example activitysim.auto_ownership")
+    folder = installed().get(ext)
+    if folder is None:
+        raise SpecError(f"use {name!r}: no installed extension {ext!r} (installed: {sorted(installed())})")
+    path = folder / "models.yaml"
+    models = (yaml.safe_load(path.read_text()) or {}).get("models") or {} if path.exists() else {}
+    if model not in models:
+        raise SpecError(f"use {name!r}: extension {ext} has no model {model!r} (models: {sorted(models)})")
+    body = models[model]
+    where = f"{ext}/models.yaml: {model}"
+    if not isinstance(body, dict) or "choosers" not in body:
+        raise SpecError(f"{where}: needs a mapping with at least choosers:")
+    unknown = set(body) - _MODEL_KEYS
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use {sorted(_MODEL_KEYS)}")
+    if "with" in body and ("kind" not in body or not isinstance(body["with"], dict)):
+        raise SpecError(f"{where}: with: is a mapping of the kind's options, so it needs kind:")
+    out = dict(body)
+    if "kind" in out:
+        if "." in str(out["kind"]):
+            raise SpecError(f"{where}: kind: names one of this extension's kinds, without {ext}.")
+        out["kind"] = f"{ext}.{out['kind']}"
+    return out
 
 
 def package_roots(project_root: str | Path, name: str) -> list[Path]:

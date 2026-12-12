@@ -1,0 +1,16 @@
+# The tables ActivitySim's models work on: keys and links only. A project's own
+# package (projects/mtc/packages/mtc) declares its region's columns on these tables.
+entities:
+  zones:      {key: zone_id, attrs: []}
+  households: {key: household_id, attrs: []}
+  persons:    {key: person_id, attrs: []}
+  tours:      {key: tour_id, attrs: []}
+links:
+  home_zone:    {from: households, to: zones}
+  household:    {from: persons, to: households, back: members}
+  work_zone:    {from: persons, to: zones}
+  school_zone:  {from: persons, to: zones}
+  person:       {from: tours, to: persons}              # a joint tour's point person
+  participants: {from: tours, to: persons, many: true}  # joint tours
+  parent_tour:  {from: tours, to: tours}                # at-work subtours
+  destination:  {from: tours, to: zones}

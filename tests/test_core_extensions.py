@@ -71,3 +71,55 @@ def test_graph_draws_an_extension(ext_project):
     g = describe(proj)
     assert not g.problems
     assert any(n.kind == "model" for n in g.nodes.values())
+
+
+def _use_tour_mode(proj, ext, models_yaml, step_extra=""):
+    (ext / "models.yaml").write_text(models_yaml)
+    local = proj / "packages" / "travel"
+    (local / "models").mkdir(parents=True)
+    for f in ("tour_mode.yaml", "tour_mode.csv"):             # the project owns spec and coefficients
+        shutil.copy(ext / "models" / f, local / "models" / f)
+    text = (ext / "package.yaml").read_text().replace(
+        "  - model: models/tour_mode.yaml\n",
+        "  - use: travel.tour_mode\n    spec: models/tour_mode.yaml\n" + step_extra)
+    (local / "package.yaml").write_text(text)
+
+
+def test_use_step_runs_the_extensions_model_with_the_projects_spec(ext_project):
+    proj, ext = ext_project
+    _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: tours, as: mode, description: Tour mode.}\n")
+    d = describe(proj)
+    assert not d.problems, d.problems
+    node = next(n for n in d.nodes.values() if n.kind == "model")
+    assert "use: travel.tour_mode" in node.detail and "as: mode" in node.detail
+    cg = choicegraph.open(proj, households=300)
+    cg.run("travel", 2025)
+    assert cg.log.frame.filter(pl.col("model") == "tour_mode").height > 0
+
+
+def test_use_step_checks_the_choosers_and_the_projects_keys(ext_project):
+    proj, ext = ext_project
+    _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: persons}\n")
+    assert any("is chosen by persons, but the spec has tours choosing" in p for p in describe(proj).problems)
+    _use_tour_mode_again = lambda extra: (shutil.rmtree(proj / "packages"),
+                                          _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: tours}\n", extra))
+    for extra, says in (("    as: mode\n", "the extension's model says the rest"),
+                        ("    with: {sample: 3}\n", "has no kind")):
+        _use_tour_mode_again(extra)
+        try:
+            problems = describe(proj).problems
+        except SpecError as exc:
+            problems = [str(exc)]
+        assert any(says in p for p in problems), problems
+
+
+def test_use_step_names_a_model_the_extension_has(ext_project):
+    proj, ext = ext_project
+    (ext / "models.yaml").write_text("models:\n  tour_mode: {choosers: tours}\n")
+    with pytest.raises(SpecError, match="has no model 'mode_choice'"):
+        extensions.extension_model("travel.mode_choice")
+    with pytest.raises(SpecError, match="write <extension>.<model>"):
+        extensions.extension_model("tour_mode")
+    (ext / "models.yaml").write_text("models:\n  tour_mode: {choosers: tours, kind: travel.location}\n")
+    with pytest.raises(SpecError, match="without travel."):
+        extensions.extension_model("travel.tour_mode")
