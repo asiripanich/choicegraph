@@ -308,10 +308,18 @@ class BoundModel:
                 raise SpecError(f"{ref} needs alternatives_from")
             vals = ctx.table(self.spec.alternatives_from)[ref.name].to_numpy()
             out = vals[None, :] if template else np.broadcast_to(vals[None, :], (self.n, self.J))
-        elif ref.ns == "do":                           # return leg: dest -> orig at back_period
-            if template:
-                raise SpecError("do. (return leg) is not supported with alternatives_from (destination choice)")
-            out = ctx.skims.lookup(ref.name, self._od("dest"), self._od("orig"), self._od("back_period"))
+        elif ref.ns in ("do", "od_back", "do_out"):    # the return leg and the other two direction x period legs
+            back = ref.ns in ("do", "od_back")
+            per = self._od("back_period" if back else "period")
+            outbound = ref.ns == "od_back"             # origin -> destination, else destination -> origin
+            if template:                               # each alternative is the destination
+                shape = (self.n, self.J)
+                o, d = np.broadcast_to(self._od("orig")[:, None], shape), np.broadcast_to(self.alt_ids[None, :], shape)
+                o, d = (o, d) if outbound else (d, o)
+                out = ctx.skims.lookup(ref.name, o, d, per.broadcast(shape))
+            else:
+                o, d = (self._od("orig"), self._od("dest")) if outbound else (self._od("dest"), self._od("orig"))
+                out = ctx.skims.lookup(ref.name, o, d, per)
         elif ref.ns == "dp":                           # second leg of a detour: dest (or each alternative) -> primary at period
             primary, period = self._od("primary"), self._od("period")
             if template:
@@ -320,12 +328,6 @@ class BoundModel:
                                        np.broadcast_to(primary[:, None], shape), period.broadcast(shape))
             else:
                 out = ctx.skims.lookup(ref.name, self._od("dest"), primary, period)
-        elif ref.ns in ("od_back", "do_out"):          # the other two direction x period legs
-            if template:
-                raise SpecError(f"{ref.ns}. is not supported with alternatives_from")
-            o, d = ("orig", "dest") if ref.ns == "od_back" else ("dest", "orig")
-            per = "back_period" if ref.ns == "od_back" else "period"
-            out = ctx.skims.lookup(ref.name, self._od(o), self._od(d), self._od(per))
         elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
             tt, owner = ctx.timetables[ref.ns]
             if not template:
