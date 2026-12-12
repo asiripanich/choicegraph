@@ -315,7 +315,7 @@ class Snapshot:
                 for p in sorted(cexpr.paths(tree)):
                     df = df.with_columns(self.path_values(name, df, p).alias(p))
                     tmp.append(p)
-                df = df.with_columns(cexpr.to_polars(tree, self.year).alias(d)).drop(tmp)
+                df = df.with_columns(cexpr.to_polars(tree, self.year, self.world._skims).alias(d)).drop(tmp)
                 del pending[d]
                 progressed = True
             if not progressed:
