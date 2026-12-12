@@ -57,7 +57,8 @@ def _step_run(workflow: dict, step_name: str, required: bool = True) -> str | No
 
 # CI checks listed in AGENTS.md, by step name in tests.yml; run them before pushing.
 CHECKS = {"Lint": "lint (bug rules only); CI fails on any finding",
-          "Type check": "mypy on choicegraph/ at its default level; CI fails on any error"}
+          "Type check": "mypy on choicegraph/ at its default level; CI fails on any error",
+          "Coverage": "tests with coverage; CI fails below the floor in pyproject.toml"}
 
 
 def _pytest_options() -> list[tuple[str, str]]:

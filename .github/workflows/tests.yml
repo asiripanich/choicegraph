@@ -59,4 +59,10 @@ jobs:
         run: uv sync --locked
 
       - name: Run tests
+        if: ${{ matrix.python-version != '3.12' }}
         run: uv run pytest -q --runslow
+
+      # One job measures coverage, so the others stay quick.
+      - name: Coverage
+        if: ${{ matrix.python-version == '3.12' }}
+        run: uv run pytest -q --runslow --cov

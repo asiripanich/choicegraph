@@ -16,6 +16,7 @@ uv run pytest --runbenchmark                                       # also run te
 uv run pytest -q --runslow                                         # what CI runs on every PR
 uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
 uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
+uv run pytest -q --runslow --cov                                   # tests with coverage; CI fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph run PROJECT                                     # run the project in its run order
