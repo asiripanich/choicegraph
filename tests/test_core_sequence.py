@@ -84,6 +84,21 @@ def test_rounds_fill_windows_across_steps(tmp_path):
     assert (windows.windows[windows.rows([2])] > 0).sum() > 0
 
 
+def test_a_later_step_continues_the_chain(tmp_path):
+    # person 1: work tours 10 and 11 in the first step, then tour 12 in the second; its
+    # end_previous is tour 11's end, so with a large penalty it starts after tour 11 ends
+    root = make(tmp_path)
+    (root / "packages" / "travel" / "models" / "coef.csv").write_text(
+        "name,index,value,note\nb_dur,*,0.4,\nb_late,*,-50.0,\nb_free,*,0.1,\n")
+    cg = choicegraph.open(root)
+    cg.simulate()
+    t = pl.concat([chosen(cg, "work_schedule"), chosen(cg, "other_schedule")])
+    end = dict(zip(t["tour_id"], t["end"]))
+    start = dict(zip(t["tour_id"], t["start"]))
+    assert start[11] >= end[10] and start[12] >= end[11]
+    assert start[30] >= end[32]                               # person 3: the work tour came first
+
+
 def test_sequence_lints_clean(tmp_path):
     g = describe(make(tmp_path))
     assert not g.problems, g.problems

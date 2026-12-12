@@ -411,7 +411,10 @@ sequence:
 The alternatives need `start` and `end` columns. The windows last for the year:
 every sequence model with the same timetable owner and alternatives table reads and
 fills the same windows, so joint and non-mandatory scheduling see the mandatory tours,
-as in ActivitySim. Each round draws from the model's own random stream, keyed by
+as in ActivitySim. They also continue the same chains: a step's first round reads
+`<col>_previous` from the last choice an earlier step made on the chain (the same
+`previous_by` over the same choosers and alternatives), so a work step and then a
+school step order a person's work and school tours as one model with segments would. Each round draws from the model's own random stream, keyed by
 chooser, and the rounds are logged together as one record of the model. Lint accepts
 the `<col>_previous` columns and checks that `rounds` and `timetable` exist.
 

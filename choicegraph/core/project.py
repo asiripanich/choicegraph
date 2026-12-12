@@ -180,6 +180,7 @@ class Project:
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
+        self._chains: dict[tuple, dict] = {}        # (year, choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self.options = {**decl.options, **data_options}
         if build and decl.data:
@@ -373,8 +374,9 @@ class Project:
         members = None
         if link.many:
             members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
-        result = run_rounds(compiled, data, choosers, tt, alts, year=ctx.year,
-                            streams=self.streams, explain=ctx.step.options.get("explain", True), members=members)
+        last = self._chains.setdefault((ctx.year, model.choosers, seq.previous_by, model.alternatives_from), {})
+        result = run_rounds(compiled, data, choosers, tt, alts, year=ctx.year, streams=self.streams,
+                            explain=ctx.step.options.get("explain", True), members=members, last=last)
         if seq.keep and len(result.keys):              # the chosen times, on the chooser rows
             self._keep(model, ctx.year, result.keys,
                        {c: alts[c].to_numpy()[result.options] for c in seq.keep})
