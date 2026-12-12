@@ -31,6 +31,7 @@ term-by-term tracing, estimation export and the compiled kernel working.
 from __future__ import annotations
 
 import ast
+import functools
 import copy
 import re
 from dataclasses import dataclass, field
@@ -104,11 +105,11 @@ class Expr:
     source: str
     tree: ast.AST
 
-    @property
+    @functools.cached_property  # was recomputed per call (slow on big specs)
     def refs(self) -> frozenset[Ref]:
         return frozenset(_refs(self.tree))
 
-    @property
+    @functools.cached_property
     def params(self) -> frozenset[str]:
         return frozenset(_param_names(self.tree))
 
@@ -450,18 +451,18 @@ def _parse_v2(raw: dict) -> ChoiceModel:
             data = parts[0]
             for extra in parts[1:]:
                 data = ast.BinOp(data, ast.Add(), extra)
-            data = ast.fix_missing_locations(data)
-            text = ast.unparse(data) if key is None else (
-                key if _is_one(data) else f"{key} * {ast.unparse(data)}")
-            terms.append(Term(key, Expr(ast.unparse(data), data), text))
+            data = _fix_locations(data)
+            text = _unparse(data) if key is None else (
+                key if _is_one(data) else f"{key} * {_unparse(data)}")
+            terms.append(Term(key, Expr(_unparse(data), data), text))
         avail = None
         if alt in availability:
             a_src, a_var = availability[alt]
             a_tree = _parse_v2_expr(a_src, f"{w}.available", local_trees, (a_var, alt) if a_var else None, used)
             if _param_names(a_tree):
                 raise SpecError(f"{w}.available: availability conditions are data only")
-            avail = Expr(ast.unparse(a_tree), a_tree)
-        alternatives.append(Alternative(alt, tuple(terms), avail, Expr(ast.unparse(tree), tree)))
+            avail = Expr(_unparse(a_tree), a_tree)
+        alternatives.append(Alternative(alt, tuple(terms), avail, Expr(_unparse(tree), tree)))
 
     nests = []
     for nest_name, body in (raw.get("nests") or {}).items():
@@ -485,7 +486,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
     filt = None
     if raw.get("filter"):
         f_tree = _parse_v2_expr(raw["filter"], f"{where}.filter", local_trees, None, used)
-        filt = Expr(ast.unparse(f_tree), f_tree)
+        filt = Expr(_unparse(f_tree), f_tree)
 
     od = {}
     for key, value in (raw.get("od") or {}).items():
@@ -553,7 +554,12 @@ class _Expand(ast.NodeTransformer):
             return ast.Constant(self.loop[1])
         if node.id in self.locals:
             self.used.add(node.id)
-            return copy.deepcopy(self.locals[node.id])
+            # share the local's tree (no deep copy) and tag it, so parsing stays linear
+            # in spec size and the engine evaluates each local once per bind. Locals are data-only and
+            # never mutated after parsing.
+            out = self.locals[node.id]
+            out._local_key = (node.id, id(out))
+            return out
         return node
 
     def visit_Attribute(self, node):
@@ -583,14 +589,47 @@ def _parse_v2_expr(source, where, locals_, loop, used) -> ast.AST:
         body = _Expand(locals_, loop, used).visit(tree.body)
     except SpecError as exc:
         raise SpecError(f"{where}: {exc}") from None
-    body = ast.fix_missing_locations(body)
+    _fix_locations(body)
     _check_v2(body, where, text)
     return body
 
 
+def _fix_locations(body: ast.AST) -> ast.AST:
+    """ast.fix_missing_locations without descending into shared locals (they already have them)."""
+    for node in _walk_own(body):
+        for attr in ("lineno", "col_offset", "end_lineno", "end_col_offset"):
+            if not hasattr(node, attr) and attr in node._attributes:
+                setattr(node, attr, 1 if "lineno" in attr else 0)
+    return body
+
+
+def _unparse(body: ast.AST) -> str:
+    """ast.unparse that prints a shared local by its name instead of expanding it."""
+    def collapse(n):
+        if n is not body and getattr(n, "_local_key", None) is not None:
+            return ast.Name(n._local_key[0], ast.Load())
+        if not isinstance(n, ast.AST):
+            return n
+        fields = {f: ([collapse(x) for x in v] if isinstance(v, list) else collapse(v))
+                  for f, v in ast.iter_fields(n)}
+        return type(n)(**fields, **{a: getattr(n, a) for a in n._attributes if hasattr(n, a)})
+    return ast.unparse(collapse(body))
+
+
+def _walk_own(body: ast.AST):
+    """ast.walk that does not descend into shared local trees (checked when defined)."""
+    stack = [body]
+    while stack:
+        n = stack.pop()
+        yield n
+        if n is not body and getattr(n, "_local_key", None) is not None:
+            continue
+        stack.extend(ast.iter_child_nodes(n))
+
+
 def _check_v2(body: ast.AST, where: str, text: str) -> None:
     allowed_names = set()
-    for node in ast.walk(body):
+    for node in _walk_own(body):
         if not isinstance(node, _ALLOWED_NODES_V2):
             raise SpecError(f"{where}: '{type(node).__name__}' is not allowed in specs: {text!r}")
         if isinstance(node, ast.Call):
@@ -612,7 +651,7 @@ def _check_v2(body: ast.AST, where: str, text: str) -> None:
                          and idx.value.id != PARAM)):
                     raise SpecError(f"{where}: a parameter index must be an alternative, a quoted "
                                     f"value or a data reference: {ast.unparse(node)!r}")
-    for node in ast.walk(body):
+    for node in _walk_own(body):
         if isinstance(node, ast.Name) and id(node) not in allowed_names:
             raise SpecError(f"{where}: unknown name {node.id!r}; parameters need the p. prefix "
                             f"and local names go under derived:")
@@ -641,15 +680,44 @@ def _index_nodes(node) -> list:
     return list(s.elts) if isinstance(s, ast.Tuple) else [s]
 
 
+def _walk_cached(node, attr, leaf_fn):
+    """ast.walk that reuses results stored on shared local trees (_local_key)."""
+    out = set()
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        if getattr(n, "_local_key", None) is not None and n is not node:
+            cached = getattr(n, attr, None)
+            if cached is None:
+                cached = frozenset(_walk_cached(n, attr, leaf_fn))
+                setattr(n, attr, cached)
+            out |= cached
+            continue
+        v = leaf_fn(n)
+        if v is not None:
+            out.add(v)
+        stack.extend(ast.iter_child_nodes(n))
+    return out
+
+
+def _param_leaf_name(n):
+    if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == PARAM:
+        return _param_name(n)
+    return None
+
+
+def _ref_leaf(n):
+    if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id != PARAM:
+        return Ref(n.value.id, n.attr)
+    return None
+
+
 def _param_names(node) -> set[str]:
-    return {_param_name(n) for n in ast.walk(node)
-            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == PARAM}
+    return set(_walk_cached(node, "_param_cache", _param_leaf_name))
 
 
 def _refs(node: ast.AST):
-    for n in ast.walk(node):
-        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id != PARAM:
-            yield Ref(n.value.id, n.attr)
+    return iter(_walk_cached(node, "_ref_cache", _ref_leaf))
 
 
 def _has_data_outside_params(node) -> bool:
