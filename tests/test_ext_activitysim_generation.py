@@ -156,7 +156,7 @@ def test_lints_clean(tmp_path):
         ("{makes: tours}", "needs"),
         (WITH.replace("link: person", "link: nobody"), "link must name"),
         (WITH.replace("lasts: year", "lasts: week"), "lasts"),
-        (WITH.replace("counts.csv", "missing.csv"), "not beside"),
+        (WITH.replace("counts.csv", "missing.csv"), "not in the package"),
         (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
         (WITH[:-1] + ", order: 1}", "unknown"),
         (WITH[:-1] + ", add: -1}", "add:"),

@@ -89,7 +89,7 @@ def test_mandatory_tour_frequency_merges_the_projects_counts_file():
     step = decl.declarations(decl.packages).packages["activitysim"].steps[9]
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
-    assert w["counts"] == "mandatory_tour_frequency_alternatives.csv"
+    assert w["counts"] == "models/mandatory_tour_frequency_alternatives.csv"
     assert (MTC / "packages" / "activitysim" / w["counts"]).exists()
 
 
@@ -142,7 +142,7 @@ def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
     old = (
         "  - use: activitysim.joint_tour_frequency\n"
         "    spec: models/joint_tour_frequency.yaml\n"
-        "    with: {counts: joint_tour_frequency_alternatives.csv}\n"
+        "    with: {counts: models/joint_tour_frequency_alternatives.csv}\n"
         "  - use: activitysim.joint_tour_composition\n"
         "    spec: models/joint_tour_composition.yaml\n"
     )

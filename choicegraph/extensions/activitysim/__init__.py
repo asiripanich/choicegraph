@@ -8,7 +8,7 @@ file and constant:
 
     - use: activitysim.mandatory_tour_frequency
       spec: models/mandatory_tour_frequency.yaml
-      with: {counts: mandatory_tour_frequency_alternatives.csv}
+      with: {counts: models/mandatory_tour_frequency_alternatives.csv}
 """
 
 from .accessibility import accessibility
