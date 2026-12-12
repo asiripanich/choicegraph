@@ -267,21 +267,31 @@ def build(world, year, **_):
 '''
 
 
-def make_vehicles(tmp_path, seq="{rounds: vehicle_num, keep: [kind]}"):
+KIND_TABLE = """
+  kinds: {key: kind_id, attrs: [kind]}
+"""
+
+
+def make_vehicles(tmp_path, seq="{rounds: vehicle_num, keep: [kind]}", table=False):
     pkg = tmp_path / "packages" / "cars"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text("packages: [cars]\nbase_year: 2025\nseed: 2\ndata: data.py:build\n"
                                            "run: {base: [cars]}\n")
     (tmp_path / "data.py").write_text(VEHICLE_DATA)
-    (pkg / "entities.yaml").write_text(VEHICLE_ENTITIES)
+    spec = VEHICLE_SPEC.format(seq=seq)
+    if table:                                  # the alternatives are a declared table, not a grid
+        (tmp_path / "data.py").write_text(VEHICLE_DATA + '    world.add("kinds", pl.DataFrame({"kind_id": [7, 8], "kind": [0, 1]}), year)\n')
+        spec = spec.replace("alternatives_from:\n  grid: {kind: 0..1}", "alternatives_from: kinds")
+    (pkg / "entities.yaml").write_text(VEHICLE_ENTITIES + (KIND_TABLE if table else ""))
     (pkg / "package.yaml").write_text("package: cars\nsteps:\n  - model: models/vehicle_kind.yaml\n")
-    (pkg / "models" / "vehicle_kind.yaml").write_text(VEHICLE_SPEC.format(seq=seq))
+    (pkg / "models" / "vehicle_kind.yaml").write_text(spec)
     (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb_van,*,30,\nb_second_van,*,60,\n")
     return tmp_path
 
 
-def test_each_round_sees_the_vehicles_chosen_before(tmp_path):
-    cg = choicegraph.open(make_vehicles(tmp_path))
+@pytest.mark.parametrize("table", [False, True])
+def test_each_round_sees_the_vehicles_chosen_before(tmp_path, table):
+    cg = choicegraph.open(make_vehicles(tmp_path, table=table))
     cg.simulate()
     v = cg.view("vehicles", 2025).sort("vehicle_id")
     # the first vehicle of each household is a van; later ones see it through count(vehicles, ...)

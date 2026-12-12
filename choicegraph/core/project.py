@@ -393,6 +393,8 @@ class Project:
             snap = self.world.snapshot(year)           # what the rounds before stored
             choosers = self._prepare(model, ctx, snap).filter(pl.col(seq.rounds) == r)
             data = snap.context(chooser, choosers=choosers, table=ctx.table)
+            if entity is not None and entity not in data.tables:   # alternatives from a table like vehicle_types
+                data = data.with_table(entity, ctx.table(entity), self.declarations.entities[entity].key)
             res = run_named(compiled, data, choosers, year=year, streams=self.streams, kind="micro",
                             explain=explain, entity=entity)
             if len(res.keys) == 0:
