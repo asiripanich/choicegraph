@@ -45,7 +45,7 @@ import yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY
-from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     ChoiceResult,
@@ -437,6 +437,8 @@ class Project:
                 df = df.with_columns(cexpr.to_polars(tree, ctx.year, self.world._skims).alias(n)).drop(tmp)
         if p.python and not set(p.adds) & set(df.columns):
             df = self._prepare_python(model, ctx, df)
+        if p.lookup is not None:
+            df = lookup_probabilities(df, p.lookup, f"{model.name}.probabilities", model.choosers)
         return df
 
     def _prepare_python(self, model: ChoiceModel, ctx: "StepContext", df: pl.DataFrame) -> pl.DataFrame:
@@ -729,3 +731,34 @@ def open(root: str | Path, packages: list[str] | None = None, **options) -> Proj
 def load(folder: str | Path) -> Project:
     """A run saved with Project.save or `choicegraph run --out`."""
     return Project.load(folder)
+
+
+def lookup_probabilities(df: pl.DataFrame, lookup: Lookup, where: str, choosers: str) -> pl.DataFrame:
+    """df with each row's probability_<alternative> columns from the one table row it matches."""
+    rows, keys = lookup.rows, lookup.keys
+    missing = [k for k in keys if k not in df.columns]
+    if missing:
+        raise SpecError(f"{where}: {choosers} have no columns {missing} to match the table on")
+    for c in lookup.match:
+        try:
+            rows = rows.with_columns(pl.col(c).cast(df.schema[c]))
+        except pl.exceptions.PolarsError:
+            raise SpecError(
+                f"{where}: column {c} of {Path(lookup.table).name} does not read as {choosers}.{c} ({df.schema[c]})"
+            ) from None
+    found = df.select(keys).with_row_index("_row").join(rows, on=list(lookup.match), how="inner")
+    for col, lo, hi in lookup.between:
+        found = found.filter((pl.col(col) >= pl.col(lo)) & (pl.col(col) <= pl.col(hi)))
+    counts = found.group_by("_row").len()
+    if counts.height != df.height or (counts["len"] > 1).any():
+        bad = df.with_row_index("_row").join(counts, on="_row", how="left").filter(pl.col("len").fill_null(0) != 1)
+        first = bad.row(0, named=True)
+        how = "no row" if not first["len"] else f"{first['len']} rows"
+        raise SpecError(
+            f"{where}: {bad.height} of {df.height} {choosers} do not match exactly one row of "
+            f"{Path(lookup.table).name} on {list(keys)}; the first, with "
+            + ", ".join(f"{k} = {first[k]!r}" for k in keys)
+            + f", matches {how}"
+        )
+    found = found.sort("_row")
+    return df.with_columns(found.get_column(c) for c in lookup.columns)

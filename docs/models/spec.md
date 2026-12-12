@@ -49,6 +49,37 @@ nests:
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
 | `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}` |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
+| `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
+
+## Probability tables
+
+Some models are tables of observed shares, not logits: the purpose of a stop by tour
+purpose, direction and person type, say. `probabilities:` takes the place of
+`utilities:` and `coefficients:`:
+
+```yaml
+model: trip_purpose
+unit: trips
+prepare:
+  derived:
+    person_type: person.ptype_name
+probabilities:
+  table: trip_purpose_probs.csv          # beside the spec
+  match: [primary_purpose, outbound, person_type]
+  between: {start: [depart_range_start, depart_range_end]}
+```
+
+Each chooser takes the one row of the table with the same values in the `match:`
+columns, and, for each `between:` column, a value from the row's low column to its
+high column, both included. A chooser that matches no row, or more than one, stops
+the run with the first such chooser's values. The alternatives are the table's other
+columns, or those listed under `alternatives:`, and each row is scaled to sum to 1.
+
+Before the model runs, each chooser gets its row as columns `probability_<alternative>`,
+and each alternative's utility is the log of its probability (unavailable where it is
+0). So the draw, fractional mode, `as:` and the choice log work as for any logit, and
+the log keeps each choice's probability. `prepare:` makes the columns to match on,
+and `filter:` picks the choosers, as for other models.
 
 ## Sampling alternatives
 

@@ -1,0 +1,139 @@
+"""probabilities: a model that draws from a table of probabilities instead of a logit."""
+
+import numpy as np
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.core.graph import describe
+from choicegraph.spec import SpecError, load_spec
+
+ENTITIES = """
+entities:
+  persons: {key: person_id, attrs: [age, worker]}
+"""
+
+MODEL = """
+model: purpose
+unit: persons
+prepare:
+  derived:
+    adult: age >= 18
+probabilities:
+  table: purpose.csv
+  match: [adult, worker]
+  between: {age: [age_from, age_to]}
+"""
+
+# rows that matter for the deterministic test have a single non-zero column;
+# the last row is scaled to sum to 1 (2, 2, 0 -> 0.5, 0.5, 0)
+TABLE = """adult,worker,age_from,age_to,work,shop,school
+False,False,0,17,0,0,3
+True,True,18,64,1,0,0
+True,False,18,64,0,1,0
+True,True,65,120,0,2,0
+True,False,65,120,2,2,0
+# lines starting with # are comments
+"""
+
+DATA = """
+import polars as pl
+
+def build(world, year, **_):
+    world.add("persons", pl.DataFrame({
+        "person_id": range(1, 2001),
+        "age": [9, 40, 41, 70] + [80] * 1996,
+        "worker": [False, True, False, True] + [False] * 1996,
+    }), year)
+"""
+
+
+def make(tmp_path, model=MODEL, table=TABLE, step="  - model: models/purpose.yaml\n    as: purpose\n"):
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
+    (tmp_path / "data.py").write_text(DATA)
+    (pkg / "entities.yaml").write_text(ENTITIES)
+    (pkg / "package.yaml").write_text("package: travel\nsteps:\n" + step)
+    (pkg / "models" / "purpose.yaml").write_text(model)
+    (pkg / "models" / "purpose.csv").write_text(table)
+    return tmp_path
+
+
+def test_each_chooser_draws_from_its_row(tmp_path):
+    cg = choicegraph.open(make(tmp_path))
+    cg.simulate()
+    persons = cg.view("persons", 2025).sort("person_id")
+    assert persons["purpose"].head(4).to_list() == ["school", "work", "shop", "shop"]
+    rest = persons["purpose"].slice(4)
+    assert set(rest) == {"work", "shop"} and abs((rest == "work").mean() - 0.5) < 0.05
+    assert not any(c.startswith("probability_") for c in persons.columns)
+    # the log keeps each choice's probability, as for a logit
+    probs = cg.log.view("purpose", year=2025).sort("key")["prob"].to_numpy()
+    assert np.allclose(probs[:4], 1) and np.allclose(probs[4:], 0.5)
+
+
+def test_fractional_mode_splits_by_the_table(tmp_path):
+    cg = choicegraph.open(make(tmp_path, step="  - model: models/purpose.yaml\n"))
+    cg.run("travel", 2025, mode="fractional")
+    f = cg.log.frame
+    assert np.allclose(f.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
+    late = f.filter(pl.col("key") > 4)
+    assert np.allclose(late["prob"], 0.5) and late.height == 2 * 1996
+
+
+def test_spec_reads_the_table(tmp_path):
+    model = load_spec(make(tmp_path) / "packages/travel/models/purpose.yaml")
+    assert model.kind == "probabilities"
+    assert model.alternative_names == ("work", "shop", "school")
+    lookup = model.prepare.lookup
+    assert lookup.keys == ("adult", "worker", "age")
+    assert model.prepare.columns == ("adult", "probability_work", "probability_shop", "probability_school")
+    assert lookup.rows.row(4, named=True)["probability_work"] == 0.5
+    listed = load_spec(
+        make(tmp_path / "listed", MODEL + "alternatives: [school, work, shop]\n")
+        / "packages/travel/models/purpose.yaml"
+    )
+    assert listed.alternative_names == ("school", "work", "shop")
+
+
+def test_lint_reads_the_lookup(tmp_path):
+    g = describe(make(tmp_path))
+    assert not g.problems
+    assert any("draws from purpose.csv by adult, worker, age" in str(n.detail) for n in g.nodes.values())
+    bad = describe(
+        make(tmp_path / "bad", MODEL.replace("[adult, worker]", "[adult, retired]"), TABLE.replace("worker", "retired"))
+    )
+    assert any("probabilities match on 'retired'" in p for p in bad.problems)
+
+
+@pytest.mark.parametrize(
+    "table, message",
+    [
+        (TABLE.replace("0,17", "0,5"), "1 of 2000 persons do not match exactly one row.*age = 9.*matches no row"),
+        (TABLE.replace("65,120,0,2,0", "18,120,0,2,0"), "do not match exactly one row.*matches 2 rows"),
+    ],
+)
+def test_every_chooser_matches_one_row(tmp_path, table, message):
+    with pytest.raises(SpecError, match=message):
+        choicegraph.open(make(tmp_path, table=table)).simulate()
+
+
+@pytest.mark.parametrize(
+    "model, table, message",
+    [
+        (MODEL + "utilities: {work: 0}\n", TABLE, "takes no \\['utilities'\\]"),
+        (MODEL.replace("  match: [adult, worker]\n", ""), TABLE, "expected table:, match:"),
+        (MODEL.replace("purpose.csv", "nope.csv"), TABLE, "nope.csv not found"),
+        (MODEL.replace("age_to", "age_upto"), TABLE, "\\['age_upto'\\] are not columns"),
+        (MODEL + "alternatives: [work, play]\n", TABLE, "alternatives \\['play'\\]"),
+        (MODEL, TABLE.replace("0,0,3", "0,0,-3"), "column school .* 0 or more"),
+        (MODEL, TABLE.replace("0,0,3", "0,0,0"), "row 2 of purpose.csv has no probability"),
+        (MODEL.replace("[age_from, age_to]", "age_from"), TABLE, "low and high columns"),
+    ],
+)
+def test_probabilities_syntax(tmp_path, model, table, message):
+    with pytest.raises(SpecError, match=message):
+        load_spec(make(tmp_path, model, table) / "packages/travel/models/purpose.yaml")

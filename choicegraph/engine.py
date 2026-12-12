@@ -254,6 +254,8 @@ class CompiledModel:
 def compile_model(
     spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
 ) -> CompiledModel:
+    if coefficients is None and not spec.coefficients and not spec.parameter_names():
+        coefficients = pl.DataFrame({"name": [], "value": []}, schema={"name": pl.String, "value": pl.Float64})
     if coefficients is None:
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
