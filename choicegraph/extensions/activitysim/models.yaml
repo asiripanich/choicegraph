@@ -327,3 +327,10 @@ models:
     description: How many days a week each worker with a work place outside the home telecommutes (telecommute_frequency).
     choosers: persons
     as: telecommute_frequency
+  telecommute_status:
+    description: >
+      Whether each worker telecommutes on the simulated day (ActivitySim's
+      telecommute_status, from SANDAG ABM3). Workers who work from home always do; the
+      others mostly follow how many days a week they telecommute.
+    choosers: persons
+    as: {is_telecommuting: telecommuting}
