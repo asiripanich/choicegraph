@@ -296,3 +296,27 @@ published, and python steps (read with `ast`, not run).
 choosers and alternatives, python steps, published measures and skims, in package
 lanes in run order. The SVG layout is built in, so it needs no Graphviz or
 network; `--format dot` and Mermaid are there for other tools.
+
+## Scheduling: timetables
+
+Scheduling models pick a start-end alternative per tour from an alternatives
+table (`alternatives_from: tdd_alts`). `choicegraph.timetable.Timetable` keeps one
+window per owner (person, joint tour, parent tour) with ActivitySim's period
+states and exposes chooser x alternative features to specs under a namespace
+registered in `DataContext.timetables`, for example `tt.fits` (use it as the
+availability), `tt.adjacent_before`, `tt.adjacent_after`, `tt.ends_at_start`,
+`tt.begins_at_end` and `tt.remaining`. `schedule_rounds(...)` chooses round by
+round (first tours, then second tours), writes each choice into the windows,
+and fills `<col>_previous` for the next round. Joint tours read the union of
+their members' windows and write to all of them.
+
+`logsum_inputs` evaluates a sub-model's logsum once per distinct alternative
+attribute instead of once per alternative:
+
+```yaml
+logsum_inputs:
+  tour_mode: {out_period: alt.out_period, in_period: alt.in_period}
+```
+
+Scheduling stays a micro-simulation step: each choice changes the windows the
+next one sees, so there is no fractional version.

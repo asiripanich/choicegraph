@@ -252,6 +252,13 @@ class BoundModel:
             o, d = ("orig", "dest") if ref.ns == "od_back" else ("dest", "orig")
             per = "back_period" if ref.ns == "od_back" else "period"
             out = ctx.skims.lookup(ref.name, self._od(o), self._od(d), self._od(per))
+        elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature 
+            tt, owner = ctx.timetables[ref.ns]
+            if not template:
+                raise SpecError(f"{ref} needs an alternatives table (alternatives_from)")
+            if len(tt.alt_ids) != self.J or (np.asarray(tt.alt_ids) != np.asarray(self.alt_ids)).any():
+                raise DataError(f"{ref}: the timetable's alternatives differ from {self.spec.alternatives_from}")
+            out = tt.feature(ref.name, self.choosers[owner].to_numpy())
         elif ref.ns == "logsum":
             out = self._submodel_logsum(ref.name, template)
         else:
@@ -263,12 +270,31 @@ class BoundModel:
         sub = self.compiled.submodels[name]
         if not template:
             return sub.bind(self.ctx, self.choosers, apply_filter=False).logsums()
+        inputs = getattr(self.spec, "logsum_inputs", {}).get(name)
+        if inputs:  # logsum per alternative attributes
+            return self._submodel_logsum_by_inputs(sub, inputs)
         dest = sub.spec.od.get("dest")
         if not (isinstance(dest, Ref) and dest.ns == "chooser"):
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
         expanded = self.choosers[np.repeat(np.arange(self.n), self.J)].with_columns(
             pl.Series(dest.name, np.tile(self.alt_ids, self.n)))
         return sub.bind(self.ctx, expanded, apply_filter=False).logsums().reshape(self.n, self.J)
+
+    def _submodel_logsum_by_inputs(self, sub, inputs: dict) -> np.ndarray:
+        """Port addition. The sub-model sees each chooser once per distinct combination of
+        the alternative columns in `inputs` (sub-model chooser column -> alt.<column>),
+        e.g. tour mode logsums per (out_period, in_period) of a departure-duration choice."""
+        alts = self.ctx.table(self.spec.alternatives_from)
+        keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
+        uniq = keys.unique(maintain_order=True)
+        inverse = keys.with_row_index("_j").join(uniq.with_row_index("_k"), on=list(keys.columns),
+                                                 how="left", nulls_equal=True).sort("_j")["_k"].to_numpy()
+        K = uniq.height
+        base = self.choosers.drop([c for c in keys.columns if c in self.choosers.columns])
+        expanded = base[np.repeat(np.arange(self.n), K)].with_columns(
+            [pl.Series(c, np.tile(uniq[c].to_numpy(), self.n)) for c in uniq.columns])
+        ls = sub.bind(self.ctx, expanded, apply_filter=False).logsums().reshape(self.n, K)
+        return ls[:, inverse]
 
     def _eval(self, node: ast.AST, template: bool):
         ev = lambda n: self._eval(n, template)

@@ -214,13 +214,18 @@ class DataContext:
     skims: Skims | None = None
     zones: str = "zones"
     _pos_cache: dict = field(default_factory=dict, repr=False, compare=False)
+    # namespace -> (timetable.Timetable, owner column on the chooser table);
+    # specs read chooser x alternative features from it, e.g. tt.fits, tt.adjacent_before
+    timetables: dict = field(default_factory=dict)
+
 
     def with_table(self, name: str, df: pl.DataFrame, id_column: str | None = None) -> "DataContext":
         """New context with one table replaced; the original is untouched."""
         ids = {**self.ids, name: id_column or self.ids[name]}
         if ids[name] not in df.columns:
             raise DataError(f"table {name!r} has no id column {ids[name]!r}")
-        return DataContext({**self.tables, name: df}, ids, self.relations, self.skims, self.zones)
+        return DataContext({**self.tables, name: df}, ids, self.relations, self.skims, self.zones,
+                           timetables=self.timetables)  # keep timetables
 
     def table(self, name: str) -> pl.DataFrame:
         try:
@@ -267,6 +272,13 @@ class DataContext:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
             elif r.ns in SKIM_NS and (self.skims is None or r.name not in self.skims.names()):
                 problems.append(f"{r}: no skim named {r.name!r}")
+            elif r.ns in self.timetables:  # timetable features
+                from .timetable import FEATURES
+                tt, owner = self.timetables[r.ns]
+                if r.name not in FEATURES:
+                    problems.append(f"{r}: unknown timetable feature; known: {sorted(FEATURES)}")
+                elif owner not in chooser_cols:
+                    problems.append(f"{r}: no owner column {owner!r} on the chooser table")
             elif r.ns == "logsum" and r.name not in submodels:
                 problems.append(f"{r}: no sub-model {r.name!r} was passed to compile()")
             elif r.ns not in ("chooser", "orig", "dest", "logsum", "alt", *SKIM_NS) and r.ns not in self.relations:
