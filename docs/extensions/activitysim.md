@@ -61,6 +61,7 @@ the tour frequency alternatives. Specs choose among a table with
 | stop_alts | stop_frequency_alternatives.csv |
 | escort_alts | school_escorting_alts.csv |
 | jtfc_alts | joint_tour_frequency_composition_alternatives.csv |
+| schedule_alts | trip_scheduling_choice_alternatives.csv (every pair of hours out and back within 23; ActivitySim makes these in code) |
 
 ## Models
 
@@ -69,7 +70,7 @@ the tour frequency alternatives. Specs choose among a table with
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); telecommute status done on MWCOG (SANDAG ABM3's spec, its 2-3 days a week counted as 2.5; over 3 seeds the share telecommuting by days a week is within 1.8 standard errors of days / 5); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices done on MTC (from prototype_mtc_extended), its escort tours and trips not yet |
-| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind) |
+| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind); trip scheduling choice and trip departure done (ARC's specs, run on MTC in place of trip scheduling; leg_departures kind) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind); disaggregate accessibility done on MTC (from prototype_mtc_extended, python step `disaggregate.accessibility`) |
 
@@ -459,6 +460,26 @@ hours the trips start from (chi-square 248 on 162), so the gap comes from the to
 before this step. Only ActivitySim's departure mode with `choose_most_initial` is ported;
 `drop_and_cleanup`, the stop duration and relative modes and logic version 2 are not.
 
+ARC times trips in two stages instead, and the MTC project carries both specs, converted
+from ARC's files, to put in place of `trip_scheduling` (the step list shows how).
+`activitysim.trip_scheduling_choice` picks how many hours each tour with stops spends on
+its stops out and back, among `schedule_alts`, and links the choice as
+`tours.leg_schedule`; ARC's rows of -999 that rule out impossible splits are the spec's
+`availability:`. `activitysim.trip_departure_choice` then gives each trip its hour with the
+[leg_departures kind](#leg_departures). The tour counts of stops by purpose, the zones
+where the main leg starts and ends, and the sine and cosine of the start hour are formulas
+in the MTC tours' `entities.yaml` and the spec's `prepare:` block. Two quirks of ARC's
+files are kept: the cosine and sine terms divide the start hour by 48, ARC's half hours,
+and the departure spec rules out more hours at a stop than the hours out, for trips back
+as well.
+
+On ActivitySim's own tours over 4 seeds (about 2,400 a seed with stops, 700 legs with
+trips in between), both specs give ActivitySim's utilities for every alternative within
+3e-14, and given ActivitySim's chosen splits every trip leaves at ActivitySim's hour. In
+our own runs over 4 seeds the hours out and back match ActivitySim's within each tour
+duration (chi-square 162.5 on 164 degrees of freedom), and the trips in between leave
+at the same hours into their legs (45.3 on 35).
+
 `activitysim.trip_mode_choice` then picks each trip's mode with `trip_mode_choice.yaml`,
 the spec trip destination reads for its logsums. For the step itself the spec's
 `prepare:` block gives the skim period of the hour the trip leaves. Given ActivitySim's
@@ -662,6 +683,31 @@ are optional. In a micro run each
 chooser gets the rows of its chosen alternative. In a fractional run a segment gets
 the rows of every alternative, each weighted by the segment's weight times the
 alternative's probability.
+
+### leg_departures
+
+The hour each trip leaves, from the hours its tour gave each leg (ARC's
+trip_departure_choice). The first trip out leaves at the tour's start and the last trip
+out `leg_duration` hours later; the first trip back leaves `leg_duration` hours before
+the tour's end and the last at its end. The spec scores each trip in between for every
+number of hours at the stop before it, among a grid of `stop_time_duration` values; its
+filter picks those trips and its `prepare:` block gives every trip its leg's hours as
+`leg_duration`. Each leg then draws one way to split its hours among its stops, scored by
+the sum of its trips' utilities, and each trip leaves when the stops before it on the leg
+are done. As in ActivitySim the splits are ordered by name (0_10_2 before 0_1_11). It runs
+in micro mode only and takes no `with:` options.
+
+```yaml
+trip_departure_choice:               # the extension's models.yaml
+  choosers: trips
+  kind: leg_departures
+  as: depart
+```
+
+```yaml
+- use: activitysim.trip_departure_choice   # the project's step list
+  spec: models/trip_departure_choice.yaml  # alternatives_from: {grid: {stop_time_duration: 0..23}}
+```
 
 ### participation
 
