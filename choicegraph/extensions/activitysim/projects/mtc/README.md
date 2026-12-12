@@ -29,13 +29,14 @@ The first run makes a float32 skim store from `skims.omx` in `skims/`.
 |---|---|---|
 | initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/mtc/entities.yaml` | Every annotated column matches on all 25 zones, 5,000 households and 8,212 persons; the value of time is a random draw, as in ActivitySim |
 | compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 10 columns match on all 25 zones |
-| school_location | `models/school_location.yaml`, with `models/tour_mode_choice.yaml` for the mode logsums | Students by zone and segment within noise over 10 seeds; mean distance to school 0.751 miles against 0.741 (3.2 standard errors) |
-| workplace_location | `models/workplace_location.yaml`, with the same mode logsums | Workers by zone within noise over 10 seeds; mean distance to work 0.963 miles in both |
+| school_location | `models/school_location.yaml`, drawing 30 zones from `models/school_location_sample.yaml`, with `models/tour_mode_choice.yaml` for the mode logsums | Students by zone and segment within noise over 10 seeds; mean distance to school 0.746 miles against 0.741 (1.8 standard errors) |
+| workplace_location | `models/workplace_location.yaml`, drawing 30 zones from `models/workplace_location_sample.yaml`, with the same mode logsums | Workers by zone within noise over 10 seeds; mean distance to work 0.961 miles against 0.963 |
 | auto_ownership_simulate | `models/auto_ownership.yaml` | Shares by car count within noise over 10 seeds, on the project's own work zones |
 
-Both location models use every zone as an alternative. ActivitySim draws a sample of
-30 zones from a simpler model first and corrects for it; with 25 zones the two give
-the same model up to that correction, which may explain the small gap in distance to
-school.
+Both location models draw 30 zones per chooser from a simpler model (the same
+utility without the mode logsum) and choose among the ones drawn, with the
+correction for sampling, as ActivitySim does. With 25 zones the 30 draws become 25,
+as in ActivitySim. Using every zone instead made school trips 1.3% longer than
+ActivitySim's; with sampling the gap is within noise.
 
 `benchmarks/activitysim/scripts/mtc_extension_parity.py` reruns the checks.

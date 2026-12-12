@@ -1,8 +1,8 @@
 # ActivitySim's school location (prototype_mtc school_location.csv): each student
 # chooses a school zone. Coefficients and the zone's size (enrolment or school-age
 # population, destination_choice_size_terms.csv) depend on the school segment:
-# 1 grade school, 2 high school, 3 university. Every zone is an alternative
-# (ActivitySim samples 30; with 25 zones the full choice set is the same model).
+# 1 grade school, 2 high school, 3 university. Each chooser picks among 30
+# zones drawn from the simpler sample model, as ActivitySim does.
 model: school_location
 unit: persons
 filter: chooser.is_student
@@ -10,6 +10,7 @@ alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
 coefficients: school_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: school_location_sample.yaml}   # SAMPLE_SIZE
 
 prepare:
   derived:            # what the tour mode logsum reads (ActivitySim's nontour preprocessor)
