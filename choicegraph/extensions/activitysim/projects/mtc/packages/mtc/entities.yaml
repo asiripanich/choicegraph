@@ -151,6 +151,7 @@ entities:
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
       adult: age >= 18
+      cdap_adult: ptype < 7   # CDAP's joint tour option counts person types 1-6 as adults
       male: sex == 1
       female: sex == 2
       has_non_worker: household.n_nonworker - (ptype == 4) > 0

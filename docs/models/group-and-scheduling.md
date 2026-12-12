@@ -32,6 +32,31 @@ interactions:
 - Members beyond `max_members` take their alternative from the overflow model.
 - An optional `constraint` removes combinations that break a rule.
 
+A group can also take a yes/no option together with its combination, such as
+ActivitySim's CDAP joint tour option: does the household make a joint tour today.
+`group_option:` adds every combination again with the option taken, labelled with the
+option's label after the members' letters (`MNJ`):
+
+```yaml
+group_option:
+  label: J
+  requires: "n('M') + n('N') >= 2"     # only open where two members go out
+  member_model: cdap_joint_tour.yaml   # each member's extra utility when the option is taken
+  terms:                               # group terms added when the option is taken
+    - {when: "n('M', member.adult) + n('N', member.adult) == 0", coef: coef_all_adults_home}
+  skip_all_members: true               # all_members interactions leave the option's combinations out
+```
+
+- `requires` makes the option's combinations unavailable where it is false.
+- `member_model` adds each member's utility of their own alternative; `terms` add a
+  coefficient where their rule holds. Term coefficients come from the member model's
+  coefficients file when there is one, else from the joint spec's. At least one of the
+  two is needed.
+- `skip_all_members` reproduces ActivitySim, which adds its all-member interactions to
+  `MMM` but not to `MMMJ`. Pair and triple interactions apply either way.
+- The groups' choices carry an `option` column. A kind stores it: the cdap kind writes it
+  to `households.has_joint_tour`.
+
 ## Scheduling
 
 A scheduling model chooses a start and end for each tour from a table of

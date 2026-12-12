@@ -15,6 +15,10 @@ The step's `with:` names the person types, as ActivitySim's PERSON_TYPE_MAP:
     - use: activitysim.cdap
       spec: models/cdap.yaml
       with: {workers: [1, 2], children: [6, 7, 8]}
+
+ActivitySim's joint tour option (ADD_JOINT_TOUR_UTILITY) is the spec's group_option:
+patterns where at least two members are out (MMJ, MNJ ...) also come with a J, and the
+household's pick is stored as households.has_joint_tour (1 or 0), as ActivitySim does.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from ...core.choice import run_joint
 from ...spec import SpecError
 
 _KEYS = {"workers", "children"}
+OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pick
 
 
 def cdap(step, model, compiled):
@@ -56,7 +61,37 @@ def cdap(step, model, compiled):
     )
     members = members.with_columns(pl.Series(sp.order, rank))
     data = step.snapshot.context(model.choosers, choosers=members, table=step.table)
-    return run_joint(model, compiled, data, members, year=step.year, streams=step.project.streams, kind=step.mode)
+    result = run_joint(model, compiled, data, members, year=step.year, streams=step.project.streams, kind=step.mode)
+    if sp.option is not None:
+        _store_option(step, model, result.groups, where)
+    return result
+
+
+def _store_option(step, model, groups, where: str) -> None:
+    decl = step.project.declarations
+    link = decl.link(model.choosers, model.spec.group)
+    if link is None or link.target != "households":
+        raise SpecError(f"{where}: group_option stores households.{OPTION_COLUMN}, so group: is the household link")
+    key = decl.entities["households"].key
+    out = groups.select(
+        pl.col(model.spec.group).cast(pl.Int64).alias(key), pl.col("option").cast(pl.Int64).alias(OPTION_COLUMN)
+    )
+    if OPTION_COLUMN in decl.entities["households"].attrs:
+        step.world.update("households", out, step.year)
+    else:
+        step.attach("households", out)
+
+
+def writes(model) -> dict[str, list[str]]:
+    """households.has_joint_tour, when the spec has ActivitySim's joint tour option."""
+    return (
+        {"households": [OPTION_COLUMN]}
+        if getattr(model, "spec", None) is not None and getattr(model.spec, "option", None)
+        else {}
+    )
+
+
+cdap.writes = writes  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

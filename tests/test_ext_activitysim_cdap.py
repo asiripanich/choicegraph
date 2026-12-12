@@ -95,3 +95,38 @@ def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
     hh = cg.view("households", 2025).sort("household_id")
     expect = persons.group_by("household").agg((pl.col("cdap_activity") == "H").sum()).sort("household")
     assert hh["n_home"].to_list() == expect["cdap_activity"].to_list()  # the stored column is counted
+
+
+def test_joint_tour_option_is_stored_on_households(tmp_path):
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
+    (tmp_path / "data.py").write_text(DATA)
+    (pkg / "entities.yaml").write_text(ENTITIES)
+    (pkg / "package.yaml").write_text(
+        "package: travel\nsteps:\n  - model: models/cdap.yaml\n"
+        "    kind: activitysim.cdap\n"
+        "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n"
+    )
+    option = (
+        "group_option:\n  label: J\n  requires: \"n('M') + n('N') >= 2\"\n"
+        "  terms:\n    - {when: \"n('M') + n('N') >= 2\", coef: coef_joint}\n"
+    )
+    (pkg / "models" / "cdap.yaml").write_text(CDAP + option)
+    (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
+    (pkg / "models" / "cdap.csv").write_text(
+        "name,index,value\nb_m,,1.5\nasc_n,,3.0\ncoef_H_11,,-4.0\ncoef_joint,,5.0\n"
+    )
+    d = describe(tmp_path)
+    assert not d.problems, d.problems
+    cg = choicegraph.open(tmp_path)
+    cg.simulate()
+    persons = cg.view("persons", 2025)
+    hh = cg.view("households", 2025).sort("household_id")
+    out = persons.group_by("household").agg(pl.col("cdap_activity").is_in(["M", "N"]).sum()).sort("household")
+    assert hh["has_joint_tour"].dtype == pl.Int64
+    # the option is only open to households with two out, and it is very likely there
+    assert (hh["has_joint_tour"].to_numpy() <= (out["cdap_activity"].to_numpy() >= 2)).all()
+    assert hh["has_joint_tour"].sum() >= 1

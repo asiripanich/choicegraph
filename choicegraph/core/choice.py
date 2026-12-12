@@ -288,11 +288,16 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
 @dataclass
 class JointModel:
     """A `type: joint` spec on the core (CDAP): one alternative for every member of a
-    group at once. Its member and overflow models are spec files beside it."""
+    group at once. Its member, overflow and group option models are spec files beside it."""
 
     spec: JointSpec
     member: ChoiceModel
     overflow: ChoiceModel | None = None
+    option: ChoiceModel | None = None
+
+    def parts(self) -> list[ChoiceModel]:
+        """The member, overflow and group option models."""
+        return [self.member, *(m for m in (self.overflow, self.option) if m is not None)]
 
     @property
     def name(self) -> str:
@@ -317,11 +322,12 @@ def _load_joint(path: Path) -> JointModel:
 
     member = part(spec.member_model, "member_model")
     overflow = part(spec.overflow_model, "overflow_model") if spec.overflow_model else None
-    if overflow is not None and overflow.choosers != member.choosers:
-        raise SpecError(
-            f"{spec.name}: overflow_model chooses for {overflow.choosers}, member_model for {member.choosers}"
-        )
-    return JointModel(spec, member, overflow)
+    option_ref = spec.option.member_model if spec.option else None
+    option = part(option_ref, "group_option.member_model") if option_ref else None
+    for key, other in (("overflow_model", overflow), ("group_option.member_model", option)):
+        if other is not None and other.choosers != member.choosers:
+            raise SpecError(f"{spec.name}: {key} chooses for {other.choosers}, member_model for {member.choosers}")
+    return JointModel(spec, member, overflow, option)
 
 
 def load_model(path: str | Path, filter: str | None = None, name: str | None = None):
@@ -346,7 +352,10 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
 def compile_any(model, submodels: dict | None = None) -> CompiledModel | CompiledJoint:
     if isinstance(model, JointModel):
         return compile_joint(
-            model.spec, compile_model(model.member), overflow=compile_model(model.overflow) if model.overflow else None
+            model.spec,
+            compile_model(model.member),
+            overflow=compile_model(model.overflow) if model.overflow else None,
+            option=compile_model(model.option) if model.option else None,
         )
     if isinstance(model, EntityChoice):
         return compile_model(model.spec, getattr(model, "inline_parameters", None))
@@ -369,6 +378,7 @@ class ChoiceResult:
     reasons: pl.DataFrame | None = None
     capacity: CapacityResult | None = None
     alt_ids: np.ndarray | None = None
+    groups: pl.DataFrame | None = None  # joint: each group's combination and whether it took the group option
 
     def frame(self) -> pl.DataFrame:
         opt = (
@@ -832,7 +842,7 @@ def run_joint(
             labels=labels,
         )
     bound = compiled.bind(ctx, members)
-    chosen, _ = bound.choose(streams.step(f"{sp.name}@{year}"))
+    chosen, groups = bound.choose(streams.step(f"{sp.name}@{year}"))
     P = bound.member_probabilities()
     t = (
         chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"))
@@ -853,4 +863,5 @@ def run_joint(
         w,
         kind,
         labels=labels,
+        groups=groups,
     )
