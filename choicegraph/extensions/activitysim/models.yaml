@@ -199,6 +199,28 @@ models:
     choosers: tours
     filter: chooser.tour_category == 'atwork'
     as: tour_mode
+  stop_frequency:
+    description: >
+      How many stops each tour makes on the way out and on the way back (ActivitySim's
+      stop_frequency): an alternative such as 1out_2in makes one trips row per stop and one
+      more in each direction, numbered within the direction, each linked to its tour and
+      the tour's person. Each trip goes to the tour's destination on the way out and to its
+      origin on the way back until trip destination picks the stops. The spec's prepare:
+      names each tour's origin; the step's with: names the alternatives file (counts:).
+    choosers: tours
+    kind: generation
+    as: stop_frequency
+    with:
+      makes: trips
+      link: tour
+      types: [out, in]
+      add: 1
+      columns: {type: direction, type_num: trip_num, type_count: trip_count}
+      links:
+        person: {out: person, in: person}
+        origin: {out: origin, in: destination}
+        destination: {out: destination, in: origin}
+      lasts: year
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do

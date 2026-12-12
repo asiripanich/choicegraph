@@ -35,7 +35,7 @@ covers every model ActivitySim 1.6.0 registers.
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode and at-work subtour mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC |
-| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency done on MTC |
+| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
@@ -242,6 +242,27 @@ ActivitySim's own subtours over 4 seeds, the mode logsum matched ActivitySim's w
 3.3e-7 on all 2,772. In full runs walk took 83.7% of subtours in both, and the other
 mode shares differed by noise (chi-square 9.7 on 10 degrees of freedom).
 
+## Stops and trips
+
+`activitysim.stop_frequency` picks how many stops each tour makes out and back (16
+alternatives, up to 3 each way) and makes the `trips` table: one trip per stop and one
+more in each direction, numbered within the direction (`trip_num`, `trip_count`), each
+linked to its tour and person. Until trip destination picks the stops, an outbound trip
+runs from the tour's origin to its destination and an inbound trip the other way.
+ActivitySim keeps one spec and coefficient file per primary purpose; the MTC project has
+one `stop_frequency.yaml` whose coefficients are indexed by `chooser.primary_purpose`,
+written by `benchmarks/activitysim/scripts/asim_segments.py` from the ten converted
+specs. Its probabilities match the ten specs' within 1e-15. `primary_purpose` is a tours
+column in the MTC package (univ for a university student's school tour, atwork for a
+subtour), so the trip models can read it too.
+
+ActivitySim's preprocessor counts the household's shopping and maintenance tours but looks
+the count up by the tour's person id, not its household id, so most tours read another
+household's count or 0. The MTC project counts the tour's own household. On ActivitySim's
+own tours over 4 seeds, the spec with ActivitySim's lookup predicts ActivitySim's choices
+within noise (chi-square 19.5 on 15 degrees of freedom), and with the household's own
+count it expects 0.6 points more tours without stops (75.4% against 74.8%).
+
 ## Kinds
 
 ### accessibility
@@ -316,6 +337,7 @@ work_and_school,1,1
     set: {tour_category: mandatory}
     links: {destination: {work: work_zone, school: school_zone}}   # optional
     lasts: year                  # year: the rows are gone next year; forever: they stay
+    add: 1                       # optional: rows each type gets beyond its count
 ```
 
 `links:` gives each new row a link, by its type, from the chooser's links: a work
@@ -352,7 +374,9 @@ probabilities file beside `package.yaml` with the `by:` chooser columns,
       by: [ptype, has_mandatory_tour, has_joint_tour]
 ```
 
-`columns:` needs `type`; the numbering columns are optional. In a micro run each
+`add: 1` gives each type one row more than its count, as stop frequency's trips: a tour
+leg has one trip more than it has stops. `columns:` needs `type`; the numbering columns
+are optional. In a micro run each
 chooser gets the rows of its chosen alternative. In a fractional run a segment gets
 the rows of every alternative, each weighted by the segment's weight times the
 alternative's probability.
