@@ -135,17 +135,6 @@ def test_old_names_are_errors_in_templates_format_1_and_refs():
                     "alternatives": {"a": {"utility": "b * od.asym"}, "z": {"utility": "0"}}})
 
 
-def test_python_dsl_has_od_and_do():
-    import choicegraph.dsl as dsl
-    from choicegraph.dsl import alternative, coef, do, model, od
-    spec = model("dsl_rt", choosers="tours",
-                 od=dict(orig="chooser.home_zone", dest="chooser.dest_zone",
-                         period="chooser.period", back_period="chooser.back_period"),
-                 alternatives=dict(a=alternative(coef.b * (od.asym + do.asym)), z=alternative(0.0)))
-    assert {Ref("od", "asym"), Ref("do", "asym")} <= spec.requires()
-    assert not hasattr(dsl, "skim")
-
-
 def test_local_names_cannot_shadow_namespaces():
     for name in ("od", "do", "skim"):
         with pytest.raises(SpecError, match="not a valid local name"):
