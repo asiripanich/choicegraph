@@ -71,7 +71,7 @@ the tour frequency alternatives. Specs choose among a table with
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices done on MTC (from prototype_mtc_extended), its escort tours and trips not yet |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
-| accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
+| accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind); disaggregate accessibility done on MTC (from prototype_mtc_extended, python step `disaggregate.accessibility`) |
 
 ## Location models
 
@@ -109,6 +109,56 @@ sample spec (the same utility without the logsum, ActivitySim's `SAMPLE_SPEC`) a
 chooses among them, with ActivitySim's correction for sampling (see
 [sampling alternatives](../models/spec.md#sampling-alternatives)). Shadow pricing in
 project runs is still to come (both prototype examples run without it).
+
+## Disaggregate accessibility
+
+ActivitySim's disaggregate accessibility (initialize_proto_population,
+compute_disaggregate_accessibility and the merge onto the population) is the python step
+`disaggregate.accessibility`. It copies a made-up population into each origin zone, runs
+the project's own location steps on it for their logsums, with nothing chosen, and
+averages them onto the households. Its settings, ActivitySim's
+`disaggregate_accessibility.yaml`, go under `with:`:
+
+```yaml
+  - python: disaggregate.accessibility
+    skims: [DIST]
+    with:
+      templates:                       # FROM_TEMPLATES: one row per made-up household, person and tour
+        households: models/proto_households.csv
+        persons: models/proto_persons.csv
+        tours: models/proto_tours.csv
+      origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+      destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
+      columns:                         # households column: the step whose logsums it averages
+        workplace_location_accessibility: {step: workplace_location}
+        shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
+      merge_on: [auto_ownership_input, income_segment]                   # MERGE_ON by, besides the zone
+      nearest: {skim: DIST, period: MD}                                  # NEAREST_METHOD skims
+```
+
+- **Templates:** written in the project's own columns. A column named after a link
+  (a person's `household`, a tour's `person`) holds the template key it points to.
+  Columns a template leaves out start empty, and entities.yaml works out the derived
+  ones, as ActivitySim's annotate steps do. ActivitySim's other way, `CREATE_TABLES`
+  with `VARIABLES` and `mapped_fields`, is written out as templates instead.
+- **Origins:** every zone with weight above 0, or a weighted draw of `size` of them.
+  ActivitySim's other origin methods (uniform per TAZ, k-means) are not ported.
+- **Destinations:** the location steps' sample size for this run: 0 for every zone,
+  a share below 1 of the zones, or a number. Shadow pricing is off, as in ActivitySim.
+- **Merge:** each made-up household's value is the mean over its choosers. Each
+  household of the project then takes the mean over the made-up persons in its nearest
+  origin zone whose households match it on `merge_on`, or stays empty with no match.
+  The households must declare the columns.
+
+The MTC project runs it after zone accessibility with prototype_mtc_extended's templates
+(24 households, every origin zone). Its made-up households take the middle draw of the
+value of time (`vot_draw` 0), where ActivitySim draws one each. With ActivitySim's
+draws put in, and every destination scored, the logsums of all 600 made-up households
+matched ActivitySim 1.6.0's to 1e-7 for work, shopping and other discretionary tours,
+after taking prototype_mtc_extended's 10% off employment for external workers (the MTC
+project keeps prototype_mtc's full employment). Given the same made-up logsums, the
+values merged onto all 5,000 households matched ActivitySim's to 1e-14, the 164 left
+empty included. No MTC model reads the columns yet; SANDAG ABM3's specs do.
 
 ## Vehicles
 
@@ -219,7 +269,8 @@ since SANDAG's households choose only when CDAP gave them a joint tour
 (`has_joint_tour`, from CDAP's joint tour option, see cdap below); the MTC step, which
 runs CDAP without that option, uses `participates_in_jtf_model` instead.
 `shopping_accessibility` and `othdiscr_accessibility` come from disaggregate
-accessibility, which isn't built either, so the spec sets them to 0. A few of SANDAG's
+accessibility. The MTC households now carry them (see Disaggregate accessibility), but
+the spec still sets them to 0, as it was when checked against ActivitySim. A few of SANDAG's
 terms read a column other than their name says (the spec's header lists them); they are
 kept as written. On 2,000 MTC households over 3 seeds, the utilities matched those
 ActivitySim 1.6.0 works out from SANDAG's files to 1e-12, and the tours made from the
@@ -492,8 +543,8 @@ prototype_mtc runs without it; uncomment it to run it. Its member spec
 `cdap_joint_tour_coefficients.csv`. On 2,000 MTC households over 3 seeds, every joint
 utility matches ActivitySim's for households of 2 to 5 members (largest difference 7e-15),
 with the two inputs below at 0 on both sides.
-Two terms are left at 0 until disaggregate accessibility and the workplace logsum feed
-CDAP: shopping accessibility and the work tour logsum.
+Two terms are left at 0: shopping accessibility, which the MTC households now carry from
+disaggregate accessibility, and the work tour logsum, which nothing feeds CDAP yet.
 
 ### departures
 

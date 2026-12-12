@@ -1,0 +1,233 @@
+"""Disaggregate accessibility: a made-up population in each origin zone, its location
+logsums, and their mean onto the project's households (ActivitySim's
+initialize_proto_population, compute_disaggregate_accessibility and the merge)."""
+
+import numpy as np
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.spec import SpecError
+
+DIST = np.array([[1.0, 2.0, 4.0], [2.0, 1.0, 3.0], [4.0, 3.0, 1.0]])
+ZONES = [11, 12, 13]
+JOBS = np.array([10.0, 20.0, 40.0])
+SHOPS = np.array([5.0, 1.0, 1.0])
+
+ENTITIES = """
+entities:
+  zones: {key: zone_id, attrs: [jobs, shops, pop]}
+  households:
+    key: household_id
+    attrs: [income, cars, work_access, shop_access, other_access]
+    links: {home_zone: {to: zones}}
+  persons:
+    key: person_id
+    attrs: [works]
+    links: {household: {to: households, back: members}, work_zone: {to: zones}}
+    derived: {home: household.home_zone, income: household.income}
+  tours:
+    key: tour_id
+    attrs: [tour_type]
+    links: {person: {to: persons}}
+    derived: {home: person.home}
+"""
+
+WORK = """
+model: work_place
+unit: persons
+filter: chooser.works == 1
+alternatives_from: zones
+od: {orig: chooser.home, period: MD}
+alternatives: [zone]
+utilities:
+  zone: log(dest.jobs) + p.b_dist * od.DIST + p.b_inc * chooser.income * od.DIST
+coefficients: coef.csv
+sample: {size: 2, spec: work_sample.yaml}
+"""
+
+WORK_SAMPLE = """
+model: work_sample
+unit: persons
+alternatives_from: zones
+od: {orig: chooser.home, period: MD}
+alternatives: [zone]
+utilities:
+  zone: log(dest.jobs) + p.b_dist * od.DIST
+coefficients: coef.csv
+"""
+
+SHOP = """
+model: shop_place
+unit: tours
+alternatives_from: zones
+od: {orig: chooser.home, period: MD}
+alternatives: [zone]
+utilities:
+  zone: log(dest.shops) + p.b_dist * od.DIST
+coefficients: coef.csv
+"""
+
+DATA = """
+import numpy as np
+import polars as pl
+from choicegraph.data import Skims
+
+def build(world, year, **_):
+    d = np.array({dist})
+    world.use_skims(Skims([11, 12, 13], {{("DIST", "MD"): d}}), "zones")
+    world.add("zones", pl.DataFrame({{"zone_id": [11, 12, 13], "jobs": {jobs}, "shops": {shops}, "pop": {pop}}}), year)
+    hh = pl.DataFrame({{"household_id": [1, 2, 3, 4], "income": [1, 1, 2, 1], "cars": [0, 1, 0, 3]}})
+    hh = hh.with_columns(work_access=pl.lit(None), shop_access=pl.lit(None), other_access=pl.lit(None))
+    world.add("households", hh, year)
+    world.link("households.home_zone", [1, 2, 3, 4], [11, 12, 13, 11], year)
+"""
+
+# made-up households: one worker on their own (income 1), and a worker with a partner
+# who does not work (income 2); both without a car, and one more with a car
+TEMPLATES = {
+    "households": "household_id,income,cars\n1,1,0\n2,2,0\n3,1,1\n",
+    "persons": "person_id,household,works\n1,1,1\n2,2,1\n3,2,0\n4,3,1\n",
+    "tours": "tour_id,person,tour_type\n1,1,shopping\n2,3,shopping\n3,4,other\n",
+}
+
+STEP = """
+  - python: disaggregate.accessibility
+    skims: [DIST]
+    with:
+      templates: {{households: models/hh.csv, persons: models/per.csv, tours: models/tours.csv}}
+      origins: {{link: households.home_zone, size: {size}, weight: pop}}
+      destinations: 0
+      columns:
+        work_access: {{step: work_place}}
+        shop_access: {{step: shop_place, where: {{tour_type: shopping}}}}
+        other_access: {{step: shop_place, where: {{tour_type: other}}}}
+      merge_on: [cars]
+      nearest: {{skim: DIST, period: MD}}
+  - model: models/work_place.yaml
+    link: work_zone
+  - model: models/shop_place.yaml
+"""
+
+
+def make(tmp_path, size=0, pop=(1, 1, 1), step=STEP, templates=TEMPLATES):
+    pkg = tmp_path / "packages" / "activitysim"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text(
+        "packages: [activitysim]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [activitysim]}\n"
+    )
+    (tmp_path / "data.py").write_text(
+        DATA.format(dist=DIST.tolist(), jobs=JOBS.tolist(), shops=SHOPS.tolist(), pop=list(pop))
+    )
+    (pkg / "entities.yaml").write_text(ENTITIES)
+    for name, text in {"work_place": WORK, "work_sample": WORK_SAMPLE, "shop_place": SHOP}.items():
+        (pkg / "models" / f"{name}.yaml").write_text(text)
+    (pkg / "models" / "coef.csv").write_text("name,value\nb_dist,-0.5\nb_inc,0.2\n")
+    for name, file in {"households": "hh", "persons": "per", "tours": "tours"}.items():
+        (pkg / "models" / f"{file}.csv").write_text(templates[name])
+    (pkg / "package.yaml").write_text("package: activitysim\nsteps:" + step.format(size=size))
+    return tmp_path
+
+
+def logsum(utility) -> np.ndarray:
+    return np.log(np.exp(utility).sum(axis=1))
+
+
+def work(income) -> np.ndarray:  # each origin zone's work logsum
+    return logsum(np.log(JOBS) - 0.5 * DIST + 0.2 * income * DIST)
+
+
+def shop() -> np.ndarray:
+    return logsum(np.log(SHOPS) - 0.5 * DIST)
+
+
+def run_step(tmp_path, **kw):
+    cg = choicegraph.open(make(tmp_path, **kw))
+    pkg = cg.declarations.packages["activitysim"]
+    step = pkg.steps[0]
+    pkg.function(step.target)(choicegraph.core.project.StepContext(cg, pkg, step, 2025, "micro"))
+    return cg, cg.view("households", 2025).sort("household_id")
+
+
+def test_each_household_takes_the_mean_over_the_made_up_persons_of_its_zone(tmp_path):
+    cg, hh = run_step(tmp_path)
+    w1, w2, s = work(1), work(2), shop()
+    # carless group: made-up households 1 (one person) and 2 (two persons), so 1:2
+    carless = (w1 + 2 * w2) / 3
+    assert hh["work_access"].to_list() == pytest.approx([carless[0], w1[1], carless[2], None], nan_ok=True)
+    assert hh["shop_access"][0] == pytest.approx(s[0])  # both carless households shop from zone 11
+    other = hh["other_access"].to_list()
+    assert other[0] is None and other[2] is None  # only the household with a car has one
+    assert other[1] == pytest.approx(s[1])
+    assert hh["work_access"][3] is None  # no made-up household has 3 cars
+    assert not cg.log.frame.height  # nothing was chosen or logged
+
+
+def test_origins_skip_zones_without_weight_and_the_rest_take_the_nearest(tmp_path):
+    _, hh = run_step(tmp_path, pop=(0, 0, 5))  # only zone 13 is an origin
+    w1, w2 = work(1), work(2)
+    carless13 = (w1[2] + 2 * w2[2]) / 3
+    assert hh["work_access"].to_list()[:3] == pytest.approx([carless13, w1[2], carless13])
+
+
+def test_origin_sample_draws_size_zones_by_weight(tmp_path):
+    cg, _ = run_step(tmp_path, size=2, pop=(0, 3, 5))  # two zones with weight: both, whatever the draw
+    pkg = cg.declarations.packages["activitysim"]
+    ctx = choicegraph.core.project.StepContext(cg, pkg, pkg.steps[0], 2025, "micro")
+    dis = pkg.module("disaggregate")
+    zones = cg.view("zones", 2025)
+    assert dis._origins(ctx, zones, "zone_id", {"size": 2, "weight": "pop"}, "x").tolist() == [12, 13]
+    drawn = dis._origins(ctx, zones, "zone_id", {"size": 1, "weight": "pop"}, "x")
+    assert drawn.tolist() in ([12], [13])
+    assert dis._origins(ctx, zones, "zone_id", {"size": 2}, "x").tolist() in ([11, 12], [11, 13], [12, 13])
+
+
+def test_destination_sample_draws_from_the_sample_model(tmp_path):
+    cg = choicegraph.open(make(tmp_path))
+    step = cg.declarations.packages["activitysim"].steps[1]
+    cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}), 2025)
+    cg.world.link("persons.household", [1, 2], [1, 1], 2025)
+    full = cg.logsums(step, 2025, sample=0)
+    assert full["key"].to_list() == [1]  # the filter keeps the worker
+    assert full["logsum"][0] == pytest.approx(work(1)[0])
+    sampled = cg.logsums(step, 2025, sample=2)  # two draws, with the sampling correction
+    assert sampled["logsum"][0] != pytest.approx(full["logsum"][0])
+    assert cg.logsums(step, 2025)["logsum"][0] == pytest.approx(sampled["logsum"][0])  # the spec's own size: 2
+
+
+def test_logsums_errors(tmp_path):
+    cg = choicegraph.open(make(tmp_path))
+    shop_step = cg.declarations.packages["activitysim"].steps[2]
+    with pytest.raises(SpecError, match="needs the spec's sample"):
+        cg.logsums(shop_step, 2025, sample=3)
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        (lambda s, t: (s.replace("other_access", "other"), t), "must declare"),
+        (lambda s, t: (s.replace("step: shop_place,", "step: nowhere,"), t), "not a model step"),
+        (lambda s, t: (s.replace("merge_on: [cars]", "merge_on: [bikes]"), t), "no columns"),
+        (lambda s, t: (s.replace("nearest: {{skim: DIST, period: MD}}", "nearest: {{}}"), t), "names the skim"),
+        (lambda s, t: (s.replace("link: households.home_zone", "link: home"), t), "names a link"),
+        (lambda s, t: (s, {**t, "persons": t["persons"].replace("works", "hours")}), "does not declare"),
+        (lambda s, t: (s, {**t, "tours": t["tours"].replace("1,1,shop", "1,9,shop")}), "has no template for"),
+        (lambda s, t: (s, {**t, "households": t["households"] + "1,1,0\n"}), "repeats keys"),
+    ],
+)
+def test_errors_name_the_setting(tmp_path, change, match):
+    step, templates = change(STEP, TEMPLATES)
+    with pytest.raises(SpecError, match=match):
+        run_step(tmp_path, step=step, templates=templates)
+
+
+def test_python_steps_take_with_but_not_kind(tmp_path):
+    from choicegraph.core.decl import load_package
+
+    pkg = tmp_path / "p"
+    pkg.mkdir()
+    (pkg / "package.yaml").write_text("package: p\nsteps:\n  - python: m.f\n    with: {a: 1}\n")
+    assert load_package(pkg).steps[0].options["with"] == {"a": 1}
+    (pkg / "package.yaml").write_text("package: p\nsteps:\n  - python: m.f\n    kind: x\n")
+    with pytest.raises(SpecError, match="kind: is for model steps"):
+        load_package(pkg)

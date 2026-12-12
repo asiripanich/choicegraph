@@ -1,0 +1,280 @@
+"""ActivitySim's disaggregate accessibility: initialize_proto_population,
+compute_disaggregate_accessibility and the merge of the results onto the households.
+
+A project lists it as a python step, after the zone accessibility, with its settings
+under with: (ActivitySim's disaggregate_accessibility.yaml):
+
+    - python: disaggregate.accessibility
+      description: destination choice logsums of a made-up population in every zone
+      skims: [DIST]
+      with:
+        templates:                      # one row per made-up household, person and tour
+          households: models/proto_households.csv
+          persons: models/proto_persons.csv
+          tours: models/proto_tours.csv
+        origins: {link: households.home_zone, size: 5000, weight: TOTPOP}
+        destinations: 0.5               # DESTINATION_SAMPLE_SIZE
+        columns:                        # households column: whose logsums it averages
+          workplace_location_accessibility: {step: workplace_location}
+          shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
+        merge_on: [auto_ownership_input, income_segment]   # MERGE_ON's by, besides the zone
+        nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
+
+The templates are written in the project's own columns. Each template's key column is
+its table's key, and a column named after one of the table's links holds the template
+key of the row it points to (a person's household, a tour's person). Columns a table
+declares that a template leaves out start empty, and entities.yaml works out the
+derived ones, as ActivitySim's annotate steps do.
+
+The step copies the templates into each origin zone: every zone whose weight column is
+above 0 when size is 0 or at least that many zones, otherwise a draw of size zones
+weighted by that column (ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN). It runs, in a
+sandbox with the same packages and skims and only the zones besides the made-up rows,
+each named step's model for its logsums, with nothing chosen (ActivitySim's
+skip_choice). destinations sets those models' sample: 0 scores every zone, a share
+below 1 that share of the zones (rounded), a whole number that many.
+
+Each made-up household's value of a column is the mean of its choosers' logsums (the
+choosers that pass where:). Then each household of the project takes the mean over the
+made-up persons in its nearest origin zone (the zone with the smallest skim from home,
+itself when it is an origin) whose households match it on merge_on, as ActivitySim's
+merge does; with no match the column stays empty. The columns are written on the
+households, which must declare them.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from choicegraph.spec import SpecError
+
+ORIGIN = "_origin"  # the origin zone of a made-up household
+HOUSEHOLD = "_household"  # the made-up household a made-up row belongs to
+
+
+def accessibility(ctx) -> None:
+    """Destination choice logsums of a made-up population in each origin zone, averaged
+    onto the project's households (ActivitySim's disaggregate accessibility)."""
+    opts = ctx.step.options.get("with") or {}
+    where = f"{ctx.package.name}.disaggregate.accessibility"
+    for key in ("templates", "origins", "columns", "nearest"):
+        if key not in opts:
+            raise SpecError(f"{where}: with: needs {key}:")
+    decl = ctx.project.declarations
+    link = decl.links.get(str(opts["origins"].get("link")))
+    if link is None:
+        raise SpecError(f"{where}: origins: link: names a link such as households.home_zone")
+    hh_entity, zone_entity = link.source, link.target
+    if hh_entity not in opts["templates"]:
+        raise SpecError(f"{where}: origins: link {link.id} starts from {hh_entity}, which has no template")
+
+    zones = ctx.table(zone_entity)
+    origins = _origins(ctx, zones, decl.entities[zone_entity].key, opts["origins"], where)
+    sandbox = ctx.project.sandbox()
+    _copy_zones(ctx, sandbox, zone_entity)
+    owner = _proto_population(ctx, sandbox, opts["templates"], link, origins, where)
+
+    n_zones = zones.height
+    size = _sample_size(opts.get("destinations", 0), n_zones, where)
+    steps = {s.label: s for p in ctx.project.packages for s in decl.packages[p].steps if s.kind == "model"}
+    per_household = []
+    for column, how in opts["columns"].items():
+        step = steps.get(str(how.get("step")))
+        if step is None:
+            raise SpecError(f"{where}: columns: {column}: step {how.get('step')!r} is not a model step of the project")
+        ls = sandbox.logsums(step, ctx.year, sample=size)
+        chooser = sandbox.model(step)[0].choosers
+        if chooser not in owner:
+            raise SpecError(f"{where}: columns: {column}: {step.label} chooses for {chooser}, which has no template")
+        ls = ls.join(owner[chooser].select("key", HOUSEHOLD), on="key", how="inner")
+        conditions = how.get("where") or {}
+        if conditions:
+            rows = sandbox.view(chooser, ctx.year)
+            k = decl.entities[chooser].key
+            for col, value in conditions.items():
+                if col not in rows.columns:
+                    raise SpecError(f"{where}: columns: {column}: {chooser} has no column {col!r}")
+                rows = rows.filter(pl.col(col).cast(pl.String) == str(value))
+            ls = ls.filter(pl.col("key").is_in(rows[k].implode()))
+        per_household.append(ls.group_by(HOUSEHOLD).agg(pl.col("logsum").mean().alias(column)))
+
+    _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, where)
+
+
+def _origins(ctx, zones: pl.DataFrame, key: str, how: dict, where: str) -> np.ndarray:
+    """The origin zones: all with weight above 0, or a weighted draw of size of them."""
+    weight = how.get("weight")
+    if weight is None:
+        w = np.ones(zones.height)
+    elif weight not in zones.columns:
+        raise SpecError(f"{where}: origins: weight: zones have no column {weight!r}")
+    else:
+        w = zones[weight].fill_null(0).cast(pl.Float64).to_numpy()
+    ids = zones[key].to_numpy()
+    size = int(how.get("size") or 0)
+    if size == 0 or size >= int((w > 0).sum()):
+        return np.sort(ids) if weight is None else np.sort(ids[w > 0])
+    u = ctx.draw("disaggregate_origins", ids)  # weighted draw without replacement: smallest -log(u)/w
+    with np.errstate(divide="ignore"):
+        score = np.where(w > 0, -np.log(u) / w, np.inf)
+    return np.sort(ids[np.argsort(score, kind="stable")[:size]])
+
+
+def _sample_size(value, n_zones: int, where: str) -> int:
+    v = float(value)
+    if v < 0:
+        raise SpecError(f"{where}: destinations: must be 0, a share below 1 or a number of zones")
+    return round(v * n_zones) if 0 < v < 1 else int(v)
+
+
+def _copy_zones(ctx, sandbox, zone_entity: str) -> None:
+    """The zones as this project has them this year, with the columns steps attached."""
+    e = ctx.project.declarations.entities[zone_entity]
+    raw = ctx.snapshot.raw(zone_entity)
+    sandbox.world.add(zone_entity, raw, ctx.year)
+    view = ctx.table(zone_entity)
+    links = {lk.name for lk in ctx.project.declarations.links.values() if lk.source == zone_entity}
+    extra = [c for c in view.columns if c not in raw.columns and c not in e.derived and c not in links]
+    if extra:
+        sandbox.attach(zone_entity, ctx.year, view.select(e.key, *extra))
+
+
+def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, where: str) -> dict:
+    """The templates copied into each origin zone, in the sandbox. Returns, for each
+    table, its new keys and the made-up household each belongs to."""
+    decl = ctx.project.declarations
+    read = {}
+    for name, rel in templates.items():
+        if name not in decl.entities:
+            raise SpecError(f"{where}: templates: {name} is not a table entities.yaml declares")
+        path = ctx.package.find(rel)
+        if path is None:
+            raise SpecError(f"{where}: templates: {rel} is not in the package (paths are from package.yaml's folder)")
+        read[name] = pl.read_csv(Path(path), comment_prefix="#")
+    order = _order(decl, read, link.source, where)
+    owner: dict[str, pl.DataFrame] = {}
+    new_key: dict[str, pl.DataFrame] = {}  # (origin, template key) -> new key
+    for name in order:
+        e, t = decl.entities[name], read[name]
+        if e.key not in t.columns:
+            raise SpecError(f"{where}: templates: {name} needs its key column {e.key!r}")
+        tlinks = {lk.name: lk for lk in decl.links.values() if lk.source == name and lk.name in t.columns}
+        unknown = [c for c in t.columns if c != e.key and c not in e.attrs and c not in tlinks]
+        if unknown:
+            raise SpecError(f"{where}: templates: {name} has columns {unknown} the table does not declare")
+        if t[e.key].is_duplicated().any():
+            raise SpecError(f"{where}: templates: {name} repeats keys in {e.key!r}")
+        rows = pl.concat([t.with_columns(pl.lit(z).alias(ORIGIN)) for z in origins])
+        keys = np.arange(1, rows.height + 1, dtype=np.int64)
+        rows = rows.with_columns(pl.Series("_new", keys))
+        new_key[name] = rows.select(ORIGIN, pl.col(e.key).alias("_tkey"), "_new")
+        if name == link.source:
+            rows = rows.with_columns(pl.col("_new").alias(HOUSEHOLD))
+        for lk in tlinks.values():
+            target = new_key[lk.target].rename({"_tkey": lk.name, "_new": f"_to_{lk.name}"})
+            rows = rows.with_columns(pl.col(lk.name).cast(pl.Int64)).join(
+                target, on=[ORIGIN, lk.name], how="left", maintain_order="left"
+            )
+            if rows[f"_to_{lk.name}"].null_count():
+                raise SpecError(f"{where}: templates: {name}.{lk.name} names keys {lk.target} has no template for")
+            if HOUSEHOLD not in rows.columns and lk.target in owner:
+                up = owner[lk.target].select(pl.col("key").alias(f"_to_{lk.name}"), HOUSEHOLD)
+                rows = rows.join(up, on=f"_to_{lk.name}", how="left", maintain_order="left")
+        if HOUSEHOLD not in rows.columns:
+            raise SpecError(f"{where}: templates: {name} has no link up to {link.source}")
+        table = rows.select(pl.col("_new").alias(e.key), *[c for c in t.columns if c in e.attrs]).with_columns(
+            pl.lit(None).alias(a) for a in e.attrs if a not in t.columns
+        )
+        sandbox.world.add(name, table, ctx.year)
+        if name == link.source:
+            sandbox.world.link(link.id, keys, rows[ORIGIN].to_numpy(), ctx.year)
+        for lk in tlinks.values():
+            sandbox.world.link(lk.id, keys, rows[f"_to_{lk.name}"].to_numpy(), ctx.year)
+        owner[name] = rows.select(pl.col("_new").alias("key"), HOUSEHOLD, ORIGIN)
+    return owner
+
+
+def _order(decl, read: dict, top: str, where: str) -> list[str]:
+    """The templates, each after the ones its link columns point to."""
+    order: list[str] = []
+    todo = dict(read)
+    while todo:
+        ready = [
+            n
+            for n, t in todo.items()
+            if all(
+                lk.target in order or lk.target not in read
+                for lk in decl.links.values()
+                if lk.source == n and lk.name in t.columns
+            )
+        ]
+        if not ready:
+            raise SpecError(f"{where}: templates: {sorted(todo)} point to each other in a loop")
+        for n in sorted(ready, key=lambda n: n != top):
+            order.append(n)
+            del todo[n]
+    return order
+
+
+def _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, where) -> None:
+    """Each made-up group's mean over its persons, onto the project's households."""
+    decl = ctx.project.declarations
+    merge_on = [str(c) for c in opts.get("merge_on") or []]
+    columns = list(opts["columns"])
+    proto = sandbox.view(hh_entity, ctx.year)
+    hk = decl.entities[hh_entity].key
+    missing = [c for c in merge_on if c not in proto.columns]
+    if missing:
+        raise SpecError(f"{where}: merge_on: {hh_entity} has no columns {missing}")
+    groups = owner[hh_entity].rename({"key": hk}).join(proto.select(hk, *merge_on), on=hk)
+    for df in per_household:
+        groups = groups.join(df, on=HOUSEHOLD, how="left")
+    # each made-up person counts once, as in ActivitySim's merge over its persons table
+    members = [
+        n
+        for n in owner
+        if n != hh_entity and any(lk.source == n and lk.target == hh_entity for lk in decl.links.values())
+    ]
+    weight = (
+        owner[members[0]].group_by(HOUSEHOLD).len("_w") if len(members) == 1 else groups.select(HOUSEHOLD, _w=pl.lit(1))
+    )
+    groups = groups.join(weight, on=HOUSEHOLD, how="left").with_columns(pl.col("_w").fill_null(0))
+    by = [ORIGIN, *merge_on]
+    means = groups.group_by(by).agg(
+        pl.when(pl.col("_w").filter(pl.col(c).is_not_null()).sum() > 0)
+        .then((pl.col(c) * pl.col("_w")).sum() / pl.col("_w").filter(pl.col(c).is_not_null()).sum())
+        .alias(c)
+        for c in columns
+    )
+
+    real = ctx.table(hh_entity)
+    for c in merge_on:
+        if c not in real.columns:
+            raise SpecError(f"{where}: merge_on: the project's {hh_entity} have no column {c!r}")
+    undeclared = [c for c in columns if c not in decl.entities[hh_entity].attrs]
+    if undeclared:
+        raise SpecError(f"{where}: columns: {hh_entity} must declare {undeclared} to hold them")
+    homes = real[link.name].drop_nulls().unique().cast(pl.Int64).to_numpy()
+    nearest = _nearest(ctx, homes, origins, opts["nearest"], where)
+    out = (
+        real.select(hk, *merge_on, pl.col(link.name).cast(pl.Int64).alias("_home"))
+        .join(nearest, on="_home", how="left")
+        .join(means.with_columns(pl.col(c).cast(real[c].dtype) for c in merge_on), on=by, how="left")
+        .select(hk, *columns)
+    )
+    ctx.world.update(hh_entity, out, ctx.year)
+
+
+def _nearest(ctx, zones: np.ndarray, origins: np.ndarray, how: dict, where: str) -> pl.DataFrame:
+    """Each home zone's nearest origin zone by the skim (itself when it is an origin)."""
+    if "skim" not in how:
+        raise SpecError(f"{where}: nearest: names the skim, e.g. {{skim: DIST, period: MD}}")
+    skims = ctx.skims
+    m = skims.matrix(str(how["skim"]), how.get("period"))
+    d = m[np.ix_(skims.positions(zones), skims.positions(origins))]
+    pick = origins[np.argmin(d, axis=1)] if len(origins) else np.full(len(zones), -1)
+    pick = np.where(np.isin(zones, origins), zones, pick)
+    return pl.DataFrame({"_home": zones, ORIGIN: pick})
