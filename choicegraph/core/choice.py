@@ -324,10 +324,13 @@ def _load_joint(path: Path) -> JointModel:
     return JointModel(spec, member, overflow)
 
 
-def load_model(path: str | Path):
-    """An EntityChoice (plan grammar), a JointModel (type: joint) or a ChoiceModel (named alternatives)."""
+def load_model(path: str | Path, filter: str | None = None):
+    """An EntityChoice (plan grammar), a JointModel (type: joint) or a ChoiceModel (named alternatives).
+    filter: an extension model's chooser filter, for a ChoiceModel only."""
     path = Path(path)
     raw = yaml.safe_load(path.read_text())
+    if filter is not None and (raw.get("type") == "joint" or ("chooser" in raw and "utility" in raw)):
+        raise SpecError(f"{path.name}: filter: from the extension's model needs a spec with named alternatives")
     if isinstance(raw, dict) and raw.get("type") == "joint":
         return _load_joint(path)
     if "chooser" in raw and "utility" in raw:
@@ -335,7 +338,7 @@ def load_model(path: str | Path):
         if model.spec.coefficients:
             object.__setattr__(model.spec, "coefficients", str((path.parent / model.spec.coefficients).resolve()))
         return model
-    return load_spec(path)
+    return load_spec(path, filter)
 
 
 def compile_any(model, submodels: dict | None = None) -> CompiledModel | CompiledJoint:

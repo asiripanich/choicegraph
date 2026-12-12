@@ -305,7 +305,7 @@ def _add_step(
         return
 
     try:
-        model = load_model(step.target)
+        model = load_model(step.target, step.options.get("filter"))
     except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
         g.add(Node(sid, "model", step.label, pkg.name, i + 1, [f"cannot load: {exc}"]))
         g.problems.append(f"{where}: {exc}")

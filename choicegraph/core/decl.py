@@ -276,9 +276,12 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             "with",
             "use",
             "choosers",
+            "filter",
         }
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
+        if "filter" in s and "use" not in s:
+            raise SpecError(f"{name}.steps[{i}]: filter: belongs in the model's spec")
         if ("kind" in s or "with" in s) and kind != "model":
             raise SpecError(f"{name}.steps[{i}]: kind: and with: are for model steps")
         if "with" in s and "kind" not in s:
@@ -316,7 +319,7 @@ def _use_step(s: dict, where: str) -> dict:
         raise SpecError(f"{where}: use: {s['use']} needs spec:, the project's spec file for it")
     model = extension_model(s["use"])
     step = {"model": s["spec"], "use": str(s["use"]), "choosers": model["choosers"]}
-    step.update({k: model[k] for k in ("as", "link", "kind") if k in model})
+    step.update({k: model[k] for k in ("as", "link", "kind", "filter") if k in model})
     step["description"] = s.get("description") or model.get("description", "")
     if "explain" in s:
         step["explain"] = s["explain"]
