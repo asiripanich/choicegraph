@@ -57,3 +57,15 @@ def test_cli(tmp_path, capsys):
     assert cli(["explain", str(out), "firm_location", "--year", "2026"]) == 0
     assert "firms made the firm_location choice" in capsys.readouterr().out
     assert cli(["explain", str(out), "tour_mode", "--year", "2026", "--shares"]) == 0
+
+
+def test_svg_layout():
+    g = describe(URBAN)
+    plain, io = to_svg(g), to_svg(g, io=True)
+    # step-to-entity lines only with io (the legend swatch adds one marker each)
+    assert plain.count("url(#a-chooser)") == 0 and plain.count("url(#a-writes)") == 0
+    assert io.count("url(#a-chooser)") > 1 and io.count("url(#a-writes)") > 1
+    assert "writes firms, buildings" in plain  # the boxes list what each step writes instead
+    assert "……" not in plain and "a......" not in plain
+    assert describe(URBAN, packages=["travel"]).name == "urban: travel"
+    assert describe(URBAN).name == "urban"

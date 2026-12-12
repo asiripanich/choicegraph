@@ -49,7 +49,7 @@ def cmd_graph(args) -> int:
     if fmt is None:
         raise SystemExit(f"cannot tell the format from {args.out!r}; pass --format "
                          f"({', '.join(FORMATS)})")
-    text = FORMATS[fmt](g)
+    text = FORMATS[fmt](g, io=True) if args.io and fmt in ("svg", "html") else FORMATS[fmt](g)
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
     if args.out:
@@ -131,6 +131,8 @@ def main(argv: list[str] | None = None) -> int:
                                        "(.html .svg .dot .json .mmd .md). Without it, Mermaid goes to stdout")
     g.add_argument("--format", choices=["mermaid", "dot", "json", "svg", "html"])
     g.add_argument("--packages", help="comma-separated subset of packages")
+    g.add_argument("--io", action="store_true", help="in .svg and .html, also draw a line from each step to the "
+                                                     "entities it chooses, chooses from and writes")
     g.set_defaults(fn=cmd_graph)
 
     lint = sub.add_parser("lint", help="check declarations, models, links and measures without loading data")
