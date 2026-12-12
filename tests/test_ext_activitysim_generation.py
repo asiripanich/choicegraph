@@ -10,7 +10,7 @@ from choicegraph.spec import SpecError
 ENTITIES = """
 entities:
   persons: {key: person_id, attrs: [worker]}
-  tours:   {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count], links: {person: {to: persons}}}
+  tours:   {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, label], links: {person: {to: persons}}}
 """
 
 SPEC = """
@@ -123,6 +123,19 @@ def test_add_gives_each_type_more_rows_than_its_count(tmp_path):
         assert (g["tour_type_count"] == g.height).all()
 
 
+def test_last_row_of_each_type_takes_a_chooser_column(tmp_path):
+    # stop frequency: the last trip of each direction takes the tour's purpose
+    cg = choicegraph.open(
+        make(tmp_path, WITH.replace("lasts: year", "lasts: year, add: 1, last: {label: {work: worker}}"))
+    )
+    cg.simulate()
+    tours = cg.view("tours", 2025)
+    last = (pl.col("tour_type") == "work") & (pl.col("tour_type_num") == pl.col("tour_type_count"))
+    worker = {1: 1, 2: 1, 3: 1, 4: 0}
+    assert all(label == worker[p] for p, label in tours.filter(last).select("person", "label").iter_rows())
+    assert tours.filter(~last)["label"].null_count() == tours.filter(~last).height
+
+
 def test_fractional_rows_carry_choice_weights(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.run("travel", 2025, mode="fractional")
@@ -147,6 +160,8 @@ def test_lints_clean(tmp_path):
         (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
         (WITH[:-1] + ", order: 1}", "unknown"),
         (WITH[:-1] + ", add: -1}", "add:"),
+        (WITH[:-1] + ", last: {nope: {work: worker}}}", "not a column of tours"),
+        (WITH[:-1] + ", last: {label: {work: age}}}", "needs a type in types: and a column"),
     ],
 )
 def test_errors(tmp_path, with_, msg):

@@ -66,3 +66,5 @@ steps:
   - use: activitysim.stop_frequency
     spec: models/stop_frequency.yaml
     with: {counts: stop_frequency_alternatives.csv}
+  - use: activitysim.trip_purpose
+    spec: models/trip_purpose.yaml

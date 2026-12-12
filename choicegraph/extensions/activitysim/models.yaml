@@ -205,8 +205,11 @@ models:
       stop_frequency): an alternative such as 1out_2in makes one trips row per stop and one
       more in each direction, numbered within the direction, each linked to its tour and
       the tour's person. Each trip goes to the tour's destination on the way out and to its
-      origin on the way back until trip destination picks the stops. The spec's prepare:
-      names each tour's origin; the step's with: names the alternatives file (counts:).
+      origin on the way back until trip destination picks the stops. The last trip of each
+      direction takes its purpose (as ActivitySim's trip_purpose gives it): the tour's
+      primary_purpose on the way out, return_purpose on the way back. The spec's prepare:
+      names each tour's origin and return_purpose (home, or work for an at-work subtour);
+      the step's with: names the alternatives file (counts:).
     choosers: tours
     kind: generation
     as: stop_frequency
@@ -220,7 +223,17 @@ models:
         person: {out: person, in: person}
         origin: {out: origin, in: destination}
         destination: {out: destination, in: origin}
+      last: {purpose: {out: primary_purpose, in: return_purpose}}
       lasts: year
+  trip_purpose:
+    description: >
+      The purpose of each stop (ActivitySim's trip_purpose): the activity at the end of each
+      trip but the last of its direction, which stop_frequency gave. ActivitySim draws it from
+      a table of observed shares, so the project's spec is a probabilities: table, matched
+      on the tour's primary purpose, the direction, the person type and the tour's start.
+    choosers: trips
+    filter: chooser.trip_num < chooser.trip_count
+    as: purpose
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
