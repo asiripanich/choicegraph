@@ -1,0 +1,46 @@
+"""ActivitySim's initialize_vehicles: one vehicles row per car each household owns.
+
+A project lists it as a python step after auto ownership, naming the households
+column that holds the number of cars:
+
+    - python: vehicles.initialize_vehicles
+      description: one vehicle per car each household owns, for the year
+
+Each household with n cars gets vehicles numbered 1..n (vehicle_num), keyed
+household_id * 10 + vehicle_num as in ActivitySim, linked to the household
+(vehicles.household). Columns the project declares on vehicles beyond
+vehicle_num start empty, for vehicle_type_choice to fill. The rows last for the
+year, since next year's auto ownership makes them again.
+"""
+from __future__ import annotations
+
+import numpy as np
+import polars as pl
+
+from choicegraph.spec import SpecError
+
+CARS = "auto_ownership"          # the households column auto_ownership's as: makes
+
+
+def initialize_vehicles(ctx) -> None:
+    hh = ctx.table("households")
+    if CARS not in hh.columns:
+        raise SpecError(f"initialize_vehicles reads households.{CARS}; run activitysim.auto_ownership first")
+    n = hh[CARS].fill_null(0).cast(pl.Int64).to_numpy()
+    if (n > 9).any():
+        raise SpecError("initialize_vehicles keys vehicles household_id * 10 + vehicle_num, so at most 9 cars")
+    parent = np.repeat(hh["household_id"].to_numpy(), n)
+    num = np.concatenate([np.arange(1, k + 1) for k in n]) if n.sum() else np.array([], dtype=np.int64)
+    entity = ctx.project.declarations.entities["vehicles"]
+    df = pl.DataFrame({"vehicle_id": parent * 10 + num, "vehicle_num": num})
+    weight = np.repeat(hh["weight"].to_numpy(), n) if "weight" in hh.columns else None
+    for a in entity.attrs:                       # filled later, by vehicle_type_choice
+        if a not in df.columns:
+            df = df.with_columns(pl.lit(None).alias(a))
+    if weight is not None:
+        df = df.with_columns(pl.Series("weight", weight))
+    if not df.height:
+        return
+    ctx.world.add("vehicles", df, ctx.year)
+    ctx.world.link("vehicles.household", df["vehicle_id"].to_numpy(), parent, ctx.year)
+    ctx.world.remove("vehicles", df["vehicle_id"].to_numpy(), ctx.year + 1)

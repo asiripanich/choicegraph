@@ -18,7 +18,8 @@ def test_starter_project_runs_activitysim_models_in_order():
     assert decl.packages == ["mtc", "activitysim"]
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
     assert [s.label for s in steps] == ["accessibility_peak", "accessibility_offpeak", "school_location",
-                                        "workplace_location", "auto_ownership"]
+                                        "workplace_location", "auto_ownership", "initialize_vehicles",
+                                        "vehicle_type_choice"]
 
 
 def test_use_step_takes_the_extensions_definition():
@@ -31,3 +32,32 @@ def test_use_step_takes_the_extensions_definition():
     assert step.options["as"] == "auto_ownership" and step.options["choosers"] == "households"
     work = steps[3]
     assert work.options["link"] == "work_zone" and work.target.endswith("workplace_location.yaml")
+
+
+def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
+    from choicegraph.core.project import ProjectDecl
+    decl = ProjectDecl.load(MTC)
+    step = decl.declarations(decl.packages).packages["activitysim"].steps[6]
+    assert step.options["use"] == "activitysim.vehicle_type_choice" and step.options["choosers"] == "vehicles"
+
+
+def test_initialize_vehicles_makes_one_row_per_car():
+    from types import SimpleNamespace
+
+    import polars as pl
+
+    from choicegraph.extensions.activitysim.vehicles import initialize_vehicles
+
+    calls = []
+    world = SimpleNamespace(add=lambda *a: calls.append(("add", *a)), link=lambda *a: calls.append(("link", *a)),
+                            remove=lambda *a: calls.append(("remove", *a)))
+    hh = pl.DataFrame({"household_id": [1, 2, 3], "auto_ownership": [2, 0, 1], "weight": [1.0, 1.0, 2.0]})
+    vehicles = SimpleNamespace(attrs=["vehicle_num", "body_type"])
+    ctx = SimpleNamespace(table=lambda name: hh, world=world, year=2020,
+                          project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": vehicles})))
+    initialize_vehicles(ctx)
+    (_, table, df, year), (_, link, ids, parents, _), (_, _, gone, until) = calls
+    assert (table, year, link, until) == ("vehicles", 2020, "vehicles.household", 2021)
+    assert df["vehicle_id"].to_list() == [11, 12, 31] and df["vehicle_num"].to_list() == [1, 2, 1]
+    assert df["body_type"].null_count() == 3 and df["weight"].to_list() == [1.0, 1.0, 2.0]
+    assert parents.tolist() == [1, 1, 3] and gone.tolist() == ids.tolist() == [11, 12, 31]

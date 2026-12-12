@@ -10,5 +10,6 @@ options:
   data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
   skim_store: skims              # float32 skim store made from skims.omx on first run
   households: null               # null: all; a number: the first n households
+  vehicle_types: vehicle_type_data.csv   # from prototype_mtc_extended, for vehicle_type_choice
 run:
   base: [mtc, activitysim]
