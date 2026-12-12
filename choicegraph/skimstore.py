@@ -30,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .data import DataError, Skims
+from .data import DataError, PeriodGroups, Skims
 
 FORMAT = "choicegraph-skims/1"
 ALL = "ALL"
@@ -105,6 +105,13 @@ class SkimStore(Skims):
         return super().positions(zones)
 
     def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        if isinstance(period, PeriodGroups):            # periods factorised once per bind
+            o, d = self.positions(orig).ravel(), self.positions(dest).ravel()
+            out = np.empty(o.shape, dtype=float)
+            for label, rows in period.rows():
+                if len(rows):
+                    out[rows] = self.matrix(name, label)[o[rows], d[rows]]
+            return out.reshape(np.shape(orig))
         o, d = self.positions(orig), self.positions(dest)
         period = np.asarray(period)
         if period.ndim == 0:

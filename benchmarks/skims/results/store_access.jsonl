@@ -1,0 +1,12 @@
+{"access": "random", "n": 10000, "seconds": 8.3, "anon_mb": 34}
+{"access": "random", "n": 1000000, "seconds": 83.36, "anon_mb": 170}
+{"access": "normal", "n": 10000, "seconds": 4.02, "anon_mb": 34}
+{"access": "normal", "n": 1000000, "seconds": 6.38, "anon_mb": 170}
+{"access": "random", "n": 10000, "seconds": 5.1, "anon_mb": 34}
+{"access": "random", "n": 1000000, "seconds": 58.77, "anon_mb": 170}
+{"access": "normal", "n": 10000, "seconds": 3.35, "anon_mb": 34}
+{"access": "normal", "n": 1000000, "seconds": 6.25, "anon_mb": 170}
+{"access": "random", "n": 10000, "seconds": 4.6, "anon_mb": 34}
+{"access": "random", "n": 1000000, "seconds": 59.31, "anon_mb": 170}
+{"access": "normal", "n": 10000, "seconds": 3.52, "anon_mb": 34}
+{"access": "normal", "n": 1000000, "seconds": 6.36, "anon_mb": 170}

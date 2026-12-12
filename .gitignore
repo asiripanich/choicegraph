@@ -25,3 +25,4 @@ benchmarks/activitysim/runs/
 *.h5
 *.zarr/
 *.parquetpipeline/
+benchmarks/skims/data/

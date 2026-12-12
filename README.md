@@ -28,6 +28,7 @@ choicegraph/          the package (spec, dsl, data, engine, fused, rng, pipeline
 tests/                pytest suite
 examples/             example specs, coefficients, toy data and runnable scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
+benchmarks/skims/     skim file formats: why OMX is slow, and the skim store
 ```
 
 ## Running the tests
