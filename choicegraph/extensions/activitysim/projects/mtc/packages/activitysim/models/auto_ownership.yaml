@@ -5,14 +5,14 @@ od:
   orig: chooser.home_zone
 coefficients: auto_ownership.csv
 alternatives:
-- cars0
-- cars1
-- cars2
-- cars3
-- cars4
+- 0
+- 1
+- 2
+- 3
+- 4
 utilities:
-  cars0: '0'
-  cars1: |-
+  0: '0'
+  1: |-
     p.coef_cars1_drivers_2 * (chooser.num_drivers == 2)
     + p.coef_cars1_drivers_3 * (chooser.num_drivers == 3)
     + p.coef_cars1_drivers_4_up * (chooser.num_drivers > 3)
@@ -42,7 +42,7 @@ utilities:
     + p.coef_retail_non_motor * ((chooser.num_workers == 0) * orig.nmRetail)
     + p.coef_retail_non_motor * ((chooser.num_workers > 0) * orig.nmRetail)
     + p.coef_cars1_auto_time_saving_per_worker * where(chooser.num_workers > 0, chooser.hh_work_auto_savings_ratio / chooser.num_workers, 0)
-  cars2: |-
+  2: |-
     p.coef_cars2_drivers_2 * (chooser.num_drivers == 2)
     + p.coef_cars2_drivers_3 * (chooser.num_drivers == 3)
     + p.coef_cars2_drivers_4_up * (chooser.num_drivers > 3)
@@ -72,7 +72,7 @@ utilities:
     + p.coef_retail_non_motor * ((chooser.num_workers == 0) * orig.nmRetail)
     + p.coef_retail_non_motor * ((chooser.num_workers > 0) * orig.nmRetail)
     + p.coef_cars2_auto_time_saving_per_worker * where(chooser.num_workers > 0, chooser.hh_work_auto_savings_ratio / chooser.num_workers, 0)
-  cars3: |-
+  3: |-
     p.coef_cars3_drivers_2 * (chooser.num_drivers == 2)
     + p.coef_cars3_drivers_3 * (chooser.num_drivers == 3)
     + p.coef_cars3_drivers_4_up * (chooser.num_drivers > 3)
@@ -102,7 +102,7 @@ utilities:
     + p.coef_retail_non_motor * ((chooser.num_workers == 0) * orig.nmRetail)
     + p.coef_retail_non_motor * ((chooser.num_workers > 0) * orig.nmRetail)
     + p.coef_cars3_auto_time_saving_per_worker * where(chooser.num_workers > 0, chooser.hh_work_auto_savings_ratio / chooser.num_workers, 0)
-  cars4: |-
+  4: |-
     p.coef_cars4_drivers_2 * (chooser.num_drivers == 2)
     + p.coef_cars4_drivers_3 * (chooser.num_drivers == 3)
     + p.coef_cars4_drivers_4_up * (chooser.num_drivers > 3)

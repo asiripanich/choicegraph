@@ -29,7 +29,8 @@ options. That is what `explain` reads.
 `log.view("tour_mode", year=2031)` gives one row per tour with its chosen mode and
 probability, as if the model had written a column. A model step with `as:` makes
 its choice a column of the chooser for the rest of the year; that column is a view
-of the log, not a stored copy.
+of the log, not a stored copy. The column holds the alternative's name, or a whole
+number when the spec names its alternatives by whole numbers (`alternatives: [0, 1, 2]`).
 
 ## Explain
 

@@ -324,10 +324,13 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     alts = raw.get("alternatives")
     if not isinstance(alts, list) or not alts:
         raise SpecError(f"{where}: alternatives must be a list of names")
+    alts = [str(a) for a in alts]                    # alternatives: [0, 1, 2] are named "0", "1", "2"
     if len(set(alts)) != len(alts):
         raise SpecError(f"{where}: alternatives are listed more than once")
+    raw = {**raw, **{k: {str(a): v for a, v in raw[k].items()}
+                     for k in ("utilities", "availability") if isinstance(raw.get(k), dict)}}
 
-    sets = {k: list(v) for k, v in (raw.get("sets") or {}).items()}
+    sets = {k: [str(m) for m in v] for k, v in (raw.get("sets") or {}).items()}
     for s, members in sets.items():
         unknown = [m for m in members if m not in alts]
         if unknown:
@@ -601,7 +604,8 @@ class _Expand(ast.NodeTransformer):
 
     def visit_Name(self, node):
         if self.loop and node.id == self.loop[0]:
-            return ast.Constant(self.loop[1])
+            v = self.loop[1]                   # alternatives [5, 6, 7]: the loop variable is a number
+            return ast.Constant(int(v) if isinstance(v, str) and v.lstrip("-").isdigit() else v)
         if node.id in self.locals:
             self.used.add(node.id)
             # share the local's tree (no deep copy) and tag it, so parsing stays linear

@@ -49,6 +49,14 @@ def test_view_decodes_labels(world):
     assert s["label"].to_list() == ["bus", "car", "walk"] and s["share"].to_list() == [0.25, 0.25, 0.5]
 
 
+def test_view_of_whole_number_alternatives_is_a_number_column(world):
+    log = ChoiceLog(world)
+    log.record(run="run", year=2026, model="cars", chooser="tours", keys=np.arange(1, 4), options=[2, 0, 1],
+               prob=[0.5] * 3, logsum=[0.1] * 3, weight=[1.0] * 3, labels=["0", "1", "2"])
+    v = log.view("cars", year=2026)
+    assert v["cars"].dtype == pl.Int64 and v["cars"].to_list() == [2, 0, 1]
+
+
 def test_rerun_replaces_the_same_run_year_and_model(world):
     log = ChoiceLog(world)
     _modes(log)
