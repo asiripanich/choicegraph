@@ -16,7 +16,6 @@ Every option is the project's to write in its step; none has a default.
 from __future__ import annotations
 
 import numpy as np
-import polars as pl
 
 from ...core.choice import EntityChoice, run_match, run_named
 from ...spec import SpecError
