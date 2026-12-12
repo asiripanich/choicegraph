@@ -261,8 +261,10 @@ class Project:
             if model.sequence is not None:
                 result = self._run_rounds(model, compiled, snap, data, ctx, choosers)
             else:
+                entity = (model.alternatives_from if model.alternatives_table is None
+                          and model.alternatives_from in self.declarations.entities else None)
                 result = run_named(compiled, data, choosers, year=year, streams=self.streams,
-                                   kind=ctx.mode, explain=explain)
+                                   kind=ctx.mode, explain=explain, entity=entity)
         self.log.record(run=self.run_id, year=year, model=result.model, chooser=result.chooser, keys=result.keys,
                         options=result.options, prob=result.prob, logsum=result.logsum, weight=result.weight,
                         labels=result.labels, alternatives=result.alternatives, kind=result.kind,
