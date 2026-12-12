@@ -274,7 +274,34 @@ A row with no origin or destination (null or negative) gets null. The skim name 
 period are written out, so `choicegraph graph` draws which skims each table reads and
 no Python needs to name a skim (ActivitySim's annotate steps become YAML).
 
-**Links** (`from`, `to`, `dated`, `many`) join entities: a person's `household`, a
+A derived attribute can also sum up related rows with `count`, `sum`, `any` or `mean`.
+The rows are a link to many rows from this entity, or the `back:` name of a link that
+points at it:
+
+```yaml
+links:
+  household:    {from: persons, to: households, back: members}
+  participants: {from: tours, to: persons, many: true}
+entities:
+  households:
+    derived:
+      n_workers: count(members, worker)          # persons whose household is this one
+      has_child: any(members, age < 18)
+  tours:
+    derived:
+      n_participants: count(participants)
+      mean_age: mean(participants, age)
+```
+
+The expression inside reads the related rows' columns and link paths. With no
+related rows, `count` and `sum` give 0, `any` gives false and `mean` gives null.
+Lint checks the rows name and the columns read inside.
+
+Derived columns are worked out one at a time, so the two tables can lean on each
+other: households can count persons by a person column while persons read
+`household.n_workers`. Only a column that ends up reading itself is an error.
+
+**Links** (`from`, `to`, `dated`, `many`, `back`) join entities: a person's `household`, a
 household's `home_zone`, a firm's `building`. A link with one target per source
 reads as a column in a snapshot.
 
