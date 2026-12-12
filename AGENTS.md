@@ -16,6 +16,7 @@ uv run pytest --runbenchmark                                       # also run te
 uv run pytest -q --runslow                                         # what CI runs on every PR
 uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
 uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
+uv run pytest -q --runslow --cov                                   # tests with coverage; CI fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph run PROJECT                                     # run the project in its run order
@@ -71,7 +72,8 @@ These were decided by the project owner. Don't change them without being asked.
   needs. Core changes that alter shared design or other projects (like link naming)
   get their own PR first.
 - **Tests stay quick.** Tiny fixtures by default; anything over about a second gets
-  `@pytest.mark.slow` (or `benchmark` if it needs outside data).
+  `@pytest.mark.slow` (or `benchmark` if it needs outside data). The test run fails
+  any unmarked test that takes over 2 s (`QUICK_LIMIT` in `tests/conftest.py`).
 - **Parity is risk based.** While porting a model, check it with tiny tests and a quick
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.
