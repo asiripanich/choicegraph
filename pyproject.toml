@@ -30,6 +30,7 @@ dev = [
     "ruff==0.16.9",
     "mypy>=2.4.1",
     "types-pyyaml>=6.0.12.20261206",
+    "pytest-cov>=7.1.0",
 ]
 docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
 
@@ -66,3 +67,10 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = ["numba.*", "h5py.*", "pyarrow.*", "openmatrix.*"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["choicegraph"]
+
+[tool.coverage.report]
+fail_under = 85   # total is about 89%; Numba kernel bodies in fused.py count as missed
+skip_covered = true
