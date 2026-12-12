@@ -408,7 +408,8 @@ sequence:
   # previous_by: person     # whose last choice fills <col>_previous; defaults to timetable
 ```
 
-The alternatives need `start` and `end` columns. The windows last for the year:
+The alternatives need `start` and `end` columns; they can be a grid or a declared table
+the inputs load (`alternatives_from: tdd_alts`). The windows last for the year:
 every sequence model with the same timetable owner and alternatives table reads and
 fills the same windows, so joint and non-mandatory scheduling see the mandatory tours,
 as in ActivitySim. They also continue the same chains: a step's first round reads
@@ -461,6 +462,9 @@ attribute instead of once per alternative:
 logsum_inputs:
   tour_mode: {out_period: alt.out_period, in_period: alt.in_period}
 ```
+
+Lint takes the columns `logsum_inputs` names as given to the sub-model, so the
+choosers need not have them.
 
 Scheduling stays a micro-simulation step: each choice changes the windows the
 next one sees, so there is no fractional version.

@@ -17,7 +17,7 @@ entities:
       is_cbd: area_type == 1
   households:
     key: household_id
-    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw]
+    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership]   # auto_ownership: the model's choice
     derived:                                    # annotate_households.csv
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
@@ -140,3 +140,19 @@ entities:
     attrs: [body_type, fuel_type, vehicle_year, NumMakes, NumModels, MPG, Range, NewPrice, auto_operating_cost, co2gpm]
     derived:
       age: 1 + 2017 - vehicle_year              # FLEET_YEAR 2017
+  tdd_alts:                                   # tour_departure_and_duration_alternatives.csv
+    key: tdd
+    attrs: [start, end]
+    derived:
+      duration: end - start
+      # skim periods of network_los.yaml (hours up to 5 EA, 9 AM, 14 MD, 18 PM, then EV)
+      out_period: where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))
+      in_period: where(end <= 5, 'EA', where(end <= 9, 'AM', where(end <= 14, 'MD', where(end <= 18, 'PM', 'EV'))))
+      # the mode choice logsum's duration: from the out period's representative start to the
+      # in period's representative end (tour_departure_and_duration_segments.csv)
+      ls_duration_work: |-
+        where(in_period == 'EA', 5, where(in_period == 'AM', 8, where(in_period == 'MD', 13, where(in_period == 'PM', 17, 23))))
+        - where(out_period == 'EA', 3, where(out_period == 'AM', 6, where(out_period == 'MD', 10, where(out_period == 'PM', 15, 19))))
+      ls_duration_school: |-
+        where(in_period == 'EA', 5, where(in_period == 'AM', 9, where(in_period == 'MD', 13, where(in_period == 'PM', 17, 22))))
+        - where(out_period == 'EA', 3, where(out_period == 'AM', 7, where(out_period == 'MD', 10, where(out_period == 'PM', 15, 18))))

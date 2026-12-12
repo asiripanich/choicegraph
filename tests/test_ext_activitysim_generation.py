@@ -68,6 +68,32 @@ def test_micro_makes_a_row_per_count(tmp_path):
     assert cg.view("tours", 2026).height == 0              # lasts: year
 
 
+def test_links_follow_the_choosers_links_by_type(tmp_path):
+    # tours get a destination from the person's work or school zone, and unscheduled
+    # columns the tours declare (start) start empty
+    root = make(tmp_path, WITH.replace("set: {tour_category: mandatory}}",
+                                       "set: {tour_category: mandatory}, "
+                                       "links: {destination: {work: work_zone, school: school_zone}}}"))
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(
+        "entities:\n"
+        "  zones: {key: zone_id, attrs: []}\n"
+        "  persons: {key: person_id, attrs: [worker], links: {work_zone: {to: zones}, school_zone: {to: zones}}}\n"
+        "  tours: {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, "
+        "tour_type_count, start], links: {person: {to: persons}, destination: {to: zones}}}\n")
+    (root / "data.py").write_text(DATA + '''    world.add("zones", pl.DataFrame({"zone_id": [7, 8]}), year)
+    world.link("persons.work_zone", [1, 2, 3], [7, 7, 8], year)
+    world.link("persons.school_zone", [1, 2, 3], [8, 8, 7], year)
+''')
+    cg = choicegraph.open(root)
+    cg.simulate()
+    t = cg.view("tours", 2025)
+    zone = {("work", 1): 7, ("work", 2): 7, ("work", 3): 8, ("school", 1): 8, ("school", 2): 8, ("school", 3): 7}
+    for typ, person, dest in t.select("tour_type", "person", "destination").iter_rows():
+        assert dest == zone[(typ, person)]
+    assert t["start"].null_count() == t.height
+
+
 def test_fractional_rows_carry_choice_weights(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.run("travel", 2025, mode="fractional")

@@ -30,7 +30,7 @@ covers every model ActivitySim 1.6.0 registers.
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition, trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable) |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory tour frequency done on MTC |
-| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done |
+| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
 
@@ -83,6 +83,20 @@ see the vehicles picked in earlier rounds, as ActivitySim's preprocessor does. O
 runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
 operating cost all match ActivitySim within 2 standard errors
 (`benchmarks/activitysim/scripts/mtc_vehicle_parity.py`).
+
+## Scheduling
+
+`activitysim.mandatory_tour_scheduling` picks each mandatory tour's start and end hour
+from the `tdd_alts` table (ActivitySim's tour_departure_and_duration_alternatives.csv,
+which the MTC inputs load), on the persons' time windows. ActivitySim segments the
+model by purpose, so the MTC project uses it twice, a work spec and then a school
+spec. The school step continues the work step's windows and tour order, so a
+work_and_school person's school tour starts after the work tour ends, as in ActivitySim.
+Each spec's `prepare:` block gives the tour the person's columns and what the tour mode
+logsum reads; `logsum_inputs` evaluates that logsum once per pair of periods.
+`tdd_alts` holds the periods and the logsum's durations by purpose as derived columns.
+Over 4 seeds on the full MTC sample, start, end and duration shares by purpose were
+within noise of ActivitySim 1.6.0 (77 cells, 4 over 2 se, none over 3).
 
 ## Kinds
 
@@ -155,8 +169,13 @@ work_and_school,1,1
     columns: {type: tour_type, num: tour_num, count: tour_count,
               type_num: tour_type_num, type_count: tour_type_count}
     set: {tour_category: mandatory}
+    links: {destination: {work: work_zone, school: school_zone}}   # optional
     lasts: year                  # year: the rows are gone next year; forever: they stay
 ```
+
+`links:` gives each new row a link, by its type, from the chooser's links: a work
+tour's destination is the person's work zone, as ActivitySim sets it. Columns the new
+rows' table declares but the kind doesn't fill (a tour's start and end) start empty.
 
 The extension defines `activitysim.mandatory_tour_frequency` with all of these
 options but `counts:`, so the MTC project's step names only its spec and the

@@ -362,6 +362,10 @@ class Project:
         link = owner_link(model, self.declarations)
         owner = link.target
         own_key = self.declarations.entities[owner].key
+        table = model.alternatives_from
+        if (model.alternatives_table is None and table in self.declarations.entities
+                and table not in data.tables):         # alternatives from a table like tdd_alts
+            data = data.with_table(table, ctx.table(table), self.declarations.entities[table].key)
         alts = model.alternatives_table if model.alternatives_table is not None else data.table(model.alternatives_from)
         alt_id = (model.alternatives_from if model.alternatives_table is not None
                   else data.id_column(model.alternatives_from))

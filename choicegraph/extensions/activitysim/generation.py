@@ -20,6 +20,8 @@ The step's `with:` names everything the rows get, so nothing is hidden:
       type_num: tour_type_num         #   1.. within the type (optional)
       type_count: tour_type_count     #   how many of the type (optional)
     set: {tour_category: mandatory}   # fixed values (optional)
+    links:                            # links of the new rows, by type, from the chooser's links (optional)
+      destination: {work: work_zone, school: school_zone}
     lasts: year                       # year: the rows are gone next year; forever: they stay
 
 Every logged choice row makes its rows with the row's weight, so in micro mode
@@ -34,7 +36,7 @@ import polars as pl
 from ...core.choice import run_named
 from ...spec import SpecError
 
-_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts"}
+_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts", "links"}
 _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
 
@@ -46,14 +48,42 @@ def generation(step, model, compiled):
                        explain=step.step.options.get("explain", True))
     rows = make_rows(result, _counts(step, model, opts, result.labels), opts)
     if rows.height:
-        key = step.project.declarations.entities[opts["makes"]].key
+        entity = step.project.declarations.entities[opts["makes"]]
         keys = step.world.new_keys(opts["makes"], rows.height)
-        step.world.add(opts["makes"], rows.drop("_parent").with_columns(pl.Series(key, keys)), step.year)
+        new = rows.drop("_parent").with_columns(pl.Series(entity.key, keys))
+        new = new.with_columns(pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns)   # filled later (start, end)
+        step.world.add(opts["makes"], new, step.year)
         link = step.project.declarations.link(opts["makes"], opts["link"])
         step.world.link(link.id, keys, rows["_parent"].to_numpy(), step.year)
+        _set_links(step, model, opts, choosers, rows, keys)
         if opts["lasts"] == "year":
             step.world.remove(opts["makes"], keys, step.year + 1)
     return result
+
+
+def _set_links(step, model, opts, choosers, rows, keys) -> None:
+    """links: each new row's link takes its chooser's value of the column its type names."""
+    decl = step.project.declarations
+    by_key = choosers[decl.entities[model.choosers].key].to_numpy()
+    order = np.argsort(by_key)
+    at = order[np.searchsorted(by_key, rows["_parent"].to_numpy(), sorter=order)]
+    types = rows[opts["columns"]["type"]].to_numpy()
+    for name, by_type in (opts.get("links") or {}).items():
+        link = decl.link(opts["makes"], name)
+        if link is None or link.many:
+            raise SpecError(f"{model.name}: links: {name!r} is not a link to one row from {opts['makes']}")
+        src, dst = [], []
+        for typ, col in by_type.items():
+            if typ not in opts["types"] or col not in choosers.columns:
+                raise SpecError(f"{model.name}: links: {name}: {typ}: {col} needs a type in types: "
+                                f"and a column of {model.choosers}")
+            m = types == typ
+            v = choosers[col].to_numpy()[at[m]]
+            ok = ~pl.Series(v).is_null().to_numpy()
+            src.append(keys[m][ok])
+            dst.append(v[ok])
+        if src and sum(len(a) for a in src):
+            step.world.link(link.id, np.concatenate(src), np.concatenate(dst).astype(np.int64), step.year)
 
 
 def make_rows(result, counts: np.ndarray, opts: dict) -> pl.DataFrame:

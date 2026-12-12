@@ -62,7 +62,17 @@ models:
       types: [work, school]
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: mandatory}
+      links: {destination: {work: work_zone, school: school_zone}}   # ActivitySim's tour destination
       lasts: year
+  mandatory_tour_scheduling:
+    description: >
+      Each mandatory tour's start and end hour (ActivitySim's mandatory_tour_scheduling),
+      among the tdd_alts table, tour 1 of every person before tour 2, on the persons'
+      time windows. ActivitySim segments the model by tour purpose, so a project uses it
+      once per segment (a work spec, then a school spec); the second step continues the
+      first's windows and tour order. The spec's sequence: block keeps start, end and
+      duration on the tours.
+    choosers: tours
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
