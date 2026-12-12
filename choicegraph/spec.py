@@ -198,6 +198,17 @@ class Sequence:
 
 
 @dataclass(frozen=True)
+class Sample:
+    """`sample: {size: 30, spec: x_sample.yaml}` on a destination model: each chooser
+    draws `size` alternatives, with replacement, from the probabilities of the simpler
+    sample model, and chooses among the ones drawn, as ActivitySim does. The utility
+    gains min(log(pick_count / prob), 60) for each drawn alternative, the correction
+    for sampling, and the model's logsums are worked out for drawn pairs only."""
+    size: int
+    spec: str                                     # path, resolved relative to the spec file
+
+
+@dataclass(frozen=True)
 class ChoiceModel:
     name: str
     choosers: str
@@ -219,6 +230,7 @@ class ChoiceModel:
     sequence: Sequence | None = None              # round-by-round choice (scheduling)
     logsums: dict = field(default_factory=dict)   # logsum.<name> -> spec file of that model
     prepare: Prepare | None = None                # columns this model makes on its choosers
+    sample: Sample | None = None                  # destination models: choose among a sample of zones
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -276,7 +288,25 @@ def load_spec(path: str | Path) -> ChoiceModel:
         object.__setattr__(model, "coefficients", str((path.parent / model.coefficients).resolve()))
     if model.logsums:
         object.__setattr__(model, "logsums", {n: str((path.parent / f).resolve()) for n, f in model.logsums.items()})
+    if model.sample:
+        object.__setattr__(model, "sample", Sample(model.sample.size, str((path.parent / model.sample.spec).resolve())))
     return model
+
+
+def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
+    """The sample model a destination model names under sample:, checked to choose
+    among the same alternatives for the same choosers."""
+    sub = load_spec(model.sample.spec)
+    where = f"{model.name}: sample: {Path(model.sample.spec).name}"
+    if sub.choosers != model.choosers or sub.alternatives_from != model.alternatives_from:
+        raise SpecError(f"{where} must choose among {model.alternatives_from} for {model.choosers}, "
+                        f"as {model.name} does; it chooses among {sub.alternatives_from} for {sub.choosers}")
+    if sub.sample:
+        raise SpecError(f"{where} has a sample of its own; a sample model chooses among every alternative")
+    if sub.prepare:
+        raise SpecError(f"{where} has a prepare: block, which never runs; it reads the columns "
+                        f"{model.name}'s prepare: makes")
+    return sub
 
 
 def parse_spec(raw: dict) -> ChoiceModel:
@@ -444,7 +474,21 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         sequence=_parse_sequence(raw.get("sequence"), alt_from, alt_table, f"{where}.sequence"),
         logsums=_parse_logsums(raw.get("logsums"), f"{where}.logsums"),
         prepare=_parse_prepare(raw.get("prepare"), f"{where}.prepare"),
+        sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
     )
+
+
+def _parse_sample(raw, where: str) -> Sample | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) != {"size", "spec"}:
+        raise SpecError(f"{where}: expected size: and spec:, e.g. sample: {{size: 30, spec: x_sample.yaml}}")
+    size, spec = raw["size"], str(raw["spec"])
+    if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+        raise SpecError(f"{where}.size: expected a whole number of draws, at least 1; got {size!r}")
+    if not spec.endswith(".yaml"):
+        raise SpecError(f"{where}.spec: expected a spec file (.yaml); got {spec!r}")
+    return Sample(size, spec)
 
 
 def _parse_logsums(raw, where: str) -> dict:
@@ -858,6 +902,8 @@ def _check_structure(model: ChoiceModel) -> None:
         raise SpecError(f"{model.name}: alternatives_from needs exactly one template alternative")
     if model.shadow_price and not model.alternatives_from:
         raise SpecError(f"{model.name}: shadow_price needs a destination model (alternatives_from)")
+    if model.sample and not model.alternatives_from:
+        raise SpecError(f"{model.name}: sample needs a destination model (alternatives_from)")
     seen: set[str] = set()
     nest_names = {n.name for n in model.nests}
     for nest in model.nests:
