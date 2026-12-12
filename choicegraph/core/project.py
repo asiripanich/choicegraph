@@ -231,16 +231,19 @@ class Project:
                 pkg.function(step.target)(ctx)
                 continue
             result = self._run_model(ctx)
-            out.append(result)
+            if result is not None:
+                out.append(result)
         return out
 
-    def _run_model(self, ctx: "StepContext") -> ChoiceResult:
+    def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:
         step, year = ctx.step, ctx.year
         model, compiled = self.model(step)
         explain = step.options.get("explain", True)
         snap = self.world.snapshot(year)
         if "kind" in step.options:                     # an extension's model kind runs the project's spec
             result = find_kind(step.options["kind"])(ctx, model, compiled)
+            if result is None:                         # the kind wrote columns; nothing was chosen
+                return None
         elif isinstance(model, JointModel):            # CDAP: a group's members choose together
             members = ctx.table(model.choosers)
             data = snap.context(model.choosers, choosers=members, table=ctx.table)

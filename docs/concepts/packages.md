@@ -78,3 +78,8 @@ The step runs as a model step with the extension's `as:`, `link:`, `kind:` and
 as a file of its own, but can't change the extension's. `choicegraph graph` and
 `lint` show each step's `use:` beside the spec, and lint checks that the spec's
 choosers are the ones the extension's model names.
+
+Most kinds make a choice, which the step logs like any model's. A kind can also
+work out columns without choosing anything, such as zone accessibility: the step
+then logs nothing, and `graph` and `lint` show the columns it writes, so later
+steps can read them.

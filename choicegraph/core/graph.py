@@ -111,6 +111,16 @@ class _Scan:
     doc: str = ""
 
 
+def _kind_writes(step: StepDecl) -> dict[str, list[str]]:
+    """Columns a model kind writes instead of a choice (entity -> names), when the
+    kind says: its function's `writes(model)`. Problems are reported elsewhere."""
+    try:
+        writes = getattr(find_kind(step.options["kind"]), "writes", None)
+        return writes(load_model(step.target)) if writes else {}
+    except (SpecError, OSError):
+        return {}
+
+
 def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
     """What a python step does, read from its source with ast (it is not run)."""
     mod, _, fn = dotted.rpartition(".")
@@ -212,6 +222,9 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
                 spec = step.options["as"]
                 column = spec if isinstance(spec, str) else next(iter(spec))
                 made.setdefault("*", set()).add(column)
+            if step.kind == "model" and "kind" in step.options:     # columns a kind writes
+                for ent, cols in _kind_writes(step).items():
+                    made.setdefault(ent, set()).update(cols)
 
     for name in names:
         pkg = decl.packages.get(name)
@@ -377,6 +390,12 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
     if "as" in opts:
         a = opts["as"]
         g.edge(sid, _eid(chooser), "writes", a if isinstance(a, str) else next(iter(a)), dashed=True)
+    if "kind" in opts:
+        if _kind_writes(step):                         # a kind that works out columns chooses nothing
+            detail[0] = f"works out {chooser} columns; nothing is chosen"
+        for ent, cols in _kind_writes(step).items():
+            detail.append("writes " + ", ".join(f"{ent}.{c}" for c in cols))
+            g.edge(sid, _eid(ent), "writes", ", ".join(cols), dashed=True)
     if "link" in opts:
         link = decl.links.get(opts["link"])
         if link is None:
