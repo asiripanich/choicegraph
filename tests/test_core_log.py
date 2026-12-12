@@ -19,14 +19,14 @@ entities:
   firms: {key: firm_id}
   tours: {key: tour_id}
 links:
-  located_in: {from: buildings, to: zones, dated: true}
+  zone: {from: buildings, to: zones, dated: true}
 """)
     decl = Declarations()
     decl.add(load_package(root))
     w = World(decl)
     w.add("zones", pl.DataFrame({"zone_id": [1, 2], "cbd": [True, False]}), 2025)
     w.add("buildings", pl.DataFrame({"bldg_id": [10, 11, 12], "rent": [5.0, 4.0, 3.0]}), 2025)
-    w.link("located_in", [10, 11, 12], [1, 1, 2], 2025)
+    w.link("zone", [10, 11, 12], [1, 1, 2], 2025)
     return w
 
 
@@ -75,9 +75,9 @@ def test_chosen_attribute_reads_the_world_as_of_the_year(world):
     log = ChoiceLog(world)
     log.record(run="run", year=2026, model="firm_location", chooser="firms", keys=[1, 2, 3], options=[10, 11, 12],
                prob=[0.2, 0.3, 0.4], logsum=[0.0] * 3, weight=[1.0] * 3, alternatives="buildings")
-    assert log.where(model="firm_location", year=2026, chosen_located_in=1).frame["key"].to_list() == [1, 2]
-    world.link("located_in", [11], [2], 2026)                    # building 11 is in zone 2 from 2026
-    assert log.where(model="firm_location", year=2026, chosen_located_in=1).frame["key"].to_list() == [1]
+    assert log.where(model="firm_location", year=2026, chosen_zone=1).frame["key"].to_list() == [1, 2]
+    world.link("zone", [11], [2], 2026)                    # building 11 is in zone 2 from 2026
+    assert log.where(model="firm_location", year=2026, chosen_zone=1).frame["key"].to_list() == [1]
     assert log.view("firm_location", year=2026)["firm_location"].to_list() == [10, 11, 12]
 
 

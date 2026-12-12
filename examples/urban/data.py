@@ -96,10 +96,10 @@ def build(world, year: int, *, packages=None, households: int = 1500, firms: int
     add("zones", zones)
     add("households", hh)
     add("persons", persons)
-    link("lives_in", hh["hh_id"].to_numpy(), home)
-    link("member_of", persons["person_id"].to_numpy(), member)
+    link("home_zone", hh["hh_id"].to_numpy(), home)
+    link("household", persons["person_id"].to_numpy(), member)
     w = persons.filter(pl.col("worker"))["person_id"].to_numpy()
-    link("works_at", w, rng.choice(ZONES, len(w), p=jobs / jobs.sum()))
+    link("work_zone", w, rng.choice(ZONES, len(w), p=jobs / jobs.sum()))
 
     # ---- parcels, buildings and firms --------------------------------------
     if "firms" not in decl.entities:
@@ -122,9 +122,9 @@ def build(world, year: int, *, packages=None, households: int = 1500, firms: int
                               "use": rng.choice(["office", "industrial", "retail"], nb, p=[0.5, 0.3, 0.2]),
                               "price": price.round(1)})
     add("buildings", buildings)
-    link("located_on", buildings["bldg_id"].to_numpy(), b_parcel)
+    link("parcel", buildings["bldg_id"].to_numpy(), b_parcel)
     f = pl.DataFrame({"firm_id": np.arange(1, n_f + 1),
                       "sector": rng.choice(["services", "industry", "retail"], n_f), "employees": employees,
                       "weight": np.ones(n_f)})
     add("firms", f)
-    link("occupies", f["firm_id"].to_numpy(), buildings["bldg_id"].to_numpy()[pick])
+    link("building", f["firm_id"].to_numpy(), buildings["bldg_id"].to_numpy()[pick])

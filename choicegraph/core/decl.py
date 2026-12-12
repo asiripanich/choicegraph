@@ -7,16 +7,20 @@ that holds its entity and link declarations):
     reads: [travel.logsum]
     steps:
       - model: models/firm_location.yaml
-        link: occupies
+        link: building
       - python: steps.update_vacancy
 
     # entities.yaml
     entities:
-      buildings: {key: bldg_id, attrs: [floorspace, use], derived: {zone: located_on.zone_id}}
+      buildings: {key: bldg_id, attrs: [floorspace, use], derived: {zone: parcel.zone_id}}
       firms:     {key: firm_id, attrs: [sector, employees], weight: true}
     links:
-      located_on: {from: buildings, to: parcels}
-      occupies:   {from: firms, to: buildings, dated: true}
+      parcel:   {from: buildings, to: parcels}
+      building: {from: firms, to: buildings, dated: true}
+
+A link is named after the thing it points to (building, home_zone,
+participants for a link to many rows), so paths read as nouns:
+firm.building.parcel.zone_id.
 
 The core knows nothing about households or tours. Several packages may
 declare the same entity: the keys must agree and the attributes are united,
@@ -243,8 +247,10 @@ class Declarations:
             for end in (link.source, link.target):
                 if end not in self.entities:
                     problems.append(f"link {link.name}: entity {end!r} is not declared by any loaded package")
-            if link.name in self.entities.get(link.source, EntityDecl("", "")).attrs:
-                problems.append(f"link {link.name}: clashes with an attribute of {link.source}")
+            source = self.entities.get(link.source, EntityDecl("", ""))
+            if link.name in source.attrs or link.name in source.derived or link.name == source.key:
+                problems.append(f"link {link.name}: clashes with an attribute of {link.source}; "
+                                f"name a link after the thing it points to, in a word {link.source} doesn't use")
         aliases = {}
         for e in self.entities.values():
             if e.alias:
@@ -270,7 +276,7 @@ class Declarations:
         return [link for link in self.links.values() if link.source == entity and not link.many]
 
     def resolve_path(self, entity: str, path: str) -> tuple[list[LinkDecl], str] | None:
-        """located_on.zone_id from buildings -> ([located_on], 'zone_id'); None if it does not resolve."""
+        """parcel.zone_id from buildings -> ([parcel], 'zone_id'); None if it does not resolve."""
         parts = path.split(".")
         hops, current = [], entity
         for p in parts[:-1]:

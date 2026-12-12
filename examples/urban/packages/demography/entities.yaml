@@ -4,5 +4,5 @@ entities:
                derived: {age: year - birth_year}}
   zones:      {key: zone_id, attrs: [dwellings], derived: {zone: zone_id}}
 links:
-  member_of: {from: persons, to: households, dated: true}
-  lives_in:  {from: households, to: zones, dated: true}
+  household: {from: persons, to: households, dated: true}
+  home_zone: {from: households, to: zones, dated: true}

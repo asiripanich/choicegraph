@@ -147,7 +147,7 @@ class _Rewrite(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Attribute(self, node):
-        return node                         # p.x, chooser.x, made_by.x stay as they are
+        return node                         # p.x, chooser.x, person.x stay as they are
 
     def visit_Name(self, node):
         if node.id in FUNCTIONS or node.id == PARAM:
