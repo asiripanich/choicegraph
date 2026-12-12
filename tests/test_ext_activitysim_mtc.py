@@ -39,6 +39,7 @@ def test_starter_project_runs_activitysim_models_in_order():
         "joint_tour_composition",
         "joint_tour_participation",
         "joint_tour_destination",
+        "joint_tour_scheduling",
     ]
 
 
