@@ -71,11 +71,14 @@ def _pytest_options() -> list[tuple[str, str]]:
 
 
 def commands() -> str:
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    project = pyproject["project"]
     extras = ", ".join(project.get("optional-dependencies", {}))
-    lines = [('python -m pip install -e ".[test]"', f"setup, Python {project['requires-python']}; extras: {extras}"),
-             ("python -m pytest", "quick suite; run this while developing (tiers in tests/conftest.py)")]
-    lines += [(f"python -m pytest {flag}", help_) for flag, help_ in _pytest_options()]
+    groups = ", ".join(g for g in pyproject.get("dependency-groups", {}) if g != "dev")
+    lines = [("uv sync", f"setup: environment from uv.lock, Python {project['requires-python']}; "
+                         f"add --extra ({extras}) or --group ({groups})"),
+             ("uv run pytest", "quick suite; run this while developing (tiers in tests/conftest.py)")]
+    lines += [(f"uv run pytest {flag}", help_) for flag, help_ in _pytest_options()]
     tests = _workflow("tests.yml")
     lines.append((_step_run(tests, "Run tests"), "what CI runs on every PR"))
     lines += [(run, note) for name, note in CHECKS.items() if (run := _step_run(tests, name, required=False))]
@@ -86,7 +89,7 @@ def commands() -> str:
     helps = {c.dest: c.help for c in sub._choices_actions}
     for name, parser in sub.choices.items():
         args = " ".join(a.dest.upper() for a in parser._actions if not a.option_strings)
-        lines.append((f"python -m choicegraph {name} {args}", helps.get(name, "")))
+        lines.append((f"uv run choicegraph {name} {args}", helps.get(name, "")))
 
     docs = _workflow("docs.yml")
     triggers = docs.get("on", docs.get(True)) or {}

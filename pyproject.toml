@@ -21,7 +21,10 @@ choicegraph = "choicegraph.cli:main"
 
 [project.optional-dependencies]
 omx = ["h5py>=3.8"]
-test = ["pytest>=8", "h5py>=3.8", "ruff==0.16.9"]
+
+# Development tools, installed by `uv sync` (dev is uv's default group); not part of the package.
+[dependency-groups]
+dev = ["pytest>=8", "h5py>=3.8", "ruff==0.16.9"]
 docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
 
 [tool.setuptools.packages.find]

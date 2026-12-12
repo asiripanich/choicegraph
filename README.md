@@ -34,8 +34,8 @@ can publish it to GitHub Pages; it runs only when started by hand for now, becau
 Pages isn't available for this private repository. Build it locally:
 
 ```
-python -m pip install -e ".[docs]"
-python -m sphinx -W --keep-going -b html docs docs/_build/html
+uv sync --group docs
+uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 ```
 
 ## Layout
@@ -87,26 +87,26 @@ model's box and lint reports a kind that no installed extension has.
 
 ## Running the tests
 
-Python 3.11 or newer.
+Python 3.11 or newer, with [uv](https://docs.astral.sh/uv/) managing the environment.
 
 ```
-python -m pip install -e ".[test]"
-python -m pytest                 # quick suite, a few seconds
-python -m pytest --runslow       # also the Numba kernel tests (about 20 s the first time)
+uv sync                          # environment from uv.lock, with the dev tools
+uv run pytest                    # quick suite, a few seconds
+uv run pytest --runslow          # also the Numba kernel tests (about 20 s the first time)
 ```
 
 Tests are sized for quick development: the default run skips tests marked `slow`
 (they compile the Numba kernels) and `benchmark` (they need data from outside the
 repository). CI runs `--runslow`. The ActivitySim parity check is a benchmark test:
-`CHOICEGRAPH_BENCH_DATA=<folder with x1/ and skims_stm/> python -m pytest --runbenchmark tests/test_activitysim_parity.py`.
+`CHOICEGRAPH_BENCH_DATA=<folder with x1/ and skims_stm/> uv run pytest --runbenchmark tests/test_activitysim_parity.py`.
 Keep new tests to well under a second; mark anything slower.
 
 ## Running an example
 
 ```
-python examples/run_example.py
-python examples/run_shadow_pricing.py
-python examples/urban/run_examples.py      # the general core: a 2026-2040 land use, demography and travel loop
+uv run python examples/run_example.py
+uv run python examples/run_shadow_pricing.py
+uv run python examples/urban/run_examples.py      # the general core: a 2026-2040 land use, demography and travel loop
 ```
 
 ## The command line
@@ -119,7 +119,7 @@ choicegraph run     examples/urban --out runs/urban   # the run order in project
 choicegraph explain runs/urban firm_location --year 2031 --where chosen_zone=412
 ```
 
-`python -m choicegraph` works the same without installing the command.
+Inside the repository, `uv run choicegraph ...` runs the command from the project's environment.
 
 ## Releases
 
