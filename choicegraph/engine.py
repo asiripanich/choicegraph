@@ -28,7 +28,7 @@ import polars as pl
 from .data import PeriodGroups, DataContext, DataError
 from .rng import RandomStreams, StepStream
 from .shadow import ALL, ShadowPrices
-from .spec import ChoiceModel, Nest, Ref, SpecError
+from .spec import SKIM_NS, ChoiceModel, Nest, Ref, SpecError
 
 BRANCH_ID = "row_id"
 
@@ -239,6 +239,7 @@ class BoundModel:
             self.alt_names = self.spec.alternative_names
         self.J = len(self.alt_names)
         if build:
+            self._warm_skims()
             self.X, self.fixed, self.avail = self._design()
             self.beta = self._coefficient_matrix()
             stranded = ~self.avail.any(axis=1)
@@ -246,6 +247,21 @@ class BoundModel:
             if stranded.any() and not getattr(compiled, "allow_stranded", False):
                 raise DataError(f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
                                 f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}")
+
+    def _warm_skims(self) -> None:
+        """Ask a lazy skim store to read, up front, the skims this step declares
+        for the periods its choosers use (a no-op for in-memory skims)."""
+        warm = getattr(self.ctx.skims, "warm", None)
+        if warm is None:
+            return
+        names = {r.name for r in self.spec.requires() if r.ns in SKIM_NS}
+        if not names:
+            return
+        periods: set[str] = set()
+        for key in ("period", "back_period"):
+            if self.spec.od.get(key) is not None:
+                periods.update(str(label) for label in self._od(key).labels)
+        warm(names, periods or None)
 
     # ---- data resolution -------------------------------------------------
     def _od(self, key: str):
