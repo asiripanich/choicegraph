@@ -57,6 +57,7 @@ Keep new tests to well under a second; mark anything slower.
 ```
 python examples/run_example.py
 python examples/run_shadow_pricing.py
+python examples/urban/run_examples.py      # the general core: a 2026-2040 land use, demography and travel loop
 ```
 
 ## Releases
