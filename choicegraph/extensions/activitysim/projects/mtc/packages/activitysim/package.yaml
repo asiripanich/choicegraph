@@ -24,7 +24,7 @@ steps:
     with: {workers: [1, 2], children: [6, 7, 8]}   # cdap.yaml PERSON_TYPE_MAP
   - use: activitysim.mandatory_tour_frequency
     spec: models/mandatory_tour_frequency.yaml
-    with: {counts: models/mandatory_tour_frequency_alternatives.csv}
+    with: {counts: mtf_alts}
   # ActivitySim's SPEC_SEGMENTS: work, then school (university students' school tours use
   # the school spec with the univ mode choice logsum)
   - use: activitysim.mandatory_tour_scheduling
@@ -47,7 +47,7 @@ steps:
   #     spec: models/joint_tour_frequency_composition.yaml
   - use: activitysim.joint_tour_frequency
     spec: models/joint_tour_frequency.yaml
-    with: {counts: models/joint_tour_frequency_alternatives.csv}
+    with: {counts: jtf_alts}
   - use: activitysim.joint_tour_composition
     spec: models/joint_tour_composition.yaml
   - use: activitysim.joint_tour_participation
@@ -73,7 +73,7 @@ steps:
     spec: models/tour_mode_choice.yaml
   - use: activitysim.atwork_subtour_frequency
     spec: models/atwork_subtour_frequency.yaml
-    with: {counts: models/atwork_subtour_frequency_alternatives.csv}
+    with: {counts: subtour_alts}
   - use: activitysim.atwork_subtour_destination
     spec: models/atwork_subtour_destination.yaml
   - use: activitysim.atwork_subtour_scheduling
@@ -82,7 +82,7 @@ steps:
     spec: models/tour_mode_choice.yaml
   - use: activitysim.stop_frequency
     spec: models/stop_frequency.yaml
-    with: {counts: models/stop_frequency_alternatives.csv}
+    with: {counts: stop_alts}
   - use: activitysim.trip_purpose
     spec: models/trip_purpose.yaml
   - use: activitysim.trip_destination

@@ -7,11 +7,16 @@ import choicegraph
 from choicegraph.core.graph import describe
 from choicegraph.spec import SpecError
 
-ENTITIES = """
+ALTS = "  mtf_alts: {key: row, attrs: [alt, work, school]}\n"  # the counts table
+
+ENTITIES = (
+    """
 entities:
   persons: {key: person_id, attrs: [worker]}
   tours:   {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, label], links: {person: {to: persons}}}
 """
+    + ALTS
+)
 
 SPEC = """
 model: mandatory_tour_frequency
@@ -27,17 +32,25 @@ coefficients: coef.csv
 COUNTS = "alt,work,school\nnone,0,0\nwork1,1,0\nwork_and_school,1,1\n"
 
 WITH = (
-    "{makes: tours, link: person, counts: counts.csv, types: [work, school], lasts: year, "
+    "{makes: tours, link: person, counts: mtf_alts, types: [work, school], lasts: year, "
     "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
     "type_count: tour_type_count}, set: {tour_category: mandatory}}"
 )
 
-DATA = """
+READ_ALTS = """    from pathlib import Path
+    from choicegraph.extensions.activitysim.inputs import read_alternatives
+    read_alternatives(world, year, Path(__file__).parent, {"mtf_alts": "packages/travel/models/counts.csv"})
+"""
+
+DATA = (
+    """
 import polars as pl
 
 def build(world, year, **_):
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "worker": [1, 1, 1, 0]}), year)
 """
+    + READ_ALTS
+)
 
 
 def make(tmp_path, with_=WITH):
@@ -53,7 +66,7 @@ def make(tmp_path, with_=WITH):
     )
     (pkg / "models" / "mtf.yaml").write_text(SPEC)
     (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb_work,*,3.0,\nb_both,*,2.0,\n")
-    (pkg / "counts.csv").write_text(COUNTS)
+    (pkg / "models" / "counts.csv").write_text(COUNTS)
     return tmp_path
 
 
@@ -90,7 +103,7 @@ def test_links_follow_the_choosers_links_by_type(tmp_path):
         "  zones: {key: zone_id, attrs: []}\n"
         "  persons: {key: person_id, attrs: [worker], links: {work_zone: {to: zones}, school_zone: {to: zones}}}\n"
         "  tours: {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, "
-        "tour_type_count, start], links: {person: {to: persons}, destination: {to: zones}}}\n"
+        "tour_type_count, start], links: {person: {to: persons}, destination: {to: zones}}}\n" + ALTS
     )
     (root / "data.py").write_text(
         DATA
@@ -156,7 +169,7 @@ def test_lints_clean(tmp_path):
         ("{makes: tours}", "needs"),
         (WITH.replace("link: person", "link: nobody"), "link must name"),
         (WITH.replace("lasts: year", "lasts: week"), "lasts"),
-        (WITH.replace("counts.csv", "missing.csv"), "not in the package"),
+        (WITH.replace("counts: mtf_alts", "counts: nmtf_alts"), "not declared"),
         (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
         (WITH[:-1] + ", order: 1}", "unknown"),
         (WITH[:-1] + ", add: -1}", "add:"),
@@ -178,18 +191,21 @@ def test_rows_can_link_to_a_choosers_column(tmp_path):
         "  households: {key: household_id, attrs: [worker, lead]}\n"
         "  persons: {key: person_id, attrs: []}\n"
         "  tours: {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, "
-        "tour_type_count], links: {person: {to: persons}}}\n"
+        "tour_type_count], links: {person: {to: persons}}}\n" + ALTS
     )
     (pkg / "models" / "mtf.yaml").write_text(
         SPEC.replace("unit: persons", "unit: households") + "prepare:\n  derived:\n    point_person: lead * 10\n"
     )
-    (root / "data.py").write_text("""
+    (root / "data.py").write_text(
+        """
 import polars as pl
 
 def build(world, year, **_):
     world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "worker": [1, 1, 1], "lead": [1, 2, 3]}), year)
     world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}), year)
-""")
+"""
+        + READ_ALTS
+    )
     assert not describe(root).problems
     cg = choicegraph.open(root)
     cg.simulate()
@@ -303,3 +319,35 @@ def test_slots_make_a_row_per_filled_slot_in_slot_order(tmp_path):
 def test_slot_errors(tmp_path, with_, msg):
     with pytest.raises(SpecError, match=msg):
         choicegraph.open(make_slots(tmp_path, with_)).simulate()
+
+
+def test_read_alternatives_keys_and_columns(tmp_path):
+    from types import SimpleNamespace
+
+    from choicegraph.extensions.activitysim.inputs import read_alternatives
+
+    (tmp_path / "a.csv").write_text("Alt,x,note\n3,1.5,three\n5,2.5,five\n")
+    (tmp_path / "b.csv").write_text("# a comment\nalt,x\nfirst,1\nsecond,2\n")
+    added = {}
+    world = SimpleNamespace(
+        decl=SimpleNamespace(
+            entities={
+                "a_alts": SimpleNamespace(key="Alt", attrs=["x"]),
+                "b_alts": SimpleNamespace(key="row", attrs=["alt", "x"]),
+            }
+        ),
+        add=lambda name, df, year: added.__setitem__(name, df),
+    )
+    read_alternatives(world, 2025, tmp_path, {"a_alts": "a.csv", "b_alts": "b.csv"})
+    assert added["a_alts"].rows() == [(3, 1.5), (5, 2.5)]  # the file's own key, declared columns only
+    assert added["b_alts"].rows() == [(0, "first", 1), (1, "second", 2)]  # rows numbered from 0
+    with pytest.raises(SpecError, match="not a table"):
+        read_alternatives(world, 2025, tmp_path, {"c_alts": "a.csv"})
+    world.decl.entities["a_alts"].attrs = ["x", "y"]
+    with pytest.raises(SpecError, match=r"lacks a_alts's columns \['y'\]"):
+        read_alternatives(world, 2025, tmp_path, {"a_alts": "a.csv"})
+
+
+def test_counts_table_rows_follow_the_spec_labels(tmp_path):
+    cg = choicegraph.open(make(tmp_path))
+    assert cg.view("mtf_alts", 2025)["alt"].to_list() == ["none", "work1", "work_and_school"]

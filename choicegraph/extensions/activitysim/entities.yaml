@@ -29,6 +29,7 @@ entities:
     key: vehicle_id
     attrs: [vehicle_num]
     links: {household: {to: households, back: vehicles}}
+  # alternatives tables, one per ActivitySim alternatives file (inputs.read_alternatives)
   vehicle_types:   {key: vehicle_type_id, attrs: []}   # vehicle_type_choice's alternatives
   tdd_alts:        {key: tdd, attrs: [start, end]}     # tour scheduling's start-end alternatives
   nmtf_alts:                                  # non-mandatory tour frequency's alternatives: tours by type
@@ -43,8 +44,13 @@ entities:
   # school escorting's alternatives: which children go together (bundle1..3) and who takes
   # each (chauf1..3: 0 nobody, 1 and 3 ride share with chauffeur 1 and 2, 2 and 4 pure escort)
   escort_alts:
-    key: alt
+    key: Alt                                  # the file's own numbers (1 is no escorting)
     attrs: [bundle1, bundle2, bundle3, chauf1, chauf2, chauf3, nbund1, nbund2, nbundles, nrs1, npe1, nrs2, npe2]
+  # the generation steps' counts, by each alternative's label (alt) in file order
+  mtf_alts:     {key: row, attrs: [alt, work, school]}                                # mandatory tour frequency
+  jtf_alts:     {key: row, attrs: [alt, shopping, othmaint, eatout, social, othdiscr]}  # joint tour frequency
+  subtour_alts: {key: row, attrs: [alt, eat, business, maint]}                        # at-work subtour frequency
+  stop_alts:    {key: row, attrs: [alt, out, in]}                                     # stop frequency
   tours:
     key: tour_id
     attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency, stop_frequency]

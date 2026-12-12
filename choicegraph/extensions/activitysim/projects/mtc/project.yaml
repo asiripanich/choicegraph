@@ -6,14 +6,19 @@ packages: [mtc, activitysim]
 base_year: 2025
 seed: 0
 data: inputs.py:build
-options:   # alternatives files sit with the specs that use them, in packages/activitysim/models
+options:
   data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
   skim_store: skims              # float32 skim store made from skims.omx on first run
   households: null               # null: all; a number: the first n households
-  vehicle_types: packages/activitysim/models/vehicle_type_data.csv   # from prototype_mtc_extended, for vehicle_type_choice
-  tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv   # tour scheduling's alternatives
-  nmtf_alts: packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv   # non-mandatory tour frequency's alternatives
-  escort_alts: packages/activitysim/models/school_escorting_alts.csv   # from prototype_mtc_extended, for school escorting
-  jtfc_alts: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv   # from SANDAG ABM3, for joint tour frequency with composition
+  alternatives:                  # ActivitySim's alternatives files, each read into the table it names
+    vehicle_types: packages/activitysim/models/vehicle_type_data.csv                      # from prototype_mtc_extended
+    tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
+    mtf_alts: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv
+    jtf_alts: packages/activitysim/models/joint_tour_frequency_alternatives.csv
+    nmtf_alts: packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv
+    subtour_alts: packages/activitysim/models/atwork_subtour_frequency_alternatives.csv
+    stop_alts: packages/activitysim/models/stop_frequency_alternatives.csv
+    escort_alts: packages/activitysim/models/school_escorting_alts.csv                    # from prototype_mtc_extended
+    jtfc_alts: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv  # from SANDAG ABM3
 run:
   base: [mtc, activitysim]
