@@ -28,6 +28,7 @@ import numpy as np
 import polars as pl
 
 from ..data import DataContext, DataError, Skims
+from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
 from . import expr as cexpr
 from .decl import WEIGHT, Declarations
@@ -38,11 +39,13 @@ _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}     # person and hh are or
 
 
 class World:
-    def __init__(self, decl: Declarations, skims: Skims | None = None, zones: str = "zones"):
+    def __init__(self, decl: Declarations, skims: Skims | None = None, zones: str = "zones",
+                 streams: RandomStreams | None = None):
         problems = decl.check()
         if problems:
             raise DataError("declarations do not fit together:\n  " + "\n  ".join(problems))
         self.decl = decl
+        self._streams = streams or RandomStreams(0)
         self._skims = skims
         self.zones = zones
         self._rows: dict[str, pl.DataFrame] = {}
@@ -61,6 +64,13 @@ class World:
         raise DataError("skims are not read through the world: a model reads them through od./do. terms in "
                         "its spec, and a python step through step.skims, after naming them under skims: "
                         "in package.yaml")
+
+    # ---------------------------------------------------------------- random inputs
+    def draw(self, name: str, keys) -> np.ndarray:
+        """Keyed uniform draws for an input adapter (a random input, like a value of
+        time drawn per household). Each key's draw depends only on the project's seed,
+        the name and the key, so dropping or adding rows changes no one else's draw."""
+        return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
     # ---------------------------------------------------------------- writes
     def _changed(self) -> None:

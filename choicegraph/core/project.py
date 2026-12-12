@@ -167,9 +167,9 @@ class Project:
         self.decl = decl
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
-        self.world = World(self.declarations)
-        self.log = ChoiceLog(world=self.world)
         self.streams = RandomStreams(decl.seed)
+        self.world = World(self.declarations, streams=self.streams)
+        self.log = ChoiceLog(world=self.world)
         self.run_id = run_id
         self._models: dict[str, tuple] = {}
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}

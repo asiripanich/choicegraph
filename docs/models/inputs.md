@@ -46,6 +46,13 @@ tables:
 The adapter returns a table, and that table is checked against the same schema, so
 the rest of the project can't tell it apart from a file.
 
+Some inputs are random draws, such as ActivitySim's value of time, drawn per
+household around its income group's median. An adapter (or today's `data:`
+function) draws them with `world.draw(name, keys)`: uniform numbers between 0 and
+1, one per key, that depend only on the project's `seed`, the name and the key.
+Changing the seed changes them, and dropping or adding rows changes no one else's
+draw.
+
 ## Constants
 
 `constants.yaml` holds named numbers that aren't estimated:
