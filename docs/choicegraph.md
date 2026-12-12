@@ -125,6 +125,17 @@ ActivitySim's MTC bridge tolls:
 | `do.X` | dest | orig | back_period |
 | `od_back.X` | orig | dest | back_period |
 | `do_out.X` | dest | orig | period |
+| `dp.X` | dest (each candidate in a destination model) | od `primary` | period |
+
+`dp.` is the second leg of a detour: trip destination choice in ActivitySim
+scores each candidate stop by the trip origin -> stop (`od.`) plus stop ->
+primary destination of the tour leg (`dp.`); set `primary:` in the `od` block.
+
+`allow_stranded: true` on a compiled model keeps choosers with no available
+alternative (logsum -inf, all probabilities 0) instead of raising, for models
+where ActivitySim lets such rows fail and handles them afterwards (trip
+destination). Parameters indexed by several keys (thousands of rows, e.g.
+probability tables) are now looked up by exact match first and memoised.
 
 ## Alternatives table columns
 

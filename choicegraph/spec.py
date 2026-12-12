@@ -48,10 +48,11 @@ NAMESPACES = {
     "do_out",   # destination to origin at the outbound period
     "logsum",   # logsum of another compiled model
     "alt",      # columns of the alternatives table (alternatives_from)
+    "dp",       # second leg of a detour: dest (or each alternative) to od.primary at the period
 }
 # namespaces read from the skims: (from, to, period) = od (orig, dest, period), do (dest, orig,
-# back_period), od_back (orig, dest, back_period), do_out (dest, orig, period)
-SKIM_NS = ("od", "do", "od_back", "do_out")
+# back_period), od_back (orig, dest, back_period), do_out (dest, orig, period), dp (dest, primary, period)
+SKIM_NS = ("od", "do", "od_back", "do_out", "dp")
 PARAM = "p"
 # Earlier names for od and do: rejected with an error that names the new one
 OLD_NAMESPACES = {
@@ -206,7 +207,7 @@ class ChoiceModel:
             refs |= e.refs
         if self.filter:
             refs |= self.filter.refs
-        for key in ("orig", "dest", "period", "back_period"):
+        for key in ("orig", "dest", "period", "back_period", "primary"):  # primary: detour models (dp.)
             value = self.od.get(key)
             if isinstance(value, Ref):
                 refs.add(value)
