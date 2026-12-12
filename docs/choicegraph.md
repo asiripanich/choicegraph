@@ -214,3 +214,11 @@ one target per source reads as a column in a snapshot.
 another. `world.snapshot(2031)` is the world as of 2031; a move closes one link
 and opens another, a rent rise adds a version of the building row. Only changed
 rows are stored, so a 15-year run stays close to the size of one year.
+
+**The choice log** has one row per choice (micro) or per chooser and option
+(fractional): run, year, model, chooser, key, option, prob, logsum, weight. A
+reasons table holds, per chosen option and term, the term's value at the chosen
+option minus its probability-weighted mean. Outputs such as tour mode are views:
+`log.view("tour_mode", year=2031)`. `log.where(model=..., year=..., chosen_zone=412)
+.explain()` reads the chosen building's zone from the world as of that year and
+gives a line such as "18 firms chose zone 412; top reasons: access +1.5, rent -1.1".
