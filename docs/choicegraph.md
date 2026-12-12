@@ -224,7 +224,9 @@ one target per source reads as a column in a snapshot.
 **Time is a column.** Entity rows and links are versions valid from one year to
 another. `world.snapshot(2031)` is the world as of 2031; a move closes one link
 and opens another, a rent rise adds a version of the building row. Only changed
-rows are stored, so a 15-year run stays close to the size of one year.
+rows are stored, so a 15-year run stays close to the size of one year: after
+2026–2040 in `examples/urban` the world for 3,000 households and 2,000 firms
+takes 2.7 MB, most of it the yearly work tours.
 
 **The choice log** has one row per choice (micro) or per chooser and option
 (fractional): run, year, model, chooser, key, option, prob, logsum, weight. A
@@ -238,9 +240,13 @@ gives a line such as "18 firms chose zone 412; top reasons: access +1.5, rent -1
 the function that builds base-year data, and the run order) and one folder per
 package. `choicegraph.open(folder)` loads it; `simulate()` runs the base-year
 packages, then each year's packages in order; `save()` and `choicegraph.load()`
-keep a run for later queries. `examples/urban` is a synthetic city; travel is
-its first package (work tours, tour mode choice and accessibility published as
-`travel.logsum` by zone and purpose), and it runs micro or fractional
+keep a run for later queries. `examples/urban` is a synthetic city with three
+packages: demography (survival, births, starting work, moving home and choosing
+a zone against vacant dwellings), land use (firms deciding to move and choosing
+a building, with rents balancing floorspace) and travel (work tours, tour mode
+choice and accessibility published as `travel.logsum` by zone and purpose, which
+the other two read). It runs 2026–2040 in about 2 seconds
+(`python examples/urban/run_examples.py`). Travel alone runs micro or fractional
 (`segment_size=50` makes weighted household rows, as STM segments).
 
 **Steps.** A package runs its steps in order. A model step logs its choices; `as:`

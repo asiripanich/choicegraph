@@ -1,0 +1,7 @@
+model: firm_relocation
+unit: firms
+alternatives: [stay, move]
+coefficients: firm_relocation.csv
+utilities:
+  stay: "0"
+  move: p.asc_move + p.b_small * (chooser.employees < 20)

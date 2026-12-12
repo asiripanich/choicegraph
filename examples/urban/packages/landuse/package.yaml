@@ -1,0 +1,11 @@
+package: landuse
+description: Firms decide whether to move, then choose a building; rents clear the floorspace market.
+reads: [travel.logsum]
+steps:
+  - model: models/firm_relocation.yaml
+    as: {relocating: move}
+  - python: steps.vacant_floorspace
+    description: floorspace not used by firms that stay
+  - model: models/firm_location.yaml
+    link: occupies
+    then: steps.post_rents
