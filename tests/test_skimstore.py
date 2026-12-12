@@ -1,0 +1,203 @@
+"""Skim store: conversion from OMX, lazy float32 access, engine wiring."""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
+from toy_data import build_context  # noqa: E402
+
+from choicegraph import DataContext, DataError, SkimStore, SkimStoreWriter, Skims, compile_model, \
+    convert_omx, export_omx, load_spec  # noqa: E402
+from choicegraph.skimstore import store_digest, sync_store  # noqa: E402
+
+h5py = pytest.importorskip("h5py")
+EX = Path(__file__).parents[1] / "examples"
+
+
+def _write_omx(path, mats, zones, mapping="zone_number", dtype=np.float64):
+    """An OMX file laid out the way openmatrix writes one (chunked, gzip, float64)."""
+    with h5py.File(path, "w") as f:
+        f.attrs["OMX_VERSION"] = np.bytes_("0.2")
+        f.attrs["SHAPE"] = np.array([len(zones)] * 2, np.int32)
+        if mapping:
+            f.create_group("lookup").create_dataset(mapping, data=zones)
+        g = f.create_group("data")
+        for k, m in mats.items():
+            ds = g.create_dataset(k, data=np.asarray(m, dtype), chunks=True, compression="gzip", shuffle=True)
+            ds.attrs["units"] = "minutes"
+    return path
+
+
+@pytest.fixture
+def omx(tmp_path):
+    rng = np.random.default_rng(0)
+    zones = np.array([11, 12, 15, 20, 33, 40])
+    mats = {f"CAR_TIME__{p}": rng.uniform(1, 60, (6, 6)) for p in ("AM", "PM")}
+    mats["DIST"] = rng.uniform(0.5, 30, (6, 6))
+    mats["PT_FARE__AM"] = np.round(rng.uniform(0, 8, (6, 6)), 2)
+    return _write_omx(tmp_path / "skims.omx", mats, zones), mats, zones
+
+
+def test_convert_keeps_names_periods_and_zone_mapping(omx, tmp_path):
+    path, mats, zones = omx
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    assert s.names() == {"CAR_TIME", "DIST", "PT_FARE"}
+    assert s.periods() == ["AM", "PM"]
+    assert np.array_equal(s.zone_ids, zones)
+    assert s.manifest["zones"]["mapping"] == "zone_number"
+    assert s.dtype == np.float32 and s.matrix("CAR_TIME", "PM").dtype == np.float32
+    assert np.allclose(s.matrix("CAR_TIME", "PM"), mats["CAR_TIME__PM"], rtol=1e-6)
+    names = {e["source_name"] for e in s.manifest["matrices"]}
+    assert names == set(mats)
+    note = next(e["note"] for e in s.manifest["matrices"] if e["source_name"] == "CAR_TIME__AM")
+    assert note["source_dtype"] == "float64" and 0 < note["max_relative_change"] < 1e-7
+    assert note["attrs"]["units"] == "minutes"
+
+
+def test_period_less_matrix_serves_every_period(omx, tmp_path):
+    path, mats, zones = omx
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    assert np.array_equal(s.matrix("DIST", "AM"), s.matrix("DIST", "PM"))
+    got = s.lookup("DIST", [11, 40], [40, 11], ["AM", "PM"])
+    assert np.allclose(got, [mats["DIST"][0, 5], mats["DIST"][5, 0]], rtol=1e-6)
+
+
+def test_lookup_matches_in_memory_skims_by_zone_id(omx, tmp_path):
+    path, mats, zones = omx
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    mem = Skims(zones, {(k.split("__")[0], k.split("__")[1]): v for k, v in mats.items() if "__" in k})
+    rng = np.random.default_rng(1)
+    o, d = rng.choice(zones, 200), rng.choice(zones, 200)
+    per = rng.choice(["AM", "PM"], 200).astype(object)
+    assert np.allclose(s.lookup("CAR_TIME", o, d, per), mem.lookup("CAR_TIME", o, d, per), rtol=1e-6)
+
+
+def test_nothing_is_read_until_asked(omx, tmp_path):
+    path, *_ = omx
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    assert s._open == {}
+    s.lookup("CAR_TIME", [11], [12], "AM")
+    assert list(s._open) == [("CAR_TIME", "AM")]
+    m = s.matrix("CAR_TIME", "AM")
+    assert isinstance(m, np.memmap) and not m.flags.writeable
+
+
+def test_unknown_zone_error_names_the_zone_and_position(omx, tmp_path):
+    path, *_ = omx
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    with pytest.raises(DataError, match=r"\[99\].*positions \[2\]"):
+        s.lookup("CAR_TIME", [11, 12, 99], [11, 12, 15], "AM")
+
+
+def test_missing_period_error_lists_what_exists(omx, tmp_path):
+    path, *_ = omx
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    with pytest.raises(DataError, match=r"no period 'PM' \(has \['AM'\]\)"):
+        s.matrix("PT_FARE", "PM")
+
+
+def test_several_mappings_must_be_named(tmp_path):
+    zones = np.arange(4)
+    p = _write_omx(tmp_path / "a.omx", {"X__AM": np.ones((4, 4))}, zones)
+    with h5py.File(p, "a") as f:
+        f["lookup"].create_dataset("district", data=zones // 2)
+    with pytest.raises(DataError, match="mapping="):
+        convert_omx(p, tmp_path / "s")
+    s = SkimStore(convert_omx(p, tmp_path / "s2", mapping="zone_number"))
+    assert np.array_equal(s.zone_ids, zones)
+
+
+def test_no_mapping_numbers_zones_from_one(tmp_path):
+    p = _write_omx(tmp_path / "a.omx", {"X__AM": np.ones((3, 3))}, np.arange(3), mapping=None)
+    s = SkimStore(convert_omx(p, tmp_path / "s"))
+    assert s.zone_ids.tolist() == [1, 2, 3] and "numbered" in s.manifest["source"]["zones_from"]
+
+
+def test_several_omx_files_merge_and_duplicates_are_refused(omx, tmp_path):
+    path, mats, zones = omx
+    other = _write_omx(tmp_path / "pt.omx", {"PT_IVT__AM": np.ones((6, 6))}, zones)
+    s = SkimStore(convert_omx([path, other], tmp_path / "s"))
+    assert "PT_IVT" in s.names() and "CAR_TIME" in s.names()
+    with pytest.raises(DataError, match="in both"):
+        convert_omx([path, path], tmp_path / "s3")
+
+
+def test_export_back_to_omx_round_trips(omx, tmp_path):
+    path, mats, zones = omx
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    out = export_omx(s, tmp_path / "back.omx")
+    with h5py.File(out, "r") as f:
+        assert set(f["data"]) == set(mats)
+        assert np.array_equal(f["lookup/zone_number"][:], zones)
+        assert f["data/CAR_TIME__AM"].compression == "gzip" and f["data/CAR_TIME__AM"].chunks
+        assert np.allclose(f["data/CAR_TIME__AM"][:], mats["CAR_TIME__AM"], rtol=1e-6)
+
+
+def test_half_written_store_is_not_a_store(tmp_path):
+    w = SkimStoreWriter(tmp_path / "s", [1, 2])
+    w.add("X", "AM", np.ones((2, 2)))
+    with pytest.raises(DataError, match="not a skim store"):
+        SkimStore(tmp_path / "s")
+    w.close()
+    assert SkimStore(tmp_path / "s").names() == {"X"}
+    with pytest.raises(FileExistsError):
+        SkimStoreWriter(tmp_path / "s", [1, 2])
+
+
+def test_writer_refuses_bad_shapes_names_and_duplicate_zones(tmp_path):
+    w = SkimStoreWriter(tmp_path / "s", [1, 2])
+    with pytest.raises(DataError, match="shape"):
+        w.add("X", "AM", np.ones((3, 3)))
+    with pytest.raises(DataError, match="can't be used"):
+        w.add("A/B", "AM", np.ones((2, 2)))
+    with pytest.raises(DataError, match="not unique"):
+        SkimStoreWriter(tmp_path / "t", [1, 1])
+
+
+def test_sync_to_local_copy_and_reuse(omx, tmp_path):
+    path, *_ = omx
+    src = convert_omx(path, tmp_path / "network_drive" / "store")
+    s = SkimStore.open(src, local_copy=tmp_path / "local")
+    assert s.folder == tmp_path / "local" and store_digest(src) == store_digest(s.folder)
+    first = (tmp_path / "local" / "CAR_TIME__AM.npy").stat().st_mtime_ns
+    sync_store(src, tmp_path / "local")                      # identical: nothing copied
+    assert (tmp_path / "local" / "CAR_TIME__AM.npy").stat().st_mtime_ns == first
+
+
+def test_memory_plan_and_prefetch(omx, tmp_path):
+    path, *_ = omx
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    plan = s.memory_plan(names={"CAR_TIME", "DIST"}, periods={"AM"})
+    assert plan["matrices"] == 2 and plan["bytes"] == 2 * 36 * 4
+    assert s.prefetch(names={"CAR_TIME"}) >= 0
+    with pytest.raises(DataError, match="not in store"):
+        s.memory_plan(names={"NOPE"})
+
+
+def test_skims_open_detects_a_store_and_engine_results_are_unchanged(tmp_path):
+    ctx = build_context(n_tours=300)
+    zones = ctx.skims.zone_ids
+    with SkimStoreWriter(tmp_path / "store", zones, dtype="float64") as w:
+        for (n, p), m in ctx.skims._m.items():
+            w.add(n, p, m)
+    store = Skims.open(tmp_path / "store")
+    assert isinstance(store, SkimStore)
+    ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, store, ctx.zones)
+    mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
+    a, b = mode.bind(ctx).probabilities(), mode.bind(ctx2).probabilities()
+    assert np.abs(a - b).max() < 1e-12
+    dest = compile_model(load_spec(EX / "specs/work_destination.yaml"), submodels={"tour_mode": mode})
+    assert np.abs(dest.bind(ctx).probabilities() - dest.bind(ctx2).probabilities()).max() < 1e-12
+
+
+def test_float32_store_changes_probabilities_negligibly(tmp_path):
+    ctx = build_context(n_tours=300)
+    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:   # float32 default
+        for (n, p), m in ctx.skims._m.items():
+            w.add(n, p, m)
+    ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(tmp_path / "store"), ctx.zones)
+    mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
+    assert np.abs(mode.bind(ctx).probabilities() - mode.bind(ctx2).probabilities()).max() < 1e-6

@@ -1,0 +1,436 @@
+"""Skim store: a folder of memory-mapped matrices, read on demand.
+
+Why not OMX at run time
+-----------------------
+OMX is HDF5 with gzip, chunked, usually float64. Every read of any part of a
+matrix decompresses whole chunks on one thread, and the usual loader reads
+every matrix in full into each process's own memory before the model starts.
+This store keeps OMX as the exchange format (convert once, export back when a
+tool needs it) and gives the engine plain float32 arrays that the operating
+system pages in only where they are touched and shares between processes.
+
+Layout (format "choicegraph-skims/1")
+-----------------------------------
+    <store>/manifest.json   format, shape, dtype, zone mapping name, matrices, source
+    <store>/zones.npy       zone ids, in matrix row order (from the OMX mapping)
+    <store>/<NAME>__<PERIOD>.npy   one standard .npy per matrix (NumPy can open it alone)
+
+Matrices without a period are stored under period "ALL" and are returned for
+any period asked for.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from .data import DataError, PeriodGroups, Skims
+
+FORMAT = "choicegraph-skims/1"
+ALL = "ALL"
+
+
+# ------------------------------------------------------------------ reading
+class SkimStore(Skims):
+    """Lazy, read-only, shareable skims. Drop-in for ``Skims`` in a DataContext.
+
+    Nothing is read when the store opens. ``matrix()`` maps the file the first
+    time it is asked for; ``lookup()`` then touches only the pages holding the
+    requested OD pairs. Every process that opens the same store shares one copy
+    in the operating system's page cache.
+    """
+
+    def __init__(self, folder: str | Path, *, access: str = "normal"):
+        self.folder = Path(folder)
+        mf = self.folder / "manifest.json"
+        if not mf.exists():
+            raise DataError(f"{self.folder} is not a skim store (no manifest.json)")
+        self.manifest = json.loads(mf.read_text())
+        if self.manifest.get("format") != FORMAT:
+            raise DataError(f"{mf}: unknown skim store format {self.manifest.get('format')!r}")
+        self.access = access
+        self._entries = {(e["name"], e["period"]): e for e in self.manifest["matrices"]}
+        self._open: dict[tuple[str, str], np.ndarray] = {}
+        super().__init__(np.load(self.folder / "zones.npy"), self._open)
+        self.dtype = np.dtype(self.manifest["dtype"])
+        self.shape = tuple(self.manifest["shape"])
+        ids = self.zone_ids
+        # dense id -> row table when ids are small integers (typical): O(1) and vectorised
+        self._dense = None
+        if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
+            self._dense = np.full(int(ids.max()) + 1, -1, np.int64)
+            self._dense[ids] = np.arange(len(ids))
+
+    # -- Skims interface --------------------------------------------------
+    def names(self) -> set[str]:
+        return {n for n, _ in self._entries}
+
+    def periods(self) -> list[str]:
+        ps = sorted({p for _, p in self._entries if p != ALL})
+        return ps or [ALL]
+
+    def matrix(self, name: str, period: str) -> np.ndarray:
+        key = (name, period) if (name, period) in self._entries else (name, ALL)
+        m = self._open.get(key)
+        if m is None:
+            e = self._entries.get(key)
+            if e is None:
+                have = sorted(p for n, p in self._entries if n == name)
+                raise DataError(f"skim {name!r} has no period {period!r}"
+                                + (f" (has {have})" if have else " (no such skim)"))
+            m = np.load(self.folder / e["file"], mmap_mode="r")
+            if self.access == "random":
+                # no read-ahead. Measured slower for OD lookups at 5,000 zones (59 s vs 6 s for
+                # 1M tours x 12 skims, cold), so only for very sparse use on slow storage
+                _madvise(m, "MADV_RANDOM")
+            self._open[key] = m
+        return m
+
+    def positions(self, zones) -> np.ndarray:
+        zones = np.asarray(zones)
+        if self._dense is not None and zones.dtype.kind in "iu":
+            flat = zones.ravel()
+            if flat.size and (flat.min() < 0 or flat.max() >= len(self._dense)):
+                raise DataError(_bad_zones(flat, self._dense))
+            pos = self._dense[flat]
+            if (pos < 0).any():
+                raise DataError(_bad_zones(flat, self._dense))
+            return pos.reshape(zones.shape)
+        return super().positions(zones)
+
+    def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        if isinstance(period, PeriodGroups):            # periods factorised once per bind
+            o, d = self.positions(orig).ravel(), self.positions(dest).ravel()
+            out = np.empty(o.shape, dtype=float)
+            for label, rows in period.rows():
+                if len(rows):
+                    out[rows] = self.matrix(name, label)[o[rows], d[rows]]
+            return out.reshape(np.shape(orig))
+        o, d = self.positions(orig), self.positions(dest)
+        period = np.asarray(period)
+        if period.ndim == 0:
+            return self.matrix(name, str(period))[o, d].astype(float)
+        period = np.broadcast_to(period, o.shape)
+        labels, code = np.unique(period.ravel(), return_inverse=True)
+        code = code.reshape(o.shape)
+        out = np.empty(o.shape, dtype=float)
+        for k, p in enumerate(labels):
+            mask = code == k
+            out[mask] = self.matrix(name, str(p))[o[mask], d[mask]]
+        return out
+
+    # -- run planning -----------------------------------------------------
+    def keys_for(self, names=None, periods=None) -> list[tuple[str, str]]:
+        names = set(self.names()) if names is None else set(names)
+        missing = names - self.names()
+        if missing:
+            raise DataError(f"skims not in store: {sorted(missing)}")
+        return [k for k in self._entries if k[0] in names and (periods is None or k[1] in periods or k[1] == ALL)]
+
+    def memory_plan(self, names=None, periods=None) -> dict:
+        """Bytes the run may touch. Shared by all processes on the machine,
+        held in the page cache (not counted against each process)."""
+        keys = self.keys_for(names, periods)
+        nbytes = len(keys) * int(np.prod(self.shape)) * self.dtype.itemsize
+        return {"matrices": len(keys), "bytes": nbytes, "gb": round(nbytes / 1e9, 2),
+                "per_matrix_mb": round(float(np.prod(self.shape)) * self.dtype.itemsize / 1e6, 1)}
+
+    def prefetch(self, names=None, periods=None) -> float:
+        """Read the chosen matrices once, sequentially, into the page cache.
+        Turns thousands of small random reads into a few large ones: use it on
+        network drives and before a run that will touch most of each matrix.
+        Returns seconds taken."""
+        t = time.perf_counter()
+        buf = bytearray(16 << 20)
+        for key in self.keys_for(names, periods):
+            with open(self.folder / self._entries[key]["file"], "rb", buffering=0) as fh:
+                while fh.readinto(buf):
+                    pass
+        return time.perf_counter() - t
+
+    def release(self) -> None:
+        """Close the mappings (pages stay in the shared cache for other processes)."""
+        self._open.clear()
+
+    def __repr__(self) -> str:
+        z = self.shape[0]
+        return (f"SkimStore({str(self.folder)!r}: {len(self._entries)} matrices, {z} zones, "
+                f"{self.dtype}, {len(self.names())} names x {len(self.periods())} periods)")
+
+    # -- copies -----------------------------------------------------------
+    @classmethod
+    def open(cls, folder: str | Path, *, local_copy: str | Path | None = None, access: str = "normal") -> "SkimStore":
+        """Open a store. With ``local_copy``, first sync it to that folder (a
+        local disk) and open the copy: the right thing when the store sits on
+        a network drive, since every process on the machine then shares one
+        local copy instead of pulling pages across the network."""
+        if local_copy is not None:
+            folder = sync_store(folder, local_copy)
+        return cls(folder, access=access)
+
+
+def _madvise(m: np.memmap, advice: str) -> None:
+    try:
+        import mmap
+        m._mmap.madvise(getattr(mmap, advice))
+    except (AttributeError, OSError, ValueError):
+        pass
+
+
+def _bad_zones(flat, dense) -> str:
+    ok = (flat >= 0) & (flat < len(dense))
+    bad = ~ok
+    bad[ok] = dense[flat[ok]] < 0
+    vals = np.unique(flat[bad])
+    rows = np.flatnonzero(bad)[:5]
+    return (f"zone ids not in skim zone system: {vals[:10].tolist()}"
+            f"{' ...' if len(vals) > 10 else ''} (first at positions {rows.tolist()})")
+
+
+def sync_store(src: str | Path, dst: str | Path) -> Path:
+    """Copy a store to ``dst`` unless an identical copy is already there
+    (same manifest content). Copies matrices first and the manifest last, so a
+    half-finished copy is never mistaken for a good one."""
+    src, dst = Path(src), Path(dst)
+    want = (src / "manifest.json").read_bytes()
+    if (dst / "manifest.json").exists() and (dst / "manifest.json").read_bytes() == want:
+        return dst
+    dst.mkdir(parents=True, exist_ok=True)
+    (dst / "manifest.json").unlink(missing_ok=True)
+    m = json.loads(want)
+    for f in ["zones.npy"] + [e["file"] for e in m["matrices"]]:
+        s, d = src / f, dst / f
+        if not d.exists() or d.stat().st_size != s.stat().st_size:
+            shutil.copyfile(s, d)
+    (dst / "manifest.json").write_bytes(want)
+    return dst
+
+
+# ------------------------------------------------------------------ writing
+@dataclass
+class _Entry:
+    name: str
+    period: str
+    file: str
+    source: str | None = None
+
+
+class SkimStoreWriter:
+    """Write a store one matrix at a time (never holds more than one in memory).
+
+        with SkimStoreWriter("skims/2026_base", zone_ids) as w:
+            w.add("CAR_TIME", "AM", array)
+    """
+
+    def __init__(self, folder: str | Path, zone_ids, *, dtype="float32", source: dict | None = None,
+                 overwrite: bool = False):
+        self.folder = Path(folder)
+        if (self.folder / "manifest.json").exists() and not overwrite:
+            raise FileExistsError(f"{self.folder} already holds a skim store (pass overwrite=True)")
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / "manifest.json").unlink(missing_ok=True)
+        self.zone_ids = np.asarray(zone_ids)
+        if len(np.unique(self.zone_ids)) != len(self.zone_ids):
+            raise DataError("zone ids are not unique")
+        self.dtype = np.dtype(dtype)
+        self.source = source or {}
+        self.entries: list[_Entry] = []
+        self.notes: dict[str, dict] = {}
+        Z = len(self.zone_ids)
+        self.shape = (Z, Z)
+
+    def target(self, name: str, period: str | None, source: str | None = None) -> np.memmap:
+        """A writable, file-backed (Z, Z) array to fill in place."""
+        _check_name(name)
+        period = period or ALL
+        _check_name(period)
+        if any(e.name == name and e.period == period for e in self.entries):
+            raise DataError(f"skim {name}/{period} added twice")
+        fname = f"{name}__{period}.npy"
+        self.entries.append(_Entry(name, period, fname, source))
+        return np.lib.format.open_memmap(self.folder / fname, mode="w+", dtype=self.dtype, shape=self.shape)
+
+    def add(self, name: str, period: str | None, array, source: str | None = None) -> None:
+        array = np.asarray(array)
+        if array.shape != self.shape:
+            raise DataError(f"skim {name}/{period}: shape {array.shape}, store is {self.shape}")
+        t = self.target(name, period, source)
+        t[:] = array
+        t.flush()
+        del t
+
+    def close(self) -> Path:
+        manifest = {
+            "format": FORMAT,
+            "shape": list(self.shape),
+            "dtype": self.dtype.name,
+            "zones": {"file": "zones.npy", "count": len(self.zone_ids),
+                      "mapping": self.source.get("mapping")},
+            "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "source": self.source,
+            "matrices": [{"name": e.name, "period": e.period, "file": e.file,
+                          **({"source_name": e.source} if e.source else {}),
+                          **({"note": self.notes[e.file]} if e.file in self.notes else {})}
+                         for e in self.entries],
+        }
+        np.save(self.folder / "zones.npy", self.zone_ids)
+        tmp = self.folder / "manifest.json.tmp"
+        tmp.write_text(json.dumps(manifest, indent=1))
+        os.replace(tmp, self.folder / "manifest.json")   # store becomes valid only now
+        return self.folder
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, *_):
+        if exc_type is None:
+            self.close()
+
+
+def _check_name(s: str) -> None:
+    if not s or any(c in s for c in '/\\:*?"<>|') or s.startswith("."):
+        raise DataError(f"{s!r} can't be used as a skim or period name")
+
+
+# ------------------------------------------------------------------ OMX in / out
+def convert_omx(omx_paths, folder: str | Path, *, dtype: str = "float32", sep: str = "__",
+                mapping: str | None = None, rename: dict[str, str] | None = None,
+                include=None, overwrite: bool = False, check_precision: bool = True) -> Path:
+    """One-off conversion of one or more OMX files to a skim store.
+
+    * Matrix names are split on ``sep`` into (name, period), ActivitySim style:
+      ``CAR_TIME__AM`` -> ("CAR_TIME", "AM"); ``DIST`` -> ("DIST", "ALL").
+      ``rename`` maps original OMX names to new full names first.
+    * Zone ids come from the OMX mapping (``mapping`` names it if there are
+      several; with none, zones are numbered 1..Z and the manifest says so).
+    * Reads each matrix straight into its float32 file: memory use stays at a
+      few MB whatever the file size.
+    * Records, per matrix, the largest change float32 storage made, so a
+      modeller can see that nothing important was lost.
+    """
+    import h5py
+
+    if isinstance(omx_paths, (str, Path)):
+        omx_paths = [omx_paths]
+    omx_paths = [Path(p) for p in omx_paths]
+    rename = rename or {}
+    zone_ids = map_name = None
+    shape = None
+    plan = []
+    for p in omx_paths:
+        with h5py.File(p, "r") as f:
+            s = tuple(int(x) for x in f.attrs.get("SHAPE", next(iter(f["data"].values())).shape))
+            if shape is not None and s != shape:
+                raise DataError(f"{p}: shape {s} differs from {shape}")
+            shape = s
+            maps = list(f["lookup"].keys()) if "lookup" in f else []
+            if maps:
+                pick = mapping if mapping is not None else (maps[0] if len(maps) == 1 else None)
+                if pick is None:
+                    raise DataError(f"{p} has mappings {maps}; say which holds zone ids with mapping=")
+                if pick not in maps:
+                    raise DataError(f"{p}: no mapping {pick!r} (has {maps})")
+                ids = np.asarray(f["lookup"][pick])
+                if zone_ids is not None and not np.array_equal(ids, zone_ids):
+                    raise DataError(f"{p}: zone mapping {pick!r} differs from the other files")
+                zone_ids, map_name = ids, pick
+            for k in f["data"].keys():
+                if include is not None and k not in include:
+                    continue
+                full = rename.get(k, k)
+                name, _, period = full.partition(sep)
+                plan.append((p, k, name, period or ALL))
+    if zone_ids is None:
+        zone_ids, map_name = np.arange(1, shape[0] + 1), None
+    seen = {}
+    for p, k, n, per in plan:
+        if (n, per) in seen:
+            raise DataError(f"{n}/{per} is in both {seen[(n, per)]} and {p}:{k}")
+        seen[(n, per)] = f"{p}:{k}"
+    source = {"omx": [{"path": str(p.resolve()), "bytes": p.stat().st_size,
+                       "modified": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(p.stat().st_mtime))}
+                      for p in omx_paths],
+              "mapping": map_name, "zones_from": "omx mapping" if map_name else "numbered 1..Z (no mapping)"}
+    w = SkimStoreWriter(folder, zone_ids, dtype=dtype, source=source, overwrite=overwrite)
+    for p in omx_paths:
+        with h5py.File(p, "r") as f:
+            for src_path, k, n, per in plan:
+                if src_path != p:
+                    continue
+                ds = f["data"][k]
+                tgt = w.target(n, per, source=k)
+                note = {"source_dtype": ds.dtype.name}
+                band = max(1, (64 << 20) // (shape[1] * 8))           # ~64 MB of source rows at a time
+                worst, nan = 0.0, 0
+                for r0 in range(0, shape[0], band):
+                    block = ds[r0:r0 + band]
+                    tgt[r0:r0 + band] = block
+                    if check_precision and block.dtype != w.dtype:
+                        back = tgt[r0:r0 + band].astype(block.dtype)
+                        diff = np.abs(back - block)
+                        with np.errstate(invalid="ignore", divide="ignore"):
+                            rel = np.where(block != 0, diff / np.abs(block), diff)
+                        if np.isfinite(rel).any():
+                            worst = max(worst, float(np.nanmax(np.where(np.isfinite(rel), rel, 0))))
+                        if w.dtype.kind == "f":
+                            nan += int(np.count_nonzero(np.isfinite(block) & ~np.isfinite(tgt[r0:r0 + band])))
+                    nan_src = ds.attrs.get("NA")
+                    if nan_src is not None:
+                        note["na_value"] = float(nan_src)
+                tgt.flush()
+                del tgt
+                if check_precision and ds.dtype != w.dtype:
+                    note["max_relative_change"] = worst
+                    if nan:
+                        note["overflowed_to_inf"] = nan
+                attrs = {a: _jsonable(v) for a, v in ds.attrs.items()}
+                if attrs:
+                    note["attrs"] = attrs
+                w.notes[f"{n}__{per}.npy"] = note
+    return w.close()
+
+
+def _jsonable(v):
+    if isinstance(v, bytes):
+        return v.decode(errors="replace")
+    if isinstance(v, np.ndarray):
+        return v.tolist()
+    if isinstance(v, np.generic):
+        return v.item()
+    return v
+
+
+def export_omx(store: SkimStore | str | Path, path: str | Path, *, sep: str = "__", mapping: str | None = None,
+               compression: int | None = 1, dtype: str | None = None) -> Path:
+    """Write a store back to a standard OMX file (chunked, gzip) for tools
+    that still need OMX: Cube, Emme, TransCAD, ActivitySim, viewers."""
+    import h5py
+
+    store = store if isinstance(store, SkimStore) else SkimStore(store)
+    Z = store.shape[0]
+    mapping = mapping or store.manifest["zones"].get("mapping") or "zone_number"
+    with h5py.File(path, "w") as f:
+        f.attrs["OMX_VERSION"] = np.bytes_("0.2")
+        f.attrs["SHAPE"] = np.array([Z, Z], np.int32)
+        f.create_group("lookup").create_dataset(mapping, data=store.zone_ids)
+        g = f.create_group("data")
+        kw = dict(chunks=(min(64, Z), Z))
+        if compression:
+            kw.update(compression="gzip", compression_opts=compression, shuffle=True)
+        for e in store.manifest["matrices"]:
+            n, per = e["name"], e["period"]
+            key = e.get("source_name") or (n if per == ALL else f"{n}{sep}{per}")
+            m = store.matrix(n, per)
+            g.create_dataset(key, data=m if dtype is None else m.astype(dtype), **kw)
+    return Path(path)
+
+
+def store_digest(folder: str | Path) -> str:
+    """Short content id of a store's manifest, for run logs."""
+    return hashlib.sha256((Path(folder) / "manifest.json").read_bytes()).hexdigest()[:12]

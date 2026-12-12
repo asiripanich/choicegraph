@@ -1,0 +1,1 @@
+{"omx_mb": 86, "npy_mb": 100, "omx_full_s": [0.55, 0.59], "npy_full_s": [0.06, 0.07], "npy_mmap_10k_scattered_s": [0.08, 0.09], "npy_prefetch_then_10k_s": [0.13, 0.15]}

@@ -186,8 +186,11 @@ class Skims:
         (folder / "index.json").write_text(json.dumps(index, indent=1))
 
     @classmethod
-    def open(cls, folder: str | Path) -> "Skims":
+    def open(cls, folder: str | Path, **kw) -> "Skims":
         folder = Path(folder)
+        if (folder / "manifest.json").exists():        # skim store: lazy, float32, shared
+            from .skimstore import SkimStore
+            return SkimStore.open(folder, **kw)
         index = json.loads((folder / "index.json").read_text())
         mats = {(e["name"], e["period"]): np.load(folder / e["file"], mmap_mode="r") for e in index}
         return cls(np.load(folder / "zone_ids.npy"), mats)
