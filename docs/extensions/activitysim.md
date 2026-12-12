@@ -31,7 +31,7 @@ covers every model ActivitySim 1.6.0 registers.
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory and joint tour frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step) |
-| group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind) |
+| group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
 
 ## Location models
@@ -127,6 +127,26 @@ same overlaps for the household of the tour's person. ActivitySim's spec compare
 `tour_type` with `'eat'` and `'disc'`, which never match its purposes (`eatout`,
 `othdiscr`); the MTC spec keeps those terms as written, so it runs as ActivitySim does.
 Over 4 seeds the shares were within noise (454 and 421 joint tours; largest gap 1.1 se).
+
+`activitysim.joint_tour_participation` decides who goes, with the `participation` kind.
+Each member of the household of the tour's person is a candidate (adults only or children
+only rule the others out), as a `tour_participants` row keyed `tour_id * 100 + PNUM`,
+linked to its tour and person. The project's spec has unit `tour_participants` and names
+`windows.participant_overlaps`, each candidate's longest overlap with the rest of their
+household by kind. A tour's draw stands once its party fits: two or more people, and for
+a mixed tour at least one adult and one child. The other tours draw again, from the same
+probabilities, up to `max_iterations` times:
+
+```yaml
+- use: activitysim.joint_tour_participation
+  spec: models/joint_tour_participation.yaml
+```
+
+Afterwards the rows are the participants (`participant_num` 1.. within each tour), the
+tour's person is participant 1, `tours.number_of_participants` counts them and
+`tours.participants` links the tour to them. Generation sets `number_of_participants: 1`
+on mandatory tours. Over 4 seeds, parties averaged 2.47 people here and 2.41 in
+ActivitySim; for each household size the mixed tours took the same number of people.
 
 ## Kinds
 
@@ -225,6 +245,20 @@ alternatives file:
 chooser gets the rows of its chosen alternative. In a fractional run a segment gets
 the rows of every alternative, each weighted by the segment's weight times the
 alternative's probability.
+
+### participation
+
+Who goes on each joint tour. The kind makes the candidates itself (each member of the
+household of the tour's person whom the tour's composition allows) as
+`tour_participants` rows, runs the spec on them (unit `tour_participants`), and draws
+again for the tours whose party doesn't fit until each fits or `max_iterations` is
+reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM`.
+
+```yaml
+- model: models/joint_tour_participation.yaml
+  kind: activitysim.participation
+  with: {participate: participate, max_iterations: 5000}   # the alternative that means going
+```
 
 :::{note}
 This extension is being built. More kinds, the extension's tables and a starter MTC

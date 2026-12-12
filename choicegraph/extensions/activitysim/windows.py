@@ -9,7 +9,9 @@ its prepare: block, and the function sits here in the extension:
       adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
 
 A spec on tours names windows.tour_overlaps instead, for the household of the
-tour's person.
+tour's person. A spec on tour_participants names windows.participant_overlaps:
+the longest overlap of the participant's person with any other member, by kind
+(ActivitySim's person_time_window_overlap).
 
 A person is free in an hour unless the hour lies strictly inside one of their
 tours (start < hour < end), as in ActivitySim's timetable, over the hours of
@@ -45,12 +47,37 @@ def tour_overlaps(ctx, tours: pl.DataFrame) -> pl.DataFrame:
     return _fill(out.drop("person", "household"))
 
 
+def participant_overlaps(ctx, participants: pl.DataFrame) -> pl.DataFrame:
+    key = ctx.project.declarations.entities["tour_participants"].key
+    pairs = _overlapping_pairs(ctx)
+    either = pl.concat([pairs.select(pl.col("person_id").alias("person"), "kind", "overlap"),
+                        pairs.select(pl.col("person_id_right").alias("person"), "kind", "overlap")])
+    out = participants.select(key, "person")
+    out = out.join(_wide(either, "person"), on="person", how="left", maintain_order="left")
+    return _fill(out.drop("person"))
+
+
 def _fill(df: pl.DataFrame) -> pl.DataFrame:
     return df.with_columns(pl.col(c).fill_null(0).cast(pl.Int64) for c in OVERLAPS.values())
 
 
 def _by_household(ctx) -> pl.DataFrame:
     """household, then the three overlaps, for households with a pair of that kind."""
+    return _wide(_overlapping_pairs(ctx), "household")
+
+
+def _wide(pairs: pl.DataFrame, by: str) -> pl.DataFrame:
+    """One row per `by`, with the longest overlap of each kind (null where it has none)."""
+    longest = pairs.group_by(by, "kind").agg(pl.col("overlap").max())
+    wide = pl.DataFrame({by: longest[by].unique().sort()})
+    for kind, col in OVERLAPS.items():
+        wide = wide.join(longest.filter(pl.col("kind") == kind).select(by, pl.col("overlap").alias(col)),
+                         on=by, how="left")
+    return wide
+
+
+def _overlapping_pairs(ctx) -> pl.DataFrame:
+    """Each pair of members of a household: household, the two persons, kind and overlap."""
     pkey = ctx.project.declarations.entities["persons"].key
     persons = ctx.table("persons").rename({pkey: "person_id"})
     if "adult" not in persons.columns:
@@ -60,13 +87,7 @@ def _by_household(ctx) -> pl.DataFrame:
     pairs = _pairs(persons.select("person_id", "household", "adult").with_columns(
         pl.int_range(pl.len()).alias("row")))
     run = longest_run(free[pairs["row"].to_numpy()] & free[pairs["row_right"].to_numpy()])
-    pairs = pairs.with_columns(pl.Series("overlap", run))
-    by = pairs.group_by("household", "kind").agg(pl.col("overlap").max())
-    wide = pl.DataFrame({"household": by["household"].unique().sort()})
-    for kind, col in OVERLAPS.items():
-        wide = wide.join(by.filter(pl.col("kind") == kind).select("household", pl.col("overlap").alias(col)),
-                         on="household", how="left")
-    return wide
+    return pairs.with_columns(pl.Series("overlap", run))
 
 
 def _hours(ctx) -> np.ndarray:
