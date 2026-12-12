@@ -74,7 +74,7 @@ class ChoiceLog:
         }, schema=SCHEMA)
         # replace an earlier record of the same run, year and model (a re-run)
         self._parts = [p for p in self._parts
-                       if not (p["run"][0] == run and p["year"][0] == year and p["model"][0] == model)] \
+                       if not (p.height and p["run"][0] == run and p["year"][0] == year and p["model"][0] == model)] \
             if self._parts else []
         self._parts.append(part)
         self._reasons = [r for r in self._reasons

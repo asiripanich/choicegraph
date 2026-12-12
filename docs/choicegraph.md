@@ -348,7 +348,9 @@ the other two read). It runs 2026–2040 in about 2 seconds
 (`segment_size=50` makes weighted household rows, as STM segments).
 
 **Steps.** A package runs its steps in order. A model step logs its choices; `as:`
-makes the choice a column for the rest of the year, `link:` moves the chooser to
+makes the choice a column for the rest of the year (stored in the world when the
+chooser's entity declares the column, so derived columns such as
+`count(members, cdap_activity == 'H')` can read it), `link:` moves the chooser to
 the chosen entity, `then:` calls a Python hook. Python steps get the year's
 tables and can attach columns for that year, update the world and publish
 measures (such as `travel.logsum` by zone and purpose) for other packages.

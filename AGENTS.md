@@ -23,6 +23,11 @@ python -m sphinx -W --keep-going -b html docs docs/_build/html  # docs build; ma
 <!-- END GENERATED: commands -->
 
 There is no code formatter or linter configured; match the surrounding style.
+
+Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
+CSV and its coefficients into a choicegraph spec and CSV, and
+`benchmarks/activitysim/scripts/asim_reference.py` makes ActivitySim reference runs up
+to a given model (kept, so each seed runs once).
 Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
 ## Map
@@ -58,6 +63,9 @@ These were decided by the project owner. Don't change them without being asked.
   get their own PR first.
 - **Tests stay quick.** Tiny fixtures by default; anything over about a second gets
   `@pytest.mark.slow` (or `benchmark` if it needs outside data).
+- **Parity is risk based.** While porting a model, check it with tiny tests and a quick
+  run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
+  all ported models together, before the coverage table.
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.
 - **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,

@@ -31,7 +31,7 @@ covers every model ActivitySim 1.6.0 registers.
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done |
-| group choices | daily activity pattern (CDAP), joint tour participation | joint choice done |
+| group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
 
 ## Location models
@@ -112,6 +112,26 @@ utilities:
 ```
 
 The columns go on the zones for the year. Nothing is chosen, so the step logs nothing.
+
+### cdap
+
+ActivitySim's daily activity pattern. The project's spec is a `type: joint` model
+(see [group choices](../models/group-and-scheduling.md)) with its member and
+overflow specs beside it. Only the first `max_members` members of a household
+interact, so the kind first ranks the members into the spec's `order:` column as
+ActivitySim's `assign_cdap_rank` does: up to 2 workers (by person type), up to 3
+children (by person type), a random `max_members` of the household, then the rest,
+the youngest first within each group. The step names the person types:
+
+```yaml
+- use: activitysim.cdap
+  spec: models/cdap.yaml
+  with: {workers: [1, 2], children: [6, 7, 8]}   # ActivitySim's PERSON_TYPE_MAP
+```
+
+The choice goes to `persons.cdap_activity`, which the MTC project declares, so its
+household counts (`num_travel_active` and the others from `annotate_households_cdap.csv`)
+read it.
 
 ### generation
 

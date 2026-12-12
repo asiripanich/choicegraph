@@ -48,6 +48,16 @@ entities:
       n_part_time: count(members, pemploy == 2)
       n_university: count(members, ptype == 3)
       hh_work_auto_savings_ratio: sum(members, work_auto_savings_ratio)   # annotate_households_workplace.csv
+      # annotate_households_cdap.csv
+      n_preschool_at_home: count(members, (ptype == 8) and (cdap_activity == 'H'))
+      n_school_kid_at_home: count(members, (ptype == 7) and (cdap_activity == 'H'))
+      num_under16_not_at_school: count(members, under16_not_at_school)
+      num_travel_active: count(members, travel_active)
+      num_travel_active_adults: count(members, adult and travel_active)
+      num_travel_active_preschoolers: count(members, (ptype == 8) and travel_active)
+      num_travel_active_children: num_travel_active - num_travel_active_adults
+      num_travel_active_non_preschoolers: num_travel_active - num_travel_active_preschoolers
+      participates_in_jtf_model: num_travel_active > 1
       # vehicle_type_choice's preprocessor (prototype_mtc_extended); the counts see the
       # vehicles chosen so far, since the model chooses one vehicle number at a time
       total_hh_dist_to_work: sum(members, distance_to_work)
@@ -66,7 +76,7 @@ entities:
       num_hh_EV: num_hh_BEV + num_hh_PEV
   persons:
     key: person_id
-    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype]
+    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, cdap_activity]   # cdap_activity: activitysim.cdap's choice
     derived:                                    # annotate_persons.csv
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
@@ -109,6 +119,11 @@ entities:
       min_work_walk_transit: where(work_transit_available, min(roundtrip_transit_time_to_work, roundtrip_walk_time_to_work), roundtrip_walk_time_to_work)
       work_auto_savings: where(is_worker, min_work_walk_transit - roundtrip_auto_time_to_work, 0)
       work_auto_savings_ratio: clip(work_auto_savings / 120.0, -1.0, 1.0)
+      # annotate_persons_cdap.csv
+      travel_active: cdap_activity != 'H'
+      under16_not_at_school: ((ptype == 7) or (ptype == 8)) and ((cdap_activity == 'N') or (cdap_activity == 'H'))
+      has_preschool_kid_at_home: household.n_preschool_at_home - ((ptype == 8) and (cdap_activity == 'H')) > 0
+      has_school_kid_at_home: household.n_school_kid_at_home - ((ptype == 7) and (cdap_activity == 'H')) > 0
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]

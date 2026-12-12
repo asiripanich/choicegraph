@@ -1,0 +1,93 @@
+"""The activitysim.cdap kind: members ranked as ActivitySim does, then a joint choice."""
+import numpy as np
+import polars as pl
+
+import choicegraph
+from choicegraph.core.graph import describe
+from choicegraph.extensions.activitysim.cdap import cdap_rank
+
+
+def test_rank_puts_two_workers_then_three_children_first():
+    #            retiree  part   full   full   school preschool driving school
+    group = np.array([1, 1, 1, 1, 1, 1, 1, 1, 2, 2])
+    ptype = np.array([5, 2, 1, 1, 7, 8, 6, 7, 4, 1])
+    age = np.array([70, 30, 45, 40, 9, 3, 16, 12, 60, 50])
+    u = np.array([0.0, 0.1, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.5, 0.5])   # the retiree and part-timer backfill first
+    rank = cdap_rank(group, ptype, age, u, [1, 2], [6, 7, 8], max_members=5)
+    # workers: both full-timers (by type), youngest first; children: driving age then the two at school
+    # (the preschooler misses out); the random 5 add the retiree and part-timer; the preschooler is last
+    assert rank.tolist() == [7, 6, 2, 1, 3, 8, 5, 4, 2, 1]
+
+
+ENTITIES = """
+entities:
+  households:
+    key: household_id
+    attrs: []
+    derived: {n_home: "count(members, cdap_activity == 'H')"}
+  persons:
+    key: person_id
+    attrs: [ptype, age, x, cdap_activity]
+    links: {household: {to: households, back: members}}
+"""
+
+CDAP = """
+model: cdap
+type: joint
+group: household
+member: person_id
+order: cdap_rank
+member_type: ptype
+member_alternatives: [M, N, H]
+max_members: 2
+member_model: cdap_indiv.yaml
+overflow_model: cdap_indiv.yaml
+coefficients: cdap.csv
+interactions:
+  - {alt: H, types: [1, 1], coef: coef_H_11}
+"""
+
+INDIV = """
+model: cdap_indiv
+unit: persons
+alternatives: [M, N, H]
+utilities:
+  M: p.b_m * chooser.x
+  N: p.asc_n
+  H: 0
+coefficients: cdap.csv
+"""
+
+DATA = '''
+import polars as pl
+
+def build(world, year, **_):
+    world.add("households", pl.DataFrame({"household_id": [10, 20]}), year)
+    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5], "ptype": [1, 1, 7, 1, 4],
+                                       "age": [40, 38, 8, 50, 70], "x": [0.5, -0.2, 0.1, 0.3, -0.4],
+                                       "cdap_activity": [None] * 5}), year)
+    world.link("persons.household", [1, 2, 3, 4, 5], [10, 10, 10, 20, 20], year)
+'''
+
+
+def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\n"
+                                           "run: {base: [travel]}\n")
+    (tmp_path / "data.py").write_text(DATA)
+    (pkg / "entities.yaml").write_text(ENTITIES)
+    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/cdap.yaml\n"
+                                      "    kind: activitysim.cdap\n"
+                                      "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n")
+    (pkg / "models" / "cdap.yaml").write_text(CDAP)
+    (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
+    (pkg / "models" / "cdap.csv").write_text("name,index,value\nb_m,,1.5\nasc_n,,-0.3\ncoef_H_11,,4.0\n")
+    assert not describe(tmp_path).problems
+    cg = choicegraph.open(tmp_path)
+    cg.simulate()
+    persons = cg.view("persons", 2025)
+    assert set(persons["cdap_activity"]) <= {"M", "N", "H"} and persons["cdap_activity"].null_count() == 0
+    hh = cg.view("households", 2025).sort("household_id")
+    expect = persons.group_by("household").agg((pl.col("cdap_activity") == "H").sum()).sort("household")
+    assert hh["n_home"].to_list() == expect["cdap_activity"].to_list()   # the stored column is counted

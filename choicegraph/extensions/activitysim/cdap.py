@@ -1,0 +1,76 @@
+"""The cdap kind: ActivitySim's coordinated daily activity pattern.
+
+The project's spec is a `type: joint` model (members choose M, N or H together).
+CDAP only models the interactions of the first max_members members of each
+household, so this kind first ranks the members as ActivitySim's assign_cdap_rank
+does, into the column the spec names under `order:`:
+
+1. up to 2 workers, by person type (full time before part time);
+2. up to 3 children, by person type;
+3. a random max_members of the household, of whom those not already picked;
+4. then everyone else; within each group the youngest first.
+
+The step's `with:` names the person types, as ActivitySim's PERSON_TYPE_MAP:
+
+    - use: activitysim.cdap
+      spec: models/cdap.yaml
+      with: {workers: [1, 2], children: [6, 7, 8]}
+"""
+from __future__ import annotations
+
+import numpy as np
+import polars as pl
+
+from ...core.choice import run_joint
+from ...spec import SpecError
+
+_KEYS = {"workers", "children"}
+
+
+def cdap(step, model, compiled):
+    where = f"{model.name} (kind activitysim.cdap)"
+    opts = step.step.options.get("with") or {}
+    if set(opts) != _KEYS:
+        raise SpecError(f"{where}: with: names the person types, {{workers: [1, 2], children: [6, 7, 8]}}")
+    sp = model.spec
+    if not (sp.order and sp.member_type and sp.max_members):
+        raise SpecError(f"{where}: the joint spec needs order: (the rank column this kind fills), "
+                        f"member_type: and max_members:")
+    members = step.table(model.choosers)
+    for col in (sp.group, sp.member_type, "age"):
+        if col not in members.columns:
+            raise SpecError(f"{where}: ranking members reads {model.choosers}.{col}, which is missing")
+    members = members.filter(pl.col(sp.group).is_not_null())
+    key = step.project.declarations.entities[model.choosers].key
+    u = step.project.streams.step(f"{sp.name}.rank@{step.year}").uniform(members[key].to_numpy())[:, 0]
+    rank = cdap_rank(members[sp.group].to_numpy(), members[sp.member_type].to_numpy(),
+                     members["age"].to_numpy(), u, opts["workers"], opts["children"], sp.max_members)
+    members = members.with_columns(pl.Series(sp.order, rank))
+    data = step.snapshot.context(model.choosers, choosers=members, table=step.table)
+    return run_joint(model, compiled, data, members, year=step.year, streams=step.project.streams, kind=step.mode)
+
+
+def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:
+    """Each member's 1-based rank within its group, as ActivitySim's assign_cdap_rank."""
+    n = len(group)
+    pos = np.arange(n)
+    cat = np.full(n, 9)
+
+    def first(mask, by, k):                         # the first k of each group in `mask`, ordered by `by`
+        idx = pos[mask]
+        idx = idx[np.lexsort((idx, by[idx], group[idx]))]
+        g = group[idx]
+        start = np.r_[0, np.flatnonzero(g[1:] != g[:-1]) + 1]
+        within = np.arange(len(idx)) - np.repeat(start, np.diff(np.r_[start, len(idx)]))
+        return idx[within < k]
+
+    cat[first(np.isin(ptype, workers), ptype, 2)] = 1
+    cat[first(np.isin(ptype, children), ptype, 3)] = 2
+    picked = first(np.ones(n, bool), u, max_members)
+    cat[picked[cat[picked] == 9]] = 3
+    order = np.lexsort((pos, age, cat, group))
+    g = group[order]
+    start = np.r_[0, np.flatnonzero(g[1:] != g[:-1]) + 1]
+    rank = np.empty(n, np.int64)
+    rank[order] = np.arange(n) - np.repeat(start, np.diff(np.r_[start, n])) + 1
+    return rank
