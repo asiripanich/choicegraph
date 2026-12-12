@@ -403,9 +403,24 @@ every sequence model with the same timetable owner and alternatives table reads 
 fills the same windows, so joint and non-mandatory scheduling see the mandatory tours,
 as in ActivitySim. Each round draws from the model's own random stream, keyed by
 chooser, and the rounds are logged together as one record of the model. Lint accepts
-the `<col>_previous` columns and checks that `rounds` and `timetable` exist. Joint
-tours (windows of all participants) and at-work subtours (only the parent tour's span
-free) are not in `sequence:` yet; they need links to many rows and come next.
+the `<col>_previous` columns and checks that `rounds` and `timetable` exist.
+
+Three more keys cover the rest of ActivitySim's scheduling:
+
+- `keep: [start, end]` writes the chosen alternative's columns onto the choosers for
+  the year, so later steps (and `inside:`) can read them. Steps that keep the same
+  columns for different rows add to each other.
+- A `timetable:` link to many rows (participants) schedules joint tours: each tour
+  reads the union of its participants' windows and the choice fills all of them. It
+  needs `previous_by:` (for example the tour's household), since a chain can't follow
+  many people.
+- `inside: [start, end]` schedules at-work subtours: `timetable: parent_tour` with
+  only the parent's span, read from its kept `start` and `end`, free.
+
+```yaml
+sequence: {rounds: tour_num, timetable: participants, previous_by: household, keep: [start, end]}
+sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end]}
+```
 
 `logsum_inputs` evaluates a sub-model's logsum once per distinct alternative
 attribute instead of once per alternative:
