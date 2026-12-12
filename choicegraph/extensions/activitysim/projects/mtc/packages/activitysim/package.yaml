@@ -41,6 +41,10 @@ steps:
   - use: activitysim.school_escorting_outbound_cond
     spec: models/school_escorting_outbound_cond.yaml
   # prototype_mtc again
+  # SANDAG ABM3 chooses joint tours and their parties at once: to run it, put this step in
+  # place of joint_tour_frequency and joint_tour_composition
+  #   - use: activitysim.joint_tour_frequency_composition
+  #     spec: models/joint_tour_frequency_composition.yaml
   - use: activitysim.joint_tour_frequency
     spec: models/joint_tour_frequency.yaml
     with: {counts: joint_tour_frequency_alternatives.csv}

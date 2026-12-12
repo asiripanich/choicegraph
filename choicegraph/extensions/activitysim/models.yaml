@@ -117,6 +117,30 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: joint}
       lasts: year
+  joint_tour_frequency_composition:
+    description: >
+      Each household's joint tours and their parties in one choice (ActivitySim's
+      joint_tour_frequency_composition, from the SANDAG ABM3 example), in place of
+      joint_tour_frequency and joint_tour_composition. Each alternative of the spec's
+      alternatives_from table lists up to two tours, one slot each: purpose1 and party1 make
+      the first tour, purpose2 and party2 the second. Rows are made in slot order and belong
+      to the household's point person, as for joint_tour_frequency.
+    choosers: households
+    kind: generation
+    as: joint_tour_frequency_composition
+    with:
+      makes: tours
+      link: {person: point_person}
+      slots:
+        tour_type:
+          columns: [purpose1, purpose2]
+          values: {5: shopping, 6: othmaint, 7: eatout, 8: social, 9: othdiscr}
+        composition:
+          columns: [party1, party2]
+          values: {1: adults, 2: children, 3: mixed}
+      columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
+      set: {tour_category: joint}
+      lasts: year
   joint_tour_composition:
     description: >
       Whether each joint tour's party is adults, children or mixed (ActivitySim's

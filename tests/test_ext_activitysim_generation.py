@@ -238,3 +238,68 @@ def test_extend_needs_probs_for_each_group(tmp_path):
     )
     with pytest.raises(SpecError, match="has no row for some school choosers"):
         choicegraph.open(root).simulate()
+
+
+SLOTS = (
+    "{makes: tours, link: person, lasts: year, set: {tour_category: joint}, "
+    "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
+    "type_count: tour_type_count}, "
+    "slots: {tour_type: {columns: [purpose1, purpose2], values: {5: shopping, 6: othmaint}}, "
+    "composition: {columns: [party1, party2], values: {1: adults, 2: children, 3: mixed}}}}"
+)
+
+
+def make_slots(tmp_path, with_=SLOTS):
+    # each person picks the alternative whose code is its worker value: 1 one shopping tour
+    # of adults, 2 two shopping tours (adults, then mixed), 3 othmaint (children) then shopping
+    root = make(tmp_path, with_)
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(
+        ENTITIES.replace("label]", "label, composition]")
+        + "  jtfc_alts: {key: alt, attrs: [code, purpose1, purpose2, party1, party2]}\n"
+    )
+    (pkg / "models" / "mtf.yaml").write_text(
+        "model: joint_tour_frequency_composition\nunit: persons\nalternatives_from: jtfc_alts\n"
+        "coefficients: coef.csv\nalternatives: [alt]\n"
+        "utilities:\n  alt: p.b_work * 10 * (alt.code == chooser.worker)\n"
+    )
+    (root / "data.py").write_text(
+        DATA.replace('"worker": [1, 1, 1, 0]', '"worker": [1, 2, 3, 3]')
+        + '    world.add("jtfc_alts", pl.DataFrame({"alt": [1, 2, 3], "code": [1, 2, 3], "purpose1": [5, 5, 6], '
+        '"purpose2": [0, 5, 5], "party1": [1, 1, 2], "party2": [0, 3, 1]}), year)\n'
+    )
+    return root
+
+
+def test_slots_make_a_row_per_filled_slot_in_slot_order(tmp_path):
+    root = make_slots(tmp_path)
+    assert not describe(root).problems
+    cg = choicegraph.open(root)
+    cg.simulate()
+    t = cg.view("tours", 2025).sort("person", "tour_num")
+    cols = ["person", "tour_type", "composition", "tour_num", "tour_count", "tour_type_num", "tour_type_count"]
+    assert t.select(cols).rows() == [
+        (1, "shopping", "adults", 1, 1, 1, 1),
+        (2, "shopping", "adults", 1, 2, 1, 2),
+        (2, "shopping", "mixed", 2, 2, 2, 2),
+        (3, "othmaint", "children", 1, 2, 1, 1),
+        (3, "shopping", "adults", 2, 2, 1, 1),
+        (4, "othmaint", "children", 1, 2, 1, 1),
+        (4, "shopping", "adults", 2, 2, 1, 1),
+    ]
+    assert set(t["tour_category"]) == {"joint"}
+
+
+@pytest.mark.parametrize(
+    "with_, msg",
+    [
+        (SLOTS.replace("lasts: year", "lasts: year, types: [shopping]"), "not both"),
+        (SLOTS.replace("tour_type: {columns", "kind: {columns"), "one of them 'tour_type'"),
+        (SLOTS.replace("[party1, party2]", "[party1]"), "same number of columns"),
+        (SLOTS.replace("values: {1: adults", "codes: {1: adults"), "needs columns"),
+        (SLOTS.replace("lasts: year", "lasts: year, add: 1"), "work with types"),
+    ],
+)
+def test_slot_errors(tmp_path, with_, msg):
+    with pytest.raises(SpecError, match=msg):
+        choicegraph.open(make_slots(tmp_path, with_)).simulate()

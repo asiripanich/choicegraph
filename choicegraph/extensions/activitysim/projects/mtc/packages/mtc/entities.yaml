@@ -17,7 +17,7 @@ entities:
       is_cbd: area_type == 1
   households:
     key: household_id
-    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership, joint_tour_frequency]   # the last two: models' choices
+    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership, joint_tour_frequency, joint_tour_frequency_composition]   # the last three: models' choices
     derived:                                    # annotate_households.csv
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
@@ -101,6 +101,15 @@ entities:
       num_hh_joint_othdiscr_tours: sum(members, num_joint_othdiscr_tours_led)
       num_travel_active_non_preschoolers: num_travel_active - num_travel_active_preschoolers
       participates_in_jtf_model: num_travel_active > 1
+      # joint_tour_frequency_composition_annotate_households_preprocessor.csv (SANDAG ABM3)
+      num_travel_active_full_time_workers: count(members, (ptype == 1) and travel_active)
+      num_travel_active_part_time_workers: count(members, (ptype == 2) and travel_active)
+      num_travel_active_university_students: count(members, (ptype == 3) and travel_active)
+      num_travel_active_non_workers: count(members, (ptype == 4) and travel_active)
+      num_travel_active_retirees: count(members, (ptype == 5) and travel_active)
+      num_travel_active_driving_age_students: count(members, (ptype == 6) and travel_active)
+      num_travel_active_pre_driving_age_school_kids: count(members, (ptype == 7) and travel_active)
+      num_travel_active_pre_school_kids: count(members, (ptype == 8) and travel_active)
       # vehicle_type_choice's preprocessor (prototype_mtc_extended); the counts see the
       # vehicles chosen so far, since the model chooses one vehicle number at a time
       total_hh_dist_to_work: sum(members, distance_to_work)
@@ -271,6 +280,16 @@ entities:
       # the trip's own origin (orig_col_name), even for trip destination's logsum from a
       # stop to the half tour's end
       origin_density_measure: (origin.TOTPOP + origin.TOTEMP) / (origin.TOTACRE / 640)
+  jtfc_alts:                                  # joint_tour_frequency_composition_annotate_alt_preprocessor.csv
+    key: alt
+    attrs: []
+    derived:                                  # tours of each purpose, over both slots
+      shopping: (purpose1 == 5) + (purpose2 == 5)
+      othmaint: (purpose1 == 6) + (purpose2 == 6)
+      eatout: (purpose1 == 7) + (purpose2 == 7)
+      social: (purpose1 == 8) + (purpose2 == 8)
+      othdiscr: (purpose1 == 9) + (purpose2 == 9)
+      num_joint_tours: shopping + othmaint + eatout + social + othdiscr
   tdd_alts:                                   # tour_departure_and_duration_alternatives.csv
     key: tdd
     attrs: [start, end]

@@ -32,6 +32,13 @@ The step's `with:` names everything the rows get, so nothing is hidden:
                                       # count (a tour leg has one trip more than it has stops)
     last:                             # optional: columns the last row of each type takes from
       purpose: {out: primary_purpose, in: return_purpose}   # a chooser column, by type
+    slots:                            # instead of types: each alternative lists its rows
+      tour_type:                      #   one slot at a time (ActivitySim's ALTS_TABLE_STRUCTURE
+        columns: [purpose1, purpose2] #   in joint_tour_frequency_composition): a slot makes a
+        values: {5: shopping, 6: othmaint}   # row when its code is in values:, of that type,
+      composition:                    #   and the row's other columns take the same slot's
+        columns: [party1, party2]     #   values; rows are numbered in slot order. The key
+        values: {1: adults, 2: children, 3: mixed}   # that names columns: type: is required
     extend:                           # optional: ActivitySim's extend_tour_counts
       probs: non_mandatory_tour_frequency_extension_probs.csv   # beside package.yaml
       by: [ptype, has_mandatory_tour, has_joint_tour]           # chooser columns the file matches
@@ -55,7 +62,7 @@ import polars as pl
 from ...core.choice import run_named
 from ...spec import SpecError
 
-_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts", "links", "extend", "add", "last"}
+_KEYS = {"makes", "link", "counts", "types", "slots", "columns", "set", "lasts", "links", "extend", "add", "last"}
 _EXTEND = ["0_tours", "1_tours", "2_tours"]
 _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
@@ -83,11 +90,14 @@ def generation(step, model, compiled):
     else:  # the choice is logged as the alternatives table's key
         keys = np.sort(data.table(entity)[entities[entity].key].to_numpy())
         labels, chosen = [str(k) for k in keys], np.searchsorted(keys, result.options)
-    counts = _counts(step, model, opts, labels, data)
-    per = counts[chosen] + opts.get("add", 0)  # logged rows x types
-    if opts.get("extend"):
-        per = _extend(step, model, opts, choosers, result, per, counts.max(axis=0))
-    rows = make_rows(result, per, opts)
+    if "slots" in opts:
+        rows = make_slot_rows(result, _slots(step, model, opts, labels, data, chosen), opts)
+    else:
+        counts = _counts(step, model, opts, labels, data)
+        per = counts[chosen] + opts.get("add", 0)  # logged rows x types
+        if opts.get("extend"):
+            per = _extend(step, model, opts, choosers, result, per, counts.max(axis=0))
+        rows = make_rows(result, per, opts)
     if rows.height:
         entity = step.project.declarations.entities[opts["makes"]]
         keys = step.world.new_keys(opts["makes"], rows.height)
@@ -199,15 +209,62 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     return df
 
 
+def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataFrame:
+    """One row per filled slot of each logged choice row, in slot order.
+
+    slots: column name -> (logged rows x slots) values, None where the slot makes no row;
+    the type column's None marks the empty slots."""
+    cols = opts["columns"]
+    typ = slots[cols["type"]]
+    filled = np.array([[v is not None for v in r] for r in typ], dtype=bool).reshape(typ.shape)
+    n = filled.sum(axis=1)
+    i, j = np.nonzero(filled)  # row-major: logged row, then slot order
+    types = typ[i, j].astype(str)
+    out: dict = {"_parent": result.keys[i], "weight": result.weight[i], cols["type"]: types}
+    for name, v in slots.items():
+        if name != cols["type"]:
+            out[name] = v[i, j]
+    num = np.concatenate([np.arange(1, k + 1) for k in n]) if n.sum() else np.array([], int)
+    type_num, type_count = np.zeros(len(i), int), np.zeros(len(i), int)
+    for t in np.unique(types):
+        m = types == t
+        rows_m = i[m]
+        # 1.. within the type, per logged row, in slot order
+        first = np.r_[True, rows_m[1:] != rows_m[:-1]]
+        start = np.flatnonzero(first)
+        tn = np.arange(m.sum()) - np.repeat(start, np.diff(np.r_[start, m.sum()])) + 1
+        type_num[m] = tn
+        type_count[m] = np.repeat(np.diff(np.r_[start, m.sum()]), np.diff(np.r_[start, m.sum()]))
+    if "num" in cols:
+        out[cols["num"]] = num
+    if "count" in cols:
+        out[cols["count"]] = np.repeat(n, n)
+    if "type_num" in cols:
+        out[cols["type_num"]] = type_num
+    if "type_count" in cols:
+        out[cols["type_count"]] = type_count
+    out["_last"] = type_num == type_count
+    df = pl.DataFrame(out)
+    for c, v in (opts.get("set") or {}).items():
+        df = df.with_columns(pl.lit(v).alias(c))
+    return df
+
+
 def _options(step, model) -> dict:
     where = f"{model.name} (kind activitysim.generation)"
     opts = step.step.options.get("with") or {}
     unknown = set(opts) - _KEYS
     if unknown:
         raise SpecError(f"{where}: unknown with: keys {sorted(unknown)}; use {sorted(_KEYS)}")
-    missing = [k for k in ("makes", "link", "types", "columns", "lasts") if k not in opts]
+    missing = [k for k in ("makes", "link", "columns", "lasts") if k not in opts]
+    if "types" not in opts and "slots" not in opts:
+        missing.append("types (or slots)")
     if missing:
         raise SpecError(f"{where}: with: needs {missing}")
+    if "types" in opts and "slots" in opts:
+        raise SpecError(f"{where}: with: takes types: (count columns) or slots:, not both")
+    if "slots" in opts:
+        opts = {**opts, "types": _slot_types(where, opts)}
     decl = step.project.declarations
     if opts["makes"] not in decl.entities:
         raise SpecError(f"{where}: makes {opts['makes']!r}, which is not a declared entity")
@@ -233,9 +290,47 @@ def _options(step, model) -> dict:
     return opts
 
 
-def _counts(step, model, opts, labels, data) -> np.ndarray:
-    """(alternatives x types) counts, in the order of labels: from the counts file, or
-    from the columns of the spec's alternatives table when counts: is left out."""
+def _slot_types(where, opts) -> list[str]:
+    """Check slots: and return the row types its type slot can make, in code order."""
+    slots, cols = opts["slots"], opts["columns"]
+    if not isinstance(slots, dict) or cols.get("type") not in slots:
+        raise SpecError(f"{where}: slots: maps column names to {{columns:, values:}}, one of them {cols.get('type')!r}")
+    width = None
+    for name, slot in slots.items():
+        if not isinstance(slot, dict) or set(slot) != {"columns", "values"} or not isinstance(slot["values"], dict):
+            raise SpecError(f"{where}: slots: {name}: needs columns: (one per slot) and values: (code: value)")
+        if width is not None and len(slot["columns"]) != width:
+            raise SpecError(f"{where}: slots: every entry lists the same number of columns")
+        width = len(slot["columns"])
+    if opts.get("extend") or opts.get("add"):
+        raise SpecError(f"{where}: extend: and add: work with types:, not slots:")
+    values = slots[cols["type"]]["values"]
+    return list(dict.fromkeys(str(values[k]) for k in sorted(values)))
+
+
+def _slots(step, model, opts, labels, data, chosen) -> dict[str, np.ndarray]:
+    """Each logged row's slot values, by column: (logged rows x slots), None where empty."""
+    slots = opts["slots"]
+    need = [c for slot in slots.values() for c in slot["columns"]]
+    t, _ = _alternatives(step, model, opts, labels, data, need)
+    typ = opts["columns"]["type"]
+    filled = None
+    out = {}
+    for name in [typ, *[n for n in slots if n != typ]]:
+        slot = slots[name]
+        codes = t.select(pl.col(c).fill_null(0).cast(pl.Int64) for c in slot["columns"]).to_numpy()
+        values = {int(k): v for k, v in slot["values"].items()}
+        mapped = np.array([[values.get(int(c)) for c in r] for r in codes], dtype=object).reshape(codes.shape)
+        if filled is None:
+            filled = mapped != None  # noqa: E711 (elementwise)
+        mapped[~filled] = None
+        out[name] = mapped[chosen]
+    return out
+
+
+def _alternatives(step, model, opts, labels, data, need) -> tuple[pl.DataFrame, str]:
+    """The alternatives' columns need, one row per label in order: from the counts file, or
+    from the spec's alternatives table when counts: is left out."""
     if "counts" not in opts:
         table = model.alternatives_from if isinstance(model.alternatives_from, str) else None
         if table is None:
@@ -250,14 +345,19 @@ def _counts(step, model, opts, labels, data) -> np.ndarray:
             raise SpecError(f"{model.name}: counts file {opts['counts']} is not beside package.yaml")
         t = pl.read_csv(path, comment_prefix="#")
         where = opts["counts"]
-    missing = [c for c in ["alt", *opts["types"]] if c not in t.columns]
+    missing = [c for c in ["alt", *need] if c not in t.columns]
     if missing:
         raise SpecError(f"{model.name}: {where} lacks columns {missing}")
     t = t.with_columns(pl.col("alt").cast(pl.String))
     absent = sorted(set(labels) - set(t["alt"]))
     if absent:
         raise SpecError(f"{model.name}: {where} has no row for alternatives {absent}")
-    t = pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left")
+    return pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left"), where
+
+
+def _counts(step, model, opts, labels, data) -> np.ndarray:
+    """(alternatives x types) counts, in the order of labels."""
+    t, _ = _alternatives(step, model, opts, labels, data, opts["types"])
     return t.select(opts["types"]).to_numpy().astype(np.int64)
 
 

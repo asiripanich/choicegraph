@@ -34,6 +34,12 @@ entities:
   nmtf_alts:                                  # non-mandatory tour frequency's alternatives: tours by type
     key: alt
     attrs: [escort, shopping, othmaint, othdiscr, eatout, social, tot_tours]
+  # joint tour frequency with composition's alternatives: up to two tours, each a purpose
+  # code (5 shopping, 6 othmaint, 7 eatout, 8 social, 9 othdiscr, 0 none) and a party code
+  # (1 adults, 2 children, 3 mixed, 0 none)
+  jtfc_alts:
+    key: alt
+    attrs: [purpose1, purpose2, party1, party2]
   # school escorting's alternatives: which children go together (bundle1..3) and who takes
   # each (chauf1..3: 0 nobody, 1 and 3 ride share with chauffeur 1 and 2, 2 and 4 pure escort)
   escort_alts:
