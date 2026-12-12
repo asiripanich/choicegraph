@@ -1,0 +1,6 @@
+# ActivitySim example data and reference runs (./fetch_activitysim.sh, ./run_activitysim.sh)
+activitysim/
+# skim cache, our runs and comparison outputs
+.cache/
+runs/
+results/

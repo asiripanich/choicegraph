@@ -1,0 +1,13 @@
+# joint tour participation as one joint choice per tour: ActivitySim's repeat-until-valid
+# participants_chooser is the same distribution as a logit over the valid combinations
+model: joint_tour_participation_joint
+type: joint
+group: tour_id
+member: participant_id
+order: person_id
+member_alternatives:
+- participate
+- not_participate
+member_model: joint_tour_participation
+max_members: null
+constraint: where(group.composition == 'mixed', n('participate', member.adult) > 0 and n('participate') > n('participate', member.adult), n('participate') > 1)

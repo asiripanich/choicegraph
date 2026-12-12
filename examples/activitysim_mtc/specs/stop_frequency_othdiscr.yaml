@@ -1,0 +1,290 @@
+model: stop_frequency_othdiscr
+type: mnl
+unit: tours
+od:
+  orig: chooser.origin
+  dest: chooser.destination
+  period: chooser.out_period
+coefficients: stop_frequency_othdiscr.csv
+derived:
+  distance_in_miles: od.DIST
+  is_joint: chooser.tour_category == 'joint'
+  tour_mode_is_transit: |-
+    chooser.tour_mode == 'WALK_LOC' or chooser.tour_mode == 'WALK_LRF' or chooser.tour_mode == 'WALK_EXP' or (chooser.tour_mode == 'WALK_HVY') or (chooser.tour_mode == 'WALK_COM') or (chooser.tour_mode == 'DRIVE_LOC') or (chooser.tour_mode == 'DRIVE_LRF') or (chooser.tour_mode == 'DRIVE_EXP') or (chooser.tour_mode == 'DRIVE_HVY') or (chooser.tour_mode == 'DRIVE_COM')
+  tour_mode_is_drive_transit: |-
+    chooser.tour_mode == 'DRIVE_LOC' or chooser.tour_mode == 'DRIVE_LRF' or chooser.tour_mode == 'DRIVE_EXP' or (chooser.tour_mode == 'DRIVE_HVY') or (chooser.tour_mode == 'DRIVE_COM')
+  tour_mode_is_non_motorized: chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE'
+alternatives:
+- 0out_0in
+- 0out_1in
+- 0out_2in
+- 0out_3in
+- 1out_0in
+- 1out_1in
+- 1out_2in
+- 1out_3in
+- 2out_0in
+- 2out_1in
+- 2out_2in
+- 2out_3in
+- 3out_0in
+- 3out_1in
+- 3out_2in
+- 3out_3in
+utilities:
+  0out_0in: '0'
+  0out_1in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_return_stops_0out_1in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in * is_joint
+  0out_2in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_return_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in * is_joint
+  0out_3in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_return_stops_0out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in * is_joint
+  1out_0in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in * is_joint
+  1out_1in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_1in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in * is_joint
+  1out_2in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in * is_joint
+  1out_3in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in * is_joint
+  2out_0in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in * is_joint
+  2out_1in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_1in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in * is_joint
+  2out_2in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in * is_joint
+  2out_3in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in * is_joint
+  3out_0in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in * is_joint
+  3out_1in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_1in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in * is_joint
+  3out_2in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_2in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in * is_joint
+  3out_3in: |-
+    p.coef_dummy_for_all_stops_made_by_transit * tour_mode_is_transit
+    + p.coef_dummy_for_walking_to_all_stops * tour_mode_is_non_motorized
+    + p.coef_number_of_work_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_work_tours)
+    + p.coef_number_of_shool_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_school_tours)
+    + p.coef_number_of_shop_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_shop_tours)
+    + p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person * ((not is_joint) * chooser.num_maint_tours)
+    + p.coef_arrival_later_than_17_00_ * (chooser.end > 16)
+    + p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_ * (chooser.duration > 8)
+    + p.coef_dummy_for_distance_less_than_10_miles_ * (distance_in_miles < 10)
+    + p.coef_dummy_for_distance_in_miles * distance_in_miles
+    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_return_stops_0out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in * (not is_joint)
+    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in * is_joint
+    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in * is_joint
+    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in * is_joint
+availability:
+  0out_1in: not (tour_mode_is_drive_transit)
+  0out_2in: not (tour_mode_is_drive_transit)
+  0out_3in: not (tour_mode_is_drive_transit)
+  1out_0in: not (tour_mode_is_drive_transit)
+  1out_1in: not (tour_mode_is_drive_transit)
+  1out_2in: not (tour_mode_is_drive_transit)
+  1out_3in: not (tour_mode_is_drive_transit)
+  2out_0in: not (tour_mode_is_drive_transit)
+  2out_1in: not (tour_mode_is_drive_transit)
+  2out_2in: not (tour_mode_is_drive_transit)
+  2out_3in: not (tour_mode_is_drive_transit)
+  3out_0in: not (tour_mode_is_drive_transit)
+  3out_1in: not (tour_mode_is_drive_transit)
+  3out_2in: not (tour_mode_is_drive_transit)
+  3out_3in: not (tour_mode_is_drive_transit)

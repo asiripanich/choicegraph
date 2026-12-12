@@ -1,0 +1,11 @@
+Label,Description,Expression,Coefficient
+local_dist,"",_DIST@skims['DIST'],1.0
+util_dist_0_1,"","@_DIST.clip(0,1)",seg_school_location_1
+util_dist_1_2,"","@(_DIST-1).clip(0,1)",seg_school_location_2
+util_dist_2_5,"","@(_DIST-2).clip(0,3)",seg_school_location_3
+util_dist_5_15,"","@(_DIST-5).clip(0,10)",seg_school_location_4
+util_dist_15_up,"",@(_DIST-15.0).clip(0),seg_school_location_5
+util_size_variable,"",@np.log1p((df['size_term'] * df['shadow_price_size_term_adjustment'])),1.0
+util_utility_adjustment,"",@df['shadow_price_utility_adjustment'],1.0
+util_no_attractions,"",@df['size_term']==0,-999.0
+util_mode_choice_logsum,"",mode_choice_logsum,coef_mode_logsum

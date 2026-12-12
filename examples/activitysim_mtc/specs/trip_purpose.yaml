@@ -1,0 +1,31 @@
+model: trip_purpose
+type: mnl
+unit: trips
+coefficients: trip_purpose.csv
+filter: chooser.trip_num < chooser.trip_count
+derived:
+  ptype: person.ptype
+  start: tour.start
+alternatives:
+- work
+- univ
+- school
+- escort
+- shopping
+- othmaint
+- eatout
+- social
+- othdiscr
+sets:
+  purposes:
+  - work
+  - univ
+  - school
+  - escort
+  - shopping
+  - othmaint
+  - eatout
+  - social
+  - othdiscr
+utilities:
+  for a in purposes: log(max(p.share[a, chooser.primary_purpose, chooser.outbound, ptype, start], 1e-300))

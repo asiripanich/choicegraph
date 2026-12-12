@@ -3,8 +3,9 @@
 The default run is the quick development suite: every test should finish in well
 under a second. Two markers hold the rest back:
 
-- ``slow``: compiles the Numba kernels (about 5 s each the first time, before the
-  on-disk cache is warm). Run with ``--runslow``; CI always does.
+- ``slow``: takes seconds, such as compiling the Numba kernels (about 5 s each the
+  first time, before the on-disk cache is warm) or every spec of a large example.
+  Run with ``--runslow``; CI always does.
 - ``benchmark``: needs data from outside the repository, such as the ActivitySim
   parity check. Run with ``--runbenchmark``.
 """
@@ -13,13 +14,13 @@ import pytest
 
 def pytest_addoption(parser):
     parser.addoption("--runslow", action="store_true", default=False,
-                     help="also run tests marked slow (Numba kernel compilation)")
+                     help="also run tests marked slow (Numba compilation, large examples)")
     parser.addoption("--runbenchmark", action="store_true", default=False,
                      help="also run tests marked benchmark (need external data)")
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "slow: compiles Numba kernels; skipped unless --runslow")
+    config.addinivalue_line("markers", "slow: takes seconds (Numba compilation, large examples); skipped unless --runslow")
     config.addinivalue_line("markers", "benchmark: needs external data; skipped unless --runbenchmark")
 
 
