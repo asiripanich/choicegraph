@@ -26,7 +26,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError
-from .rng import RandomStreams, StepStream
+from .rng import RandomStreams, StepStream, pick, pick_counts
 from .shadow import ALL, ShadowPrices
 from .spec import SKIM_NS, ChoiceModel, Nest, Ref, SpecError
 
@@ -276,14 +276,7 @@ class BoundModel:
             raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
         Q = sb.probabilities()
         k = min(self.spec.sample.size, self.J)
-        cum = np.cumsum(Q, axis=1)
-        cum /= cum[:, -1:]
-        u = draws.uniform(self.ids, k)
-        picks = np.zeros((self.n, self.J), dtype=np.int64)
-        rows = np.arange(self.n)
-        for d in range(k):                             # one inverse-CDF draw per round
-            np.add.at(picks, (rows, np.argmax(cum > u[:, d:d + 1], axis=1)), 1)
-        self.picks, self.pick_prob = picks, Q
+        self.picks, self.pick_prob = pick_counts(Q, draws.uniform(self.ids, k)), Q
 
     def _warm_skims(self) -> None:
         """Ask a lazy skim store to read, up front, the skims this step declares
@@ -682,9 +675,7 @@ class BoundModel:
         """Chosen alternative per row, as a NumPy array aligned to the choosers."""
         stream = streams.step(self.spec.name) if isinstance(streams, RandomStreams) else streams
         if method == "monte_carlo":
-            cum = np.cumsum(self.probabilities(), axis=1)
-            cum /= cum[:, -1:]
-            idx = np.argmax(cum > stream.uniform(self.ids)[:, :1], axis=1)
+            idx = pick(self.probabilities(), stream.uniform(self.ids)[:, 0])
         elif method == "eet":
             if self.spec.nests:
                 raise NotImplementedError("explicit error terms for nested logit need nested draws (not in prototype)")

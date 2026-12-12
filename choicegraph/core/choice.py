@@ -39,7 +39,7 @@ import yaml
 from ..data import DataError
 from ..engine import CompiledModel, compile_model
 from ..joint import JointSpec, compile_joint, load_joint_spec
-from ..rng import RandomStreams
+from ..rng import RandomStreams, pick
 from ..spec import (FUNCTIONS, PARAM, Alternative, ChoiceModel, Expr, SpecError, Term, _is_one, _linearise,
                     _param_key, _parse_expr, load_spec)
 from . import expr as cexpr
@@ -308,10 +308,7 @@ def _term_names(compiled: CompiledModel) -> list[str]:
 
 
 def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str, year: int) -> np.ndarray:
-    stream = streams.step(f"{model}@{year}")
-    cum = np.cumsum(P, axis=1)
-    cum /= cum[:, -1:]
-    return np.argmax(cum > stream.uniform(keys)[:, :1], axis=1)
+    return pick(P, streams.step(f"{model}@{year}").uniform(keys)[:, 0])
 
 
 def _finish(model, chooser, bound_ids, P, LS, w, kind, streams, year, X, beta, fixed, names, explain,
