@@ -1,10 +1,16 @@
 # Example 1 of the plan: the land use package declares its own entities and
-# links on the shared core.
+# links on the shared core. Each link sits under the entity that holds it.
 entities:
   zones:     {key: zone_id,   attrs: [jobs, dwellings], derived: {zone: zone_id}}
   parcels:   {key: parcel_id, attrs: [zone_id, area_m2, zoning]}
-  buildings: {key: bldg_id,   attrs: [floorspace, use, price], derived: {zone: parcel.zone_id}}
-  firms:     {key: firm_id,   attrs: [sector, employees], weight: true, derived: {space_need: employees * 25}}
-links:
-  parcel:   {from: buildings, to: parcels}
-  building:   {from: firms, to: buildings, dated: true}
+  buildings:
+    key: bldg_id
+    attrs: [floorspace, use, price]
+    derived: {zone: parcel.zone_id}
+    links: {parcel: {to: parcels}}
+  firms:
+    key: firm_id
+    attrs: [sector, employees]
+    weight: true
+    derived: {space_need: employees * 25}
+    links: {building: {to: buildings, dated: true}}

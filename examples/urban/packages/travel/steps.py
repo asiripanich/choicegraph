@@ -18,7 +18,7 @@ def make_tours(step):
     tours = pl.DataFrame({"tour_id": keys, "purpose": np.full(p.height, "work"),
                           "period": np.where(am, "AM", "IP"), "weight": p["weight"].to_numpy()})
     step.world.add("tours", tours, step.year)
-    step.world.link("person", keys, p["person_id"].to_numpy(), step.year)
+    step.world.link("tours.person", keys, p["person_id"].to_numpy(), step.year)
     step.world.remove("tours", keys, step.year + 1)          # tours last one year
 
 

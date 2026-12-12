@@ -6,9 +6,7 @@ import choicegraph
 ENTITIES = """
 entities:
   zones:   {key: zone_id, attrs: [jobs]}
-  persons: {key: person_id, attrs: [age]}
-links:
-  work_zone: {from: persons, to: zones}
+  persons: {key: person_id, attrs: [age], links: {work_zone: {to: zones}}}
 """
 
 MODEL = """

@@ -32,8 +32,8 @@ from .choice import ChoiceResult, run_named
 def owner_link(model, decl):
     """The link whose target owns the windows a sequence model reads (person, participants, parent_tour)."""
     seq = model.sequence
-    link = decl.links.get(seq.timetable)
-    if link is None or link.source != model.choosers:
+    link = decl.link(model.choosers, seq.timetable)
+    if link is None:
         raise SpecError(f"{model.name}: sequence.timetable must name a link from {model.choosers} "
                         f"(for example person); {seq.timetable!r} is not one")
     if link.many and seq.previous_by == seq.timetable:

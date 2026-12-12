@@ -288,8 +288,10 @@ class Project:
         if "link" in step.options:
             if ctx.mode != "micro":
                 raise SpecError(f"{result.model}: 'link:' moves each chooser to one entity, which needs micro mode")
-            link = self.declarations.links[step.options["link"]]
-            if (link.source, link.target) != (result.chooser, result.alternatives):
+            link = self.declarations.link(result.chooser, step.options["link"])
+            if link is None:
+                raise SpecError(f"{result.model}: link {step.options['link']!r} is not declared on {result.chooser}")
+            if link.target != result.alternatives:
                 raise SpecError(f"{result.model}: link {link.name} goes {link.source} -> {link.target}, "
                                 f"but the model has {result.chooser} choosing {result.alternatives}")
             if len(result.keys):
@@ -297,7 +299,7 @@ class Project:
                     pl.col(self.declarations.entities[link.source].key).alias("key"), pl.col(link.name).alias("cur"))
                 moved = pl.DataFrame({"key": result.keys, "new": result.options}).join(
                     current, on="key", how="left").filter(pl.col("cur").is_null() | (pl.col("cur") != pl.col("new")))
-                self.world.link(link.name, moved["key"].to_numpy(), moved["new"].to_numpy(), year)
+                self.world.link(link.id, moved["key"].to_numpy(), moved["new"].to_numpy(), year)
         if "then" in step.options:
             ctx.package.function(step.options["then"])(ctx, result)
         return result
@@ -361,7 +363,7 @@ class Project:
                                owners, model.name)
         members = None
         if link.many:
-            members = snap.links(link.name).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
+            members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
         result = run_rounds(compiled, data, choosers, tt, alts, year=ctx.year,
                             streams=self.streams, explain=ctx.step.options.get("explain", True), members=members)
         if seq.keep and len(result.keys):              # the chosen times, on the chooser rows for the year

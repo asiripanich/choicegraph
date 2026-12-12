@@ -119,8 +119,7 @@ def test_a_project_step_draws_its_sample(tmp_path):
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}), year)\n"
         "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 4001))}), year)\n")
     (pkg / "entities.yaml").write_text("entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
-                                       "  persons: {key: person_id, attrs: []}\n"
-                                       "links:\n  work_zone: {from: persons, to: zones}\n")
+                                       "  persons: {key: person_id, attrs: [], links: {work_zone: {to: zones}}}\n")
     zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: log(dest.jobs)}\n" \
            "coefficients: coef.csv\n"
     (pkg / "models" / "place.yaml").write_text("model: place\nunit: persons\n"

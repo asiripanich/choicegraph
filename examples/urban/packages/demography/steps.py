@@ -25,7 +25,7 @@ def births(step, result):
     })
     cols = [c for c in babies.columns if c in step.world.decl.entities["persons"].columns]
     step.world.add("persons", babies.select(cols), step.year + 1)
-    step.world.link("household", keys, mothers["household"].to_numpy(), step.year + 1)
+    step.world.link("persons.household", keys, mothers["household"].to_numpy(), step.year + 1)
 
 
 def start_work(step):

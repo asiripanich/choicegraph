@@ -40,22 +40,41 @@ merged.
 ## Links
 
 A link joins one entity to another: a person's household, a household's home
-zone, a firm's building.
+zone, a firm's building. It is declared under the entity that holds it:
 
 ```yaml
-links:
-  household:    {from: persons, to: households, dated: true}
-  home_zone:    {from: households, to: zones, dated: true}
-  work_zone:    {from: persons, to: zones, dated: true}
-  person:       {from: tours, to: persons}
-  participants: {from: tours, to: persons, many: true}
+entities:
+  households:
+    key: hh_id
+    links:
+      home_zone: {to: zones, dated: true}
+  persons:
+    key: person_id
+    links:
+      household: {to: households, dated: true}
+      work_zone: {to: zones, dated: true}
+  vehicles:
+    key: vehicle_id
+    links:
+      household: {to: households, back: vehicles}
+  tours:
+    key: tour_id
+    links:
+      person:       {to: persons}
+      participants: {to: persons, many: true}
 ```
 
 Name a link after the thing it points to, so a path reads as plain words:
-`tour.person.household.cars`. When two links point at the same table, the name
-says the role (`home_zone`, `work_zone`). A link to many rows takes a plural
-(`participants`). A link's name can't clash with an attribute of the entity it
-starts from, because it reads as a column there.
+`tour.person.household.cars`. A name only has to be unique within its own entity,
+so persons and vehicles can each have a `household`. When two links from one
+entity point at the same table, the name says the role (`home_zone`, `work_zone`).
+A link to many rows takes a plural (`participants`). A link's name can't clash with
+an attribute of its entity, because it reads as a column there.
+
+Outside an entity's own YAML, a link is called by its entity and name:
+`world.link("persons.household", person_ids, household_ids, year)` in Python.
+Where the entity is already known, a step gives the name alone: `link: work_zone`
+on a model step means the chooser's `work_zone`.
 
 A link with one target per source reads as a column in a snapshot.
 

@@ -12,9 +12,7 @@ from choicegraph.spec import SpecError, parse_spec
 ENTITIES = """
 entities:
   persons: {key: person_id, attrs: [worker]}
-  tours:   {key: tour_id, attrs: [kind, tour_num]}
-links:
-  person: {from: tours, to: persons}
+  tours:   {key: tour_id, attrs: [kind, tour_num], links: {person: {to: persons}}}
 """
 
 SCHEDULE = """
@@ -41,7 +39,7 @@ def build(world, year, **_):
     world.add("tours", pl.DataFrame({"tour_id": [10, 11, 12, 20, 30, 31, 32],
                                      "kind": ["work", "work", "other", "work", "other", "other", "work"],
                                      "tour_num": [1, 2, 3, 1, 1, 2, 1]}), year)
-    world.link("person", [10, 11, 12, 20, 30, 31, 32], [1, 1, 1, 2, 3, 3, 3], year)
+    world.link("tours.person", [10, 11, 12, 20, 30, 31, 32], [1, 1, 1, 2, 3, 3, 3], year)
 '''
 
 
@@ -121,14 +119,15 @@ def test_sequence_needs_alternatives_table():
 GROUP_ENTITIES = """
 entities:
   households: {key: household_id, attrs: []}
-  persons: {key: person_id, attrs: []}
-  tours:   {key: tour_id, attrs: [kind, tour_num]}
-links:
-  household: {from: persons, to: households}
-  person: {from: tours, to: persons}
-  tour_household: {from: tours, to: households}
-  participants: {from: tours, to: persons, many: true}
-  parent_tour: {from: tours, to: tours}
+  persons: {key: person_id, attrs: [], links: {household: {to: households}}}
+  tours:
+    key: tour_id
+    attrs: [kind, tour_num]
+    links:
+      person: {to: persons}
+      tour_household: {to: households}
+      participants: {to: persons, many: true}
+      parent_tour: {to: tours}
 """
 
 GROUP_SPEC = """
@@ -153,13 +152,13 @@ import polars as pl
 def build(world, year, **_):
     world.add("households", pl.DataFrame({"household_id": [1]}), year)
     world.add("persons", pl.DataFrame({"person_id": [1, 2]}), year)
-    world.link("household", [1, 2], [1, 1], year)
+    world.link("persons.household", [1, 2], [1, 1], year)
     world.add("tours", pl.DataFrame({"tour_id": [10, 50, 60], "kind": ["work", "joint", "atwork"],
                                      "tour_num": [1, 1, 1]}), year)
-    world.link("person", [10, 60], [1, 1], year)
-    world.link("tour_household", [50], [1], year)
-    world.link("participants", [50, 50], [1, 2], year)
-    world.link("parent_tour", [60], [10], year)
+    world.link("tours.person", [10, 60], [1, 1], year)
+    world.link("tours.tour_household", [50], [1], year)
+    world.link("tours.participants", [50, 50], [1, 2], year)
+    world.link("tours.parent_tour", [60], [10], year)
 '''
 
 GROUP_STEPS = {

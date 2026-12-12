@@ -277,13 +277,15 @@ no Python needs to name a skim (ActivitySim's annotate steps become YAML).
 
 A derived attribute can also sum up related rows with `count`, `sum`, `any` or `mean`.
 The rows are a link to many rows from this entity, or the `back:` name of a link that
-points at it:
+points at it. Two links into one table need different `back:` names (`members`,
+`vehicles`):
 
 ```yaml
-links:
-  household:    {from: persons, to: households, back: members}
-  participants: {from: tours, to: persons, many: true}
 entities:
+  persons:
+    links: {household: {to: households, back: members}}
+  tours:
+    links: {participants: {to: persons, many: true}}
   households:
     derived:
       n_workers: count(members, worker)          # persons whose household is this one
@@ -302,15 +304,18 @@ Derived columns are worked out one at a time, so the two tables can lean on each
 other: households can count persons by a person column while persons read
 `household.n_workers`. Only a column that ends up reading itself is an error.
 
-**Links** (`from`, `to`, `dated`, `many`, `back`) join entities: a person's `household`, a
-household's `home_zone`, a firm's `building`. A link with one target per source
-reads as a column in a snapshot.
+**Links** (`to`, `dated`, `many`, `back`) join entities: a person's `household`, a
+household's `home_zone`, a firm's `building`. Each is declared under the entity that
+holds it (`persons: {links: {household: {to: households}}}`), and its name only has
+to be unique within that entity, so persons and vehicles can each have a
+`household`. In Python a link is called by entity and name, `persons.household`.
+A link with one target per source reads as a column in a snapshot.
 
 Name a link after the thing it points to, not a verb, so a path reads as plain
-English: `tour.person.household.cars`. When two links point at the same table,
-the name says the role (`home_zone`, `work_zone`). A link to many rows takes a
-plural (`participants`). A link's name must not clash with an attribute of the
-entity it starts from, because it reads as a column there.
+English: `tour.person.household.cars`. When two links from one entity point at the
+same table, the name says the role (`home_zone`, `work_zone`). A link to many rows
+takes a plural (`participants`). A link's name must not clash with an attribute of
+its entity, because it reads as a column there.
 
 **Time is a column.** Entity rows and links are versions valid from one year to
 another. `world.snapshot(2031)` is the world as of 2031; a move closes one link

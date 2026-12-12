@@ -49,7 +49,8 @@ def generation(step, model, compiled):
         key = step.project.declarations.entities[opts["makes"]].key
         keys = step.world.new_keys(opts["makes"], rows.height)
         step.world.add(opts["makes"], rows.drop("_parent").with_columns(pl.Series(key, keys)), step.year)
-        step.world.link(opts["link"], keys, rows["_parent"].to_numpy(), step.year)
+        link = step.project.declarations.link(opts["makes"], opts["link"])
+        step.world.link(link.id, keys, rows["_parent"].to_numpy(), step.year)
         if opts["lasts"] == "year":
             step.world.remove(opts["makes"], keys, step.year + 1)
     return result
@@ -94,8 +95,8 @@ def _options(step, model) -> dict:
     decl = step.project.declarations
     if opts["makes"] not in decl.entities:
         raise SpecError(f"{where}: makes {opts['makes']!r}, which is not a declared entity")
-    link = decl.links.get(opts["link"])
-    if link is None or link.source != opts["makes"] or link.target != model.choosers or link.many:
+    link = decl.link(opts["makes"], opts["link"])
+    if link is None or link.target != model.choosers or link.many:
         raise SpecError(f"{where}: link must name a link from {opts['makes']} to {model.choosers}; "
                         f"{opts['link']!r} is not one")
     cols = opts["columns"]
