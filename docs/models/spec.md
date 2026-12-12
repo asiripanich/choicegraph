@@ -1,0 +1,144 @@
+# Choice model specs
+
+A choice model is one YAML file with its coefficients in a CSV beside it. This page
+uses the tour mode model from the example city.
+
+```yaml
+model: tour_mode
+type: nested_logit
+unit: tours
+od: {orig: chooser.home_zone, dest: chooser.dest_zone, period: chooser.period}
+coefficients: tour_mode.csv
+
+alternatives: [drive_alone, shared_ride, train, bus, ferry, walk, bike]
+sets:
+  pt: [train, bus, ferry]
+  auto: [drive_alone, shared_ride]
+
+utilities:
+  drive_alone: >
+    p.asc_da[hh.income_group]
+    + p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
+    + p.b_one_car * (hh.cars == 1)
+  for alt in pt: >
+    p.asc[alt, hh.income_group]
+    + p.b_cost * (od[alt].fare + p.wtp_ivt[alt] * od[alt].ivt + p.wtp_wait * od[alt].wait) / income_scale
+    + p.b_pass * person.has_transit_pass
+  walk: >
+    p.asc_walk[hh.income_group]
+    + p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
+
+availability:
+  drive_alone: person.licensed_adult and hh.cars > 0
+  for alt in pt: od[alt].ivt < 999
+  walk: od.dist <= 3
+
+nests:
+  auto: p.mu_auto
+  pt: p.mu_pt
+```
+
+## The header
+
+| key | meaning |
+|---|---|
+| `model` | the model's name, used in the choice log and by other models' logsums |
+| `type` | `mnl`, `nested_logit` or `joint` (see [group choices](group-and-scheduling.md)) |
+| `unit` | the entity that chooses |
+| `coefficients` | the CSV of parameter values, beside the spec |
+| `od` | which chooser columns hold the origin, destination and periods for skim lookups |
+
+## Names in expressions
+
+| name | reads |
+|---|---|
+| `p.name`, `p.name[alt, hh.income_group]` | a parameter from the coefficients CSV, indexed by alternative or data |
+| `chooser.x` | a column of the chooser |
+| `hh.x`, `person.x` | a column of a linked entity, by the short name its entity declares with `as:` |
+| `dest.x` | a column of the destination zone |
+| `alt.x` | a column of the alternatives table, in a model with `alternatives_from:` |
+| `od.x`, `do.x` | a skim on the outbound or return leg (below) |
+| `od[alt].x` | the skim `<alt>_x`, inside a template |
+| `logsum.tour_mode` | another model's logsum |
+| `c.name` | a named constant (planned, see [constants](inputs.md#constants)) |
+
+Functions: `log`, `exp`, `min`, `max`, `where`, `clip`, `clamp`, `abs`, `sqrt` and
+`boxcox`. Use `and`, `or` and `not` for conditions; a comparison such as
+`hh.cars == 1` counts as 1 or 0 in a utility.
+
+## Templates
+
+`for alt in pt:` writes one utility, or one availability rule, for every
+alternative in the set `pt`. Inside it, `alt` is the alternative's name, so
+`p.wtp_ivt[alt]` and `od[alt].ivt` pick that alternative's parameter and skim.
+
+## Willingness-to-pay space
+
+Utilities stay linear in parameters, even when written in willingness-to-pay space.
+`p.b_cost * (cost + p.wtp * time)` is read as `b_cost x cost + (b_cost x wtp) x
+time`, so explain, the design matrix and the compiled kernel all keep working.
+Parameters inside a data transform, such as `boxcox(od.dist, p.lambda_walk)`, are
+fixed when the model is bound to data.
+
+## Skims: `od.` and `do.`
+
+A tour has two legs. `od.X` reads skim X from origin to destination in the outbound
+period; `do.X` reads it from destination to origin in the return period. Name the
+return period in the `od` block:
+
+```yaml
+od: {orig: chooser.origin, dest: chooser.destination,
+     period: chooser.out_period, back_period: chooser.in_period}
+```
+
+| name | from | to | period |
+|---|---|---|---|
+| `od.X` | orig | dest | period |
+| `do.X` | dest | orig | back_period |
+| `od_back.X` | orig | dest | back_period |
+| `do_out.X` | dest | orig | period |
+| `dp.X` | each candidate destination | the `primary` destination in the `od` block | period |
+
+`od_back` and `do_out` cover tolls charged in one direction only. `dp` scores the
+second leg of a detour in stop location choice. A matrix stored without a period
+serves every period. See [the skim store](../skims.md) for how skims are stored.
+
+## Choosing among entities
+
+When the alternatives are rows of an entity, name the chooser and the
+alternatives with their filters:
+
+```yaml
+model: firm_location
+chooser: firms[relocating]
+alternatives: buildings[vacant_floorspace > 0]
+utility:
+  - p.access * travel.logsum(zone, purpose=work)
+  - p.rent   * price
+  - p.office * (use == 'office')
+capacity: {supply: vacant_floorspace, demand: space_need, balance: price}
+parameters: {access: 0.8, rent: -0.006, office: 0.4}
+```
+
+`capacity` balances demand against supply:
+
+- `balance: target` matches demand to supply shares (shadow pricing),
+- `balance: shadow` treats supply as a ceiling,
+- `balance: price` does the same and turns each balancing constant into a price
+  change through the price coefficient, so a step can post next year's rents.
+
+A model that chooses from a table of alternatives, such as time-of-day options,
+names it with `alternatives_from:` and reads its columns as `alt.x`.
+
+## Model-level columns
+
+Columns that only one model needs go in that model's [`prepare:` block](prepare.md).
+
+:::{note}
+**Planned:** `prepare:` replaces the top-level `derived:` block that specs use
+today, such as `derived: {income_scale: clamp(hh.income_k / 100, 0.3, 3.0)}` in
+the example. Also planned for the grammar: named constants (`c.name`), extra terms
+for one member of a template, skim sets by mode and leg, `bands()` and `cut()`,
+aggregates over related rows such as `count(members, worker)`, `in`, and errors
+that name the alternative and line with a "did you mean" suggestion.
+:::

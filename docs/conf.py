@@ -1,0 +1,74 @@
+"""Sphinx configuration for the choicegraph documentation.
+
+Build locally with:
+
+    python -m pip install -e ".[docs]"
+    python -m sphinx -W --keep-going -b html docs docs/_build/html
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+DOCS = Path(__file__).parent
+ROOT = DOCS.parent
+
+project = "choicegraph"
+author = "choicegraph contributors"
+copyright = "2026, choicegraph contributors"
+
+extensions = [
+    "myst_parser",
+    "sphinx.ext.autodoc",
+    "sphinx.ext.napoleon",
+    "sphinx.ext.viewcode",
+    "sphinx_copybutton",
+]
+
+source_suffix = {".md": "markdown"}
+root_doc = "index"
+# docs/choicegraph.md is the older design log kept for reference in the repository,
+# not part of the site.
+exclude_patterns = ["_build", "_generated", "choicegraph.md"]
+
+myst_enable_extensions = ["colon_fence", "deflist", "fieldlist"]
+myst_heading_anchors = 3
+
+autodoc_member_order = "bysource"
+autodoc_typehints = "description"
+autodoc_default_options = {"members": True}
+smartquotes = False          # keep -- in option names as typed
+napoleon_google_docstring = True
+napoleon_numpy_docstring = True
+
+html_theme = "furo"
+html_title = "choicegraph"
+html_extra_path = ["_generated"]   # the graph pages drawn below, served at /graphs/...
+html_theme_options = {
+    "source_repository": "https://github.com/asiripanich/choicegraph/",
+    "source_branch": "main",
+    "source_directory": "docs/",
+}
+copybutton_prompt_text = r"\$ "
+copybutton_prompt_is_regexp = True
+
+
+def _draw_graphs() -> None:
+    """Draw the example city with the choicegraph command, so the pictures in the
+    docs always match the code that builds them."""
+    out = DOCS / "_generated" / "graphs"
+    out.mkdir(parents=True, exist_ok=True)
+    project_dir = ROOT / "examples" / "urban"
+    jobs = [
+        ([], "urban.svg"),
+        ([], "urban.html"),
+        (["--packages", "travel"], "travel.svg"),
+        (["--io"], "urban-io.svg"),
+    ]
+    for extra, name in jobs:
+        cmd = [sys.executable, "-m", "choicegraph", "graph", str(project_dir), *extra, "-o", str(out / name)]
+        subprocess.run(cmd, check=True, cwd=ROOT, capture_output=True, text=True)
+
+
+_draw_graphs()

@@ -1,0 +1,83 @@
+# Inputs, constants and scenarios
+
+Each of these has its own YAML file at the top of the project.
+
+:::{note}
+**Planned:** `inputs.yaml`, `constants.yaml` and `scenarios/` are designed and
+being built. Today, base-year data comes from a Python function named by `data:`
+in `project.yaml` (`data: data.py:build`), and options are passed with
+`choicegraph run --option name=value`.
+:::
+
+## Inputs
+
+`inputs.yaml` lists the data files and their schemas:
+
+```yaml
+tables:
+  households:
+    file: data/households.parquet
+    key: hh_id
+    columns:
+      hh_id: int
+      income: {type: float, min: 0, unit: dollars per year}
+      cars: {type: int, min: 0, max: 6}
+      zone_id: int
+    links: {home_zone: zone_id}     # this column fills the home_zone link
+skims:
+  store: data/skims                 # a skim store, converted once from OMX
+  zones: zones
+```
+
+Files are read as they are; the schema is a check, not a transformation. A check
+before the run reports, by file and column, a missing column, a wrong type, values
+out of range, empty values, repeated keys, and link columns that point at rows that
+don't exist.
+
+An input that needs real work to read, such as a population synthesiser's output
+in an unusual shape, names an **adapter**:
+
+```yaml
+tables:
+  persons:
+    file: {python: adapters.read_synthpop, args: {path: data/synthpop.csv}}
+```
+
+The adapter returns a table, and that table is checked against the same schema, so
+the rest of the project can't tell it apart from a file.
+
+## Constants
+
+`constants.yaml` holds named numbers that aren't estimated:
+
+```yaml
+cbd_parking: 20
+cost_per_km: 0.18
+fare_factor: {train: 1.0, bus: 1.0, ferry: 1.0}   # used as c.fare_factor[alt]
+```
+
+Any expression can use `c.name`: specs, derived columns and availability rules.
+Constants are what scenarios change most often. The check reports a `c.name` that
+doesn't exist, with the nearest name, and constants nothing uses.
+
+## Scenarios
+
+A scenario lists only what differs from the base:
+
+```yaml
+# scenarios/free_bus.yaml
+scenario: free_bus
+description: Bus fares removed
+constants:
+  fare_factor: {bus: 0.0}
+# also allowed: inputs (swap a file), coefficients (override rows), options
+```
+
+```console
+$ choicegraph run . --scenario free_bus
+```
+
+writes `outputs/free_bus/`. Because random draws are keyed to each chooser, a
+chooser whose options didn't change makes the same choice in every scenario. A
+scenario key that names no constant, file or coefficient is an error, because it
+would change nothing.

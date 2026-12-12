@@ -25,3 +25,7 @@ benchmarks/activitysim/runs/
 *.zarr/
 *.parquetpipeline/
 benchmarks/skims/data/
+
+# docs build output
+docs/_build/
+docs/_generated/
