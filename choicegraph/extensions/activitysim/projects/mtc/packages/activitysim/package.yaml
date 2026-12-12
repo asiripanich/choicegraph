@@ -61,3 +61,5 @@ steps:
     spec: models/atwork_subtour_destination.yaml
   - use: activitysim.atwork_subtour_scheduling
     spec: models/atwork_subtour_scheduling.yaml
+  - use: activitysim.atwork_subtour_mode_choice
+    spec: models/tour_mode_choice.yaml

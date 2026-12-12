@@ -1,8 +1,9 @@
 # ActivitySim's tour mode choice (prototype_mtc tour_mode_choice.csv and its
-# annotate preprocessor), as one nested logit. The tour_mode_choice step runs it on
-# the tours with the prepare: block below, before at-work subtours exist. The
-# location and scheduling models use it for their mode choice logsums, with the tour
-# columns (purpose, periods, flags) supplied by their own prepare: blocks, as
+# annotate preprocessor), as one nested logit. Two steps run it with the prepare: block
+# below: tour_mode_choice on the tours, before at-work subtours exist, and
+# atwork_subtour_mode_choice on the subtours, as ActivitySim runs tour_mode_choice.yaml
+# twice. The location and scheduling models use it for their mode choice logsums, with
+# the tour columns (purpose, periods, flags) supplied by their own prepare: blocks, as
 # ActivitySim's nontour preprocessor does.
 model: tour_mode_choice
 type: nested_logit
@@ -16,8 +17,9 @@ coefficients: tour_mode_choice.csv
 prepare:
   derived:
     # tours merged with persons_merged of the tour's person (a joint tour's point person)
-    tour_purpose: where(tour_type == 'school' and person.is_university, 'univ', tour_type)
-    origin: person.home_zone_id
+    # (subtours: the atwork purpose, from the workplace)
+    tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
+    origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
     # skim periods of network_los.yaml, from the scheduled start and end hours
     out_period: where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))
     in_period: where(end <= 5, 'EA', where(end <= 9, 'AM', where(end <= 14, 'MD', where(end <= 18, 'PM', 'EV'))))
@@ -28,7 +30,7 @@ prepare:
     num_workers: person.household.num_workers
     density_index: person.household.home_zone.density_index
     # tour_mode_choice_annotate_choosers_preprocessor.csv
-    parent_tour_mode: "''"
+    parent_tour_mode: where(tour_category == 'atwork', parent_tour.tour_mode, '')
     is_mandatory: tour_category == 'mandatory'
     is_joint: tour_category == 'joint'
     is_atwork_subtour: tour_category == 'atwork'
