@@ -1,0 +1,28 @@
+model: trip_destination_sample
+type: mnl
+unit: trips
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  primary: chooser.tour_leg_dest
+  period: chooser.trip_period
+coefficients: trip_destination_sample.csv
+alternatives:
+- alt
+utilities:
+  alt: |-
+    p.c_row10[chooser.primary_purpose] * ((not chooser.is_joint and (not chooser.outbound)) * (od.DIST + dp.DIST))
+    + p.c_row11[chooser.primary_purpose] * ((not chooser.is_joint and chooser.outbound) * (od.DIST + dp.DIST))
+    + p.c_row12[chooser.primary_purpose] * (chooser.is_joint * (od.DIST + dp.DIST))
+    + p.c_row13[chooser.primary_purpose] * (chooser.outbound * od.DIST)
+    + p.c_row14[chooser.primary_purpose] * ((not chooser.outbound) * od.DIST)
+    + p.c_row15[chooser.primary_purpose] * (chooser.outbound * dp.DIST)
+    + p.c_row16[chooser.primary_purpose] * ((not chooser.outbound) * od.DIST)
+    + log(1 + size_term)
+availability:
+  alt: |-
+    (not (chooser.tour_mode_is_walk and od.DISTWALK > 3) and not (chooser.tour_mode_is_walk and dp.DISTWALK > 3) and not (chooser.tour_mode_is_bike and od.DISTBIKE > 8) and not (chooser.tour_mode_is_bike and dp.DISTBIKE > 8)) and (size_term > 0)
+filter: chooser.trip_num < chooser.trip_count
+derived:
+  size_term: |-
+    where(chooser.purpose == 'work', dest.tsize_work, where(chooser.purpose == 'escort', dest.tsize_escort, where(chooser.purpose == 'shopping', dest.tsize_shopping, where(chooser.purpose == 'eatout', dest.tsize_eatout, where(chooser.purpose == 'othmaint', dest.tsize_othmaint, where(chooser.purpose == 'social', dest.tsize_social, where(chooser.purpose == 'othdiscr', dest.tsize_othdiscr, where(chooser.purpose == 'univ', dest.tsize_univ, 0))))))))

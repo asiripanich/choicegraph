@@ -1,0 +1,250 @@
+"""The choice log: one record of every choice every model made.
+
+Each row says who chose (chooser entity and key), in which model, run and
+year, which option, with what probability, the chooser's logsum and the
+weight the row carries. Micro runs log one row per chooser with the drawn
+option; fractional runs log one row per chooser and option with weight x
+probability, so they store probabilities instead of draws.
+
+Columns such as tours.tour_mode are views of the log, not stored columns, so
+explain, calibration and appraisal read one source:
+
+    log.view("tour_mode", year=2026)          # key, tour_mode, prob
+    log.where(model="firm_location", year=2031, chosen_zone=412).explain()
+
+Options are stored as integers: the alternative's entity key when the
+alternatives are entities (buildings, zones), otherwise the position of a
+named alternative, decoded through the model's labels. Why each option was
+chosen is kept as reasons: for each term of the utility, its value at the
+chosen option minus its probability-weighted mean over all options.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+SCHEMA = {"run": pl.String, "year": pl.Int32, "model": pl.String, "chooser": pl.String, "key": pl.Int64,
+          "option": pl.Int64, "prob": pl.Float64, "logsum": pl.Float64, "weight": pl.Float64}
+REASON_SCHEMA = {"run": pl.String, "year": pl.Int32, "model": pl.String, "key": pl.Int64,
+                 "option": pl.Int64, "term": pl.String, "value": pl.Float64}
+
+
+@dataclass
+class ModelInfo:
+    chooser: str
+    labels: list[str] | None = None        # named alternatives, decoded from option positions
+    alternatives: str | None = None        # entity whose keys the options are
+    kind: str = "micro"                    # micro | fractional
+
+
+@dataclass
+class ChoiceLog:
+    world: object = None                   # set by the project, for chosen_<attr> filters
+    models: dict[str, ModelInfo] = field(default_factory=dict)
+
+    def __post_init__(self):
+        self._parts: list[pl.DataFrame] = []
+        self._reasons: list[pl.DataFrame] = []
+        self._frame: pl.DataFrame | None = None
+        self._reason_frame: pl.DataFrame | None = None
+
+    # ---------------------------------------------------------------- writes
+    def record(self, *, run: str, year: int, model: str, chooser: str, keys, options, prob, logsum, weight,
+               labels=None, alternatives: str | None = None, kind: str = "micro",
+               reasons: pl.DataFrame | None = None) -> None:
+        info = ModelInfo(chooser, list(labels) if labels is not None else None, alternatives, kind)
+        have = self.models.get(model)
+        if have is not None and (have.labels, have.alternatives, have.chooser) != (info.labels, info.alternatives,
+                                                                                    info.chooser):
+            raise ValueError(f"model {model!r} is logged with different options or chooser than before")
+        self.models[model] = info
+        n = len(keys)
+        part = pl.DataFrame({
+            "run": np.full(n, run, dtype=object).astype(str), "year": np.full(n, year, np.int32),
+            "model": np.full(n, model, dtype=object).astype(str), "chooser": np.full(n, chooser, dtype=object).astype(str),
+            "key": np.asarray(keys, np.int64), "option": np.asarray(options, np.int64),
+            "prob": np.asarray(prob, float), "logsum": np.asarray(logsum, float), "weight": np.asarray(weight, float),
+        }, schema=SCHEMA)
+        # replace an earlier record of the same run, year and model (a re-run)
+        self._parts = [p for p in self._parts
+                       if not (p["run"][0] == run and p["year"][0] == year and p["model"][0] == model)] \
+            if self._parts else []
+        self._parts.append(part)
+        self._reasons = [r for r in self._reasons
+                         if not (r.height and r["run"][0] == run and r["year"][0] == year and r["model"][0] == model)]
+        if reasons is not None and reasons.height:
+            self._reasons.append(reasons.with_columns(
+                pl.lit(run).alias("run"), pl.lit(year, pl.Int32).alias("year"), pl.lit(model).alias("model"))
+                .select(list(REASON_SCHEMA)).cast(REASON_SCHEMA))
+        self._frame = self._reason_frame = None
+
+    # ---------------------------------------------------------------- reads
+    @property
+    def frame(self) -> pl.DataFrame:
+        if self._frame is None:
+            self._frame = pl.concat(self._parts) if self._parts else pl.DataFrame(schema=SCHEMA)
+        return self._frame
+
+    @property
+    def reasons(self) -> pl.DataFrame:
+        if self._reason_frame is None:
+            self._reason_frame = pl.concat(self._reasons) if self._reasons else pl.DataFrame(schema=REASON_SCHEMA)
+        return self._reason_frame
+
+    def labelled(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Add `label`: the alternative's name, or its entity key as text."""
+        parts = []
+        for model, sub in df.partition_by("model", as_dict=True, maintain_order=True).items():
+            info = self.models[model[0]]
+            if info.labels is not None:
+                sub = sub.with_columns(pl.Series("label", info.labels, pl.String).gather(sub["option"]))
+            else:
+                sub = sub.with_columns(pl.col("option").cast(pl.String).alias("label"))
+            parts.append(sub)
+        return pl.concat(parts) if parts else df.with_columns(label=pl.lit(None, pl.String))
+
+    def view(self, model: str, year: int | None = None, run: str | None = None, name: str | None = None) -> pl.DataFrame:
+        """A model's choices as a column: key, <name>, prob (and weight for fractional runs).
+
+        Micro runs give one row per chooser. Fractional runs give one row per
+        chooser and option, the weight being the chooser's weight x probability.
+        """
+        info = self.models.get(model)
+        if info is None:
+            raise KeyError(f"model {model!r} has no choices in the log")
+        df = self.frame.filter(pl.col("model") == model)
+        if year is not None:
+            df = df.filter(pl.col("year") == year)
+        if run is not None:
+            df = df.filter(pl.col("run") == run)
+        runs = df["run"].unique()
+        if len(runs) > 1:
+            raise ValueError(f"model {model!r} has choices from several runs {runs.to_list()}; pass run=")
+        years = df["year"].unique()
+        if len(years) > 1:
+            raise ValueError(f"model {model!r} has choices in several years; pass year=")
+        df = self.labelled(df)
+        name = name or model
+        value = pl.col("label") if info.labels is not None else pl.col("option")
+        cols = ["key", value.alias(name), "prob"] + (["weight"] if info.kind == "fractional" else [])
+        return df.select(cols)
+
+    def where(self, **filters) -> "LogQuery":
+        return LogQuery(self, self.frame, {}).where(**filters)
+
+    # ---------------------------------------------------------------- storage
+    def save(self, folder: str | Path) -> None:
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.frame.write_parquet(folder / "choices.parquet")
+        self.reasons.write_parquet(folder / "reasons.parquet")
+        (folder / "models.json").write_text(json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1))
+
+    @classmethod
+    def load(cls, folder: str | Path) -> "ChoiceLog":
+        folder = Path(folder)
+        log = cls(models={k: ModelInfo(**v) for k, v in json.loads((folder / "models.json").read_text()).items()})
+        log._parts = [pl.read_parquet(folder / "choices.parquet")]
+        r = pl.read_parquet(folder / "reasons.parquet")
+        log._reasons = [r] if r.height else []
+        return log
+
+
+@dataclass
+class Explanation:
+    text: str
+    terms: pl.DataFrame          # term, mean contribution toward the chosen options
+    count: float
+
+    def __str__(self) -> str:
+        return self.text
+
+    __repr__ = __str__
+
+
+class LogQuery:
+    """A filtered piece of the log. Filters on log columns (model, year, run,
+    key, option), on the option's label (option="bus"), or on an attribute of
+    the chosen alternative entity as of the year (chosen_zone=412)."""
+
+    def __init__(self, log: ChoiceLog, frame: pl.DataFrame, filters: dict):
+        self.log, self.frame, self.filters = log, frame, filters
+
+    def where(self, **filters) -> "LogQuery":
+        df = self.frame
+        for k, v in filters.items():
+            if k in ("model", "run", "chooser", "key", "year"):
+                df = df.filter(pl.col(k) == v)
+            elif k == "option":
+                df = self.log.labelled(df).filter(pl.col("label") == str(v)).drop("label")
+            elif k.startswith("chosen_"):
+                df = self._chosen(df, k[len("chosen_"):], v)
+            else:
+                raise KeyError(f"unknown filter {k!r}; use model, year, run, key, option or chosen_<attribute>")
+        return LogQuery(self.log, df, {**self.filters, **filters})
+
+    def _chosen(self, df: pl.DataFrame, attr: str, value) -> pl.DataFrame:
+        world = self.log.world
+        if world is None:
+            raise ValueError("chosen_<attribute> filters need the world; open the project instead of the log alone")
+        keep = []
+        for (model, year), sub in df.partition_by(["model", "year"], as_dict=True, maintain_order=True).items():
+            info = self.log.models[model]
+            if info.alternatives is None:
+                raise ValueError(f"{model}: options are named alternatives, so chosen_{attr} does not apply")
+            t = world.snapshot(int(year)).table(info.alternatives)
+            key = world.decl.entities[info.alternatives].key
+            if attr not in t.columns:
+                raise KeyError(f"{info.alternatives} has no attribute {attr!r}")
+            ok = t.filter(pl.col(attr) == value)[key].implode()
+            keep.append(sub.filter(pl.col("option").is_in(ok)))
+        return pl.concat(keep) if keep else df.head(0)
+
+    # ---------------------------------------------------------------- summaries
+    def count(self) -> float:
+        """Weighted number of choices (in a fractional run, expected choices)."""
+        return float(self.frame["weight"].sum())
+
+    def shares(self) -> pl.DataFrame:
+        df = self.log.labelled(self.frame)
+        return (df.group_by("model", "label").agg(pl.col("weight").sum())
+                .with_columns((pl.col("weight") / pl.col("weight").sum().over("model")).alias("share"))
+                .sort("model", "weight", descending=[False, True]))
+
+    def explain(self, top: int = 2) -> Explanation:
+        """Why these choices were made: each utility term's mean pull toward the
+        chosen option (its value there minus its expected value over all
+        options), weighted by the rows' weights."""
+        df = self.frame
+        n = self.count()
+        reasons = self.log.reasons.join(df.select("run", "year", "model", "key", "option", "weight"),
+                                        on=["run", "year", "model", "key", "option"], how="inner")
+        if reasons.height:
+            terms = (reasons.group_by("term")
+                     .agg(((pl.col("value") * pl.col("weight")).sum() / pl.col("weight").sum()).alias("mean"))
+                     .sort(pl.col("mean").abs(), descending=True))
+        else:
+            terms = pl.DataFrame(schema={"term": pl.String, "mean": pl.Float64})
+        models = df["model"].unique().to_list()
+        chooser = self.log.models[models[0]].chooser if len(models) == 1 else "choosers"
+        what = self._describe()
+        count = f"{n:,.0f}" if abs(n - round(n)) < 1e-9 else f"{n:,.1f}"
+        text = f"{count} {chooser} chose {what}" if what else f"{count} {chooser} made the {', '.join(models)} choice"
+        if terms.height:
+            text += "; top reasons: " + ", ".join(f"{t} {v:+.1f}" for t, v in terms.head(top).iter_rows())
+        elif n:
+            text += " (no reasons were logged for these choices)"
+        return Explanation(text, terms, n)
+
+    def _describe(self) -> str:
+        parts = []
+        for k, v in self.filters.items():
+            if k.startswith("chosen_"):
+                parts.append(f"{k[len('chosen_'):]} {v}")
+            elif k == "option":
+                parts.append(str(v))
+        return " and ".join(parts)

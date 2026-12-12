@@ -1,0 +1,70 @@
+'# ': imported from ActivitySim tour_scheduling_joint.csv
+model: joint_tour_scheduling
+type: mnl
+unit: tours
+alternatives_from: tdd_alts
+coefficients: joint_tour_scheduling.csv
+alternatives:
+- tdd
+utilities:
+  tdd: |-
+    p.coef_free_flow_round_trip_auto_time_shift_effects_duration * (chooser.roundtrip_auto_time * alt.duration)
+    + p.coef_shopping_tour_departure_shift_effects * ((chooser.tour_type == 'shopping') * alt.start)
+    + p.coef_shopping_tour_duration_shift_effects * ((chooser.tour_type == 'shopping') * alt.duration)
+    + p.coef_maintenance_tour_departure_shift_effects * ((chooser.tour_type == 'othmaint') * alt.start)
+    + p.coef_maintenance_tour_duration_shift_effects * ((chooser.tour_type == 'othmaint') * alt.duration)
+    + p.coef_visit_tour_departure_shift_effects * ((chooser.tour_type == 'social') * alt.start)
+    + p.coef_visit_tour_duration_shift_effects * ((chooser.tour_type == 'social') * alt.duration)
+    + p.coef_eat_out_tour_departure_shift_effects * ((chooser.tour_type == 'eatout') * alt.start)
+    + p.coef_school_child_age_16_plus_departure_shift_effects * ((chooser.ptype == 6) * alt.start)
+    + p.coef_school_child_age_16_plus_duration_shift_effects * ((chooser.ptype == 6) * alt.duration)
+    + p.coef_school_child_age_under_16_departure_shift_effects * ((chooser.ptype == 7) * alt.start)
+    + p.coef_school_child_age_under_16_duration_shift_effects * ((chooser.ptype == 7) * alt.duration)
+    + p.coef_destination_in_cbd_duration_shift_effects * (chooser.destination_in_cbd * alt.duration)
+    + p.coef_number_of_mandatory_tours_departure_shift_effects * (chooser.num_mand * alt.start)
+    + p.coef_number_of_joint_tours_departure_shift_effects * (chooser.num_person_joint_tours * alt.start)
+    + p.coef_first_of_2_plus_tours_for_same_purpose_departure_shift_effect * ((chooser.tour_type_count > 1 and chooser.tour_type_num == 1) * alt.start)
+    + p.coef_subsequent_of_2_plus_tours_for_same_purpose_duration_shift_effect * ((chooser.tour_type_num > 1) * alt.duration)
+    + p.coef_maintenance_tour_depart_before_7 * (chooser.tour_type == 'othmaint' and alt.start < 7)
+    + p.coef_shopping_tour_depart_before_8 * (chooser.tour_type == 'shopping' and alt.start < 8)
+    + p.coef_shopping_tour_arrive_after_22 * (chooser.tour_type == 'shopping' and alt.end > 22)
+    + p.coef_school_child_under_16_arrive_after_22 * (chooser.ptype == 7 and alt.end > 22)
+    + p.coef_university_student_arrive_after_22 * (chooser.ptype == 3 and alt.end > 22)
+    + p.coef_shopping_tour_duration_lt_2_hours * (chooser.tour_type == 'shopping' and alt.duration < 2)
+    + p.coef_discretionary_tour_duration_lt_2_hours * (chooser.tour_type == 'othdiscr' and alt.duration < 2)
+    + p.coef_adult_with_children_in_hh_arrive_19_21 * (((chooser.adult and chooser.num_children > 0) and alt.end > 18) and alt.end < 22)
+    + p.coef_some_previously_scheduled_tour_ends_in_this_departure_hour * tt.ends_at_start
+    + p.coef_some_previously_scheduled_tour_begins_in_this_arrival_hour * tt.begins_at_end
+    + p.coef_adjacent_window_exists_before_this_departure_hour_first_tour_interaction * ((chooser.tour_type_count > 1) * (chooser.tour_type_num == 1) * (tt.adjacent_before > 0))
+    + p.coef_adjacent_window_exists_after_this_arrival_hour_first_tour_interaction * ((chooser.tour_type_count > 1) * (chooser.tour_type_num == 1) * (tt.adjacent_after > 0))
+    + p.coef_adjacent_window_exists_before_this_departure_hour_second_tour_interaction * ((chooser.tour_type_num > 1) * (tt.adjacent_before > 0))
+    + p.coef_adjacent_window_exists_after_this_arrival_hour_second_tour_interaction * ((chooser.tour_type_num > 1) * (tt.adjacent_after > 0))
+    + p.coef_departure_constants_early * (chooser.tour_type != 'escort' and alt.start < 6)
+    + p.coef_departure_constants_am_peak_1 * (chooser.tour_type != 'escort' and alt.start == 6)
+    + p.coef_departure_constants_am_peak_2 * (chooser.tour_type != 'escort' and alt.start == 7)
+    + p.coef_departure_constants_am_peak_3 * (chooser.tour_type != 'escort' and alt.start == 8)
+    + p.coef_departure_constants_am_peak_4 * (chooser.tour_type != 'escort' and alt.start == 9)
+    + p.coef_departure_constants_midday_1 * ((chooser.tour_type != 'escort' and alt.start > 9) and alt.start < 13)
+    + p.coef_departure_constants_midday_2 * ((chooser.tour_type != 'escort' and alt.start > 12) and alt.start < 16)
+    + p.coef_departure_constants_pm_peak * ((chooser.tour_type != 'escort' and alt.start > 15) and alt.start < 19)
+    + p.coef_departure_constants_evening * ((chooser.tour_type != 'escort' and alt.start > 18) and alt.start < 22)
+    + p.coef_departure_constants_late * (chooser.tour_type != 'escort' and alt.start > 21)
+    + p.coef_arrival_constants_early * (chooser.tour_type != 'escort' and alt.end < 7)
+    + p.coef_arrival_constants_am_peak * ((chooser.tour_type != 'escort' and alt.end > 6) and alt.end < 10)
+    + p.coef_arrival_constants_midday_1 * ((chooser.tour_type != 'escort' and alt.end > 9) and alt.end < 13)
+    + p.coef_arrival_constants_midday_2 * ((chooser.tour_type != 'escort' and alt.end > 12) and alt.end < 15)
+    + p.coef_arrival_constants_pm_peak_1 * (chooser.tour_type != 'escort' and alt.end == 15)
+    + p.coef_arrival_constants_pm_peak_2 * (chooser.tour_type != 'escort' and alt.end == 16)
+    + p.coef_arrival_constants_pm_peak_3 * (chooser.tour_type != 'escort' and alt.end == 17)
+    + p.coef_arrival_constants_pm_peak_4 * (chooser.tour_type != 'escort' and alt.end == 18)
+    + p.coef_arrival_constants_evening * ((chooser.tour_type != 'escort' and alt.end > 18) and alt.end < 22)
+    + p.coef_arrival_constants_late * (chooser.tour_type != 'escort' and alt.end > 21)
+    + p.coef_duration_constants_0_to_1_hours * (chooser.tour_type != 'escort' and alt.duration < 2)
+    + p.coef_duration_constants_2_to_3_hours * ((chooser.tour_type != 'escort' and alt.duration > 1) and alt.duration < 4)
+    + p.coef_duration_constants_4_to_5_hours * ((chooser.tour_type != 'escort' and alt.duration > 3) and alt.duration < 6)
+    + p.coef_duration_constants_6_to_7_hours * ((chooser.tour_type != 'escort' and alt.duration > 5) and alt.duration < 8)
+    + p.coef_duration_constants_8_to_10_hours * ((chooser.tour_type != 'escort' and alt.duration > 7) and alt.duration < 11)
+    + p.coef_duration_constants_11_to_13_hours * ((chooser.tour_type != 'escort' and alt.duration > 10) and alt.duration < 14)
+    + p.coef_duration_constants_14_to_18_hours * ((chooser.tour_type != 'escort' and alt.duration > 13) and alt.duration < 19)
+availability:
+  tdd: tt.fits and (not (alt.start < chooser.end_previous and chooser.tour_type_num > 1))

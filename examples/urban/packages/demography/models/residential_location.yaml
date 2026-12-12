@@ -1,0 +1,9 @@
+# Households that move choose a zone; dwellings are the capacity.
+model: residential_location
+chooser: households[moving]
+alternatives: zones[vacant_dwellings > 0]
+utility:
+  - p.access * travel.logsum(zone, purpose=work)
+  - p.size * log(dwellings)
+capacity: {supply: vacant_dwellings, balance: shadow}
+parameters: {access: 0.8, size: 1.0}
