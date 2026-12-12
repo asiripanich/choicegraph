@@ -2,8 +2,8 @@
 
 Build locally with:
 
-    python -m pip install -e ".[docs]"
-    python -m sphinx -W --keep-going -b html docs docs/_build/html
+    uv sync --group docs
+    uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 """
 from __future__ import annotations
 
