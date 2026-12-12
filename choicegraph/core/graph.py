@@ -103,6 +103,8 @@ class _Scan:
     links: list[tuple[str, str]] = field(default_factory=list)     # (link, verb)
     publishes: list[str] = field(default_factory=list)
     reads: list[str] = field(default_factory=list)
+    skims: list[str] = field(default_factory=list)       # names passed to .matrix / .lookup
+    world_skims: bool = False                             # touches world.skims or world._skims
     strings: set[str] = field(default_factory=set)
     doc: str = ""
 
@@ -123,6 +125,9 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
     for node in ast.walk(func):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             out.strings.add(node.value)
+        if isinstance(node, ast.Attribute) and node.attr in ("skims", "_skims") \
+                and isinstance(node.value, ast.Attribute) and node.value.attr == "world":
+            out.world_skims = True
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.args):
             continue
         first = node.args[0]
@@ -137,6 +142,8 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
             out.publishes.append(arg)
         elif verb in ("table", "view"):
             out.reads.append(arg)
+        elif verb in ("matrix", "lookup"):
+            out.skims.append(arg)
     return out
 
 
@@ -231,6 +238,18 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         _python_edges(g, decl, pkg, sid, s, where)
         if s.reads:
             node.detail.append("reads " + ", ".join(dict.fromkeys(s.reads)))
+        declared = step.options.get("skims") or []
+        if s.world_skims:
+            g.problems.append(f"{where} {step.label}: reads skims through the world; name them under skims: "
+                              f"in package.yaml and read them through step.skims")
+        for name in dict.fromkeys(s.skims):
+            if name not in declared:
+                g.problems.append(f"{where} {step.label}: reads skim {name!r}, which is not under skims: "
+                                  f"for this step in package.yaml")
+        if declared:
+            node.detail.append("skims " + ", ".join(declared))
+            g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
+            g.edge("skims", sid, "skims", ", ".join(declared))
         return
 
     try:

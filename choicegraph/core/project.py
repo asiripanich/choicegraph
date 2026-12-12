@@ -318,6 +318,12 @@ class StepContext:
     def table(self, entity: str) -> pl.DataFrame:
         return self.project.view(entity, self.year)
 
+    @property
+    def skims(self) -> "DeclaredSkims":
+        """The skims this step names under skims: in package.yaml, and no others."""
+        return DeclaredSkims(self.world._skims, self.step.options.get("skims") or [],
+                             f"{self.package.name}.{self.step.label}")
+
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         self.project.attach(entity, self.year, df)
 
@@ -330,6 +336,44 @@ class StepContext:
         """Keyed uniform draws for a python step (same rules as model draws)."""
         return self.project.streams.step(f"{self.package.name}.{name}@{self.year}").uniform(
             np.asarray(keys, np.int64))[:, 0]
+
+
+class DeclaredSkims:
+    """A python step's window on the skims: only the matrices it declared, so
+    lint, the graph and prefetching see every skim a step reads."""
+
+    def __init__(self, skims, declared: list[str], where: str):
+        self._s, self._declared, self._where = skims, list(declared), where
+
+    def _check(self, name: str) -> None:
+        if name not in self._declared:
+            raise DataError(f"{self._where}: reads skim {name!r} without declaring it; add it under skims: "
+                            f"for this step in package.yaml (declared: {self._declared or 'none'})")
+        if self._s is None:
+            raise DataError(f"{self._where}: the project has no skims")
+        if name not in self._s.names():
+            raise DataError(f"{self._where}: skim {name!r} is declared but not in the skims")
+
+    def names(self) -> set[str]:
+        return set(self._declared) & (self._s.names() if self._s is not None else set())
+
+    def periods(self) -> list[str]:
+        return self._s.periods()
+
+    @property
+    def zone_ids(self) -> np.ndarray:
+        return self._s.zone_ids
+
+    def positions(self, zones) -> np.ndarray:
+        return self._s.positions(zones)
+
+    def matrix(self, name: str, period: str) -> np.ndarray:
+        self._check(name)
+        return self._s.matrix(name, period)
+
+    def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        self._check(name)
+        return self._s.lookup(name, orig, dest, period)
 
 
 def open(root: str | Path, packages: list[str] | None = None, **options) -> Project:   # noqa: A001
