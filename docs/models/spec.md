@@ -79,7 +79,8 @@ Before the model runs, each chooser gets its row as columns `probability_<altern
 and each alternative's utility is the log of its probability (unavailable where it is
 0). So the draw, fractional mode, `as:` and the choice log work as for any logit, and
 the log keeps each choice's probability. `prepare:` makes the columns to match on,
-and `filter:` picks the choosers, as for other models.
+and `filter:` picks the choosers, as for other models. Only the choosers the filter
+keeps need a row in the table.
 
 ## Sampling alternatives
 

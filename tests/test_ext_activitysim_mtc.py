@@ -51,6 +51,7 @@ def test_starter_project_runs_activitysim_models_in_order():
         "stop_frequency",
         "trip_purpose",
         "trip_destination",
+        "trip_scheduling",
     ]
 
 

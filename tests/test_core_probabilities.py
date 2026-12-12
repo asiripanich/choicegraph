@@ -84,6 +84,15 @@ def test_fractional_mode_splits_by_the_table(tmp_path):
     assert np.allclose(late["prob"], 0.5) and late.height == 2 * 1996
 
 
+def test_a_filter_leaves_out_choosers_with_no_row(tmp_path):
+    # the table has no row for children over 5; the filter keeps them out of the draw
+    table = TABLE.replace("0,17", "0,5")
+    cg = choicegraph.open(make(tmp_path, MODEL + "filter: chooser.age >= 18\n", table))
+    cg.simulate()
+    persons = cg.view("persons", 2025).sort("person_id")
+    assert persons["purpose"][0] is None and persons["purpose"][1] == "work"
+
+
 def test_spec_reads_the_table(tmp_path):
     model = load_spec(make(tmp_path) / "packages/travel/models/purpose.yaml")
     assert model.kind == "probabilities"

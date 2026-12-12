@@ -460,7 +460,7 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
     file = (base / str(body["table"])).resolve()
     if not file.is_file():
         raise SpecError(f"{where}.table: {file} not found")
-    df = pl.read_csv(file, comment_prefix="#")
+    df = pl.read_csv(file, comment_prefix="#", infer_schema_length=None)
     match = [body["match"]] if isinstance(body["match"], str) else [str(m) for m in body["match"]]
     between = []
     for col, ends in (body.get("between") or {}).items():
