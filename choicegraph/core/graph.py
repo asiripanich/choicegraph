@@ -23,7 +23,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ..spec import ChoiceModel, SpecError
+from ..spec import ChoiceModel, SpecError, load_spec
 from .choice import EntityChoice, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
 from .extensions import package_roots
@@ -297,6 +297,7 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         uses = sorted({r.ns for r in refs} - {"chooser", "p"})
         if uses:
             detail.append("reads " + ", ".join(uses))
+        _check_logsums(g, decl, where, model, made, aliases, detail)
         seq = model.sequence
         if seq is not None:                            # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
@@ -363,6 +364,34 @@ def _python_edges(g: SystemGraph, decl: Declarations, pkg: PackageDecl, sid: str
         elif m not in decl.measures:
             g.problems.append(f"{where}: publishes {m}; declare it under publishes: in package.yaml")
         g.edge(sid, f"m:{m}", "publishes", "publishes")
+
+
+def _check_logsums(g, decl, where, model: ChoiceModel, made, aliases, detail, seen=()) -> None:
+    """Each logsum.<name> a spec reads names its spec under logsums:; that model scores
+    the same choosers, so its chooser columns are checked on them too."""
+    wanted = {r.name for r in model.requires() if r.ns == "logsum"}
+    for name in sorted(wanted - set(model.logsums)):
+        g.problems.append(f"{where} {model.name}: reads logsum.{name}; name its spec under logsums:")
+    for name, path in model.logsums.items():
+        if name in seen:
+            g.problems.append(f"{where} {model.name}: logsums go round in a loop through {name}")
+            continue
+        try:
+            sub = load_spec(path)
+        except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
+            g.problems.append(f"{where} {model.name}: logsums: {name}: {exc}")
+            continue
+        if sub.name != name:
+            g.problems.append(f"{where} {model.name}: logsums: {name} names {Path(path).name}, "
+                              f"whose model is {sub.name!r}")
+        detail.append(f"logsum of {name}")
+        as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
+        dest = sub.od.get("dest")                    # filled with each candidate destination
+        refs = {r for r in sub.requires() if not (model.alternatives_from and r == dest)}
+        _check_named_refs(g, decl, f"{where} {model.name} logsum", as_chooser, refs, made, aliases)
+        if name not in wanted:
+            g.problems.append(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
+        _check_logsums(g, decl, where, sub, made, aliases, [], (*seen, model.name))
 
 
 def _known(decl: Declarations, entity: str) -> set[str]:

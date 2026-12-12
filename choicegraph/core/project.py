@@ -42,7 +42,7 @@ import yaml
 
 from ..data import DataError
 from ..rng import RandomStreams
-from ..spec import ChoiceModel, SpecError
+from ..spec import ChoiceModel, SpecError, load_spec
 from .rounds import owner_entity, run_rounds, timetable_for
 from .choice import ChoiceResult, EntityChoice, compile_any, load_model, run_entity, run_named
 from .decl import Declarations, PackageDecl, StepDecl, load_package
@@ -123,6 +123,28 @@ def _overlay_coefficients(model, pkg: PackageDecl, spec_path: str) -> None:
         object.__setattr__(spec, "coefficients", str(found.resolve()))
 
 
+def _logsum_models(model, pkg: PackageDecl, seen: tuple[str, ...] = ()) -> dict:
+    """The compiled models whose logsums a spec reads (logsums: name: file.yaml), each
+    with its own logsum models and the project's coefficients overlay."""
+    if isinstance(model, EntityChoice):
+        return {}
+    wanted = sorted({r.name for r in model.requires() if r.ns == "logsum"})
+    missing = [n for n in wanted if n not in model.logsums]
+    if missing:
+        raise SpecError(f"{model.name}: reads logsum.{missing[0]}; name its spec under logsums:, "
+                        f"e.g. logsums: {{{missing[0]}: {missing[0]}.yaml}}")
+    out = {}
+    for name, path in model.logsums.items():
+        if name in seen:
+            raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
+        sub = load_spec(path)
+        if sub.name != name:
+            raise SpecError(f"{model.name}: logsums: {name} names {Path(path).name}, whose model is {sub.name!r}")
+        _overlay_coefficients(sub, pkg, path)
+        out[name] = compile_any(sub, _logsum_models(sub, pkg, (*seen, model.name)))
+    return out
+
+
 def _load_function(root: Path, ref: str):
     file, _, fn = ref.partition(":")
     path = root / file
@@ -155,9 +177,10 @@ class Project:
     # ---------------------------------------------------------------- models
     def model(self, step: StepDecl):
         if step.target not in self._models:
+            pkg = self.declarations.packages[step.package]
             m = load_model(step.target)
-            _overlay_coefficients(m, self.declarations.packages[step.package], step.target)
-            self._models[step.target] = (m, compile_any(m))
+            _overlay_coefficients(m, pkg, step.target)
+            self._models[step.target] = (m, compile_any(m, _logsum_models(m, pkg)))
         return self._models[step.target]
 
     def models(self):

@@ -213,10 +213,10 @@ def load_model(path: str | Path):
     return load_spec(path)
 
 
-def compile_any(model) -> CompiledModel:
+def compile_any(model, submodels: dict | None = None) -> CompiledModel:
     if isinstance(model, EntityChoice):
         return compile_model(model.spec, getattr(model, "inline_parameters", None))
-    return compile_model(model)
+    return compile_model(model, submodels=submodels or None)
 
 
 # ================================================================ results
