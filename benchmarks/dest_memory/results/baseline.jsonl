@@ -1,0 +1,4 @@
+{"path": "numpy", "zones": 5000, "tours": 1000, "chunk": 50, "mean_car_km": 16.6194, "secs": 38.24, "peak_extra_mb": 2884, "base_mb": 40}
+{"path": "numpy", "zones": 5000, "tours": 1000, "chunk": 100, "mean_car_km": 16.6194, "secs": 37.96, "peak_extra_mb": 5227, "base_mb": 40}
+{"path": "numpy", "zones": 5000, "tours": 1000, "chunk": 200, "mean_car_km": 16.6194, "secs": 40.69, "peak_extra_mb": 5125, "base_mb": 40}
+{"path": "fused", "zones": 2000, "tours": 2000, "block": null, "total": 20451.288076, "mode_shares": {"car_driver|AM": 0.19172, "car_passenger|AM": 0.057809, "pt|AM": 0.018052, "walk|AM": 0.013286, "bike|AM": 0.01088}, "secs": 1.72, "peak_extra_mb": 2542, "base_mb": 107}

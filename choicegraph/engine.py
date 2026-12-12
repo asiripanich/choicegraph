@@ -140,13 +140,44 @@ class CompiledModel:
         return bound.with_shadow(shadow) if shadow is not None else bound
 
     def simulate(self, ctx: DataContext, streams: RandomStreams, chunk_size: int | None = None,
-                 method: str = "monte_carlo", shadow: ShadowPrices | None = None) -> pl.DataFrame:
-        """Bind and simulate in chunks. Results are identical for any chunk size."""
+                 method: str = "monte_carlo", shadow: ShadowPrices | None = None,
+                 engine: str = "auto", block: int | None = None) -> pl.DataFrame:
+        """Bind and simulate in chunks. Results are identical for any chunk size.
+
+        engine="auto" runs a destination model with a mode logsum through the
+        compiled kernel (fused.py) when it can: same draws and choices, memory
+        bounded by one block of origins instead of chunk x zones x modes.
+        "numpy" forces the reference path, "fused" requires the kernel."""
+        fused = self.fused() if engine in ("auto", "fused") and method == "monte_carlo" else None
+        if engine == "fused" and fused is None:
+            from .fused import compile_fused
+            compile_fused(*self._fused_pair())          # raises with the reason
+        if fused is not None:
+            return fused.simulate(ctx, streams, shadow=shadow, block=block)
         df = ctx.table(self.spec.choosers)
         if not chunk_size:
             return self.bind(ctx, df, shadow=shadow).simulate(streams, method)
         return pl.concat([self.bind(ctx, df.slice(i, chunk_size), shadow=shadow).simulate(streams, method)
                           for i in range(0, df.height, chunk_size)])
+
+    def _fused_pair(self):
+        logsums = {r.name for r in self.spec.requires() if r.ns == "logsum"}
+        if not self.spec.alternatives_from or len(logsums) != 1:
+            from .fused import FusedSpecError
+            raise FusedSpecError(f"{self.spec.name}: the kernel needs a destination model with one mode logsum")
+        return self, self.submodels[logsums.pop()]
+
+    def fused(self):
+        """The compiled destination x mode kernel for this model, or None when
+        the model cannot use it (not a destination model with one mode logsum,
+        or a term the kernel does not support)."""
+        if not hasattr(self, "_fused"):
+            from .fused import FusedSpecError, compile_fused
+            try:
+                self._fused = compile_fused(*self._fused_pair())
+            except FusedSpecError:
+                self._fused = None
+        return self._fused
 
 
 def compile_model(spec: ChoiceModel, coefficients=None,
@@ -464,17 +495,20 @@ class BoundModel:
         """Inclusive values for every node (alternatives and nests)."""
         nests, roots = self._tree()
         iv = {a: U[:, j] for j, a in enumerate(self.alt_names)}
-
-        def visit(name):
-            if name in iv:
-                return iv[name]
-            nest: Nest = nests[name]
-            mu = self._coef(nest.scale)
-            iv[name] = mu * _logsumexp(np.stack([visit(m) for m in nest.members], 1) / mu[:, None])
-            return iv[name]
-
-        root = _logsumexp(np.stack([visit(r) for r in roots], 1))
+        root = _logsumexp(np.stack([self._visit(r, iv, nests) for r in roots], 1))
         return iv, root, nests, roots
+
+    # Recursion goes through methods, not nested functions: a recursive closure
+    # refers to itself, so every array it captured (utilities, probabilities)
+    # stayed alive until Python's cycle collector happened to run. In a chunked
+    # destination run that held about 0.5 GB per chunk at 5,000 zones.
+    def _visit(self, name, iv, nests):
+        if name in iv:
+            return iv[name]
+        nest: Nest = nests[name]
+        mu = self._coef(nest.scale)
+        iv[name] = mu * _logsumexp(np.stack([self._visit(m, iv, nests) for m in nest.members], 1) / mu[:, None])
+        return iv[name]
 
     def logsums(self, shadow: bool = True) -> np.ndarray:
         """Logsum per chooser. shadow=False strips shadow prices from it (appraisal)."""
@@ -484,21 +518,20 @@ class BoundModel:
         iv, root, nests, roots = self._inclusive(self.utilities())
         P = np.zeros((self.n, self.J))
         col = {a: j for j, a in enumerate(self.alt_names)}
-
-        def descend(name, p, parent_iv, parent_mu):
-            with np.errstate(invalid="ignore"):
-                p_here = p * np.exp((iv[name] - parent_iv) / parent_mu)
-            p_here = np.nan_to_num(p_here)
-            if name in col:
-                P[:, col[name]] = p_here
-            else:
-                nest = nests[name]
-                for m in nest.members:
-                    descend(m, p_here, iv[name], self._coef(nest.scale))
-
         for r in roots:
-            descend(r, np.ones(self.n), root, 1.0)
+            self._descend(r, np.ones(self.n), root, 1.0, iv, nests, col, P)
         return P
+
+    def _descend(self, name, p, parent_iv, parent_mu, iv, nests, col, P):
+        with np.errstate(invalid="ignore"):
+            p_here = p * np.exp((iv[name] - parent_iv) / parent_mu)
+        p_here = np.nan_to_num(p_here)
+        if name in col:
+            P[:, col[name]] = p_here
+        else:
+            nest = nests[name]
+            for m in nest.members:
+                self._descend(m, p_here, iv[name], self._coef(nest.scale), iv, nests, col, P)
 
     def probabilities_frame(self) -> pl.DataFrame:
         P = self.probabilities()
