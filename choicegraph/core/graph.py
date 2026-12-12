@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from ..spec import ChoiceModel, SpecError
-from .choice import EntityChoice, compile_any, load_model
+from .choice import EntityChoice, JointModel, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
 from . import expr as cexpr
 from .extensions import find_kind, package_roots
@@ -269,7 +269,24 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
     except (SpecError, OSError, KeyError, ValueError) as exc:
         g.problems.append(f"{where} {step.label}: {exc}")
 
-    if isinstance(model, EntityChoice):
+    if isinstance(model, JointModel):                  # CDAP: members of a group choose together
+        spec, chooser, alts, measures = model.spec, model.choosers, None, []
+        sp = model.spec
+        detail = [f"{chooser} choose {', '.join(sp.member_alternatives)} together by {sp.group} (joint)"]
+        refs = set(model.member.requires()) | (set(model.overflow.requires()) if model.overflow else set())
+        if chooser in decl.entities:
+            known = _known(decl, chooser) | made.get(chooser, set()) | made.get("*", set())
+            if sp.group not in known:
+                g.problems.append(f"{where} {sp.name}: group {sp.group!r} is not a link or column of {chooser}")
+            if sp.member != decl.entities[chooser].key:
+                g.problems.append(f"{where} {sp.name}: member {sp.member!r} should be {chooser}'s key "
+                                  f"{decl.entities[chooser].key!r}")
+            for col in (sp.order, sp.member_type):
+                if col and col not in known:
+                    g.problems.append(f"{where} {sp.name}: reads {chooser}.{col}, which {chooser} does not declare")
+        for part in [model.member] + ([model.overflow] if model.overflow else []):
+            _check_named_refs(g, decl, where, part, part.requires(), made, aliases)
+    elif isinstance(model, EntityChoice):
         spec = model.spec
         chooser, alts = model.chooser, model.alternatives
         detail = [f"{chooser}{f'[{model.chooser_filter}]' if model.chooser_filter else ''} choose "
