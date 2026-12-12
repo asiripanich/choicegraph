@@ -325,6 +325,15 @@ class BoundModel:
         return ls[:, inverse]
 
     def _eval(self, node: ast.AST, template: bool):
+        key = getattr(node, "_local_key", None)  # a derived local, evaluated once per bind
+        if key is not None:
+            ck = ("local", key, template)
+            if ck not in self._cache:
+                self._cache[ck] = self._eval_node(node, template)
+            return self._cache[ck]
+        return self._eval_node(node, template)
+
+    def _eval_node(self, node: ast.AST, template: bool):
         ev = lambda n: self._eval(n, template)
         if isinstance(node, ast.Constant):
             return node.value
