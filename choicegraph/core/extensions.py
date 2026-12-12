@@ -42,6 +42,11 @@ A kind is called as ``run(step, model, compiled)`` with the step context, the
 parsed spec and the compiled model, and returns the ChoiceResult that the
 project logs (and applies ``as:``, ``link:`` and ``then:`` to) like any model's.
 
+A kind that chooses nothing (zone accessibility, say) writes its columns with
+``step.attach`` and returns None; the step then logs nothing. Such a kind says
+which columns it writes, for lint and the graph, with a ``writes(model)``
+attribute on its function that returns ``{entity: [column, ...]}``.
+
 Extension models
 ----------------
 An extension defines its models in ``models.yaml`` beside its package.yaml: what

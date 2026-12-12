@@ -24,7 +24,16 @@ def plain(step, model, compiled):
     CALLS.append(dict(step.step.options["with"]))
     return run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, kind=step.mode)
 
-KINDS = {"plain": plain}
+
+def flag(step, model, compiled):
+    tours = step.table(model.choosers)
+    step.attach(model.choosers, tours.select("tour_id", (tours["tour_id"] % 2 == 0).alias("even")))
+    return None
+
+
+flag.writes = lambda model: {model.choosers: ["even"]}
+
+KINDS = {"plain": plain, "flag": flag}
 '''
 
 
@@ -75,3 +84,20 @@ def test_kind_names_and_options_are_checked(project):
     pkg.write_text(pkg.read_text().replace("    kind: fakeext.plain\n", ""))
     with pytest.raises(SpecError, match="name the kind"):
         choicegraph.open(proj, households=50)
+
+
+def test_kind_can_write_columns_instead_of_choosing(project):
+    proj, pkg = project
+    models = pkg.parent / "models"
+    (models / "flag.yaml").write_text((models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: flag"))
+    pkg.write_text(pkg.read_text() + "  - model: models/flag.yaml\n    kind: fakeext.flag\n")
+    g = describe(proj)
+    assert not g.problems, g.problems
+    node = next(n for n in g.nodes.values() if n.label == "flag")
+    assert "works out tours columns; nothing is chosen" in node.detail
+    assert any(e.kind == "writes" and e.src == node.id and e.label == "even" for e in g.edges)
+    cg = choicegraph.open(proj, households=300)
+    assert all(r.model != "flag" for r in cg.run("travel", 2025))
+    assert cg.log.frame.filter(pl.col("model") == "flag").height == 0
+    tours = cg.view("tours", 2025)
+    assert tours["even"].to_list() == (tours["tour_id"] % 2 == 0).to_list()
