@@ -352,8 +352,8 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
             for col in {seq.rounds, seq.previous_by} - {seq.timetable}:
                 if known is not None and col not in known:
                     g.problems.append(f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare")
-            link = decl.links.get(seq.timetable)
-            if link is None or link.source != chooser:
+            link = decl.link(chooser, seq.timetable)
+            if link is None:
                 g.problems.append(f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}")
         _check_named_refs(g, decl, where, model, refs, made, aliases)
     if chooser not in decl.entities:
@@ -398,11 +398,11 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
             detail.append("writes " + ", ".join(f"{ent}.{c}" for c in cols))
             g.edge(sid, _eid(ent), "writes", ", ".join(cols), dashed=True)
     if "link" in opts:
-        link = decl.links.get(opts["link"])
+        link = decl.link(chooser, opts["link"])
         if link is None:
-            g.problems.append(f"{where} {spec.name}: link {opts['link']!r} is not declared")
+            g.problems.append(f"{where} {spec.name}: link {opts['link']!r} is not declared on {chooser}")
         else:
-            if (link.source, link.target) != (chooser, alts):
+            if link.target != alts:
                 g.problems.append(f"{where} {spec.name}: link {link.name} goes {link.source} → {link.target}, "
                                   f"but the model has {chooser} choosing {alts}")
             g.edge(sid, _eid(link.source), "writes", link.name, dashed=True)
@@ -418,7 +418,8 @@ def _python_edges(g: SystemGraph, decl: Declarations, pkg: PackageDecl, sid: str
     for name, verb in dict.fromkeys(s.links):
         link = decl.links.get(name)
         if link is None:
-            g.problems.append(f"{where}: sets link {name!r}, which is not declared")
+            g.problems.append(f"{where}: sets link {name!r}, which is not declared; name a link by its "
+                              f"entity and name, such as persons.household")
             continue
         g.edge(sid, _eid(link.source), "writes", name, dashed=True)
     for m in dict.fromkeys(s.publishes):

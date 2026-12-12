@@ -9,9 +9,7 @@ from choicegraph.spec import SpecError
 ENTITIES = """
 entities:
   households: {key: hh_id, attrs: [cars]}
-  persons:    {key: person_id, attrs: [age]}
-links:
-  household: {from: persons, to: households}
+  persons:    {key: person_id, attrs: [age], links: {household: {to: households}}}
 """
 
 MODEL = """
@@ -45,7 +43,7 @@ import polars as pl
 def build(world, year, **_):
     world.add("households", pl.DataFrame({"hh_id": [1, 2], "cars": [1, 0]}), year)
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [40, 41, 9, 30]}), year)
-    world.link("household", [1, 2, 3, 4], [1, 1, 1, 2], year)
+    world.link("persons.household", [1, 2, 3, 4], [1, 1, 1, 2], year)
 '''
 
 

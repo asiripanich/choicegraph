@@ -9,9 +9,7 @@ from choicegraph.spec import SpecError
 ENTITIES = """
 entities:
   households: {key: household_id, attrs: []}
-  persons: {key: person_id, attrs: [ptype, cdap_rank, x]}
-links:
-  household: {from: persons, to: households}
+  persons: {key: person_id, attrs: [ptype, cdap_rank, x], links: {household: {to: households}}}
 """
 
 CDAP = """
@@ -52,7 +50,7 @@ def build(world, year, **_):
                                        "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
                                        "cdap_rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
                                        "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1]}), year)
-    world.link("household", [1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 10, 20, 20, 20, 30, 30, 30, 30], year)
+    world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 10, 20, 20, 20, 30, 30, 30, 30], year)
 '''
 
 

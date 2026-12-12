@@ -35,7 +35,7 @@ def build(world, year, *, data_dir, skim_store, households=None, workplaces=None
     if households:
         hh = hh.sort("household_id").head(int(households))
     world.add("households", keep("households", hh), year)
-    world.link("home_zone", hh["household_id"], hh["home_zone"], year)
+    world.link("households.home_zone", hh["household_id"], hh["home_zone"], year)
 
     per = pl.read_csv(data / "combined_synthetic_per_2018.csv", infer_schema_length=None).rename(PERSONS)
     per = per.filter(pl.col("household_id").is_in(hh["household_id"].implode()))
@@ -49,6 +49,6 @@ def build(world, year, *, data_dir, skim_store, households=None, workplaces=None
     else:
         per = per.with_columns(work_zone=pl.lit(None, pl.Int64), workplace_location_logsum=pl.lit(None, pl.Float64))
     world.add("persons", keep("persons", per), year)
-    world.link("household", per["person_id"], per["household_id"], year)
+    world.link("persons.household", per["person_id"], per["household_id"], year)
     w = per.filter(pl.col("work_zone").is_not_null())
-    world.link("work_zone", w["person_id"], w["work_zone"], year)
+    world.link("persons.work_zone", w["person_id"], w["work_zone"], year)

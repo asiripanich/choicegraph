@@ -9,7 +9,7 @@ the building row. Only changed rows are stored, which keeps a 15-year run
 close to the size of one year.
 
     world.add("firms", df, year=2026)
-    world.link("building", firm_ids, bldg_ids, year=2026)     # closes the old link
+    world.link("firms.building", firm_ids, bldg_ids, year=2026)   # closes the old link
     world.update("buildings", df_with_new_price, year=2031)
     world.remove("persons", dead_ids, year=2031)              # also ends their links
     snap = world.snapshot(2031)
@@ -166,11 +166,12 @@ class World:
         self._changed()
 
     def link(self, name: str, sources, targets, year: int) -> None:
-        """Start links from `year`. For a one-target link the source's current
-        link is closed first (a move, a new job)."""
+        """Start links from `year`; `name` is the link's entity and name, persons.household.
+        For a one-target link the source's current link is closed first (a move, a new job)."""
         decl = self.decl.links.get(name)
         if decl is None:
-            raise DataError(f"link {name!r} is not declared")
+            raise DataError(f"link {name!r} is not declared; name a link by its entity and name, "
+                            f"such as persons.household")
         sources = np.asarray(sources, dtype=np.int64)
         targets = np.asarray(targets, dtype=np.int64)
         if sources.shape != targets.shape:
@@ -315,7 +316,7 @@ class Snapshot:
         if name not in self._partial:
             df = self.raw(name)
             for link in self.world.decl.one_links(name):
-                lf = self.links(link.name).select(pl.col("source").alias(e.key), pl.col("target").alias(link.name))
+                lf = self.links(link.id).select(pl.col("source").alias(e.key), pl.col("target").alias(link.name))
                 df = df.join(lf, on=e.key, how="left", maintain_order="left")
             self._partial[name] = df
         for d in sorted(set(need) & set(e.derived)):
@@ -362,7 +363,7 @@ class Snapshot:
         need = set() if inner is None else cexpr.names(inner) | {q.split(".")[0] for q in cexpr.paths(inner)}
         rows = self.columns(related, need)
         if link.many:                                 # this entity -> many related rows
-            pairs = self.links(link.name).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
+            pairs = self.links(link.id).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
         else:                                         # related rows point here (back:)
             pairs = rows.select(pl.col(rkey), pl.col(link.name).alias("_owner"))
         f = agg.func.id

@@ -9,9 +9,7 @@ from choicegraph.spec import SpecError
 ENTITIES = """
 entities:
   persons: {key: person_id, attrs: [worker]}
-  tours:   {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count]}
-links:
-  person: {from: tours, to: persons}
+  tours:   {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count], links: {person: {to: persons}}}
 """
 
 SPEC = """

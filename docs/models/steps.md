@@ -52,7 +52,7 @@ def make_tours(step):
     tours = pl.DataFrame({"tour_id": keys, "purpose": "work",
                           "weight": persons["weight"]})
     step.world.add("tours", tours, step.year)
-    step.world.link("person", keys, persons["person_id"].to_numpy(), step.year)
+    step.world.link("tours.person", keys, persons["person_id"].to_numpy(), step.year)
     step.world.remove("tours", keys, step.year + 1)     # tours last one year
 ```
 
@@ -60,7 +60,7 @@ def make_tours(step):
 |---|---|
 | `step.table(name)` | the entity as of this year, with derived columns |
 | `step.world.add / update / remove` | add, change or end entity rows from a year |
-| `step.world.link / unlink` | open or close links |
+| `step.world.link / unlink` | open or close links, named by entity and link: `tours.person` |
 | `step.world.new_keys(name, n)` | fresh keys for new rows |
 | `step.draw(name, keys)` | keyed random numbers, one per key |
 | `step.publish(measure, table)` | publish a measure for other packages |

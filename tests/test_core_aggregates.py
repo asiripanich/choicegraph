@@ -20,16 +20,15 @@ entities:
   persons:
     key: person_id
     attrs: [age, worker]
+    links: {household: {to: households, back: members}}
   tours:
     key: tour_id
     attrs: [purpose]
+    links: {participants: {to: persons, many: true}}
     derived:
       n_participants: count(participants)
       mean_age: mean(participants, age)
       with_car_owners: count(participants, household.cars > 0)
-links:
-  household:    {from: persons, to: households, back: members}
-  participants: {from: tours, to: persons, many: true}
 """
 
 DATA = '''
@@ -39,9 +38,9 @@ def build(world, year, **_):
     world.add("households", pl.DataFrame({"hh_id": [1, 2, 3], "cars": [2, 0, 1]}), year)
     world.add("persons", pl.DataFrame({"person_id": [11, 12, 13, 21], "age": [40, 38, 9, 70],
                                        "worker": [1, 1, 0, 0]}), year)
-    world.link("household", [11, 12, 13, 21], [1, 1, 1, 2], year)
+    world.link("persons.household", [11, 12, 13, 21], [1, 1, 1, 2], year)
     world.add("tours", pl.DataFrame({"tour_id": [100, 200, 300], "purpose": ["shop", "eat", "none"]}), year)
-    world.link("participants", [100, 100, 200, 200], [11, 13, 12, 21], year)
+    world.link("tours.participants", [100, 100, 200, 200], [11, 13, 12, 21], year)
 '''
 
 

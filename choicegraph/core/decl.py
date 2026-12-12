@@ -12,15 +12,22 @@ that holds its entity and link declarations):
 
     # entities.yaml
     entities:
-      buildings: {key: bldg_id, attrs: [floorspace, use], derived: {zone: parcel.zone_id}}
-      firms:     {key: firm_id, attrs: [sector, employees], weight: true}
-    links:
-      parcel:   {from: buildings, to: parcels}
-      building: {from: firms, to: buildings, dated: true}
+      buildings:
+        key: bldg_id
+        attrs: [floorspace, use]
+        derived: {zone: parcel.zone_id}
+        links: {parcel: {to: parcels}}
+      firms:
+        key: firm_id
+        attrs: [sector, employees]
+        weight: true
+        links: {building: {to: buildings, dated: true}}
 
-A link is named after the thing it points to (building, home_zone,
-participants for a link to many rows), so paths read as nouns:
-firm.building.parcel.zone_id.
+A link is declared under the entity that holds it and named after the thing it
+points to (building, home_zone, participants for a link to many rows), so paths
+read as nouns: firm.building.parcel.zone_id. A name only has to be unique within
+its own entity: persons and vehicles can each have a household link. Elsewhere a
+link is called by its entity and name, persons.household (LinkDecl.id).
 
 The core knows nothing about households or tours. Several packages may
 declare the same entity: the keys must agree and the attributes are united,
@@ -67,6 +74,11 @@ class LinkDecl:
     packages: list[str] = field(default_factory=list)
     back: str | None = None       # name of the reverse rows, seen from the target (members)
 
+    @property
+    def id(self) -> str:
+        """The link's full name, unique in a project: persons.household."""
+        return f"{self.source}.{self.name}"
+
 
 @dataclass
 class StepDecl:
@@ -99,7 +111,7 @@ class PackageDecl:
     name: str
     roots: list[Path]             # folders files are looked up in, first match wins
     entities: dict[str, EntityDecl]
-    links: dict[str, LinkDecl]
+    links: dict[str, LinkDecl]    # by id: persons.household
     steps: list[StepDecl]
     reads: list[str] = field(default_factory=list)
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
@@ -164,7 +176,7 @@ def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
     where = f"{pkg}.entities.{name}"
     if not isinstance(body, dict) or "key" not in body:
         raise SpecError(f"{where}: needs a mapping with at least 'key'")
-    unknown = set(body) - {"key", "attrs", "derived", "weight", "as"}
+    unknown = set(body) - {"key", "attrs", "derived", "weight", "as", "links"}
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
     derived = {str(k): str(v) for k, v in (body.get("derived") or {}).items()}
@@ -174,18 +186,25 @@ def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
                       bool(body.get("weight", False)), body.get("as"), [pkg])
 
 
-def _link(name: str, body: dict, pkg: str) -> LinkDecl:
-    where = f"{pkg}.links.{name}"
-    if not isinstance(body, dict) or "from" not in body or "to" not in body:
-        raise SpecError(f"{where}: needs 'from' and 'to'")
-    unknown = set(body) - {"from", "to", "dated", "many", "back"}
-    if unknown:
-        raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
-    back = body.get("back")
-    if back is not None and (not str(back).isidentifier() or body.get("many")):
-        raise SpecError(f"{where}: back: names the rows that point here, as one word, on a link to one row")
-    return LinkDecl(name, body["from"], body["to"], bool(body.get("dated", False)),
-                    bool(body.get("many", False)), [pkg], str(back) if back is not None else None)
+def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
+    """The links an entity declares under links:, each {to:, dated:, many:, back:}."""
+    raw = body.get("links") or {}
+    if not isinstance(raw, dict):
+        raise SpecError(f"{pkg}.entities.{entity}.links: must map each link's name to {{to: entity, ...}}")
+    out = []
+    for name, b in raw.items():
+        where = f"{pkg}.entities.{entity}.links.{name}"
+        if not isinstance(b, dict) or "to" not in b:
+            raise SpecError(f"{where}: needs 'to' (the entity it points to)")
+        unknown = set(b) - {"to", "dated", "many", "back"}
+        if unknown:
+            raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+        back = b.get("back")
+        if back is not None and (not str(back).isidentifier() or b.get("many")):
+            raise SpecError(f"{where}: back: names the rows that point here, as one word, on a link to one row")
+        out.append(LinkDecl(str(name), entity, b["to"], bool(b.get("dated", False)),
+                            bool(b.get("many", False)), [pkg], str(back) if back is not None else None))
+    return out
 
 
 def load_package(roots: str | Path | list) -> PackageDecl:
@@ -206,13 +225,17 @@ def load_package(roots: str | Path | list) -> PackageDecl:
     ent_path = find("entities.yaml")
     if ent_path is not None:
         extra = yaml.safe_load(ent_path.read_text()) or {}
-        for k in ("entities", "links"):
+        for k in ("entities",):
             clash = set(extra.get(k) or {}) & set(decl_raw.get(k) or {})
             if clash:
                 raise SpecError(f"{name}: {k} {sorted(clash)} are declared in both package.yaml and entities.yaml")
             decl_raw[k] = {**(decl_raw.get(k) or {}), **(extra.get(k) or {})}
-    entities = {n: _entity(n, b, name) for n, b in (decl_raw.get("entities") or {}).items()}
-    links = {n: _link(n, b, name) for n, b in (decl_raw.get("links") or {}).items()}
+    if "links" in decl_raw or (ent_path is not None and "links" in (yaml.safe_load(ent_path.read_text()) or {})):
+        raise SpecError(f"{name}: links are declared under the entity that holds them "
+                        f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list")
+    raw_entities = decl_raw.get("entities") or {}
+    entities = {n: _entity(n, b, name) for n, b in raw_entities.items()}
+    links = {link.id: link for n, b in raw_entities.items() for link in _links(n, b, name)}
     steps = []
     for i, s in enumerate(raw.get("steps") or []):
         if not isinstance(s, dict) or len({"model", "python", "use"} & set(s)) != 1:
@@ -283,7 +306,7 @@ class Declarations:
     """Everything every loaded package declared, merged."""
     packages: dict[str, PackageDecl] = field(default_factory=dict)
     entities: dict[str, EntityDecl] = field(default_factory=dict)
-    links: dict[str, LinkDecl] = field(default_factory=dict)
+    links: dict[str, LinkDecl] = field(default_factory=dict)     # by id: persons.household
     measures: dict[str, MeasureDecl] = field(default_factory=dict)
 
     def add(self, pkg: PackageDecl) -> None:
@@ -310,14 +333,14 @@ class Declarations:
             have.alias = have.alias or e.alias
             have.packages.append(pkg.name)
         for link in pkg.links.values():
-            have = self.links.get(link.name)
+            have = self.links.get(link.id)
             if have is None:
-                self.links[link.name] = LinkDecl(link.name, link.source, link.target, link.dated,
-                                                 link.many, list(link.packages), link.back)
-            elif (have.source, have.target, have.many) != (link.source, link.target, link.many):
-                raise SpecError(f"link {link.name!r} is declared differently in {pkg.name} and {have.packages}")
+                self.links[link.id] = LinkDecl(link.name, link.source, link.target, link.dated,
+                                               link.many, list(link.packages), link.back)
+            elif (have.target, have.many) != (link.target, link.many):
+                raise SpecError(f"link {link.id!r} is declared differently in {pkg.name} and {have.packages}")
             elif link.back and have.back and link.back != have.back:
-                raise SpecError(f"link {link.name!r}: back: is {link.back!r} in {pkg.name} but {have.back!r} elsewhere")
+                raise SpecError(f"link {link.id!r}: back: is {link.back!r} in {pkg.name} but {have.back!r} elsewhere")
             else:
                 have.back = have.back or link.back
                 have.dated = have.dated or link.dated
@@ -328,14 +351,19 @@ class Declarations:
     def check(self) -> list[str]:
         """Problems that need no data: dangling links, name clashes, bad derived inputs."""
         problems = []
+        backs: dict[tuple[str, str], str] = {}
         for link in self.links.values():
-            for end in (link.source, link.target):
-                if end not in self.entities:
-                    problems.append(f"link {link.name}: entity {end!r} is not declared by any loaded package")
+            if link.target not in self.entities:
+                problems.append(f"link {link.id}: entity {link.target!r} is not declared by any loaded package")
             source = self.entities.get(link.source, EntityDecl("", ""))
             if link.name in source.attrs or link.name in source.derived or link.name == source.key:
-                problems.append(f"link {link.name}: clashes with an attribute of {link.source}; "
+                problems.append(f"link {link.id}: clashes with an attribute of {link.source}; "
                                 f"name a link after the thing it points to, in a word {link.source} doesn't use")
+            if link.back:
+                other = backs.setdefault((link.target, link.back), link.id)
+                if other != link.id:
+                    problems.append(f"links {other} and {link.id} both name their rows {link.back!r} "
+                                    f"on {link.target}; give each its own back: name")
         aliases = {}
         for e in self.entities.values():
             if e.alias:
@@ -375,14 +403,18 @@ class Declarations:
     def rows_of(self, entity: str, name: str) -> tuple[LinkDecl, str]:
         """The link behind `name` used as related rows of `entity`, and the related entity:
         a link to many rows from `entity`, or the back: name of a link that points at it."""
-        link = self.links.get(name)
-        if link is not None and link.source == entity and link.many:
+        link = self.link(entity, name)
+        if link is not None and link.many:
             return link, link.target
         for link in self.links.values():
             if link.back == name and link.target == entity:
                 return link, link.source
         raise SpecError(f"{name!r} is neither a link to many rows from {entity} nor the back: name "
                         f"of a link to {entity}")
+
+    def link(self, entity: str, name: str) -> LinkDecl | None:
+        """The link `name` declared on `entity` (persons, household), or None."""
+        return self.links.get(f"{entity}.{name}")
 
     def one_links(self, entity: str) -> list[LinkDecl]:
         return [link for link in self.links.values() if link.source == entity and not link.many]
@@ -392,8 +424,8 @@ class Declarations:
         parts = path.split(".")
         hops, current = [], entity
         for p in parts[:-1]:
-            link = self.links.get(p)
-            if link is None or link.source != current or link.many:
+            link = self.link(current, p)
+            if link is None or link.many:
                 return None
             hops.append(link)
             current = link.target
@@ -403,7 +435,7 @@ class Declarations:
             return None
         if last in e.columns or last in e.derived:
             return hops, last
-        link = self.links.get(last)
-        if link is not None and link.source == current and not link.many:
+        link = self.link(current, last)
+        if link is not None and not link.many:
             return hops, last
         return None

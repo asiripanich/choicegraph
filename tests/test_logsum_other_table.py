@@ -7,10 +7,8 @@ import choicegraph
 ENTITIES = """
 entities:
   zones:   {key: zone_id, attrs: [jobs, fare]}
-  persons: {key: person_id, attrs: [age]}
+  persons: {key: person_id, attrs: [age], links: {work_zone: {to: zones}}}
   tours:   {key: tour_id, attrs: []}
-links:
-  work_zone: {from: persons, to: zones}
 """
 
 PLACE = """
