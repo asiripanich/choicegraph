@@ -94,12 +94,21 @@ class CompiledModel:
     coefficients: pl.DataFrame
     submodels: dict[str, "CompiledModel"] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    allow_stranded: bool = False  # rows with no available alternative are kept
 
     def __post_init__(self):
         self._patterns: dict[str, list] = {}
         for n, idx, v in self.coefficients.iter_rows():
             pattern = tuple(idx.split("|")) if idx else ()
             self._patterns.setdefault(n, []).append((pattern, v))
+        # lookup tables (thousands of indexed rows, e.g. probability tables) -
+        # exact matches by dict, wildcard scan narrowed by the first index position, memoised
+        self._exact = {(n, p): v for n, ps in self._patterns.items() for p, v in ps}
+        self._by_first: dict[tuple, list] = {}
+        for n, ps in self._patterns.items():
+            for p, v in ps:
+                self._by_first.setdefault((n, p[0] if p else None), []).append((p, v))
+        self._memo: dict[tuple, float] = {}
 
     @property
     def coef_names(self) -> list[str]:
@@ -108,8 +117,17 @@ class CompiledModel:
 
     def parameter(self, name: str, key: tuple = ()) -> float:
         """Value of parameter `name` at index `key`; the most specific match wins."""
+        memo_key = (name, tuple(key))
+        if memo_key in self._memo:
+            return self._memo[memo_key]
+        if memo_key in self._exact:                      # no wildcard: the most specific match
+            self._memo[memo_key] = self._exact[memo_key]
+            return self._exact[memo_key]
+        first = key[0] if key else None
+        candidates = (self._by_first.get((name, first), []) + self._by_first.get((name, "*"), [])
+                      + ([] if first is None else self._by_first.get((name, None), [])))
         best, best_wild = None, None
-        for pattern, value in self._patterns.get(name, ()):
+        for pattern, value in candidates:
             if pattern == ("*",) and key != ("*",):
                 wild = len(key) + 1                      # matches anything, least specific
             elif len(pattern) == len(key) and all(p in ("*", k) for p, k in zip(pattern, key)):
@@ -121,6 +139,7 @@ class CompiledModel:
         if best is None:
             shown = f"{name}[{', '.join(key)}]" if key else name
             raise SpecError(f"{self.spec.name}: no value for {shown} in the coefficients file")
+        self._memo[memo_key] = best
         return best
 
     def with_coefficients(self, coefficients) -> "CompiledModel":
@@ -192,7 +211,8 @@ class BoundModel:
             self.X, self.fixed, self.avail = self._design()
             self.beta = self._coefficient_matrix()
             stranded = ~self.avail.any(axis=1)
-            if stranded.any():
+            # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
+            if stranded.any() and not getattr(compiled, "allow_stranded", False):
                 raise DataError(f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
                                 f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}")
 
@@ -246,13 +266,21 @@ class BoundModel:
             if template:
                 raise SpecError("do. (return leg) is not supported with alternatives_from (destination choice)")
             out = ctx.skims.lookup(ref.name, self._od("dest"), self._od("orig"), self._od("back_period"))
+        elif ref.ns == "dp":                           # second leg of a detour: dest (or each alternative) -> primary at period
+            primary, period = self._od("primary"), self._od("period")
+            if template:
+                shape = (self.n, self.J)
+                out = ctx.skims.lookup(ref.name, np.broadcast_to(self.alt_ids[None, :], shape),
+                                       np.broadcast_to(primary[:, None], shape), period.broadcast(shape))
+            else:
+                out = ctx.skims.lookup(ref.name, self._od("dest"), primary, period)
         elif ref.ns in ("od_back", "do_out"):          # the other two direction x period legs
             if template:
                 raise SpecError(f"{ref.ns}. is not supported with alternatives_from")
             o, d = ("orig", "dest") if ref.ns == "od_back" else ("dest", "orig")
             per = "back_period" if ref.ns == "od_back" else "period"
             out = ctx.skims.lookup(ref.name, self._od(o), self._od(d), self._od(per))
-        elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature 
+        elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
             tt, owner = ctx.timetables[ref.ns]
             if not template:
                 raise SpecError(f"{ref} needs an alternatives table (alternatives_from)")
