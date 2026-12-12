@@ -297,6 +297,17 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         uses = sorted({r.ns for r in refs} - {"chooser", "p"})
         if uses:
             detail.append("reads " + ", ".join(uses))
+        seq = model.sequence
+        if seq is not None:                            # rounds fill <carry>_previous on the choosers
+            made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
+            detail.append(f"in rounds by {seq.rounds}, filling {seq.timetable} windows")
+            known = _known(decl, chooser) | made[chooser] | made.get("*", set()) if chooser in decl.entities else None
+            for col in {seq.rounds, seq.previous_by} - {seq.timetable}:
+                if known is not None and col not in known:
+                    g.problems.append(f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare")
+            link = decl.links.get(seq.timetable)
+            if link is None or link.source != chooser:
+                g.problems.append(f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}")
         _check_named_refs(g, decl, where, model, refs, made, aliases)
     if chooser not in decl.entities:
         g.problems.append(f"{where} {spec.name}: chooser {chooser!r} is not a declared entity")

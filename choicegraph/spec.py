@@ -154,6 +154,27 @@ class ShadowPrice:
 
 
 @dataclass(frozen=True)
+class Sequence:
+    """`sequence:` - choose round by round, each round seeing the choices before it.
+
+    rounds       chooser column; one round per value, smallest first (e.g. tour_num)
+    timetable    chooser column linking to the owner of the time windows each choice
+                 reads (tt.fits, tt.adjacent_before, ...) and fills (e.g. person)
+    previous_by  chooser column whose last choice fills `<carry>_previous`;
+                 defaults to `timetable`
+    carry        alternatives columns that the next round sees as `<col>_previous`
+    """
+    rounds: str
+    timetable: str
+    previous_by: str
+    carry: tuple[str, ...] = ()
+
+    @property
+    def previous_columns(self) -> tuple[str, ...]:
+        return tuple(f"{c}_previous" for c in self.carry)
+
+
+@dataclass(frozen=True)
 class ChoiceModel:
     name: str
     choosers: str
@@ -174,6 +195,7 @@ class ChoiceModel:
     # the alternatives table when the spec builds it itself (alternatives_from: {grid: ...});
     # registered under the name in alternatives_from, with one id column of that name
     alternatives_table: object = field(default=None, compare=False, repr=False)
+    sequence: Sequence | None = None              # round-by-round choice (scheduling)
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -523,7 +545,32 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         alternatives_from=alt_from,   # format 2 destination and other table-based models
         logsum_inputs=logsum_inputs,
         alternatives_table=alt_table,
+        sequence=_parse_sequence(raw.get("sequence"), alt_from, alt_table, f"{where}.sequence"),
     )
+
+
+def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: write a mapping, e.g. {{rounds: tour_num, timetable: person, carry: [start, end]}}")
+    unknown = set(raw) - {"rounds", "timetable", "previous_by", "carry"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use rounds, timetable, previous_by, carry")
+    for key in ("rounds", "timetable"):
+        if not isinstance(raw.get(key), str) or not raw[key].isidentifier():
+            raise SpecError(f"{where}.{key}: name one chooser column")
+    if not alt_from:
+        raise SpecError(f"{where}: needs an alternatives table (alternatives_from), as time windows "
+                        f"are read per alternative")
+    carry = raw.get("carry") or []
+    if isinstance(carry, str):
+        carry = [carry]
+    if alt_table is not None:
+        missing = [c for c in carry if c not in alt_table.columns]
+        if missing:
+            raise SpecError(f"{where}.carry: {missing} are not columns of the alternatives table")
+    return Sequence(raw["rounds"], raw["timetable"], raw.get("previous_by") or raw["timetable"], tuple(carry))
 
 
 _RANGE = re.compile(r"^\s*([A-Za-z_]\w*|-?\d+)\s*\.\.\s*([A-Za-z_]\w*|-?\d+)\s*$")

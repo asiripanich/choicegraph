@@ -43,6 +43,7 @@ import yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..spec import ChoiceModel, SpecError
+from .rounds import owner_entity, run_rounds, timetable_for
 from .choice import ChoiceResult, EntityChoice, compile_any, load_model, run_entity, run_named
 from .decl import Declarations, PackageDecl, StepDecl, load_package
 from .extensions import package_roots
@@ -143,7 +144,8 @@ class Project:
         self.run_id = run_id
         self._models: dict[str, tuple] = {}
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
-        self._extra: dict[tuple[int, str], pl.DataFrame] = {}         # columns python steps attached for a year
+        self._extra: dict[tuple[int, str], pl.DataFrame] = {}
+        self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)         # columns python steps attached for a year
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self.options = {**decl.options, **data_options}
         if build and decl.data:
@@ -215,8 +217,11 @@ class Project:
             if chooser not in self.declarations.entities:
                 raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
             data = snap.context(chooser, choosers=ctx.table(chooser))
-            result = run_named(compiled, data, ctx.table(chooser), year=year, streams=self.streams,
-                               kind=ctx.mode, explain=explain)
+            if model.sequence is not None:
+                result = self._run_rounds(model, compiled, snap, data, ctx)
+            else:
+                result = run_named(compiled, data, ctx.table(chooser), year=year, streams=self.streams,
+                                   kind=ctx.mode, explain=explain)
         self.log.record(run=self.run_id, year=year, model=result.model, chooser=result.chooser, keys=result.keys,
                         options=result.options, prob=result.prob, logsum=result.logsum, weight=result.weight,
                         labels=result.labels, alternatives=result.alternatives, kind=result.kind,
@@ -247,6 +252,20 @@ class Project:
         if "then" in step.options:
             ctx.package.function(step.options["then"])(ctx, result)
         return result
+
+    def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext") -> ChoiceResult:
+        """A `sequence:` model: round by round, on the year's windows of the timetable owner."""
+        if ctx.mode != "micro":
+            raise SpecError(f"{model.name}: sequence: chooses round by round, each round seeing the "
+                            f"windows the one before filled, so it runs in micro mode only")
+        owner = owner_entity(model, self.declarations)
+        alts = model.alternatives_table if model.alternatives_table is not None else data.table(model.alternatives_from)
+        owners = snap.table(owner)[self.declarations.entities[owner].key].to_numpy()
+        tt = timetable_for(self._timetables, (ctx.year, owner, model.alternatives_from), alts,
+                           model.alternatives_from if model.alternatives_table is not None
+                           else data.id_column(model.alternatives_from), owners, model.name)
+        return run_rounds(compiled, data, ctx.table(model.choosers), tt, alts, year=ctx.year,
+                          streams=self.streams, explain=ctx.step.options.get("explain", True))
 
     def view(self, entity: str, year: int) -> pl.DataFrame:
         """The entity as of `year`, with the columns that this year's choices made."""

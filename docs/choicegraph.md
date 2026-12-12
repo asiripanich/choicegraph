@@ -339,6 +339,31 @@ round (first tours, then second tours), writes each choice into the windows,
 and fills `<col>_previous` for the next round. Joint tours read the union of
 their members' windows and write to all of them.
 
+In a project, a `sequence:` block runs the rounds, so no project writes its own loop:
+
+```yaml
+alternatives: [tdd]
+alternatives_from:
+  grid: {start: 5..23, end: start..23}
+  columns: {duration: end - start}
+availability:
+  tdd: tt.fits
+sequence:
+  rounds: tour_num          # tour 1 for everyone, then tour 2, ...
+  timetable: person         # a link from the choosers: whose windows each choice reads and fills
+  carry: [start, end]       # the next round sees start_previous and end_previous
+  # previous_by: person     # whose last choice fills <col>_previous; defaults to timetable
+```
+
+The alternatives need `start` and `end` columns. The windows last for the year:
+every sequence model with the same timetable owner and alternatives table reads and
+fills the same windows, so joint and non-mandatory scheduling see the mandatory tours,
+as in ActivitySim. Each round draws from the model's own random stream, keyed by
+chooser, and the rounds are logged together as one record of the model. Lint accepts
+the `<col>_previous` columns and checks that `rounds` and `timetable` exist. Joint
+tours (windows of all participants) and at-work subtours (only the parent tour's span
+free) are not in `sequence:` yet; they need links to many rows and come next.
+
 `logsum_inputs` evaluates a sub-model's logsum once per distinct alternative
 attribute instead of once per alternative:
 
