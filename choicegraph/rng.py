@@ -89,7 +89,8 @@ def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
     n, J = P.shape
     if P.size < PARALLEL_PICK_MIN:
         cum = np.cumsum(P, axis=1)
-        cum /= cum[:, -1:]
+        with np.errstate(invalid="ignore"):  # a row with nothing available picks column 0
+            cum /= cum[:, -1:]
         return np.stack([np.argmax(cum > U[:, d : d + 1], axis=1) for d in range(U.shape[1])], axis=1)
     import numba
     from ._pick import inverse_cdf  # imported only for large problems

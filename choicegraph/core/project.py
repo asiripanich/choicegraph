@@ -172,9 +172,7 @@ def _logsum_models(model, pkg: PackageDecl, seen: tuple[str, ...] = ()) -> dict:
     for name, path in model.logsums.items():
         if name in seen:
             raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
-        sub = load_spec(path)
-        if sub.name != name:
-            raise SpecError(f"{model.name}: logsums: {name} names {Path(path).name}, whose model is {sub.name!r}")
+        sub = load_spec(path, name=name)  # one spec may serve two logsums (to and from a stop)
         _overlay_coefficients(sub, pkg, path)
         out[name] = compile_any(sub, _logsum_models(sub, pkg, (*seen, model.name)))
     if model.sample:

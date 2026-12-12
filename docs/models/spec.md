@@ -47,7 +47,7 @@ nests:
 | `unit` | the entity that chooses |
 | `coefficients` | the CSV of parameter values, beside the spec |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
-| `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}` |
+| `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}`; one spec may serve under two names (`logsums: {mode_out: trip_mode.yaml, mode_back: trip_mode.yaml}`) |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
 

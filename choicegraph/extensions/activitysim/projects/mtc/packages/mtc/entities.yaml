@@ -222,6 +222,28 @@ entities:
     attrs: []
     derived:
       outbound: direction == 'out'
+      # the tour's columns ActivitySim merges into the trip models' choosers (tours_merged)
+      primary_purpose: tour.primary_purpose
+      tour_type: tour.tour_type
+      tour_mode: tour.tour_mode
+      duration: tour.duration
+      number_of_participants: tour.number_of_participants
+      is_joint: tour.tour_category == 'joint'
+      is_atwork_subtour: tour.tour_category == 'atwork'
+      parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
+      age: person.age
+      value_of_time: person.value_of_time
+      free_parking_at_work: person.free_parking_at_work
+      hhsize: person.household.hhsize
+      auto_ownership: person.household.auto_ownership
+      # the zone the tour leaves from and returns to: home, or the workplace for a subtour
+      tour_origin: where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
+      # the end of the trip's half tour: the tour's destination on the way out, its origin back
+      tour_leg_dest: where(outbound, tour.destination, tour_origin)
+      # trip_mode_choice_annotate_trips_preprocessor.csv reads the origin's density from
+      # the trip's own origin (orig_col_name), even for trip destination's logsum from a
+      # stop to the half tour's end
+      origin_density_measure: (origin.TOTPOP + origin.TOTEMP) / (origin.TOTACRE / 640)
   tdd_alts:                                   # tour_departure_and_duration_alternatives.csv
     key: tdd
     attrs: [start, end]

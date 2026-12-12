@@ -1,0 +1,99 @@
+"""The activitysim.stops kind: each stop's zone, one stop at a time (trip_destination)."""
+
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.spec import SpecError
+
+ENTITIES = """
+entities:
+  zones: {key: zone_id, attrs: [open]}
+  trips:
+    key: trip_id
+    attrs: [tour, direction, trip_num, trip_count, failed]
+    links: {origin: {to: zones}, destination: {to: zones}}
+"""
+
+# every stop goes to the zone after the one it starts from, when that zone is open
+SPEC = """
+model: trip_destination
+unit: trips
+alternatives_from: zones
+filter: chooser.trip_num < chooser.trip_count
+alternatives: [zone]
+utilities:
+  zone: p.b * (alt.zone_id == chooser.origin + 1)
+availability:
+  zone: alt.zone_id == chooser.origin + 1 and dest.open
+coefficients: coef.csv
+"""
+
+DATA = """
+import polars as pl
+
+def build(world, year, **_):
+    world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4, 5, 6],
+                                     "open": [True, True, OPEN3, True, True, True]}), year)
+    # tour 1 leaves zone 1 for zone 6 with two stops; tour 2 leaves zone 4 for zone 6 with one
+    ids = [11, 12, 13, 21, 22]
+    world.add("trips", pl.DataFrame({"trip_id": ids, "tour": [1, 1, 1, 2, 2], "direction": ["out"] * 5,
+                                     "trip_num": [1, 2, 3, 1, 2], "trip_count": [3, 3, 3, 2, 2]FAILED}), year)
+    world.link("trips.origin", ids, [1, 6, 6, 4, 6], year)
+    world.link("trips.destination", ids, [6, 6, 6, 6, 6], year)
+"""
+
+STEP = "{round: trip_num, leg: [tour, direction], next: origin}"
+
+
+def make(tmp_path, open3=True, with_=STEP, attrs="[tour, direction, trip_num, trip_count, failed]"):
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
+    failed = ', "failed": [False] * 5' if "failed" in attrs else ""
+    (tmp_path / "data.py").write_text(DATA.replace("OPEN3", str(open3)).replace("FAILED", failed))
+    (pkg / "entities.yaml").write_text(ENTITIES.replace("[tour, direction, trip_num, trip_count, failed]", attrs))
+    (pkg / "package.yaml").write_text(
+        "package: travel\nsteps:\n  - model: models/td.yaml\n    kind: activitysim.stops\n"
+        f"    link: destination\n    with: {with_}\n"
+    )
+    (pkg / "models" / "td.yaml").write_text(SPEC)
+    (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb,*,1.0,\n")
+    return tmp_path
+
+
+def trips(cg):
+    return cg.view("trips", 2025).sort("trip_id").select("trip_id", "origin", "destination", "failed")
+
+
+def test_each_stop_starts_where_the_one_before_ended(tmp_path):
+    cg = choicegraph.open(make(tmp_path))
+    cg.simulate()
+    t = trips(cg)
+    assert t["origin"].to_list() == [1, 2, 3, 4, 5]
+    assert t["destination"].to_list() == [2, 3, 6, 5, 6]  # last trips keep the tour's end
+    assert not t["failed"].any()
+    log = cg.log.frame.filter(pl.col("model") == "trip_destination")
+    assert sorted(log["option"].to_list()) == [2, 3, 5]  # one logged choice per stop
+
+
+def test_a_stop_with_no_zone_fails_and_the_next_trip_starts_where_it_started(tmp_path):
+    cg = choicegraph.open(make(tmp_path, open3=False))
+    cg.simulate()
+    t = trips(cg)
+    # trip 12 starts in zone 2 and can only go to zone 3, which is closed
+    assert t["origin"].to_list() == [1, 2, 2, 4, 5]
+    assert t["destination"].to_list() == [2, 6, 6, 5, 6]
+    assert t["failed"].to_list() == [False, True, False, False, False]
+
+
+def test_failed_stops_need_a_failed_column(tmp_path):
+    with pytest.raises(SpecError, match="declare trips.failed"):
+        choicegraph.open(make(tmp_path, open3=False, attrs="[tour, direction, trip_num, trip_count]")).simulate()
+
+
+def test_with_names_round_leg_and_next(tmp_path):
+    with pytest.raises(SpecError, match="with: takes round"):
+        choicegraph.open(make(tmp_path, with_="{round: trip_num}")).simulate()
