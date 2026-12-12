@@ -28,6 +28,16 @@ See [`docs/choicegraph.md`](docs/choicegraph.md) for the full design notes, and
 [`benchmarks/activitysim`](benchmarks/activitysim/README.md) for a tour mode choice
 comparison against ActivitySim.
 
+## Documentation
+
+The documentation site is built from `docs/` with Sphinx and published to GitHub
+Pages by `.github/workflows/docs.yml` on every push to main. Build it locally:
+
+```
+python -m pip install -e ".[docs]"
+python -m sphinx -W --keep-going -b html docs docs/_build/html
+```
+
 ## Layout
 
 ```
