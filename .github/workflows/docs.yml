@@ -1,11 +1,15 @@
 name: docs
 
-# Builds the documentation site. Pull requests only build it (and fail on any
-# Sphinx warning); a push to main also publishes it to GitHub Pages.
+# Builds the documentation site, failing on any Sphinx warning; on main it also
+# publishes the site to GitHub Pages.
+#
+# Off for now: GitHub Pages isn't available for this private repository, so the
+# workflow runs only when started by hand (Actions > docs > Run workflow).
+# To turn it back on, add these triggers under `on:`
+#   push:
+#     branches: [main]
+#   pull_request:
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
