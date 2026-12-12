@@ -7,7 +7,7 @@ friendlier to AI tooling. It is a design prototype, not a production model.
 
 What it has today:
 
-- **Specs:** YAML or a Python DSL, both compiled to one immutable model IR
+- **Specs:** YAML, compiled to one immutable model IR
   (format 2 adds `p.` parameters, indexing, WTP space, set templates, derived locals
   and Box-Cox).
 - **Data:** Polars tables with schema checks; dense, memory-mapped skims.
@@ -31,7 +31,7 @@ comparison against ActivitySim.
 ## Layout
 
 ```
-choicegraph/          the package (spec, dsl, data, engine, fused, rng, pipeline, shadow, cli)
+choicegraph/          the package (spec, data, engine, fused, rng, pipeline, shadow, cli)
 choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
 tests/                pytest suite
 examples/             example specs, coefficients, toy data and runnable scripts

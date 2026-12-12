@@ -108,19 +108,6 @@ alternatives:
         parse_spec(safe_load(yaml))
 
 
-def test_dsl_shadow_price_matches_yaml():
-    from choicegraph.dsl import alternative, chooser, coef, dest, hh, logsum, model, od
-    spec = model(
-        "work_destination", choosers="tours", filter=chooser.purpose == "work", alternatives_from="zones",
-        od=dict(orig=chooser.home_zone, period=chooser.period),
-        coefficients="../coefficients/work_destination.csv",
-        shadow_price=dict(target=dest.jobs, segment=hh.income_group),
-        alternatives=dict(zone=alternative(dest.log_jobs + coef.theta_logsum * logsum.tour_mode
-                                           + coef.b_dist * od.dist + coef.b_cbd * dest.is_cbd)),
-    )
-    assert spec.shadow_price == load_spec(SPECS / "work_destination_sp.yaml").shadow_price
-
-
 # ---------------------------------------------------------------- price table
 def test_targets_are_scaled_to_modelled_totals(dsp, frac):
     bound = dsp.bind(frac)
