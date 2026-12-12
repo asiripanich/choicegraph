@@ -1,0 +1,8 @@
+{"path": "stream_micro", "zones": 5000, "tours": 1000, "chunk": 100, "block": 0, "mean_car_km": 16.6194, "secs": 6.43, "peak_extra_mb": 123, "base_mb": 84}
+{"path": "stream_micro", "zones": 5000, "tours": 10000, "chunk": 100, "block": 0, "mean_car_km": 16.7214, "secs": 10.1, "peak_extra_mb": 126, "base_mb": 85}
+{"path": "stream", "zones": 5000, "tours": 2000, "out": "mem32", "block": 0, "total": 20472.802734, "mode_shares": {"car_driver|AM": 0.194757, "car_passenger|AM": 0.064634, "pt|AM": 0.019006, "walk|AM": 0.011722, "bike|AM": 0.010866}, "secs": 8.55, "peak_extra_mb": 2554, "base_mb": 86}
+{"path": "stream", "zones": 5000, "tours": 2000, "out": "disk32", "block": 0, "total": 20472.802734, "mode_shares": {"car_driver|AM": 0.194757, "car_passenger|AM": 0.064634, "pt|AM": 0.019006, "walk|AM": 0.011722, "bike|AM": 0.010866}, "secs": 20.58, "peak_extra_mb": 172, "base_mb": 84}
+{"path": "stream", "zones": 2000, "tours": 2000, "block": 0, "total": 20451.288076, "mode_shares": {"car_driver|AM": 0.19172, "car_passenger|AM": 0.057809, "pt|AM": 0.018052, "walk|AM": 0.013286, "bike|AM": 0.01088}, "secs": 1.84, "peak_extra_mb": 945, "base_mb": 78}
+{"path": "numpy_cycle_fixed", "zones": 5000, "tours": 1000, "chunk": 100, "mean_car_km": 16.6194, "secs": 37.91, "peak_extra_mb": 548, "base_mb": 40}
+{"path": "stream_micro", "zones": 5000, "tours": 100000, "chunk": 100, "block": 0, "mean_car_km": 16.614, "secs": 31.62, "peak_extra_mb": 155, "base_mb": 95}
+{"check": "probabilities 200 tours x 5000 zones", "max_abs_diff": 2.220446049250313e-16, "max_rel_diff_p_gt_1e-6": 3.57632306279512e-15, "row_sums_min": 0.9999999999999947}
