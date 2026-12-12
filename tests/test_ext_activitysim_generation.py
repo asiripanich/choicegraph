@@ -119,3 +119,30 @@ def test_lints_clean(tmp_path):
 def test_errors(tmp_path, with_, msg):
     with pytest.raises(SpecError, match=msg):
         choicegraph.open(make(tmp_path, with_)).simulate()
+
+
+def test_rows_can_link_to_a_choosers_column(tmp_path):
+    # a household's joint tours belong to its point person, a column of the household
+    root = make(tmp_path, WITH.replace("link: person", "link: {person: point_person}"))
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(
+        "entities:\n"
+        "  households: {key: household_id, attrs: [worker, lead]}\n"
+        "  persons: {key: person_id, attrs: []}\n"
+        "  tours: {key: tour_id, attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, "
+        "tour_type_count], links: {person: {to: persons}}}\n")
+    (pkg / "models" / "mtf.yaml").write_text(SPEC.replace("unit: persons", "unit: households")
+                                             + "prepare:\n  derived:\n    point_person: lead * 10\n")
+    (root / "data.py").write_text('''
+import polars as pl
+
+def build(world, year, **_):
+    world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "worker": [1, 1, 1], "lead": [1, 2, 3]}), year)
+    world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}), year)
+''')
+    assert not describe(root).problems
+    cg = choicegraph.open(root)
+    cg.simulate()
+    chosen = dict(cg.log.frame.select("key", "option").iter_rows())
+    t = cg.view("tours", 2025)
+    assert t.height and sorted(set(t["person"])) == sorted(10 * h for h, o in chosen.items() if o)

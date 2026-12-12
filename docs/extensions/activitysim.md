@@ -29,7 +29,7 @@ covers every model ActivitySim 1.6.0 registers.
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition, trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable) |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum) |
-| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory tour frequency done on MTC |
+| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory and joint tour frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
@@ -98,6 +98,29 @@ logsum reads; `logsum_inputs` evaluates that logsum once per pair of periods.
 Over 4 seeds on the full MTC sample, start, end and duration shares by purpose were
 within noise of ActivitySim 1.6.0 (77 cells, 4 over 2 se, none over 3).
 
+## Joint tours
+
+`activitysim.joint_tour_frequency` lets each household with two or more travel-active
+members choose its fully joint tours, after mandatory scheduling. Its tours belong to
+the household's point person (ActivitySim takes PNUM 1, which the MTC project declares
+as `households.point_person`). The spec reads how long members are free together, as
+ActivitySim's hh_time_window_overlap gives it, from a prepare function the extension
+supplies:
+
+```yaml
+prepare:
+  python: windows.household_overlaps
+  adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
+```
+
+A member is free in an hour unless it lies strictly inside one of their tours, over the
+hours of `tdd_alts`. For each pair of members the overlap is the longest run of hours
+both are free, and the household takes the longest among adult pairs, child pairs and
+adult-child pairs (0 with no such pair). It reads `persons.adult`. The members-by-pattern
+counts (`cdap_home_full_max3` and the rest) are household formulas in the MTC project.
+Over 4 seeds on the full MTC sample, the choice shares were within noise of ActivitySim
+1.6.0 (largest gap 1.5 se, on 1_Eat).
+
 ## Kinds
 
 ### accessibility
@@ -163,7 +186,8 @@ work_and_school,1,1
   kind: activitysim.generation
   with:
     makes: tours                 # entity of the new rows
-    link: person                 # link from the new rows to the choosers
+    link: person                 # link from the new rows to the choosers, or
+                                 # {person: point_person}: a link that takes the chooser's column
     counts: mandatory_tour_frequency_alternatives.csv
     types: [work, school]        # count columns, in the order rows are numbered
     columns: {type: tour_type, num: tour_num, count: tour_count,
@@ -176,6 +200,9 @@ work_and_school,1,1
 `links:` gives each new row a link, by its type, from the chooser's links: a work
 tour's destination is the person's work zone, as ActivitySim sets it. Columns the new
 rows' table declares but the kind doesn't fill (a tour's start and end) start empty.
+`link: {person: point_person}` links the new rows to whatever the chooser's column
+names, so a household's joint tours belong to its point person. The kind runs the
+spec's `prepare:` block first, so that column can come from it.
 
 The extension defines `activitysim.mandatory_tour_frequency` with all of these
 options but `counts:`, so the MTC project's step names only its spec and the

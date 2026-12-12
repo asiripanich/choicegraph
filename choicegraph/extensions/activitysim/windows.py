@@ -1,0 +1,83 @@
+"""ActivitySim's time-window overlaps, as a prepare function a spec names.
+
+Joint tour models read how long two members of a household are both free
+(ActivitySim's hh_time_window_overlap). A spec on households asks for it in
+its prepare: block, and the function sits here in the extension:
+
+    prepare:
+      python: windows.household_overlaps
+      adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
+
+A person is free in an hour unless the hour lies strictly inside one of their
+tours (start < hour < end), as in ActivitySim's timetable, over the hours of
+the tdd_alts table. For each pair of members, the overlap is the longest run
+of hours both are free; a household's value is the longest overlap among its
+adult pairs (adult), child pairs (child) and adult-child pairs (adult_child),
+0 where it has no such pair. It reads the persons' household link and their
+`adult` column, and the tours' person link, start and end.
+"""
+from __future__ import annotations
+
+import numpy as np
+import polars as pl
+
+from choicegraph.spec import SpecError
+
+OVERLAPS = {"aa": "time_window_overlap_adult", "cc": "time_window_overlap_child",
+            "ac": "time_window_overlap_adult_child"}
+
+
+def household_overlaps(ctx, households: pl.DataFrame) -> pl.DataFrame:
+    persons = ctx.table("persons")
+    if "adult" not in persons.columns:
+        raise SpecError("windows.household_overlaps reads persons.adult; declare it (age >= 18)")
+    hours = _hours(ctx)
+    free = free_hours(persons["person_id"].to_numpy(), ctx.table("tours"), hours)
+    key = ctx.project.declarations.entities["households"].key
+    pairs = _pairs(persons.select("person_id", "household", "adult").with_columns(
+        pl.int_range(pl.len()).alias("row")))
+    run = longest_run(free[pairs["row"].to_numpy()] & free[pairs["row_right"].to_numpy()])
+    pairs = pairs.with_columns(pl.Series("overlap", run))
+    by = pairs.group_by("household", "kind").agg(pl.col("overlap").max())
+    out = households.select(key)
+    for kind, col in OVERLAPS.items():
+        out = out.join(by.filter(pl.col("kind") == kind).select(pl.col("household").alias(key),
+                                                               pl.col("overlap").alias(col)),
+                       on=key, how="left", maintain_order="left")
+    return out.with_columns(pl.col(c).fill_null(0).cast(pl.Int64) for c in OVERLAPS.values())
+
+
+def _hours(ctx) -> np.ndarray:
+    tdd = ctx.table("tdd_alts")
+    return np.arange(int(tdd["start"].min()), int(tdd["end"].max()) + 1)
+
+
+def free_hours(person_ids: np.ndarray, tours: pl.DataFrame, hours: np.ndarray) -> np.ndarray:
+    """(persons x hours) booleans: True where the hour is inside none of the person's tours."""
+    free = np.ones((len(person_ids), len(hours)), dtype=bool)
+    t = tours.filter(pl.col("start").is_not_null() & pl.col("end").is_not_null() & pl.col("person").is_not_null())
+    if not t.height:
+        return free
+    order = np.argsort(person_ids)
+    row = order[np.searchsorted(person_ids, t["person"].to_numpy(), sorter=order)]
+    s, e = t["start"].to_numpy()[:, None], t["end"].to_numpy()[:, None]
+    busy = (s < hours) & (hours < e)
+    np.logical_and.at(free, (np.repeat(row, len(hours)), np.tile(np.arange(len(hours)), len(row))),
+                      ~busy.ravel())
+    return free
+
+
+def longest_run(a: np.ndarray) -> np.ndarray:
+    """Per row, the longest run of True."""
+    cur = np.zeros(a.shape[0], dtype=np.int64)
+    best = np.zeros(a.shape[0], dtype=np.int64)
+    for j in range(a.shape[1]):
+        cur = np.where(a[:, j], cur + 1, 0)
+        best = np.maximum(best, cur)
+    return best
+
+
+def _pairs(p: pl.DataFrame) -> pl.DataFrame:
+    pairs = p.join(p, on="household", suffix="_right").filter(pl.col("person_id") < pl.col("person_id_right"))
+    n = pairs["adult"].cast(pl.Int64) + pairs["adult_right"].cast(pl.Int64)
+    return pairs.with_columns(pl.Series("kind", np.array(["cc", "ac", "aa"])[n.to_numpy()]))

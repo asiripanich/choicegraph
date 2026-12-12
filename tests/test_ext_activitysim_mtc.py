@@ -20,7 +20,8 @@ def test_starter_project_runs_activitysim_models_in_order():
     assert [s.label for s in steps] == ["accessibility_peak", "accessibility_offpeak", "school_location",
                                         "workplace_location", "auto_ownership", "free_parking", "initialize_vehicles",
                                         "vehicle_type_choice", "cdap", "mandatory_tour_frequency",
-                                        "mandatory_tour_scheduling_work", "mandatory_tour_scheduling_school"]
+                                        "mandatory_tour_scheduling_work", "mandatory_tour_scheduling_school",
+                                        "joint_tour_frequency"]
 
 
 def test_use_step_takes_the_extensions_definition():

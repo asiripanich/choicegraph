@@ -525,6 +525,10 @@ class StepContext:
     def table(self, entity: str) -> pl.DataFrame:
         return self.project.view(entity, self.year)
 
+    def choosers(self, model: ChoiceModel) -> pl.DataFrame:
+        """The model's choosers with the columns of its prepare: block, for a model kind."""
+        return self.project._prepare(model, self, self.snapshot)
+
     @property
     def skims(self) -> "DeclaredSkims":
         """The skims this step names under skims: in package.yaml, and no others."""
