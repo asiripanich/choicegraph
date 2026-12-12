@@ -13,5 +13,6 @@ file and constant:
 from .accessibility import accessibility
 from .cdap import cdap
 from .generation import generation
+from .participation import participation
 
-KINDS = {"accessibility": accessibility, "cdap": cdap, "generation": generation}
+KINDS = {"accessibility": accessibility, "cdap": cdap, "generation": generation, "participation": participation}

@@ -31,7 +31,6 @@ prepare:
     value_of_time: person.value_of_time
     auto_ownership: person.household.auto_ownership
     density_index: person.household.home_zone.density_index
-    number_of_participants: 1
     parent_tour_mode: "''"
     is_mandatory: "True"
     is_joint: "False"

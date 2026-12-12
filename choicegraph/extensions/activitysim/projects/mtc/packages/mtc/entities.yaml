@@ -82,6 +82,7 @@ entities:
       num_school_max3: clip(count(members, ptype == 7), 0, 3)
       num_driving_max3: clip(count(members, ptype == 6), 0, 3)
       more_cars_than_workers: auto_ownership > count(members, ptype == 1 or ptype == 2)
+      num_hh_joint_tours: sum(members, num_joint_tours_led)
       num_travel_active_non_preschoolers: num_travel_active - num_travel_active_preschoolers
       participates_in_jtf_model: num_travel_active > 1
       # vehicle_type_choice's preprocessor (prototype_mtc_extended); the counts see the
@@ -158,6 +159,7 @@ entities:
       work_and_school_and_student: (mandatory_tour_frequency == 'work_and_school') and is_student
       num_mand: count(tours, tour_category == 'mandatory')
       num_work_tours: count(tours, tour_type == 'work')
+      num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person: its point person, then participant 1
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]

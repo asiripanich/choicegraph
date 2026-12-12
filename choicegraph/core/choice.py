@@ -354,9 +354,11 @@ def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str, y
 
 
 def _finish(model, chooser, bound_ids, P, LS, w, kind, streams, year, X, beta, fixed, names, explain,
-            option_values, extra=None, **kw) -> ChoiceResult:
+            option_values, extra=None, redraw=None, **kw) -> ChoiceResult:
     if kind == "micro":
         j = _draw(P, bound_ids, streams, model, year)
+        if redraw is not None:                      # a kind draws some choices again (participation retries)
+            j = redraw(P, j, bound_ids)
         rows = np.arange(len(bound_ids))
         weight = w
     elif kind == "fractional":
@@ -375,12 +377,15 @@ def _finish(model, chooser, bound_ids, P, LS, w, kind, streams, year, X, beta, f
 
 def run_named(compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, year: int, streams: RandomStreams,
               kind: str = "micro", explain: bool = True, weight: str = "weight",
-              entity: str | None = None) -> ChoiceResult:
+              entity: str | None = None, redraw=None) -> ChoiceResult:
     """A model with named alternatives (any spec the engine reads).
 
     entity names the table a destination model's alternatives come from
     (alternatives_from: zones). The choice is then logged as that entity's key,
     like a choice among entities, so a step can move each chooser with link:.
+
+    redraw(P, choices, ids) -> choices lets a model kind draw some micro choices
+    again, from the same probabilities, before they are logged and explained.
     """
     sampled = getattr(compiled.spec, "sample", None)
     draws = streams.step(f"{compiled.spec.name}.sample@{year}") if sampled else None
@@ -395,7 +400,8 @@ def run_named(compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, year: int
                        alt_ids=alt_ids)
     labels = [str(a) for a in bound.alt_names]
     return _finish(compiled.spec.name, compiled.spec.choosers, ids, P, LS, w, kind, streams, year,
-                   bound.X, bound.beta, bound.fixed, names, explain, np.arange(len(labels)), labels=labels)
+                   bound.X, bound.beta, bound.fixed, names, explain, np.arange(len(labels)), labels=labels,
+                   redraw=redraw)
 
 
 def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world, year: int) -> pl.DataFrame:

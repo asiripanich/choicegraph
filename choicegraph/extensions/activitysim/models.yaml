@@ -61,7 +61,7 @@ models:
       link: person
       types: [work, school]
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
-      set: {tour_category: mandatory}
+      set: {tour_category: mandatory, number_of_participants: 1}
       links: {destination: {work: work_zone, school: school_zone}}   # ActivitySim's tour destination
       lasts: year
   mandatory_tour_scheduling:
@@ -97,6 +97,16 @@ models:
       household's time-window overlaps.
     choosers: tours
     as: composition
+  joint_tour_participation:
+    description: >
+      Who goes on each joint tour (ActivitySim's joint_tour_participation). Each member of the
+      tour's household whom its composition allows is a candidate (a tour_participants row);
+      tours whose party does not fit the composition draw again. The participants stay as
+      tour_participants rows for the year, numbered by person; the tour's person becomes
+      participant 1 and tours.participants links the tour to them.
+    choosers: tour_participants
+    kind: participation
+    with: {participate: participate, max_iterations: 5000}
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
