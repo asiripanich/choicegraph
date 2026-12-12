@@ -23,6 +23,7 @@ import ast
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import polars as pl
@@ -269,9 +270,9 @@ class World:
 
     def memory(self) -> dict[str, int]:
         """Bytes held per table: versions are stored once, not per year."""
-        out = {f"entity:{k}": v.estimated_size() for k, v in self._rows.items()}
-        out.update({f"link:{k}": v.estimated_size() for k, v in self._links.items()})
-        out.update({f"measure:{k}": v.estimated_size() for k, v in self._measures.items()})
+        out = {f"entity:{k}": int(v.estimated_size()) for k, v in self._rows.items()}
+        out.update({f"link:{k}": int(v.estimated_size()) for k, v in self._links.items()})
+        out.update({f"measure:{k}": int(v.estimated_size()) for k, v in self._measures.items()})
         return out
 
 
@@ -280,7 +281,7 @@ class Snapshot:
     world: World
     year: int
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self._tables: dict[str, pl.DataFrame] = {}
         self._partial: dict[str, pl.DataFrame] = {}    # derived columns worked out so far
         self._building: set[tuple[str, str]] = set()   # (entity, derived column) being worked out
@@ -415,10 +416,10 @@ class Snapshot:
         """
         decl = self.world.decl
         out: dict[str, tuple[str, str]] = {}
-        frontier = [(chooser, None)]           # (entity, namespace that reaches it)
+        frontier: list[tuple[str, str | None]] = [(chooser, None)]   # (entity, namespace that reaches it)
         seen = {chooser}
         while frontier:
-            nxt = []
+            nxt: list[tuple[str, str | None]] = []
             for entity, via in frontier:
                 for link in decl.one_links(entity):
                     key = link.name if via is None else f"{via}.{link.name}"
@@ -457,4 +458,4 @@ class Snapshot:
         if alt_table is not None:
             tables[zones] = alt_table
         ids = {n: decl.entities[n].key for n in tables}
-        return DataContext(tables, ids, rel, self.world._skims, zones)
+        return DataContext(tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world._skims, zones)

@@ -133,4 +133,5 @@ def balance(U0: np.ndarray, demand: np.ndarray, supply: np.ndarray, mode: str = 
             c = np.where(S > 0, c + step, -np.inf)
         else:
             c = np.where(S > 0, np.minimum(0.0, c + np.where(D > 0, step, -c)), -np.inf)
+    assert D is not None
     return CapacityResult(c, S, D, it, converged, history, mode)

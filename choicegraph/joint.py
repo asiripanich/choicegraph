@@ -139,10 +139,10 @@ def parse_joint_spec(raw: dict) -> JointSpec:
         raise SpecError(f"{where}: interactions by member type need member_type")
     seen = set()
     for r in rules:
-        key = (r.alt, r.types, r.size)
-        if key in seen:
+        ident = (r.alt, r.types, r.size)
+        if ident in seen:
             raise SpecError(f"{where}: interaction {r} is given twice")
-        seen.add(key)
+        seen.add(ident)
     constraint = raw.get("constraint")
     if constraint:
         _check_constraint(constraint, alts, where)
@@ -379,6 +379,7 @@ class BoundJoint:
                     left = right
                 return out
             raise SpecError(f"{sp.name}.constraint: unsupported {type(node).__name__}")
+        assert sp.constraint is not None
         res = ev(ast.parse(sp.constraint, mode="eval"))
         return np.broadcast_to(np.asarray(res, dtype=bool), (len(c["groups"]), len(c["alts"])))
 
@@ -431,7 +432,8 @@ class BoundJoint:
         stream = streams.step(sp.name) if isinstance(streams, RandomStreams) else streams
         names = np.asarray(sp.member_alternatives, dtype=object)
         member_choice = np.empty(self.modelled.height, dtype=object)
-        groups, labels = [], []
+        groups: list[np.ndarray] = []
+        labels: list[str] = []
         for s, c in self.classes.items():
             idx = pick(self.probabilities(s), stream.uniform(c["groups"])[:, 0])
             chosen = c["alts"][idx]                                         # (G, s)
@@ -475,8 +477,8 @@ class BoundJoint:
             if gmask[g]:
                 beta = self.compiled.coefficients[r.coef]
                 who = ",".join(str(mids[i]) for i in S)
-                for j in np.flatnonzero(amask):
-                    rows.append((labels[j], f"{r} on members {who}", beta))
+                for jj in np.flatnonzero(amask):
+                    rows.append((labels[jj], f"{r} on members {who}", beta))
         U, P = self.utilities(s)[g], self.probabilities(s)[g]
         for j, lab in enumerate(labels):
             rows.append((lab, "= utility", float(U[j])))

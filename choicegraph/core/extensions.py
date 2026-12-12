@@ -91,6 +91,8 @@ def installed() -> dict[str, Path]:
             mod = importlib.import_module(ep.value.split(":")[0])
         except ImportError as exc:
             raise SpecError(f"extension {ep.name!r}: cannot import {ep.value!r}: {exc}") from None
+        if mod.__file__ is None:
+            raise SpecError(f"extension {ep.name!r}: {ep.value!r} is not a module with a file")
         found[ep.name] = Path(mod.__file__).resolve().parent
     # a source checkout that was never installed has no entry points yet
     if _BUILTIN.is_dir():

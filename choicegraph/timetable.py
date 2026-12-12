@@ -34,7 +34,7 @@ period by period:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, cast
 
 import numpy as np
 import polars as pl
@@ -78,7 +78,7 @@ class Timetable:
     starts: np.ndarray
     ends: np.ndarray
     periods: np.ndarray                # window columns, padded by one period at both ends
-    windows: np.ndarray = None         # (owners, periods) int8
+    windows: np.ndarray = cast(np.ndarray, None)  # (owners, periods) int8
     _index: dict = field(default_factory=dict, repr=False)
 
     def __post_init__(self):

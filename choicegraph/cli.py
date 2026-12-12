@@ -43,13 +43,13 @@ def _pairs(items: list[str] | None, flag: str) -> dict:
 
 
 def cmd_graph(args) -> int:
-    from .core.graph import FORMATS, SUFFIX, describe
+    from .core.graph import FORMATS, SUFFIX, describe, to_html, to_svg
     g = describe(args.project, _packages(args.packages))
     fmt = args.format or (SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
     if fmt is None:
         raise SystemExit(f"cannot tell the format from {args.out!r}; pass --format "
                          f"({', '.join(FORMATS)})")
-    text = FORMATS[fmt](g, io=True) if args.io and fmt in ("svg", "html") else FORMATS[fmt](g)
+    text = {"svg": to_svg, "html": to_html}[fmt](g, io=True) if args.io and fmt in ("svg", "html") else FORMATS[fmt](g)
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
     if args.out:

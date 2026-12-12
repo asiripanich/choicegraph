@@ -38,7 +38,7 @@ import yaml
 
 from ..data import DataError
 from ..engine import CompiledModel, compile_model
-from ..joint import JointSpec, compile_joint, load_joint_spec
+from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
 from ..rng import RandomStreams, pick
 from ..spec import (FUNCTIONS, PARAM, Alternative, ChoiceModel, Expr, SpecError, Term, _is_one, _linearise,
                     _param_key, _parse_expr, load_spec)
@@ -73,6 +73,7 @@ class EntityChoice:
     capacity: Capacity | None = None
     source: str = ""
     match: Match | None = None
+    inline_parameters: dict[str, float] | None = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def name(self) -> str:
@@ -101,6 +102,7 @@ class EntityChoice:
                 chooser.add(self.capacity.demand)
         measures = list(self.measures)
         if self.match is not None:                    # the reply reads the other way round
+            assert isinstance(self.match.spec, ChoiceModel)
             for r in self.match.spec.requires():
                 if r.ns == "dest":
                     if not r.name.startswith("_m"):
@@ -191,9 +193,10 @@ def _entity_spec(name: str, chooser: str, alts: str, utility, available, coeffic
         except SyntaxError as exc:
             raise SpecError(f"{a_where}: cannot parse: {exc.msg}") from None
         a_tree = ast.fix_missing_locations(rw.visit(a_tree))
-        a_tree = _parse_expr(ast.unparse(a_tree), a_where, {}, None, set())
-        avail = Expr(ast.unparse(a_tree), a_tree)
-    effective, grouped = {}, {}
+        a_node = _parse_expr(ast.unparse(a_tree), a_where, {}, None, set())
+        avail = Expr(ast.unparse(a_node), a_node)
+    effective: dict[str, Expr] = {}
+    grouped: dict[str | None, list[ast.expr]] = {}
     for p_node, d_node in _linearise(body):
         key = None
         if p_node is not None:
@@ -292,7 +295,7 @@ def load_model(path: str | Path):
     return load_spec(path)
 
 
-def compile_any(model, submodels: dict | None = None) -> CompiledModel:
+def compile_any(model, submodels: dict | None = None) -> CompiledModel | CompiledJoint:
     if isinstance(model, JointModel):
         return compile_joint(model.spec, compile_model(model.member),
                              overflow=compile_model(model.overflow) if model.overflow else None)
@@ -490,6 +493,7 @@ def run_match(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.D
     alternative before the match (its own utility, no errors), logsum the
     chooser's logsum over the alternatives it could pair with."""
     m = model.match
+    assert m is not None and isinstance(m.spec, ChoiceModel)
     where = f"{model.name}.match"
     if kind != "micro":
         raise SpecError(f"{where}: a match pairs single rows, so it runs in micro mode only")
@@ -563,11 +567,11 @@ def run_match(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.D
     if not parts:
         return ChoiceResult(model.name, model.chooser, np.empty(0, np.int64), np.empty(0, np.int64),
                             np.empty(0), np.empty(0), np.empty(0), kind, alternatives=model.alternatives)
-    reasons = [p.reasons for p in parts if p.reasons is not None]
-    return ChoiceResult(model.name, model.chooser, *(np.concatenate([getattr(p, f) for p in parts])
-                                                     for f in ("keys", "options", "prob", "logsum", "weight")),
-                        kind, alternatives=model.alternatives,
-                        reasons=pl.concat(reasons) if reasons else None)
+    rparts = [p.reasons for p in parts if p.reasons is not None]
+    cat = lambda f: np.concatenate([getattr(p, f) for p in parts])
+    return ChoiceResult(model.name, model.chooser, cat("keys"), cat("options"), cat("prob"), cat("logsum"),
+                        cat("weight"), kind, alternatives=model.alternatives,
+                        reasons=pl.concat(rparts) if rparts else None)
 
 
 def _strip(k: str) -> str:
