@@ -320,3 +320,16 @@ logsum_inputs:
 
 Scheduling stays a micro-simulation step: each choice changes the windows the
 next one sees, so there is no fractional version.
+
+## Joint choices over group members (CDAP)
+
+`type: joint` chooses one alternative for every member of a group at once,
+for example a household's daily activity pattern (M/N/H per person) or which
+members join a joint tour. Joint alternatives are generated as combinations of
+member alternatives. Member utilities come from an ordinary member-level model;
+interaction terms are data rules (`{alt, types, coef}` or
+`{alt, all_members, coef}`); members beyond `max_members` get their
+alternative from a separate overflow model; an optional `constraint` removes
+combinations that break a rule. See `choicegraph/joint.py` for the spec.
+A fractional version needs household rows (up to 3^5 = 243 branches per
+household), so CDAP is run as micro simulation in the ActivitySim port.

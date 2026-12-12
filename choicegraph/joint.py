@@ -1,0 +1,491 @@
+"""Joint choices over the members of a group.
+
+A *joint* model chooses one alternative for every member of a group at once
+(a household's daily activity pattern, the set of household members who go on
+a joint tour). Its alternatives are generated, not listed: they are all
+combinations of the member alternatives for a group of that size, so a
+household of 3 choosing from M/N/H has 27 joint alternatives.
+
+    U(group, (a_1 .. a_s)) =  sum_i  u_i(a_i)                          member terms
+                            + sum_{S, rule}  beta_rule * 1[types(S) = rule.types
+                                                         and a_j = rule.alt for j in S]
+                                                                       interaction terms
+                            + sum_{rule: all members}  beta_rule * 1[a_j = rule.alt for all j]
+
+* member terms  u_i(a) come from an ordinary member-level choicegraph model
+  (`member_model`), so they are written, imported, explained and estimated
+  like any other spec;
+* interaction terms are declared as data: for subsets S of 1..`max_cardinality`
+  members whose (sorted) member types equal `types`, a coefficient applies to
+  every joint alternative in which all of S take `alt`. A rule with
+  `all_members: k` applies to groups of exactly k modelled members when all of
+  them take `alt`;
+* `max_members` caps how many members enter the joint choice (members sorted by
+  `order`); the others are "overflow" members and get their alternative from a
+  separate member-level model (`overflow_model`), independently;
+* `constraint` (optional) removes joint alternatives that break a rule over the
+  combination, written with counts: n('participate'), n('participate',
+  member.adult), group.composition. A Monte Carlo "draw members independently,
+  repeat until the combination is valid" scheme is the same distribution as a
+  choice among the valid joint alternatives with U = sum of member utilities,
+  which is what this computes exactly.
+
+Spec (YAML), `type: joint`:
+
+    model: cdap
+    type: joint
+    group: household_id          # member column with the group key
+    member: person_id            # member id column
+    order: cdap_rank             # members sorted by this within a group
+    member_type: ptype           # member column used by interaction rules
+    member_alternatives: [M, N, H]
+    max_members: 5
+    max_cardinality: 3
+    member_model: cdap_indiv     # spec name (compiled model passed to compile_joint)
+    overflow_model: cdap_extra   # optional
+    coefficients: cdap.csv
+    interactions:
+      - {alt: H, types: [1, 1], coef: coef_H_11}
+      - {alt: M, all_members: 3, coef: coef_M_xxx}
+    interactions_min_group: 2    # groups smaller than this get member terms only
+    constraint: "n('participate') > 1"
+
+Coefficients at or below -999 make the alternatives they touch unavailable
+(the importer's convention for ActivitySim's -999 terms).
+"""
+from __future__ import annotations
+
+import ast
+import itertools
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from .data import DataContext, DataError
+from .engine import CompiledModel, _as_coef_table, _logsumexp
+from .rng import RandomStreams, StepStream
+from .spec import SpecError
+
+UNAVAILABLE = -999.0
+MAX_JOINT_ALTERNATIVES = 1 << 16
+
+
+@dataclass(frozen=True)
+class Interaction:
+    alt: str
+    types: tuple[str, ...] | None      # sorted member types; None = all-members rule
+    size: int                          # number of members in the interaction
+    coef: str
+
+    def __str__(self) -> str:
+        who = f"all {self.size} members" if self.types is None else "+".join(self.types)
+        return f"{self.alt}[{who}] * {self.coef}"
+
+
+@dataclass(frozen=True)
+class JointSpec:
+    name: str
+    group: str
+    member: str
+    member_alternatives: tuple[str, ...]
+    member_model: str
+    order: str | None = None
+    member_type: str | None = None
+    max_members: int | None = None
+    max_cardinality: int = 3
+    interactions: tuple[Interaction, ...] = ()
+    interactions_min_group: int = 1
+    overflow_model: str | None = None
+    constraint: str | None = None
+    coefficients: str | None = None
+
+    def parameter_names(self) -> set[str]:
+        return {r.coef for r in self.interactions}
+
+
+# ---------------------------------------------------------------- spec
+def parse_joint_spec(raw: dict) -> JointSpec:
+    where = raw.get("model", "joint")
+    if raw.get("type") != "joint":
+        raise SpecError(f"{where}: a joint spec needs type: joint")
+    for key in ("group", "member", "member_alternatives", "member_model"):
+        if not raw.get(key):
+            raise SpecError(f"{where}: {key} is required")
+    alts = tuple(str(a) for a in raw["member_alternatives"])
+    if len(set(alts)) != len(alts):
+        raise SpecError(f"{where}: member alternatives are listed more than once")
+    maxcard = int(raw.get("max_cardinality", 3))
+    rules = []
+    for i, r in enumerate(raw.get("interactions") or []):
+        w = f"{where}.interactions[{i}]"
+        alt, coef = str(r.get("alt")), r.get("coef")
+        if alt not in alts:
+            raise SpecError(f"{w}: unknown member alternative {alt!r}")
+        if not coef:
+            raise SpecError(f"{w}: coef is required")
+        coef = str(coef)[2:] if str(coef).startswith("p.") else str(coef)
+        if "all_members" in r:
+            if "types" in r:
+                raise SpecError(f"{w}: give types or all_members, not both")
+            rules.append(Interaction(alt, None, int(r["all_members"]), coef))
+            continue
+        types = tuple(sorted(str(t) for t in r["types"]))
+        if not 1 <= len(types) <= maxcard:
+            raise SpecError(f"{w}: an interaction has 1 to max_cardinality ({maxcard}) members, got {len(types)}")
+        rules.append(Interaction(alt, types, len(types), coef))
+    if rules and any(r.types is not None for r in rules) and not raw.get("member_type"):
+        raise SpecError(f"{where}: interactions by member type need member_type")
+    seen = set()
+    for r in rules:
+        key = (r.alt, r.types, r.size)
+        if key in seen:
+            raise SpecError(f"{where}: interaction {r} is given twice")
+        seen.add(key)
+    constraint = raw.get("constraint")
+    if constraint:
+        _check_constraint(constraint, alts, where)
+    return JointSpec(
+        name=where, group=raw["group"], member=raw["member"], member_alternatives=alts,
+        member_model=raw["member_model"], order=raw.get("order"), member_type=raw.get("member_type"),
+        max_members=raw.get("max_members"), max_cardinality=maxcard, interactions=tuple(rules),
+        interactions_min_group=int(raw.get("interactions_min_group", 1)),
+        overflow_model=raw.get("overflow_model"), constraint=constraint,
+        coefficients=raw.get("coefficients"))
+
+
+def load_joint_spec(path: str | Path) -> JointSpec:
+    import yaml
+    path = Path(path)
+    spec = parse_joint_spec(yaml.safe_load(path.read_text()))
+    if spec.coefficients:
+        object.__setattr__(spec, "coefficients", str((path.parent / spec.coefficients).resolve()))
+    return spec
+
+
+# ---------------------------------------------------------------- constraint expressions
+_C_NODES = (ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.USub, ast.Compare,
+            ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Call, ast.Name, ast.Attribute,
+            ast.Constant, ast.Load, ast.BinOp, ast.Add, ast.Sub, ast.Mult)
+
+
+def _check_constraint(src: str, alts, where: str) -> None:
+    try:
+        tree = ast.parse(src, mode="eval")
+    except SyntaxError as exc:
+        raise SpecError(f"{where}.constraint: {exc}") from None
+    for node in ast.walk(tree):
+        if not isinstance(node, _C_NODES):
+            raise SpecError(f"{where}.constraint: {type(node).__name__} is not allowed")
+        if isinstance(node, ast.Call):
+            if not (isinstance(node.func, ast.Name) and node.func.id in ("n", "where")):
+                raise SpecError(f"{where}.constraint: only n(alt[, member.col]) and where() can be called")
+            if node.func.id == "n":
+                a = node.args[0] if node.args else None
+                if not (isinstance(a, ast.Constant) and str(a.value) in alts) or len(node.args) > 2:
+                    raise SpecError(f"{where}.constraint: n() takes a member alternative and an optional member.<col>")
+        if isinstance(node, ast.Attribute) and not (isinstance(node.value, ast.Name)
+                                                    and node.value.id in ("member", "group")):
+            raise SpecError(f"{where}.constraint: data must be member.<col> or group.<col>")
+        if isinstance(node, ast.Name) and node.id not in ("n", "where", "member", "group"):
+            raise SpecError(f"{where}.constraint: unknown name {node.id!r}")
+
+
+# ---------------------------------------------------------------- compile / bind
+@dataclass
+class CompiledJoint:
+    spec: JointSpec
+    member: CompiledModel
+    coefficients: dict
+    overflow: CompiledModel | None = None
+
+    def bind(self, ctx: DataContext, members: pl.DataFrame) -> "BoundJoint":
+        return BoundJoint(self, ctx, members)
+
+
+def compile_joint(spec: JointSpec, member: CompiledModel, coefficients=None,
+                  overflow: CompiledModel | None = None) -> CompiledJoint:
+    if tuple(map(str, member.spec.alternative_names)) != spec.member_alternatives:
+        raise SpecError(f"{spec.name}: member model alternatives {member.spec.alternative_names} "
+                        f"differ from member_alternatives {spec.member_alternatives}")
+    if overflow is not None and tuple(map(str, overflow.spec.alternative_names)) != spec.member_alternatives:
+        raise SpecError(f"{spec.name}: overflow model alternatives differ from member_alternatives")
+    if spec.max_members and len(spec.member_alternatives) ** spec.max_members > MAX_JOINT_ALTERNATIVES:
+        raise SpecError(f"{spec.name}: {len(spec.member_alternatives)}^{spec.max_members} joint alternatives is too many")
+    values = {}
+    needed = spec.parameter_names()
+    if needed:
+        src = coefficients if coefficients is not None else spec.coefficients
+        if src is None:
+            raise SpecError(f"{spec.name}: interactions need a coefficients file")
+        table = _as_coef_table(src)
+        have = {n: v for n, idx, v in table.iter_rows() if idx in ("", "*")}
+        missing = sorted(needed - set(have))
+        if missing:
+            raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
+        values = {n: have[n] for n in needed}
+    return CompiledJoint(spec, member, values, overflow)
+
+
+class BoundJoint:
+    """A joint model bound to a member table (one row per member, any order).
+
+    Members are sorted by group then `order`; the first `max_members` of each
+    group are modelled jointly, the rest are overflow members. Results come per
+    group size class: groups whose modelled members number s share the 3^s
+    alternative set.
+    """
+
+    def __init__(self, compiled: CompiledJoint, ctx: DataContext, members: pl.DataFrame):
+        sp = compiled.spec
+        self.compiled, self.spec, self.ctx = compiled, sp, ctx
+        keys = [sp.group] + ([sp.order] if sp.order else []) + [sp.member]
+        m = members.sort(keys)
+        pos = m.select(pl.int_range(pl.len()).over(sp.group).alias("_pos"))["_pos"].to_numpy()
+        modelled = pos < sp.max_members if sp.max_members else np.ones(m.height, bool)
+        self.members = m.with_columns(pl.Series("_pos", pos), pl.Series("_modelled", modelled))
+        self.modelled = self.members.filter(pl.col("_modelled"))
+        self.overflow_members = self.members.filter(~pl.col("_modelled"))
+        if self.overflow_members.height and compiled.overflow is None:
+            raise DataError(f"{sp.name}: {self.overflow_members.height} members beyond max_members "
+                            f"and no overflow_model")
+        self.A = len(sp.member_alternatives)
+        # member utilities (n_modelled x A), -inf where unavailable
+        ids = {**ctx.ids}
+        mctx = ctx.with_table(compiled.member.spec.choosers, self.modelled, ids.get(compiled.member.spec.choosers, sp.member))
+        self._member_bound = compiled.member.bind(mctx, self.modelled, apply_filter=False)
+        self.member_utilities = self._member_bound.utilities()
+        # groups by size class
+        g = self.modelled[sp.group].to_numpy()
+        starts = np.flatnonzero(np.r_[True, g[1:] != g[:-1]])
+        sizes = np.diff(np.r_[starts, len(g)])
+        self.group_ids_all = g[starts]
+        self.classes: dict[int, dict] = {}
+        for s in sorted(set(sizes.tolist())):
+            sel = sizes == s
+            rows = starts[sel][:, None] + np.arange(s)[None, :]           # member row positions
+            alts = np.array(list(itertools.product(range(self.A), repeat=s)), dtype=np.int8).reshape(-1, s)
+            self.classes[s] = {"groups": g[starts[sel]], "rows": rows, "alts": alts}
+        self._U: dict[int, np.ndarray] = {}
+
+    # ---- utilities ----------------------------------------------------------
+    def alternative_labels(self, s: int) -> list[str]:
+        names = self.spec.member_alternatives
+        sep = "" if all(len(a) == 1 for a in names) else ","
+        return [sep.join(names[i] for i in row) for row in self.classes[s]["alts"]]
+
+    def _member_part(self, s: int) -> np.ndarray:
+        c = self.classes[s]
+        Um = self.member_utilities[c["rows"]]                           # (G, s, A)
+        U = np.zeros((len(c["groups"]), len(c["alts"])))
+        for i in range(s):
+            U += Um[:, i, :][:, c["alts"][:, i]]
+        return U
+
+    def _interaction_terms(self, s: int):
+        """Yield (rule, group mask, alternative mask) for every interaction that applies in class s."""
+        sp, c = self.spec, self.classes[s]
+        if s < sp.interactions_min_group or not sp.interactions:
+            return
+        alt_ix = {a: i for i, a in enumerate(sp.member_alternatives)}
+        by_key: dict[tuple, list[Interaction]] = {}
+        for r in sp.interactions:
+            if r.types is not None:
+                by_key.setdefault(r.types, []).append(r)
+        if sp.member_type:
+            T = self.modelled[sp.member_type].cast(pl.String).to_numpy()[c["rows"]]   # (G, s)
+        for k in range(1, min(s, sp.max_cardinality) + 1):
+            for S in itertools.combinations(range(s), k):
+                keys = np.sort(T[:, list(S)], axis=1)
+                joined = np.array(["\x1f".join(row) for row in keys]) if len(keys) else np.array([], dtype=str)
+                for key in set(joined.tolist()):
+                    rules = by_key.get(tuple(key.split("\x1f")))
+                    if not rules:
+                        continue
+                    gmask = joined == key
+                    for r in rules:
+                        amask = (c["alts"][:, list(S)] == alt_ix[r.alt]).all(axis=1)
+                        yield r, S, gmask, amask
+        for r in sp.interactions:
+            if r.types is None and r.size == s:
+                amask = (c["alts"] == alt_ix[r.alt]).all(axis=1)
+                yield r, tuple(range(s)), np.ones(len(c["groups"]), bool), amask
+
+    def utilities(self, s: int) -> np.ndarray:
+        """Joint utilities for size class s, shape (groups, A^s); -inf = unavailable."""
+        if s in self._U:
+            return self._U[s]
+        U = self._member_part(s)
+        avail = np.ones_like(U, dtype=bool)
+        for r, _S, gmask, amask in self._interaction_terms(s):
+            beta = self.compiled.coefficients[r.coef]
+            if beta <= UNAVAILABLE:
+                avail[np.ix_(gmask, amask)] = False
+            else:
+                U[np.ix_(gmask, amask)] += beta
+        if self.spec.constraint:
+            avail &= self._constraint(s)
+        U = np.where(avail & np.isfinite(U), U, -np.inf)
+        stranded = ~np.isfinite(U).any(axis=1)
+        if stranded.any():
+            raise DataError(f"{self.spec.name}: {int(stranded.sum())} groups have no available joint "
+                            f"alternative, e.g. {self.classes[s]['groups'][stranded][:5].tolist()}")
+        self._U[s] = U
+        return U
+
+    def _constraint(self, s: int) -> np.ndarray:
+        c, sp = self.classes[s], self.spec
+        alt_ix = {a: i for i, a in enumerate(sp.member_alternatives)}
+        first = self.modelled[c["rows"][:, 0]] if len(c["groups"]) else self.modelled.head(0)
+
+        def ev(node):
+            if isinstance(node, ast.Expression):
+                return ev(node.body)
+            if isinstance(node, ast.Constant):
+                return node.value
+            if isinstance(node, ast.Attribute):
+                if node.value.id == "group":
+                    return first[node.attr].to_numpy()[:, None]
+                raise SpecError(f"{sp.name}.constraint: member.<col> only inside n()")
+            if isinstance(node, ast.Call):
+                if node.func.id == "where":
+                    return np.where(*[ev(a) for a in node.args])
+                chosen = c["alts"] == alt_ix[str(node.args[0].value)]          # (J, s)
+                if len(node.args) == 1:
+                    return np.broadcast_to(chosen.sum(axis=1)[None, :], (len(c["groups"]), len(c["alts"])))
+                col = node.args[1].attr
+                flag = self.modelled[col].to_numpy()[c["rows"]].astype(float)  # (G, s)
+                return flag @ chosen.T.astype(float)
+            if isinstance(node, ast.BoolOp):
+                f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
+                out = ev(node.values[0])
+                for v in node.values[1:]:
+                    out = f(out, ev(v))
+                return out
+            if isinstance(node, ast.UnaryOp):
+                v = ev(node.operand)
+                return np.logical_not(v) if isinstance(node.op, ast.Not) else -v
+            if isinstance(node, ast.BinOp):
+                ops = {ast.Add: np.add, ast.Sub: np.subtract, ast.Mult: np.multiply}
+                return ops[type(node.op)](ev(node.left), ev(node.right))
+            if isinstance(node, ast.Compare):
+                ops = {ast.Eq: np.equal, ast.NotEq: np.not_equal, ast.Lt: np.less, ast.LtE: np.less_equal,
+                       ast.Gt: np.greater, ast.GtE: np.greater_equal}
+                left, out = ev(node.left), True
+                for op, comp in zip(node.ops, node.comparators):
+                    right = ev(comp)
+                    out = np.logical_and(out, ops[type(op)](left, right))
+                    left = right
+                return out
+            raise SpecError(f"{sp.name}.constraint: unsupported {type(node).__name__}")
+        res = ev(ast.parse(sp.constraint, mode="eval"))
+        return np.broadcast_to(np.asarray(res, dtype=bool), (len(c["groups"]), len(c["alts"])))
+
+    # ---- outputs ------------------------------------------------------------
+    def probabilities(self, s: int) -> np.ndarray:
+        U = self.utilities(s)
+        return np.exp(U - _logsumexp(U)[:, None])
+
+    def logsums(self) -> pl.DataFrame:
+        """Logsum of the joint choice per group."""
+        frames = [pl.DataFrame({self.spec.group: c["groups"], "logsum": _logsumexp(self.utilities(s))})
+                  for s, c in self.classes.items()]
+        return pl.concat(frames).sort(self.spec.group)
+
+    def member_probabilities(self) -> pl.DataFrame:
+        """Marginal probability of each member alternative per member (expected values for
+        fractional runs). Overflow members get their overflow model probabilities."""
+        sp = self.spec
+        out = np.zeros((self.modelled.height, self.A))
+        for s, c in self.classes.items():
+            P = self.probabilities(s)
+            for i in range(s):
+                for a in range(self.A):
+                    out[c["rows"][:, i], a] = P[:, c["alts"][:, i] == a].sum(axis=1)
+        frames = [self.modelled.select(sp.group, sp.member).with_columns(
+            **{a: out[:, j] for j, a in enumerate(sp.member_alternatives)})]
+        if self.overflow_members.height:
+            Po = self._overflow_bound().probabilities()
+            frames.append(self.overflow_members.select(sp.group, sp.member).with_columns(
+                **{a: Po[:, j] for j, a in enumerate(sp.member_alternatives)}))
+        return pl.concat(frames).sort(sp.group, sp.member)
+
+    def pattern_probabilities(self, s: int) -> pl.DataFrame:
+        """Wide table of joint alternative probabilities for groups of size class s."""
+        P = self.probabilities(s)
+        labels = self.alternative_labels(s)
+        return pl.DataFrame({self.spec.group: self.classes[s]["groups"], **{l: P[:, j] for j, l in enumerate(labels)}})
+
+    def _overflow_bound(self):
+        ov = self.compiled.overflow
+        octx = self.ctx.with_table(ov.spec.choosers, self.overflow_members,
+                                   self.ctx.ids.get(ov.spec.choosers, self.spec.member))
+        return ov.bind(octx, self.overflow_members, apply_filter=False)
+
+    def choose(self, streams: RandomStreams | StepStream) -> tuple[pl.DataFrame, pl.DataFrame]:
+        """Monte Carlo choice. Returns (members: member id, group, alternative, position,
+        modelled) and (groups: group id, joint alternative label). Draws are keyed on the
+        group id (joint choice) and the member id (overflow members)."""
+        sp = self.spec
+        stream = streams.step(sp.name) if isinstance(streams, RandomStreams) else streams
+        names = np.asarray(sp.member_alternatives, dtype=object)
+        member_choice = np.empty(self.modelled.height, dtype=object)
+        groups, labels = [], []
+        for s, c in self.classes.items():
+            P = self.probabilities(s)
+            cum = np.cumsum(P, axis=1)
+            cum /= cum[:, -1:]
+            u = stream.uniform(c["groups"], 1)[:, :1]
+            idx = np.argmax(cum > u, axis=1)
+            chosen = c["alts"][idx]                                         # (G, s)
+            for i in range(s):
+                member_choice[c["rows"][:, i]] = names[chosen[:, i]]
+            groups.append(c["groups"])
+            lab = self.alternative_labels(s)
+            labels.extend(lab[j] for j in idx)
+        out = [self.modelled.select(sp.group, sp.member, "_pos").with_columns(
+            pl.Series(sp.name, member_choice.astype(str)), pl.lit(True).alias("modelled"))]
+        if self.overflow_members.height:
+            ostream = StepStream(stream.key ^ np.uint64(0x5bd1e995))
+            Po = self._overflow_bound().probabilities()
+            cum = np.cumsum(Po, axis=1)
+            cum /= cum[:, -1:]
+            u = ostream.uniform(self.overflow_members[sp.member].to_numpy(), 1)[:, :1]
+            oc = names[np.argmax(cum > u, axis=1)]
+            out.append(self.overflow_members.select(sp.group, sp.member, "_pos").with_columns(
+                pl.Series(sp.name, oc.astype(str)), pl.lit(False).alias("modelled")))
+        members = pl.concat(out).rename({"_pos": "position"}).sort(sp.group, "position")
+        gtab = pl.DataFrame({sp.group: np.concatenate(groups) if groups else np.array([]),
+                             "pattern": labels}).sort(sp.group)
+        return members, gtab
+
+    def explain(self, group_id) -> pl.DataFrame:
+        """Term-by-term utility of every joint alternative for one group."""
+        sp = self.spec
+        for s, c in self.classes.items():
+            hit = np.flatnonzero(c["groups"] == group_id)
+            if len(hit):
+                g = int(hit[0])
+                break
+        else:
+            raise DataError(f"{sp.name}: group {group_id} not bound")
+        labels = self.alternative_labels(s)
+        rows = []
+        Um = self.member_utilities[c["rows"][g]]
+        mids = self.modelled[sp.member].to_numpy()[c["rows"][g]]
+        for i in range(s):
+            for j, lab in enumerate(labels):
+                rows.append((lab, f"member {mids[i]} ({sp.member_alternatives[c['alts'][j, i]]})",
+                             float(Um[i, c["alts"][j, i]])))
+        for r, S, gmask, amask in self._interaction_terms(s):
+            if gmask[g]:
+                beta = self.compiled.coefficients[r.coef]
+                who = ",".join(str(mids[i]) for i in S)
+                for j in np.flatnonzero(amask):
+                    rows.append((labels[j], f"{r} on members {who}", beta))
+        U, P = self.utilities(s)[g], self.probabilities(s)[g]
+        for j, lab in enumerate(labels):
+            rows.append((lab, "= utility", float(U[j])))
+            rows.append((lab, "= probability", float(P[j])))
+        return pl.DataFrame(rows, schema=["alternative", "term", "value"], orient="row")
