@@ -33,7 +33,7 @@ covers every model ActivitySim 1.6.0 registers.
 
 | group | models | status |
 | --- | --- | --- |
-| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table) |
+| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind) |
@@ -316,6 +316,16 @@ degrees of freedom). By primary purpose the hours differ beyond noise, but so do
 hours the trips start from (chi-square 248 on 162), so the gap comes from the tours
 before this step. Only ActivitySim's departure mode with `choose_most_initial` is ported;
 `drop_and_cleanup`, the stop duration and relative modes and logic version 2 are not.
+
+`activitysim.trip_mode_choice` then picks each trip's mode with `trip_mode_choice.yaml`,
+the spec trip destination reads for its logsums. For the step itself the spec's
+`prepare:` block gives the skim period of the hour the trip leaves. Given ActivitySim's
+own 93,657 trips over 4 seeds, the logsum here matched ActivitySim's
+`mode_choice_logsum` within 5.2e-7 on every trip, and ActivitySim's chosen modes were
+within noise of the probabilities here (chi-square 6.8 on 11 degrees of freedom, 65.3 on
+88 by primary purpose). In our own runs the trip modes match ActivitySim's within each
+tour mode (chi-square 54.3 on 54); overall shares differ a little (walk 65.8% here
+against 66.3%) because the tour modes of the trips do, upstream.
 
 ## Kinds
 
