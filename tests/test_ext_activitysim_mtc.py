@@ -22,7 +22,7 @@ def test_starter_project_runs_activitysim_models_in_order():
                                         "vehicle_type_choice", "cdap", "mandatory_tour_frequency",
                                         "mandatory_tour_scheduling_work", "mandatory_tour_scheduling_school",
                                         "joint_tour_frequency", "joint_tour_composition",
-                                        "joint_tour_participation"]
+                                        "joint_tour_participation", "joint_tour_destination"]
 
 
 def test_use_step_takes_the_extensions_definition():

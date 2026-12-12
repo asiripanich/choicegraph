@@ -457,8 +457,14 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     notes = tuple(f"{where}: derived {n!r} is never used" for n in local_trees if n not in used)
     logsum_inputs = {}                               
     for sub, cols in (raw.get("logsum_inputs") or {}).items():
-        refs = {}
+        refs: dict[str, Ref | bool | int | float | str] = {}
         for col, value in (cols or {}).items():
+            if not (isinstance(value, str) and re.match(r"[A-Za-z_]\w*\.[A-Za-z_]", value)):
+                if not isinstance(value, (bool, int, float, str)):
+                    raise SpecError(f"{where}.logsum_inputs.{sub}.{col}: give an alternatives column "
+                                    f"(alt.<name>) or one value (a number, true/false or text)")
+                refs[str(col)] = value                 # the same value for every chooser
+                continue
             ref = _parse_ref(value, f"{where}.logsum_inputs.{sub}.{col}")
             if ref.ns != "alt":
                 raise SpecError(f"{where}.logsum_inputs.{sub}.{col}: must be an alternatives column (alt.<name>)")
