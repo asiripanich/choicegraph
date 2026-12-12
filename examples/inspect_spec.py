@@ -4,7 +4,7 @@
 """
 import sys
 
-from stmchoice import SpecError, load_spec
+from choicegraph import SpecError, load_spec
 
 
 def main(path: str) -> int:

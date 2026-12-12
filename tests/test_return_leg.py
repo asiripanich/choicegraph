@@ -9,10 +9,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
-from stmchoice.spec import Ref  # noqa: E402
-from stmchoice.data import DataContext, Skims  # noqa: E402
-from stmchoice.fused import FusedSpecError, compile_fused  # noqa: E402
+from choicegraph import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
+from choicegraph.spec import Ref  # noqa: E402
+from choicegraph.data import DataContext, Skims  # noqa: E402
+from choicegraph.fused import FusedSpecError, compile_fused  # noqa: E402
 from toy_data import build_context  # noqa: E402
 
 EX = ROOT / "examples"
@@ -136,8 +136,8 @@ def test_old_names_are_errors_in_templates_format_1_and_refs():
 
 
 def test_python_dsl_has_od_and_do():
-    import stmchoice.dsl as dsl
-    from stmchoice.dsl import alternative, coef, do, model, od
+    import choicegraph.dsl as dsl
+    from choicegraph.dsl import alternative, coef, do, model, od
     spec = model("dsl_rt", choosers="tours",
                  od=dict(orig="chooser.home_zone", dest="chooser.dest_zone",
                          period="chooser.period", back_period="chooser.back_period"),

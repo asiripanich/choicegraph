@@ -8,8 +8,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import compile_model, parse_spec  # noqa: E402
-from stmchoice.fused import FusedSpecError, compile_fused  # noqa: E402
+from choicegraph import compile_model, parse_spec  # noqa: E402
+from choicegraph.fused import FusedSpecError, compile_fused  # noqa: E402
 from bench_fused import numpy_path  # noqa: E402
 from run_fractional import dest, mode, tours_from_segments  # noqa: E402
 from toy_data import build_fractional_context  # noqa: E402

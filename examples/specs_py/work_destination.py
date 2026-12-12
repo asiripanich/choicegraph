@@ -1,5 +1,5 @@
 """Work destination choice: the Python version of specs/work_destination.yaml."""
-from stmchoice.dsl import alternative, chooser, coef, dest, logsum, model, od
+from choicegraph.dsl import alternative, chooser, coef, dest, logsum, model, od
 
 spec = model(
     "work_destination",

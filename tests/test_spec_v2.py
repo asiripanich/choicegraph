@@ -9,9 +9,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
-from stmchoice.engine import BRANCH_ID  # noqa: E402
-from stmchoice.fused import compile_fused  # noqa: E402
+from choicegraph import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
+from choicegraph.engine import BRANCH_ID  # noqa: E402
+from choicegraph.fused import compile_fused  # noqa: E402
 from bench_fused import numpy_path  # noqa: E402
 from run_fractional import CARS, TOURS, car, freq  # noqa: E402
 from toy_data import build_context, build_fractional_context  # noqa: E402

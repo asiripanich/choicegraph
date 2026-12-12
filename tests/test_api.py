@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import DataError, RandomStreams, SpecError, compile_model, load_spec, parse_spec  # noqa: E402
+from choicegraph import DataError, RandomStreams, SpecError, compile_model, load_spec, parse_spec  # noqa: E402
 from toy_data import build_context  # noqa: E402
 
 SPECS = ROOT / "examples" / "specs"

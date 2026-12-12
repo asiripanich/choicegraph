@@ -1,5 +1,7 @@
 # stmchoice vs ActivitySim: tour mode choice benchmark
 
+This benchmark was run on **stmchoice**, the prototype that is now the `choicegraph` package. Its results and the copies it timed keep the old name; the package at the top of this repository is `choicegraph`.
+
 Run on 2026-12-11. Everything here re-runs from the scripts in `scripts/`.
 
 ## Headline
@@ -43,11 +45,11 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 
 ## What I changed in stmchoice, and why
 
-1. **Return-leg skims (`skim_back`)**, in `stmchoice_snapshot`. Tour mode choice needs the outbound skim (origin to destination at the outbound period) and the return skim (destination to origin at the return period). stmchoice had no way to express the return leg. I added a `skim_back[...]` namespace and an `od.back_period` key: 6 small edits, and the original tests still pass. The main `stmchoice` package at the top of this repository now has it too, under the names `od.` (outbound) and `do.` (return). The old names `skim.` and `skim_back.` are now spec errors that point to the new ones.
+1. **Return-leg skims (`skim_back`)**, in `stmchoice_snapshot`. Tour mode choice needs the outbound skim (origin to destination at the outbound period) and the return skim (destination to origin at the return period). stmchoice had no way to express the return leg. I added a `skim_back[...]` namespace and an `od.back_period` key: 6 small edits, and the original tests still pass. The `choicegraph` package at the top of this repository now has it too, under the names `od.` (outbound) and `do.` (return). The old names `skim.` and `skim_back.` are now spec errors that point to the new ones.
 2. **Two speed fixes**, in `stmchoice_tuned.patch`, applied on top of `stmchoice_snapshot`. The 73 snapshot tests pass.
    - Skim lookups sorted the period strings again on every lookup (`np.unique` on an object array, 48 times per bind). Periods are now grouped once per bind.
    - Indexed parameters such as `p.asc[alt, hh.autos, purpose]` joined strings row by row. Index values are now coded once as integers.
-   The main `stmchoice` package now has both fixes. Run against it with `scripts/bench_stm.sh package`; on the 9k-tour inputs its probabilities are identical to the tuned copy's.
+   The `choicegraph` package now has both fixes. Run against it with `scripts/bench_stm.sh package`; on the 9k-tour inputs its probabilities are identical to the tuned copy's.
 
 ## Findings for the framework design
 
@@ -69,7 +71,8 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 
 - `stmchoice_snapshot/`: the stmchoice copy that was benchmarked (before shadow pricing, plus `skim_back`).
 - `stmchoice_tuned.patch`: the two speed fixes, applied to the snapshot. `scripts/bench_stm.sh tuned` builds `stmchoice_tuned/` from it on first use, or run `cp -r stmchoice_snapshot stmchoice_tuned && (cd stmchoice_tuned && patch -p1 < ../stmchoice_tuned.patch)`.
-- `stmchoice_spec/`: the MTC-lite tour mode model in stmchoice.
+- `stmchoice_spec/`: the MTC-lite tour mode model as benchmarked, with `skim.` and `skim_back.` (used by the snapshot and tuned copies).
+- `choicegraph_spec/`: the same model for the `choicegraph` package, with `od.` and `do.` (used by `scripts/bench_stm.sh package`).
 - `activitysim_configs/`: the ActivitySim configs used (lite model, step settings).
 - `scripts/`: everything needed to rebuild inputs and rerun both frameworks.
 - `results/`: timings, probability checks and the chart. The per-tour probability Parquet files are not kept in git; rerunning `bench_stm.sh` writes them again.
@@ -94,13 +97,16 @@ The input data is not kept in git. To rebuild it:
 scripts/bench_asim.sh                   # models x modes x sizes x 3 reps -> results/asim_runs.jsonl
 # stmchoice (venv with polars, numpy, numba, pyyaml, pyarrow); PY=<python> to pick one
 scripts/bench_stm.sh snapshot && scripts/bench_stm.sh tuned
+scripts/bench_stm.sh package           # the choicegraph package at the top of this repository
 python scripts/summarise.py && python scripts/make_chart.py
 ```
 
 Once `inputs/x1` and `inputs/skims_stm` exist, stmchoice runs on its own at the smallest size:
 
 ```
-PYTHONPATH=stmchoice_snapshot python scripts/run_stm.py inputs/x1 inputs/skims_stm stmchoice_spec/tour_mode_mtc_lite.yaml --simulate
+PYTHONPATH=stmchoice_snapshot CG_PACKAGE=stmchoice python scripts/run_stm.py inputs/x1 inputs/skims_stm stmchoice_spec/tour_mode_mtc_lite.yaml --simulate
+# or, with choicegraph installed:
+python scripts/run_stm.py inputs/x1 inputs/skims_stm choicegraph_spec/tour_mode_mtc_lite.yaml --simulate
 ```
 
 `bench_asim.sh` and `run_asim_step.sh` set `B` (the working folder) and `EX` (the ActivitySim example) to absolute paths from the benchmark machine. Change those two lines to rerun elsewhere.

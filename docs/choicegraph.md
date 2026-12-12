@@ -1,4 +1,4 @@
-# stmchoice: reference prototype
+# choicegraph: reference prototype
 
 A small, working sketch of the layered discrete choice API proposed for the STM
 refactor. It exists to test the API design, not to run the STM.
@@ -8,7 +8,7 @@ compiled destination x mode kernel, dense (memory-mappable) arrays for skims.
 No pandas.
 
 ```
-stmchoice/
+choicegraph/
   spec.py      model specification layer: two file formats -> one immutable IR
                (format 2: p. parameters, indexes, templates, derived locals)
   dsl.py       Python front-end for specs: builds the same IR through the same parser

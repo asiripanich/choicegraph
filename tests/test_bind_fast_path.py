@@ -14,10 +14,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import compile_model, load_spec  # noqa: E402
-from stmchoice.data import PeriodGroups  # noqa: E402
-from stmchoice.engine import BoundModel  # noqa: E402
-from stmchoice.spec import Ref  # noqa: E402
+from choicegraph import compile_model, load_spec  # noqa: E402
+from choicegraph.data import PeriodGroups  # noqa: E402
+from choicegraph.engine import BoundModel  # noqa: E402
+from choicegraph.spec import Ref  # noqa: E402
 from toy_data import build_context, build_fractional_context  # noqa: E402
 
 EX = ROOT / "examples"

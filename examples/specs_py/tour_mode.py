@@ -2,7 +2,7 @@
 
 Same coefficients file, same parsed spec, same probabilities.
 """
-from stmchoice.dsl import alternative, chooser, coef, dest, hh, model, nest, person, od
+from choicegraph.dsl import alternative, chooser, coef, dest, hh, model, nest, person, od
 
 
 def cost(dollars):

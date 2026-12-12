@@ -1,6 +1,6 @@
-# travel: next-generation choice simulation
+# choicegraph: next-generation choice simulation
 
-This repository holds **stmchoice**, a prototype discrete choice simulation framework
+This repository holds **choicegraph**, a prototype discrete choice simulation framework
 for strategic transport models. It is being designed to replace ActivitySim-style
 tooling with something easier to write specs for, faster, more memory efficient and
 friendlier to AI tooling. It is a design prototype, not a production model.
@@ -17,14 +17,14 @@ What it has today:
   apply choice probabilities to weighted population segments.
 - **Shadow pricing** for destination choice, with appraisal switches.
 
-See [`docs/stmchoice.md`](docs/stmchoice.md) for the full design notes, and
+See [`docs/choicegraph.md`](docs/choicegraph.md) for the full design notes, and
 [`benchmarks/activitysim`](benchmarks/activitysim/README.md) for a tour mode choice
 comparison against ActivitySim.
 
 ## Layout
 
 ```
-stmchoice/            the package (spec, dsl, data, engine, fused, rng, pipeline, shadow)
+choicegraph/          the package (spec, dsl, data, engine, fused, rng, pipeline, shadow)
 tests/                pytest suite
 examples/             example specs, coefficients, toy data and runnable scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
@@ -47,3 +47,11 @@ The first run compiles the Numba kernels, so it takes longer than later runs.
 python examples/run_example.py
 python examples/run_shadow_pricing.py
 ```
+
+## Releases
+
+Publishing a GitHub release runs `.github/workflows/publish.yml`, which builds the
+package from the release's tag and uploads it to PyPI as `choicegraph`. Anything
+uploaded is public, so only publish a release when the code it points at is meant
+to be public. The `pypi-reserve` branch holds a placeholder (version 0.0.1) used to
+reserve the name.

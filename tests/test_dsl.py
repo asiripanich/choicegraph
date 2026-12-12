@@ -8,8 +8,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import SpecError, compile_model, load_spec  # noqa: E402
-from stmchoice.dsl import (  # noqa: E402
+from choicegraph import SpecError, compile_model, load_spec  # noqa: E402
+from choicegraph.dsl import (  # noqa: E402
     alternative, coef, hh, lint_python_spec, load_python_spec, model, person, od,
 )
 from toy_data import build_context  # noqa: E402
@@ -86,7 +86,7 @@ def test_lint_keeps_spec_modules_declarative(tmp_path):
     bad = tmp_path / "bad_spec.py"
     bad.write_text(
         "import pandas as pd\n"
-        "from stmchoice.dsl import coef, model, alternative\n"
+        "from choicegraph.dsl import coef, model, alternative\n"
         "zones = pd.read_csv(open('zones.csv'))\n"
         "spec = model('m', choosers='tours', alternatives=dict(a=alternative(coef.k)))\n"
     )

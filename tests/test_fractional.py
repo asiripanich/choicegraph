@@ -9,8 +9,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import DataError  # noqa: E402
-from stmchoice.engine import BRANCH_ID  # noqa: E402
+from choicegraph import DataError  # noqa: E402
+from choicegraph.engine import BRANCH_ID  # noqa: E402
 from run_fractional import (  # noqa: E402
     CARS, KEYS, TOURS, car, freq, mode, run_fractional, run_micro, tours_from_segments,
 )

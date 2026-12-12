@@ -4,7 +4,7 @@ Four PT sub-modes with the same utility shape, built in a loop. In YAML this
 is four near-identical blocks that must be kept in step by hand. Parse-only
 example: the toy data has no sub-mode skims.
 """
-from stmchoice.dsl import alternative, chooser, coef, hh, model, nest, od
+from choicegraph.dsl import alternative, chooser, coef, hh, model, nest, od
 
 PT_SUBMODES = ["bus", "train", "ferry", "light_rail"]
 

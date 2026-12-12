@@ -1,18 +1,23 @@
-"""Run the MTC-lite tour mode choice model in stmchoice and time it.
+"""Run the MTC-lite tour mode choice model in choicegraph (or the historical
+stmchoice copies) and time it.
 
 usage: run_stm.py INPUT_DIR SKIM_DIR SPEC [--probs OUT.parquet] [--simulate]
 Prints one JSON line: load_s, bind_s (design matrix), prob_s, sim_s, total_s, peak_rss_mb.
 Threads are pinned to 1, as in the ActivitySim harness.
+The package imported is choicegraph, or the one named in CG_PACKAGE (bench_stm.sh
+sets stmchoice for the snapshot and tuned copies).
 """
 import os
 for v in ("MKL_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMBA_NUM_THREADS",
           "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "POLARS_MAX_THREADS"):
     os.environ[v] = "1"
-import json, resource, sys, time
+import importlib, json, resource, sys, time
 t_import = time.perf_counter()
 import numpy as np
 import polars as pl
-from stmchoice import DataContext, RandomStreams, Skims, compile_model, load_spec
+_pkg = importlib.import_module(os.environ.get("CG_PACKAGE", "choicegraph"))
+DataContext, RandomStreams, Skims, compile_model, load_spec = (
+    _pkg.DataContext, _pkg.RandomStreams, _pkg.Skims, _pkg.compile_model, _pkg.load_spec)
 
 PERIODS = ["EA", "AM", "MD", "PM", "EV"]
 ALIASES = {"WLK_LOC_WLK_": "WALK_LOC_", "WLK_HVY_WLK_": "WALK_HVY_"}

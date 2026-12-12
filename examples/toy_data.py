@@ -8,8 +8,8 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from stmchoice import Column, DataContext, Schema, Skims
-from stmchoice.data import DerivedRegistry
+from choicegraph import Column, DataContext, Schema, Skims
+from choicegraph.data import DerivedRegistry
 
 # ---- derived variables: Polars expressions; inputs are read from the expression
 derived = DerivedRegistry()

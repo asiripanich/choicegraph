@@ -11,9 +11,9 @@ import tracemalloc
 
 import numpy as np
 
-from stmchoice import compile_model, load_spec, od_matrices
-from stmchoice.engine import BRANCH_ID
-from stmchoice.fused import compile_fused
+from choicegraph import compile_model, load_spec, od_matrices
+from choicegraph.engine import BRANCH_ID
+from choicegraph.fused import compile_fused
 from run_fractional import KEYS, dest, mode, tours_from_segments
 from toy_data import build_fractional_context
 

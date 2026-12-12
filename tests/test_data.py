@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import Column, DataError, DerivedRegistry, Schema, Skims  # noqa: E402
+from choicegraph import Column, DataError, DerivedRegistry, Schema, Skims  # noqa: E402
 from toy_data import build_context  # noqa: E402
 
 
