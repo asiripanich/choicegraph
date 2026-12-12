@@ -7,7 +7,7 @@ Run on 2026-12-11. Everything here re-runs from the scripts in `scripts/`.
 ## Headline
 
 - **Same answers.** On the same 7-mode nested logit and the same inputs, stmchoice's probabilities match ActivitySim's to within 2.3e-7 for every tour at all three sizes (9k, 91k and 363k tours). The same alternatives are unavailable in both.
-- **Speed.** The prototype as copied was faster than ActivitySim at 9k tours but 2x slower at 363k. Two lookups in `bind` scale badly. With those fixed (65 changed lines, `stmchoice_tuned.patch`), stmchoice is about 3.4x faster than ActivitySim with sharrow at 363k tours, and the probabilities are unchanged bit for bit.
+- **Speed.** The prototype as copied was faster than ActivitySim at 9k tours but 2x slower at 363k. Two lookups in `bind` scale badly. With those fixed (65 changed lines, now part of the package), stmchoice is about 3.4x faster than ActivitySim with sharrow at 363k tours, and the probabilities are unchanged bit for bit.
 - **Memory.** Peak memory is similar: 1.34 GB for stmchoice against 1.6 GB for ActivitySim at 363k tours. stmchoice's dense design matrix (tours x modes x terms, 562 MB here) is the main cost and will grow with bigger models.
 - **Spec size.** The model is 83 lines of YAML plus a 261-row coefficient file in stmchoice. ActivitySim needs 268 lines across three files plus 221 coefficient and template rows. The model logic takes roughly 8x fewer characters.
 
@@ -34,22 +34,22 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 
 - **Example:** ActivitySim's `prototype_mtc` (25 zones, 5,000 households). The households and persons were copied 10x and 40x to give 91k and 363k tours. Every run used the same skims.
 - **Model ("MTC-lite"):** ActivitySim's MTC tour mode choice, cut to 7 modes in 3 nests: drive alone, shared ride 2 and 3+ (free), walk, bike, walk to local transit and walk to heavy rail. It keeps 102 of the spec rows, all purpose-specific coefficients and the round-trip skims. The cut-down config is in `activitysim_configs/configs_lite`, made by `scripts/make_lite_config.py`. The full 23-mode model was also timed in ActivitySim for reference. It was not rewritten in stmchoice.
-- **stmchoice spec:** `stmchoice_spec/tour_mode_mtc_lite.yaml` with `tour_mode_mtc_lite.csv`. The CSV was generated from ActivitySim's own coefficient resolution by `scripts/make_stm_coefficients.py`.
+- **stmchoice spec:** `tour_mode_mtc_lite.yaml` with `tour_mode_mtc_lite.csv`, now in `choicegraph_spec/` with today's skim names. The CSV was generated from ActivitySim's own coefficient resolution by `scripts/make_stm_coefficients.py`.
 - **Inputs:** ActivitySim ran every upstream model once per size. Then only tour mode choice was timed, resumed from that checkpoint (`scripts/run_asim_step.sh`). `scripts/export_inputs.py` exported the same tours, persons, households and zones to Parquet for stmchoice. It also exported ActivitySim's probabilities, captured from the no-sharrow run.
 
 ## Versions and hardware
 
 - ActivitySim 1.6.0, sharrow 2.16.2, numpy 2.5.5, pandas 2.3.3, openmatrix 0.3.5.0 (0.4.0 breaks sharrow's skim loading), Python 3.13.
-- stmchoice: the copy in `stmchoice_snapshot`, taken before shadow pricing was added, plus one benchmark change (below). Polars 2.2.0, numpy 2.5.5, numba 0.68.1.
+- stmchoice: a copy of the prototype taken before shadow pricing was added, plus one benchmark change (below). Polars 2.2.0, numpy 2.5.5, numba 0.68.1. That copy and its spec are no longer in this folder because they use spec names that have since been dropped (`skim.`, `skim_back.`) and the retired Python spec builder. They are in git history at commit `2c1f2d2` (`benchmarks/activitysim/stmchoice_snapshot`, `stmchoice_spec` and `stmchoice_tuned.patch`).
 - Linux cloud container: 4 vCPU Intel Xeon at 2.3 GHz, 15 GB RAM. All thread pools were pinned to 1 in both frameworks, and runs were done one at a time.
 
 ## What I changed in stmchoice, and why
 
-1. **Return-leg skims (`skim_back`)**, in `stmchoice_snapshot`. Tour mode choice needs the outbound skim (origin to destination at the outbound period) and the return skim (destination to origin at the return period). stmchoice had no way to express the return leg. I added a `skim_back[...]` namespace and an `od.back_period` key: 6 small edits, and the original tests still pass. The `choicegraph` package at the top of this repository now has it too, under the names `od.` (outbound) and `do.` (return). The old names `skim.` and `skim_back.` are now spec errors that point to the new ones.
-2. **Two speed fixes**, in `stmchoice_tuned.patch`, applied on top of `stmchoice_snapshot`. The 73 snapshot tests pass.
+1. **Return-leg skims (`skim_back`)**, in the benchmarked copy. Tour mode choice needs the outbound skim (origin to destination at the outbound period) and the return skim (destination to origin at the return period). stmchoice had no way to express the return leg. I added a `skim_back[...]` namespace and an `od.back_period` key: 6 small edits, and the original tests still pass. The `choicegraph` package at the top of this repository has it under the names `od.` (outbound) and `do.` (return).
+2. **Two speed fixes**, applied on top of the benchmarked copy ("tuned" in the results). The 73 tests of that copy passed.
    - Skim lookups sorted the period strings again on every lookup (`np.unique` on an object array, 48 times per bind). Periods are now grouped once per bind.
    - Indexed parameters such as `p.asc[alt, hh.autos, purpose]` joined strings row by row. Index values are now coded once as integers.
-   The `choicegraph` package now has both fixes. Run against it with `scripts/bench_stm.sh package`; on the 9k-tour inputs its probabilities are identical to the tuned copy's.
+   The `choicegraph` package has both fixes. Run against it with `scripts/bench_stm.sh`. On the 9k-tour inputs its probabilities are identical to the tuned copy's (checked again 2026-12-12: largest difference from ActivitySim 1.8e-7 for both).
 
 ## Findings for the framework design
 
@@ -69,10 +69,7 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 
 ## What is in this folder
 
-- `stmchoice_snapshot/`: the stmchoice copy that was benchmarked (before shadow pricing, plus `skim_back`).
-- `stmchoice_tuned.patch`: the two speed fixes, applied to the snapshot. `scripts/bench_stm.sh tuned` builds `stmchoice_tuned/` from it on first use, or run `cp -r stmchoice_snapshot stmchoice_tuned && (cd stmchoice_tuned && patch -p1 < ../stmchoice_tuned.patch)`.
-- `stmchoice_spec/`: the MTC-lite tour mode model as benchmarked, with `skim.` and `skim_back.` (used by the snapshot and tuned copies).
-- `choicegraph_spec/`: the same model for the `choicegraph` package, with `od.` and `do.` (used by `scripts/bench_stm.sh package`).
+- `choicegraph_spec/`: the MTC-lite tour mode model for the `choicegraph` package (used by `scripts/bench_stm.sh`).
 - `activitysim_configs/`: the ActivitySim configs used (lite model, step settings).
 - `scripts/`: everything needed to rebuild inputs and rerun both frameworks.
 - `results/`: timings, probability checks and the chart. The per-tour probability Parquet files are not kept in git; rerunning `bench_stm.sh` writes them again.
@@ -96,16 +93,13 @@ The input data is not kept in git. To rebuild it:
 # ActivitySim (venv with activitysim 1.6, openmatrix 0.3.5.0)
 scripts/bench_asim.sh                   # models x modes x sizes x 3 reps -> results/asim_runs.jsonl
 # stmchoice (venv with polars, numpy, numba, pyyaml, pyarrow); PY=<python> to pick one
-scripts/bench_stm.sh snapshot && scripts/bench_stm.sh tuned
-scripts/bench_stm.sh package           # the choicegraph package at the top of this repository
+scripts/bench_stm.sh                    # the choicegraph package at the top of this repository
 python scripts/summarise.py && python scripts/make_chart.py
 ```
 
-Once `inputs/x1` and `inputs/skims_stm` exist, stmchoice runs on its own at the smallest size:
+Once `inputs/x1` and `inputs/skims_stm` exist, choicegraph runs on its own at the smallest size:
 
 ```
-PYTHONPATH=stmchoice_snapshot CG_PACKAGE=stmchoice python scripts/run_stm.py inputs/x1 inputs/skims_stm stmchoice_spec/tour_mode_mtc_lite.yaml --simulate
-# or, with choicegraph installed:
 python scripts/run_stm.py inputs/x1 inputs/skims_stm choicegraph_spec/tour_mode_mtc_lite.yaml --simulate
 ```
 
