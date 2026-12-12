@@ -18,7 +18,7 @@ def test_starter_project_runs_activitysim_models_in_order():
     assert decl.packages == ["mtc", "activitysim"]
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
     assert [s.label for s in steps] == ["accessibility_peak", "accessibility_offpeak", "school_location",
-                                        "workplace_location", "auto_ownership", "initialize_vehicles",
+                                        "workplace_location", "auto_ownership", "free_parking", "initialize_vehicles",
                                         "vehicle_type_choice", "cdap", "mandatory_tour_frequency"]
 
 
@@ -37,14 +37,14 @@ def test_use_step_takes_the_extensions_definition():
 def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
     from choicegraph.core.project import ProjectDecl
     decl = ProjectDecl.load(MTC)
-    step = decl.declarations(decl.packages).packages["activitysim"].steps[6]
+    step = decl.declarations(decl.packages).packages["activitysim"].steps[7]
     assert step.options["use"] == "activitysim.vehicle_type_choice" and step.options["choosers"] == "vehicles"
 
 
 def test_mandatory_tour_frequency_merges_the_projects_counts_file():
     from choicegraph.core.project import ProjectDecl
     decl = ProjectDecl.load(MTC)
-    step = decl.declarations(decl.packages).packages["activitysim"].steps[8]
+    step = decl.declarations(decl.packages).packages["activitysim"].steps[9]
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
     assert w["counts"] == "mandatory_tour_frequency_alternatives.csv"

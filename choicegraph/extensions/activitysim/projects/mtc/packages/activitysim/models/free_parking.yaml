@@ -1,0 +1,23 @@
+# ActivitySim's free_parking.csv (prototype_mtc): whether each worker parks free at
+# work. County numbers follow free_parking.yaml's CONSTANTS (1 San Francisco, 3 Santa
+# Clara, 4 Alameda); the preprocessor's workplace_county_id is the work zone's county.
+model: free_parking
+type: mnl
+unit: persons
+filter: chooser.work_zone >= 0          # ActivitySim: persons with a workplace zone
+coefficients: free_parking.csv
+prepare:
+  derived:
+    workplace_county_id: work_zone.county_id
+alternatives: [free, pay]
+utilities:
+  free: |-
+    p.coef_asc_san_francisco * (chooser.workplace_county_id == 1)
+    + p.coef_asc_santa_clara * (chooser.workplace_county_id == 3)
+    + p.coef_asc_alameda * (chooser.workplace_county_id == 4)
+    + p.coef_income_very_high * (household.income >= 100000)
+    + p.coef_income_high * (household.income >= 60000 and household.income < 100000)
+    + p.coef_hh_size_4_up * (household.hhsize > 3)
+    + p.coef_more_autos_than_workers * (household.auto_ownership > household.num_workers)
+    + p.coef_fewer_autos_than_workers * (household.auto_ownership < household.num_workers)
+  pay: '0'
