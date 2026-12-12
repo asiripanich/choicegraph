@@ -56,7 +56,7 @@ import numpy as np
 from numba import njit, prange
 
 from .data import DataContext, DataError
-from .engine import _BINOPS, _CMPOPS, _FUNCS, BoundModel, CompiledModel
+from .engine import _BINOPS, _CMPOPS, _FUNCS, BoundModel, CompiledModel, _num
 from .shadow import ShadowPrices
 from .spec import Ref, SpecError
 
@@ -612,7 +612,7 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
         return _BINOPS[type(node.op)](ev(node.left), ev(node.right))
     if isinstance(node, ast.UnaryOp):
         v = ev(node.operand)
-        return np.logical_not(v) if isinstance(node.op, ast.Not) else (-v if isinstance(node.op, ast.USub) else v)
+        return np.logical_not(v) if isinstance(node.op, ast.Not) else (-_num(v) if isinstance(node.op, ast.USub) else v)
     if isinstance(node, ast.BoolOp):
         f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
         return functools.reduce(f, [np.asarray(ev(v)) for v in node.values])  # operands may differ in shape

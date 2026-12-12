@@ -65,7 +65,7 @@ import numpy as np
 import polars as pl
 
 from .data import DataContext, DataError
-from .engine import CompiledModel, _as_coef_table, _logsumexp
+from .engine import _BINOPS, CompiledModel, _num, _as_coef_table, _logsumexp
 from .rng import RandomStreams, StepStream, pick
 from .spec import SpecError
 
@@ -409,9 +409,9 @@ class BoundJoint:
                 return out
             if isinstance(node, ast.UnaryOp):
                 v = ev(node.operand)
-                return np.logical_not(v) if isinstance(node.op, ast.Not) else -v
+                return np.logical_not(v) if isinstance(node.op, ast.Not) else -_num(v)
             if isinstance(node, ast.BinOp):
-                ops = {ast.Add: np.add, ast.Sub: np.subtract, ast.Mult: np.multiply}
+                ops = {ast.Add: _BINOPS[ast.Add], ast.Sub: _BINOPS[ast.Sub], ast.Mult: _BINOPS[ast.Mult]}
                 return ops[type(node.op)](ev(node.left), ev(node.right))
             if isinstance(node, ast.Compare):
                 ops = {

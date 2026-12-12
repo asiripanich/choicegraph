@@ -58,12 +58,25 @@ _FUNCS: dict[str, Callable[..., Any]] = {
     "sqrt": np.sqrt,
     "boxcox": _boxcox,
 }
+
+
+def _num(v):
+    """True/False count as 1/0 in arithmetic. numpy would add booleans as "or"
+    (True + True is True), so a sum of conditions would count only once."""
+    a = np.asarray(v)
+    return a.astype(float) if a.dtype == bool else v
+
+
+def _arith(op):
+    return lambda a, b: op(_num(a), _num(b))
+
+
 _BINOPS = {
-    ast.Add: np.add,
-    ast.Sub: np.subtract,
-    ast.Mult: np.multiply,
-    ast.Div: np.divide,
-    ast.Pow: np.power,
+    ast.Add: _arith(np.add),
+    ast.Sub: _arith(np.subtract),
+    ast.Mult: _arith(np.multiply),
+    ast.Div: _arith(np.divide),
+    ast.Pow: _arith(np.power),
 }
 _CMPOPS = {
     ast.Eq: np.equal,
@@ -533,7 +546,11 @@ class BoundModel:
             return _BINOPS[type(node.op)](ev(node.left), ev(node.right))
         if isinstance(node, ast.UnaryOp):
             v = ev(node.operand)
-            return np.logical_not(v) if isinstance(node.op, ast.Not) else (-v if isinstance(node.op, ast.USub) else v)
+            return (
+                np.logical_not(v)
+                if isinstance(node.op, ast.Not)
+                else (-_num(v) if isinstance(node.op, ast.USub) else v)
+            )
         if isinstance(node, ast.BoolOp):
             f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
             return functools.reduce(f, [np.asarray(ev(v)) for v in node.values])  # operands may differ in shape
