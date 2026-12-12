@@ -25,3 +25,9 @@ steps:
   - use: activitysim.mandatory_tour_frequency
     spec: models/mandatory_tour_frequency.yaml
     with: {counts: mandatory_tour_frequency_alternatives.csv}
+  # ActivitySim's SPEC_SEGMENTS: work, then school (university students' school tours use
+  # the school spec with the univ mode choice logsum)
+  - use: activitysim.mandatory_tour_scheduling
+    spec: models/mandatory_tour_scheduling_work.yaml
+  - use: activitysim.mandatory_tour_scheduling
+    spec: models/mandatory_tour_scheduling_school.yaml

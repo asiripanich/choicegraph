@@ -455,7 +455,9 @@ def _check_logsums(g, decl, where, model: ChoiceModel, made, aliases, detail, se
         detail.append(f"logsum of {name}")
         as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
         dest = sub.od.get("dest")                    # filled with each candidate destination
-        refs = {r for r in sub.requires() if not (model.alternatives_from and r == dest)}
+        given = set(model.logsum_inputs.get(name, {}))   # filled from each alternative's columns
+        refs = {r for r in sub.requires() if not (model.alternatives_from and r == dest)
+                and not (r.ns == "chooser" and r.name in given)}
         _check_named_refs(g, decl, f"{where} {model.name} logsum", as_chooser, refs, made, aliases)
         if name not in wanted:
             g.problems.append(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")

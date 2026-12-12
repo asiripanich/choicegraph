@@ -2,7 +2,8 @@
 
 Does what ActivitySim's input_table_list in settings.yaml does: reads the three
 CSV files, renames and keeps the same columns, and loads the skims. It also reads
-vehicle_type_data.csv, kept beside this file, from prototype_mtc_extended. Zones keep
+vehicle_type_data.csv, kept beside this file, from prototype_mtc_extended, and
+tour_departure_and_duration_alternatives.csv from prototype_mtc's configs. Zones keep
 their TAZ numbers (1..25), which is how the skims are numbered too.
 """
 from pathlib import Path
@@ -18,7 +19,7 @@ HOUSEHOLDS = {"HHID": "household_id", "PERSONS": "hhsize", "workers": "num_worke
 PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}   # pstudent is corrected in entities.yaml
 
 
-def build(world, year, *, data_dir, skim_store, vehicle_types, households=None, **_):
+def build(world, year, *, data_dir, skim_store, vehicle_types, tdd_alts, households=None, **_):
     root = Path(__file__).resolve().parent         # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
@@ -54,3 +55,7 @@ def build(world, year, *, data_dir, skim_store, vehicle_types, households=None, 
     # vehicle_type_choice's alternatives, one row each, numbered in file order
     vt = pl.read_csv(root / vehicle_types).with_row_index("vehicle_type_id")
     world.add("vehicle_types", keep("vehicle_types", vt.with_columns(pl.col("vehicle_type_id").cast(pl.Int64))), year)
+
+    # tour scheduling's start-end alternatives, numbered from 0 in file order (ActivitySim's tdd)
+    tdd = pl.read_csv(root / tdd_alts).with_row_index("tdd").with_columns(pl.col("tdd").cast(pl.Int64))
+    world.add("tdd_alts", keep("tdd_alts", tdd), year)

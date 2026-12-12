@@ -99,6 +99,25 @@ def test_a_later_step_continues_the_chain(tmp_path):
     assert start[30] >= end[32]                               # person 3: the work tour came first
 
 
+def test_rounds_choose_among_a_declared_table(tmp_path):
+    # alternatives_from names a table the inputs load (ActivitySim's tdd_alts), not a grid
+    root = make(tmp_path)
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(ENTITIES + "  tdds:    {key: tdd, attrs: [start, end], derived: {duration: end - start}}\n")
+    (root / "data.py").write_text(DATA + '''    se = [(s, e) for s in range(8, 15) for e in range(s, 15)]
+    world.add("tdds", pl.DataFrame({"tdd": list(range(len(se))), "start": [a for a, _ in se], "end": [b for _, b in se]}), year)
+''')
+    for k in ("work", "other"):
+        f = pkg / "models" / f"{k}_schedule.yaml"
+        f.write_text(f.read_text().replace("alternatives_from:\n  grid: {start: 8..14, end: start..14}\n"
+                                           "  columns: {duration: end - start}\n", "alternatives_from: tdds\n"))
+    cg = choicegraph.open(root)
+    cg.simulate()
+    rec = cg.log.frame.filter(pl.col("model") == "work_schedule")
+    assert sorted(rec["key"].to_list()) == [10, 11, 20, 32]
+    assert cg._timetables[(2025, "persons", "tdds")] is not None
+
+
 def test_sequence_lints_clean(tmp_path):
     g = describe(make(tmp_path))
     assert not g.problems, g.problems
