@@ -109,6 +109,25 @@ class DerivedRegistry:
 
 
 # ---------------------------------------------------------------- skims
+class PeriodGroups:
+    """Time periods factorised once (tuned): labels plus an integer code per row."""
+
+    def __init__(self, labels, codes):
+        self.labels, self.codes = np.asarray(labels), np.asarray(codes)
+        self._rows = None
+
+    def broadcast(self, shape):
+        return PeriodGroups(self.labels, np.broadcast_to(self.codes.reshape(-1, *([1] * (len(shape) - 1))), shape))
+
+    def rows(self):
+        if self._rows is None:
+            flat = self.codes.ravel()
+            order = np.argsort(flat, kind="stable")
+            bounds = np.searchsorted(flat[order], np.arange(len(self.labels) + 1))
+            self._rows = [(str(self.labels[i]), order[bounds[i]:bounds[i + 1]]) for i in range(len(self.labels))]
+        return self._rows
+
+
 class Skims:
     """Dense OD matrices keyed by (name, period). Never a dataframe."""
 
@@ -139,6 +158,13 @@ class Skims:
         return self._order[pos].reshape(zones.shape)
 
     def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        if isinstance(period, PeriodGroups):            # tuned path: no per-call string sort
+            o, d = self.positions(orig).ravel(), self.positions(dest).ravel()
+            out = np.empty(o.shape, dtype=float)
+            for label, rows in period.rows():
+                if len(rows):
+                    out[rows] = self.matrix(name, label)[o[rows], d[rows]]
+            return out.reshape(np.shape(orig))
         o, d = self.positions(orig), self.positions(dest)
         period = np.broadcast_to(np.asarray(period, dtype=object), o.shape)
         out = np.empty(o.shape, dtype=float)
@@ -239,11 +265,11 @@ class DataContext:
                         problems.append(f"{r}: no column {r.name!r} on {table}")
             elif r.ns in ("orig", "dest") and r.name not in zone_cols:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
-            elif r.ns == "skim" and (self.skims is None or r.name not in self.skims.names()):
+            elif r.ns in ("skim", "skim_back") and (self.skims is None or r.name not in self.skims.names()):
                 problems.append(f"{r}: no skim named {r.name!r}")
             elif r.ns == "logsum" and r.name not in submodels:
                 problems.append(f"{r}: no sub-model {r.name!r} was passed to compile()")
-            elif r.ns not in ("chooser", "orig", "dest", "skim", "logsum") and r.ns not in self.relations:
+            elif r.ns not in ("chooser", "orig", "dest", "skim", "skim_back", "logsum") and r.ns not in self.relations:
                 problems.append(f"{r}: namespace {r.ns!r} has no relation in the data context")
         return problems
 

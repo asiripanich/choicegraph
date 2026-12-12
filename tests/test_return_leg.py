@@ -1,0 +1,110 @@
+"""Return-leg skims: skim_back[...] is looked up at (dest, orig, back_period)."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
+
+from stmchoice import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
+from stmchoice.data import DataContext, Skims  # noqa: E402
+from stmchoice.fused import FusedSpecError, compile_fused  # noqa: E402
+from toy_data import build_context  # noqa: E402
+
+EX = ROOT / "examples"
+OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone",
+      "period": "chooser.period", "back_period": "chooser.back_period"}
+
+
+def _code(i, j, period):
+    """A value that tells origin, destination and period apart."""
+    return 1000.0 * (period == "IP") + 100.0 * i + j
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    base = build_context(n_tours=600)
+    zone_ids = base.skims.zone_ids
+    Z = len(zone_ids)
+    mats = dict(base.skims._m)
+    i, j = np.meshgrid(np.arange(Z), np.arange(Z), indexing="ij")
+    for period in ("AM", "IP"):
+        mats[("asym", period)] = _code(i, j, period)
+        mats[("train_asym", period)] = _code(i, j, period) + 0.25
+        mats[("bus_asym", period)] = _code(i, j, period) + 0.5
+    tours = base.table("tours")
+    rng = np.random.default_rng(3)
+    tours = tours.with_columns(back_period=pl.Series(rng.choice(["AM", "IP"], tours.height)).cast(pl.Categorical))
+    ctx = DataContext({**base.tables, "tours": tours}, base.ids, base.relations, Skims(zone_ids, mats), base.zones)
+    return ctx
+
+
+def _model(ctx, utilities, **extra):
+    spec = parse_spec({"model": "rt", "unit": "tours", "od": OD,
+                       "alternatives": list(utilities), "utilities": utilities, **extra})
+    return compile_model(spec, {"b": 1.0})
+
+
+def _expected(ctx, orig_col, dest_col, period_col):
+    tours = ctx.table("tours")
+    o = ctx.skims.positions(tours[orig_col].to_numpy())
+    d = ctx.skims.positions(tours[dest_col].to_numpy())
+    p = tours[period_col].cast(pl.Utf8).to_numpy()
+    return np.array([_code(a, b, c) for a, b, c in zip(o, d, p)])
+
+
+def test_return_leg_reads_dest_to_orig_at_the_return_period(ctx):
+    m = _model(ctx, {"out": "p.b * skim.asym", "back": "p.b * skim_back.asym"})
+    U = m.bind(ctx).utilities()
+    assert np.array_equal(U[:, 0], _expected(ctx, "home_zone", "dest_zone", "period"))
+    assert np.array_equal(U[:, 1], _expected(ctx, "dest_zone", "home_zone", "back_period"))
+
+
+def test_round_trip_is_the_sum_of_both_legs(ctx):
+    m = _model(ctx, {"trip": "p.b * (skim.asym + skim_back.asym)", "zero": "0 * p.b"})
+    U = m.bind(ctx).utilities()
+    expected = (_expected(ctx, "home_zone", "dest_zone", "period")
+                + _expected(ctx, "dest_zone", "home_zone", "back_period"))
+    assert np.array_equal(U[:, 0], expected)
+
+
+def test_return_leg_works_in_set_templates(ctx):
+    spec = parse_spec({"model": "rt", "unit": "tours", "od": OD,
+                       "alternatives": ["train", "bus"],
+                       "sets": {"pt": ["train", "bus"]},
+                       "utilities": {"for alt in pt": "p.b * (skim[alt].asym + 1000000 * skim_back[alt].asym)"}})
+    U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
+    out = _expected(ctx, "home_zone", "dest_zone", "period")
+    ret = _expected(ctx, "dest_zone", "home_zone", "back_period")
+    for k, shift in enumerate((0.25, 0.5)):
+        assert np.array_equal(U[:, k], (out + shift) + 1000000 * (ret + shift))
+
+
+def test_missing_return_skim_is_reported(ctx):
+    spec = parse_spec({"model": "rt", "unit": "tours", "od": OD,
+                       "alternatives": ["a", "b"], "utilities": {"a": "p.b * skim_back.nope", "b": "0 * p.b"}})
+    problems = ctx.check(ctx.table("tours"), set(spec.requires()))
+    assert any("skim_back.nope" in p and "no skim named" in p for p in problems)
+
+
+def test_return_leg_is_refused_for_destination_choice(ctx):
+    spec = parse_spec({"model": "dest_back", "choosers": "tours", "alternatives_from": "zones",
+                       "od": {"orig": "chooser.home_zone", "period": "chooser.period",
+                              "back_period": "chooser.back_period"},
+                       "alternatives": {"zone": {"utility": "b * skim_back.asym"}}})
+    with pytest.raises(SpecError, match="skim_back is not supported with alternatives_from"):
+        compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
+
+
+def test_kernel_refuses_return_leg_mode_models():
+    mode = compile_model(parse_spec({"model": "tour_mode", "unit": "tours", "od": OD,
+                                     "alternatives": ["car", "pt"],
+                                     "utilities": {"car": "p.b * skim.car_time", "pt": "p.b * skim_back.pt_ivt"}}),
+                         {"b": -0.1})
+    dest = compile_model(load_spec(EX / "specs/work_destination.yaml"),
+                         submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode.yaml"))})
+    with pytest.raises(FusedSpecError, match="skim_back"):
+        compile_fused(dest, mode)

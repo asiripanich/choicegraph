@@ -243,7 +243,7 @@ class FusedDestinationMode:
 
         orig_pos = skims.positions(pre._od("orig"))
         per_raw = pre._od("period")
-        per_idx = np.array([periods.index(str(x)) for x in per_raw], dtype=np.int64)
+        per_idx = np.array([periods.index(str(x)) for x in per_raw.labels], dtype=np.int64)[per_raw.codes]
         w = pre._weights(weight)
 
         order = np.lexsort((per_idx, grp, orig_pos))
@@ -307,6 +307,8 @@ def compile_fused(dest: CompiledModel, mode: CompiledModel) -> FusedDestinationM
         raise FusedSpecError(f"{dspec.name}: destination availability is not supported by the kernel")
     if mspec.alternatives_from:
         raise FusedSpecError(f"{mspec.name}: mode model must have named alternatives")
+    if any(r.ns == "skim_back" for r in mspec.requires()):
+        raise FusedSpecError(f"{mspec.name}: return-leg skims (skim_back) are not supported by the kernel")
     names = mspec.alternative_names
     alt_index = {a: j for j, a in enumerate(names)}
     nest_of = np.full(len(names), -1, dtype=np.int64)

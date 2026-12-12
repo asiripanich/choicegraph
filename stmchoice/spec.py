@@ -40,6 +40,7 @@ NAMESPACES = {
     "orig",     # zone attributes at the origin
     "dest",     # zone attributes at the destination / candidate zone
     "skim",     # level of service, looked up at (orig, dest, period)
+    "skim_back",  # return leg of a tour: looked up at (dest, orig, back_period)
     "logsum",   # logsum of another compiled model
 }
 PARAM = "p"
@@ -175,7 +176,7 @@ class ChoiceModel:
             refs |= e.refs
         if self.filter:
             refs |= self.filter.refs
-        for key in ("orig", "dest", "period"):
+        for key in ("orig", "dest", "period", "back_period"):
             value = self.od.get(key)
             if isinstance(value, Ref):
                 refs.add(value)
@@ -513,11 +514,11 @@ class _Expand(ast.NodeTransformer):
         v = node.value
         if isinstance(v, ast.Name):            # namespace.name: never substitute the namespace
             return node
-        if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id == "skim":
+        if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ("skim", "skim_back"):
             v.slice = self.visit(v.slice)
             if not (isinstance(v.slice, ast.Constant) and isinstance(v.slice.value, str)):
                 raise SpecError(f"skim[...] needs a loop variable or a quoted name: {ast.unparse(node)!r}")
-            return ast.Attribute(ast.Name("skim", ast.Load()), f"{v.slice.value}_{node.attr}", ast.Load())
+            return ast.Attribute(ast.Name(v.value.id, ast.Load()), f"{v.slice.value}_{node.attr}", ast.Load())
         return self.generic_visit(node)
 
     def visit_Call(self, node):
