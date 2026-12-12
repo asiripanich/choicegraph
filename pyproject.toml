@@ -21,7 +21,8 @@ omx = ["h5py>=3.8"]
 test = ["pytest>=8", "h5py>=3.8"]
 
 [tool.setuptools]
-packages = ["choicegraph"]
+packages = ["choicegraph", "choicegraph.core"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--durations=5"

@@ -1,0 +1,377 @@
+"""The world: entities, links and published measures, all dated.
+
+Time is a column. Every entity row is a version valid from one year
+(inclusive) to another (exclusive), and so is every link. A snapshot for a
+year is the set of versions valid in that year, so a 2026 travel run reads the
+2026 population the demographic model wrote, and nothing is rewritten in
+place: a move is a closed link plus a new one, a rent rise is a new version of
+the building row. Only changed rows are stored, which keeps a 15-year run
+close to the size of one year.
+
+    world.add("firms", df, year=2026)
+    world.link("occupies", firm_ids, bldg_ids, year=2026)     # closes the old link
+    world.update("buildings", df_with_new_price, year=2031)
+    world.remove("persons", dead_ids, year=2031)              # also ends their links
+    snap = world.snapshot(2031)
+    snap.table("buildings")     # attrs + links as columns + derived attrs, as of 2031
+    snap.context("tours")       # a DataContext for the choice engine
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from ..data import DataContext, DataError, Skims
+from ..spec import NAMESPACES, PARAM
+from . import expr as cexpr
+from .decl import WEIGHT, Declarations
+
+FOREVER = 2**31 - 1
+_FROM, _TO = "_from", "_to"
+_RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}     # person and hh are ordinary names here
+
+
+class World:
+    def __init__(self, decl: Declarations, skims: Skims | None = None, zones: str = "zones"):
+        problems = decl.check()
+        if problems:
+            raise DataError("declarations do not fit together:\n  " + "\n  ".join(problems))
+        self.decl = decl
+        self.skims = skims
+        self.zones = zones
+        self._rows: dict[str, pl.DataFrame] = {}
+        self._links: dict[str, pl.DataFrame] = {}
+        self._measures: dict[str, pl.DataFrame] = {}
+        self._max_key: dict[str, int] = {}
+        self._snapshots: dict[int, Snapshot] = {}
+
+    # ---------------------------------------------------------------- writes
+    def _changed(self) -> None:
+        self._snapshots.clear()
+
+    def _entity(self, name: str):
+        try:
+            return self.decl.entities[name]
+        except KeyError:
+            raise DataError(f"entity {name!r} is not declared by any loaded package") from None
+
+    def _conform(self, name: str, df: pl.DataFrame, partial: bool) -> pl.DataFrame:
+        e = self._entity(name)
+        if e.key not in df.columns:
+            raise DataError(f"{name}: key column {e.key!r} missing")
+        unknown = [c for c in df.columns if c not in e.columns]
+        if unknown:
+            raise DataError(f"{name}: columns {unknown} are not declared; add them to the entity's attrs")
+        if not partial:
+            missing = [a for a in e.attrs if a not in df.columns]
+            if missing:
+                raise DataError(f"{name}: declared attributes {missing} missing")
+            if WEIGHT not in df.columns:
+                if e.weight:
+                    raise DataError(f"{name}: declared with weight: true but has no weight column")
+                df = df.with_columns(pl.lit(1.0).alias(WEIGHT))
+            df = df.select(e.columns).with_columns(pl.col(WEIGHT).cast(pl.Float64))
+            if (df[WEIGHT] < 0).any():
+                raise DataError(f"{name}: negative weights")
+        if df[e.key].is_duplicated().any():
+            raise DataError(f"{name}: key {e.key!r} has duplicates")
+        return df.with_columns(pl.col(e.key).cast(pl.Int64))
+
+    def add(self, name: str, df: pl.DataFrame, year: int) -> None:
+        """New entities, valid from `year`."""
+        e = self._entity(name)
+        df = self._conform(name, df, partial=False)
+        current = self._rows.get(name)
+        if current is not None:
+            alive = current.filter((pl.col(_TO) > year) & pl.col(e.key).is_in(df[e.key].implode()))
+            if alive.height:
+                raise DataError(f"{name}: {alive.height} keys already exist, e.g. {alive[e.key][:3].to_list()}")
+        rows = df.with_columns(pl.lit(year, pl.Int32).alias(_FROM), pl.lit(FOREVER, pl.Int32).alias(_TO))
+        self._rows[name] = rows if current is None else pl.concat([current, rows], how="vertical_relaxed")
+        if df.height:
+            self._max_key[name] = max(self._max_key.get(name, 0), int(df[e.key].max()))
+        self._changed()
+
+    def new_keys(self, name: str, n: int) -> np.ndarray:
+        """Unused keys for `n` new entities (never reused, even after removal)."""
+        start = self._max_key.get(name, 0) + 1
+        return np.arange(start, start + n, dtype=np.int64)
+
+    def update(self, name: str, df: pl.DataFrame, year: int) -> None:
+        """New versions of existing entities from `year`; columns not in df keep their values."""
+        e = self._entity(name)
+        df = self._conform(name, df, partial=True)
+        rows = self._rows[name]
+        keys = df[e.key].implode()
+        active = (pl.col(_FROM) <= year) & (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)
+        current = rows.filter(active)
+        if current.height != df.height:
+            raise DataError(f"{name}: {df.height - current.height} keys to update are not alive in {year}")
+        new = current.drop([c for c in df.columns if c != e.key]).join(df, on=e.key, how="left")
+        new = new.select(rows.columns).with_columns(pl.lit(year, pl.Int32).alias(_FROM))
+        # close the old versions; a version that started this year is replaced instead
+        rows = rows.filter(~(active & (pl.col(_FROM) == year)))
+        rows = rows.with_columns(pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+        self._rows[name] = pl.concat([rows, new], how="vertical_relaxed")
+        self._changed()
+
+    def remove(self, name: str, keys, year: int) -> None:
+        """End entities (a death, a demolition) and every link that touches them."""
+        e = self._entity(name)
+        keys = pl.Series(np.asarray(keys, dtype=np.int64)).implode()
+        rows = self._rows[name]
+        active = (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)
+        self._rows[name] = rows.with_columns(
+            pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+        for lname, link in self.decl.links.items():
+            if lname not in self._links:
+                continue
+            cond = None
+            if link.source == name:
+                cond = pl.col("source").is_in(keys)
+            if link.target == name:
+                t = pl.col("target").is_in(keys)
+                cond = t if cond is None else (cond | t)
+            if cond is not None:
+                lf = self._links[lname]
+                self._links[lname] = lf.with_columns(
+                    pl.when(cond & (pl.col(_TO) > year)).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+        self._changed()
+
+    def link(self, name: str, sources, targets, year: int) -> None:
+        """Start links from `year`. For a one-target link the source's current
+        link is closed first (a move, a new job)."""
+        decl = self.decl.links.get(name)
+        if decl is None:
+            raise DataError(f"link {name!r} is not declared")
+        sources = np.asarray(sources, dtype=np.int64)
+        targets = np.asarray(targets, dtype=np.int64)
+        if sources.shape != targets.shape:
+            raise DataError(f"link {name}: {len(sources)} sources but {len(targets)} targets")
+        current = self._links.get(name)
+        if not decl.many:
+            if len(np.unique(sources)) != len(sources):
+                raise DataError(f"link {name}: a source is linked twice in one call, but it allows one target")
+            if current is not None:
+                src = pl.Series(sources).implode()
+                open_ = (pl.col(_TO) > year) & pl.col("source").is_in(src)
+                if not decl.dated and current.filter(open_ & (pl.col(_FROM) < year)).height:
+                    raise DataError(f"link {name} is not dated, so it cannot change after it is set; "
+                                    f"declare it with dated: true")
+                current = current.filter(~(open_ & (pl.col(_FROM) == year)))
+                current = current.with_columns(
+                    pl.when(open_).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+        new = pl.DataFrame({"source": sources, "target": targets,
+                            _FROM: np.full(len(sources), year, np.int32),
+                            _TO: np.full(len(sources), FOREVER, np.int32)})
+        self._links[name] = new if current is None else pl.concat([current, new], how="vertical_relaxed")
+        self._changed()
+
+    def unlink(self, name: str, sources, year: int) -> None:
+        if name not in self._links:
+            return
+        src = pl.Series(np.asarray(sources, dtype=np.int64)).implode()
+        lf = self._links[name]
+        self._links[name] = lf.with_columns(
+            pl.when((pl.col(_TO) > year) & pl.col("source").is_in(src))
+            .then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+        self._changed()
+
+    def publish(self, measure: str, df: pl.DataFrame, year: int) -> None:
+        """A measure other packages read, such as travel.logsum by zone and purpose."""
+        m = self.decl.measures.get(measure)
+        if m is None:
+            raise DataError(f"measure {measure!r} is not declared under publishes: in any package")
+        need = ["key", *m.by, "value"]
+        missing = [c for c in need if c not in df.columns]
+        if missing:
+            raise DataError(f"measure {measure}: columns {missing} missing")
+        df = df.select(need).with_columns(pl.lit(year, pl.Int32).alias("_year"), pl.col("key").cast(pl.Int64))
+        old = self._measures.get(measure)
+        if old is not None:
+            old = old.filter(pl.col("_year") != year)
+        self._measures[measure] = df if old is None else pl.concat([old, df], how="vertical_relaxed")
+        self._changed()
+
+    def measure(self, measure: str, year: int) -> pl.DataFrame | None:
+        """The latest values published in or before `year` (None if there are none)."""
+        df = self._measures.get(measure)
+        if df is None:
+            return None
+        df = df.filter(pl.col("_year") <= year)
+        if not df.height:
+            return None
+        return df.filter(pl.col("_year") == df["_year"].max())
+
+    # ---------------------------------------------------------------- reads
+    def snapshot(self, year: int) -> "Snapshot":
+        snap = self._snapshots.get(year)
+        if snap is None:
+            snap = self._snapshots[year] = Snapshot(self, year)
+        return snap
+
+    def history(self, name: str) -> pl.DataFrame:
+        """Every version of an entity, with its _from and _to years."""
+        return self._rows[name]
+
+    def link_history(self, name: str) -> pl.DataFrame:
+        return self._links.get(name, pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64,
+                                                          _FROM: pl.Int32, _TO: pl.Int32}))
+
+    # ---------------------------------------------------------------- storage
+    def save(self, folder: str | Path) -> None:
+        """Every version of every entity, link and measure, one parquet file each.
+        Skims are inputs and are not saved."""
+        folder = Path(folder)
+        for kind, tables in (("entity", self._rows), ("link", self._links), ("measure", self._measures)):
+            (folder / kind).mkdir(parents=True, exist_ok=True)
+            for name, df in tables.items():
+                df.write_parquet(folder / kind / f"{name}.parquet")
+        (folder / "keys.json").write_text(json.dumps(self._max_key))
+
+    @classmethod
+    def load(cls, folder: str | Path, decl: Declarations, skims: Skims | None = None) -> "World":
+        folder = Path(folder)
+        world = cls(decl, skims)
+        for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
+            for path in sorted((folder / kind).glob("*.parquet")):
+                tables[path.stem] = pl.read_parquet(path)
+        world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_text()).items()}
+        return world
+
+    def memory(self) -> dict[str, int]:
+        """Bytes held per table: versions are stored once, not per year."""
+        out = {f"entity:{k}": v.estimated_size() for k, v in self._rows.items()}
+        out.update({f"link:{k}": v.estimated_size() for k, v in self._links.items()})
+        out.update({f"measure:{k}": v.estimated_size() for k, v in self._measures.items()})
+        return out
+
+
+@dataclass
+class Snapshot:
+    world: World
+    year: int
+
+    def __post_init__(self):
+        self._tables: dict[str, pl.DataFrame] = {}
+        self._building: set[str] = set()
+
+    def _active(self, df: pl.DataFrame) -> pl.DataFrame:
+        return df.filter((pl.col(_FROM) <= self.year) & (pl.col(_TO) > self.year)).drop(_FROM, _TO)
+
+    def links(self, name: str) -> pl.DataFrame:
+        return self._active(self.world.link_history(name))
+
+    def raw(self, name: str) -> pl.DataFrame:
+        if name not in self.world._rows:
+            e = self.world._entity(name)
+            return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Float64 for a in e.attrs}, WEIGHT: pl.Float64})
+        return self._active(self.world._rows[name])
+
+    def table(self, name: str) -> pl.DataFrame:
+        """Attributes, one-target links as columns (the target key) and derived attributes."""
+        if name in self._tables:
+            return self._tables[name]
+        if name in self._building:
+            raise DataError(f"{name}: derived attributes depend on each other in a loop")
+        self._building.add(name)
+        try:
+            e = self.world._entity(name)
+            df = self.raw(name)
+            for link in self.world.decl.one_links(name):
+                lf = self.links(link.name).select(pl.col("source").alias(e.key), pl.col("target").alias(link.name))
+                df = df.join(lf, on=e.key, how="left", maintain_order="left")
+            df = self._derive(name, df)
+            self._tables[name] = df
+            return df
+        finally:
+            self._building.discard(name)
+
+    def _derive(self, name: str, df: pl.DataFrame) -> pl.DataFrame:
+        e = self.world._entity(name)
+        pending = dict(e.derived)
+        while pending:
+            progressed = False
+            for d, src in list(pending.items()):
+                tree = cexpr.parse(src, f"{name}.{d}")
+                if any(n in pending for n in cexpr.names(tree)):
+                    continue
+                tmp = []
+                for p in sorted(cexpr.paths(tree)):
+                    df = df.with_columns(self.path_values(name, df, p).alias(p))
+                    tmp.append(p)
+                df = df.with_columns(cexpr.to_polars(tree, self.year).alias(d)).drop(tmp)
+                del pending[d]
+                progressed = True
+            if not progressed:
+                raise DataError(f"{name}: derived attributes {sorted(pending)} depend on each other in a loop")
+        return df
+
+    def path_values(self, name: str, df: pl.DataFrame, path: str) -> pl.Series:
+        """Values of a link path (located_on.zone_id) aligned to the rows of df."""
+        resolved = self.world.decl.resolve_path(name, path)
+        if resolved is None:
+            raise DataError(f"{name}: link path {path!r} does not resolve")
+        hops, last = resolved
+        keys = df[hops[0].name] if hops else df[self.world._entity(name).key]
+        for link in hops[1:]:
+            source_table = self.table(link.source)
+            k = self.world._entity(link.source).key
+            keys = pl.DataFrame({k: keys}).join(source_table.select(k, link.name), on=k, how="left",
+                                                maintain_order="left")[link.name]
+        target = hops[-1].target if hops else name
+        t = self.table(target)
+        k = self.world._entity(target).key
+        return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
+
+    # ---------------------------------------------------------------- engine view
+    def relations(self, chooser: str) -> dict[str, tuple[str, str]]:
+        """Spec namespaces reachable from a chooser through one-target links.
+
+        Each link is a namespace (made_by.age) and so is the target entity's
+        alias (person.age); further hops chain (hh = person.member_of).
+        """
+        decl = self.world.decl
+        out: dict[str, tuple[str, str]] = {}
+        frontier = [(chooser, None)]           # (entity, namespace that reaches it)
+        seen = {chooser}
+        while frontier:
+            nxt = []
+            for entity, via in frontier:
+                for link in decl.one_links(entity):
+                    key = link.name if via is None else f"{via}.{link.name}"
+                    target = link.target
+                    names = [link.name]
+                    alias = decl.entities[target].alias
+                    if alias:
+                        names.append(alias)
+                    for ns in names:
+                        if ns not in out and ns not in _RESERVED:
+                            out[ns] = (target, key)
+                    if target not in seen:
+                        seen.add(target)
+                        nxt.append((target, names[-1] if names[-1] in out and out[names[-1]][1] == key
+                                    else link.name))
+            frontier = nxt
+        return out
+
+    def context(self, chooser: str, choosers: pl.DataFrame | None = None, alternatives: str | None = None,
+                alt_table: pl.DataFrame | None = None) -> DataContext:
+        """A DataContext for the engine, with namespaces from the declared links."""
+        decl = self.world.decl
+        rel = self.relations(chooser)
+        names = {chooser, *(t for t, _ in rel.values())}
+        zones = alternatives or self.world.zones
+        if zones in decl.entities:
+            names.add(zones)
+        tables = {n: self.table(n) for n in names}
+        if choosers is not None:
+            tables[chooser] = choosers
+        if alt_table is not None:
+            tables[zones] = alt_table
+        ids = {n: decl.entities[n].key for n in tables}
+        return DataContext(tables, ids, rel, self.world.skims, zones)

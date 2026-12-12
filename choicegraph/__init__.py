@@ -13,5 +13,7 @@ __all__ = [
     "BoundModel", "CompiledModel", "compile_model", "load_coefficients", "od_matrices",
     "RandomStreams", "ChoiceModel", "SpecError", "load_spec", "parse_spec",
     "ShadowPrices", "ShadowPriceResult", "DestinationResult", "solve_shadow_prices", "apply_shadow_prices",
-    "run_destination", "SkimStore", "SkimStoreWriter", "convert_omx", "export_omx",
+    "run_destination", "SkimStore", "SkimStoreWriter", "convert_omx", "export_omx", "World",
 ]
+
+from .core.store import World  # noqa: E402  general core: dated entities and links

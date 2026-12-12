@@ -1,0 +1,111 @@
+"""Small expression language for entity filters and derived attributes.
+
+The same safe subset as model specs (no attribute calls, no imports), turned
+into Polars expressions so filters and derived columns run inside Polars:
+
+    vacant_floorspace > 0
+    year - birth_year
+    where(income_k < 60, 'low', where(income_k < 120, 'mid', 'high'))
+    clip(income / 1000, 10, 250)
+
+Bare names are columns of the table the expression runs on; `year` is the
+simulation year. Link paths such as located_on.zone_id are resolved by the
+store before the expression runs, so they never reach this module.
+"""
+from __future__ import annotations
+
+import ast
+
+import polars as pl
+
+from ..spec import SpecError
+
+_FUNCS = {"log", "exp", "abs", "sqrt", "min", "max", "clip", "where", "log1p"}
+_BIN = {ast.Add: "__add__", ast.Sub: "__sub__", ast.Mult: "__mul__", ast.Div: "__truediv__",
+        ast.Pow: "__pow__", ast.FloorDiv: "__floordiv__", ast.Mod: "__mod__"}
+_CMP = {ast.Eq: "__eq__", ast.NotEq: "__ne__", ast.Lt: "__lt__", ast.LtE: "__le__",
+        ast.Gt: "__gt__", ast.GtE: "__ge__"}
+
+
+def parse(source: str, where: str = "") -> ast.AST:
+    text = " ".join(str(source).split())
+    try:
+        tree = ast.parse(text, mode="eval").body
+    except SyntaxError as exc:
+        raise SpecError(f"{where}: cannot parse {text!r}: {exc.msg}") from None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Name) or node.func.id not in _FUNCS or node.keywords:
+                raise SpecError(f"{where}: unknown function in {text!r}; allowed: {sorted(_FUNCS)}")
+        elif isinstance(node, ast.Attribute):
+            if not isinstance(node.value, (ast.Name, ast.Attribute)):
+                raise SpecError(f"{where}: {ast.unparse(node)!r} is not a column or link path")
+        elif not isinstance(node, (ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.Name, ast.Constant,
+                                   ast.Load, ast.operator, ast.unaryop, ast.boolop, ast.cmpop)):
+            raise SpecError(f"{where}: '{type(node).__name__}' is not allowed: {text!r}")
+    return tree
+
+
+def names(tree: ast.AST) -> set[str]:
+    """Bare column names an expression reads (`year` excluded)."""
+    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    inner = {id(c) for a in ast.walk(tree) if isinstance(a, ast.Attribute) for c in ast.walk(a.value)}
+    return {n.id for n in ast.walk(tree)
+            if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner and n.id != "year"}
+
+
+def paths(tree: ast.AST) -> set[str]:
+    """Dotted link paths an expression reads, e.g. {'located_on.zone_id'}."""
+    out = set()
+    inner = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Attribute) and id(n) not in inner:
+            out.add(ast.unparse(n))
+            inner |= {id(c) for c in ast.walk(n.value)}
+    return out
+
+
+def to_polars(tree: ast.AST, year: int | None = None) -> pl.Expr:
+    def go(n):
+        if isinstance(n, ast.Constant):
+            return pl.lit(n.value)
+        if isinstance(n, ast.Name):
+            if n.id == "year":
+                if year is None:
+                    raise SpecError("`year` is used outside a dated snapshot")
+                return pl.lit(year)
+            return pl.col(n.id)
+        if isinstance(n, ast.Attribute):
+            return pl.col(ast.unparse(n))           # link path, materialised by the store
+        if isinstance(n, ast.BinOp):
+            return getattr(go(n.left), _BIN[type(n.op)])(go(n.right))
+        if isinstance(n, ast.UnaryOp):
+            v = go(n.operand)
+            return ~v if isinstance(n.op, ast.Not) else (-v if isinstance(n.op, ast.USub) else v)
+        if isinstance(n, ast.BoolOp):
+            vals = [go(v) for v in n.values]
+            out = vals[0]
+            for v in vals[1:]:
+                out = (out & v) if isinstance(n.op, ast.And) else (out | v)
+            return out
+        if isinstance(n, ast.Compare):
+            left, out = go(n.left), None
+            for op, comp in zip(n.ops, n.comparators):
+                right = go(comp)
+                term = getattr(left, _CMP[type(op)])(right)
+                out = term if out is None else (out & term)
+                left = right
+            return out
+        if isinstance(n, ast.Call):
+            f, args = n.func.id, [go(a) for a in n.args]
+            if f == "where":
+                return pl.when(args[0]).then(args[1]).otherwise(args[2])
+            if f == "clip":
+                return args[0].clip(args[1], args[2])
+            if f == "min":
+                return pl.min_horizontal(*args)
+            if f == "max":
+                return pl.max_horizontal(*args)
+            return getattr(args[0], f)()
+        raise SpecError(f"unsupported expression {ast.unparse(n)!r}")
+    return go(tree)
