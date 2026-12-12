@@ -8,8 +8,11 @@ Format 2 (recommended), recognised by a `utilities:` block:
 
 * p.name, p.name[i, j]   -> parameters, optionally indexed by an alternative
                             or by data (p.asc[alt, person.income_group])
-* dotted names           -> data (skim.car_time, person.age, hh.cars)
-* skim[alt].fare         -> the skim named "<alt>_fare"
+* dotted names           -> data (od.car_time, person.age, hh.cars)
+* od.X / do.X            -> skim X from origin to destination at the outbound
+                            period / from destination to origin at the return
+                            period
+* od[alt].fare           -> the skim named "<alt>_fare" (also do[alt].fare)
 * bare names             -> loop variables of a template (for alt in pt) or
                             local names declared under `derived:`
 * functions              -> log, exp, min, max, where, clip, clamp, abs,
@@ -39,11 +42,16 @@ NAMESPACES = {
     "hh",
     "orig",     # zone attributes at the origin
     "dest",     # zone attributes at the destination / candidate zone
-    "skim",     # level of service, looked up at (orig, dest, period)
-    "skim_back",  # return leg of a tour: looked up at (dest, orig, back_period)
+    "od",       # level of service, origin to destination at the outbound period
+    "do",       # level of service, destination to origin at the return period (back_period)
     "logsum",   # logsum of another compiled model
 }
 PARAM = "p"
+# Earlier names for od and do: rejected with an error that names the new one
+OLD_NAMESPACES = {
+    "skim": ("od", "origin to destination, outbound period"),
+    "skim_back": ("do", "destination to origin, return period"),
+}
 FUNCTIONS = {"log", "exp", "min", "max", "where", "clip", "clamp", "abs", "sqrt", "boxcox"}
 
 _ALLOWED_NODES = (
@@ -60,9 +68,22 @@ class SpecError(ValueError):
     """Raised when a spec breaks the grammar or is internally inconsistent."""
 
 
+def _old_name_error(where: str, old: str) -> SpecError:
+    new, meaning = OLD_NAMESPACES[old]
+    return SpecError(f"{where}: '{old}.' was renamed; write '{new}.' ({meaning})")
+
+
+def _reject_old_names(tree: ast.AST, where: str) -> None:
+    """skim./skim_back. (and skim[alt]) are gone: say what replaced them."""
+    for node in ast.walk(tree):
+        if (isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.value, ast.Name)
+                and node.value.id in OLD_NAMESPACES):
+            raise _old_name_error(where, node.value.id)
+
+
 @dataclass(frozen=True)
 class Ref:
-    """A data reference such as skim.car_time or person.age."""
+    """A data reference such as od.car_time or person.age."""
     ns: str
     name: str
 
@@ -254,7 +275,7 @@ def _parse_shadow_price(raw, where: str) -> ShadowPrice | None:
     segment = None
     if raw.get("segment"):
         segment = _parse_ref(raw["segment"], f"{where}.shadow_price.segment")
-        if segment.ns in ("dest", "orig", "skim", "logsum"):
+        if segment.ns in ("dest", "orig", "od", "do", "logsum"):
             raise SpecError(f"{where}.shadow_price.segment must be a chooser attribute, got {segment}")
     return ShadowPrice(target, segment)
 
@@ -287,6 +308,7 @@ def _parse(source: str, where: str) -> ast.Expression:
         tree = ast.parse(str(source), mode="eval")
     except SyntaxError as exc:
         raise SpecError(f"{where}: cannot parse {source!r}: {exc.msg}") from None
+    _reject_old_names(tree, where)
     for node in ast.walk(tree):
         if not isinstance(node, _ALLOWED_NODES):
             raise SpecError(f"{where}: '{type(node).__name__}' is not allowed in specs: {source!r}")
@@ -303,6 +325,8 @@ def _parse(source: str, where: str) -> ast.Expression:
 
 def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:
     ns, _, name = str(text).partition(".")
+    if ns in OLD_NAMESPACES:
+        raise _old_name_error(where, ns)
     if not ns.isidentifier() or not name.isidentifier() or ns == PARAM or (strict and ns not in NAMESPACES):
         raise SpecError(f"{where}: {text!r} is not a valid data reference")
     return Ref(ns, name)
@@ -384,7 +408,8 @@ def _parse_v2(raw: dict) -> ChoiceModel:
     local_trees: dict[str, ast.AST] = {}
     used: set[str] = set()
     for lname, src in (raw.get("derived") or {}).items():
-        if not str(lname).isidentifier() or lname in FUNCTIONS or lname == PARAM:
+        if (not str(lname).isidentifier() or lname in FUNCTIONS or lname == PARAM
+                or lname in NAMESPACES or lname in OLD_NAMESPACES):
             raise SpecError(f"{where}.derived: {lname!r} is not a valid local name")
         tree = _parse_v2_expr(src, f"{where}.derived.{lname}", local_trees, None, used)
         if _param_names(tree):
@@ -497,7 +522,7 @@ def _expand_block(block: dict, alts: list, sets: dict, where: str, require_all: 
 
 
 class _Expand(ast.NodeTransformer):
-    """Substitute loop variables and local names; rewrite skim[alt].field."""
+    """Substitute loop variables and local names; rewrite od[alt].field and do[alt].field."""
 
     def __init__(self, locals_, loop, used):
         self.locals, self.loop, self.used = locals_, loop, used
@@ -514,10 +539,10 @@ class _Expand(ast.NodeTransformer):
         v = node.value
         if isinstance(v, ast.Name):            # namespace.name: never substitute the namespace
             return node
-        if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ("skim", "skim_back"):
+        if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ("od", "do"):
             v.slice = self.visit(v.slice)
             if not (isinstance(v.slice, ast.Constant) and isinstance(v.slice.value, str)):
-                raise SpecError(f"skim[...] needs a loop variable or a quoted name: {ast.unparse(node)!r}")
+                raise SpecError(f"{v.value.id}[...] needs a loop variable or a quoted name: {ast.unparse(node)!r}")
             return ast.Attribute(ast.Name(v.value.id, ast.Load()), f"{v.slice.value}_{node.attr}", ast.Load())
         return self.generic_visit(node)
 
@@ -532,6 +557,7 @@ def _parse_v2_expr(source, where, locals_, loop, used) -> ast.AST:
         tree = ast.parse(text, mode="eval")
     except SyntaxError as exc:
         raise SpecError(f"{where}: cannot parse {text!r}: {exc.msg}") from None
+    _reject_old_names(tree, where)
     try:
         body = _Expand(locals_, loop, used).visit(tree.body)
     except SpecError as exc:

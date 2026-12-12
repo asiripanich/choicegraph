@@ -20,7 +20,7 @@ what it varies with.
 * mixed   : a product of an od factor and a segment factor, such as
             cost / income. Stored as the two factors and multiplied in the loop.
 
-Terms that mix the two in any other way (min(skim.dist, hh.x), say), nests
+Terms that mix the two in any other way (min(od.dist, hh.x), say), nests
 deeper than one level, or availability conditions that mix the two raise
 FusedSpecError: use the NumPy path for those models.
 
@@ -43,7 +43,7 @@ from .engine import _BINOPS, _CMPOPS, _FUNCS, BoundModel, CompiledModel
 from .shadow import ShadowPrices
 from .spec import Ref, SpecError
 
-OD_NS = {"skim", "dest", "orig"}
+OD_NS = {"od", "dest", "orig"}
 SEG, OD, MIXED = 0, 1, 2
 
 
@@ -307,8 +307,8 @@ def compile_fused(dest: CompiledModel, mode: CompiledModel) -> FusedDestinationM
         raise FusedSpecError(f"{dspec.name}: destination availability is not supported by the kernel")
     if mspec.alternatives_from:
         raise FusedSpecError(f"{mspec.name}: mode model must have named alternatives")
-    if any(r.ns == "skim_back" for r in mspec.requires()):
-        raise FusedSpecError(f"{mspec.name}: return-leg skims (skim_back) are not supported by the kernel")
+    if any(r.ns == "do" for r in mspec.requires()):
+        raise FusedSpecError(f"{mspec.name}: return-leg skims (do.) are not supported by the kernel")
     names = mspec.alternative_names
     alt_index = {a: j for j, a in enumerate(names)}
     nest_of = np.full(len(names), -1, dtype=np.int64)
@@ -388,7 +388,7 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
         return model.parameter(name, tuple(str(e.value) for e in elts))
     if isinstance(node, ast.Attribute):
         ns, name = node.value.id, node.attr
-        if ns == "skim":
+        if ns == "od":
             return np.asarray(ctx.skims.matrix(name, period), dtype=float)
         if ns == "dest":
             return ctx.zone_values(name, zone_ids)[None, :]

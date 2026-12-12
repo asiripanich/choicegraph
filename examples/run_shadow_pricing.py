@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from stmchoice import DataContext, Skims, compile_model, load_spec, run_destination, solve_shadow_prices
-from stmchoice.fused import compile_fused
+from choicegraph import DataContext, Skims, compile_model, load_spec, run_destination, solve_shadow_prices
+from choicegraph.fused import compile_fused
 from run_fractional import mode, tours_from_segments
 from toy_data import build_fractional_context
 

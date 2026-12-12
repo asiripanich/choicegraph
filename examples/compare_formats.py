@@ -3,8 +3,8 @@ from pathlib import Path
 
 import numpy as np
 
-from stmchoice import compile_model, load_spec
-from stmchoice.dsl import load_python_spec
+from choicegraph import compile_model, load_spec
+from choicegraph.dsl import load_python_spec
 from toy_data import build_context
 
 HERE = Path(__file__).parent

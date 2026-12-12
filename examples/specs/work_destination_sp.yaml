@@ -18,5 +18,5 @@ alternatives:
     utility: >
       dest.log_jobs
       + theta_logsum * logsum.tour_mode
-      + b_dist * skim.dist
+      + b_dist * od.dist
       + b_cbd * dest.is_cbd

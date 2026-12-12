@@ -12,11 +12,11 @@ from yaml import safe_load
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from stmchoice import (  # noqa: E402
+from choicegraph import (  # noqa: E402
     DataContext, RandomStreams, ShadowPrices, Skims, SpecError, apply_shadow_prices, compile_model,
     load_spec, parse_spec, run_destination, solve_shadow_prices,
 )
-from stmchoice.fused import compile_fused  # noqa: E402
+from choicegraph.fused import compile_fused  # noqa: E402
 from run_fractional import mode, tours_from_segments  # noqa: E402
 from toy_data import build_context, build_fractional_context  # noqa: E402
 
@@ -72,7 +72,7 @@ alternatives_from: zones
 od: {orig: chooser.home_zone}
 alternatives:
   zone:
-    utility: b * skim.dist
+    utility: b * od.dist
 """
 
 
@@ -86,7 +86,7 @@ def test_spec_parses_shadow_price_block():
 
 @pytest.mark.parametrize("block, message", [
     ("shadow_price: {target: chooser.x}", "dest"),
-    ("shadow_price: {target: dest.jobs, segment: skim.dist}", "segment"),
+    ("shadow_price: {target: dest.jobs, segment: od.dist}", "segment"),
     ("shadow_price: {target: dest.jobs, weight: 2}", "weight"),
     ("shadow_price: dest.jobs", "mapping"),
 ])
@@ -109,14 +109,14 @@ alternatives:
 
 
 def test_dsl_shadow_price_matches_yaml():
-    from stmchoice.dsl import alternative, chooser, coef, dest, hh, logsum, model, skim
+    from choicegraph.dsl import alternative, chooser, coef, dest, hh, logsum, model, od
     spec = model(
         "work_destination", choosers="tours", filter=chooser.purpose == "work", alternatives_from="zones",
         od=dict(orig=chooser.home_zone, period=chooser.period),
         coefficients="../coefficients/work_destination.csv",
         shadow_price=dict(target=dest.jobs, segment=hh.income_group),
         alternatives=dict(zone=alternative(dest.log_jobs + coef.theta_logsum * logsum.tour_mode
-                                           + coef.b_dist * skim.dist + coef.b_cbd * dest.is_cbd)),
+                                           + coef.b_dist * od.dist + coef.b_cbd * dest.is_cbd)),
     )
     assert spec.shadow_price == load_spec(SPECS / "work_destination_sp.yaml").shadow_price
 

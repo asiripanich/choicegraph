@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from stmchoice import RandomStreams, compile_model, load_spec, od_matrices
-from stmchoice.engine import BRANCH_ID
+from choicegraph import RandomStreams, compile_model, load_spec, od_matrices
+from choicegraph.engine import BRANCH_ID
 from toy_data import build_fractional_context, micro_population
 
 HERE = Path(__file__).parent

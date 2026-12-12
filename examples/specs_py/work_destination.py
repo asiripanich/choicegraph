@@ -1,5 +1,5 @@
 """Work destination choice: the Python version of specs/work_destination.yaml."""
-from stmchoice.dsl import alternative, chooser, coef, dest, logsum, model, skim
+from choicegraph.dsl import alternative, chooser, coef, dest, logsum, model, od
 
 spec = model(
     "work_destination",
@@ -12,7 +12,7 @@ spec = model(
         zone=alternative(
             dest.log_jobs
             + coef.theta_logsum * logsum.tour_mode
-            + coef.b_dist * skim.dist
+            + coef.b_dist * od.dist
             + coef.b_cbd * dest.is_cbd
         ),
     ),

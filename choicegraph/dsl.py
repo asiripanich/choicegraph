@@ -6,13 +6,13 @@ touched while a spec is built. The finished tree is handed to the same
 parser the YAML path uses, so the grammar, linearity and structure checks
 are shared, not duplicated.
 
-    from stmchoice.dsl import alternative, chooser, coef, hh, model, nest, skim
+    from choicegraph.dsl import alternative, chooser, coef, hh, model, nest, od
 
     spec = model(
         "tour_mode", choosers="tours",
         od=dict(orig=chooser.home_zone, dest=chooser.dest_zone, period=chooser.period),
         alternatives=dict(
-            car=alternative(coef.asc_car + coef.b_ivt * skim.car_time,
+            car=alternative(coef.asc_car + coef.b_ivt * od.car_time,
                             available=hh.cars > 0),
             ...
         ),
@@ -30,7 +30,7 @@ from pathlib import Path
 from .spec import NAMESPACES, ChoiceModel, SpecError, parse_spec
 
 __all__ = [
-    "E", "coef", "chooser", "person", "hh", "orig", "dest", "skim", "logsum",
+    "E", "coef", "chooser", "person", "hh", "orig", "dest", "od", "do", "logsum",
     "log", "exp", "minimum", "maximum", "where", "clip", "absolute", "sqrt",
     "alternative", "nest", "model", "load_python_spec",
 ]
@@ -110,7 +110,7 @@ class E:
 
 
 class _Namespace:
-    """Data references: skim.car_time or skim["car_time"]."""
+    """Data references: od.car_time or od["car_time"]."""
 
     def __init__(self, ns: str):
         object.__setattr__(self, "_ns", ns)
@@ -140,8 +140,8 @@ class _Coefficients:
 
 
 coef = _Coefficients()
-chooser, person, hh, orig, dest, skim, logsum = (
-    _Namespace(n) for n in ("chooser", "person", "hh", "orig", "dest", "skim", "logsum")
+chooser, person, hh, orig, dest, od, do, logsum = (
+    _Namespace(n) for n in ("chooser", "person", "hh", "orig", "dest", "od", "do", "logsum")
 )
 
 
@@ -193,7 +193,7 @@ def model(name: str, *, choosers: str, alternatives: dict[str, dict], nests: dic
 
 
 # ---------------------------------------------------------------- loading
-_ALLOWED_IMPORTS = {"stmchoice.dsl", "__future__"}
+_ALLOWED_IMPORTS = {"choicegraph.dsl", "__future__"}
 _BANNED_NAMES = {"open", "exec", "eval", "compile", "__import__", "getattr", "setattr",
                  "globals", "locals", "vars", "input", "breakpoint"}
 
@@ -206,10 +206,10 @@ def lint_python_spec(source: str, filename: str = "<spec>") -> list[str]:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 problems.append(f"{filename}:{node.lineno}: 'import {alias.name}' is not allowed; "
-                                f"spec modules may only import from stmchoice.dsl")
+                                f"spec modules may only import from choicegraph.dsl")
         elif isinstance(node, ast.ImportFrom) and node.module not in _ALLOWED_IMPORTS:
             problems.append(f"{filename}:{node.lineno}: 'from {node.module} import ...' is not allowed; "
-                            f"spec modules may only import from stmchoice.dsl")
+                            f"spec modules may only import from choicegraph.dsl")
         elif isinstance(node, ast.Name) and node.id in _BANNED_NAMES:
             problems.append(f"{filename}:{node.lineno}: {node.id!r} is not allowed in a spec module")
         elif isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.While, ast.Try, ast.With,
@@ -225,7 +225,7 @@ def load_python_spec(path: str | Path, name: str = "spec") -> ChoiceModel:
     problems = lint_python_spec(source, str(path))
     if problems:
         raise SpecError("spec module failed lint:\n  " + "\n  ".join(problems))
-    namespace: dict = {"__name__": f"stmchoice_spec_{path.stem}"}
+    namespace: dict = {"__name__": f"choicegraph_spec_{path.stem}"}
     exec(compile(source, str(path), "exec"), namespace)
     model_ = namespace.get(name)
     if not isinstance(model_, ChoiceModel):

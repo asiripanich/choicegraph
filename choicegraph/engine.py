@@ -227,7 +227,7 @@ class BoundModel:
                 out = ctx.zone_values(ref.name, self.alt_ids)[None, :]
             else:
                 out = ctx.zone_values(ref.name, self._od("dest"))
-        elif ref.ns == "skim":
+        elif ref.ns == "od":
             orig, period = self._od("orig"), self._od("period")
             if template:
                 shape = (self.n, self.J)
@@ -236,9 +236,9 @@ class BoundModel:
                                        period.broadcast(shape))
             else:
                 out = ctx.skims.lookup(ref.name, orig, self._od("dest"), period)
-        elif ref.ns == "skim_back":                    # return leg: dest -> orig at back_period
+        elif ref.ns == "do":                           # return leg: dest -> orig at back_period
             if template:
-                raise SpecError("skim_back is not supported with alternatives_from (destination choice)")
+                raise SpecError("do. (return leg) is not supported with alternatives_from (destination choice)")
             out = ctx.skims.lookup(ref.name, self._od("dest"), self._od("orig"), self._od("back_period"))
         elif ref.ns == "logsum":
             out = self._submodel_logsum(ref.name, template)

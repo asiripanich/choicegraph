@@ -3,8 +3,8 @@ from pathlib import Path
 
 import polars as pl
 
-from stmchoice import RandomStreams, compile_model, load_spec
-from stmchoice.pipeline import Step, run_pipeline
+from choicegraph import RandomStreams, compile_model, load_spec
+from choicegraph.pipeline import Step, run_pipeline
 from toy_data import build_context
 
 HERE = Path(__file__).parent
