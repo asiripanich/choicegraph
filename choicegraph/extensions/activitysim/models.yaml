@@ -7,6 +7,13 @@
 # Models are added here as they are ported and checked against ActivitySim 1.6.0;
 # see docs/extensions/activitysim.md for the coverage list.
 models:
+  accessibility:
+    description: >
+      Zone accessibility (ActivitySim's compute_accessibility): for each zone, log(1 + the
+      sum over destination zones) of each column's expression. The project's spec names
+      the columns; a second spec covers columns at other periods.
+    choosers: zones
+    kind: accessibility
   auto_ownership:
     description: Number of cars each household owns (ActivitySim's auto_ownership_simulate).
     choosers: households

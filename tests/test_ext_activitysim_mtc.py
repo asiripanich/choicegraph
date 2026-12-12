@@ -17,13 +17,13 @@ def test_starter_project_runs_activitysim_models_in_order():
     decl = ProjectDecl.load(MTC)
     assert decl.packages == ["mtc", "activitysim"]
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
-    assert [s.label for s in steps] == ["accessibility", "auto_ownership"]
+    assert [s.label for s in steps] == ["accessibility_peak", "accessibility_offpeak", "auto_ownership"]
 
 
 def test_use_step_takes_the_extensions_definition():
     from choicegraph.core.project import ProjectDecl
     decl = ProjectDecl.load(MTC)
-    step = decl.declarations(decl.packages).packages["activitysim"].steps[1]
+    step = decl.declarations(decl.packages).packages["activitysim"].steps[2]
     assert step.kind == "model" and step.target.endswith("auto_ownership.yaml")
     assert step.options["use"] == "activitysim.auto_ownership"
     assert step.options["as"] == "auto_ownership" and step.options["choosers"] == "households"

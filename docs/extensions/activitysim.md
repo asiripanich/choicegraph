@@ -32,9 +32,36 @@ covers every model ActivitySim 1.6.0 registers.
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done |
 | group choices | daily activity pattern (CDAP), joint tour participation | joint choice done |
-| accessibility | zone accessibility, disaggregate accessibility | zone accessibility as a project step |
+| accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
 
 ## Kinds
+
+### accessibility
+
+Zone columns summed over every destination zone, as ActivitySim's
+compute_accessibility writes them: for each zone, log(1 + the sum over destinations)
+of each column's expression. The project's spec uses the usual grammar. Each option
+is a column, and its utility is the expression for one origin and destination, with
+`od.X` out at `period`, `do.X` back at `back_period` and `dest.X` the destination's
+columns. Columns at other periods go in a second spec:
+
+```yaml
+model: accessibility_peak
+unit: zones
+od: {orig: chooser.zone_id, period: AM, back_period: PM}
+coefficients: accessibility.csv          # the constants: dispersion_auto, ...
+alternatives: [auPkRetail, auPkTotal]
+utilities:
+  auPkRetail: dest.RETEMPN * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
+  auPkTotal: dest.TOTEMP * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
+```
+
+```yaml
+- use: activitysim.accessibility
+  spec: models/accessibility_peak.yaml
+```
+
+The columns go on the zones for the year. Nothing is chosen, so the step logs nothing.
 
 ### generation
 

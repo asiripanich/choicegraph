@@ -11,7 +11,6 @@ this project's own; the models themselves come from the activitysim extension.
 | `inputs.py` | Reads MWCOG's land use, synthetic households and persons CSV files and the skims |
 | `packages/mwcog/entities.yaml` | MWCOG's columns, and its annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/steps.py` | Python steps (accessibility) |
 | `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
 
 Zones keep their TAZ numbers (1, 2, 7 ... 60), as `skims.omx` and ActivitySim's
@@ -29,7 +28,7 @@ choicegraph run choicegraph/extensions/activitysim/projects/mwcog --option data_
 | ActivitySim step | Here | Checked against ActivitySim 1.6.0 |
 |---|---|---|
 | initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/mwcog/entities.yaml` | Every annotated column matches on all 53 zones, 29,972 households and 40,137 persons |
-| compute_accessibility | `steps.accessibility` | All 10 columns match on all 53 zones |
+| compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 10 columns match on all 53 zones |
 | work_from_home | `models/work_from_home.yaml` | Shares within noise over 5 seeds |
 | transit_pass_subsidy | `models/transit_pass_subsidy.yaml` | Same shares (MWCOG's coefficients give everyone a subsidy) |
 | transit_pass_ownership | `models/transit_pass_ownership.yaml` | Shares within noise over 5 seeds |

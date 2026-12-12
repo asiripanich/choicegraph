@@ -9,7 +9,6 @@ order, and every spec, coefficients file and constant in it is this project's ow
 | `inputs.py` | Reads ActivitySim's land_use, households and persons CSV files and the skims |
 | `packages/mtc/entities.yaml` | MTC's columns, and ActivitySim's annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/steps.py` | Python steps (accessibility) |
 | `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
 
 The tables and links (zones, households, persons, tours, `home_zone`, `work_zone` and
@@ -29,7 +28,7 @@ The first run makes a float32 skim store from `skims.omx` in `skims/`.
 | ActivitySim step | Here | Checked against ActivitySim 1.6.0 |
 |---|---|---|
 | initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/mtc/entities.yaml` | Every annotated column matches on all 25 zones, 5,000 households and 8,212 persons |
-| compute_accessibility | `steps.accessibility` | All 10 columns match on all 25 zones |
+| compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 10 columns match on all 25 zones |
 | auto_ownership_simulate | `models/auto_ownership.yaml` | Shares by car count within noise over 10 seeds |
 
 Auto ownership reads each worker's work zone. Until workplace location is in the
