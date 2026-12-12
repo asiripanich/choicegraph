@@ -14,7 +14,9 @@ The step's `with:` names everything the rows get, so nothing is hidden:
                                       # {person: point_person}: a link of the new rows that
                                       # takes the chooser's column (a household's tours
                                       # belong to its point person)
-    counts:  mandatory_tour_frequency_alternatives.csv   # beside package.yaml
+    counts:  mandatory_tour_frequency_alternatives.csv   # beside package.yaml; left out when
+                                      # the spec has alternatives_from: a table whose
+                                      # columns are the counts (96 non-mandatory alternatives)
     types:   [work, school]           # count columns, in the order rows are numbered
     columns:                          # where the row's type and numbers go
       type: tour_type                 #   required
@@ -26,6 +28,15 @@ The step's `with:` names everything the rows get, so nothing is hidden:
     links:                            # links of the new rows, by type, from the chooser's links (optional)
       destination: {work: work_zone, school: school_zone}
     lasts: year                       # year: the rows are gone next year; forever: they stay
+    extend:                           # optional: ActivitySim's extend_tour_counts
+      probs: non_mandatory_tour_frequency_extension_probs.csv   # beside package.yaml
+      by: [ptype, has_mandatory_tour, has_joint_tour]           # chooser columns the file matches
+
+With extend:, a chooser with 1 to 4 rows in all may get more rows of a type whose count
+is the most any alternative has (2 escort tours, 1 of the others): 0, 1 or 2 more, drawn
+with the cumulative probabilities 0_tours, 1_tours, 2_tours of the file's row that matches
+the chooser's `by` columns and the type (nonmandatory_tour_type, 1 for the first type in
+types:). Each type draws from its own random stream, keyed by chooser. Micro mode only.
 
 Every logged choice row makes its rows with the row's weight, so in micro mode
 each chooser gets the rows of its chosen alternative, and in fractional mode a
@@ -40,7 +51,8 @@ import polars as pl
 from ...core.choice import run_named
 from ...spec import SpecError
 
-_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts", "links"}
+_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts", "links", "extend"}
+_EXTEND = ["0_tours", "1_tours", "2_tours"]
 _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
 
@@ -48,6 +60,10 @@ def generation(step, model, compiled):
     opts = _options(step, model)
     choosers = step.choosers(model)
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
+    entities = step.project.declarations.entities
+    entity = model.alternatives_from if model.alternatives_from in entities else None
+    if entity is not None and entity not in data.tables:  # alternatives from a table like nmtf_alts
+        data = data.with_table(entity, step.table(entity), entities[entity].key)
     result = run_named(
         compiled,
         data,
@@ -56,8 +72,18 @@ def generation(step, model, compiled):
         streams=step.project.streams,
         kind=step.mode,
         explain=step.step.options.get("explain", True),
+        entity=entity,
     )
-    rows = make_rows(result, _counts(step, model, opts, result.labels), opts)
+    if entity is None:
+        labels, chosen = result.labels, result.options
+    else:  # the choice is logged as the alternatives table's key
+        keys = np.sort(data.table(entity)[entities[entity].key].to_numpy())
+        labels, chosen = [str(k) for k in keys], np.searchsorted(keys, result.options)
+    counts = _counts(step, model, opts, labels, data)
+    per = counts[chosen]  # logged rows x types
+    if opts.get("extend"):
+        per = _extend(step, model, opts, choosers, result, per, counts.max(axis=0))
+    rows = make_rows(result, per, opts)
     if rows.height:
         entity = step.project.declarations.entities[opts["makes"]]
         keys = step.world.new_keys(opts["makes"], rows.height)
@@ -120,12 +146,11 @@ def _set_links(step, model, opts, choosers, rows, keys) -> None:
             step.world.link(link.id, np.concatenate(src), np.concatenate(dst).astype(np.int64), step.year)
 
 
-def make_rows(result, counts: np.ndarray, opts: dict) -> pl.DataFrame:
-    """One row per count of each type in each logged choice row's alternative.
+def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
+    """One row per count of each type in each logged choice row.
 
-    counts: (alternatives x types) array, in the order of result.labels and opts["types"]."""
+    per: (logged rows x types) counts, in the order of opts["types"]."""
     types, cols = opts["types"], opts["columns"]
-    per = counts[result.options]  # logged rows x types
     n = per.sum(axis=1)
     parent = np.repeat(result.keys, n)
     weight = np.repeat(result.weight, n)
@@ -153,7 +178,7 @@ def _options(step, model) -> dict:
     unknown = set(opts) - _KEYS
     if unknown:
         raise SpecError(f"{where}: unknown with: keys {sorted(unknown)}; use {sorted(_KEYS)}")
-    missing = [k for k in ("makes", "link", "counts", "types", "columns", "lasts") if k not in opts]
+    missing = [k for k in ("makes", "link", "types", "columns", "lasts") if k not in opts]
     if missing:
         raise SpecError(f"{where}: with: needs {missing}")
     decl = step.project.declarations
@@ -179,17 +204,70 @@ def _options(step, model) -> dict:
     return opts
 
 
-def _counts(step, model, opts, labels) -> np.ndarray:
-    path = step.package.root / opts["counts"]
-    if not path.exists():
-        raise SpecError(f"{model.name}: counts file {opts['counts']} is not beside package.yaml")
-    t = pl.read_csv(path, comment_prefix="#")
+def _counts(step, model, opts, labels, data) -> np.ndarray:
+    """(alternatives x types) counts, in the order of labels: from the counts file, or
+    from the columns of the spec's alternatives table when counts: is left out."""
+    if "counts" not in opts:
+        table = model.alternatives_from if isinstance(model.alternatives_from, str) else None
+        if table is None:
+            raise SpecError(f"{model.name}: with: needs counts:, or a spec with alternatives_from: a table")
+        t = data.table(table)
+        key = step.project.declarations.entities[table].key
+        where = f"the {table} table"
+        t = t.with_columns(pl.col(key).cast(pl.String).alias("alt"))
+    else:
+        path = step.package.root / opts["counts"]
+        if not path.exists():
+            raise SpecError(f"{model.name}: counts file {opts['counts']} is not beside package.yaml")
+        t = pl.read_csv(path, comment_prefix="#")
+        where = opts["counts"]
     missing = [c for c in ["alt", *opts["types"]] if c not in t.columns]
     if missing:
-        raise SpecError(f"{model.name}: {opts['counts']} lacks columns {missing}")
+        raise SpecError(f"{model.name}: {where} lacks columns {missing}")
     t = t.with_columns(pl.col("alt").cast(pl.String))
     absent = sorted(set(labels) - set(t["alt"]))
     if absent:
-        raise SpecError(f"{model.name}: {opts['counts']} has no row for alternatives {absent}")
+        raise SpecError(f"{model.name}: {where} has no row for alternatives {absent}")
     t = pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left")
     return t.select(opts["types"]).to_numpy().astype(np.int64)
+
+
+def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
+    """ActivitySim's extend_tour_counts: more rows of a type whose count is at its most."""
+    ext = opts["extend"]
+    where = f"{model.name}: extend:"
+    if step.mode != "micro":
+        raise SpecError(f"{where} draws extra rows, so it runs in micro mode only")
+    if not isinstance(ext, dict) or set(ext) != {"probs", "by"}:
+        raise SpecError(f"{where} needs probs: (a file beside package.yaml) and by: (chooser columns)")
+    path = step.package.root / ext["probs"]
+    if not path.exists():
+        raise SpecError(f"{where} probs file {ext['probs']} is not beside package.yaml")
+    probs = pl.read_csv(path, comment_prefix="#")
+    by = list(ext["by"])
+    missing = [c for c in [*by, "nonmandatory_tour_type", *_EXTEND] if c not in probs.columns]
+    if missing:
+        raise SpecError(f"{where} {ext['probs']} lacks columns {missing}")
+    absent = [c for c in by if c not in choosers.columns]
+    if absent:
+        raise SpecError(f"{where} by: names {absent}, which are not columns of {model.choosers}")
+    at = _rows_at(step, model, choosers, pl.DataFrame({"_parent": result.keys}))
+    who = choosers[at].select(*[pl.col(c).cast(pl.Int64) for c in by])
+    per = per.copy()
+    eligible = (per.sum(axis=1) >= 1) & (per.sum(axis=1) <= 4)
+    for i, typ in enumerate(opts["types"]):
+        rows = np.flatnonzero(eligible & (per[:, i] == most[i]))
+        if not rows.size:
+            continue
+        p = who[rows].join(
+            probs.filter(pl.col("nonmandatory_tour_type") == i + 1).select(*by, *_EXTEND),
+            on=by,
+            how="left",
+            maintain_order="left",
+        )
+        cum = p.select(_EXTEND).to_numpy().astype(float)
+        if np.isnan(cum).any():
+            raise SpecError(f"{where} {ext['probs']} has no row for some {typ} choosers' {by}")
+        u = step.project.streams.step(f"{model.name}.extend.{typ}@{step.year}").uniform(result.keys[rows])[:, 0]
+        per[rows, i] += (u[:, None] >= cum[:, :2]).sum(axis=1)
+    return per

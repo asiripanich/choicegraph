@@ -114,6 +114,23 @@ models:
       logsum of each zone. Sets the tours' destination link.
     choosers: tours
     link: destination
+  non_mandatory_tour_frequency:
+    description: >
+      Each person's non-mandatory tours (ActivitySim's non_mandatory_tour_frequency): the
+      spec chooses among an alternatives table (alternatives_from) whose columns count the
+      tours of each type, and the rows are made and numbered as ActivitySim makes them. The
+      step's with: can name extend: (ActivitySim's extend_tour_counts), whose probabilities
+      file may add up to two more tours of a type that is at its most.
+    choosers: persons
+    kind: generation
+    as: non_mandatory_tour_frequency
+    with:
+      makes: tours
+      link: person
+      types: [escort, shopping, othmaint, othdiscr, eatout, social]
+      columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
+      set: {tour_category: non_mandatory, number_of_participants: 1}
+      lasts: year
   joint_tour_scheduling:
     description: >
       Each joint tour's start and end hour (ActivitySim's joint_tour_scheduling), among the

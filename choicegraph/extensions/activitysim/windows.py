@@ -13,9 +13,13 @@ tour's person. A spec on tour_participants names windows.participant_overlaps:
 the longest overlap of the participant's person with any other member, by kind
 (ActivitySim's person_time_window_overlap).
 
+A spec on persons names windows.person_windows, which adds max_window: the
+person's longest run of free hours (ActivitySim's person_max_window).
+
 A person is free in an hour unless the hour lies strictly inside one of their
 tours (start < hour < end), as in ActivitySim's timetable, over the hours of
-the tdd_alts table. For each pair of members, the overlap is the longest run
+the tdd_alts table. A person's tours are those they lead (tours.person) and the
+joint tours they go on (tour_participants), once scheduled. For each pair of members, the overlap is the longest run
 of hours both are free; a household's value is the longest overlap among its
 adult pairs (adult), child pairs (child) and adult-child pairs (adult_child),
 0 where it has no such pair. It reads the persons' household link and their
@@ -65,6 +69,24 @@ def participant_overlaps(ctx, participants: pl.DataFrame) -> pl.DataFrame:
     return _fill(out.drop("person"))
 
 
+def person_windows(ctx, persons: pl.DataFrame) -> pl.DataFrame:
+    key = ctx.project.declarations.entities["persons"].key
+    ids = persons[key].to_numpy()
+    free = free_hours(ids, _person_tours(ctx), _hours(ctx))
+    return pl.DataFrame({key: ids, "max_window": longest_run(free)})
+
+
+def _person_tours(ctx) -> pl.DataFrame:
+    """person, start, end of every tour a person leads or goes on."""
+    tkey = ctx.project.declarations.entities["tours"].key
+    tours = ctx.table("tours").select(tkey, "person", "start", "end")
+    if "tour_participants" not in ctx.project.declarations.entities:
+        return tours.drop(tkey)
+    joint = ctx.table("tour_participants").select("tour", "person")
+    joint = joint.join(tours.select(pl.col(tkey).alias("tour"), "start", "end"), on="tour", how="inner").drop("tour")
+    return pl.concat([tours.drop(tkey), joint.select(tours.drop(tkey).columns)], how="vertical_relaxed")
+
+
 def _fill(df: pl.DataFrame) -> pl.DataFrame:
     return df.with_columns(pl.col(c).fill_null(0).cast(pl.Int64) for c in OVERLAPS.values())
 
@@ -92,13 +114,15 @@ def _overlapping_pairs(ctx) -> pl.DataFrame:
     if "adult" not in persons.columns:
         raise SpecError("windows.household_overlaps reads persons.adult; declare it (age >= 18)")
     hours = _hours(ctx)
-    free = free_hours(persons["person_id"].to_numpy(), ctx.table("tours"), hours)
+    free = free_hours(persons["person_id"].to_numpy(), _person_tours(ctx), hours)
     pairs = _pairs(persons.select("person_id", "household", "adult").with_columns(pl.int_range(pl.len()).alias("row")))
     run = longest_run(free[pairs["row"].to_numpy()] & free[pairs["row_right"].to_numpy()])
     return pairs.with_columns(pl.Series("overlap", run))
 
 
 def _hours(ctx) -> np.ndarray:
+    """The tdd_alts hours. ActivitySim's timetable pads the day with an hour at each end,
+    but its run lengths (overlap.rle) leave the padding out, so it is left out here too."""
     tdd = ctx.table("tdd_alts")
     return np.arange(int(tdd["start"].min()), int(tdd["end"].max()) + 1)
 

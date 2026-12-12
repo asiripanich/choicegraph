@@ -42,3 +42,9 @@ steps:
     spec: models/joint_tour_destination.yaml
   - use: activitysim.joint_tour_scheduling
     spec: models/joint_tour_scheduling.yaml
+  - use: activitysim.non_mandatory_tour_frequency
+    spec: models/non_mandatory_tour_frequency.yaml
+    with:
+      extend:
+        probs: non_mandatory_tour_frequency_extension_probs.csv
+        by: [ptype, has_mandatory_tour, has_joint_tour]
