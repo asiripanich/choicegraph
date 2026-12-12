@@ -282,7 +282,7 @@ class DataContext:
             raise DataError(f"{int(bad.sum())} keys have no match in {table}")
         return order[pos]
 
-    def check(self, choosers: pl.DataFrame, refs: set[Ref], submodels: set[str] = frozenset()) -> list[str]:
+    def check(self, choosers: pl.DataFrame, refs: set[Ref], submodels: set[str] | frozenset[str] = frozenset()) -> list[str]:
         """List every reference that cannot be resolved, without computing anything."""
         problems = []
         chooser_cols = set(choosers.columns)
@@ -291,11 +291,13 @@ class DataContext:
             if r.ns == "chooser" and r.name not in chooser_cols:
                 problems.append(f"{r}: no column {r.name!r} on the chooser table")
             elif r.ns in self.relations:
-                if self.relations[r.ns] == "chooser":
+                rel = self.relations[r.ns]
+                if rel == "chooser":
                     if r.name not in chooser_cols:
                         problems.append(f"{r}: no column {r.name!r} on the chooser table")
                 else:
-                    table, _ = self.relations[r.ns]
+                    assert not isinstance(rel, str)
+                    table, _ = rel
                     if r.name not in self.table(table).columns:
                         problems.append(f"{r}: no column {r.name!r} on {table}")
             elif r.ns in ("orig", "dest") and r.name not in zone_cols:
@@ -317,9 +319,11 @@ class DataContext:
 
     def related(self, choosers: pl.DataFrame, ns: str, column: str) -> np.ndarray:
         """Values of a related table's column aligned to chooser rows."""
-        if self.relations[ns] == "chooser":
+        rel = self.relations[ns]
+        if rel == "chooser":
             return choosers[column].to_numpy()
-        table, key = self.relations[ns]
+        assert not isinstance(rel, str)
+        table, key = rel
         if "." in key:
             key_ns, key_col = key.split(".", 1)
             keys = self.related(choosers, key_ns, key_col)

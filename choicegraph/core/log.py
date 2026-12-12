@@ -24,9 +24,13 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
+
+if TYPE_CHECKING:
+    from .store import World
 
 _WHOLE = re.compile(r"-?\d+")
 
@@ -46,10 +50,10 @@ class ModelInfo:
 
 @dataclass
 class ChoiceLog:
-    world: object = None                   # set by the project, for chosen_<attr> filters
+    world: World | None = None             # set by the project, for chosen_<attr> filters
     models: dict[str, ModelInfo] = field(default_factory=dict)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self._parts: list[pl.DataFrame] = []
         self._reasons: list[pl.DataFrame] = []
         self._frame: pl.DataFrame | None = None
@@ -82,7 +86,7 @@ class ChoiceLog:
         if reasons is not None and reasons.height:
             self._reasons.append(reasons.with_columns(
                 pl.lit(run).alias("run"), pl.lit(year, pl.Int32).alias("year"), pl.lit(model).alias("model"))
-                .select(list(REASON_SCHEMA)).cast(REASON_SCHEMA))
+                .select(list(REASON_SCHEMA)).cast(REASON_SCHEMA))  # type: ignore[arg-type]  # polars stub: invariant Mapping key union
         self._frame = self._reason_frame = None
 
     # ---------------------------------------------------------------- reads

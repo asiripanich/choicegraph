@@ -52,4 +52,4 @@ def writes(model) -> dict[str, list[str]]:
     return {model.choosers: [a.name for a in model.alternatives]}
 
 
-accessibility.writes = writes
+accessibility.writes = writes  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr

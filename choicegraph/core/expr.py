@@ -20,6 +20,7 @@ store before the expression runs, so they never reach this module.
 from __future__ import annotations
 
 import ast
+from typing import cast
 
 import numpy as np
 import polars as pl
@@ -50,7 +51,7 @@ def parse(source: str, where: str = "") -> ast.AST:
                 if len(node.args) not in n_args or not isinstance(node.args[0], ast.Name):
                     raise SpecError(f"{where}: write {node.func.id}(rows, expression), where rows is a link to "
                                     f"many rows or a link's back: name, e.g. count(members, worker): {text!r}")
-                if any(isinstance(c, ast.Call) and c.func.id in AGGREGATES for a in node.args[1:]
+                if any(isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id in AGGREGATES for a in node.args[1:]
                        for c in ast.walk(a)):
                     raise SpecError(f"{where}: an aggregate cannot hold another aggregate: {text!r}")
             if node.func.id == "skim" and (len(node.args) != 4 or not all(
@@ -68,7 +69,8 @@ def parse(source: str, where: str = "") -> ast.AST:
 
 def aggregates(tree: ast.AST) -> list[ast.Call]:
     """The aggregate calls in an expression; each becomes one column named by its text."""
-    return [n for n in ast.walk(tree) if isinstance(n, ast.Call) and n.func.id in AGGREGATES]
+    return [n for n in ast.walk(tree)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in AGGREGATES]
 
 
 def _outside_aggregates(tree: ast.AST) -> set[int]:
@@ -98,7 +100,7 @@ def paths(tree: ast.AST) -> set[str]:
 
 def skims_used(tree: ast.AST) -> set[tuple[str, str]]:
     """(name, period) of every skim() an expression reads."""
-    return {(n.args[0].value, n.args[1].value) for n in ast.walk(tree)
+    return {(str(cast(ast.Constant, n.args[0]).value), str(cast(ast.Constant, n.args[1]).value)) for n in ast.walk(tree)
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "skim"}
 
 

@@ -19,13 +19,15 @@ from __future__ import annotations
 import ast
 import functools
 import copy
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import polars as pl
 
-from .data import PeriodGroups, DataContext, DataError
+from .data import PeriodGroups, DataContext, DataError, Skims
 from .rng import RandomStreams, StepStream, pick, pick_counts
 from .shadow import ALL, ShadowPrices
 from .spec import SKIM_NS, ChoiceModel, Nest, Ref, SpecError
@@ -42,7 +44,7 @@ def _boxcox(x, lam):
         return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
 
 
-_FUNCS = {
+_FUNCS: dict[str, Callable[..., Any]] = {
     "log": np.log, "exp": np.exp, "min": np.minimum, "max": np.maximum,
     "where": np.where, "clip": np.clip, "clamp": np.clip, "abs": np.abs, "sqrt": np.sqrt,
     "boxcox": _boxcox,
@@ -230,13 +232,14 @@ class BoundModel:
                  unit: str | None = None, draws: StepStream | None = None):
         if compiled.spec.alternatives_table is not None:      # the spec's own alternatives (grid:)
             name = compiled.spec.alternatives_from
+            assert name is not None
             ctx = ctx.with_table(name, compiled.spec.alternatives_table, name)
         self.compiled, self.spec, self.ctx = compiled, compiled.spec, ctx
         self.choosers = choosers
         self.id_col = ctx.id_column(unit or self.spec.choosers)
         self.ids = choosers[self.id_col].to_numpy()
         self.n = choosers.height
-        self._cache: dict[tuple, np.ndarray] = {}
+        self._cache: dict[tuple, Any] = {}
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None
@@ -275,6 +278,7 @@ class BoundModel:
         if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
             raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
         Q = sb.probabilities()
+        assert self.spec.sample is not None
         k = min(self.spec.sample.size, self.J)
         self.picks, self.pick_prob = pick_counts(Q, draws.uniform(self.ids, k)), Q
 
@@ -294,6 +298,11 @@ class BoundModel:
         warm(names, periods or None)
 
     # ---- data resolution -------------------------------------------------
+    def _skims(self, ref: Ref) -> Skims:
+        if self.ctx.skims is None:
+            raise DataError(f"{self.spec.name}: {ref} reads a skim, but the data context has no skims")
+        return self.ctx.skims
+
     def _od(self, key: str):
         if key in ("period", "back_period"):           # tuned: grouped once, reused per skim
             ck = ("od_groups", key)
@@ -329,11 +338,11 @@ class BoundModel:
             orig, period = self._od("orig"), self._od("period")
             if template:
                 shape = (self.n, self.J)
-                out = ctx.skims.lookup(ref.name, np.broadcast_to(orig[:, None], shape),
+                out = self._skims(ref).lookup(ref.name, np.broadcast_to(orig[:, None], shape),
                                        np.broadcast_to(self.alt_ids[None, :], shape),
                                        period.broadcast(shape))
             else:
-                out = ctx.skims.lookup(ref.name, orig, self._od("dest"), period)
+                out = self._skims(ref).lookup(ref.name, orig, self._od("dest"), period)
         elif ref.ns == "alt":                          # a column of the alternatives table
             if not self.spec.alternatives_from:
                 raise SpecError(f"{ref} needs alternatives_from")
@@ -347,18 +356,18 @@ class BoundModel:
                 shape = (self.n, self.J)
                 o, d = np.broadcast_to(self._od("orig")[:, None], shape), np.broadcast_to(self.alt_ids[None, :], shape)
                 o, d = (o, d) if outbound else (d, o)
-                out = ctx.skims.lookup(ref.name, o, d, per.broadcast(shape))
+                out = self._skims(ref).lookup(ref.name, o, d, per.broadcast(shape))
             else:
                 o, d = (self._od("orig"), self._od("dest")) if outbound else (self._od("dest"), self._od("orig"))
-                out = ctx.skims.lookup(ref.name, o, d, per)
+                out = self._skims(ref).lookup(ref.name, o, d, per)
         elif ref.ns == "dp":                           # second leg of a detour: dest (or each alternative) -> primary at period
             primary, period = self._od("primary"), self._od("period")
             if template:
                 shape = (self.n, self.J)
-                out = ctx.skims.lookup(ref.name, np.broadcast_to(self.alt_ids[None, :], shape),
+                out = self._skims(ref).lookup(ref.name, np.broadcast_to(self.alt_ids[None, :], shape),
                                        np.broadcast_to(primary[:, None], shape), period.broadcast(shape))
             else:
-                out = ctx.skims.lookup(ref.name, self._od("dest"), primary, period)
+                out = self._skims(ref).lookup(ref.name, self._od("dest"), primary, period)
         elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
             tt, owner = ctx.timetables[ref.ns]
             if not template:
@@ -399,6 +408,7 @@ class BoundModel:
         """Port addition. The sub-model sees each chooser once per distinct combination of
         the alternative columns in `inputs` (sub-model chooser column -> alt.<column>),
         e.g. tour mode logsums per (out_period, in_period) of a departure-duration choice."""
+        assert self.spec.alternatives_from is not None
         alts = self.ctx.table(self.spec.alternatives_from)
         keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
         uniq = keys.unique(maintain_order=True)
@@ -424,9 +434,11 @@ class BoundModel:
         ev = lambda n: self._eval(n, template)
         if isinstance(node, ast.Constant):
             return node.value
-        if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and node.value.id == "p"):
+        if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                                               and node.value.id == "p"):
             return self._param(node, template)
         if isinstance(node, ast.Attribute):
+            assert isinstance(node.value, ast.Name)
             return self._resolve(Ref(node.value.id, node.attr), template)
         if isinstance(node, ast.BinOp):
             return _BINOPS[type(node.op)](ev(node.left), ev(node.right))
@@ -444,6 +456,7 @@ class BoundModel:
                 left = right
             return result
         if isinstance(node, ast.Call):
+            assert isinstance(node.func, ast.Name)
             return _FUNCS[node.func.id](*[ev(a) for a in node.args])
         raise SpecError(f"unsupported node {type(node).__name__}")
 
@@ -477,7 +490,9 @@ class BoundModel:
         """Parameter values per chooser: p.name, or p.name[i, ...] indexed by
         alternatives (constants) and data (looked up per chooser)."""
         sub = node if isinstance(node, ast.Subscript) else None
-        name = (sub.value if sub else node).attr
+        leaf = sub.value if sub else node
+        assert isinstance(leaf, ast.Attribute)
+        name = leaf.attr
         idx = []
         if sub is not None:
             elts = sub.slice.elts if isinstance(sub.slice, ast.Tuple) else [sub.slice]
@@ -485,6 +500,7 @@ class BoundModel:
                 if isinstance(e, ast.Constant):
                     idx.append((np.array([str(e.value)]), np.zeros(self.n, dtype=np.int64)))
                 else:
+                    assert isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name)
                     idx.append(self._factor(Ref(e.value.id, e.attr)))
         cache_key = ("param", ast.unparse(node))
         if cache_key not in self._cache:
@@ -528,7 +544,7 @@ class BoundModel:
             mu = beta[:, keys.index(nest.scale)]
             if ((mu <= 0) | (mu > 1)).any():
                 raise SpecError(f"{self.spec.name}: nest scale {nest.scale} must be in (0, 1], "
-                                f"got values from {mu.min():g} to {mu.max():g}")
+                                f"got values from {mu.min():g} to {mu.max():g}")  # type: ignore[call-overload]  # numpy stubs lack a no-argument min/max overload for this array
         return beta
 
     def _coef(self, name: str) -> np.ndarray:
@@ -570,6 +586,8 @@ class BoundModel:
         totals = self.shadow_totals(weight)
         if segments is not None:
             totals = {str(s): totals.get(str(s), 0.0) for s in segments}
+        if self.spec.shadow_price is None:
+            raise SpecError(f"{self.spec.name}: the spec has no shadow_price block")
         return tuple(totals), self.ctx.shadow_targets(self.spec.shadow_price.target.name, self.alt_ids, totals)
 
     def with_shadow(self, prices: ShadowPrices | None) -> "BoundModel":

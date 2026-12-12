@@ -35,6 +35,7 @@ so travel can declare the persons it needs and demography can add birth_year.
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.util
 import sys
@@ -151,6 +152,7 @@ class PackageDecl:
         if qual in sys.modules:
             return sys.modules[qual]
         spec = importlib.util.spec_from_file_location(qual, path)
+        assert spec is not None and spec.loader is not None
         mod = importlib.util.module_from_spec(spec)
         sys.modules[qual] = mod
         spec.loader.exec_module(mod)
@@ -333,18 +335,18 @@ class Declarations:
             have.alias = have.alias or e.alias
             have.packages.append(pkg.name)
         for link in pkg.links.values():
-            have = self.links.get(link.id)
-            if have is None:
+            lhave = self.links.get(link.id)
+            if lhave is None:
                 self.links[link.id] = LinkDecl(link.name, link.source, link.target, link.dated,
                                                link.many, list(link.packages), link.back)
-            elif (have.target, have.many) != (link.target, link.many):
-                raise SpecError(f"link {link.id!r} is declared differently in {pkg.name} and {have.packages}")
-            elif link.back and have.back and link.back != have.back:
-                raise SpecError(f"link {link.id!r}: back: is {link.back!r} in {pkg.name} but {have.back!r} elsewhere")
+            elif (lhave.target, lhave.many) != (link.target, link.many):
+                raise SpecError(f"link {link.id!r} is declared differently in {pkg.name} and {lhave.packages}")
+            elif link.back and lhave.back and link.back != lhave.back:
+                raise SpecError(f"link {link.id!r}: back: is {link.back!r} in {pkg.name} but {lhave.back!r} elsewhere")
             else:
-                have.back = have.back or link.back
-                have.dated = have.dated or link.dated
-                have.packages.append(pkg.name)
+                lhave.back = lhave.back or link.back
+                lhave.dated = lhave.dated or link.dated
+                lhave.packages.append(pkg.name)
         for m in pkg.publishes.values():
             self.measures[m.qualified] = m
 
@@ -364,7 +366,7 @@ class Declarations:
                 if other != link.id:
                     problems.append(f"links {other} and {link.id} both name their rows {link.back!r} "
                                     f"on {link.target}; give each its own back: name")
-        aliases = {}
+        aliases: dict[str, str] = {}
         for e in self.entities.values():
             if e.alias:
                 if e.alias in aliases:
@@ -374,8 +376,10 @@ class Declarations:
             for d, src in e.derived.items():
                 tree = cexpr.parse(src)
                 for agg in cexpr.aggregates(tree):
+                    rows = agg.args[0]
+                    assert isinstance(rows, ast.Name)
                     try:
-                        _, related = self.rows_of(e.name, agg.args[0].id)
+                        _, related = self.rows_of(e.name, rows.id)
                     except SpecError as exc:
                         problems.append(f"{e.name}.{d}: {exc}")
                         continue
@@ -386,7 +390,7 @@ class Declarations:
                     for arg in agg.args[1:]:
                         for n in cexpr.names(arg):
                             if n not in r_known:
-                                problems.append(f"{e.name}.{d}: {agg.args[0].id} rows read {n!r}, "
+                                problems.append(f"{e.name}.{d}: {rows.id} rows read {n!r}, "
                                                 f"which {related} does not declare")
                 for n in cexpr.names(tree):
                     if n not in known:
@@ -395,9 +399,9 @@ class Declarations:
                     if self.resolve_path(e.name, p) is None:
                         problems.append(f"{e.name}.{d}: link path {p!r} does not resolve")
         for pkg in self.packages.values():
-            for r in pkg.reads:
-                if r not in self.measures:
-                    problems.append(f"package {pkg.name} reads {r!r}, which no loaded package publishes")
+            for read in pkg.reads:
+                if read not in self.measures:
+                    problems.append(f"package {pkg.name} reads {read!r}, which no loaded package publishes")
         return problems
 
     def rows_of(self, entity: str, name: str) -> tuple[LinkDecl, str]:

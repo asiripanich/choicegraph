@@ -32,6 +32,10 @@ import functools
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import polars as pl
 
 NAMESPACES = {
     "chooser",  # the chooser table itself (e.g. tours)
@@ -231,7 +235,7 @@ class ChoiceModel:
     logsum_inputs: dict = field(default_factory=dict)
     # the alternatives table when the spec builds it itself (alternatives_from: {grid: ...});
     # registered under the name in alternatives_from, with one id column of that name
-    alternatives_table: object = field(default=None, compare=False, repr=False)
+    alternatives_table: pl.DataFrame | None = field(default=None, compare=False, repr=False)
     sequence: Sequence | None = None              # round-by-round choice (scheduling)
     logsums: dict = field(default_factory=dict)   # logsum.<name> -> spec file of that model
     prepare: Prepare | None = None                # columns this model makes on its choosers
@@ -301,6 +305,8 @@ def load_spec(path: str | Path) -> ChoiceModel:
 def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
     """The sample model a destination model names under sample:, checked to choose
     among the same alternatives for the same choosers."""
+    if model.sample is None:
+        raise SpecError(f"{model.name} has no sample: to load")
     sub = load_spec(model.sample.spec)
     where = f"{model.name}: sample: {Path(model.sample.spec).name}"
     if sub.choosers != model.choosers or sub.alternatives_from != model.alternatives_from:
@@ -395,7 +401,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         src, var = utilities[alt]
         w = f"{where}.{alt}"
         tree = _parse_expr(src, w, local_trees, (var, alt) if var else None, used)
-        grouped: dict[str | None, list[ast.AST]] = {}
+        grouped: dict[str | None, list[ast.expr]] = {}
         for p_node, d_node in _linearise(tree):
             key = None
             if p_node is not None:
@@ -407,7 +413,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
             data = parts[0]
             for extra in parts[1:]:
                 data = ast.BinOp(data, ast.Add(), extra)
-            data = _fix_locations(data)
+            _fix_locations(data)
             text = _unparse(data) if key is None else (
                 key if _is_one(data) else f"{key} * {_unparse(data)}")
             terms.append(Term(key, Expr(_unparse(data), data), text))
@@ -779,7 +785,9 @@ def _is_param_leaf(node) -> bool:
 
 
 def _param_name(node) -> str:
-    return (node.value if isinstance(node, ast.Subscript) else node).attr
+    leaf = node.value if isinstance(node, ast.Subscript) else node
+    assert isinstance(leaf, ast.Attribute)
+    return leaf.attr
 
 
 def _index_nodes(node) -> list:
@@ -903,6 +911,7 @@ def _param_key(node) -> str:
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         return f"-{_param_key(node.operand)}"
     if isinstance(node, ast.Call):
+        assert isinstance(node.func, ast.Name)
         return f"{node.func.id}({','.join(_param_key(a) for a in node.args)})"
     return ast.unparse(node)
 

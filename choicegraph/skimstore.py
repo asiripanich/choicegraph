@@ -27,6 +27,7 @@ import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -191,8 +192,8 @@ class SkimStore(Skims):
 
     # -- copies -----------------------------------------------------------
     @classmethod
-    def open(cls, folder: str | Path, *, local_copy: str | Path | None = None, access: str = "normal",
-             prefetch: str = "declared") -> "SkimStore":
+    def open(cls, folder: str | Path, *, local_copy: str | Path | None = None,  # type: ignore[override]  # narrows Skims.open's **kw to the store's options
+             access: str = "normal", prefetch: str = "declared") -> "SkimStore":
         """Open a store. With ``local_copy``, first sync it to that folder (a
         local disk) and open the copy: the right thing when the store sits on
         a network drive, since every process on the machine then shares one
@@ -205,7 +206,7 @@ class SkimStore(Skims):
 def _madvise(m: np.memmap, advice: str) -> None:
     try:
         import mmap
-        m._mmap.madvise(getattr(mmap, advice))
+        m._mmap.madvise(getattr(mmap, advice))  # type: ignore[attr-defined]  # np.memmap's private mmap object
     except (AttributeError, OSError, ValueError):
         pass
 
@@ -373,9 +374,11 @@ def convert_omx(omx_paths, folder: str | Path, *, dtype: str = "float32", sep: s
                 full = rename.get(k, k)
                 name, _, period = full.partition(sep)
                 plan.append((p, k, name, period or ALL))
+    if shape is None:
+        raise DataError("convert_omx: no OMX files given")
     if zone_ids is None:
         zone_ids, map_name = np.arange(1, shape[0] + 1), None
-    seen = {}
+    seen: dict[tuple[str, str], str] = {}
     for p, k, n, per in plan:
         if (n, per) in seen:
             raise DataError(f"{n}/{per} is in both {seen[(n, per)]} and {p}:{k}")
@@ -449,7 +452,7 @@ def export_omx(store: SkimStore | str | Path, path: str | Path, *, sep: str = "_
         f.attrs["SHAPE"] = np.array([Z, Z], np.int32)
         f.create_group("lookup").create_dataset(mapping, data=store.zone_ids)
         g = f.create_group("data")
-        kw = dict(chunks=(min(64, Z), Z))
+        kw: dict[str, Any] = dict(chunks=(min(64, Z), Z))
         if compression:
             kw.update(compression="gzip", compression_opts=compression, shuffle=True)
         for e in store.manifest["matrices"]:
