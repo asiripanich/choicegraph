@@ -1,0 +1,12 @@
+# One partner of each couple (the woman, in this made-up population) chooses
+# for the couple: stay together, or split with one of them moving out. The
+# children stay with the one who stays.
+model: separation
+unit: persons
+filter: chooser.female and chooser.partnered == 1
+alternatives: [together, she_leaves, he_leaves]
+coefficients: demography.csv
+utilities:
+  together: "0"
+  she_leaves: p.asc_split + p.b_age_split * (chooser.age - 35) + p.b_kids_leave * chooser.kids
+  he_leaves: p.asc_split + p.b_age_split * (chooser.age - 35)

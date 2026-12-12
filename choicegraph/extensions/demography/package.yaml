@@ -1,0 +1,6 @@
+package: demography
+description: >
+  The tables household dynamics work on: people, their households, partners and
+  parents. A project lists its own models, in order, in its
+  packages/demography/package.yaml; see projects/toy for a starter to copy.
+steps: []
