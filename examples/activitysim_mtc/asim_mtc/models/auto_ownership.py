@@ -2,7 +2,6 @@
 import polars as pl
 from asim_mtc import importer as imp
 from asim_mtc.common import cfg, yaml_cfg, SPECS
-import yaml
 
 STEP = "auto_ownership"
 

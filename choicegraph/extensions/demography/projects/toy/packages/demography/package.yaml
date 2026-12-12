@@ -1,0 +1,14 @@
+package: demography
+description: Partners meet and split, and young adults leave home, every year.
+steps:
+  - model: models/partner_search.yaml
+    as: {seeking: search}
+  - use: demography.partner_match
+    spec: models/partner_match.yaml
+    with: {household: new, children_under: 18}
+  - use: demography.separation
+    spec: models/separation.yaml
+    with: {outcomes: {together: none, she_leaves: chooser, he_leaves: partner}}
+  - use: demography.leave_home
+    spec: models/leave_home.yaml
+    with: {moves: [leave]}

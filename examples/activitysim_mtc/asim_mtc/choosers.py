@@ -1,5 +1,4 @@
 """Chooser tables in ActivitySim's shape (tours merged with persons and households)."""
-import numpy as np
 import polars as pl
 from asim_mtc.inputs import period_of_hour
 

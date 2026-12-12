@@ -27,7 +27,6 @@ import numpy as np
 import polars as pl
 import yaml
 
-from choicegraph import compile_model, load_spec
 from choicegraph.joint import compile_joint, load_joint_spec
 from asim_mtc import importer as imp, asim_state as st, check as chk, choosers
 from asim_mtc.common import cfg, yaml_cfg, constants, SPECS, RESULTS, RUNS
@@ -292,8 +291,6 @@ def trace_check(env) -> dict:
         for alt, v in mine.items():
             a = asim[alt]
             rows.append((hid, alt, a, v, abs(a - v) if math.isfinite(v) else None))
-        # member utilities
-        iu = pl.read_csv(next(folder.glob("indiv_utils-*.csv")))
     df = pl.DataFrame(rows, schema=["household_id", "pattern", "asim_utility", "stm_utility", "abs_diff"], orient="row")
     RESULTS.mkdir(parents=True, exist_ok=True)
     df.write_csv(RESULTS / "check_cdap_trace.csv")

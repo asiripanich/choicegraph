@@ -1,5 +1,4 @@
 """sequence: on the core - scheduling round by round on a person's time windows."""
-from pathlib import Path
 
 import numpy as np
 import polars as pl

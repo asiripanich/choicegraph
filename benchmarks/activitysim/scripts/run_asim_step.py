@@ -28,7 +28,7 @@ if capture:
         return _orig_eu(state, spec, choosers, *a, **k)
     simulate.eval_utilities = _cap_eu
 step_time = {}
-from activitysim.core.workflow import runner
+from activitysim.core.workflow import runner  # noqa: F401  (kept: imported for its side effects)
 _orig_run_model = None
 from activitysim.cli.main import main
 t_import = time.perf_counter() - t0

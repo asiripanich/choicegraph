@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 
-from choicegraph import DataContext, SpecError, compile_model, parse_spec  # noqa: E402
+from choicegraph import DataContext, DataError, SpecError, compile_model, parse_spec  # noqa: E402
 from choicegraph.data import Skims  # noqa: E402
 
 
@@ -60,7 +60,7 @@ def test_allow_stranded_keeps_rows_without_alternatives():
     m = compile_model(spec, coefficients=_coefs([("b", "", 0.1)]))
     trips = pl.DataFrame({"trip_id": [1, 2], "earliest": [6, 99], "latest": [7, 7]})
     ctx = DataContext(tables={"trips": trips}, ids={"trips": "trip_id"}, relations={})
-    with pytest.raises(Exception):
+    with pytest.raises(DataError):
         m.bind(ctx, trips).probabilities()
     m.allow_stranded = True
     b = m.bind(ctx, trips)

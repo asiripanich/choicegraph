@@ -14,6 +14,7 @@ python -m pytest                                                # quick suite; r
 python -m pytest --runslow                                      # also run tests marked slow (Numba compilation, large examples)
 python -m pytest --runbenchmark                                 # also run tests marked benchmark (need external data)
 python -m pytest -q --runslow                                   # what CI runs on every PR
+ruff check .                                                    # lint (bug rules only); CI fails on any finding
 python -m choicegraph graph PROJECT                             # draw the model system: entities, links, models, inputs and run order
 python -m choicegraph lint PROJECT                              # check declarations, models, links and measures without loading data
 python -m choicegraph run PROJECT                               # run the project in its run order
@@ -22,7 +23,9 @@ python -m sphinx -W --keep-going -b html docs docs/_build/html  # docs build; ma
 ```
 <!-- END GENERATED: commands -->
 
-There is no code formatter or linter configured; match the surrounding style.
+Run the checks listed above before pushing; CI runs the same commands. Ruff checks bug rules
+only (config in `pyproject.toml`); for style, match the surrounding code. Fix a finding
+rather than silencing it; a `# noqa` needs a reason after it.
 
 Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV, and
@@ -41,6 +44,8 @@ choicegraph/extensions/                             # extensions that ship with 
 choicegraph/extensions/activitysim/                 # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
 choicegraph/extensions/activitysim/projects/mtc/    # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/  # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
+choicegraph/extensions/demography/                  # household dynamics: partner match, separation, leaving home; households.py holds the moves
+choicegraph/extensions/demography/projects/toy/     # starter project on a made-up population
 docs/                                               # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
 docs/choicegraph.md                                 # full design notes
 examples/                                           # example specs, coefficients, toy data and runnable scripts

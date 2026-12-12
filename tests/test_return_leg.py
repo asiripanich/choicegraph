@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 from choicegraph import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
-from choicegraph.spec import Ref  # noqa: E402
 from choicegraph.data import DataContext, Skims  # noqa: E402
 from choicegraph.fused import FusedSpecError, compile_fused  # noqa: E402
 from toy_data import build_context  # noqa: E402

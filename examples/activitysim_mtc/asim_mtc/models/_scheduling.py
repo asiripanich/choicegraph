@@ -20,11 +20,11 @@ import time
 import numpy as np
 import polars as pl
 
-from asim_mtc import importer as imp, asim_state as st, check as chk, choosers
-from asim_mtc.common import cfg, yaml_cfg, constants, SPECS, RESULTS, RUNS
+from asim_mtc import importer as imp, asim_state as st, choosers
+from asim_mtc.common import cfg, constants, SPECS, RESULTS
 from asim_mtc.inputs import period_of_hour
 from choicegraph import compile_model, load_spec
-from choicegraph.timetable import Timetable, schedule_rounds
+from choicegraph.timetable import Timetable
 
 ALTS = "tdd_alts"
 CHUNK = 400

@@ -1,0 +1,23 @@
+# The tables household dynamics work on. A project's own package declares its
+# columns on these tables (income, a home zone, ...); a household that a kind
+# makes starts as a copy of the household its first member came from.
+entities:
+  households:
+    key: household_id
+    attrs: []
+    derived:
+      size: count(members)
+      children: count(members, age < 18)
+  persons:
+    key: person_id
+    attrs: [birth_year, female]
+    derived:
+      age: year - birth_year
+      partnered: where(partner > 0, 1, 0)
+      with_parent: where(household == mother.household, 1, where(household == father.household, 1, 0))
+      kids: household.children        # children under 18 in the person's household
+    links:
+      household: {to: households, dated: true, back: members}
+      partner:   {to: persons, dated: true}    # set both ways: a's partner is b and b's is a
+      mother:    {to: persons}
+      father:    {to: persons}

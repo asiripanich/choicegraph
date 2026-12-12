@@ -1,0 +1,9 @@
+# Young adults who live with a parent decide whether to move out.
+model: leave_home
+unit: persons
+filter: chooser.age >= 18 and chooser.age <= 34 and chooser.with_parent == 1 and chooser.partnered == 0
+alternatives: [stay, leave]
+coefficients: demography.csv
+utilities:
+  stay: "0"
+  leave: p.asc_leave + p.b_age_leave * (chooser.age - 18)

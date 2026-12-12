@@ -501,6 +501,11 @@ def run_match(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.D
         missing = [b for b in m.by if b not in df.columns]
         if missing:
             raise DataError(f"{where}: by: names {missing}, which the {side} lack")
+    if model.chooser == model.alternatives and choosers.height and alternatives.height:
+        both = np.intersect1d(choosers[ckey].to_numpy(), alternatives[akey].to_numpy())
+        if both.size:
+            raise DataError(f"{where}: {both.size} {model.chooser} are both choosers and alternatives "
+                            f"(e.g. {both[:3].tolist()}); a match needs two sides that don't overlap")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world, year)
     choosers = _with_measures(model.name, m.measures, choosers, model.chooser, world, year)
     params = getattr(model, "inline_parameters", None) or model.spec.coefficients

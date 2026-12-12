@@ -1,5 +1,4 @@
 """Skim store: conversion from OMX, lazy float32 access, engine wiring."""
-import json
 import sys
 from pathlib import Path
 

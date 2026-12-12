@@ -1,5 +1,4 @@
 """prepare: columns one model makes on its choosers, for that run only."""
-import polars as pl
 import pytest
 
 import choicegraph

@@ -16,12 +16,11 @@ from __future__ import annotations
 
 import time
 
-import numpy as np
 import polars as pl
 
 from asim_mtc import importer as imp, asim_state as st, check as chk
 from asim_mtc.common import cfg, yaml_cfg, constants, SPECS, RESULTS, RUNS
-from asim_mtc.models import _trips
+from asim_mtc.models import _trips  # noqa: F401  (kept: imported for its side effects)
 
 KEYS = ["primary_purpose", "outbound", "person_type", "depart_range_start", "depart_range_end"]
 FLOOR = 1e-300

@@ -10,7 +10,7 @@ Prints one JSON line of timings and memory.
 """
 from __future__ import annotations
 
-import argparse, json, multiprocessing as mp, os, re, sys, time
+import argparse, json, multiprocessing as mp, re, sys, time
 from pathlib import Path
 
 import numpy as np

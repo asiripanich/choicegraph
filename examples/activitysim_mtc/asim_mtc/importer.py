@@ -247,7 +247,6 @@ class _Translate(ast.NodeTransformer):
             return _call("max", ast.Attribute(ast.Name("od", ast.Load()), name, ast.Load()), back)
         if isinstance(f, ast.Attribute) and f.attr == "lognormal_for_df":
             kw = {k.arg: k.value for k in node.keywords}
-            sig = kw["sigma"]
             # MTC's TNC/taxi wait-time sd are all zero: the draw is the mean (scale=True), so it is deterministic
             if self.flags.get("lognormal_sd_zero"):
                 return self.visit(kw["mu"])
@@ -366,7 +365,7 @@ def import_preprocessor(csv, *, constants: dict, names: dict | None = None, flag
             old = trees[target]
 
             class _Inline(ast.NodeTransformer):
-                def visit_Name(self, node):
+                def visit_Name(self, node, old=old, target=target):
                     return copy.deepcopy(old) if node.id == target else node
             tree = ast.fix_missing_locations(_Inline().visit(tree))
         trees[target] = tree

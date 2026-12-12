@@ -1,0 +1,9 @@
+# Single adults decide whether to look for a partner this year.
+model: partner_search
+unit: persons
+filter: chooser.age >= 18 and chooser.age <= 70 and chooser.partnered == 0
+alternatives: [stay_single, search]
+coefficients: demography.csv
+utilities:
+  stay_single: "0"
+  search: p.asc_search + p.b_age_search * (chooser.age - 30)
