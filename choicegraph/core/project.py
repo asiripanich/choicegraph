@@ -46,6 +46,7 @@ from ..spec import ChoiceModel, SpecError
 from .rounds import inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (ChoiceResult, EntityChoice, JointModel, compile_any, load_model, run_entity, run_joint,
                      run_named)
+from . import expr as cexpr
 from .decl import Declarations, PackageDecl, StepDecl, load_package
 from .extensions import find_kind, package_roots
 from .log import ChoiceLog
@@ -229,11 +230,12 @@ class Project:
             chooser = model.choosers
             if chooser not in self.declarations.entities:
                 raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
-            data = snap.context(chooser, choosers=ctx.table(chooser), table=ctx.table)
+            choosers = self._prepare(model, ctx, snap)
+            data = snap.context(chooser, choosers=choosers, table=ctx.table)
             if model.sequence is not None:
-                result = self._run_rounds(model, compiled, snap, data, ctx)
+                result = self._run_rounds(model, compiled, snap, data, ctx, choosers)
             else:
-                result = run_named(compiled, data, ctx.table(chooser), year=year, streams=self.streams,
+                result = run_named(compiled, data, choosers, year=year, streams=self.streams,
                                    kind=ctx.mode, explain=explain)
         self.log.record(run=self.run_id, year=year, model=result.model, chooser=result.chooser, keys=result.keys,
                         options=result.options, prob=result.prob, logsum=result.logsum, weight=result.weight,
@@ -266,7 +268,46 @@ class Project:
             ctx.package.function(step.options["then"])(ctx, result)
         return result
 
-    def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext") -> ChoiceResult:
+    def _prepare(self, model: ChoiceModel, ctx: "StepContext", snap) -> pl.DataFrame:
+        """The choosers with the columns in the model's prepare: block, for this run only."""
+        df = ctx.table(model.choosers)
+        p = model.prepare
+        if p is None:
+            return df
+        where = f"{model.name}.prepare"
+        clash = sorted(set(p.columns) & set(df.columns))
+        if clash:
+            raise SpecError(f"{where}: {clash} already exist on {model.choosers}; prepare: only adds columns")
+        pending = dict(p.derived)
+        while pending:
+            waiting = set(pending) | (set(p.adds) - set(df.columns))
+            ready = [n for n, src in pending.items() if not cexpr.names(cexpr.parse(src)) & waiting]
+            if not ready:
+                # a formula may read python's adds:, so python runs once nothing else can
+                if p.python and not set(p.adds) & set(df.columns):
+                    df = self._prepare_python(model, ctx, df)
+                    continue
+                raise SpecError(f"{where}: derived columns {sorted(pending)} read each other in a loop")
+            for n in ready:
+                tree = cexpr.parse(pending.pop(n), f"{where}.derived.{n}")
+                tmp = []
+                for path in sorted(cexpr.paths(tree)):
+                    df = df.with_columns(snap.path_values(model.choosers, df, path).alias(path))
+                    tmp.append(path)
+                df = df.with_columns(cexpr.to_polars(tree, ctx.year, self.world._skims).alias(n)).drop(tmp)
+        if p.python and not set(p.adds) & set(df.columns):
+            df = self._prepare_python(model, ctx, df)
+        return df
+
+    def _prepare_python(self, model: ChoiceModel, ctx: "StepContext", df: pl.DataFrame) -> pl.DataFrame:
+        p, key = model.prepare, self.declarations.entities[model.choosers].key
+        out = ctx.package.function(p.python)(ctx, df)
+        if not isinstance(out, pl.DataFrame) or set(out.columns) != {key, *p.adds}:
+            got = list(out.columns) if isinstance(out, pl.DataFrame) else type(out).__name__
+            raise SpecError(f"{model.name}.prepare: {p.python} must return {key} and {list(p.adds)} only, got {got}")
+        return df.join(out, on=key, how="left", maintain_order="left")
+
+    def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext", choosers) -> ChoiceResult:
         """A `sequence:` model: round by round, on the year's windows of the timetable owner."""
         if ctx.mode != "micro":
             raise SpecError(f"{model.name}: sequence: chooses round by round, each round seeing the "
@@ -287,7 +328,7 @@ class Project:
         members = None
         if link.many:
             members = snap.links(link.name).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
-        result = run_rounds(compiled, data, ctx.table(model.choosers), tt, alts, year=ctx.year,
+        result = run_rounds(compiled, data, choosers, tt, alts, year=ctx.year,
                             streams=self.streams, explain=ctx.step.options.get("explain", True), members=members)
         if seq.keep and len(result.keys):              # the chosen times, on the chooser rows for the year
             key = self.declarations.entities[model.choosers].key

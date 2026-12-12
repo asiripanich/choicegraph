@@ -24,9 +24,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from ..spec import ChoiceModel, SpecError
+from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
-from . import expr as cexpr
 from .extensions import find_kind, package_roots
 
 SKIM_NS = {"od", "do"}
@@ -319,6 +319,11 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         uses = sorted({r.ns for r in refs} - {"chooser", "p"})
         if uses:
             detail.append("reads " + ", ".join(uses))
+        prep = model.prepare
+        if prep is not None:                           # columns this model makes, for itself only
+            made = {**made, chooser: made.get(chooser, set()) | set(prep.columns)}
+            detail.append("prepares " + ", ".join(prep.columns))
+            _check_prepare(g, decl, pkg, where, model, made)
         seq = model.sequence
         if seq is not None:                            # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
@@ -396,6 +401,23 @@ def _python_edges(g: SystemGraph, decl: Declarations, pkg: PackageDecl, sid: str
         elif m not in decl.measures:
             g.problems.append(f"{where}: publishes {m}; declare it under publishes: in package.yaml")
         g.edge(sid, f"m:{m}", "publishes", "publishes")
+
+
+def _check_prepare(g, decl, pkg: PackageDecl, where, model: ChoiceModel, made) -> None:
+    """A prepare: block reads the chooser's columns, link paths and its own columns."""
+    chooser, prep = model.choosers, model.prepare
+    if chooser not in decl.entities:
+        return
+    known = _known(decl, chooser) | made.get(chooser, set()) | made.get("*", set())
+    for n, src in prep.derived.items():
+        tree = cexpr.parse(src)
+        for name in sorted(cexpr.names(tree) - known):
+            g.problems.append(f"{where} {model.name}: prepare {n} reads {name!r}, which {chooser} does not declare")
+        for path in sorted(cexpr.paths(tree)):
+            if decl.resolve_path(chooser, path) is None:
+                g.problems.append(f"{where} {model.name}: prepare {n}: link path {path!r} does not resolve")
+    if prep.python and not _scan_function(pkg, prep.python).found:
+        g.problems.append(f"{where} {model.name}: prepare python function {prep.python!r} not found in the package folder")
 
 
 def _known(decl: Declarations, entity: str) -> set[str]:
