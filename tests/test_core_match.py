@@ -1,4 +1,5 @@
 """Two-sided matching: a choice among entities with match: pairs choosers with alternatives."""
+
 import numpy as np
 import polars as pl
 import pytest
@@ -30,7 +31,7 @@ match: {MATCH}
 coefficients: coef.csv
 """
 
-DATA = '''
+DATA = """
 import polars as pl
 
 def build(world, year, **_):
@@ -42,7 +43,7 @@ def build(world, year, **_):
         "seeking":   [True, True, True, True, True, True, False, True, True],
     }), year)
     world.link("persons.household", [10, 11, 12, 13, 14, 15, 16, 17, 18], [1, 1, 2, 3, 4, 5, 6, 6, 4], year)
-'''
+"""
 
 
 def make(tmp_path, match="{}", step="    link: partner\n", coef="age_gap,-1.0\n"):
@@ -99,7 +100,7 @@ def test_match_pairs_each_person_once_never_within_a_household(tmp_path):
     persons = cg.world.snapshot(2025).table("persons")
     hh = dict(zip(persons["person_id"], persons["household"]))
     assert all(hh[w] != hh[m] for w, m in zip(women, men))
-    assert 16 not in women                            # not seeking
+    assert 16 not in women  # not seeking
     linked = persons.filter(pl.col("partner").is_not_null()).sort("person_id")
     assert dict(zip(linked["person_id"], linked["partner"])) == dict(zip(women, men))
     assert (log["prob"] > 0).all() and (log["prob"] <= 1).all()

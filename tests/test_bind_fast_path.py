@@ -4,6 +4,7 @@ bind() groups time periods once per bind (PeriodGroups) and codes parameter
 indexes as integers once per bind. The reference versions below are the
 code these replaced: every result must match them bit for bit.
 """
+
 import ast
 import sys
 from pathlib import Path
@@ -58,8 +59,9 @@ def _reference_param(self, node, template):
         else:
             joined = idx[0] if len(idx) == 1 else np.array(["|".join(t) for t in zip(*idx)], dtype=object)
             uniq, inverse = np.unique(joined.astype(str), return_inverse=True)
-            lookup = np.array([self.compiled.parameter(name, tuple(u.split("|")) if len(idx) > 1 else (u,))
-                               for u in uniq])
+            lookup = np.array(
+                [self.compiled.parameter(name, tuple(u.split("|")) if len(idx) > 1 else (u,)) for u in uniq]
+            )
             values = lookup[inverse.ravel()] if self.n else np.empty(0)
         self._cache[cache_key] = values
     values = self._cache[cache_key]
@@ -68,8 +70,7 @@ def _reference_param(self, node, template):
 
 def _results(model, ctx):
     b = model.bind(ctx)
-    return {"beta": b.beta, "utilities": b.utilities(), "probabilities": b.probabilities(),
-            "logsums": b.logsums()}
+    return {"beta": b.beta, "utilities": b.utilities(), "probabilities": b.probabilities(), "logsums": b.logsums()}
 
 
 def _check_same(model, ctx, monkeypatch):
@@ -88,17 +89,22 @@ def ctx():
 
 
 # ---------------------------------------------------------------- whole models
-@pytest.mark.parametrize("spec", [
-    "specs/tour_mode_wtp.yaml",         # indexed parameters by alternative and income group
-    "specs/tour_mode.yaml",             # parameters indexed by tour purpose
-])
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "specs/tour_mode_wtp.yaml",  # indexed parameters by alternative and income group
+        "specs/tour_mode.yaml",  # parameters indexed by tour purpose
+    ],
+)
 def test_mode_and_choice_models_match_the_reference(ctx, spec, monkeypatch):
     _check_same(compile_model(load_spec(EX / spec)), ctx, monkeypatch)
 
 
 def test_destination_model_with_logsums_matches_the_reference(ctx, monkeypatch):
-    dest = compile_model(load_spec(EX / "specs/work_destination.yaml"),
-                         submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))})
+    dest = compile_model(
+        load_spec(EX / "specs/work_destination.yaml"),
+        submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))},
+    )
     _check_same(dest, ctx, monkeypatch)
 
 

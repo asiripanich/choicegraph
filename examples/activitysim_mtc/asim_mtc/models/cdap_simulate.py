@@ -18,6 +18,7 @@ combinations, so this step uses choicegraph/joint.py
 Python glue: cdap_rank (which 5 members enter the joint choice: up to 2 workers,
 up to 3 children, random backfill) and the annotate_persons/households_cdap columns.
 """
+
 from __future__ import annotations
 
 import math
@@ -34,10 +35,12 @@ from asim_mtc.common import cfg, yaml_cfg, constants, SPECS, RESULTS, RUNS
 STEP = "cdap_simulate"
 MAX_HHSIZE = 5
 WORKER, CHILD = (1, 2), (6, 7, 8)
-TRACES = {304071: RUNS / "trace" / "trace" / "cdap" / "cdap",          # seed 0, 2-person household
-          2025189: RUNS / "trace_A" / "trace" / "cdap" / "cdap",         # seed 0, 6-person household
-          701902: RUNS / "trace_A_701902" / "trace" / "cdap" / "cdap",   # seed 0, non-worker + retiree
-          2518598: RUNS / "trace_A_2518598" / "trace" / "cdap" / "cdap"} # seed 0, 4 persons incl. children
+TRACES = {
+    304071: RUNS / "trace" / "trace" / "cdap" / "cdap",  # seed 0, 2-person household
+    2025189: RUNS / "trace_A" / "trace" / "cdap" / "cdap",  # seed 0, 6-person household
+    701902: RUNS / "trace_A_701902" / "trace" / "cdap" / "cdap",  # seed 0, non-worker + retiree
+    2518598: RUNS / "trace_A_2518598" / "trace" / "cdap" / "cdap",
+}  # seed 0, 4 persons incl. children
 
 
 # ---------------------------------------------------------------- build
@@ -46,8 +49,14 @@ def build(out=SPECS):
     const = constants("cdap.yaml")
     coefs = imp.read_coefficients(cfg(y["COEFFICIENTS"]))
     # member terms: a plain simple_simulate spec (alternatives as columns)
-    m = imp.import_spec(cfg(y["INDIV_AND_HHSIZE1_SPEC"]), coefs, model="cdap_indiv", unit="persons",
-                        constants=const, header="CDAP member utilities (imported from cdap_indiv_and_hhsize1.csv)")
+    m = imp.import_spec(
+        cfg(y["INDIV_AND_HHSIZE1_SPEC"]),
+        coefs,
+        model="cdap_indiv",
+        unit="persons",
+        constants=const,
+        header="CDAP member utilities (imported from cdap_indiv_and_hhsize1.csv)",
+    )
     m.write(out)
     # overflow members: relative proportions, written as log-shares
     write_proportions(cfg(y["FIXED_RELATIVE_PROPORTIONS_SPEC"]), "cdap_extra", out)
@@ -62,21 +71,34 @@ def build(out=SPECS):
             rules.append({"alt": act, "types": [int(t) for t in types], "coef": coef})
         used.add(coef)
     spec = {
-        "model": "cdap", "type": "joint",
-        "group": "household_id", "member": "person_id", "order": "cdap_rank", "member_type": "ptype",
-        "member_alternatives": ["M", "N", "H"], "max_members": MAX_HHSIZE, "max_cardinality": 3,
-        "member_model": "cdap_indiv", "overflow_model": "cdap_extra",
-        "interactions_min_group": 2,          # 1-person households: member terms only (as ActivitySim)
+        "model": "cdap",
+        "type": "joint",
+        "group": "household_id",
+        "member": "person_id",
+        "order": "cdap_rank",
+        "member_type": "ptype",
+        "member_alternatives": ["M", "N", "H"],
+        "max_members": MAX_HHSIZE,
+        "max_cardinality": 3,
+        "member_model": "cdap_indiv",
+        "overflow_model": "cdap_extra",
+        "interactions_min_group": 2,  # 1-person households: member terms only (as ActivitySim)
         "coefficients": "cdap.csv",
     }
-    lines = []                                    # one interaction rule per line, as in the CSV
+    lines = []  # one interaction rule per line, as in the CSV
     for r in rules:
         who = f"types: {r['types']}" if "types" in r else f"all_members: {r['all_members']}"
         lines.append(f"  - {{alt: {r['alt']}, {who}, coef: {r['coef']}}}")
-    (out / "cdap.yaml").write_text("# CDAP joint spec, generated from cdap_interaction_coefficients.csv\n"
-                                   + yaml.dump(spec, sort_keys=False, width=120, default_flow_style=None)
-                                   + "interactions:\n" + "\n".join(lines) + "\n")
-    pl.DataFrame({"name": sorted(used), "index": "", "value": [coefs[c] for c in sorted(used)]}).write_csv(out / "cdap.csv")
+    (out / "cdap.yaml").write_text(
+        "# CDAP joint spec, generated from cdap_interaction_coefficients.csv\n"
+        + yaml.dump(spec, sort_keys=False, width=120, default_flow_style=None)
+        + "interactions:\n"
+        + "\n".join(lines)
+        + "\n"
+    )
+    pl.DataFrame({"name": sorted(used), "index": "", "value": [coefs[c] for c in sorted(used)]}).write_csv(
+        out / "cdap.csv"
+    )
     return {"member_rows": m.rows, "member_skipped": m.skipped, "interaction_rules": len(rules)}
 
 
@@ -94,22 +116,32 @@ def write_proportions(csv, name, out=SPECS):
             if v != 0:
                 e = imp.translate(r["Expression"], {}, {}, {})
                 import ast as _ast
+
                 parts.append(f"{v!r} * ({_ast.unparse(e)})")
         total = " + ".join(parts) or "0"
         util[a] = f"log(max({total}, 1e-300))"
         avail[a] = f"({total}) > 0"
-    spec = {"model": name, "type": "mnl", "unit": "persons", "coefficients": f"{name}.csv",
-            "alternatives": alts, "utilities": util, "availability": avail}
-    (out / f"{name}.yaml").write_text(f"# relative proportions from {csv.name} as log-shares\n"
-                                      + yaml.dump(spec, sort_keys=False, width=200))
+    spec = {
+        "model": name,
+        "type": "mnl",
+        "unit": "persons",
+        "coefficients": f"{name}.csv",
+        "alternatives": alts,
+        "utilities": util,
+        "availability": avail,
+    }
+    (out / f"{name}.yaml").write_text(
+        f"# relative proportions from {csv.name} as log-shares\n" + yaml.dump(spec, sort_keys=False, width=200)
+    )
     pl.DataFrame({"name": ["unused"], "index": [""], "value": [0.0]}).write_csv(out / f"{name}.csv")
 
 
 def model(env):
     """The compiled joint model (cached on the env)."""
     if "cdap" not in env._models:
-        env._models["cdap"] = compile_joint(load_joint_spec(SPECS / "cdap.yaml"), env.model("cdap_indiv"),
-                                            overflow=env.model("cdap_extra"))
+        env._models["cdap"] = compile_joint(
+            load_joint_spec(SPECS / "cdap.yaml"), env.model("cdap_indiv"), overflow=env.model("cdap_extra")
+        )
     return env._models["cdap"]
 
 
@@ -120,18 +152,33 @@ def cdap_rank(persons: pl.DataFrame, uniform) -> pl.DataFrame:
     `uniform(person_ids)` gives the backfill draws. Ties are broken by person_id."""
     p = persons.select("person_id", "household_id", "ptype", "age").sort("household_id", "person_id")
     p = p.with_columns(_u=pl.Series(uniform(p["person_id"].to_numpy())))
-    w = p.filter(pl.col("ptype").is_in(WORKER)).sort("household_id", "ptype", "person_id").group_by(
-        "household_id", maintain_order=True).head(2)["person_id"]
-    c = p.filter(pl.col("ptype").is_in(CHILD)).sort("household_id", "ptype", "person_id").group_by(
-        "household_id", maintain_order=True).head(3)["person_id"]
-    cat = (pl.when(pl.col("person_id").is_in(w.implode())).then(1)
-           .when(pl.col("person_id").is_in(c.implode())).then(2).otherwise(9))
+    w = (
+        p.filter(pl.col("ptype").is_in(WORKER))
+        .sort("household_id", "ptype", "person_id")
+        .group_by("household_id", maintain_order=True)
+        .head(2)["person_id"]
+    )
+    c = (
+        p.filter(pl.col("ptype").is_in(CHILD))
+        .sort("household_id", "ptype", "person_id")
+        .group_by("household_id", maintain_order=True)
+        .head(3)["person_id"]
+    )
+    cat = (
+        pl.when(pl.col("person_id").is_in(w.implode()))
+        .then(1)
+        .when(pl.col("person_id").is_in(c.implode()))
+        .then(2)
+        .otherwise(9)
+    )
     p = p.with_columns(_cat=cat)
     top = p.sort("household_id", "_u").group_by("household_id", maintain_order=True).head(MAX_HHSIZE)["person_id"]
-    p = p.with_columns(_cat=pl.when((pl.col("_cat") == 9) & pl.col("person_id").is_in(top.implode()))
-                       .then(3).otherwise(pl.col("_cat")))
+    p = p.with_columns(
+        _cat=pl.when((pl.col("_cat") == 9) & pl.col("person_id").is_in(top.implode())).then(3).otherwise(pl.col("_cat"))
+    )
     p = p.sort("household_id", "_cat", "age", "person_id").with_columns(
-        cdap_rank=(pl.int_range(pl.len()).over("household_id") + 1).cast(pl.Int64))
+        cdap_rank=(pl.int_range(pl.len()).over("household_id") + 1).cast(pl.Int64)
+    )
     return p.select("person_id", "cdap_rank")
 
 
@@ -146,24 +193,34 @@ def annotate(persons: pl.DataFrame, households: pl.DataFrame):
     """annotate_persons_cdap.csv and annotate_households_cdap.csv."""
     hid, act, ptype = pl.col("household_id"), pl.col("cdap_activity"), pl.col("ptype")
     p = persons.with_columns(
-        travel_active=act != "H",
-        under16_not_at_school=ptype.is_in([7, 8]) & act.is_in(["N", "H"]))
+        travel_active=act != "H", under16_not_at_school=ptype.is_in([7, 8]) & act.is_in(["N", "H"])
+    )
     other = lambda f: (f.cast(pl.Int32).sum().over(hid) - f.cast(pl.Int32)) > 0
-    p = p.with_columns(has_preschool_kid_at_home=other((ptype == 8) & (act == "H")),
-                       has_school_kid_at_home=other((ptype == 7) & (act == "H")))
+    p = p.with_columns(
+        has_preschool_kid_at_home=other((ptype == 8) & (act == "H")),
+        has_school_kid_at_home=other((ptype == 7) & (act == "H")),
+    )
     agg = p.group_by("household_id").agg(
         num_under16_not_at_school=pl.col("under16_not_at_school").sum().cast(pl.Int8),
         num_travel_active=pl.col("travel_active").sum().cast(pl.Int8),
         num_travel_active_adults=(pl.col("adult") & pl.col("travel_active")).sum().cast(pl.Int8),
-        num_travel_active_preschoolers=((ptype == 8) & pl.col("travel_active")).sum().cast(pl.Int8))
+        num_travel_active_preschoolers=((ptype == 8) & pl.col("travel_active")).sum().cast(pl.Int8),
+    )
     cols = [c for c in agg.columns if c != "household_id"]
-    h = households.drop([c for c in cols + ["num_travel_active_children", "num_travel_active_non_preschoolers",
-                                            "participates_in_jtf_model"] if c in households.columns])
+    h = households.drop(
+        [
+            c
+            for c in cols
+            + ["num_travel_active_children", "num_travel_active_non_preschoolers", "participates_in_jtf_model"]
+            if c in households.columns
+        ]
+    )
     h = h.join(agg, on="household_id", how="left").with_columns(pl.col(c).fill_null(0) for c in cols)
     h = h.with_columns(
         num_travel_active_children=pl.col("num_travel_active") - pl.col("num_travel_active_adults"),
         num_travel_active_non_preschoolers=pl.col("num_travel_active") - pl.col("num_travel_active_preschoolers"),
-        participates_in_jtf_model=pl.col("num_travel_active") > 1)
+        participates_in_jtf_model=pl.col("num_travel_active") > 1,
+    )
     return p, h
 
 
@@ -194,6 +251,7 @@ def check(n_seeds=10, env=None, backfill_draws=20):
     by person type, pooled over seeds; household patterns for households of 1-3 persons; and the
     exact joint utilities of two traced households."""
     from asim_mtc.env import Env
+
     env = env or Env.load()
     t0 = time.time()
     by_type, patterns, overall, hh_level = [], [], [], []
@@ -221,23 +279,31 @@ def check(n_seeds=10, env=None, backfill_draws=20):
         overall.append(chk.compare(P, ["M", "N", "H"], mp["cdap_activity"].cast(pl.String), "cdap:all"))
         for pt in range(1, 9):
             m = (mp["ptype"] == pt).to_numpy()
-            by_type.append(chk.compare(P[m], ["M", "N", "H"], mp["cdap_activity"].cast(pl.String).to_numpy()[m],
-                                       f"cdap:ptype{pt}"))
+            by_type.append(
+                chk.compare(P[m], ["M", "N", "H"], mp["cdap_activity"].cast(pl.String).to_numpy()[m], f"cdap:ptype{pt}")
+            )
         hh_level.append(_hh_level(b, ch, act))
         # household patterns in cdap_rank order, households of 1..3 persons
         ranked = ch.select("person_id", "household_id", "cdap_rank").join(act, on="person_id")
-        pat = ranked.sort("household_id", "cdap_rank").group_by("household_id", maintain_order=True).agg(
-            pl.col("cdap_activity").cast(pl.String).str.join("").alias("asim"))
+        pat = (
+            ranked.sort("household_id", "cdap_rank")
+            .group_by("household_id", maintain_order=True)
+            .agg(pl.col("cdap_activity").cast(pl.String).str.join("").alias("asim"))
+        )
         for size in (1, 2, 3):
             pp = b.pattern_probabilities(size).join(pat, on="household_id", how="left")
             labels = b.alternative_labels(size)
-            patterns.append(chk.compare(pp.select(labels).to_numpy(), labels, pp["asim"].to_numpy(),
-                                        f"cdap:pattern_hh{size}"))
+            patterns.append(
+                chk.compare(pp.select(labels).to_numpy(), labels, pp["asim"].to_numpy(), f"cdap:pattern_hh{size}")
+            )
     out = pl.concat([chk.pooled(overall), chk.pooled(by_type), chk.pooled(hh_level), chk.pooled(patterns)]).filter(
-        pl.col("expected") + pl.col("asim") > 0)
+        pl.col("expected") + pl.col("asim") > 0
+    )
     tr = trace_check(env)
-    out = out.with_columns(pl.lit(tr["max_abs_diff"]).alias("trace_max_abs_util_diff"),
-                           pl.lit(round(time.time() - t0, 1)).alias("check_seconds"))
+    out = out.with_columns(
+        pl.lit(tr["max_abs_diff"]).alias("trace_max_abs_util_diff"),
+        pl.lit(round(time.time() - t0, 1)).alias("check_seconds"),
+    )
     RESULTS.mkdir(parents=True, exist_ok=True)
     out.write_csv(RESULTS / f"check_{STEP}.csv")
     return out
@@ -260,10 +326,12 @@ def _hh_level(b, ch, act) -> pl.DataFrame:
                 E = (P * cnt).sum(1)
                 x = acc.setdefault((pt, a), [0.0, 0.0, 0])
                 x[0] += E.sum()
-                x[1] += ((P * cnt ** 2).sum(1) - E ** 2).sum()
+                x[1] += ((P * cnt**2).sum(1) - E**2).sum()
                 x[2] += int(((T[rows] == pt) & (A[rows] == a)).sum())
-    rows = [(f"cdap:ptype{pt}_hhvar", a, e, o, math.sqrt(v), (o - e) / math.sqrt(v) if v > 0 else 0.0)
-            for (pt, a), (e, v, o) in acc.items()]
+    rows = [
+        (f"cdap:ptype{pt}_hhvar", a, e, o, math.sqrt(v), (o - e) / math.sqrt(v) if v > 0 else 0.0)
+        for (pt, a), (e, v, o) in acc.items()
+    ]
     return pl.DataFrame(rows, schema=["step", "alt", "expected", "asim", "sd", "z"], orient="row")
 
 
@@ -276,13 +344,13 @@ def trace_check(env) -> dict:
         if not folder.exists():
             continue
         rank = pl.read_csv(next(folder.glob("cdap_rank-*.csv")))
-        ranks = _trace_columns(rank)                   # person_id -> ActivitySim cdap_rank
+        ranks = _trace_columns(rank)  # person_id -> ActivitySim cdap_rank
         p1 = per.filter(pl.col("household_id") == hid)
         h1 = hh.filter(pl.col("household_id") == hid)
         # bind with ActivitySim's own rank (so overflow members match)
-        ch = choosers.merged(choosers.merged(p1, h1, "household_id"), env.lu.rename({"zone_id": "home_zone_id"}),
-                             "home_zone_id").with_columns(
-            cdap_rank=pl.col("person_id").replace_strict(ranks, return_dtype=pl.Int64))
+        ch = choosers.merged(
+            choosers.merged(p1, h1, "household_id"), env.lu.rename({"zone_id": "home_zone_id"}), "home_zone_id"
+        ).with_columns(cdap_rank=pl.col("person_id").replace_strict(ranks, return_dtype=pl.Int64))
         b = model(env).bind(env.ctx({"persons": ch}, {"persons": "person_id"}), ch)
         s = min(len(p1), MAX_HHSIZE)
         ut = pl.read_csv(next(folder.glob(f"hhsize{s}_utils-*.csv")))
@@ -295,11 +363,15 @@ def trace_check(env) -> dict:
     RESULTS.mkdir(parents=True, exist_ok=True)
     df.write_csv(RESULTS / "check_cdap_trace.csv")
     finite = df.filter(pl.col("abs_diff").is_not_null())
-    return {"rows": df.height, "compared": finite.height,
-            "max_abs_diff": float(finite["abs_diff"].max()) if finite.height else float("nan"),
-            "unavailable_in_stm": df.filter(pl.col("abs_diff").is_null()).height,
-            "asim_min_util_of_those": float(df.filter(pl.col("abs_diff").is_null())["asim_utility"].max())
-            if df.filter(pl.col("abs_diff").is_null()).height else None}
+    return {
+        "rows": df.height,
+        "compared": finite.height,
+        "max_abs_diff": float(finite["abs_diff"].max()) if finite.height else float("nan"),
+        "unavailable_in_stm": df.filter(pl.col("abs_diff").is_null()).height,
+        "asim_min_util_of_those": float(df.filter(pl.col("abs_diff").is_null())["asim_utility"].max())
+        if df.filter(pl.col("abs_diff").is_null()).height
+        else None,
+    }
 
 
 def _trace_columns(df: pl.DataFrame) -> dict:

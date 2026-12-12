@@ -1,4 +1,5 @@
 """Projects on the core: the entity choice grammar, running packages, logs and saved runs (travel only)."""
+
 from pathlib import Path
 
 import numpy as np
@@ -15,22 +16,39 @@ URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 # ===================================================================== entity choice grammar
 def test_entity_choice_grammar():
-    m = parse_entity_choice({
-        "model": "firm_location", "chooser": "firms[relocating]", "alternatives": "buildings[vacant > 0]",
-        "utility": ["p.access * travel.logsum(zone, purpose=work)", "p.rent * price"],
-        "capacity": {"supply": "vacant", "demand": "space_need", "balance": "price"},
-        "parameters": {"access": 1.0, "rent": -0.01}})
-    assert (m.chooser, m.chooser_filter, m.alternatives, m.alt_filter) == ("firms", "relocating", "buildings", "vacant > 0")
+    m = parse_entity_choice(
+        {
+            "model": "firm_location",
+            "chooser": "firms[relocating]",
+            "alternatives": "buildings[vacant > 0]",
+            "utility": ["p.access * travel.logsum(zone, purpose=work)", "p.rent * price"],
+            "capacity": {"supply": "vacant", "demand": "space_need", "balance": "price"},
+            "parameters": {"access": 1.0, "rent": -0.01},
+        }
+    )
+    assert (m.chooser, m.chooser_filter, m.alternatives, m.alt_filter) == (
+        "firms",
+        "relocating",
+        "buildings",
+        "vacant > 0",
+    )
     assert str(m.measures[0]) == "travel.logsum(zone, purpose=work)"
     reads = m.reads()
     assert {"price", "vacant", "zone"} <= reads["alternatives"] and reads["chooser"] == {"relocating", "space_need"}
     with pytest.raises(SpecError):
-        parse_entity_choice({"model": "x", "chooser": "firms", "alternatives": "buildings",
-                             "utility": ["p.a * price"], "capcity": {}})
+        parse_entity_choice(
+            {"model": "x", "chooser": "firms", "alternatives": "buildings", "utility": ["p.a * price"], "capcity": {}}
+        )
     with pytest.raises(SpecError):
-        parse_entity_choice({"model": "x", "chooser": "firms", "alternatives": "buildings",
-                             "utility": ["p.a * price"], "capacity": {"supply": "s", "balance": "auction"}})
-
+        parse_entity_choice(
+            {
+                "model": "x",
+                "chooser": "firms",
+                "alternatives": "buildings",
+                "utility": ["p.a * price"],
+                "capacity": {"supply": "s", "balance": "auction"},
+            }
+        )
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +67,7 @@ def test_travel_runs_on_the_core(travel):
         assert f.filter(pl.col("year") == year).height == tours.height > 0
         assert tours["home_zone"].null_count() == 0 and tours["dest_zone"].null_count() == 0
         assert travel.world.measure("travel.logsum", year)["_year"][0] == year
-    assert travel.world.snapshot(2028).table("tours").height == 0        # tours last one year
+    assert travel.world.snapshot(2028).table("tours").height == 0  # tours last one year
 
 
 def test_runs_are_reproducible(travel):
@@ -87,5 +105,6 @@ def test_save_and_load_run(travel, tmp_path):
     again = choicegraph.load(tmp_path / "run")
     assert again.log.frame.equals(travel.log.frame)
     assert again.view("tours", 2026).equals(travel.view("tours", 2026))
-    assert str(again.log.where(model="tour_mode", year=2026, option="bus").explain()) == \
-        str(travel.log.where(model="tour_mode", year=2026, option="bus").explain())
+    assert str(again.log.where(model="tour_mode", year=2026, option="bus").explain()) == str(
+        travel.log.where(model="tour_mode", year=2026, option="bus").explain()
+    )

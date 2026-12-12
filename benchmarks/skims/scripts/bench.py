@@ -7,14 +7,28 @@ Tests
   gather_10k same with 10,000 tours (a small run or one chunk)
   rows_100  destination choice pattern: 100 origins x all destinations x 12 measures, one period
 """
+
 import json, os, re, sys, time
 import numpy as np
+
 sys.path.insert(0, os.path.dirname(__file__))
 from formats import open_format, files_of
 
 fmt, test, mode = sys.argv[1], sys.argv[2], sys.argv[3]
-MEASURES = ["CAR_TIME", "CAR_DIST", "CAR_TOLL", "PT_IVT", "PT_WAIT", "PT_ACC", "PT_EGR", "PT_FARE",
-            "PT_XFERS", "PT_GENCOST", "WALK_TIME", "BIKE_TIME"]
+MEASURES = [
+    "CAR_TIME",
+    "CAR_DIST",
+    "CAR_TOLL",
+    "PT_IVT",
+    "PT_WAIT",
+    "PT_ACC",
+    "PT_EGR",
+    "PT_FARE",
+    "PT_XFERS",
+    "PT_GENCOST",
+    "WALK_TIME",
+    "BIKE_TIME",
+]
 PERIODS = ["AM", "IP", "PM", "EV", "NT"]
 
 
@@ -64,9 +78,8 @@ elif test == "rows_100":
     out = np.empty((len(MEASURES), 100, Z), np.float32)
     for k, m in enumerate(MEASURES):
         ds = getattr(h, "d", None)
-        if fmt.startswith("omx") and not h.lazy:     # HDF5 can read selected rows without the rest
-            out[k] = ds[f"{m}__AM"][rows, :] if fmt != "omx_default_pytables" else \
-                ds._f_get_child(f"{m}__AM")[rows, :]
+        if fmt.startswith("omx") and not h.lazy:  # HDF5 can read selected rows without the rest
+            out[k] = ds[f"{m}__AM"][rows, :] if fmt != "omx_default_pytables" else ds._f_get_child(f"{m}__AM")[rows, :]
         elif fmt.startswith("zarr"):
             out[k] = h.g[f"{m}__AM"].oindex[rows, :]
         else:
@@ -75,6 +88,16 @@ elif test == "rows_100":
 elapsed = time.perf_counter() - t0
 m = mem()
 size = sum(os.path.getsize(p) for p in files_of(fmt))
-print(json.dumps({"format": fmt, "test": test, "mode": mode, "seconds": round(elapsed, 3),
-                  "disk_gb": round(size / 1e9, 2), **{k: round(v) for k, v in m.items()},
-                  "checksum": float(np.nansum(keep[..., :50]) if keep is not None and test != "open" else 0)}))
+print(
+    json.dumps(
+        {
+            "format": fmt,
+            "test": test,
+            "mode": mode,
+            "seconds": round(elapsed, 3),
+            "disk_gb": round(size / 1e9, 2),
+            **{k: round(v) for k, v in m.items()},
+            "checksum": float(np.nansum(keep[..., :50]) if keep is not None and test != "open" else 0),
+        }
+    )
+)

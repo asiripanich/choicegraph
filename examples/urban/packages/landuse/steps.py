@@ -1,4 +1,5 @@
 """Python steps of the land use package."""
+
 import polars as pl
 
 
@@ -6,10 +7,12 @@ def vacant_floorspace(step):
     """Floorspace each building has left once firms that move have gone."""
     firms = step.table("firms").filter(~pl.col("relocating"))
     used = firms.group_by(pl.col("building").alias("bldg_id")).agg(
-        (pl.col("space_need") * pl.col("weight")).sum().alias("used"))
+        (pl.col("space_need") * pl.col("weight")).sum().alias("used")
+    )
     b = step.table("buildings").join(used, on="bldg_id", how="left").with_columns(pl.col("used").fill_null(0.0))
-    step.attach("buildings", b.select("bldg_id", (pl.col("floorspace") - pl.col("used")).clip(0)
-                                      .alias("vacant_floorspace")))
+    step.attach(
+        "buildings", b.select("bldg_id", (pl.col("floorspace") - pl.col("used")).clip(0).alias("vacant_floorspace"))
+    )
 
 
 def post_rents(step, result):
@@ -21,9 +24,13 @@ def post_rents(step, result):
     b = step.table("buildings").filter(pl.col("bldg_id").is_in(pl.Series(result.alt_ids).implode()))
     rises = pl.DataFrame({"bldg_id": result.alt_ids, "rise": change, "demand": result.capacity.demand})
     b = b.join(rises, on="bldg_id").with_columns(
-        pl.when(pl.col("rise") > 0.5).then(pl.col("price") + pl.col("rise"))
-        .when(pl.col("demand") < 1e-6).then(pl.col("price") * 0.97)
-        .otherwise(pl.col("price")).alias("new_price"))
+        pl.when(pl.col("rise") > 0.5)
+        .then(pl.col("price") + pl.col("rise"))
+        .when(pl.col("demand") < 1e-6)
+        .then(pl.col("price") * 0.97)
+        .otherwise(pl.col("price"))
+        .alias("new_price")
+    )
     b = b.filter((pl.col("new_price") - pl.col("price")).abs() > 1e-9)
     if b.height:
         step.world.update("buildings", b.select("bldg_id", pl.col("new_price").alias("price")), step.year + 1)

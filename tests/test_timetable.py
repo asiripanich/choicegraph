@@ -1,5 +1,6 @@
 """Timetable features (tt namespace), round-by-round scheduling and
 sub-model logsums per alternative attributes (logsum_inputs)."""
+
 import sys
 from pathlib import Path
 
@@ -11,8 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 
 from choicegraph import DataContext, DataError, SpecError, compile_model, parse_spec  # noqa: E402
-from choicegraph.timetable import (FEATURES, Timetable, footprints,  # noqa: E402
-                                 schedule_rounds)
+from choicegraph.timetable import (
+    FEATURES,
+    Timetable,
+    footprints,  # noqa: E402
+    schedule_rounds,
+)
 
 DATA = Path(__file__).parent / "data"
 
@@ -20,8 +25,7 @@ DATA = Path(__file__).parent / "data"
 def tdd_alts(first=5, last=23):
     rows = [(s, e) for s in range(first, last + 1) for e in range(s, last + 1)]
     df = pl.DataFrame({"start": [r[0] for r in rows], "end": [r[1] for r in rows]})
-    return df.with_row_index("tdd").with_columns(pl.col("tdd").cast(pl.Int64),
-                                                 duration=pl.col("end") - pl.col("start"))
+    return df.with_row_index("tdd").with_columns(pl.col("tdd").cast(pl.Int64), duration=pl.col("end") - pl.col("start"))
 
 
 # ---------------------------------------------------------------- timetable object
@@ -50,11 +54,11 @@ def test_assign_and_fits():
     tt.assign([1], [pos(8, 12)])
     fits = tt.feature("fits", [1, 2])
     assert fits[1].all()
-    assert fits[0, pos(12, 15)] and fits[0, pos(6, 8)]          # may share the start or end hour
+    assert fits[0, pos(12, 15)] and fits[0, pos(6, 8)]  # may share the start or end hour
     assert not fits[0, pos(9, 10)] and not fits[0, pos(6, 9)] and not fits[0, pos(8, 12)]
     assert tt.feature("ends_at_start", [1])[0, pos(12, 15)]
     assert tt.feature("begins_at_end", [1])[0, pos(6, 8)]
-    assert tt.feature("adjacent_before", [1])[0, pos(14, 15)] == 2    # hours 12 (end) and 13
+    assert tt.feature("adjacent_before", [1])[0, pos(14, 15)] == 2  # hours 12 (end) and 13
     with pytest.raises(ValueError):
         tt.assign([1, 1], [0, 1])
     with pytest.raises(KeyError):
@@ -82,15 +86,23 @@ def test_schedule_rounds_fills_previous_and_never_overlaps():
     tt = Timetable.from_alternatives(alts, [5, 6])
     seen = []
 
-    def choose(df, t):                       # earliest alternative that fits, starting after previous end
+    def choose(df, t):  # earliest alternative that fits, starting after previous end
         seen.append(df.select("tour_id", "start_previous", "end_previous").rows())
         fits = t.feature("fits", df["person_id"].to_numpy())
         ok = fits & (alts["start"].to_numpy()[None, :] >= df["end_previous"].to_numpy()[:, None] + 1)
         return ok.argmax(axis=1)
 
-    res = schedule_rounds(tours, id_col="tour_id", rounds="tour_num", owner="person_id",
-                          previous_by="person_id", timetable=tt, alts=alts, choose=choose)
-    assert seen[0] == [(1, 5, 5), (3, 5, 5)]                 # first alternative before any choice
+    res = schedule_rounds(
+        tours,
+        id_col="tour_id",
+        rounds="tour_num",
+        owner="person_id",
+        previous_by="person_id",
+        timetable=tt,
+        alts=alts,
+        choose=choose,
+    )
+    assert seen[0] == [(1, 5, 5), (3, 5, 5)]  # first alternative before any choice
     got = dict(zip(res["tour_id"].to_list(), res["alt_pos"].to_list()))
     s, e = alts["start"].to_numpy(), alts["end"].to_numpy()
     assert (s[got[1]], e[got[1]]) == (6, 6) and seen[1] == [(2, 6, 6)]
@@ -110,11 +122,19 @@ def test_schedule_rounds_joint_members():
     def choose(df, t):
         return t.feature("fits", df["tour_id"].to_numpy()).argmax(axis=1)
 
-    res = schedule_rounds(tours, id_col="tour_id", rounds="tour_num", owner="tour_id",
-                          previous_by="household_id", timetable=persons, alts=alts, choose=choose,
-                          members=members)
+    res = schedule_rounds(
+        tours,
+        id_col="tour_id",
+        rounds="tour_num",
+        owner="tour_id",
+        previous_by="household_id",
+        timetable=persons,
+        alts=alts,
+        choose=choose,
+        members=members,
+    )
     p = res["alt_pos"][0]
-    assert p == first_fit                                       # the union carries person 2's tour
+    assert p == first_fit  # the union carries person 2's tour
     assert (persons.windows[persons.rows([1])[0]] == persons.fp[p]).all()
     assert (persons.windows[persons.rows([2])[0]] == (persons.fp[busy] | persons.fp[p])).all()
     assert persons.windows[persons.rows([3])[0]].sum() == 0
@@ -128,10 +148,17 @@ def _ctx(alts, tours, extra=None):
 
 
 def _sched_spec(**extra):
-    return parse_spec({"model": "sched", "unit": "tours", "alternatives_from": "tdd_alts",
-                       "alternatives": ["tdd"],
-                       "utilities": {"tdd": "p.b_dur * alt.duration + p.b_adj * tt.adjacent_before"},
-                       "availability": {"tdd": "tt.fits"}, **extra})
+    return parse_spec(
+        {
+            "model": "sched",
+            "unit": "tours",
+            "alternatives_from": "tdd_alts",
+            "alternatives": ["tdd"],
+            "utilities": {"tdd": "p.b_dur * alt.duration + p.b_adj * tt.adjacent_before"},
+            "availability": {"tdd": "tt.fits"},
+            **extra,
+        }
+    )
 
 
 def test_tt_namespace_in_the_engine():
@@ -142,11 +169,19 @@ def test_tt_namespace_in_the_engine():
     ctx = _ctx(alts, tours)
     ctx.timetables = {"tt": (tt, "person_id")}
     assert ctx.check(tours, _sched_spec().requires()) == []
-    bad = parse_spec({"model": "s", "unit": "tours", "alternatives_from": "tdd_alts", "alternatives": ["tdd"],
-                      "utilities": {"tdd": "p.b * tt.nonsense"}})
+    bad = parse_spec(
+        {
+            "model": "s",
+            "unit": "tours",
+            "alternatives_from": "tdd_alts",
+            "alternatives": ["tdd"],
+            "utilities": {"tdd": "p.b * tt.nonsense"},
+        }
+    )
     assert any("unknown timetable feature" in m for m in ctx.check(tours, bad.requires()))
-    m = compile_model(_sched_spec(), coefficients=pl.DataFrame({"name": ["b_dur", "b_adj"],
-                                                                "index": ["", ""], "value": [-0.3, 0.1]}))
+    m = compile_model(
+        _sched_spec(), coefficients=pl.DataFrame({"name": ["b_dur", "b_adj"], "index": ["", ""], "value": [-0.3, 0.1]})
+    )
     b = m.bind(ctx, tours)
     P = b.probabilities()
     fits = tt.feature("fits", [5, 6])
@@ -160,20 +195,36 @@ def test_tt_namespace_in_the_engine():
 
 
 def test_logsum_inputs_evaluates_the_submodel_per_alternative_combination():
-    alts = tdd_alts(5, 8).with_columns(period=(pl.col("start") >= 7).cast(pl.Int64),
-                                       back=(pl.col("end") >= 8).cast(pl.Int64))
+    alts = tdd_alts(5, 8).with_columns(
+        period=(pl.col("start") >= 7).cast(pl.Int64), back=(pl.col("end") >= 8).cast(pl.Int64)
+    )
     tours = pl.DataFrame({"tour_id": [1, 2], "person_id": [5, 6], "x": [1.0, 2.0]})
     tt = Timetable.from_alternatives(alts, [5, 6])
-    sub = compile_model(parse_spec({
-        "model": "mode", "unit": "tours", "alternatives": ["a", "b"],
-        "utilities": {"a": "p.ca * chooser.x * chooser.period", "b": "p.cb * chooser.back"}}),
-        coefficients=pl.DataFrame({"name": ["ca", "cb"], "index": ["", ""], "value": [0.5, -1.0]}))
-    spec = parse_spec({"model": "sched", "unit": "tours", "alternatives_from": "tdd_alts",
-                       "alternatives": ["tdd"], "utilities": {"tdd": "p.bl * logsum.mode"},
-                       "availability": {"tdd": "tt.fits"},
-                       "logsum_inputs": {"mode": {"period": "alt.period", "back": "alt.back"}}})
-    m = compile_model(spec, coefficients=pl.DataFrame({"name": ["bl"], "index": [""], "value": [1.0]}),
-                      submodels={"mode": sub})
+    sub = compile_model(
+        parse_spec(
+            {
+                "model": "mode",
+                "unit": "tours",
+                "alternatives": ["a", "b"],
+                "utilities": {"a": "p.ca * chooser.x * chooser.period", "b": "p.cb * chooser.back"},
+            }
+        ),
+        coefficients=pl.DataFrame({"name": ["ca", "cb"], "index": ["", ""], "value": [0.5, -1.0]}),
+    )
+    spec = parse_spec(
+        {
+            "model": "sched",
+            "unit": "tours",
+            "alternatives_from": "tdd_alts",
+            "alternatives": ["tdd"],
+            "utilities": {"tdd": "p.bl * logsum.mode"},
+            "availability": {"tdd": "tt.fits"},
+            "logsum_inputs": {"mode": {"period": "alt.period", "back": "alt.back"}},
+        }
+    )
+    m = compile_model(
+        spec, coefficients=pl.DataFrame({"name": ["bl"], "index": [""], "value": [1.0]}), submodels={"mode": sub}
+    )
     ctx = _ctx(alts, tours)
     ctx.timetables = {"tt": (tt, "person_id")}
     b = m.bind(ctx, tours)

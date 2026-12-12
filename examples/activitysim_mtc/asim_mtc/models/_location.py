@@ -5,6 +5,7 @@ spec, compute tour mode logsums for the sample, then choose among the sample wit
 sample-of-alternatives correction. Here: the full 25-zone choice set, no sampling, the mode
 logsum per candidate zone from the imported tour mode spec as a logsum sub-model.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -15,7 +16,7 @@ from asim_mtc import check as chk
 from asim_mtc.common import RESULTS, RUNS
 from asim_mtc.models import _dutil as du
 
-SAMPLES_RUN = RUNS / "D_samples"     # seed 0 re-run with want_dest_choice_sample_tables: True (same choices)
+SAMPLES_RUN = RUNS / "D_samples"  # seed 0 re-run with want_dest_choice_sample_tables: True (same choices)
 DIST_BINS = [0, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 1e9]
 
 
@@ -45,7 +46,7 @@ def dist_bins(d):
 def compare_location(P, zone_ids, actual, orig, D, label):
     """zone counts and distance-band counts: expected (sum of P) vs ActivitySim."""
     zc = chk.compare(P, list(zone_ids), actual, f"{label}:zone")
-    Dn = D[orig]                                   # n x J distance from each chooser's origin
+    Dn = D[orig]  # n x J distance from each chooser's origin
     band = dist_bins(Dn)
     nb = len(DIST_BINS) - 1
     Pb = np.zeros((len(P), nb))
@@ -70,20 +71,28 @@ def sample_check(b, ids, sample: pl.DataFrame, id_col: str, asim_dc_logsum: np.n
     z = s["alt_dest"].to_numpy().astype(int)
     ls = mode_logsums(b)
     d_mode = np.abs(ls[r, z] - s["mode_choice_logsum"].to_numpy())
-    out = {"sampled_pairs": len(r), "mode_logsum_max_abs_diff": float(d_mode.max()),
-           "mode_logsum_mean_abs_diff": float(d_mode.mean())}
+    out = {
+        "sampled_pairs": len(r),
+        "mode_logsum_max_abs_diff": float(d_mode.max()),
+        "mode_logsum_mean_abs_diff": float(d_mode.mean()),
+    }
     if asim_dc_logsum is not None:
         U = b.utilities()
         corr = np.minimum(np.log(s["pick_count"].to_numpy() / s["prob"].to_numpy().astype(float)), 60)
         v = U[r, z] + corr
-        df = pl.DataFrame({"r": r, "v": v}).group_by("r").agg(
-            (pl.col("v").max() + (pl.col("v") - pl.col("v").max()).exp().sum().log()).alias("ls")).sort("r")
+        df = (
+            pl.DataFrame({"r": r, "v": v})
+            .group_by("r")
+            .agg((pl.col("v").max() + (pl.col("v") - pl.col("v").max()).exp().sum().log()).alias("ls"))
+            .sort("r")
+        )
         mine = np.full(len(ids), np.nan)
         mine[df["r"].to_numpy()] = df["ls"].to_numpy()
         d = np.abs(mine - asim_dc_logsum)
         d = d[np.isfinite(d)]
-        out.update(dc_logsum_compared=len(d), dc_logsum_max_abs_diff=float(d.max()),
-                   dc_logsum_mean_abs_diff=float(d.mean()))
+        out.update(
+            dc_logsum_compared=len(d), dc_logsum_max_abs_diff=float(d.max()), dc_logsum_mean_abs_diff=float(d.mean())
+        )
     return out
 
 
@@ -118,7 +127,7 @@ def sampled_expectation(V: np.ndarray, Q: np.ndarray, size: int = 30, reps: int 
     eV = np.where(np.isfinite(V), eV, 0.0)
     for i in range(n):
         q = Q[i]
-        c = rng.multinomial(size, q / q.sum(), size=reps)                    # reps x J pick counts
+        c = rng.multinomial(size, q / q.sum(), size=reps)  # reps x J pick counts
         w = c * np.divide(eV[i], q, out=np.zeros(J), where=q > 0)
         out[i] = (w / w.sum(1, keepdims=True)).mean(0)
     return out
@@ -128,6 +137,6 @@ def sampled_rows(P, Ps, zone_ids, actual, label):
     """(1) ActivitySim vs what its sampled choice gives in expectation;
     (2) full-set expectation ('expected') vs sampled expectation (in the 'asim' column), z in seed-noise sd."""
     a = chk.compare(Ps, list(zone_ids), actual, f"{label}:zone_vs_sampled_expectation")
-    b = chk.compare(P, list(zone_ids), np.full(len(P), -10 ** 9), f"{label}:zone_fullset_vs_sampled")
+    b = chk.compare(P, list(zone_ids), np.full(len(P), -(10**9)), f"{label}:zone_fullset_vs_sampled")
     b = b.with_columns(asim=pl.Series([round(float(x), 1) for x in Ps.sum(0)]))
     return [a, b]

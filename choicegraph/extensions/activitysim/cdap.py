@@ -16,6 +16,7 @@ The step's `with:` names the person types, as ActivitySim's PERSON_TYPE_MAP:
       spec: models/cdap.yaml
       with: {workers: [1, 2], children: [6, 7, 8]}
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -34,8 +35,9 @@ def cdap(step, model, compiled):
         raise SpecError(f"{where}: with: names the person types, {{workers: [1, 2], children: [6, 7, 8]}}")
     sp = model.spec
     if not (sp.order and sp.member_type and sp.max_members):
-        raise SpecError(f"{where}: the joint spec needs order: (the rank column this kind fills), "
-                        f"member_type: and max_members:")
+        raise SpecError(
+            f"{where}: the joint spec needs order: (the rank column this kind fills), member_type: and max_members:"
+        )
     members = step.table(model.choosers)
     for col in (sp.group, sp.member_type, "age"):
         if col not in members.columns:
@@ -43,8 +45,15 @@ def cdap(step, model, compiled):
     members = members.filter(pl.col(sp.group).is_not_null())
     key = step.project.declarations.entities[model.choosers].key
     u = step.project.streams.step(f"{sp.name}.rank@{step.year}").uniform(members[key].to_numpy())[:, 0]
-    rank = cdap_rank(members[sp.group].to_numpy(), members[sp.member_type].to_numpy(),
-                     members["age"].to_numpy(), u, opts["workers"], opts["children"], sp.max_members)
+    rank = cdap_rank(
+        members[sp.group].to_numpy(),
+        members[sp.member_type].to_numpy(),
+        members["age"].to_numpy(),
+        u,
+        opts["workers"],
+        opts["children"],
+        sp.max_members,
+    )
     members = members.with_columns(pl.Series(sp.order, rank))
     data = step.snapshot.context(model.choosers, choosers=members, table=step.table)
     return run_joint(model, compiled, data, members, year=step.year, streams=step.project.streams, kind=step.mode)
@@ -56,7 +65,7 @@ def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.n
     pos = np.arange(n)
     cat = np.full(n, 9)
 
-    def first(mask, by, k):                         # the first k of each group in `mask`, ordered by `by`
+    def first(mask, by, k):  # the first k of each group in `mask`, ordered by `by`
         idx = pos[mask]
         idx = idx[np.lexsort((idx, by[idx], group[idx]))]
         g = group[idx]

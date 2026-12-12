@@ -15,6 +15,7 @@ python -m asim_mtc.parity [--seeds 10] [--parallel 3]
 Writes results/chain_parity.csv, results/fractional_parity.csv, results/fractional_stm1.csv
 and results/step_parity.csv. With 10 seeds the runs take about 2 minutes on 3 cores.
 """
+
 from __future__ import annotations
 import argparse
 import os
@@ -38,8 +39,9 @@ def run_ours(seeds: int, parallel: int) -> list[Path]:
 
     def one(d: Path):
         k = d.name.removeprefix("stm")
-        subprocess.run([sys.executable, "-m", "asim_mtc.chain", "run", k, str(d)], check=True,
-                       stdout=subprocess.DEVNULL)
+        subprocess.run(
+            [sys.executable, "-m", "asim_mtc.chain", "run", k, str(d)], check=True, stdout=subprocess.DEVNULL
+        )
         print(f"ran {d.name}", flush=True)
 
     with ThreadPoolExecutor(parallel) as ex:
@@ -64,8 +66,12 @@ def step_summary() -> pl.DataFrame | None:
         df = pl.read_csv(f, infer_schema_length=10000)
         if "z" not in df.columns or "step" not in df.columns:
             continue
-        frames.append(df.select(pl.col("step").cast(pl.Utf8),
-                                *(pl.col(c).cast(pl.Float64, strict=False) for c in ("expected", "asim", "z"))))
+        frames.append(
+            df.select(
+                pl.col("step").cast(pl.Utf8),
+                *(pl.col(c).cast(pl.Float64, strict=False) for c in ("expected", "asim", "z")),
+            )
+        )
     if not frames:
         return None
     df = pl.concat(frames).drop_nulls("z").filter(pl.col("z").is_finite())
@@ -74,13 +80,18 @@ def step_summary() -> pl.DataFrame | None:
     df = df.filter(~((pl.col("model") == "trip_scheduling") & pl.col("part").str.starts_with("cond")))
     big = (pl.col("expected") >= 5) | (pl.col("asim") >= 5)
     z = pl.col("z").abs()
-    return (df.group_by("model").agg(
-                pl.len().alias("cells"),
-                z.filter(big).max().fill_null(0.0).round(2).alias("max_abs_z"),
-                (z.filter(big) > 2).sum().alias("cells_z_over_2"),
-                (z.filter(big) > 3).sum().alias("cells_z_over_3"),
-                (z.filter(~big) > 3).sum().alias("rare_cells_z_over_3"))
-            .sort("model").rename({"model": "step"}))
+    return (
+        df.group_by("model")
+        .agg(
+            pl.len().alias("cells"),
+            z.filter(big).max().fill_null(0.0).round(2).alias("max_abs_z"),
+            (z.filter(big) > 2).sum().alias("cells_z_over_2"),
+            (z.filter(big) > 3).sum().alias("cells_z_over_3"),
+            (z.filter(~big) > 3).sum().alias("rare_cells_z_over_3"),
+        )
+        .sort("model")
+        .rename({"model": "step"})
+    )
 
 
 def main(argv=None):
@@ -97,8 +108,9 @@ def main(argv=None):
     chain.write_csv(RESULTS / "chain_parity.csv")
 
     fr = fractional_parity.frac_frame(ours)
-    asim_fr = compare.frame(asim, 1, "asim").join(fr.select("section", "metric").unique(),
-                                                  on=["section", "metric"], how="semi")
+    asim_fr = compare.frame(asim, 1, "asim").join(
+        fr.select("section", "metric").unique(), on=["section", "metric"], how="semi"
+    )
     frac = compare.compare(fr, asim_fr)
     frac.write_csv(RESULTS / "fractional_parity.csv")
     fractional.run(str(ours[0]), str(RESULTS / f"fractional_{ours[0].name}.csv"))
@@ -106,9 +118,13 @@ def main(argv=None):
     with pl.Config(tbl_rows=100, tbl_width_chars=160, fmt_str_lengths=60):
         for label, res in (("micro", chain), ("fractional", frac)):
             print(f"\n{label}: {(res['verdict'] == 'pass').sum()} of {res.height} metrics pass")
-            print(res.group_by("section", maintain_order=True).agg(
-                pl.len().alias("metrics"), (pl.col("verdict") == "pass").sum().alias("pass"),
-                pl.col("z").abs().max().round(2).alias("max_abs_z")))
+            print(
+                res.group_by("section", maintain_order=True).agg(
+                    pl.len().alias("metrics"),
+                    (pl.col("verdict") == "pass").sum().alias("pass"),
+                    pl.col("z").abs().max().round(2).alias("max_abs_z"),
+                )
+            )
             diff = res.filter(pl.col("verdict") == "differs")
             if diff.height:
                 print(diff.select("section", "metric", "ours_mean", "asim_mean", "asim_sd", "z"))

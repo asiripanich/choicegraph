@@ -44,6 +44,7 @@ destination utilities without shadow prices (rows x zones, float32 optional).
 Each iteration is then only a softmax and a sum (_attractions_kernel). The
 final run adds the converged prices inside the kernel to build OD matrices.
 """
+
 from __future__ import annotations
 
 import ast
@@ -72,8 +73,11 @@ def _refs(node) -> set[Ref]:
     """Data references, including those used to index a parameter. A parameter
     with constant indices is fixed for the whole run, so it counts as neither
     od nor segment."""
-    return {Ref(n.value.id, n.attr) for n in ast.walk(node)
-            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id != "p"}
+    return {
+        Ref(n.value.id, n.attr)
+        for n in ast.walk(node)
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id != "p"
+    }
 
 
 def _side(node) -> str:
@@ -127,8 +131,10 @@ def split_term(node, where: str):
         for f in factors:
             s = _side(f)
             if s == "both":
-                raise FusedSpecError(f"{where}: term {ast.unparse(node)!r} mixes skims and chooser data "
-                                     f"in a way that is not a simple product")
+                raise FusedSpecError(
+                    f"{where}: term {ast.unparse(node)!r} mixes skims and chooser data "
+                    f"in a way that is not a simple product"
+                )
             groups["od" if s == "od" else "seg"][bucket].append(f)
     return MIXED, _product(*groups["od"]), _product(*groups["seg"])
 
@@ -151,8 +157,13 @@ class _TermTable:
     seg: list
 
     def arrays(self):
-        return (np.array(self.alt, np.int64), np.array(self.coef, np.int64), np.array(self.kind, np.int64),
-                np.array(self.od, np.int64), np.array(self.seg, np.int64))
+        return (
+            np.array(self.alt, np.int64),
+            np.array(self.coef, np.int64),
+            np.array(self.kind, np.int64),
+            np.array(self.od, np.int64),
+            np.array(self.seg, np.int64),
+        )
 
 
 # ---------------------------------------------------------------- compile
@@ -165,15 +176,19 @@ class FusedDestinationMode:
     seg_nodes: list
     mode_terms: _TermTable
     dest_terms: _TermTable
-    avail_od: list          # per mode: list of od condition nodes
-    avail_seg: list         # per mode: list of segment condition nodes
+    avail_od: list  # per mode: list of od condition nodes
+    avail_seg: list  # per mode: list of segment condition nodes
     nest_of: np.ndarray
     nest_scales: list
 
     def summary(self) -> dict:
         kinds = np.array(self.mode_terms.kind + self.dest_terms.kind)
-        return {"od": int((kinds == OD).sum()), "segment": int((kinds == SEG).sum()),
-                "mixed": int((kinds == MIXED).sum()), "od_factors": len(self.od_nodes)}
+        return {
+            "od": int((kinds == OD).sum()),
+            "segment": int((kinds == SEG).sum()),
+            "mixed": int((kinds == MIXED).sum()),
+            "od_factors": len(self.od_nodes),
+        }
 
     def explain_terms(self) -> list[tuple]:
         """(model, alternative, coefficient key, kind) for every term, for inspection."""
@@ -184,8 +199,16 @@ class FusedDestinationMode:
                 out.append((self.mode.spec.name, alt.name, t.coef, names[k]))
         return out
 
-    def run(self, ctx: DataContext, weight: str, shadow: ShadowPrices | None = None, *,
-            block: int | None = None, dtype=np.float64, out_dir=None) -> dict[tuple, np.ndarray]:
+    def run(
+        self,
+        ctx: DataContext,
+        weight: str,
+        shadow: ShadowPrices | None = None,
+        *,
+        block: int | None = None,
+        dtype=np.float64,
+        out_dir=None,
+    ) -> dict[tuple, np.ndarray]:
         """OD matrices keyed (mode, period), zones in skim order. With shadow
         prices, they are added to each destination utility inside the kernel.
 
@@ -199,8 +222,14 @@ class FusedDestinationMode:
         Z, P, J = a["Z"], a["P"], a["J"]
         if out_dir is not None:
             from .skimstore import SkimStoreWriter
-            writer = SkimStoreWriter(out_dir, a["zone_ids"], dtype=dtype, overwrite=True,
-                                     source={"model": f"{self.dest.spec.name} x {self.mode.spec.name}"})
+
+            writer = SkimStoreWriter(
+                out_dir,
+                a["zone_ids"],
+                dtype=dtype,
+                overwrite=True,
+                source={"model": f"{self.dest.spec.name} x {self.mode.spec.name}"},
+            )
             out = {(j, p): writer.target(names[j], periods[p]) for p in range(P) for j in range(J)}
             for m in out.values():
                 m[:] = 0
@@ -217,12 +246,14 @@ class FusedDestinationMode:
                 m.flush()
             writer.close()
             from .skimstore import SkimStore
+
             store = SkimStore.open(out_dir)
             return {(names[j], periods[p]): store.matrix(names[j], periods[p]) for (j, p) in out}
         return {(names[j], periods[p]): out[j, p] for (j, p) in out}
 
-    def destination_utilities(self, ctx: DataContext, weight: str, dtype=np.float64,
-                              block: int | None = None) -> "DestinationUtilities":
+    def destination_utilities(
+        self, ctx: DataContext, weight: str, dtype=np.float64, block: int | None = None
+    ) -> "DestinationUtilities":
         """Pass one of shadow pricing: every row's destination utilities without
         shadow prices, kept in memory (rows x zones; dtype=np.float32 halves it)."""
         a = self._setup(ctx, weight)
@@ -230,12 +261,16 @@ class FusedDestinationMode:
         sp, sp_seg = self._shadow_arrays(a, None)
         for lo, hi, args in self._blocks(a, block):
             _kernel(*args, sp, sp_seg, MODE_STORE_V, V, np.zeros((1, 1, 1, 1)), *_NO_DRAW)  # type: ignore[call-arg]  # numba Dispatcher stub
-        labels = a["pre"].shadow_segments().astype(str) if self.dest.spec.shadow_price else \
-            np.full(a["n"], "*", dtype=object).astype(str)
+        labels = (
+            a["pre"].shadow_segments().astype(str)
+            if self.dest.spec.shadow_price
+            else np.full(a["n"], "*", dtype=object).astype(str)
+        )
         return DestinationUtilities(V, a["w"], labels, a["zone_ids"], a["pre"])
 
-    def destination_probabilities(self, ctx: DataContext, shadow: ShadowPrices | None = None,
-                                  block: int | None = None) -> np.ndarray:
+    def destination_probabilities(
+        self, ctx: DataContext, shadow: ShadowPrices | None = None, block: int | None = None
+    ) -> np.ndarray:
         """Destination probabilities per chooser (rows x zones, zones in the
         order of the zones table, like BoundModel.probabilities()). For checks
         on small runs: it holds rows x zones."""
@@ -253,13 +288,13 @@ class FusedDestinationMode:
         Pz = E / E.sum(axis=1, keepdims=True)
         return Pz[:, a["alt_pos"]]
 
-    def simulate(self, ctx: DataContext, streams, shadow: ShadowPrices | None = None,
-                 block: int | None = None):
+    def simulate(self, ctx: DataContext, streams, shadow: ShadowPrices | None = None, block: int | None = None):
         """Monte Carlo destination choice for every chooser (micro runs). Same
         draws and same choices as the NumPy path's simulate(), without the
         chooser x zone x mode design matrix: memory is one origin block."""
         import polars as pl
         from .rng import RandomStreams
+
         a = self._setup(ctx, None)
         pre = a["pre"]
         stream = streams.step(self.dest.spec.name) if isinstance(streams, RandomStreams) else streams
@@ -271,9 +306,11 @@ class FusedDestinationMode:
             _kernel(*args, sp, sp_seg, MODE_DRAW, np.zeros((1, 1)), np.zeros((1, 1, 1, 1)), *draw)  # type: ignore[call-arg]  # numba Dispatcher stub
         if (choice < 0).any():
             from .data import DataError
+
             bad = pre.ids[choice < 0]
-            raise DataError(f"{self.dest.spec.name}: {len(bad)} choosers have no available "
-                            f"alternative, e.g. ids {bad[:5].tolist()}")
+            raise DataError(
+                f"{self.dest.spec.name}: {len(bad)} choosers have no available alternative, e.g. ids {bad[:5].tolist()}"
+            )
         alt_ids = np.asarray(pre.alt_ids)
         return pl.DataFrame({pre.id_col: pre.ids, self.dest.spec.name: alt_ids[choice]})
 
@@ -293,6 +330,7 @@ class FusedDestinationMode:
         pre = BoundModel(self.dest, ctx, choosers, build=False)
         if dspec.filter is not None:
             import polars as pl
+
             choosers = choosers.filter(pl.Series(np.asarray(pre._eval(dspec.filter.tree, False), bool)))
             pre = BoundModel(self.dest, ctx, choosers, build=False)
         mb = BoundModel(self.mode, ctx, choosers, build=False)
@@ -320,7 +358,7 @@ class FusedDestinationMode:
         both = np.hstack([mb._coefficient_matrix(), pre._coefficient_matrix()])
         uniq, grp = np.unique(both, axis=0, return_inverse=True)
         grp = grp.ravel().astype(np.int64)
-        beta_m, beta_d = uniq[:, :len(m_names)], uniq[:, len(m_names):]
+        beta_m, beta_d = uniq[:, : len(m_names)], uniq[:, len(m_names) :]
         mu = beta_m[:, [m_names.index(k) for k in self.nest_scales]].reshape(len(uniq), -1)
         theta = beta_d[:, d_names.index(self.logsum_coef)]
 
@@ -332,17 +370,36 @@ class FusedDestinationMode:
         order = np.lexsort((per_idx, grp, orig_pos)).astype(np.int64)
         # alternative order of the NumPy path (zones table) as skim positions
         alt_pos = skims.positions(pre.alt_ids).astype(np.int64) if n or Z else np.zeros(0, np.int64)
-        return {"n": n, "Z": Z, "P": P, "J": J, "periods": periods, "zone_ids": zone_ids, "ctx": ctx,
-                "owners": owners, "w": w, "pre": pre, "order": order, "orig_pos": orig_pos,
-                "per_idx": per_idx, "grp": grp, "seg_vals": seg_vals, "avail_seg": avail_seg,
-                "beta_m": beta_m, "beta_d": beta_d, "mu": mu, "theta": theta, "alt_pos": alt_pos}
+        return {
+            "n": n,
+            "Z": Z,
+            "P": P,
+            "J": J,
+            "periods": periods,
+            "zone_ids": zone_ids,
+            "ctx": ctx,
+            "owners": owners,
+            "w": w,
+            "pre": pre,
+            "order": order,
+            "orig_pos": orig_pos,
+            "per_idx": per_idx,
+            "grp": grp,
+            "seg_vals": seg_vals,
+            "avail_seg": avail_seg,
+            "beta_m": beta_m,
+            "beta_d": beta_d,
+            "mu": mu,
+            "theta": theta,
+            "alt_pos": alt_pos,
+        }
 
     def block_rows(self, Z: int, P: int, budget_mb: float = 64.0) -> int:
         """Origins per block so that one block's od values stay within budget_mb."""
         F = max(len(self.od_nodes), 1)
         J = len(self.mode.spec.alternatives)
         per_row = Z * P * (F * 8 + J)
-        return int(max(1, min(Z, budget_mb * 2 ** 20 // per_row)))
+        return int(max(1, min(Z, budget_mb * 2**20 // per_row)))
 
     def _blocks(self, a: dict, block: int | None):
         """Yield (lo, hi, kernel args) for each block of origins that has choosers."""
@@ -366,15 +423,33 @@ class FusedDestinationMode:
                 per = periods[p]
                 for f, (node, owner) in enumerate(self.od_nodes):
                     od_vals[f, p] = np.broadcast_to(
-                        _eval_grid(node, ctx, per, zone_ids, a["owners"][owner][0], rows), (hi - lo, Z))
+                        _eval_grid(node, ctx, per, zone_ids, a["owners"][owner][0], rows), (hi - lo, Z)
+                    )
                 for j in range(J):
                     for node in self.avail_od[j]:
                         avail_od[j, p] &= np.broadcast_to(
-                            np.asarray(_eval_grid(node, ctx, per, zone_ids, self.mode, rows), bool), (hi - lo, Z))
-            args = (np.ascontiguousarray(sel), starts.astype(np.int64), a["orig_pos"], lo, a["per_idx"], a["grp"],
-                    a["w"], od_vals, a["seg_vals"], avail_od, a["avail_seg"],
-                    *self.mode_terms.arrays(), a["beta_m"], self.nest_of, a["mu"],
-                    *self.dest_terms.arrays()[1:], a["beta_d"], a["theta"])
+                            np.asarray(_eval_grid(node, ctx, per, zone_ids, self.mode, rows), bool), (hi - lo, Z)
+                        )
+            args = (
+                np.ascontiguousarray(sel),
+                starts.astype(np.int64),
+                a["orig_pos"],
+                lo,
+                a["per_idx"],
+                a["grp"],
+                a["w"],
+                od_vals,
+                a["seg_vals"],
+                avail_od,
+                a["avail_seg"],
+                *self.mode_terms.arrays(),
+                a["beta_m"],
+                self.nest_of,
+                a["mu"],
+                *self.dest_terms.arrays()[1:],
+                a["beta_d"],
+                a["theta"],
+            )
             yield lo, hi, args
 
 
@@ -386,11 +461,12 @@ _NO_DRAW = (np.zeros(1), np.zeros(1, np.int64), np.zeros(1, np.int64))
 class DestinationUtilities:
     """Destination utilities without shadow prices, from one kernel pass.
     Zones are in skim order (zone_ids)."""
-    V: np.ndarray                 # (rows, zones), -inf where no mode is available
-    w: np.ndarray                 # row weights
-    segments: np.ndarray          # shadow price segment label per row
+
+    V: np.ndarray  # (rows, zones), -inf where no mode is available
+    w: np.ndarray  # row weights
+    segments: np.ndarray  # shadow price segment label per row
     zone_ids: np.ndarray
-    bound: BoundModel             # the destination model bound to these rows (not built)
+    bound: BoundModel  # the destination model bound to these rows (not built)
 
     @property
     def nbytes(self) -> int:
@@ -444,14 +520,15 @@ def compile_fused(dest: CompiledModel, mode: CompiledModel) -> FusedDestinationM
             nest_of[alt_index[m]] = k
         scales.append(nest.scale)
 
-    od_nodes: list[tuple[ast.expr, str]] = []          # (node, owner) with owner "mode" or "dest"
+    od_nodes: list[tuple[ast.expr, str]] = []  # (node, owner) with owner "mode" or "dest"
     seg_nodes: list[tuple[ast.expr, str]] = []
     od_key: dict[tuple[str, str], int] = {}
     seg_key: dict[tuple[str, str], int] = {}
 
     def store(node, owner, nodes, keys):
-        has_params = any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "p"
-                         for n in ast.walk(node))
+        has_params = any(
+            isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "p" for n in ast.walk(node)
+        )
         key = (owner if has_params else "shared", ast.unparse(node))
         if key not in keys:
             keys[key] = len(nodes)
@@ -475,11 +552,12 @@ def compile_fused(dest: CompiledModel, mode: CompiledModel) -> FusedDestinationM
             add(mterms, j, t.coef, mode.coef_names, t.expr.tree, f"{mspec.name}.{alt.name}", "mode")
         a_od: list[ast.expr] = []
         a_seg: list[ast.expr] = []
-        for c in (_conjuncts(alt.available.tree) if alt.available else []):
+        for c in _conjuncts(alt.available.tree) if alt.available else []:
             s = _side(c)
             if s == "both":
-                raise FusedSpecError(f"{mspec.name}.{alt.name}: availability condition {ast.unparse(c)!r} "
-                                     f"mixes skims and chooser data")
+                raise FusedSpecError(
+                    f"{mspec.name}.{alt.name}: availability condition {ast.unparse(c)!r} mixes skims and chooser data"
+                )
             (a_od if s == "od" else a_seg).append(c)
         avail_od.append(a_od)
         avail_seg.append(a_seg)
@@ -497,8 +575,9 @@ def compile_fused(dest: CompiledModel, mode: CompiledModel) -> FusedDestinationM
     if logsum_coef is None:
         raise FusedSpecError(f"{dspec.name}: no 'coef * logsum.{mspec.name}' term found")
 
-    return FusedDestinationMode(dest, mode, logsum_coef, od_nodes, seg_nodes, mterms, dterms,
-                                avail_od, avail_seg, nest_of, scales)
+    return FusedDestinationMode(
+        dest, mode, logsum_coef, od_nodes, seg_nodes, mterms, dterms, avail_od, avail_seg, nest_of, scales
+    )
 
 
 def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledModel, rows=slice(None)):
@@ -507,8 +586,9 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
     Parameters inside it must have constant indices (fixed for the run)."""
     if isinstance(node, ast.Constant):
         return node.value
-    if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-                                           and node.value.id == "p"):
+    if isinstance(node, ast.Subscript) or (
+        isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "p"
+    ):
         sub = node if isinstance(node, ast.Subscript) else None
         leaf = sub.value if sub else node
         assert isinstance(leaf, ast.Attribute)
@@ -551,10 +631,41 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
 
 # ---------------------------------------------------------------- kernel
 @njit(parallel=True, cache=True, fastmath=False)
-def _kernel(order, starts, orig, o_lo, per, grp, w, od_vals, seg_vals, avail_od, avail_seg,
-            m_alt, m_coef, m_kind, m_od, m_seg, beta_m, nest_of, mu,
-            d_coef, d_kind, d_od, d_seg, beta_d, theta,
-            sp, sp_seg, kmode, V_out, out, u, alt_pos, choice):
+def _kernel(
+    order,
+    starts,
+    orig,
+    o_lo,
+    per,
+    grp,
+    w,
+    od_vals,
+    seg_vals,
+    avail_od,
+    avail_seg,
+    m_alt,
+    m_coef,
+    m_kind,
+    m_od,
+    m_seg,
+    beta_m,
+    nest_of,
+    mu,
+    d_coef,
+    d_kind,
+    d_od,
+    d_seg,
+    beta_d,
+    theta,
+    sp,
+    sp_seg,
+    kmode,
+    V_out,
+    out,
+    u,
+    alt_pos,
+    choice,
+):
     """One block of origins. od_vals, avail_od and out hold only the block's
     origins (row o - o_lo). kmode: MODE_OD adds weight x P(dest) x P(mode | dest)
     into out; MODE_STORE_V writes destination utilities without shadow prices
@@ -671,7 +782,7 @@ def _kernel(order, starts, orig, o_lo, per, grp, w, od_vals, seg_vals, avail_od,
                         bt = beta_d[g, d_coef[t]] if d_coef[t] >= 0 else 1.0
                         v += bt * od_vals[d_od[t], p, r, d] * seg_vals[d_seg[t], s]
                 if store_V:
-                    V_out[s, d] = v               # pass one: no shadow price, no OD totals
+                    V_out[s, d] = v  # pass one: no shadow price, no OD totals
                 else:
                     v += sp[sp_seg[s], d]
                 V[d] = v

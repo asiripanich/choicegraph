@@ -17,6 +17,7 @@ The same run from the command line:
     choicegraph run     examples/urban --out runs/urban
     choicegraph explain runs/urban firm_location --year 2031 --where chosen_zone=412
 """
+
 import time
 from pathlib import Path
 
@@ -36,14 +37,16 @@ print("   run order:", g.run_order)
 # ---- 3. the yearly loop (it includes example 2 every year) ------------------
 t = time.perf_counter()
 cg = choicegraph.open(HERE)
-cg.simulate()                       # base: travel in 2025; then 2026-2040 demography -> landuse -> travel
+cg.simulate()  # base: travel in 2025; then 2026-2040 demography -> landuse -> travel
 print(f"3. ran 2025-2040 in {time.perf_counter() - t:.1f} s; {cg.log.frame.height:,} choices in the log")
 
 # ---- 2. firm location with capacity, as of 2031 ------------------------------
 res = cg.results[(2031, "firm_location")]
 rep = res.capacity.report(res.alt_ids).filter(pl.col("price_change") > 0.5).sort("price_change", descending=True)
-print(f"2. firm_location 2031: {len(res.keys)} firms moved; rents balanced in {res.capacity.iterations} rounds; "
-      f"{rep.height} buildings were bid up, the most by {rep['price_change'][0]:.0f}")
+print(
+    f"2. firm_location 2031: {len(res.keys)} firms moved; rents balanced in {res.capacity.iterations} rounds; "
+    f"{rep.height} buildings were bid up, the most by {rep['price_change'][0]:.0f}"
+)
 
 # ---- 4. why firms chose the CBD ----------------------------------------------
 print("4.", cg.log.where(model="firm_location", year=2031, chosen_zone=412).explain())

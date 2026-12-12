@@ -1,4 +1,5 @@
 """End-to-end example: data layer -> specs -> engine -> pipeline (micro-simulation)."""
+
 from pathlib import Path
 
 import polars as pl
@@ -35,9 +36,13 @@ print(bound.explain(3).select("alternative", "term", "beta", "x", "contribution"
 
 # 4. pipeline: destination, then mode on the chosen destinations
 ctx_out, results = run_pipeline(
-    [Step("work_destination", dest, writes="tours.dest_zone", chunk_size=500),
-     Step("tour_mode", mode, writes="tours.tour_mode")],
-    ctx, streams, checkpoint_dir=HERE / "output",
+    [
+        Step("work_destination", dest, writes="tours.dest_zone", chunk_size=500),
+        Step("tour_mode", mode, writes="tours.tour_mode"),
+    ],
+    ctx,
+    streams,
+    checkpoint_dir=HERE / "output",
 )
 print("\nwork destinations chosen:")
 print(results["work_destination"]["dest_zone"].value_counts(sort=True))

@@ -4,6 +4,7 @@ The preprocessor's reindex(land_use.county_id, persons.workplace_zone_id) become
 'work' (zones keyed by the chooser's workplace_zone_id). Choosers: persons with a workplace.
 Alternative 'free' (FREE_PARKING_ALT 0) -> free_parking_at_work True.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -21,8 +22,15 @@ def build(out=SPECS):
     y = yaml_cfg("free_parking.yaml")
     const = constants("free_parking.yaml")
     derived, skipped = imp.import_preprocessor(cfg(y["preprocessor"]["SPEC"] + ".csv"), constants=const, flags=FLAGS)
-    m = imp.import_spec(cfg(y["SPEC"]), imp.read_coefficients(cfg(y["COEFFICIENTS"])), model=STEP, unit="persons",
-                        constants=const, derived=derived, flags=FLAGS)
+    m = imp.import_spec(
+        cfg(y["SPEC"]),
+        imp.read_coefficients(cfg(y["COEFFICIENTS"])),
+        model=STEP,
+        unit="persons",
+        constants=const,
+        derived=derived,
+        flags=FLAGS,
+    )
     m.skipped = skipped + m.skipped
     m.write(out)
     return m
@@ -33,14 +41,17 @@ def choosers_for(persons, households, lu):
 
 
 def bind(env, ch):
-    return env.model(STEP).bind(env.ctx({"persons": ch}, {"persons": "person_id"},
-                                        {"work": ("zones", "workplace_zone_id")}))
+    return env.model(STEP).bind(
+        env.ctx({"persons": ch}, {"persons": "person_id"}, {"work": ("zones", "workplace_zone_id")})
+    )
 
 
 def run(state: dict, env) -> dict:
     ch = choosers_for(state["persons"], state["households"], env.lu)
     b = bind(env, ch)
-    res = pl.DataFrame({"person_id": ch["person_id"], "free_parking_at_work": b.choose(env.streams.step(STEP)) == "free"})
+    res = pl.DataFrame(
+        {"person_id": ch["person_id"], "free_parking_at_work": b.choose(env.streams.step(STEP)) == "free"}
+    )
     p = state["persons"].drop("free_parking_at_work", strict=False).join(res, on="person_id", how="left")
     state["persons"] = p.with_columns(pl.col("free_parking_at_work").fill_null(False))
     return state
@@ -48,6 +59,7 @@ def run(state: dict, env) -> dict:
 
 def check(n_seeds=10, env=None):
     from asim_mtc.env import Env
+
     env = env or Env.load()
     t = du.Timer()
     frames = []
@@ -62,8 +74,9 @@ def check(n_seeds=10, env=None):
         act = ch.select("person_id").join(res.select("person_id", "free_parking_at_work"), on="person_id", how="left")
         act = np.where(act["free_parking_at_work"].to_numpy(), "free", "pay")
         frames.append(chk.compare(P, list(b.alt_names), act, STEP))
-        county = b.choosers.join(env.lu.select(pl.col("zone_id").alias("workplace_zone_id"), "county_id"),
-                                 on="workplace_zone_id", how="left")["county_id"].to_numpy()
+        county = b.choosers.join(
+            env.lu.select(pl.col("zone_id").alias("workplace_zone_id"), "county_id"), on="workplace_zone_id", how="left"
+        )["county_id"].to_numpy()
         for c in sorted(set(county.tolist())):
             m = county == c
             frames.append(chk.compare(P[m], list(b.alt_names), act[m], f"{STEP}:work_county{c}"))

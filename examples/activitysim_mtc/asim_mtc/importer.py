@@ -21,6 +21,7 @@ indexed by the segment column (p.coef_ivt[chooser.tour_purpose]).
 Rows that cannot be converted are listed in the report with the reason, so the
 modeller can turn them into derived variables in the data layer.
 """
+
 from __future__ import annotations
 
 import ast
@@ -33,11 +34,29 @@ import polars as pl
 import yaml
 
 UNAVAILABLE = -999.0
-NP_FUNCS = {"where": "where", "minimum": "min", "maximum": "max", "log": "log", "exp": "exp",
-            "clip": "clip", "abs": "abs", "sqrt": "sqrt", "fmin": "min", "fmax": "max"}
-SKIM_NS = {"odt_skims": "od", "od_skims": "od", "skims": "od", "dot_skims": "do",
-           "do_skims": "do", "odt_skim": "od", "dot_skim": "do",
-           "odr_skims": "od_back", "dor_skims": "do_out"}
+NP_FUNCS = {
+    "where": "where",
+    "minimum": "min",
+    "maximum": "max",
+    "log": "log",
+    "exp": "exp",
+    "clip": "clip",
+    "abs": "abs",
+    "sqrt": "sqrt",
+    "fmin": "min",
+    "fmax": "max",
+}
+SKIM_NS = {
+    "odt_skims": "od",
+    "od_skims": "od",
+    "skims": "od",
+    "dot_skims": "do",
+    "do_skims": "do",
+    "odt_skim": "od",
+    "dot_skim": "do",
+    "odr_skims": "od_back",
+    "dor_skims": "do_out",
+}
 
 
 class ImportError_(ValueError):
@@ -48,7 +67,7 @@ class ImportError_(ValueError):
 class Imported:
     yaml: dict
     coefficients: pl.DataFrame
-    skipped: list = field(default_factory=list)      # (label, expression, reason)
+    skipped: list = field(default_factory=list)  # (label, expression, reason)
     rows: int = 0
 
     def write(self, folder: str | Path, name: str | None = None) -> Path:
@@ -68,6 +87,7 @@ def dump_yaml(d: dict) -> str:
 
     def rep(dumper, data):
         return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
+
     yaml.add_representer(Folded, rep)
 
     def fold(v):
@@ -78,6 +98,7 @@ def dump_yaml(d: dict) -> str:
         if isinstance(v, str) and len(v) > 100:
             return Folded(v)
         return v
+
     return yaml.dump(fold(d), sort_keys=False, width=110, allow_unicode=True)
 
 
@@ -92,7 +113,7 @@ class _Translate(ast.NodeTransformer):
     def _data(self, name: str) -> ast.AST:
         if name in self.temps:
             return self.temps[name]
-        if name in self.locals:                       # a derived variable of the same spec
+        if name in self.locals:  # a derived variable of the same spec
             return ast.Name(name, ast.Load())
         if name in self.names:
             target = self.names[name]
@@ -100,7 +121,7 @@ class _Translate(ast.NodeTransformer):
                 return ast.Constant(target)
             ns, col = target.split(".", 1)
             return ast.Attribute(ast.Name(ns, ast.Load()), col, ast.Load())
-        if name in self.coef_values:                   # a (fixed) coefficient used inside an expression
+        if name in self.coef_values:  # a (fixed) coefficient used inside an expression
             v = self.coef_values[name]
             if not isinstance(v, dict):
                 return ast.Constant(v)
@@ -109,11 +130,14 @@ class _Translate(ast.NodeTransformer):
             groups: dict = {}
             for k, x in v.items():
                 groups.setdefault(x, []).append(k)
-            ordered = sorted(groups.items(), key=lambda kv: len(kv[1]))   # most common value is the default
+            ordered = sorted(groups.items(), key=lambda kv: len(kv[1]))  # most common value is the default
             out = ast.Constant(ordered[-1][0])
             for x, keys in reversed(ordered[:-1]):
-                test = (ast.Compare(seg, [ast.Eq()], [ast.Constant(keys[0])]) if len(keys) == 1
-                        else _isin(seg, [ast.Constant(k) for k in keys]))      # specs have no 'in'
+                test = (
+                    ast.Compare(seg, [ast.Eq()], [ast.Constant(keys[0])])
+                    if len(keys) == 1
+                    else _isin(seg, [ast.Constant(k) for k in keys])
+                )  # specs have no 'in'
                 out = _call("where", test, ast.Constant(x), out)
             return out
         if name in self.constants:
@@ -136,7 +160,7 @@ class _Translate(ast.NodeTransformer):
 
     def visit_IfExp(self, node):
         test = self.visit(node.test)
-        if isinstance(test, ast.Constant):            # resolved at import time (e.g. 'tour_type' in df.columns)
+        if isinstance(test, ast.Constant):  # resolved at import time (e.g. 'tour_type' in df.columns)
             return self.visit(node.body) if test.value else self.visit(node.orelse)
         return _call("where", test, self.visit(node.body), self.visit(node.orelse))
 
@@ -173,14 +197,23 @@ class _Translate(ast.NodeTransformer):
         return ast.UnaryOp(node.op, operand)
 
     def visit_Compare(self, node):
-        if (len(node.ops) == 1 and isinstance(node.ops[0], ast.In) and isinstance(node.left, ast.Constant)
-                and isinstance(node.comparators[0], ast.Attribute) and node.comparators[0].attr == "columns"):
+        if (
+            len(node.ops) == 1
+            and isinstance(node.ops[0], ast.In)
+            and isinstance(node.left, ast.Constant)
+            and isinstance(node.comparators[0], ast.Attribute)
+            and node.comparators[0].attr == "columns"
+        ):
             key = f"has:{node.left.value}"
             if key not in self.flags:
                 raise ImportError_(f"no flag for {ast.unparse(node)}")
             return ast.Constant(self.flags[key])
-        if (len(node.ops) == 1 and isinstance(node.ops[0], ast.In) and isinstance(node.left, ast.Constant)
-                and isinstance(node.comparators[0], ast.Name)):
+        if (
+            len(node.ops) == 1
+            and isinstance(node.ops[0], ast.In)
+            and isinstance(node.left, ast.Constant)
+            and isinstance(node.comparators[0], ast.Name)
+        ):
             key = f"has:{node.comparators[0].id}.{node.left.value}"
             if key not in self.flags:
                 raise ImportError_(f"no flag for {ast.unparse(node)}")
@@ -202,7 +235,7 @@ class _Translate(ast.NodeTransformer):
     def visit_Call(self, node):
         f = node.func
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "tt":
-            return _timetable_call(node)               # tt.<method>(owner, start/end) -> tt.<feature>
+            return _timetable_call(node)  # tt.<method>(owner, start/end) -> tt.<feature>
         if isinstance(f, ast.Name) and f.id == "setting":
             return ast.Constant(self.constants[f"setting:{node.args[0].value}"])
         if isinstance(f, ast.Name) and f.id == "reindex":
@@ -221,13 +254,19 @@ class _Translate(ast.NodeTransformer):
             labels = ast.literal_eval(ast.unparse(kw["labels"]))
             x = self.visit(node.args[0])
             out = ast.Constant(labels[-1])
-            for b, lab in reversed(list(zip(bins[1:-1], labels[:-1]))):   # right-closed bins
+            for b, lab in reversed(list(zip(bins[1:-1], labels[:-1]))):  # right-closed bins
                 out = _call("where", ast.Compare(x, [ast.LtE()], [ast.Constant(b)]), ast.Constant(lab), out)
             return out
-        if (isinstance(f, ast.Attribute) and f.attr == "map" and node.args
-                and (isinstance(node.args[0], ast.DictComp) or (isinstance(node.args[0], ast.Name)
-                     and isinstance(self.constants.get(node.args[0].id), dict)))):
-            if isinstance(node.args[0], ast.Name):     # .map(CONST) with a mapping constant
+        if (
+            isinstance(f, ast.Attribute)
+            and f.attr == "map"
+            and node.args
+            and (
+                isinstance(node.args[0], ast.DictComp)
+                or (isinstance(node.args[0], ast.Name) and isinstance(self.constants.get(node.args[0].id), dict))
+            )
+        ):
+            if isinstance(node.args[0], ast.Name):  # .map(CONST) with a mapping constant
                 mapping = self.constants[node.args[0].id]
             else:
                 it = node.args[0].generators[0].iter  # {k: v for k, v in CONST.items()}
@@ -238,9 +277,14 @@ class _Translate(ast.NodeTransformer):
             for k, v in reversed(items[:-1]):
                 out = _call("where", ast.Compare(x, [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), out)
             return out
-        if (isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in SKIM_NS
-                and f.attr in ("reverse", "max") and isinstance(node.args[0], ast.Constant)):
-            name = node.args[0].value                  # od_skims.reverse('X') / od_skims.max('X')
+        if (
+            isinstance(f, ast.Attribute)
+            and isinstance(f.value, ast.Name)
+            and f.value.id in SKIM_NS
+            and f.attr in ("reverse", "max")
+            and isinstance(node.args[0], ast.Constant)
+        ):
+            name = node.args[0].value  # od_skims.reverse('X') / od_skims.max('X')
             back = ast.Attribute(ast.Name("do", ast.Load()), name, ast.Load())
             if f.attr == "reverse":
                 return back
@@ -263,7 +307,7 @@ class _Translate(ast.NodeTransformer):
             if f.attr in ("int8", "int16", "int32", "int64", "float32", "float64") and len(args) == 1:
                 return args[0]
             raise ImportError_(f"np.{f.attr}")
-        if isinstance(f, ast.Attribute):            # method on a column
+        if isinstance(f, ast.Attribute):  # method on a column
             obj = self.visit(f.value)
             m = f.attr
             if m == "isin":
@@ -284,7 +328,7 @@ class _Translate(ast.NodeTransformer):
                 return obj
             if m in ("astype", "fillna"):
                 return obj
-            if m == "where" and len(args) == 2:          # Series.where(cond, other): keep where cond
+            if m == "where" and len(args) == 2:  # Series.where(cond, other): keep where cond
                 return _call("where", args[0], obj, args[1])
             raise ImportError_(f"method .{m}")
         if isinstance(f, ast.Name) and f.id in ("abs", "min", "max"):
@@ -297,11 +341,13 @@ class _Translate(ast.NodeTransformer):
 
 # ActivitySim timetable calls -> choicegraph timetable features. The owner
 # (person, joint tour, parent tour) comes from the data context; the hours from the alternative.
-TT_CALLS = {"adjacent_window_before": ("adjacent_before", ("start",)),
-            "adjacent_window_after": ("adjacent_after", ("end",)),
-            "previous_tour_ends": ("ends_at_start", ("start",)),
-            "previous_tour_begins": ("begins_at_end", ("end",)),
-            "remaining_periods_available": ("remaining", ("start", "end"))}
+TT_CALLS = {
+    "adjacent_window_before": ("adjacent_before", ("start",)),
+    "adjacent_window_after": ("adjacent_after", ("end",)),
+    "previous_tour_ends": ("ends_at_start", ("start",)),
+    "previous_tour_begins": ("begins_at_end", ("end",)),
+    "remaining_periods_available": ("remaining", ("start", "end")),
+}
 
 
 def _timetable_call(node):
@@ -324,8 +370,17 @@ def _isin(obj, elts):
     return eqs[0] if len(eqs) == 1 else ast.BoolOp(ast.Or(), eqs)
 
 
-def translate(expr: str, constants: dict, names: dict, temps: dict, default_ns="chooser",
-              flags=None, locals_=(), coef_values=None, segment=None) -> ast.AST:
+def translate(
+    expr: str,
+    constants: dict,
+    names: dict,
+    temps: dict,
+    default_ns="chooser",
+    flags=None,
+    locals_=(),
+    coef_values=None,
+    segment=None,
+) -> ast.AST:
     text = expr.strip()
     if text.startswith("@"):
         text = text[1:]
@@ -336,8 +391,15 @@ def translate(expr: str, constants: dict, names: dict, temps: dict, default_ns="
     return ast.fix_missing_locations(tr.visit(tree))
 
 
-def import_preprocessor(csv, *, constants: dict, names: dict | None = None, flags: dict | None = None,
-                        default_ns="chooser", skip: set = frozenset()) -> tuple[dict, list]:
+def import_preprocessor(
+    csv,
+    *,
+    constants: dict,
+    names: dict | None = None,
+    flags: dict | None = None,
+    default_ns="chooser",
+    skip: set = frozenset(),
+) -> tuple[dict, list]:
     """An ActivitySim annotate/preprocessor CSV (Description, Target, Expression) -> derived: block.
 
     Each target becomes a local name; later rows may use earlier ones. Targets that are
@@ -354,22 +416,23 @@ def import_preprocessor(csv, *, constants: dict, names: dict | None = None, flag
         expr = (r.get("Expression") or "").strip()
         if desc.startswith("#") or not target or not expr or target in skip:
             continue
-        if flags and target in flags:                  # resolved at import time (e.g. _DF_IS_TOUR)
+        if flags and target in flags:  # resolved at import time (e.g. _DF_IS_TOUR)
             continue
         try:
             tree = translate(expr, constants, names or {}, {}, default_ns, flags, set(derived))
         except (ImportError_, SyntaxError, KeyError) as exc:
             skipped.append((target, expr, str(exc)))
             continue
-        if target in trees:                            # x = f(x): inline the earlier definition
+        if target in trees:  # x = f(x): inline the earlier definition
             old = trees[target]
 
             class _Inline(ast.NodeTransformer):
                 def visit_Name(self, node, old=old, target=target):
                     return copy.deepcopy(old) if node.id == target else node
+
             tree = ast.fix_missing_locations(_Inline().visit(tree))
         trees[target] = tree
-        derived.pop(target, None)                      # a redefinition moves to its new place
+        derived.pop(target, None)  # a redefinition moves to its new place
         derived[target] = ast.unparse(tree)
     return derived, skipped
 
@@ -384,16 +447,30 @@ def _read_spec(path) -> pl.DataFrame:
 
 def read_coefficients(path) -> dict:
     df = pl.read_csv(path, infer_schema=False, comment_prefix="#")
-    return {r["coefficient_name"].strip(): float(r["value"]) for r in df.iter_rows(named=True)
-            if r["coefficient_name"]}
+    return {r["coefficient_name"].strip(): float(r["value"]) for r in df.iter_rows(named=True) if r["coefficient_name"]}
 
 
-def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | None = None,
-                names: dict | None = None, nests: dict | None = None, template: dict | None = None,
-                segment: str | None = None, alternatives: list | None = None, default_ns="chooser",
-                alternatives_from: str | None = None, alt_name: str = "alt", od: dict | None = None,
-                drop_rows: set | None = None, header: str = "", derived: dict | None = None,
-                flags: dict | None = None) -> Imported:
+def import_spec(
+    spec_csv,
+    coefs,
+    *,
+    model: str,
+    unit: str,
+    constants: dict | None = None,
+    names: dict | None = None,
+    nests: dict | None = None,
+    template: dict | None = None,
+    segment: str | None = None,
+    alternatives: list | None = None,
+    default_ns="chooser",
+    alternatives_from: str | None = None,
+    alt_name: str = "alt",
+    od: dict | None = None,
+    drop_rows: set | None = None,
+    header: str = "",
+    derived: dict | None = None,
+    flags: dict | None = None,
+) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
     coefs:     coefficient name -> value (read_coefficients)
@@ -407,12 +484,16 @@ def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | Non
     cols = df.columns
     label_col, expr_col = cols[0], "Expression"
     interaction = "Coefficient" in cols
-    alts = [alt_name] if interaction else (alternatives or [c for c in cols if c not in (label_col, "Description", "Expression")])
+    alts = (
+        [alt_name]
+        if interaction
+        else (alternatives or [c for c in cols if c not in (label_col, "Description", "Expression")])
+    )
     utilities = {a: [] for a in alts}
     unavail = {a: [] for a in alts}
     temps: dict[str, ast.AST] = {}
     locals_ = set(derived or {})
-    coef_values: dict = {}                            # coefficient names used as numbers in expressions
+    coef_values: dict = {}  # coefficient names used as numbers in expressions
     for c, v in coefs.items():
         coef_values[c] = v
     for c, segs in (template or {}).items():
@@ -431,9 +512,10 @@ def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | Non
         rows += 1
         m = re.match(r"^(_\w+)\s*@(.*)$", expr, re.S)
         try:
-            if m:                                     # temporary variable
-                temps[m.group(1)] = translate(m.group(2), constants, names, temps, default_ns, flags, locals_,
-                                                  coef_values, segment)
+            if m:  # temporary variable
+                temps[m.group(1)] = translate(
+                    m.group(2), constants, names, temps, default_ns, flags, locals_, coef_values, segment
+                )
                 continue
             if label.startswith("_") and not interaction and all(not (r.get(a) or "").strip() for a in alts):
                 continue
@@ -448,7 +530,7 @@ def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | Non
                 continue
             factor = None
             fm = re.match(r"^([-+]?\d*\.?\d+)\s*\*\s*([A-Za-z_]\w*)$", cell)
-            if fm:                                    # "2 * coef_x": the factor goes on the data side
+            if fm:  # "2 * coef_x": the factor goes on the data side
                 factor, cell = float(fm.group(1)), fm.group(2)
             try:
                 value = float(cell)
@@ -458,7 +540,8 @@ def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | Non
             if coef is not None and template is None and coef not in coefs:
                 raise ImportError_(f"{model}: coefficient {coef!r} not in the coefficients file")
             if (value is not None and value <= UNAVAILABLE) or (
-                    coef is not None and template is None and coefs[coef] <= UNAVAILABLE):
+                coef is not None and template is None and coefs[coef] <= UNAVAILABLE
+            ):
                 unavail[a].append(tree)
                 continue
             if value is not None:
@@ -472,8 +555,11 @@ def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | Non
                 tree_a = tree
             par = ast.Attribute(ast.Name("p", ast.Load()), coef, ast.Load())
             if template is not None and coef in template:
-                par = ast.Subscript(par, ast.Attribute(ast.Name(segment.split(".")[0], ast.Load()),
-                                                       segment.split(".")[1], ast.Load()), ast.Load())
+                par = ast.Subscript(
+                    par,
+                    ast.Attribute(ast.Name(segment.split(".")[0], ast.Load()), segment.split(".")[1], ast.Load()),
+                    ast.Load(),
+                )
             utilities[a].append(ast.BinOp(par, ast.Mult(), tree_a))
 
     def fmt(terms):
@@ -496,7 +582,7 @@ def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | Non
     if od:
         out["od"] = od
     out["coefficients"] = f"{model}.csv"
-    if derived:                                       # keep only what the utilities reach
+    if derived:  # keep only what the utilities reach
         text = " ".join(fmt(utilities[a]) + " " + " ".join(ast.unparse(t) for t in unavail[a]) for a in alts)
         keep: set[str] = set()
         frontier = set(re.findall(r"[A-Za-z_]\w*", text)) & set(derived)
@@ -546,7 +632,8 @@ def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | Non
 
         segs = sorted({k for v in (template or {}).values() for k in v}) or [None]
         templated = template is not None and any(
-            isinstance(n, dict) and n.get("coefficient") in template for n in _nest_nodes(nests))
+            isinstance(n, dict) and n.get("coefficient") in template for n in _nest_nodes(nests)
+        )
 
         def walk(node, path, depth=0):
             if isinstance(node, str):
@@ -570,11 +657,13 @@ def import_spec(spec_csv, coefs, *, model: str, unit: str, constants: dict | Non
                     flat[name] = {"scale": f"p.{pname}", "members": members}
                     rows_out.append((pname, "", v))
             return name
+
         walk(nests, [])
         out["type"] = "nested_logit"
         out["nests"] = flat
     coef_df = pl.DataFrame(rows_out, schema=["name", "index", "value"], orient="row").unique(
-        subset=["name", "index"], keep="first", maintain_order=True)
+        subset=["name", "index"], keep="first", maintain_order=True
+    )
     return Imported(out, coef_df, skipped, rows)
 
 

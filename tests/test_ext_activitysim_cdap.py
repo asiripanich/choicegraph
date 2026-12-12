@@ -1,4 +1,5 @@
 """The activitysim.cdap kind: members ranked as ActivitySim does, then a joint choice."""
+
 import numpy as np
 import polars as pl
 
@@ -12,7 +13,7 @@ def test_rank_puts_two_workers_then_three_children_first():
     group = np.array([1, 1, 1, 1, 1, 1, 1, 1, 2, 2])
     ptype = np.array([5, 2, 1, 1, 7, 8, 6, 7, 4, 1])
     age = np.array([70, 30, 45, 40, 9, 3, 16, 12, 60, 50])
-    u = np.array([0.0, 0.1, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.5, 0.5])   # the retiree and part-timer backfill first
+    u = np.array([0.0, 0.1, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.5, 0.5])  # the retiree and part-timer backfill first
     rank = cdap_rank(group, ptype, age, u, [1, 2], [6, 7, 8], max_members=5)
     # workers: both full-timers (by type), youngest first; children: driving age then the two at school
     # (the preschooler misses out); the random 5 add the retiree and part-timer; the preschooler is last
@@ -58,7 +59,7 @@ utilities:
 coefficients: cdap.csv
 """
 
-DATA = '''
+DATA = """
 import polars as pl
 
 def build(world, year, **_):
@@ -67,19 +68,22 @@ def build(world, year, **_):
                                        "age": [40, 38, 8, 50, 70], "x": [0.5, -0.2, 0.1, 0.3, -0.4],
                                        "cdap_activity": [None] * 5}), year)
     world.link("persons.household", [1, 2, 3, 4, 5], [10, 10, 10, 20, 20], year)
-'''
+"""
 
 
 def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\n"
-                                           "run: {base: [travel]}\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/cdap.yaml\n"
-                                      "    kind: activitysim.cdap\n"
-                                      "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n")
+    (pkg / "package.yaml").write_text(
+        "package: travel\nsteps:\n  - model: models/cdap.yaml\n"
+        "    kind: activitysim.cdap\n"
+        "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n"
+    )
     (pkg / "models" / "cdap.yaml").write_text(CDAP)
     (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
     (pkg / "models" / "cdap.csv").write_text("name,index,value\nb_m,,1.5\nasc_n,,-0.3\ncoef_H_11,,4.0\n")
@@ -90,4 +94,4 @@ def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
     assert set(persons["cdap_activity"]) <= {"M", "N", "H"} and persons["cdap_activity"].null_count() == 0
     hh = cg.view("households", 2025).sort("household_id")
     expect = persons.group_by("household").agg((pl.col("cdap_activity") == "H").sum()).sort("household")
-    assert hh["n_home"].to_list() == expect["cdap_activity"].to_list()   # the stored column is counted
+    assert hh["n_home"].to_list() == expect["cdap_activity"].to_list()  # the stored column is counted

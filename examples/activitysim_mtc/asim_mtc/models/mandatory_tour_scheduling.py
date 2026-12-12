@@ -8,16 +8,26 @@ Imported directly (no hand edits): every row, including the timetable rows (tt.*
 `mode_choice_logsum` (logsum.tour_mode with logsum_inputs). Added: availability `tt.fits`.
 Order: rounds of tour_num, `end_previous` from the person's previous tour (schedule_rounds).
 """
+
 import polars as pl
 from asim_mtc import asim_state as st
 from asim_mtc.common import RUNS
 from asim_mtc.models import _scheduling as S
 
 STEP = "mandatory_tour_scheduling"
-MODELS = {"work": "mandatory_tour_scheduling_work", "school": "mandatory_tour_scheduling_school",
-          "univ": "mandatory_tour_scheduling_school"}
-SOURCES = {"mandatory_tour_scheduling_work": ("tour_scheduling_work.csv", "tour_scheduling_work_coefficients.csv", "work"),
-           "mandatory_tour_scheduling_school": ("tour_scheduling_school.csv", "tour_scheduling_school_coefficients.csv", "school")}
+MODELS = {
+    "work": "mandatory_tour_scheduling_work",
+    "school": "mandatory_tour_scheduling_school",
+    "univ": "mandatory_tour_scheduling_school",
+}
+SOURCES = {
+    "mandatory_tour_scheduling_work": ("tour_scheduling_work.csv", "tour_scheduling_work_coefficients.csv", "work"),
+    "mandatory_tour_scheduling_school": (
+        "tour_scheduling_school.csv",
+        "tour_scheduling_school_coefficients.csv",
+        "school",
+    ),
+}
 
 
 def build():
@@ -33,8 +43,16 @@ def _choosers(tours, persons, households, lu):
 
 
 def _schedule(ch, tt, alts, choose):
-    return S.schedule_rounds(ch, id_col="tour_id", rounds="tour_num", owner="person_id", previous_by="person_id",
-                             timetable=tt, alts=alts, choose=choose)
+    return S.schedule_rounds(
+        ch,
+        id_col="tour_id",
+        rounds="tour_num",
+        owner="person_id",
+        previous_by="person_id",
+        timetable=tt,
+        alts=alts,
+        choose=choose,
+    )
 
 
 def run(state: dict, env) -> dict:
@@ -50,6 +68,7 @@ def run(state: dict, env) -> dict:
 
 def check(n_seeds=10, env=None, trace_dirs=("trace", "trace_B2")):
     from asim_mtc.env import Env
+
     env = env or Env.load()
     alts = S.tdd_alts()
     frames, extra, util_rows = [], {}, []

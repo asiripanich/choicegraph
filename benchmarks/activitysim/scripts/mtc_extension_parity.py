@@ -14,6 +14,7 @@ students and workers by zone (school and workplace location), mean distances to
 school and work, and auto ownership shares (which now see choicegraph's own work
 zones). A difference is reported in standard errors of the difference of the means.
 """
+
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -32,7 +33,8 @@ ap = pl.read_csv(RUNS[0] / "final_persons.csv", infer_schema_length=None)
 ah = pl.read_csv(RUNS[0] / "final_households.csv", infer_schema_length=None)
 al = pl.read_csv(RUNS[0] / "final_land_use.csv", infer_schema_length=None)
 aa = pl.read_csv(RUNS[0] / "final_accessibility.csv", infer_schema_length=None).with_columns(
-    pl.col("zone_id") + 1)                                     # 0-based offsets in this file
+    pl.col("zone_id") + 1
+)  # 0-based offsets in this file
 
 
 def project(seed=0):
@@ -57,24 +59,65 @@ def check(name, ours, theirs, key, cols, tol=1e-6):
 def compare(title, ours, theirs, labels):
     o, t = np.array(ours), np.array(theirs)
     z = (o.mean(0) - t.mean(0)) / np.sqrt((o.var(0) + t.var(0)) / len(o) + 1e-12)
-    print(f"{title}: largest |diff| {np.abs(z).max():.2f} se ({labels[int(np.abs(z).argmax())]}), "
-          f"{int((np.abs(z) > 2).sum())} of {len(z)} over 2 se")
+    print(
+        f"{title}: largest |diff| {np.abs(z).max():.2f} se ({labels[int(np.abs(z).argmax())]}), "
+        f"{int((np.abs(z) > 2).sum())} of {len(z)} over 2 se"
+    )
     return z
 
 
 cg = project()
-check("land_use", cg.world.snapshot(2025).table("zones"), al, "zone_id",
-      ["household_density", "employment_density", "density_index", "is_cbd"])
+check(
+    "land_use",
+    cg.world.snapshot(2025).table("zones"),
+    al,
+    "zone_id",
+    ["household_density", "employment_density", "density_index", "is_cbd"],
+)
 cg.simulate()
 check("accessibility", cg.view("zones", 2025), aa, "zone_id", [c for c in aa.columns if c != "zone_id"], tol=1e-3)
-hcols = ["income_in_thousands", "income_segment", "num_non_workers", "num_drivers", "num_adults", "num_children",
-         "num_young_children", "num_children_5_to_15", "num_children_16_to_17", "num_college_age",
-         "num_young_adults", "non_family", "family", "home_is_urban", "home_is_rural"]
+hcols = [
+    "income_in_thousands",
+    "income_segment",
+    "num_non_workers",
+    "num_drivers",
+    "num_adults",
+    "num_children",
+    "num_young_children",
+    "num_children_5_to_15",
+    "num_children_16_to_17",
+    "num_college_age",
+    "num_young_adults",
+    "non_family",
+    "family",
+    "home_is_urban",
+    "home_is_rural",
+]
 check("households", cg.view("households", 2025), ah, "household_id", hcols)
-pcols = ["age_16_to_19", "age_16_p", "adult", "male", "female", "has_non_worker", "has_retiree", "has_preschool_kid",
-         "has_driving_kid", "has_school_kid", "has_full_time", "has_part_time", "has_university",
-         "student_is_employed", "nonstudent_to_school", "is_student", "is_gradeschool", "is_highschool",
-         "is_university", "school_segment", "is_worker", "pstudent"]
+pcols = [
+    "age_16_to_19",
+    "age_16_p",
+    "adult",
+    "male",
+    "female",
+    "has_non_worker",
+    "has_retiree",
+    "has_preschool_kid",
+    "has_driving_kid",
+    "has_school_kid",
+    "has_full_time",
+    "has_part_time",
+    "has_university",
+    "student_is_employed",
+    "nonstudent_to_school",
+    "is_student",
+    "is_gradeschool",
+    "is_highschool",
+    "is_university",
+    "school_segment",
+    "is_worker",
+    "pstudent",
+]
 check("persons", cg.view("persons", 2025), ap, "person_id", pcols, tol=1e-3)
 
 zones = np.sort(al["zone_id"].to_numpy())
@@ -94,22 +137,40 @@ for seed in SEEDS:
 
     rows["work_c"].append(by_zone("work_zone", per))
     rows["work_a"].append(by_zone("workplace_zone_id", a))
-    rows["school_c"].append(np.concatenate([by_zone("school_zone", per.filter(pl.col("school_segment") == s))
-                                            for s in (1, 2, 3)]))
-    rows["school_a"].append(np.concatenate([by_zone("school_zone_id", a.filter(pl.col("school_segment") == s))
-                                            for s in (1, 2, 3)]))
+    rows["school_c"].append(
+        np.concatenate([by_zone("school_zone", per.filter(pl.col("school_segment") == s)) for s in (1, 2, 3)])
+    )
+    rows["school_a"].append(
+        np.concatenate([by_zone("school_zone_id", a.filter(pl.col("school_segment") == s)) for s in (1, 2, 3)])
+    )
     rows["dist_c"].append([per["distance_to_work"].mean(), per["distance_to_school"].mean()])
-    rows["dist_a"].append([a.filter(pl.col("workplace_zone_id") > 0)["distance_to_work"].mean(),
-                           a.filter(pl.col("school_zone_id") > 0)["distance_to_school"].mean()])
+    rows["dist_a"].append(
+        [
+            a.filter(pl.col("workplace_zone_id") > 0)["distance_to_work"].mean(),
+            a.filter(pl.col("school_zone_id") > 0)["distance_to_school"].mean(),
+        ]
+    )
     rows["cars_c"].append(np.bincount(hh["auto_ownership"].to_numpy(), minlength=5) / hh.height)
     rows["cars_a"].append(np.bincount(ah_s["auto_ownership"].to_numpy(), minlength=5) / ah_s.height)
 
 print(f"over {len(SEEDS)} seeds of each:")
 compare("workers by work zone", rows["work_c"], rows["work_a"], [f"zone {z}" for z in zones])
-compare("students by school zone and segment", rows["school_c"], rows["school_a"],
-        [f"segment {s} zone {z}" for s in (1, 2, 3) for z in zones])
+compare(
+    "students by school zone and segment",
+    rows["school_c"],
+    rows["school_a"],
+    [f"segment {s} zone {z}" for s in (1, 2, 3) for z in zones],
+)
 z = compare("mean distance to work, to school", rows["dist_c"], rows["dist_a"], ["work", "school"])
-print("   choicegraph", np.round(np.mean(rows["dist_c"], 0), 3), " activitysim", np.round(np.mean(rows["dist_a"], 0), 3))
+print(
+    "   choicegraph", np.round(np.mean(rows["dist_c"], 0), 3), " activitysim", np.round(np.mean(rows["dist_a"], 0), 3)
+)
 z = compare("auto ownership shares", rows["cars_c"], rows["cars_a"], [f"{k} cars" for k in range(5)])
-print("   choicegraph", np.round(np.mean(rows["cars_c"], 0), 4), "\n   activitysim", np.round(np.mean(rows["cars_a"], 0), 4),
-      "\n   diff/se    ", np.round(z, 2))
+print(
+    "   choicegraph",
+    np.round(np.mean(rows["cars_c"], 0), 4),
+    "\n   activitysim",
+    np.round(np.mean(rows["cars_a"], 0), 4),
+    "\n   diff/se    ",
+    np.round(z, 2),
+)

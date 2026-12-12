@@ -1,5 +1,6 @@
 """sample: a destination model chooses among a sample of zones drawn from a simpler
 model, with ActivitySim's correction min(log(pick_count / prob), 60)."""
+
 import sys
 from pathlib import Path
 
@@ -26,8 +27,14 @@ def ctx():
 
 
 def _dest(utility, sample=None, logsums=None):
-    raw = {"model": "place", "unit": "tours", "od": OD, "alternatives_from": "zones",
-           "alternatives": ["zone"], "utilities": {"zone": utility}}
+    raw = {
+        "model": "place",
+        "unit": "tours",
+        "od": OD,
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "utilities": {"zone": utility},
+    }
     if sample is not None:
         raw["sample"] = {"size": sample, "spec": "place_sample.yaml"}
     if logsums:
@@ -36,17 +43,34 @@ def _dest(utility, sample=None, logsums=None):
 
 
 def _sampler():
-    return compile_model(parse_spec({"model": "place_sample", "unit": "tours", "od": OD,
-                                     "alternatives_from": "zones", "alternatives": ["zone"],
-                                     "utilities": {"zone": PLACE}}), {"b_dist": -0.3})
+    return compile_model(
+        parse_spec(
+            {
+                "model": "place_sample",
+                "unit": "tours",
+                "od": OD,
+                "alternatives_from": "zones",
+                "alternatives": ["zone"],
+                "utilities": {"zone": PLACE},
+            }
+        ),
+        {"b_dist": -0.3},
+    )
 
 
 def _mode():
-    return compile_model(parse_spec({"model": "mode", "unit": "tours",
-                                     "od": {**OD, "dest": "chooser.dest_zone"},
-                                     "alternatives": ["walk", "car"],
-                                     "utilities": {"walk": "p.b_walk * od.dist", "car": "p.b_time * od.car_time"}}),
-                         {"b_walk": -1.0, "b_time": -0.1})
+    return compile_model(
+        parse_spec(
+            {
+                "model": "mode",
+                "unit": "tours",
+                "od": {**OD, "dest": "chooser.dest_zone"},
+                "alternatives": ["walk", "car"],
+                "utilities": {"walk": "p.b_walk * od.dist", "car": "p.b_time * od.car_time"},
+            }
+        ),
+        {"b_walk": -1.0, "b_time": -0.1},
+    )
 
 
 def test_with_the_same_model_each_zone_is_chosen_as_often_as_it_was_drawn(ctx):
@@ -65,12 +89,12 @@ def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
     utility = PLACE + " + p.theta * logsum.mode"
     coefs = {"b_dist": -0.3, "theta": 0.6}
     subs = {"mode": _mode()}
-    sampled = compile_model(_dest(utility, sample=3, logsums={"mode": "mode.yaml"}), coefs,
-                            {**subs, SAMPLE_KEY: _sampler()}).bind(ctx, draws=RandomStreams(5).step("s"))
+    sampled = compile_model(
+        _dest(utility, sample=3, logsums={"mode": "mode.yaml"}), coefs, {**subs, SAMPLE_KEY: _sampler()}
+    ).bind(ctx, draws=RandomStreams(5).step("s"))
     full = compile_model(_dest(utility, logsums={"mode": "mode.yaml"}), coefs, subs).bind(ctx)
     drawn = sampled.picks > 0
-    correction = np.log(sampled.picks / np.where(drawn, sampled.pick_prob, 1.0), where=drawn,
-                        out=np.zeros(drawn.shape))
+    correction = np.log(sampled.picks / np.where(drawn, sampled.pick_prob, 1.0), where=drawn, out=np.zeros(drawn.shape))
     U_s, U_f = sampled.utilities(), full.utilities()
     assert np.allclose(U_s[drawn], U_f[drawn] + correction[drawn])
     assert (sampled.probabilities()[~drawn] == 0).all()
@@ -89,8 +113,15 @@ def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
     with pytest.raises(DataError, match="needs random draws"):
         model.bind(ctx)
     with pytest.raises(SpecError, match="sample needs a destination model"):
-        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"],
-                    "utilities": {"a": "0", "b": "0"}, "sample": {"size": 3, "spec": "s.yaml"}})
+        parse_spec(
+            {
+                "model": "m",
+                "unit": "tours",
+                "alternatives": ["a", "b"],
+                "utilities": {"a": "0", "b": "0"},
+                "sample": {"size": 3, "spec": "s.yaml"},
+            }
+        )
     with pytest.raises(SpecError, match="whole number"):
         _dest(PLACE, sample=0)
 
@@ -98,10 +129,12 @@ def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
 def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers(tmp_path):
     (tmp_path / "place.yaml").write_text(
         "model: place\nunit: tours\nalternatives_from: zones\nalternatives: [zone]\n"
-        "utilities: {zone: log(dest.jobs)}\nsample: {size: 30, spec: place_sample.yaml}\n")
+        "utilities: {zone: log(dest.jobs)}\nsample: {size: 30, spec: place_sample.yaml}\n"
+    )
     (tmp_path / "place_sample.yaml").write_text(
         "model: place_sample\nunit: persons\nalternatives_from: zones\nalternatives: [zone]\n"
-        "utilities: {zone: log(dest.jobs)}\n")
+        "utilities: {zone: log(dest.jobs)}\n"
+    )
     with pytest.raises(SpecError, match="must choose among zones for tours"):
         load_sample_spec(load_spec(tmp_path / "place.yaml"))
 
@@ -112,22 +145,25 @@ def test_a_project_step_draws_its_sample(tmp_path):
 
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\n"
-                                           "run: {base: [travel]}\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, year, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}), year)\n"
-        "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 4001))}), year)\n")
-    (pkg / "entities.yaml").write_text("entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
-                                       "  persons: {key: person_id, attrs: [], links: {work_zone: {to: zones}}}\n")
-    zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: log(dest.jobs)}\n" \
-           "coefficients: coef.csv\n"
-    (pkg / "models" / "place.yaml").write_text("model: place\nunit: persons\n"
-                                               "sample: {size: 2, spec: place_sample.yaml}\n" + zone)
+        "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 4001))}), year)\n"
+    )
+    (pkg / "entities.yaml").write_text(
+        "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
+        "  persons: {key: person_id, attrs: [], links: {work_zone: {to: zones}}}\n"
+    )
+    zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: log(dest.jobs)}\ncoefficients: coef.csv\n"
+    (pkg / "models" / "place.yaml").write_text(
+        "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone
+    )
     (pkg / "models" / "place_sample.yaml").write_text("model: place_sample\nunit: persons\n" + zone)
     (pkg / "models" / "coef.csv").write_text("name,value\n")
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/place.yaml\n"
-                                      "    link: work_zone\n")
+    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/place.yaml\n    link: work_zone\n")
     g = describe(tmp_path)
     assert not g.problems
     assert any("draws 2 zones from place_sample" in line for n in g.nodes.values() for line in n.detail)

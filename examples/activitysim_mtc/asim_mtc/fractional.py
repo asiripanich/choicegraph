@@ -11,6 +11,7 @@ Each step is reported three ways, so the aggregation error and the simulation no
 Steps that need discrete outcomes (CDAP, scheduling, trip destination and timing) are not run here;
 PARITY.md says why.
 """
+
 from __future__ import annotations
 import re
 import sys
@@ -75,8 +76,16 @@ def run(seed_dir: str, out_csv: str | None = None):
 
     def record(step, by, frac_shares, enum_shares, micro_shares, n_choosers, n_segments, secs):
         for a in sorted(set(frac_shares) | set(enum_shares) | set(micro_shares)):
-            rows.append(dict(step=step, by=by, alternative=a, segments=frac_shares.get(a, 0.0),
-                             enumeration=enum_shares.get(a, 0.0), micro=micro_shares.get(a, 0.0)))
+            rows.append(
+                dict(
+                    step=step,
+                    by=by,
+                    alternative=a,
+                    segments=frac_shares.get(a, 0.0),
+                    enumeration=enum_shares.get(a, 0.0),
+                    micro=micro_shares.get(a, 0.0),
+                )
+            )
         notes.append(dict(step=step, choosers=n_choosers, segments=n_segments, seconds=round(secs, 2)))
 
     # 1 auto ownership: household segments
@@ -91,16 +100,28 @@ def run(seed_dir: str, out_csv: str | None = None):
     enum = model.bind(env.ctx({"households": hh}, {"households": "household_id"})).enumerate()["expected"].to_numpy()
     micro = hh["auto_ownership"].value_counts()
     mic = {f"cars{k}": v for k, v in zip(micro["auto_ownership"], micro["count"])}
-    record("auto_ownership", "all", _shares(alts, frac), _shares(alts, enum),
-           _shares(alts, np.array([mic.get(a, 0) for a in alts], float)), hh.height, seg.height, time.time() - t0)
+    record(
+        "auto_ownership",
+        "all",
+        _shares(alts, frac),
+        _shares(alts, enum),
+        _shares(alts, np.array([mic.get(a, 0) for a in alts], float)),
+        hh.height,
+        seg.height,
+        time.time() - t0,
+    )
 
     # 2 tour mode: tour segments (destinations and times taken from the micro run)
     model = env.model("tour_mode")
     ch = tch.tours_for_mode(t.filter(pl.col("tour_category") != "atwork"), p, hh, env.lu)
     for label, coarse in (("fine", None), ("coarse", COARSE_TOUR)):
         t0 = time.time()
-        seg, keys, means = segment(ch, chooser_refs("tour_mode.yaml") | {"tour_category", "income_segment"},
-                                   age_band() if coarse else {}, coarse=coarse)
+        seg, keys, means = segment(
+            ch,
+            chooser_refs("tour_mode.yaml") | {"tour_category", "income_segment"},
+            age_band() if coarse else {},
+            coarse=coarse,
+        )
         bs = model.bind(env.ctx({"tours": seg}, {"tours": ID}))
         be = model.bind(env.ctx({"tours": ch}, {"tours": "tour_id"}))
         alts = list(bs.alt_names)
@@ -111,8 +132,16 @@ def run(seed_dir: str, out_csv: str | None = None):
             ms = np.ones(seg.height, bool) if cat is None else (seg["tour_category"] == cat).to_numpy()
             me = np.ones(ch.height, bool) if cat is None else (ch["tour_category"] == cat).to_numpy()
             mic = np.array([(micro_modes[me] == a).sum() for a in alts], float)
-            record(f"tour_mode ({label})", cat or "all", _shares(alts, Ps[ms].sum(0)), _shares(alts, Pe[me].sum(0)),
-                   _shares(alts, mic), ch.height, seg.height, secs)
+            record(
+                f"tour_mode ({label})",
+                cat or "all",
+                _shares(alts, Ps[ms].sum(0)),
+                _shares(alts, Pe[me].sum(0)),
+                _shares(alts, mic),
+                ch.height,
+                seg.height,
+                secs,
+            )
 
     # 3 trip mode: trip segments
     model = env.model("trip_mode")
@@ -123,17 +152,27 @@ def run(seed_dir: str, out_csv: str | None = None):
     mic = ch.select("trip_id").join(tr.select("trip_id", "trip_mode"), on="trip_id")["trip_mode"].to_numpy()
     for label, coarse in (("fine", None), ("coarse", COARSE_TRIP)):
         t0 = time.time()
-        seg, keys, means = segment(ch, chooser_refs("trip_mode.yaml") | {"income_segment"},
-                                   age_band() if coarse else {}, coarse=coarse)
+        seg, keys, means = segment(
+            ch, chooser_refs("trip_mode.yaml") | {"income_segment"}, age_band() if coarse else {}, coarse=coarse
+        )
         bs = model.bind(env.ctx({"trips": seg}, {"trips": ID}))
         alts = list(bs.alt_names)
         frac = (bs.probabilities() * seg["weight"].to_numpy()[:, None]).sum(0)
-        record(f"trip_mode ({label})", "all", _shares(alts, frac), _shares(alts, enum),
-               _shares(alts, np.array([(mic == a).sum() for a in alts], float)), ch.height, seg.height, time.time() - t0)
+        record(
+            f"trip_mode ({label})",
+            "all",
+            _shares(alts, frac),
+            _shares(alts, enum),
+            _shares(alts, np.array([(mic == a).sum() for a in alts], float)),
+            ch.height,
+            seg.height,
+            time.time() - t0,
+        )
 
     # 4 non-mandatory tour destination: tour segments by purpose, home zone, cars (destination fractions)
     from asim_mtc.models.non_mandatory_tour_destination import TD
     from asim_mtc.models import _dutil as du
+
     ch = TD.choosers_for(t, p, hh, env.lu)
     D = np.asarray(env.skims.matrix("DIST", "MD"))
     be = TD.bind(env, ch)
@@ -149,21 +188,37 @@ def run(seed_dir: str, out_csv: str | None = None):
         W = bs.probabilities() * seg["weight"].to_numpy()[:, None]
         so = seg["home_zone_id"].to_numpy()
         secs = time.time() - t0
-        dist = {"segments": (W * D[so][:, zones]).sum() / W.sum(),
-                "enumeration": (Pe * D[orig][:, zones]).sum() / Pe.sum(),
-                "micro": D[orig, micro_dest].mean()}
-        rows.append(dict(step=f"non_mandatory_tour_destination ({label})", by="mean distance (miles)",
-                         alternative="", **dist))
+        dist = {
+            "segments": (W * D[so][:, zones]).sum() / W.sum(),
+            "enumeration": (Pe * D[orig][:, zones]).sum() / Pe.sum(),
+            "micro": D[orig, micro_dest].mean(),
+        }
+        rows.append(
+            dict(step=f"non_mandatory_tour_destination ({label})", by="mean distance (miles)", alternative="", **dist)
+        )
         for z, ws, we in zip(zones, W.sum(0) / W.sum(), Pe.sum(0) / Pe.sum()):
-            rows.append(dict(step=f"non_mandatory_tour_destination ({label})", by="destination share",
-                             alternative=str(z), segments=float(ws), enumeration=float(we),
-                             micro=float((micro_dest == z).mean())))
-        notes.append(dict(step=f"non_mandatory_tour_destination ({label})", choosers=ch.height,
-                          segments=seg.height, seconds=round(secs, 2)))
+            rows.append(
+                dict(
+                    step=f"non_mandatory_tour_destination ({label})",
+                    by="destination share",
+                    alternative=str(z),
+                    segments=float(ws),
+                    enumeration=float(we),
+                    micro=float((micro_dest == z).mean()),
+                )
+            )
+        notes.append(
+            dict(
+                step=f"non_mandatory_tour_destination ({label})",
+                choosers=ch.height,
+                segments=seg.height,
+                seconds=round(secs, 2),
+            )
+        )
 
     res = pl.DataFrame(rows).with_columns(
-        aggregation_error=pl.col("segments") - pl.col("enumeration"),
-        noise=pl.col("micro") - pl.col("enumeration"))
+        aggregation_error=pl.col("segments") - pl.col("enumeration"), noise=pl.col("micro") - pl.col("enumeration")
+    )
     info = pl.DataFrame(notes).unique(subset=["step"], keep="first", maintain_order=True)
     if out_csv:
         res.write_csv(out_csv)
@@ -175,5 +230,11 @@ if __name__ == "__main__":
     res, info = run(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
     with pl.Config(tbl_rows=200, tbl_width_chars=200):
         print(info)
-        print(res.group_by("step", "by").agg(pl.col("aggregation_error").abs().max().alias("max_abs_agg_err"),
-                                             pl.col("noise").abs().max().alias("max_abs_noise")).sort("step", "by"))
+        print(
+            res.group_by("step", "by")
+            .agg(
+                pl.col("aggregation_error").abs().max().alias("max_abs_agg_err"),
+                pl.col("noise").abs().max().alias("max_abs_noise"),
+            )
+            .sort("step", "by")
+        )

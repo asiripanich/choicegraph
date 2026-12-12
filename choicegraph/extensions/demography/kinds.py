@@ -13,6 +13,7 @@ move_out   a choice; those who choose a moving alternative each start a
 
 Every option is the project's to write in its step; none has a default.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -31,9 +32,11 @@ def _options(step, model, need: dict) -> dict:
     unknown = set(opts) - set(need)
     missing = set(need) - set(opts)
     if unknown or missing:
-        raise SpecError(f"{where} {'unknown ' + str(sorted(unknown)) if unknown else ''}"
-                        f"{'; ' if unknown and missing else ''}{'missing ' + str(sorted(missing)) if missing else ''}"
-                        f" (this kind takes {sorted(need)})")
+        raise SpecError(
+            f"{where} {'unknown ' + str(sorted(unknown)) if unknown else ''}"
+            f"{'; ' if unknown and missing else ''}{'missing ' + str(sorted(missing)) if missing else ''}"
+            f" (this kind takes {sorted(need)})"
+        )
     for k, check in need.items():
         problem = check(opts[k])
         if problem:
@@ -50,12 +53,24 @@ def _number(v):
 def couple(step, model, compiled):
     if not (isinstance(model, EntityChoice) and model.match is not None):
         raise SpecError(f"{model.name}: the couple kind runs a choice among persons with match:")
-    opts = _options(step, model, {
-        "household": lambda v: None if v in _HOUSEHOLD else f"one of {list(_HOUSEHOLD)}",
-        "children_under": _number})
-    result = run_match(model, compiled, step.snapshot, step.table(model.chooser), step.table(model.alternatives),
-                       step.world, year=step.year, streams=step.project.streams, kind=step.mode,
-                       explain=step.step.options.get("explain", True), table=step.table)
+    opts = _options(
+        step,
+        model,
+        {"household": lambda v: None if v in _HOUSEHOLD else f"one of {list(_HOUSEHOLD)}", "children_under": _number},
+    )
+    result = run_match(
+        model,
+        compiled,
+        step.snapshot,
+        step.table(model.chooser),
+        step.table(model.alternatives),
+        step.world,
+        year=step.year,
+        streams=step.project.streams,
+        kind=step.mode,
+        explain=step.step.options.get("explain", True),
+        table=step.table,
+    )
     a, b = result.keys, result.options
     if not a.size:
         return result
@@ -70,8 +85,11 @@ def couple(step, model, compiled):
         p = hh.persons(step)
         home = dict(zip(p[_key(step)].to_list(), p["household"].to_list()))
         moving_kids = np.isin(kids["parent"].to_numpy(), move)
-        hh.join(step, np.concatenate([move, child[moving_kids]]),
-                [home[int(s)] for s in np.concatenate([stay, stay[pair[moving_kids]]])])
+        hh.join(
+            step,
+            np.concatenate([move, child[moving_kids]]),
+            [home[int(s)] for s in np.concatenate([stay, stay[pair[moving_kids]]])],
+        )
     hh.couple(step, a, b)
     hh.drop_empty(step)
     return result
@@ -89,12 +107,13 @@ def separate(step, model, compiled):
     if (other < 0).any():
         raise SpecError(f"{model.name}: choosers without a partner; filter them to people in a couple")
     if np.isin(keys, other).any():
-        raise SpecError(f"{model.name}: both partners of a couple choose; filter the choosers to one "
-                        f"partner of each couple")
+        raise SpecError(
+            f"{model.name}: both partners of a couple choose; filter the choosers to one partner of each couple"
+        )
     split = who != "none"
     leaver = np.where(who == "chooser", keys, other)[split]
     hh.uncouple(step, keys[split])
-    hh.form(step, leaver)                              # the children stay where they live
+    hh.form(step, leaver)  # the children stay where they live
     hh.drop_empty(step)
     return result
 
@@ -110,8 +129,15 @@ def move_out(step, model, compiled):
 
 def _named(step, model, compiled, choosers):
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    return run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, kind=step.mode,
-                     explain=step.step.options.get("explain", True))
+    return run_named(
+        compiled,
+        data,
+        choosers,
+        year=step.year,
+        streams=step.project.streams,
+        kind=step.mode,
+        explain=step.step.options.get("explain", True),
+    )
 
 
 def _key(step) -> str:

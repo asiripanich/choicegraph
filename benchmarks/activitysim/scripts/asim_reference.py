@@ -9,6 +9,7 @@ neighbouring seeds give correlated runs) and every household, keeping the exampl
 models list up to and including --upto, then write_tables. A run that already has
 its final_ tables is skipped, so the runs are made once and kept.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,25 +33,35 @@ def main(argv=None):
     o = a.parse_args(argv)
     ex = o.example.resolve()
     models = None
-    for c in o.configs:                            # the first settings.yaml with a models list wins
+    for c in o.configs:  # the first settings.yaml with a models list wins
         s = yaml.safe_load((ex / c / "settings.yaml").read_text()) or {}
         if "models" in s:
             models = s["models"]
             break
     if not models or o.upto not in models:
         raise SystemExit(f"{o.upto} is not in the example's models list")
-    keep = [m for m in models[: models.index(o.upto) + 1]
-            if m not in ("input_checker", "initialize_proto_population", "compute_disaggregate_accessibility")]
+    keep = [
+        m
+        for m in models[: models.index(o.upto) + 1]
+        if m not in ("input_checker", "initialize_proto_population", "compute_disaggregate_accessibility")
+    ]
 
     def run(k: int) -> str:
         d = o.out.resolve() / f"run{k}"
         if all((d / f"final_{t}.csv").exists() for t in o.tables):
             return f"run{k}: kept"
         (d / "cfg").mkdir(parents=True, exist_ok=True)
-        (d / "cfg" / "settings.yaml").write_text(yaml.safe_dump({
-            "inherit_settings": True, "rng_base_seed": k * 390451572, "households_sample_size": 0,
-            "models": keep + ["write_tables"],
-            "output_tables": {"h5_store": False, "action": "include", "prefix": "final_", "tables": o.tables}}))
+        (d / "cfg" / "settings.yaml").write_text(
+            yaml.safe_dump(
+                {
+                    "inherit_settings": True,
+                    "rng_base_seed": k * 390451572,
+                    "households_sample_size": 0,
+                    "models": keep + ["write_tables"],
+                    "output_tables": {"h5_store": False, "action": "include", "prefix": "final_", "tables": o.tables},
+                }
+            )
+        )
         cmd = [o.activitysim, "run", "-c", str(d / "cfg")]
         for c in o.configs:
             cmd += ["-c", c]

@@ -31,6 +31,7 @@ Every logged choice row makes its rows with the row's weight, so in micro mode
 each chooser gets the rows of its chosen alternative, and in fractional mode a
 segment gets the rows of every alternative, weighted by its probability.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -47,14 +48,23 @@ def generation(step, model, compiled):
     opts = _options(step, model)
     choosers = step.choosers(model)
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    result = run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, kind=step.mode,
-                       explain=step.step.options.get("explain", True))
+    result = run_named(
+        compiled,
+        data,
+        choosers,
+        year=step.year,
+        streams=step.project.streams,
+        kind=step.mode,
+        explain=step.step.options.get("explain", True),
+    )
     rows = make_rows(result, _counts(step, model, opts, result.labels), opts)
     if rows.height:
         entity = step.project.declarations.entities[opts["makes"]]
         keys = step.world.new_keys(opts["makes"], rows.height)
         new = rows.drop("_parent").with_columns(pl.Series(entity.key, keys))
-        new = new.with_columns(pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns)   # filled later (start, end)
+        new = new.with_columns(
+            pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns
+        )  # filled later (start, end)
         step.world.add(opts["makes"], new, step.year)
         name, column = _link(opts)
         link = step.project.declarations.link(opts["makes"], name)
@@ -98,8 +108,9 @@ def _set_links(step, model, opts, choosers, rows, keys) -> None:
         src, dst = [], []
         for typ, col in by_type.items():
             if typ not in opts["types"] or col not in choosers.columns:
-                raise SpecError(f"{model.name}: links: {name}: {typ}: {col} needs a type in types: "
-                                f"and a column of {model.choosers}")
+                raise SpecError(
+                    f"{model.name}: links: {name}: {typ}: {col} needs a type in types: and a column of {model.choosers}"
+                )
             m = types == typ
             v = choosers[col].to_numpy()[at[m]]
             ok = ~pl.Series(v).is_null().to_numpy()
@@ -114,7 +125,7 @@ def make_rows(result, counts: np.ndarray, opts: dict) -> pl.DataFrame:
 
     counts: (alternatives x types) array, in the order of result.labels and opts["types"]."""
     types, cols = opts["types"], opts["columns"]
-    per = counts[result.options]                             # logged rows x types
+    per = counts[result.options]  # logged rows x types
     n = per.sum(axis=1)
     parent = np.repeat(result.keys, n)
     weight = np.repeat(result.weight, n)
@@ -153,9 +164,11 @@ def _options(step, model) -> dict:
     name, column = _link(opts)
     link = decl.link(opts["makes"], name)
     if link is None or link.many or (column is None and link.target != model.choosers):
-        raise SpecError(f"{where}: link must name a link from {opts['makes']} to {model.choosers}, or map "
-                        f"a link of {opts['makes']} to one row to a column of {model.choosers}; "
-                        f"{opts['link']!r} is neither")
+        raise SpecError(
+            f"{where}: link must name a link from {opts['makes']} to {model.choosers}, or map "
+            f"a link of {opts['makes']} to one row to a column of {model.choosers}; "
+            f"{opts['link']!r} is neither"
+        )
     cols = opts["columns"]
     if not isinstance(cols, dict) or "type" not in cols or set(cols) - _COLUMNS:
         raise SpecError(f"{where}: columns: maps type (required), num, count, type_num, type_count to column names")

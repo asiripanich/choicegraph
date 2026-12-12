@@ -33,6 +33,7 @@ The core knows nothing about households or tours. Several packages may
 declare the same entity: the keys must agree and the attributes are united,
 so travel can declare the persons it needs and demography can add birth_year.
 """
+
 from __future__ import annotations
 
 import ast
@@ -55,9 +56,9 @@ class EntityDecl:
     name: str
     key: str
     attrs: list[str] = field(default_factory=list)
-    derived: dict[str, str] = field(default_factory=dict)   # name -> expression or link path
-    weight: bool = False          # True: inputs must carry a weight; otherwise weight = 1
-    alias: str | None = None      # namespace in specs (persons -> person)
+    derived: dict[str, str] = field(default_factory=dict)  # name -> expression or link path
+    weight: bool = False  # True: inputs must carry a weight; otherwise weight = 1
+    alias: str | None = None  # namespace in specs (persons -> person)
     packages: list[str] = field(default_factory=list)
 
     @property
@@ -68,12 +69,12 @@ class EntityDecl:
 @dataclass
 class LinkDecl:
     name: str
-    source: str                   # from entity
-    target: str                   # to entity
-    dated: bool = False           # can change over time (a move, a new job)
-    many: bool = False            # a source can hold several targets at once
+    source: str  # from entity
+    target: str  # to entity
+    dated: bool = False  # can change over time (a move, a new job)
+    many: bool = False  # a source can hold several targets at once
     packages: list[str] = field(default_factory=list)
-    back: str | None = None       # name of the reverse rows, seen from the target (members)
+    back: str | None = None  # name of the reverse rows, seen from the target (members)
 
     @property
     def id(self) -> str:
@@ -84,8 +85,8 @@ class LinkDecl:
 @dataclass
 class StepDecl:
     package: str
-    kind: str                     # "model" | "python"
-    target: str                   # spec path (model) or module.function (python)
+    kind: str  # "model" | "python"
+    target: str  # spec path (model) or module.function (python)
     options: dict = field(default_factory=dict)
 
     @property
@@ -98,9 +99,9 @@ class StepDecl:
 @dataclass
 class MeasureDecl:
     package: str
-    name: str                     # published as package.name
-    key: str                      # entity the measure is keyed by (zones)
-    by: list[str] = field(default_factory=list)   # extra index columns (purpose)
+    name: str  # published as package.name
+    key: str  # entity the measure is keyed by (zones)
+    by: list[str] = field(default_factory=list)  # extra index columns (purpose)
 
     @property
     def qualified(self) -> str:
@@ -110,9 +111,9 @@ class MeasureDecl:
 @dataclass
 class PackageDecl:
     name: str
-    roots: list[Path]             # folders files are looked up in, first match wins
+    roots: list[Path]  # folders files are looked up in, first match wins
     entities: dict[str, EntityDecl]
-    links: dict[str, LinkDecl]    # by id: persons.household
+    links: dict[str, LinkDecl]  # by id: persons.household
     steps: list[StepDecl]
     reads: list[str] = field(default_factory=list)
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
@@ -184,8 +185,9 @@ def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
     derived = {str(k): str(v) for k, v in (body.get("derived") or {}).items()}
     for k, v in derived.items():
         cexpr.parse(v, f"{where}.derived.{k}")
-    return EntityDecl(name, body["key"], _as_list(body.get("attrs")), derived,
-                      bool(body.get("weight", False)), body.get("as"), [pkg])
+    return EntityDecl(
+        name, body["key"], _as_list(body.get("attrs")), derived, bool(body.get("weight", False)), body.get("as"), [pkg]
+    )
 
 
 def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
@@ -204,8 +206,17 @@ def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
         back = b.get("back")
         if back is not None and (not str(back).isidentifier() or b.get("many")):
             raise SpecError(f"{where}: back: names the rows that point here, as one word, on a link to one row")
-        out.append(LinkDecl(str(name), entity, b["to"], bool(b.get("dated", False)),
-                            bool(b.get("many", False)), [pkg], str(back) if back is not None else None))
+        out.append(
+            LinkDecl(
+                str(name),
+                entity,
+                b["to"],
+                bool(b.get("dated", False)),
+                bool(b.get("many", False)),
+                [pkg],
+                str(back) if back is not None else None,
+            )
+        )
     return out
 
 
@@ -233,8 +244,10 @@ def load_package(roots: str | Path | list) -> PackageDecl:
                 raise SpecError(f"{name}: {k} {sorted(clash)} are declared in both package.yaml and entities.yaml")
             decl_raw[k] = {**(decl_raw.get(k) or {}), **(extra.get(k) or {})}
     if "links" in decl_raw or (ent_path is not None and "links" in (yaml.safe_load(ent_path.read_text()) or {})):
-        raise SpecError(f"{name}: links are declared under the entity that holds them "
-                        f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list")
+        raise SpecError(
+            f"{name}: links are declared under the entity that holds them "
+            f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list"
+        )
     raw_entities = decl_raw.get("entities") or {}
     entities = {n: _entity(n, b, name) for n, b in raw_entities.items()}
     links = {link.id: link for n, b in raw_entities.items() for link in _links(n, b, name)}
@@ -251,8 +264,19 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             if found is None:
                 raise SpecError(f"{name}.steps[{i}]: model spec {s['model']!r} not found")
             target = str(found.resolve())
-        unknown = set(s) - {kind, "as", "link", "then", "explain", "description", "skims", "kind", "with",
-                            "use", "choosers"}
+        unknown = set(s) - {
+            kind,
+            "as",
+            "link",
+            "then",
+            "explain",
+            "description",
+            "skims",
+            "kind",
+            "with",
+            "use",
+            "choosers",
+        }
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
         if ("kind" in s or "with" in s) and kind != "model":
@@ -263,25 +287,31 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             raise SpecError(f"{name}.steps[{i}]: with: must be a mapping of the kind's options")
         if "skims" in s:
             if kind != "python":
-                raise SpecError(f"{name}.steps[{i}]: skims: is for python steps; a model names its skims "
-                                f"with od./do. terms in its spec")
+                raise SpecError(
+                    f"{name}.steps[{i}]: skims: is for python steps; a model names its skims "
+                    f"with od./do. terms in its spec"
+                )
             s = {**s, "skims": [str(x) for x in _as_list(s["skims"])]}
         steps.append(StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind}))
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
-    return PackageDecl(name, roots, entities, links, steps, _as_list(raw.get("reads")), publishes,
-                       raw.get("description", ""))
+    return PackageDecl(
+        name, roots, entities, links, steps, _as_list(raw.get("reads")), publishes, raw.get("description", "")
+    )
 
 
 def _use_step(s: dict, where: str) -> dict:
     """A step that uses an extension's model, as the model step it stands for: the
     project's spec with the extension's choosers, as:, link:, kind: and with:."""
-    from .extensions import extension_model       # here to avoid an import cycle
+    from .extensions import extension_model  # here to avoid an import cycle
+
     unknown = set(s) - {"use", "spec", "description", "explain", "with"}
     if unknown:
-        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; a use: step takes spec:, with:, "
-                        f"description: and explain:, and the extension's model says the rest")
+        raise SpecError(
+            f"{where}: unknown keys {sorted(unknown)}; a use: step takes spec:, with:, "
+            f"description: and explain:, and the extension's model says the rest"
+        )
     if "spec" not in s:
         raise SpecError(f"{where}: use: {s['use']} needs spec:, the project's spec file for it")
     model = extension_model(s["use"])
@@ -306,9 +336,10 @@ def _use_step(s: dict, where: str) -> dict:
 @dataclass
 class Declarations:
     """Everything every loaded package declared, merged."""
+
     packages: dict[str, PackageDecl] = field(default_factory=dict)
     entities: dict[str, EntityDecl] = field(default_factory=dict)
-    links: dict[str, LinkDecl] = field(default_factory=dict)     # by id: persons.household
+    links: dict[str, LinkDecl] = field(default_factory=dict)  # by id: persons.household
     measures: dict[str, MeasureDecl] = field(default_factory=dict)
 
     def add(self, pkg: PackageDecl) -> None:
@@ -318,12 +349,12 @@ class Declarations:
         for e in pkg.entities.values():
             have = self.entities.get(e.name)
             if have is None:
-                self.entities[e.name] = EntityDecl(e.name, e.key, list(e.attrs), dict(e.derived),
-                                                   e.weight, e.alias, list(e.packages))
+                self.entities[e.name] = EntityDecl(
+                    e.name, e.key, list(e.attrs), dict(e.derived), e.weight, e.alias, list(e.packages)
+                )
                 continue
             if have.key != e.key:
-                raise SpecError(f"entity {e.name!r}: key {e.key!r} in {pkg.name} but {have.key!r} "
-                                f"in {have.packages}")
+                raise SpecError(f"entity {e.name!r}: key {e.key!r} in {pkg.name} but {have.key!r} in {have.packages}")
             if e.alias and have.alias and e.alias != have.alias:
                 raise SpecError(f"entity {e.name!r}: alias {e.alias!r} in {pkg.name} but {have.alias!r} elsewhere")
             for k, v in e.derived.items():
@@ -337,8 +368,9 @@ class Declarations:
         for link in pkg.links.values():
             lhave = self.links.get(link.id)
             if lhave is None:
-                self.links[link.id] = LinkDecl(link.name, link.source, link.target, link.dated,
-                                               link.many, list(link.packages), link.back)
+                self.links[link.id] = LinkDecl(
+                    link.name, link.source, link.target, link.dated, link.many, list(link.packages), link.back
+                )
             elif (lhave.target, lhave.many) != (link.target, link.many):
                 raise SpecError(f"link {link.id!r} is declared differently in {pkg.name} and {lhave.packages}")
             elif link.back and lhave.back and link.back != lhave.back:
@@ -359,13 +391,17 @@ class Declarations:
                 problems.append(f"link {link.id}: entity {link.target!r} is not declared by any loaded package")
             source = self.entities.get(link.source, EntityDecl("", ""))
             if link.name in source.attrs or link.name in source.derived or link.name == source.key:
-                problems.append(f"link {link.id}: clashes with an attribute of {link.source}; "
-                                f"name a link after the thing it points to, in a word {link.source} doesn't use")
+                problems.append(
+                    f"link {link.id}: clashes with an attribute of {link.source}; "
+                    f"name a link after the thing it points to, in a word {link.source} doesn't use"
+                )
             if link.back:
                 other = backs.setdefault((link.target, link.back), link.id)
                 if other != link.id:
-                    problems.append(f"links {other} and {link.id} both name their rows {link.back!r} "
-                                    f"on {link.target}; give each its own back: name")
+                    problems.append(
+                        f"links {other} and {link.id} both name their rows {link.back!r} "
+                        f"on {link.target}; give each its own back: name"
+                    )
         aliases: dict[str, str] = {}
         for e in self.entities.values():
             if e.alias:
@@ -390,8 +426,9 @@ class Declarations:
                     for arg in agg.args[1:]:
                         for n in cexpr.names(arg):
                             if n not in r_known:
-                                problems.append(f"{e.name}.{d}: {rows.id} rows read {n!r}, "
-                                                f"which {related} does not declare")
+                                problems.append(
+                                    f"{e.name}.{d}: {rows.id} rows read {n!r}, which {related} does not declare"
+                                )
                 for n in cexpr.names(tree):
                     if n not in known:
                         problems.append(f"{e.name}.{d}: reads {n!r}, which {e.name} does not declare")
@@ -413,8 +450,9 @@ class Declarations:
         for link in self.links.values():
             if link.back == name and link.target == entity:
                 return link, link.source
-        raise SpecError(f"{name!r} is neither a link to many rows from {entity} nor the back: name "
-                        f"of a link to {entity}")
+        raise SpecError(
+            f"{name!r} is neither a link to many rows from {entity} nor the back: name of a link to {entity}"
+        )
 
     def link(self, entity: str, name: str) -> LinkDecl | None:
         """The link `name` declared on `entity` (persons, household), or None."""

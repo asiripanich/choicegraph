@@ -1,4 +1,5 @@
 """type: joint (CDAP) on the core: a household's members choose together."""
+
 import polars as pl
 import pytest
 
@@ -41,7 +42,7 @@ coefficients: cdap.csv
 
 EXTRA = INDIV.replace("cdap_indiv", "cdap_extra")
 
-DATA = '''
+DATA = """
 import polars as pl
 
 def build(world, year, **_):
@@ -51,14 +52,15 @@ def build(world, year, **_):
                                        "cdap_rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
                                        "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1]}), year)
     world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 10, 20, 20, 20, 30, 30, 30, 30], year)
-'''
+"""
 
 
 def make(tmp_path, cdap=CDAP, step_extra="    as: cdap_activity\n"):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\n"
-                                           "run: {base: [travel]}\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(f"package: travel\nsteps:\n  - model: models/cdap.yaml\n{step_extra}")
@@ -83,8 +85,10 @@ def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):
 
 
 def test_runs_are_reproducible(tmp_path):
-    a = choicegraph.open(make(tmp_path / "a")); a.simulate()
-    b = choicegraph.open(make(tmp_path / "b")); b.simulate()
+    a = choicegraph.open(make(tmp_path / "a"))
+    a.simulate()
+    b = choicegraph.open(make(tmp_path / "b"))
+    b.simulate()
     pick = lambda cg: cg.view("persons", 2025).sort("person_id")["cdap_activity"].to_list()
     assert pick(a) == pick(b)
 
@@ -96,8 +100,9 @@ def test_lints_clean_and_shows_the_group(tmp_path):
 
 
 def test_lint_catches_wrong_group_and_member(tmp_path):
-    g = describe(make(tmp_path, CDAP.replace("group: household", "group: family")
-                      .replace("member: person_id", "member: pid")))
+    g = describe(
+        make(tmp_path, CDAP.replace("group: household", "group: family").replace("member: person_id", "member: pid"))
+    )
     assert any("group 'family'" in p for p in g.problems) and any("member 'pid'" in p for p in g.problems)
 
 

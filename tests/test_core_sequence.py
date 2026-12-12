@@ -30,7 +30,7 @@ sequence: {{rounds: tour_num, timetable: person, carry: [start, end]}}
 coefficients: coef.csv
 """
 
-DATA = '''
+DATA = """
 import polars as pl
 
 def build(world, year, **_):
@@ -39,14 +39,15 @@ def build(world, year, **_):
                                      "kind": ["work", "work", "other", "work", "other", "other", "work"],
                                      "tour_num": [1, 2, 3, 1, 1, 2, 1]}), year)
     world.link("tours.person", [10, 11, 12, 20, 30, 31, 32], [1, 1, 1, 2, 3, 3, 3], year)
-'''
+"""
 
 
 def make(tmp_path, kinds=("work", "other")):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\n"
-                                           "run: {base: [travel]}\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     steps = "".join(f"  - model: models/{k}_schedule.yaml\n" for k in kinds)
@@ -60,8 +61,7 @@ def make(tmp_path, kinds=("work", "other")):
 def chosen(cg, model):
     f = cg.log.frame.filter(pl.col("model") == model)
     alts = cg.model(next(s for _, s, m in cg.models() if m.name == model))[0].alternatives_table
-    return f.select(pl.col("key").alias("tour_id"), pl.col("option").cast(pl.Int64).alias("tdd")).join(
-        alts, on="tdd")
+    return f.select(pl.col("key").alias("tour_id"), pl.col("option").cast(pl.Int64).alias("tdd")).join(alts, on="tdd")
 
 
 def test_rounds_fill_windows_across_steps(tmp_path):
@@ -71,14 +71,14 @@ def test_rounds_fill_windows_across_steps(tmp_path):
     assert sorted(work["tour_id"]) == [10, 11, 20, 32] and sorted(other["tour_id"]) == [12, 30, 31]
     person = {10: 1, 11: 1, 12: 1, 20: 2, 30: 3, 31: 3, 32: 3}
     both = pl.concat([work, other]).with_columns(person=pl.col("tour_id").replace_strict(person))
-    for _, g in both.group_by("person"):                     # no hour is the middle of two tours
+    for _, g in both.group_by("person"):  # no hour is the middle of two tours
         busy = np.zeros(16, dtype=int)
         for s, e in zip(g["start"], g["end"]):
-            busy[s + 1:e] += 1
+            busy[s + 1 : e] += 1
         assert busy.max() <= 1
         spans = sorted(zip(g["start"], g["end"]))
         for (s1, e1), (s2, e2) in zip(spans, spans[1:]):
-            assert s2 >= e1                                   # later tours start where earlier ones end
+            assert s2 >= e1  # later tours start where earlier ones end
     windows = cg._timetables[(2025, "persons", "tdd")]
     assert (windows.windows[windows.rows([2])] > 0).sum() > 0
 
@@ -88,28 +88,38 @@ def test_a_later_step_continues_the_chain(tmp_path):
     # end_previous is tour 11's end, so with a large penalty it starts after tour 11 ends
     root = make(tmp_path)
     (root / "packages" / "travel" / "models" / "coef.csv").write_text(
-        "name,index,value,note\nb_dur,*,0.4,\nb_late,*,-50.0,\nb_free,*,0.1,\n")
+        "name,index,value,note\nb_dur,*,0.4,\nb_late,*,-50.0,\nb_free,*,0.1,\n"
+    )
     cg = choicegraph.open(root)
     cg.simulate()
     t = pl.concat([chosen(cg, "work_schedule"), chosen(cg, "other_schedule")])
     end = dict(zip(t["tour_id"], t["end"]))
     start = dict(zip(t["tour_id"], t["start"]))
     assert start[11] >= end[10] and start[12] >= end[11]
-    assert start[30] >= end[32]                               # person 3: the work tour came first
+    assert start[30] >= end[32]  # person 3: the work tour came first
 
 
 def test_rounds_choose_among_a_declared_table(tmp_path):
     # alternatives_from names a table the inputs load (ActivitySim's tdd_alts), not a grid
     root = make(tmp_path)
     pkg = root / "packages" / "travel"
-    (pkg / "entities.yaml").write_text(ENTITIES + "  tdds:    {key: tdd, attrs: [start, end], derived: {duration: end - start}}\n")
-    (root / "data.py").write_text(DATA + '''    se = [(s, e) for s in range(8, 15) for e in range(s, 15)]
+    (pkg / "entities.yaml").write_text(
+        ENTITIES + "  tdds:    {key: tdd, attrs: [start, end], derived: {duration: end - start}}\n"
+    )
+    (root / "data.py").write_text(
+        DATA
+        + """    se = [(s, e) for s in range(8, 15) for e in range(s, 15)]
     world.add("tdds", pl.DataFrame({"tdd": list(range(len(se))), "start": [a for a, _ in se], "end": [b for _, b in se]}), year)
-''')
+"""
+    )
     for k in ("work", "other"):
         f = pkg / "models" / f"{k}_schedule.yaml"
-        f.write_text(f.read_text().replace("alternatives_from:\n  grid: {start: 8..14, end: start..14}\n"
-                                           "  columns: {duration: end - start}\n", "alternatives_from: tdds\n"))
+        f.write_text(
+            f.read_text().replace(
+                "alternatives_from:\n  grid: {start: 8..14, end: start..14}\n  columns: {duration: end - start}\n",
+                "alternatives_from: tdds\n",
+            )
+        )
     cg = choicegraph.open(root)
     cg.simulate()
     rec = cg.log.frame.filter(pl.col("model") == "work_schedule")
@@ -129,23 +139,38 @@ def test_sequence_is_micro_only(tmp_path):
         cg.run("travel", 2025, mode="fractional")
 
 
-@pytest.mark.parametrize("seq, msg", [
-    ({"rounds": "tour_num", "previous_by": "person"}, "need timetable"),
-    ({"rounds": "tour_num", "timetable": "person", "carry": ["begin"]}, "not columns"),
-    ({"rounds": "tour_num", "timetable": "person", "order": 1}, "unknown keys"),
-])
+@pytest.mark.parametrize(
+    "seq, msg",
+    [
+        ({"rounds": "tour_num", "previous_by": "person"}, "need timetable"),
+        ({"rounds": "tour_num", "timetable": "person", "carry": ["begin"]}, "not columns"),
+        ({"rounds": "tour_num", "timetable": "person", "order": 1}, "unknown keys"),
+    ],
+)
 def test_sequence_errors(seq, msg):
-    raw = {"model": "s", "unit": "tours", "alternatives": ["tdd"], "utilities": {"tdd": "p.b * alt.start"},
-           "alternatives_from": {"grid": {"start": "8..9", "end": "start..9"}}, "sequence": seq}
+    raw = {
+        "model": "s",
+        "unit": "tours",
+        "alternatives": ["tdd"],
+        "utilities": {"tdd": "p.b * alt.start"},
+        "alternatives_from": {"grid": {"start": "8..9", "end": "start..9"}},
+        "sequence": seq,
+    }
     with pytest.raises(SpecError, match=msg):
         parse_spec(raw)
 
 
 def test_sequence_needs_alternatives_table():
     with pytest.raises(SpecError, match="alternatives table"):
-        parse_spec({"model": "s", "unit": "tours", "alternatives": ["a", "b"],
-                    "utilities": {"a": "p.b * chooser.x", "b": "0"},
-                    "sequence": {"rounds": "tour_num", "timetable": "person"}})
+        parse_spec(
+            {
+                "model": "s",
+                "unit": "tours",
+                "alternatives": ["a", "b"],
+                "utilities": {"a": "p.b * chooser.x", "b": "0"},
+                "sequence": {"rounds": "tour_num", "timetable": "person"},
+            }
+        )
 
 
 # ---- joint tours, at-work subtours and kept times ---------------------------------
@@ -179,7 +204,7 @@ sequence: {seq}
 coefficients: coef.csv
 """
 
-GROUP_DATA = '''
+GROUP_DATA = """
 import polars as pl
 
 def build(world, year, **_):
@@ -192,7 +217,7 @@ def build(world, year, **_):
     world.link("tours.tour_household", [50], [1], year)
     world.link("tours.participants", [50, 50], [1, 2], year)
     world.link("tours.parent_tour", [60], [10], year)
-'''
+"""
 
 GROUP_STEPS = {
     "work": "{rounds: tour_num, timetable: person, keep: [start, end]}",
@@ -204,12 +229,14 @@ GROUP_STEPS = {
 def make_group(tmp_path, kinds=("work", "joint", "atwork")):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\nseed: 5\ndata: data.py:build\n"
-                                           "run: {base: [travel]}\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\nseed: 5\ndata: data.py:build\nrun: {base: [travel]}\n"
+    )
     (tmp_path / "data.py").write_text(GROUP_DATA)
     (pkg / "entities.yaml").write_text(GROUP_ENTITIES)
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n" +
-                                      "".join(f"  - model: models/{k}.yaml\n" for k in kinds))
+    (pkg / "package.yaml").write_text(
+        "package: travel\nsteps:\n" + "".join(f"  - model: models/{k}.yaml\n" for k in kinds)
+    )
     for k in kinds:
         (pkg / "models" / f"{k}.yaml").write_text(GROUP_SPEC.format(name=k, kind=k, seq=GROUP_STEPS[k]))
     (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb_dur,*,0.6,\nb_free,*,0.1,\n")
@@ -221,11 +248,11 @@ def test_joint_tours_read_and_fill_every_participant(tmp_path):
     cg.simulate()
     tours = cg.view("tours", 2025).sort("tour_id")
     (ws, we), (js, je) = [(r["start"], r["end"]) for r in tours.filter(pl.col("tour_id") < 60).iter_rows(named=True)]
-    assert js >= we or je <= ws                         # the joint tour fits around person 1's work tour
+    assert js >= we or je <= ws  # the joint tour fits around person 1's work tour
     tt = cg._timetables[(2025, "persons", "tdd")]
     w1, w2 = (tt.windows[tt.rows([p])][0] for p in (1, 2))
-    assert (w2 > 0).sum() > 0                           # person 2's windows were filled by the joint tour
-    assert (w1 > 0).sum() > (w2 > 0).sum()              # person 1 has both tours
+    assert (w2 > 0).sum() > 0  # person 2's windows were filled by the joint tour
+    assert (w1 > 0).sum() > (w2 > 0).sum()  # person 1 has both tours
 
 
 def test_atwork_subtours_stay_inside_the_parent(tmp_path):
@@ -233,24 +260,32 @@ def test_atwork_subtours_stay_inside_the_parent(tmp_path):
     cg.simulate()
     t = {r["tour_id"]: (r["start"], r["end"]) for r in cg.view("tours", 2025).iter_rows(named=True)}
     (ws, we), (ss, se) = t[10], t[60]
-    assert ws <= ss and se <= we                        # only the work tour's span was free
-    assert t[50][0] is not None                         # earlier kept times survive later keeps
+    assert ws <= ss and se <= we  # only the work tour's span was free
+    assert t[50][0] is not None  # earlier kept times survive later keeps
 
 
 def test_joint_tours_need_previous_by(tmp_path):
     GROUP_STEPS_BAD = dict(GROUP_STEPS, joint="{rounds: tour_num, timetable: participants}")
     root = make_group(tmp_path, kinds=("joint",))
     (root / "packages/travel/models/joint.yaml").write_text(
-        GROUP_SPEC.format(name="joint", kind="joint", seq=GROUP_STEPS_BAD["joint"]))
+        GROUP_SPEC.format(name="joint", kind="joint", seq=GROUP_STEPS_BAD["joint"])
+    )
     with pytest.raises(SpecError, match="previous_by"):
         choicegraph.open(root).simulate()
 
 
 def test_inside_needs_two_columns():
     with pytest.raises(SpecError, match="start and end"):
-        parse_spec({"model": "s", "unit": "tours", "alternatives": ["tdd"], "utilities": {"tdd": "p.b * alt.start"},
-                    "alternatives_from": {"grid": {"start": "8..9", "end": "start..9"}},
-                    "sequence": {"rounds": "r", "timetable": "parent_tour", "inside": ["start"]}})
+        parse_spec(
+            {
+                "model": "s",
+                "unit": "tours",
+                "alternatives": ["tdd"],
+                "utilities": {"tdd": "p.b * alt.start"},
+                "alternatives_from": {"grid": {"start": "8..9", "end": "start..9"}},
+                "sequence": {"rounds": "r", "timetable": "parent_tour", "inside": ["start"]},
+            }
+        )
 
 
 def test_group_sequences_lint_clean(tmp_path):
@@ -288,7 +323,7 @@ sequence: {seq}
 coefficients: coef.csv
 """
 
-VEHICLE_DATA = '''
+VEHICLE_DATA = """
 import polars as pl
 
 def build(world, year, **_):
@@ -297,7 +332,7 @@ def build(world, year, **_):
                                         "vehicle_num": [1, 2, 1, 1, 2, 3],
                                         "kind": pl.Series([None] * 6, dtype=pl.Int64)}), year)
     world.link("vehicles.household", [10, 11, 20, 30, 31, 32], [1, 1, 2, 3, 3, 3], year)
-'''
+"""
 
 
 KIND_TABLE = """
@@ -308,12 +343,15 @@ KIND_TABLE = """
 def make_vehicles(tmp_path, seq="{rounds: vehicle_num, keep: [kind]}", table=False):
     pkg = tmp_path / "packages" / "cars"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [cars]\nbase_year: 2025\nseed: 2\ndata: data.py:build\n"
-                                           "run: {base: [cars]}\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [cars]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: {base: [cars]}\n"
+    )
     (tmp_path / "data.py").write_text(VEHICLE_DATA)
     spec = VEHICLE_SPEC.format(seq=seq)
-    if table:                                  # the alternatives are a declared table, not a grid
-        (tmp_path / "data.py").write_text(VEHICLE_DATA + '    world.add("kinds", pl.DataFrame({"kind_id": [7, 8], "kind": [0, 1]}), year)\n')
+    if table:  # the alternatives are a declared table, not a grid
+        (tmp_path / "data.py").write_text(
+            VEHICLE_DATA + '    world.add("kinds", pl.DataFrame({"kind_id": [7, 8], "kind": [0, 1]}), year)\n'
+        )
         spec = spec.replace("alternatives_from:\n  grid: {kind: 0..1}", "alternatives_from: kinds")
     (pkg / "entities.yaml").write_text(VEHICLE_ENTITIES + (KIND_TABLE if table else ""))
     (pkg / "package.yaml").write_text("package: cars\nsteps:\n  - model: models/vehicle_kind.yaml\n")
@@ -330,16 +368,23 @@ def test_each_round_sees_the_vehicles_chosen_before(tmp_path, table):
     # the first vehicle of each household is a van; later ones see it through count(vehicles, ...)
     assert v["kind"].to_list() == [1, 0, 1, 1, 0, 0]
     hh = cg.view("households", 2025).sort("household_id")
-    assert hh["n_vans"].to_list() == [1, 1, 1]                 # stored in the world, not only for the step
+    assert hh["n_vans"].to_list() == [1, 1, 1]  # stored in the world, not only for the step
     rec = cg.log.frame.filter(pl.col("model") == "vehicle_kind")
-    assert sorted(rec["key"].to_list()) == [10, 11, 20, 30, 31, 32]   # the rounds are one record
+    assert sorted(rec["key"].to_list()) == [10, 11, 20, 30, 31, 32]  # the rounds are one record
 
 
 def test_rounds_without_a_timetable_take_no_window_keys():
     with pytest.raises(SpecError, match="need timetable"):
-        parse_spec({"model": "s", "unit": "vehicles", "alternatives": ["vk"], "utilities": {"vk": "p.b * alt.kind"},
-                    "alternatives_from": {"grid": {"kind": "0..1"}},
-                    "sequence": {"rounds": "vehicle_num", "carry": ["kind"]}})
+        parse_spec(
+            {
+                "model": "s",
+                "unit": "vehicles",
+                "alternatives": ["vk"],
+                "utilities": {"vk": "p.b * alt.kind"},
+                "alternatives_from": {"grid": {"kind": "0..1"}},
+                "sequence": {"rounds": "vehicle_num", "carry": ["kind"]},
+            }
+        )
 
 
 def test_rounds_without_a_timetable_lint_clean(tmp_path):

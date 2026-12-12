@@ -1,4 +1,5 @@
 """Entity derived columns that read skims: skim('NAME', 'PERIOD', orig, dest)."""
+
 import shutil
 from pathlib import Path
 
@@ -19,15 +20,17 @@ def project(tmp_path):
     proj = tmp_path / "proj"
     shutil.copytree(URBAN / "packages" / "travel", proj / "packages" / "travel")
     shutil.copy(URBAN / "data.py", proj / "data.py")
-    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]",
-                                                          "packages: [travel]")
+    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]", "packages: [travel]")
     (proj / "project.yaml").write_text(text.replace("each_year: [demography, landuse, travel]", "each_year: [travel]"))
     ent = proj / "packages" / "travel" / "entities.yaml"
-    ent.write_text(ent.read_text().replace(
-        "      dest_zone: person.work_zone\n",
-        "      dest_zone: person.work_zone\n"
-        "      commute_km: skim('dist', 'AM', home_zone, dest_zone)\n"
-        "      round_trip_min: skim('car_time', 'AM', home_zone, dest_zone) + skim('car_time', 'IP', dest_zone, home_zone)\n"))
+    ent.write_text(
+        ent.read_text().replace(
+            "      dest_zone: person.work_zone\n",
+            "      dest_zone: person.work_zone\n"
+            "      commute_km: skim('dist', 'AM', home_zone, dest_zone)\n"
+            "      round_trip_min: skim('car_time', 'AM', home_zone, dest_zone) + skim('car_time', 'IP', dest_zone, home_zone)\n",
+        )
+    )
     return proj
 
 
@@ -56,6 +59,7 @@ def test_missing_destination_gives_null():
 
         def lookup(self, name, o, d, period):
             return (o * 10 + d).astype(float)
+
     df = pl.DataFrame({"o": [1, 2, 3], "d": [4, None, -1]})
     out = df.select(cexpr.to_polars(cexpr.parse("skim('dist', 'AM', o, d)"), skims=Sk()).alias("x"))["x"]
     assert out.to_list() == [14.0, None, None]

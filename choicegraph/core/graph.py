@@ -15,6 +15,7 @@ world.update("buildings", ...) become edges.
 The SVG is laid out here (lanes per package in run order, entities on the
 right, inputs on the left), so drawing needs no Graphviz and no network.
 """
+
 from __future__ import annotations
 
 import ast
@@ -42,10 +43,10 @@ _LINKS = {"link": "link", "unlink": "unlink"}
 @dataclass
 class Node:
     id: str
-    kind: str                   # entity | model | python | measure | skims
+    kind: str  # entity | model | python | measure | skims
     label: str
     package: str | None = None
-    order: int | None = None    # step number inside its package
+    order: int | None = None  # step number inside its package
     detail: list[str] = field(default_factory=list)
 
 
@@ -53,7 +54,7 @@ class Node:
 class Edge:
     src: str
     dst: str
-    kind: str                   # link | chooser | alternatives | writes | publishes | reads | skims | next
+    kind: str  # link | chooser | alternatives | writes | publishes | reads | skims | next
     label: str = ""
     dashed: bool = False
 
@@ -105,12 +106,12 @@ def _sid(pkg: str, i: int) -> str:
 @dataclass
 class _Scan:
     found: bool = False
-    writes: list[tuple[str, str]] = field(default_factory=list)    # (entity, verb)
-    links: list[tuple[str, str]] = field(default_factory=list)     # (link, verb)
+    writes: list[tuple[str, str]] = field(default_factory=list)  # (entity, verb)
+    links: list[tuple[str, str]] = field(default_factory=list)  # (link, verb)
     publishes: list[str] = field(default_factory=list)
     reads: list[str] = field(default_factory=list)
-    skims: list[str] = field(default_factory=list)       # names passed to .matrix / .lookup
-    world_skims: bool = False                             # touches world.skims or world._skims
+    skims: list[str] = field(default_factory=list)  # names passed to .matrix / .lookup
+    world_skims: bool = False  # touches world.skims or world._skims
     strings: set[str] = field(default_factory=set)
     doc: str = ""
 
@@ -141,8 +142,12 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
     for node in ast.walk(func):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             out.strings.add(node.value)
-        if isinstance(node, ast.Attribute) and node.attr in ("skims", "_skims") \
-                and isinstance(node.value, ast.Attribute) and node.value.attr == "world":
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr in ("skims", "_skims")
+            and isinstance(node.value, ast.Attribute)
+            and node.value.attr == "world"
+        ):
             out.world_skims = True
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.args):
             continue
@@ -168,13 +173,19 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws."""
-    from .project import ProjectDecl     # here to avoid an import cycle
+    from .project import ProjectDecl  # here to avoid an import cycle
 
     pdecl = ProjectDecl.load(root)
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
-    g = SystemGraph(title, pdecl.base_year, pdecl.years, [p for p in pdecl.base if p in names],
-                    [p for p in pdecl.each_year if p in names], list(names))
+    g = SystemGraph(
+        title,
+        pdecl.base_year,
+        pdecl.years,
+        [p for p in pdecl.base if p in names],
+        [p for p in pdecl.each_year if p in names],
+        list(names),
+    )
     decl = Declarations()
     for name in names:
         try:
@@ -196,26 +207,39 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
             detail.append(f"in specs: {e.alias}")
         g.add(Node(_eid(e.name), "entity", e.name, detail=detail))
         used = sorted({f"{n}@{p}" for src in e.derived.values() for n, p in cexpr.skims_used(cexpr.parse(src))})
-        if used:                                       # derived columns that read skims (skim(...))
+        if used:  # derived columns that read skims (skim(...))
             g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
             g.edge("skims", _eid(e.name), "skims", ", ".join(used))
     for link in decl.links.values():
-        g.edge(_eid(link.source), _eid(link.target), "link", link.name + (" (many)" if link.many else ""),
-               dashed=link.dated)
+        g.edge(
+            _eid(link.source),
+            _eid(link.target),
+            "link",
+            link.name + (" (many)" if link.many else ""),
+            dashed=link.dated,
+        )
     for m in decl.measures.values():
-        g.add(Node(f"m:{m.qualified}", "measure", m.qualified, m.package,
-                   detail=[f"by {m.key}" + (f" and {', '.join(m.by)}" if m.by else ""),
-                           f"published by {m.package}"]))
+        g.add(
+            Node(
+                f"m:{m.qualified}",
+                "measure",
+                m.qualified,
+                m.package,
+                detail=[f"by {m.key}" + (f" and {', '.join(m.by)}" if m.by else ""), f"published by {m.package}"],
+            )
+        )
 
     aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
-    made: dict[str, set[str]] = {}       # columns earlier steps make: entity -> names (as:, attach)
+    made: dict[str, set[str]] = {}  # columns earlier steps make: entity -> names (as:, attach)
     scans: dict[tuple[str, str], _Scan] = {}
     for name in names:
         pkg = decl.packages.get(name)
         if pkg is None:
             continue
         for i, step in enumerate(pkg.steps):
-            for fn in [step.target] if step.kind == "python" else ([step.options["then"]] if "then" in step.options else []):
+            for fn in (
+                [step.target] if step.kind == "python" else ([step.options["then"]] if "then" in step.options else [])
+            ):
                 scans[(name, fn)] = s = _scan_function(pkg, fn)
                 if not s.found:
                     g.problems.append(f"{name}.steps[{i}]: python function {fn!r} not found in the package folder")
@@ -226,7 +250,7 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
                 spec = step.options["as"]
                 column = spec if isinstance(spec, str) else next(iter(spec))
                 made.setdefault("*", set()).add(column)
-            if step.kind == "model" and "kind" in step.options:     # columns a kind writes
+            if step.kind == "model" and "kind" in step.options:  # columns a kind writes
                 for ent, cols in _kind_writes(step).items():
                     made.setdefault(ent, set()).update(cols)
 
@@ -250,8 +274,9 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
     return g
 
 
-def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step: StepDecl,
-              scans: dict, made: dict, aliases: dict) -> None:
+def _add_step(
+    g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step: StepDecl, scans: dict, made: dict, aliases: dict
+) -> None:
     where = f"{pkg.name}.steps[{i}]"
     sid = _sid(pkg.name, i)
     if step.kind == "python":
@@ -263,12 +288,16 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
             node.detail.append("reads " + ", ".join(dict.fromkeys(s.reads)))
         declared = step.options.get("skims") or []
         if s.world_skims:
-            g.problems.append(f"{where} {step.label}: reads skims through the world; name them under skims: "
-                              f"in package.yaml and read them through step.skims")
+            g.problems.append(
+                f"{where} {step.label}: reads skims through the world; name them under skims: "
+                f"in package.yaml and read them through step.skims"
+            )
         for name in dict.fromkeys(s.skims):
             if name not in declared:
-                g.problems.append(f"{where} {step.label}: reads skim {name!r}, which is not under skims: "
-                                  f"for this step in package.yaml")
+                g.problems.append(
+                    f"{where} {step.label}: reads skim {name!r}, which is not under skims: "
+                    f"for this step in package.yaml"
+                )
         if declared:
             node.detail.append("skims " + ", ".join(declared))
             g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
@@ -287,7 +316,7 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         g.problems.append(f"{where} {step.label}: {exc}")
 
     spec: JointSpec | ChoiceModel
-    if isinstance(model, JointModel):                  # CDAP: members of a group choose together
+    if isinstance(model, JointModel):  # CDAP: members of a group choose together
         spec, chooser, alts, measures = model.spec, model.choosers, None, []
         sp = model.spec
         detail = [f"{chooser} choose {', '.join(sp.member_alternatives)} together by {sp.group} (joint)"]
@@ -297,9 +326,10 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
             if sp.group not in known:
                 g.problems.append(f"{where} {sp.name}: group {sp.group!r} is not a link or column of {chooser}")
             if sp.member != decl.entities[chooser].key:
-                g.problems.append(f"{where} {sp.name}: member {sp.member!r} should be {chooser}'s key "
-                                  f"{decl.entities[chooser].key!r}")
-            filled = {sp.order} if "kind" in step.options else set()   # a kind may rank the members itself
+                g.problems.append(
+                    f"{where} {sp.name}: member {sp.member!r} should be {chooser}'s key {decl.entities[chooser].key!r}"
+                )
+            filled = {sp.order} if "kind" in step.options else set()  # a kind may rank the members itself
             for col in (sp.order, sp.member_type):
                 if col and col not in known | filled:
                     g.problems.append(f"{where} {sp.name}: reads {chooser}.{col}, which {chooser} does not declare")
@@ -308,8 +338,10 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
     elif isinstance(model, EntityChoice):
         spec = model.spec
         chooser, alts = model.chooser, model.alternatives
-        detail = [f"{chooser}{f'[{model.chooser_filter}]' if model.chooser_filter else ''} choose "
-                  f"{alts}{f'[{model.alt_filter}]' if model.alt_filter else ''}"]
+        detail = [
+            f"{chooser}{f'[{model.chooser_filter}]' if model.chooser_filter else ''} choose "
+            f"{alts}{f'[{model.alt_filter}]' if model.alt_filter else ''}"
+        ]
         if model.capacity:
             c = model.capacity
             detail.append(f"capacity: {c.supply}" + (f" for {c.demand}" if c.demand else "") + f", {c.balance}")
@@ -341,29 +373,36 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         if uses:
             detail.append("reads " + ", ".join(uses))
         prep = model.prepare
-        if prep is not None:                           # columns this model makes, for itself only
+        if prep is not None:  # columns this model makes, for itself only
             made = {**made, chooser: made.get(chooser, set()) | set(prep.columns)}
             detail.append("prepares " + ", ".join(prep.columns))
             _check_prepare(g, decl, pkg, where, model, made)
         _check_logsums(g, decl, where, model, made, aliases, detail)
         _check_sample(g, decl, where, model, made, aliases, detail)
         seq = model.sequence
-        if seq is not None:                            # rounds fill <carry>_previous on the choosers
+        if seq is not None:  # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
-            detail.append(f"in rounds by {seq.rounds}, filling {seq.timetable} windows" if seq.timetable
-                          else f"in rounds by {seq.rounds}, each seeing the rounds before")
+            detail.append(
+                f"in rounds by {seq.rounds}, filling {seq.timetable} windows"
+                if seq.timetable
+                else f"in rounds by {seq.rounds}, each seeing the rounds before"
+            )
             if seq.inside:
                 detail.append(f"inside the {seq.timetable}'s {seq.inside[0]}..{seq.inside[1]}")
-            if seq.keep:                               # later steps read the kept times
+            if seq.keep:  # later steps read the kept times
                 made.setdefault(chooser, set()).update(seq.keep)
                 detail.append("keeps " + ", ".join(seq.keep))
             known = _known(decl, chooser) | made[chooser] | made.get("*", set()) if chooser in decl.entities else None
             for col in {seq.rounds, seq.previous_by} - {seq.timetable, None}:
                 if known is not None and col not in known:
-                    g.problems.append(f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare")
+                    g.problems.append(
+                        f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare"
+                    )
             link = decl.link(chooser, seq.timetable) if seq.timetable else True
             if link is None:
-                g.problems.append(f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}")
+                g.problems.append(
+                    f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}"
+                )
         _check_named_refs(g, decl, where, model, refs, made, aliases)
     if chooser not in decl.entities:
         g.problems.append(f"{where} {spec.name}: chooser {chooser!r} is not a declared entity")
@@ -372,8 +411,10 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
     if "use" in opts:
         detail.insert(1, f"use: {opts['use']}")
         if opts["choosers"] != chooser:
-            g.problems.append(f"{where} {spec.name}: {opts['use']} is chosen by {opts['choosers']}, "
-                              f"but the spec has {chooser} choosing")
+            g.problems.append(
+                f"{where} {spec.name}: {opts['use']} is chosen by {opts['choosers']}, "
+                f"but the spec has {chooser} choosing"
+            )
     if "as" in opts:
         a = opts["as"]
         detail.append(f"as: {a}" if isinstance(a, str) else "as: " + ", ".join(f"{k} = {v}" for k, v in a.items()))
@@ -401,7 +442,7 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         a = opts["as"]
         g.edge(sid, _eid(chooser), "writes", a if isinstance(a, str) else next(iter(a)), dashed=True)
     if "kind" in opts:
-        if _kind_writes(step):                         # a kind that works out columns chooses nothing
+        if _kind_writes(step):  # a kind that works out columns chooses nothing
             detail[0] = f"works out {chooser} columns; nothing is chosen"
         for ent, cols in _kind_writes(step).items():
             detail.append("writes " + ", ".join(f"{ent}.{c}" for c in cols))
@@ -412,8 +453,10 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
             g.problems.append(f"{where} {spec.name}: link {opts['link']!r} is not declared on {chooser}")
         else:
             if link.target != alts:
-                g.problems.append(f"{where} {spec.name}: link {link.name} goes {link.source} → {link.target}, "
-                                  f"but the model has {chooser} choosing {alts}")
+                g.problems.append(
+                    f"{where} {spec.name}: link {link.name} goes {link.source} → {link.target}, "
+                    f"but the model has {chooser} choosing {alts}"
+                )
             g.edge(sid, _eid(link.source), "writes", link.name, dashed=True)
     if "then" in opts:
         _python_edges(g, decl, pkg, sid, scans[(pkg.name, opts["then"])], where)
@@ -427,8 +470,10 @@ def _python_edges(g: SystemGraph, decl: Declarations, pkg: PackageDecl, sid: str
     for name, verb in dict.fromkeys(s.links):
         link = decl.links.get(name)
         if link is None:
-            g.problems.append(f"{where}: sets link {name!r}, which is not declared; name a link by its "
-                              f"entity and name, such as persons.household")
+            g.problems.append(
+                f"{where}: sets link {name!r}, which is not declared; name a link by its "
+                f"entity and name, such as persons.household"
+            )
             continue
         g.edge(sid, _eid(link.source), "writes", name, dashed=True)
     for m in dict.fromkeys(s.publishes):
@@ -455,14 +500,18 @@ def _check_logsums(g, decl, where, model: ChoiceModel, made, aliases, detail, se
             g.problems.append(f"{where} {model.name}: logsums: {name}: {exc}")
             continue
         if sub.name != name:
-            g.problems.append(f"{where} {model.name}: logsums: {name} names {Path(path).name}, "
-                              f"whose model is {sub.name!r}")
+            g.problems.append(
+                f"{where} {model.name}: logsums: {name} names {Path(path).name}, whose model is {sub.name!r}"
+            )
         detail.append(f"logsum of {name}")
         as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
-        dest = sub.od.get("dest")                    # filled with each candidate destination
-        given = set(model.logsum_inputs.get(name, {}))   # filled from each alternative's columns
-        refs = {r for r in sub.requires() if not (model.alternatives_from and r == dest)
-                and not (r.ns == "chooser" and r.name in given)}
+        dest = sub.od.get("dest")  # filled with each candidate destination
+        given = set(model.logsum_inputs.get(name, {}))  # filled from each alternative's columns
+        refs = {
+            r
+            for r in sub.requires()
+            if not (model.alternatives_from and r == dest) and not (r.ns == "chooser" and r.name in given)
+        }
         _check_named_refs(g, decl, f"{where} {model.name} logsum", as_chooser, refs, made, aliases)
         if name not in wanted:
             g.problems.append(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
@@ -498,7 +547,9 @@ def _check_prepare(g, decl, pkg: PackageDecl, where, model: ChoiceModel, made) -
             if decl.resolve_path(chooser, path) is None:
                 g.problems.append(f"{where} {model.name}: prepare {n}: link path {path!r} does not resolve")
     if prep.python and not _scan_function(pkg, prep.python).found:
-        g.problems.append(f"{where} {model.name}: prepare python function {prep.python!r} not found in the package folder")
+        g.problems.append(
+            f"{where} {model.name}: prepare python function {prep.python!r} not found in the package folder"
+        )
 
 
 def _known(decl: Declarations, entity: str) -> set[str]:
@@ -509,8 +560,9 @@ def _known(decl: Declarations, entity: str) -> set[str]:
 def _check_attrs(g, decl, where, model, entity, names, made, role) -> None:
     known = _known(decl, entity) | made.get(entity, set()) | made.get("*", set())
     for n in sorted(names - known):
-        g.problems.append(f"{where} {model}: reads {role} attribute {n!r}, which {entity} does not declare "
-                          f"and no earlier step makes")
+        g.problems.append(
+            f"{where} {model}: reads {role} attribute {n!r}, which {entity} does not declare and no earlier step makes"
+        )
 
 
 def _check_named_refs(g, decl, where, model: ChoiceModel, refs, made, aliases) -> None:
@@ -531,9 +583,17 @@ def _check_named_refs(g, decl, where, model: ChoiceModel, refs, made, aliases) -
 
 # ===================================================================== text formats
 def to_json(g: SystemGraph) -> str:
-    return json.dumps({"name": g.name, "run_order": g.run_order, "packages": g.packages,
-                       "nodes": [asdict(n) for n in g.nodes.values()], "edges": [asdict(e) for e in g.edges],
-                       "problems": g.problems}, indent=1)
+    return json.dumps(
+        {
+            "name": g.name,
+            "run_order": g.run_order,
+            "packages": g.packages,
+            "nodes": [asdict(n) for n in g.nodes.values()],
+            "edges": [asdict(e) for e in g.edges],
+            "problems": g.problems,
+        },
+        indent=1,
+    )
 
 
 def _mid(node_id: str) -> str:
@@ -546,8 +606,13 @@ def _mq(text: str) -> str:
 
 def to_mermaid(g: SystemGraph) -> str:
     out = ["flowchart LR", f"  %% {g.name}: {g.run_order}"]
-    shape = {"entity": ('[("', '")]'), "model": ('(["', '"])'), "python": ('["', '"]'),
-             "measure": ('{{"', '"}}'), "skims": ('[/"', '"/]')}
+    shape = {
+        "entity": ('[("', '")]'),
+        "model": ('(["', '"])'),
+        "python": ('["', '"]'),
+        "measure": ('{{"', '"}}'),
+        "skims": ('[/"', '"/]'),
+    }
 
     def node(n: Node) -> str:
         a, b = shape[n.kind]
@@ -564,14 +629,26 @@ def to_mermaid(g: SystemGraph) -> str:
         out += [node(n) for n in g.nodes.values() if n.package == pkg and n.kind in ("model", "python")]
         out.append("  end")
     out += [node(n).strip().join(["  ", ""]) for n in g.nodes.values() if n.kind in ("measure", "skims")]
-    arrows = {"link": "-->", "chooser": "-->", "alternatives": "-->", "writes": "-.->", "publishes": "==>",
-              "reads": "-->", "skims": "-->", "next": "-->"}
+    arrows = {
+        "link": "-->",
+        "chooser": "-->",
+        "alternatives": "-->",
+        "writes": "-.->",
+        "publishes": "==>",
+        "reads": "-->",
+        "skims": "-->",
+        "next": "-->",
+    }
     for e in g.edges:
         arrow = "-.->" if e.dashed else arrows[e.kind]
         label = f"|{_mq(e.label)}|" if e.label else ""
         out.append(f"  {_mid(e.src)} {arrow}{label} {_mid(e.dst)}")
-    out += ["  classDef entity fill:#fdf3e1,stroke:#b7791f", "  classDef model fill:#e6f0fb,stroke:#2b6cb0",
-            "  classDef python fill:#f1f1f1,stroke:#777", "  classDef measure fill:#f1e9fb,stroke:#6b46c1"]
+    out += [
+        "  classDef entity fill:#fdf3e1,stroke:#b7791f",
+        "  classDef model fill:#e6f0fb,stroke:#2b6cb0",
+        "  classDef python fill:#f1f1f1,stroke:#777",
+        "  classDef measure fill:#f1e9fb,stroke:#6b46c1",
+    ]
     for kind in ("entity", "model", "python", "measure"):
         ids = [_mid(n.id) for n in g.nodes.values() if n.kind == kind]
         if ids:
@@ -584,14 +661,20 @@ def _dq(text: str) -> str:
 
 
 def to_dot(g: SystemGraph) -> str:
-    out = [f'digraph "{_dq(g.name)}" {{', "  rankdir=LR; compound=true; fontname=Helvetica;",
-           '  node [fontname=Helvetica fontsize=10 style="rounded,filled"];', "  edge [fontname=Helvetica fontsize=9];",
-           f'  label="{_dq(g.name)}: {_dq(g.run_order)}"; labelloc=t;']
-    style = {"entity": 'shape=box fillcolor="#fdf3e1" color="#b7791f"',
-             "model": 'shape=box fillcolor="#e6f0fb" color="#2b6cb0"',
-             "python": 'shape=box fillcolor="#f1f1f1" color="#777777"',
-             "measure": 'shape=hexagon fillcolor="#f1e9fb" color="#6b46c1"',
-             "skims": 'shape=parallelogram fillcolor="#eeeeee" color="#777777"'}
+    out = [
+        f'digraph "{_dq(g.name)}" {{',
+        "  rankdir=LR; compound=true; fontname=Helvetica;",
+        '  node [fontname=Helvetica fontsize=10 style="rounded,filled"];',
+        "  edge [fontname=Helvetica fontsize=9];",
+        f'  label="{_dq(g.name)}: {_dq(g.run_order)}"; labelloc=t;',
+    ]
+    style = {
+        "entity": 'shape=box fillcolor="#fdf3e1" color="#b7791f"',
+        "model": 'shape=box fillcolor="#e6f0fb" color="#2b6cb0"',
+        "python": 'shape=box fillcolor="#f1f1f1" color="#777777"',
+        "measure": 'shape=hexagon fillcolor="#f1e9fb" color="#6b46c1"',
+        "skims": 'shape=parallelogram fillcolor="#eeeeee" color="#777777"',
+    }
 
     def node(n: Node) -> str:
         title = f"{n.order}. {n.label}" if n.order else n.label
@@ -606,8 +689,16 @@ def to_dot(g: SystemGraph) -> str:
         out += [node(n) for n in g.nodes.values() if n.package == pkg and n.kind in ("model", "python")]
         out.append("  }")
     out += [node(n).strip().join(["  ", ""]) for n in g.nodes.values() if n.kind in ("measure", "skims")]
-    colour = {"link": "#b7791f", "chooser": "#2b6cb0", "alternatives": "#c05621", "writes": "#2f855a",
-              "publishes": "#6b46c1", "reads": "#6b46c1", "skims": "#777777", "next": "#333333"}
+    colour = {
+        "link": "#b7791f",
+        "chooser": "#2b6cb0",
+        "alternatives": "#c05621",
+        "writes": "#2f855a",
+        "publishes": "#6b46c1",
+        "reads": "#6b46c1",
+        "skims": "#777777",
+        "next": "#333333",
+    }
     for e in g.edges:
         attrs = [f'color="{colour[e.kind]}"']
         if e.label and e.kind != "next":
@@ -620,13 +711,25 @@ def to_dot(g: SystemGraph) -> str:
 
 
 # ===================================================================== SVG layout
-_COLOURS = {   # (fill, stroke) light; dark mode swaps via CSS
-    "entity": ("#fdf3e1", "#b7791f"), "model": ("#e6f0fb", "#2b6cb0"), "python": ("#f3f3f3", "#888888"),
-    "measure": ("#f1e9fb", "#6b46c1"), "skims": ("#eeeeee", "#777777")}
-_EDGE = {"link": "#b7791f", "chooser": "#2b6cb0", "alternatives": "#c05621", "writes": "#2f855a",
-         "publishes": "#6b46c1", "reads": "#6b46c1", "skims": "#888888", "next": "#555555"}
-_CHAR = 6.0      # average px per character at 11px
-_BOLD = 7.4      # at 12.5px bold
+_COLOURS = {  # (fill, stroke) light; dark mode swaps via CSS
+    "entity": ("#fdf3e1", "#b7791f"),
+    "model": ("#e6f0fb", "#2b6cb0"),
+    "python": ("#f3f3f3", "#888888"),
+    "measure": ("#f1e9fb", "#6b46c1"),
+    "skims": ("#eeeeee", "#777777"),
+}
+_EDGE = {
+    "link": "#b7791f",
+    "chooser": "#2b6cb0",
+    "alternatives": "#c05621",
+    "writes": "#2f855a",
+    "publishes": "#6b46c1",
+    "reads": "#6b46c1",
+    "skims": "#888888",
+    "next": "#555555",
+}
+_CHAR = 6.0  # average px per character at 11px
+_BOLD = 7.4  # at 12.5px bold
 
 
 def _fit(text: str, width: float) -> str:
@@ -661,11 +764,11 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     cross the whole drawing, so by default each box lists them as text and only
     the run order, the inputs and the links are drawn. io=True draws them too.
     Lines to inputs run in right angles through the gaps below the lanes."""
-    SW, SH, GAP = 236, 122, 34                    # step box
-    LANE_HEAD, PAD, CH = 26, 12, 34               # lane header, padding, channel below each lane
+    SW, SH, GAP = 236, 122, 34  # step box
+    LANE_HEAD, PAD, CH = 26, 12, 34  # lane header, padding, channel below each lane
     LANE_H = LANE_HEAD + 8 + SH + PAD
     TOP = 70
-    IN_X, IN_W, IN_H = 20, 200, 70                # inputs column
+    IN_X, IN_W, IN_H = 20, 200, 70  # inputs column
     feeds = [e for e in g.edges if e.kind in ("reads", "skims", "publishes")]
     LANE_X = IN_X + IN_W + 40 + 9 * max(len(feeds), 1)
     steps = {p: [n for n in g.nodes.values() if n.package == p and n.kind in ("model", "python")] for p in g.packages}
@@ -685,10 +788,14 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
 
     ents = [n for n in g.nodes.values() if n.kind == "entity"]
 
-    def touch(n: Node) -> float:     # entities sit level with the steps that use them, so lines cross less
-        ys = [pos[e.src][1] if e.dst == n.id else pos[e.dst][1] for e in g.edges
-              if n.id in (e.src, e.dst) and (e.src in pos or e.dst in pos)]
+    def touch(n: Node) -> float:  # entities sit level with the steps that use them, so lines cross less
+        ys = [
+            pos[e.src][1] if e.dst == n.id else pos[e.dst][1]
+            for e in g.edges
+            if n.id in (e.src, e.dst) and (e.src in pos or e.dst in pos)
+        ]
         return sum(ys) / len(ys) if ys else 1e9
+
     ents.sort(key=touch)
     for j, n in enumerate(ents):
         pos[n.id] = (ENT_X, TOP + j * (EH + EGAP), EW, EH)
@@ -697,9 +804,13 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     ins = [n for n in g.nodes.values() if n.kind in ("measure", "skims")]
 
     def first_lane(n: Node) -> float:
-        ys = [pos[e.dst if e.src == n.id else e.src][1] for e in feeds if n.id in (e.src, e.dst)
-              and (e.dst if e.src == n.id else e.src) in pos]
+        ys = [
+            pos[e.dst if e.src == n.id else e.src][1]
+            for e in feeds
+            if n.id in (e.src, e.dst) and (e.dst if e.src == n.id else e.src) in pos
+        ]
         return min(ys) if ys else lanes_bottom
+
     ins.sort(key=first_lane)
     y_free: float = TOP
     for n in ins:
@@ -711,21 +822,26 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     width = ENT_X + EW + 60 + 30 * max(len(link_edges), 1) + 30
     height = max(lanes_bottom, TOP + len(ents) * (EH + EGAP), y_free) + 80
 
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '
-           f'width="{width:.0f}" height="{height:.0f}" font-family="system-ui, -apple-system, Segoe UI, sans-serif">',
-           "<style>",
-           ".t{font-size:12.5px;font-weight:600;fill:var(--fg,#1a1a1a)} .d{font-size:11px;fill:var(--muted,#555)}",
-           ".h{font-size:13px;font-weight:600;fill:var(--fg,#1a1a1a)} .el{font-size:10.5px}",
-           ".lane{fill:var(--lane,#fafafa);stroke:var(--line,#dddddd)}",
-           "@media (prefers-color-scheme: dark){svg{--fg:#eee;--muted:#bbb;--lane:#1f1f1f;--line:#444}"
-           ".box{filter:brightness(.45) saturate(1.3)}}",
-           "</style>",
-           "<defs>" + "".join(
-               f'<marker id="a-{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
-               f'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>'
-               for k, c in _EDGE.items()) + "</defs>",
-           f'<text x="20" y="28" class="h">{html.escape(g.name)}</text>',
-           f'<text x="20" y="46" class="d">Run order {html.escape(g.run_order)}</text>']
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '
+        f'width="{width:.0f}" height="{height:.0f}" font-family="system-ui, -apple-system, Segoe UI, sans-serif">',
+        "<style>",
+        ".t{font-size:12.5px;font-weight:600;fill:var(--fg,#1a1a1a)} .d{font-size:11px;fill:var(--muted,#555)}",
+        ".h{font-size:13px;font-weight:600;fill:var(--fg,#1a1a1a)} .el{font-size:10.5px}",
+        ".lane{fill:var(--lane,#fafafa);stroke:var(--line,#dddddd)}",
+        "@media (prefers-color-scheme: dark){svg{--fg:#eee;--muted:#bbb;--lane:#1f1f1f;--line:#444}"
+        ".box{filter:brightness(.45) saturate(1.3)}}",
+        "</style>",
+        "<defs>"
+        + "".join(
+            f'<marker id="a-{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+            f'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker>'
+            for k, c in _EDGE.items()
+        )
+        + "</defs>",
+        f'<text x="20" y="28" class="h">{html.escape(g.name)}</text>',
+        f'<text x="20" y="46" class="d">Run order {html.escape(g.run_order)}</text>',
+    ]
 
     for k, p in enumerate(g.packages):
         y0 = lane_y[p]
@@ -735,25 +851,34 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
         out.append(f'<text x="{LANE_X + 12}" y="{y0 + 18}" class="t">{html.escape(head)}</text>')
         if desc:
             dx = LANE_X + 12 + _BOLD * len(head) + 14
-            out.append(f'<text x="{dx:.0f}" y="{y0 + 18}" class="d">'
-                       f'{html.escape(_fit(desc, LANE_X + lane_w - 12 - dx))}</text>')
+            out.append(
+                f'<text x="{dx:.0f}" y="{y0 + 18}" class="d">'
+                f"{html.escape(_fit(desc, LANE_X + lane_w - 12 - dx))}</text>"
+            )
 
     def anchor(nid: str, side: str, k: int = 0, n: int = 1):
         x, y, w, h = pos[nid]
         f = (k + 1) / (n + 1)
         return {"l": (x, y + h * f), "r": (x + w, y + h * f), "t": (x + w * f, y), "b": (x + w * f, y + h)}[side]
 
-    def path(d: str, kind: str, dashed: bool, label: str = "", opacity: float = .85):
+    def path(d: str, kind: str, dashed: bool, label: str = "", opacity: float = 0.85):
         dash = ' stroke-dasharray="5 4"' if dashed else ""
-        out.append(f'<path d="{d}" fill="none" stroke="{_EDGE[kind]}" stroke-width="1.3" opacity="{opacity}"{dash} '
-                   f'marker-end="url(#a-{kind})"><title>{html.escape(kind + (": " + label if label else ""))}</title></path>')
+        out.append(
+            f'<path d="{d}" fill="none" stroke="{_EDGE[kind]}" stroke-width="1.3" opacity="{opacity}"{dash} '
+            f'marker-end="url(#a-{kind})"><title>{html.escape(kind + (": " + label if label else ""))}</title></path>'
+        )
 
     def curve(p, q, kind, dashed, label="", bend=0.5):
         (x1, y1), (x2, y2) = p, q
         dx = max(abs(x2 - x1) * bend, 40)
         s1 = 1 if x2 >= x1 else -1
-        path(f"M{x1:.1f},{y1:.1f} C{x1 + s1 * dx:.1f},{y1:.1f} {x2 - s1 * dx:.1f},{y2:.1f} {x2:.1f},{y2:.1f}",
-             kind, dashed, label, .7)
+        path(
+            f"M{x1:.1f},{y1:.1f} C{x1 + s1 * dx:.1f},{y1:.1f} {x2 - s1 * dx:.1f},{y2:.1f} {x2:.1f},{y2:.1f}",
+            kind,
+            dashed,
+            label,
+            0.7,
+        )
 
     def elbow(points, kind, label=""):
         """A right-angled line through the points, with rounded corners."""
@@ -763,8 +888,10 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
             ux, uy = (bx - ax, by - ay)
             vx, vy = (cx - bx, cy - by)
             lu, lv = max(abs(ux) + abs(uy), 1e-9), max(abs(vx) + abs(vy), 1e-9)
-            d.append(f"L{bx - ux / lu * r1:.1f},{by - uy / lu * r1:.1f} Q{bx:.1f},{by:.1f} "
-                     f"{bx + vx / lv * r1:.1f},{by + vy / lv * r1:.1f}")
+            d.append(
+                f"L{bx - ux / lu * r1:.1f},{by - uy / lu * r1:.1f} Q{bx:.1f},{by:.1f} "
+                f"{bx + vx / lv * r1:.1f},{by + vy / lv * r1:.1f}"
+            )
         d.append(f"L{points[-1][0]:.1f},{points[-1][1]:.1f}")
         path(" ".join(d), kind, False, label)
 
@@ -795,7 +922,7 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
             (x1, y1), (x2, y2) = anchor(e.src, "r"), anchor(e.dst, "l")
             path(f"M{x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f}", "next", False)
 
-    if io:   # steps to entities, spread along the entity's left side
+    if io:  # steps to entities, spread along the entity's left side
         per_ent: dict[str, list[Edge]] = {}
         for e in g.edges:
             if e.kind in ("chooser", "alternatives", "writes") and e.src in pos and e.dst in pos:
@@ -822,12 +949,16 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
         reach = 34 + 30 * k
         bx = x1 + reach / 0.75
         dash = ' stroke-dasharray="5 4"' if e.dashed else ""
-        out.append(f'<path d="M{x1:.1f},{y1:.1f} C{bx:.1f},{y1:.1f} {bx:.1f},{y2:.1f} {x2:.1f},{y2:.1f}" fill="none" '
-                   f'stroke="{_EDGE["link"]}" stroke-width="1.3"{dash} marker-end="url(#a-link)">'
-                   f'<title>{html.escape(e.label)}</title></path>')
+        out.append(
+            f'<path d="M{x1:.1f},{y1:.1f} C{bx:.1f},{y1:.1f} {bx:.1f},{y2:.1f} {x2:.1f},{y2:.1f}" fill="none" '
+            f'stroke="{_EDGE["link"]}" stroke-width="1.3"{dash} marker-end="url(#a-link)">'
+            f"<title>{html.escape(e.label)}</title></path>"
+        )
         lx, my = x1 + reach + 13, (y1 + y2) / 2
-        out.append(f'<text x="{lx:.1f}" y="{my:.1f}" class="el" fill="{_EDGE["link"]}" '
-                   f'transform="rotate(-90 {lx:.1f} {my:.1f})" text-anchor="middle">{html.escape(e.label)}</text>')
+        out.append(
+            f'<text x="{lx:.1f}" y="{my:.1f}" class="el" fill="{_EDGE["link"]}" '
+            f'transform="rotate(-90 {lx:.1f} {my:.1f})" text-anchor="middle">{html.escape(e.label)}</text>'
+        )
 
     writes: dict[str, list[str]] = {}
     for e in g.edges:
@@ -845,35 +976,48 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
         if n.id in writes:
             detail.append("writes " + ", ".join(writes[n.id]))
         tip = html.escape("\n".join([n.label] + detail))
-        out.append(f'<g><title>{tip}</title><rect class="box" x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" '
-                   f'fill="{fill}" stroke="{stroke}" stroke-width="1.4"/>')
+        out.append(
+            f'<g><title>{tip}</title><rect class="box" x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" '
+            f'fill="{fill}" stroke="{stroke}" stroke-width="1.4"/>'
+        )
         title = f"{n.order}. {n.label}" if n.order else n.label
         out.append(f'<text x="{x + 10}" y="{y + 18}" class="t">{html.escape(_fit(title, w - 16))}</text>')
         most = 7 if n.kind in ("model", "python") else 3
         for j, d in enumerate(_wrap(detail, w - 18, most)):
-            out.append(f'<text x="{x + 10}" y="{y + 34 + 13 * j}" class="d" xml:space="preserve">'
-                       f'{html.escape(d)}</text>')
+            out.append(
+                f'<text x="{x + 10}" y="{y + 34 + 13 * j}" class="d" xml:space="preserve">{html.escape(d)}</text>'
+            )
         out.append("</g>")
 
     # legend
     ly = height - 34
-    items = ([("chooser", "chooses", False), ("alternatives", "from", False), ("writes", "writes", True)] if io else [])
-    items += [("reads", "reads / publishes", False), ("next", "next step", False), ("link", "link (dashed: dated)", True)]
+    items = [("chooser", "chooses", False), ("alternatives", "from", False), ("writes", "writes", True)] if io else []
+    items += [
+        ("reads", "reads / publishes", False),
+        ("next", "next step", False),
+        ("link", "link (dashed: dated)", True),
+    ]
     x = 20
     for kind, text, dashed in items:
         dash = ' stroke-dasharray="5 4"' if dashed else ""
-        out.append(f'<path d="M{x},{ly} L{x + 30},{ly}" stroke="{_EDGE[kind]}" stroke-width="1.5"{dash} '
-                   f'marker-end="url(#a-{kind})"/>')
+        out.append(
+            f'<path d="M{x},{ly} L{x + 30},{ly}" stroke="{_EDGE[kind]}" stroke-width="1.5"{dash} '
+            f'marker-end="url(#a-{kind})"/>'
+        )
         out.append(f'<text x="{x + 38}" y="{ly + 4}" class="d">{text}</text>')
         x += 50 + _CHAR * len(text) + 20
     for kind, text in (("model", "model"), ("python", "python step"), ("entity", "entity"), ("measure", "measure")):
         fill, stroke = _COLOURS[kind]
-        out.append(f'<rect class="box" x="{x}" y="{ly - 8}" width="16" height="16" rx="3" fill="{fill}" stroke="{stroke}"/>')
+        out.append(
+            f'<rect class="box" x="{x}" y="{ly - 8}" width="16" height="16" rx="3" fill="{fill}" stroke="{stroke}"/>'
+        )
         out.append(f'<text x="{x + 22}" y="{ly + 4}" class="d">{text}</text>')
         x += 40 + _CHAR * len(text)
     if not io:
-        out.append(f'<text x="{x + 10}" y="{ly + 4}" class="d">Boxes list what each step chooses, reads and writes; '
-                   f'--io draws those lines too.</text>')
+        out.append(
+            f'<text x="{x + 10}" y="{ly + 4}" class="d">Boxes list what each step chooses, reads and writes; '
+            f"--io draws those lines too.</text>"
+        )
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
@@ -882,8 +1026,7 @@ def to_html(g: SystemGraph, io: bool = False) -> str:
     """One self-contained page: the drawing, the problems lint found and the
     Mermaid text (GitHub renders it in a ```mermaid block)."""
     n = {k: sum(1 for x in g.nodes.values() if x.kind == k) for k in ("entity", "model", "python", "measure")}
-    problems = ("".join(f"<li>{html.escape(p)}</li>" for p in g.problems)
-                if g.problems else "<li>none</li>")
+    problems = "".join(f"<li>{html.escape(p)}</li>" for p in g.problems) if g.problems else "<li>none</li>"
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>{html.escape(g.name)}: model system</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -895,7 +1038,7 @@ pre{{background:#f6f6f6;padding:12px;border-radius:6px;overflow:auto;font-size:1
 p.meta{{color:#888}}
 </style></head><body>
 <h1>{html.escape(g.name)}</h1>
-<p class="meta">{n['entity']} entities, {n['model']} models, {n['python']} python steps, {n['measure']} published
+<p class="meta">{n["entity"]} entities, {n["model"]} models, {n["python"]} python steps, {n["measure"]} published
 measures. Run order {html.escape(g.run_order)}. Hover a box for its full description.</p>
 <div class="wrap">{to_svg(g, io)}</div>
 <h2>Lint</h2><ul>{problems}</ul>
@@ -905,5 +1048,13 @@ measures. Run order {html.escape(g.run_order)}. Hover a box for its full descrip
 
 
 FORMATS = {"mermaid": to_mermaid, "dot": to_dot, "json": to_json, "svg": to_svg, "html": to_html}
-SUFFIX = {".mmd": "mermaid", ".md": "mermaid", ".dot": "dot", ".gv": "dot", ".json": "json", ".svg": "svg",
-          ".html": "html", ".htm": "html"}
+SUFFIX = {
+    ".mmd": "mermaid",
+    ".md": "mermaid",
+    ".dot": "dot",
+    ".gv": "dot",
+    ".json": "json",
+    ".svg": "svg",
+    ".html": "html",
+    ".htm": "html",
+}

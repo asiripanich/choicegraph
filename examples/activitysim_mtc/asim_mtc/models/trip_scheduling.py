@@ -22,6 +22,7 @@ alongside it - replicated), inbound trips backwards (previous trip's latest = th
 cohorts (leg-mates of failed trips) retried up to MAX_ITERATIONS, and FAILFIX choose_most_initial on the
 last iteration (failed trip departs at its earliest / latest).
 """
+
 from __future__ import annotations
 
 import time
@@ -40,7 +41,7 @@ FAILFIX = Y.get("FAILFIX", "choose_most_initial")
 KEYS = ["primary_purpose", "outbound", "tour_hour", "trip_num"]
 FLOOR = 1e-300
 FAIL_MASS = 1e-250
-NO_EARLIEST = 99                      # stands for ActivitySim's NaN earliest: no hour is available
+NO_EARLIEST = 99  # stands for ActivitySim's NaN earliest: no hour is available
 
 
 def _probs() -> pl.DataFrame:
@@ -56,25 +57,32 @@ HOURS = hours()
 
 def build(out=SPECS):
     from asim_mtc import importer as imp
+
     probs = _probs()
     cols = [c for c in probs.columns if c not in KEYS]
     hrs = hours()
-    rows = [("prob", "*|*|*|*|*", 0.0)]          # keys absent from the table: no probability -> fail
+    rows = [("prob", "*|*|*|*|*", 0.0)]  # keys absent from the table: no probability -> fail
     for r in probs.iter_rows(named=True):
         p = np.array([float(r[c]) for c in cols])
         if p.sum() <= 0:
             continue
-        p = p / p.sum()                           # ActivitySim normalises each row before clipping
+        p = p / p.sum()  # ActivitySim normalises each row before clipping
         key = [r["primary_purpose"], r["outbound"].title(), str(int(r["tour_hour"])), str(int(r["trip_num"]))]
         rows += [("prob", "|".join([str(h)] + key), float(v)) for h, v in zip(hrs, p) if v > 0]
     coefs = pl.DataFrame(rows, schema=["name", "index", "value"], orient="row")
-    y = {"model": "trip_scheduling", "type": "mnl", "unit": "trips",
-         "coefficients": "trip_scheduling.csv",
-         "alternatives": hrs,
-         "sets": {"hours": hrs},
-         "utilities": {"for a in hours": "log(max(p.prob[a, chooser.primary_purpose, chooser.outbound, "
-                                         f"chooser.tour_hour, chooser.trip_num], {FLOOR}))"},
-         "availability": {"for a in hours": "chooser.earliest <= a and a <= chooser.latest"}}
+    y = {
+        "model": "trip_scheduling",
+        "type": "mnl",
+        "unit": "trips",
+        "coefficients": "trip_scheduling.csv",
+        "alternatives": hrs,
+        "sets": {"hours": hrs},
+        "utilities": {
+            "for a in hours": "log(max(p.prob[a, chooser.primary_purpose, chooser.outbound, "
+            f"chooser.tour_hour, chooser.trip_num], {FLOOR}))"
+        },
+        "availability": {"for a in hours": "chooser.earliest <= a and a <= chooser.latest"},
+    }
     m = imp.Imported(y, coefs, [])
     m.rows = probs.height
     m.write(out)
@@ -83,30 +91,53 @@ def build(out=SPECS):
 
 def compiled(env):
     m = env.model("trip_scheduling")
-    m.allow_stranded = True                       # no available hour: the trip fails
+    m.allow_stranded = True  # no available hour: the trip fails
     return m
 
 
 # ---------------------------------------------------------------- glue
 def tour_bounds(tours: pl.DataFrame) -> pl.DataFrame:
     """tour_id, start, end, sub_first_start, sub_last_end (ActivitySim set_tour_hour)."""
-    t = tours.select("tour_id", pl.col("start").cast(pl.Int64), pl.col("end").cast(pl.Int64),
-                     pl.col("primary_purpose").cast(pl.String), "tour_num", "tour_count", "parent_tour_id")
+    t = tours.select(
+        "tour_id",
+        pl.col("start").cast(pl.Int64),
+        pl.col("end").cast(pl.Int64),
+        pl.col("primary_purpose").cast(pl.String),
+        "tour_num",
+        "tour_count",
+        "parent_tour_id",
+    )
     sub = t.filter(pl.col("primary_purpose") == "atwork").with_columns(pl.col("parent_tour_id").cast(pl.Int64))
-    first = sub.filter(pl.col("tour_num") == 1).group_by("parent_tour_id").agg(pl.col("start").last().alias("sub_first_start"))
-    last = sub.filter(pl.col("tour_num") == pl.col("tour_count")).group_by("parent_tour_id").agg(
-        pl.col("end").last().alias("sub_last_end"))
-    return (t.select("tour_id", "start", "end")
-            .join(first.rename({"parent_tour_id": "tour_id"}), on="tour_id", how="left")
-            .join(last.rename({"parent_tour_id": "tour_id"}), on="tour_id", how="left"))
+    first = (
+        sub.filter(pl.col("tour_num") == 1)
+        .group_by("parent_tour_id")
+        .agg(pl.col("start").last().alias("sub_first_start"))
+    )
+    last = (
+        sub.filter(pl.col("tour_num") == pl.col("tour_count"))
+        .group_by("parent_tour_id")
+        .agg(pl.col("end").last().alias("sub_last_end"))
+    )
+    return (
+        t.select("tour_id", "start", "end")
+        .join(first.rename({"parent_tour_id": "tour_id"}), on="tour_id", how="left")
+        .join(last.rename({"parent_tour_id": "tour_id"}), on="tour_id", how="left")
+    )
 
 
 class _Leg:
     """numpy view of the trips being scheduled."""
 
     def __init__(self, trips: pl.DataFrame, tours: pl.DataFrame):
-        t = trips.select("trip_id", "tour_id", "person_id", "outbound", "trip_num", "trip_count",
-                         pl.col("primary_purpose").cast(pl.String)).sort("trip_id")
+        t = trips.select(
+            "trip_id",
+            "tour_id",
+            "person_id",
+            "outbound",
+            "trip_num",
+            "trip_count",
+            pl.col("primary_purpose").cast(pl.String),
+        ).sort("trip_id")
         t = t.join(tour_bounds(tours), on="tour_id", how="left")
         self.df = t
         self.id = t["trip_id"].to_numpy()
@@ -129,9 +160,17 @@ class _Leg:
 def _choose(model, env, leg, idx, earliest, latest, first, stream):
     """Depart choices for leg rows idx (nan = failed)."""
     e = np.where(np.isnan(earliest[idx]), NO_EARLIEST, earliest[idx]).astype(int)
-    ch = pl.DataFrame({"trip_id": leg.id[idx], "primary_purpose": leg.pp[idx], "outbound": leg.ob[idx],
-                       "tour_hour": leg.tour_hour[idx], "trip_num": leg.num[idx],
-                       "earliest": e, "latest": latest[idx].astype(int)})
+    ch = pl.DataFrame(
+        {
+            "trip_id": leg.id[idx],
+            "primary_purpose": leg.pp[idx],
+            "outbound": leg.ob[idx],
+            "tour_hour": leg.tour_hour[idx],
+            "trip_num": leg.num[idx],
+            "earliest": e,
+            "latest": latest[idx].astype(int),
+        }
+    )
     P, mass = probabilities(model, env, ch, first)
     u = stream.uniform(leg.id[idx])[:, 0]
     cum = np.cumsum(P, axis=1)
@@ -218,8 +257,9 @@ def schedule(trips: pl.DataFrame, tours: pl.DataFrame, env, model=None, sfx="", 
             break
         bad_ob = set(leg.tour[failed[leg.ob[failed]]])
         bad_ib = set(leg.tour[failed[~leg.ob[failed]]])
-        keep = np.array([(leg.ob[k] and leg.tour[k] in bad_ob) or (not leg.ob[k] and leg.tour[k] in bad_ib)
-                         for k in chunk])
+        keep = np.array(
+            [(leg.ob[k] and leg.tour[k] in bad_ob) or (not leg.ob[k] and leg.tour[k] in bad_ib) for k in chunk]
+        )
         chunk = chunk[keep]
         depart[chunk] = np.nan
     return pl.DataFrame({"trip_id": leg.id, "depart": depart, "coerced": coerced}), it
@@ -255,8 +295,12 @@ def conditional(env, trips, tours, res, model):
     sched = ~leg.fixed
     o = sched & leg.ob
     earliest[o] = dep[prev[o]]
-    mx = pl.DataFrame({"tour_id": leg.tour, "ob": leg.ob, "d": dep}).filter(pl.col("ob")).group_by("tour_id").agg(
-        pl.col("d").max())
+    mx = (
+        pl.DataFrame({"tour_id": leg.tour, "ob": leg.ob, "d": dep})
+        .filter(pl.col("ob"))
+        .group_by("tour_id")
+        .agg(pl.col("d").max())
+    )
     mxd = dict(zip(mx["tour_id"].to_list(), mx["d"].to_list()))
     i = sched & ~leg.ob
     earliest[i] = [mxd.get(int(t), np.nan) for t in leg.tour[i]]
@@ -264,9 +308,17 @@ def conditional(env, trips, tours, res, model):
     idx = np.where(sched)[0]
     out_first = np.where(leg.ob, leg.num == 2, leg.num == leg.count - 1)
     e = np.where(np.isnan(earliest[idx]), NO_EARLIEST, earliest[idx]).astype(int)
-    ch = pl.DataFrame({"trip_id": leg.id[idx], "primary_purpose": leg.pp[idx], "outbound": leg.ob[idx],
-                       "tour_hour": leg.tour_hour[idx], "trip_num": leg.num[idx],
-                       "earliest": e, "latest": latest[idx].astype(int)})
+    ch = pl.DataFrame(
+        {
+            "trip_id": leg.id[idx],
+            "primary_purpose": leg.pp[idx],
+            "outbound": leg.ob[idx],
+            "tour_hour": leg.tour_hour[idx],
+            "trip_num": leg.num[idx],
+            "earliest": e,
+            "latest": latest[idx].astype(int),
+        }
+    )
     P, mass = probabilities(model, env, ch, True)
     hrs = np.asarray(hours())
     act = dep[idx]
@@ -282,6 +334,7 @@ def check(n_seeds=10, reps=20, env=None):
     full scheduling (sequence, retries, FAILFIX) on ActivitySim's trips; expected = mean count, sd from the
     per-trip replication frequencies. (3) fixed departs identical."""
     from asim_mtc.env import Env
+
     env = env or Env.load()
     model = compiled(env)
     t0 = time.time()
@@ -322,15 +375,27 @@ def check(n_seeds=10, reps=20, env=None):
         n_fixed_ok += int((a[leg.fixed] == leg.tour_hour[leg.fixed]).sum())
     # replication frequencies: sum p(1-p) underestimates by (R-1)/R, and the mean has its own 1/R variance
     infl = np.sqrt((reps + 1) / max(reps - 1, 1))
-    simt = pl.concat([chk.pooled(sim), chk.pooled(sim_p)]).with_columns(pl.col("sd") * infl).with_columns(
-        z=pl.when(pl.col("sd") > 0).then((pl.col("asim") - pl.col("expected")) / pl.col("sd")).otherwise(0.0).round(2))
+    simt = (
+        pl.concat([chk.pooled(sim), chk.pooled(sim_p)])
+        .with_columns(pl.col("sd") * infl)
+        .with_columns(
+            z=pl.when(pl.col("sd") > 0)
+            .then((pl.col("asim") - pl.col("expected")) / pl.col("sd"))
+            .otherwise(0.0)
+            .round(2)
+        )
+    )
     out = pl.concat([chk.pooled(cond), chk.pooled(cond_p), simt])
     out = out.filter(pl.col("expected") + pl.col("asim") > 0).with_columns(
-        pl.lit(n_sched).alias("n_scheduled"), pl.lit(n_coerced).alias("n_cond_excluded"),
-        pl.lit(n_fixed).alias("n_fixed"), pl.lit(n_fixed_ok).alias("n_fixed_identical"),
-        pl.lit(reps).alias("reps"), pl.lit(float(np.mean(iters))).alias("mean_iterations"),
+        pl.lit(n_sched).alias("n_scheduled"),
+        pl.lit(n_coerced).alias("n_cond_excluded"),
+        pl.lit(n_fixed).alias("n_fixed"),
+        pl.lit(n_fixed_ok).alias("n_fixed_identical"),
+        pl.lit(reps).alias("reps"),
+        pl.lit(float(np.mean(iters))).alias("mean_iterations"),
         pl.lit(float(np.mean(coerced)) * n_seeds).alias("stm_coerced_per_run_x_seeds"),
-        pl.lit(round(time.time() - t0, 1)).alias("seconds"))
+        pl.lit(round(time.time() - t0, 1)).alias("seconds"),
+    )
     RESULTS.mkdir(parents=True, exist_ok=True)
     out.write_csv(RESULTS / "check_trip_scheduling.csv")
     return out
@@ -338,12 +403,26 @@ def check(n_seeds=10, reps=20, env=None):
 
 if __name__ == "__main__":
     import sys
+
     m = build()
     print(m.coefficients.height, "prob rows")
     out = check(*(int(x) for x in sys.argv[1:3]))
     pl.Config.set_tbl_rows(80)
-    print(out.group_by("step", maintain_order=True).agg(pl.len(), pl.col("z").abs().max(),
-                                                        (pl.col("z").abs() > 3).sum().alias("gt3"), pl.col("asim").sum()))
+    print(
+        out.group_by("step", maintain_order=True).agg(
+            pl.len(), pl.col("z").abs().max(), (pl.col("z").abs() > 3).sum().alias("gt3"), pl.col("asim").sum()
+        )
+    )
     print(out.filter(pl.col("step").str.contains("period")).select("step", "alt", "expected", "asim", "z"))
-    print(out.select("n_scheduled", "n_cond_excluded", "n_fixed", "n_fixed_identical", "reps", "mean_iterations",
-                     "stm_coerced_per_run_x_seeds", "seconds").head(1))
+    print(
+        out.select(
+            "n_scheduled",
+            "n_cond_excluded",
+            "n_fixed",
+            "n_fixed_identical",
+            "reps",
+            "mean_iterations",
+            "stm_coerced_per_run_x_seeds",
+            "seconds",
+        ).head(1)
+    )

@@ -5,6 +5,7 @@ Build locally with:
     uv sync --group docs
     uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -38,13 +39,13 @@ myst_heading_anchors = 3
 autodoc_member_order = "bysource"
 autodoc_typehints = "description"
 autodoc_default_options = {"members": True}
-smartquotes = False          # keep -- in option names as typed
+smartquotes = False  # keep -- in option names as typed
 napoleon_google_docstring = True
 napoleon_numpy_docstring = True
 
 html_theme = "furo"
 html_title = "choicegraph"
-html_extra_path = ["_generated"]   # the graph pages drawn below, served at /graphs/...
+html_extra_path = ["_generated"]  # the graph pages drawn below, served at /graphs/...
 html_theme_options = {
     "source_repository": "https://github.com/asiripanich/choicegraph/",
     "source_branch": "main",

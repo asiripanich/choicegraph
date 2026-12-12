@@ -1,4 +1,5 @@
 """The example city: demography, land use and travel on one world, 2026 onwards."""
+
 from pathlib import Path
 
 import polars as pl
@@ -19,8 +20,15 @@ def city():
 
 def test_project_runs_the_loop_and_logs_every_model(city):
     models = set(city.log.frame["model"].unique())
-    assert models == {"survival", "birth", "household_move", "residential_location", "firm_relocation",
-                      "firm_location", "tour_mode"}
+    assert models == {
+        "survival",
+        "birth",
+        "household_move",
+        "residential_location",
+        "firm_relocation",
+        "firm_location",
+        "tour_mode",
+    }
     assert set(city.log.frame["year"].unique()) == {2025, 2026, 2027, 2028}
     assert city.world.measure("travel.logsum", 2028)["_year"][0] == 2028
 
@@ -48,8 +56,10 @@ def test_explain_names_reasons(city):
     zone = city.world.snapshot(2027).table("buildings").select("bldg_id", "zone")
     picked = q.frame.join(zone, left_on="option", right_on="bldg_id")
     top = picked["zone"].mode()[0]
-    assert city.log.where(model="firm_location", year=2027, chosen_zone=top).explain().count == \
-        picked.filter(pl.col("zone") == top).height
+    assert (
+        city.log.where(model="firm_location", year=2027, chosen_zone=top).explain().count
+        == picked.filter(pl.col("zone") == top).height
+    )
 
 
 def test_runs_are_reproducible():

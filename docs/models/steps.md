@@ -29,6 +29,7 @@ and returns the columns it writes:
 ```python
 import polars as pl
 
+
 def number_tours(tours: pl.DataFrame) -> pl.DataFrame:
     return tours.with_columns(
         tour_num=pl.col("start").rank("ordinal").over("person"),
@@ -49,11 +50,10 @@ measures, the function takes a `step`:
 def make_tours(step):
     persons = step.table("persons").filter(pl.col("worker"))
     keys = step.world.new_keys("tours", persons.height)
-    tours = pl.DataFrame({"tour_id": keys, "purpose": "work",
-                          "weight": persons["weight"]})
+    tours = pl.DataFrame({"tour_id": keys, "purpose": "work", "weight": persons["weight"]})
     step.world.add("tours", tours, step.year)
     step.world.link("tours.person", keys, persons["person_id"].to_numpy(), step.year)
-    step.world.remove("tours", keys, step.year + 1)     # tours last one year
+    step.world.remove("tours", keys, step.year + 1)  # tours last one year
 ```
 
 | on `step` | what it does |

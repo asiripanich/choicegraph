@@ -1,4 +1,5 @@
 """Capacity balancing for any chooser: target (shadow pricing), shadow and price."""
+
 import numpy as np
 import pytest
 
@@ -33,7 +34,7 @@ def test_target_balance_is_shadow_pricing():
 
 def test_shadow_and_price_balance_only_hold_demand_down():
     U, d = _utilities()
-    S = np.full(6, d.sum() / 4)                               # room for everybody, but not in one place
+    S = np.full(6, d.sum() / 4)  # room for everybody, but not in one place
     for mode in ("shadow", "price"):
         res = balance(U, d, S, mode, tol=1e-6, max_iter=500)
         assert res.converged
@@ -42,5 +43,3 @@ def test_shadow_and_price_balance_only_hold_demand_down():
         assert np.isclose(res.demand.sum(), d.sum())
     with pytest.raises(DataError, match="more than total supply"):
         balance(U, d, np.full(6, d.sum() / 10), "shadow")
-
-

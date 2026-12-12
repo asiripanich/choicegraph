@@ -13,27 +13,39 @@ An unmarked test whose call takes longer than ``QUICK_LIMIT`` seconds fails, so 
 quick suite stays quick: speed it up or mark it ``slow``. The limit sits above the
 "about a second" rule to leave room for slower CI machines.
 """
+
 import pytest
 
-QUICK_LIMIT = 2.0   # seconds, for the call phase of an unmarked test
+QUICK_LIMIT = 2.0  # seconds, for the call phase of an unmarked test
 
 
 def pytest_addoption(parser):
-    parser.addoption("--runslow", action="store_true", default=False,
-                     help="also run tests marked slow (Numba compilation, large examples)")
-    parser.addoption("--runbenchmark", action="store_true", default=False,
-                     help="also run tests marked benchmark (need external data)")
+    parser.addoption(
+        "--runslow",
+        action="store_true",
+        default=False,
+        help="also run tests marked slow (Numba compilation, large examples)",
+    )
+    parser.addoption(
+        "--runbenchmark",
+        action="store_true",
+        default=False,
+        help="also run tests marked benchmark (need external data)",
+    )
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "slow: takes seconds (Numba compilation, large examples); skipped unless --runslow")
+    config.addinivalue_line(
+        "markers", "slow: takes seconds (Numba compilation, large examples); skipped unless --runslow"
+    )
     config.addinivalue_line("markers", "benchmark: needs external data; skipped unless --runbenchmark")
 
 
 def pytest_collection_modifyitems(config, items):
     skips = {
         "slow": None if config.getoption("--runslow") else pytest.mark.skip(reason="slow: use --runslow"),
-        "benchmark": None if config.getoption("--runbenchmark")
+        "benchmark": None
+        if config.getoption("--runbenchmark")
         else pytest.mark.skip(reason="benchmark: use --runbenchmark"),
     }
     for item in items:
@@ -46,8 +58,15 @@ def pytest_collection_modifyitems(config, items):
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
-    if (call.when == "call" and report.passed and call.duration > QUICK_LIMIT
-            and "slow" not in item.keywords and "benchmark" not in item.keywords):
+    if (
+        call.when == "call"
+        and report.passed
+        and call.duration > QUICK_LIMIT
+        and "slow" not in item.keywords
+        and "benchmark" not in item.keywords
+    ):
         report.outcome = "failed"
-        report.longrepr = (f"{item.nodeid} took {call.duration:.1f} s, over the quick-suite limit of "
-                           f"{QUICK_LIMIT:g} s: speed it up or mark it @pytest.mark.slow (tests/conftest.py)")
+        report.longrepr = (
+            f"{item.nodeid} took {call.duration:.1f} s, over the quick-suite limit of "
+            f"{QUICK_LIMIT:g} s: speed it up or mark it @pytest.mark.slow (tests/conftest.py)"
+        )

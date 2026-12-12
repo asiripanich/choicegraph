@@ -14,6 +14,7 @@ Zones with a zero target get -inf, which makes them unavailable rather than
 taking log(0). The engine keeps the shadow price as its own named utility
 term, so appraisal can count it, strip it from logsums, or freeze it.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,14 +23,14 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-ALL = "*"          # segment label when the spec has no shadow_price.segment
+ALL = "*"  # segment label when the spec has no shadow_price.segment
 
 
 @dataclass(frozen=True)
 class ShadowPrices:
-    zone_ids: np.ndarray          # zone order of the columns of `values`
-    segments: tuple[str, ...]     # row labels of `values`
-    values: np.ndarray            # (segments, zones); -inf marks a zone with zero target
+    zone_ids: np.ndarray  # zone order of the columns of `values`
+    segments: tuple[str, ...]  # row labels of `values`
+    values: np.ndarray  # (segments, zones); -inf marks a zone with zero target
 
     # ---- construction --------------------------------------------------
     @classmethod
@@ -56,7 +57,7 @@ class ShadowPrices:
         ok = (T > 0) & (A > 0)
         step[ok] = damping * np.log(T[ok] / A[ok])
         new = np.where(T > 0, self.values + step, -np.inf)
-        new = np.where(np.isfinite(self.values) | (T <= 0), new, step)   # a zone that gains a target
+        new = np.where(np.isfinite(self.values) | (T <= 0), new, step)  # a zone that gains a target
         return ShadowPrices(self.zone_ids, self.segments, new)
 
     @staticmethod
@@ -94,18 +95,19 @@ class ShadowPrices:
         if segments == self.segments:
             return self
         rows = {s: i for i, s in enumerate(self.segments)}
-        values = np.vstack([self.values[rows[s]] if s in rows else np.zeros(len(self.zone_ids))
-                            for s in segments])
+        values = np.vstack([self.values[rows[s]] if s in rows else np.zeros(len(self.zone_ids)) for s in segments])
         return ShadowPrices(self.zone_ids, segments, values)
 
     # ---- storage -------------------------------------------------------
     def to_frame(self) -> pl.DataFrame:
         S, Z = self.values.shape
-        return pl.DataFrame({
-            "segment": np.repeat(np.asarray(self.segments, dtype=object), Z).astype(str),
-            "zone": np.tile(self.zone_ids, S),
-            "shadow_price": self.values.ravel(),
-        })
+        return pl.DataFrame(
+            {
+                "segment": np.repeat(np.asarray(self.segments, dtype=object), Z).astype(str),
+                "zone": np.tile(self.zone_ids, S),
+                "shadow_price": self.values.ravel(),
+            }
+        )
 
     def save(self, path: str | Path) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -116,7 +118,12 @@ class ShadowPrices:
         df = pl.read_parquet(path)
         segments = tuple(dict.fromkeys(df["segment"].to_list()))
         zone_ids = df.filter(pl.col("segment") == segments[0])["zone"].to_numpy()
-        values = np.vstack([df.filter(pl.col("segment") == s).sort(
-            pl.col("zone").replace_strict({z: i for i, z in enumerate(zone_ids.tolist())}))["shadow_price"].to_numpy()
-            for s in segments])
+        values = np.vstack(
+            [
+                df.filter(pl.col("segment") == s)
+                .sort(pl.col("zone").replace_strict({z: i for i, z in enumerate(zone_ids.tolist())}))["shadow_price"]
+                .to_numpy()
+                for s in segments
+            ]
+        )
         return cls(zone_ids, segments, values)

@@ -6,6 +6,7 @@ vehicle_type_data.csv, kept beside this file, from prototype_mtc_extended, and
 tour_departure_and_duration_alternatives.csv from prototype_mtc's configs. Zones keep
 their TAZ numbers (1..25), which is how the skims are numbered too.
 """
+
 from pathlib import Path
 
 import numpy as np
@@ -14,20 +15,26 @@ import polars as pl
 from choicegraph.skimstore import SkimStore, convert_omx
 
 LAND_USE = {"TAZ": "zone_id", "COUNTY": "county_id"}
-HOUSEHOLDS = {"HHID": "household_id", "PERSONS": "hhsize", "workers": "num_workers", "VEHICL": "auto_ownership_input",
-              "TAZ": "home_zone"}
-PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}   # pstudent is corrected in entities.yaml
+HOUSEHOLDS = {
+    "HHID": "household_id",
+    "PERSONS": "hhsize",
+    "workers": "num_workers",
+    "VEHICL": "auto_ownership_input",
+    "TAZ": "home_zone",
+}
+PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}  # pstudent is corrected in entities.yaml
 
 
 def build(world, year, *, data_dir, skim_store, vehicle_types, tdd_alts, households=None, **_):
-    root = Path(__file__).resolve().parent         # paths in project.yaml are relative to the project
+    root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
 
-    def keep(entity, df):                          # declared columns the inputs lack (cdap_activity) start empty
+    def keep(entity, df):  # declared columns the inputs lack (cdap_activity) start empty
         e = decl.entities[entity]
         return df.select([c for c in df.columns if c in e.columns]).with_columns(
-            pl.lit(None).alias(a) for a in e.attrs if a not in df.columns)
+            pl.lit(None).alias(a) for a in e.attrs if a not in df.columns
+        )
 
     store = root / skim_store
     if not (store / "manifest.json").exists():

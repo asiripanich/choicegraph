@@ -1,4 +1,5 @@
 """Trip-model additions: indexed parameter lookup with memo, allow_stranded, dp. (detour second leg)."""
+
 import sys
 from pathlib import Path
 
@@ -19,24 +20,38 @@ def _coefs(rows):
 
 # ---------------------------------------------------------------- parameter lookup
 def _table_model(rows):
-    spec = parse_spec({"model": "t", "unit": "trips", "alternatives": ["a", "b"],
-                       "utilities": {"a": "log(max(p.share['a', chooser.k1, chooser.k2], 1e-300))",
-                                     "b": "log(max(p.share['b', chooser.k1, chooser.k2], 1e-300))"}})
+    spec = parse_spec(
+        {
+            "model": "t",
+            "unit": "trips",
+            "alternatives": ["a", "b"],
+            "utilities": {
+                "a": "log(max(p.share['a', chooser.k1, chooser.k2], 1e-300))",
+                "b": "log(max(p.share['b', chooser.k1, chooser.k2], 1e-300))",
+            },
+        }
+    )
     return compile_model(spec, coefficients=_coefs(rows))
 
 
 def test_parameter_lookup_most_specific_wins_and_is_memoised():
-    m = _table_model([("share", "*", 0.5),
-                      ("share", "a|x|*", 0.2), ("share", "a|x|1", 0.9),
-                      ("share", "b|*|*", 0.3), ("share", "b|y|2", 0.1),
-                      ("other", "", 7.0)])
-    assert m.parameter("share", ("a", "x", "1")) == 0.9          # exact
-    assert m.parameter("share", ("a", "x", "2")) == 0.2          # wildcard on the last position
+    m = _table_model(
+        [
+            ("share", "*", 0.5),
+            ("share", "a|x|*", 0.2),
+            ("share", "a|x|1", 0.9),
+            ("share", "b|*|*", 0.3),
+            ("share", "b|y|2", 0.1),
+            ("other", "", 7.0),
+        ]
+    )
+    assert m.parameter("share", ("a", "x", "1")) == 0.9  # exact
+    assert m.parameter("share", ("a", "x", "2")) == 0.2  # wildcard on the last position
     assert m.parameter("share", ("b", "y", "2")) == 0.1
     assert m.parameter("share", ("b", "z", "9")) == 0.3
-    assert m.parameter("share", ("a", "q", "3")) == 0.5          # lone '*' matches anything
+    assert m.parameter("share", ("a", "q", "3")) == 0.5  # lone '*' matches anything
     assert m.parameter("other") == 7.0
-    for _ in range(2):                                           # memo returns the same values
+    for _ in range(2):  # memo returns the same values
         assert m.parameter("share", ("a", "x", "2")) == 0.2
         assert m.parameter("share", ("a", "x", "1")) == 0.9
     with pytest.raises(SpecError):
@@ -44,19 +59,27 @@ def test_parameter_lookup_most_specific_wins_and_is_memoised():
 
 
 def test_probability_table_as_log_share_mnl():
-    m = _table_model([("share", "a|x|1", 0.25), ("share", "b|x|1", 0.75),
-                      ("share", "a|*|*", 1.0), ("share", "b|*|*", 0.0)])
+    m = _table_model(
+        [("share", "a|x|1", 0.25), ("share", "b|x|1", 0.75), ("share", "a|*|*", 1.0), ("share", "b|*|*", 0.0)]
+    )
     trips = pl.DataFrame({"trip_id": [1, 2], "k1": ["x", "y"], "k2": [1, 1]})
     b = m.bind(DataContext(tables={"trips": trips}, ids={"trips": "trip_id"}, relations={}), trips)
     assert np.allclose(b.probabilities(), [[0.25, 0.75], [1.0, 0.0]])
-    assert np.allclose(np.exp(b.logsums()), [1.0, 1.0])            # mass of the table row
+    assert np.allclose(np.exp(b.logsums()), [1.0, 1.0])  # mass of the table row
 
 
 # ---------------------------------------------------------------- allow_stranded
 def test_allow_stranded_keeps_rows_without_alternatives():
-    spec = parse_spec({"model": "s", "unit": "trips", "alternatives": [5, 6, 7], "sets": {"h": [5, 6, 7]},
-                       "utilities": {"for a in h": "p.b * a"},
-                       "availability": {"for a in h": "chooser.earliest <= a and a <= chooser.latest"}})
+    spec = parse_spec(
+        {
+            "model": "s",
+            "unit": "trips",
+            "alternatives": [5, 6, 7],
+            "sets": {"h": [5, 6, 7]},
+            "utilities": {"for a in h": "p.b * a"},
+            "availability": {"for a in h": "chooser.earliest <= a and a <= chooser.latest"},
+        }
+    )
     m = compile_model(spec, coefficients=_coefs([("b", "", 0.1)]))
     trips = pl.DataFrame({"trip_id": [1, 2], "earliest": [6, 99], "latest": [7, 7]})
     ctx = DataContext(tables={"trips": trips}, ids={"trips": "trip_id"}, relations={})
@@ -77,16 +100,28 @@ def _zone_ctx(trips):
     zones = pl.DataFrame({"zone_id": [0, 1, 2], "size": [1.0, 2.0, 3.0]})
     d = np.array([[0.5, 1.0, 2.0], [1.0, 0.5, 1.5], [2.0, 1.5, 0.5]])
     skims = Skims([0, 1, 2], {("DIST", "AM"): d, ("DIST", "PM"): 2 * d})
-    return DataContext(tables={"trips": trips, "zones": zones}, ids={"trips": "trip_id", "zones": "zone_id"},
-                       relations={}, skims=skims, zones="zones"), d
+    return DataContext(
+        tables={"trips": trips, "zones": zones},
+        ids={"trips": "trip_id", "zones": "zone_id"},
+        relations={},
+        skims=skims,
+        zones="zones",
+    ), d
 
 
 def test_dp_is_the_second_leg_of_a_detour():
     trips = pl.DataFrame({"trip_id": [1, 2], "origin": [0, 2], "primary": [1, 0], "per": ["AM", "PM"]})
     ctx, d = _zone_ctx(trips)
-    spec = parse_spec({"model": "stop", "unit": "trips", "alternatives_from": "zones", "alternatives": ["z"],
-                       "od": {"orig": "chooser.origin", "primary": "chooser.primary", "period": "chooser.per"},
-                       "utilities": {"z": "p.b * (od.DIST + dp.DIST) + log(alt.size)"}})
+    spec = parse_spec(
+        {
+            "model": "stop",
+            "unit": "trips",
+            "alternatives_from": "zones",
+            "alternatives": ["z"],
+            "od": {"orig": "chooser.origin", "primary": "chooser.primary", "period": "chooser.per"},
+            "utilities": {"z": "p.b * (od.DIST + dp.DIST) + log(alt.size)"},
+        }
+    )
     m = compile_model(spec, coefficients=_coefs([("b", "", -1.0)]))
     assert ctx.check(trips, spec.requires()) == []
     P = m.bind(ctx, trips).probabilities()
@@ -100,10 +135,20 @@ def test_dp_is_the_second_leg_of_a_detour():
 def test_dp_without_alternatives_from_uses_od_dest():
     trips = pl.DataFrame({"trip_id": [1], "origin": [0], "stop": [2], "primary": [1], "per": ["AM"]})
     ctx, d = _zone_ctx(trips)
-    spec = parse_spec({"model": "m", "unit": "trips", "alternatives": ["x", "y"],
-                       "od": {"orig": "chooser.origin", "dest": "chooser.stop", "primary": "chooser.primary",
-                              "period": "chooser.per"},
-                       "utilities": {"x": "p.b * dp.DIST", "y": "p.b * od.DIST"}})
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "trips",
+            "alternatives": ["x", "y"],
+            "od": {
+                "orig": "chooser.origin",
+                "dest": "chooser.stop",
+                "primary": "chooser.primary",
+                "period": "chooser.per",
+            },
+            "utilities": {"x": "p.b * dp.DIST", "y": "p.b * od.DIST"},
+        }
+    )
     m = compile_model(spec, coefficients=_coefs([("b", "", 1.0)]))
     U = m.bind(ctx, trips).utilities()
     assert np.allclose(U, [[d[2, 1], d[0, 2]]])

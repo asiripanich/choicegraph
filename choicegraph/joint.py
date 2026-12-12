@@ -53,6 +53,7 @@ Spec (YAML), `type: joint`:
 Coefficients at or below -999 make the alternatives they touch unavailable
 (the importer's convention for ActivitySim's -999 terms).
 """
+
 from __future__ import annotations
 
 import ast
@@ -75,8 +76,8 @@ MAX_JOINT_ALTERNATIVES = 1 << 16
 @dataclass(frozen=True)
 class Interaction:
     alt: str
-    types: tuple[str, ...] | None      # sorted member types; None = all-members rule
-    size: int                          # number of members in the interaction
+    types: tuple[str, ...] | None  # sorted member types; None = all-members rule
+    size: int  # number of members in the interaction
     coef: str
 
     def __str__(self) -> str:
@@ -147,16 +148,26 @@ def parse_joint_spec(raw: dict) -> JointSpec:
     if constraint:
         _check_constraint(constraint, alts, where)
     return JointSpec(
-        name=where, group=raw["group"], member=raw["member"], member_alternatives=alts,
-        member_model=raw["member_model"], order=raw.get("order"), member_type=raw.get("member_type"),
-        max_members=raw.get("max_members"), max_cardinality=maxcard, interactions=tuple(rules),
+        name=where,
+        group=raw["group"],
+        member=raw["member"],
+        member_alternatives=alts,
+        member_model=raw["member_model"],
+        order=raw.get("order"),
+        member_type=raw.get("member_type"),
+        max_members=raw.get("max_members"),
+        max_cardinality=maxcard,
+        interactions=tuple(rules),
         interactions_min_group=int(raw.get("interactions_min_group", 1)),
-        overflow_model=raw.get("overflow_model"), constraint=constraint,
-        coefficients=raw.get("coefficients"))
+        overflow_model=raw.get("overflow_model"),
+        constraint=constraint,
+        coefficients=raw.get("coefficients"),
+    )
 
 
 def load_joint_spec(path: str | Path) -> JointSpec:
     import yaml
+
     path = Path(path)
     spec = parse_joint_spec(yaml.safe_load(path.read_text()))
     if spec.coefficients:
@@ -165,9 +176,31 @@ def load_joint_spec(path: str | Path) -> JointSpec:
 
 
 # ---------------------------------------------------------------- constraint expressions
-_C_NODES = (ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.USub, ast.Compare,
-            ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Call, ast.Name, ast.Attribute,
-            ast.Constant, ast.Load, ast.BinOp, ast.Add, ast.Sub, ast.Mult)
+_C_NODES = (
+    ast.Expression,
+    ast.BoolOp,
+    ast.And,
+    ast.Or,
+    ast.UnaryOp,
+    ast.Not,
+    ast.USub,
+    ast.Compare,
+    ast.Eq,
+    ast.NotEq,
+    ast.Lt,
+    ast.LtE,
+    ast.Gt,
+    ast.GtE,
+    ast.Call,
+    ast.Name,
+    ast.Attribute,
+    ast.Constant,
+    ast.Load,
+    ast.BinOp,
+    ast.Add,
+    ast.Sub,
+    ast.Mult,
+)
 
 
 def _check_constraint(src: str, alts, where: str) -> None:
@@ -185,8 +218,9 @@ def _check_constraint(src: str, alts, where: str) -> None:
                 a = node.args[0] if node.args else None
                 if not (isinstance(a, ast.Constant) and str(a.value) in alts) or len(node.args) > 2:
                     raise SpecError(f"{where}.constraint: n() takes a member alternative and an optional member.<col>")
-        if isinstance(node, ast.Attribute) and not (isinstance(node.value, ast.Name)
-                                                    and node.value.id in ("member", "group")):
+        if isinstance(node, ast.Attribute) and not (
+            isinstance(node.value, ast.Name) and node.value.id in ("member", "group")
+        ):
             raise SpecError(f"{where}.constraint: data must be member.<col> or group.<col>")
         if isinstance(node, ast.Name) and node.id not in ("n", "where", "member", "group"):
             raise SpecError(f"{where}.constraint: unknown name {node.id!r}")
@@ -204,15 +238,20 @@ class CompiledJoint:
         return BoundJoint(self, ctx, members)
 
 
-def compile_joint(spec: JointSpec, member: CompiledModel, coefficients=None,
-                  overflow: CompiledModel | None = None) -> CompiledJoint:
+def compile_joint(
+    spec: JointSpec, member: CompiledModel, coefficients=None, overflow: CompiledModel | None = None
+) -> CompiledJoint:
     if tuple(map(str, member.spec.alternative_names)) != spec.member_alternatives:
-        raise SpecError(f"{spec.name}: member model alternatives {member.spec.alternative_names} "
-                        f"differ from member_alternatives {spec.member_alternatives}")
+        raise SpecError(
+            f"{spec.name}: member model alternatives {member.spec.alternative_names} "
+            f"differ from member_alternatives {spec.member_alternatives}"
+        )
     if overflow is not None and tuple(map(str, overflow.spec.alternative_names)) != spec.member_alternatives:
         raise SpecError(f"{spec.name}: overflow model alternatives differ from member_alternatives")
     if spec.max_members and len(spec.member_alternatives) ** spec.max_members > MAX_JOINT_ALTERNATIVES:
-        raise SpecError(f"{spec.name}: {len(spec.member_alternatives)}^{spec.max_members} joint alternatives is too many")
+        raise SpecError(
+            f"{spec.name}: {len(spec.member_alternatives)}^{spec.max_members} joint alternatives is too many"
+        )
     values = {}
     needed = spec.parameter_names()
     if needed:
@@ -248,12 +287,15 @@ class BoundJoint:
         self.modelled = self.members.filter(pl.col("_modelled"))
         self.overflow_members = self.members.filter(~pl.col("_modelled"))
         if self.overflow_members.height and compiled.overflow is None:
-            raise DataError(f"{sp.name}: {self.overflow_members.height} members beyond max_members "
-                            f"and no overflow_model")
+            raise DataError(
+                f"{sp.name}: {self.overflow_members.height} members beyond max_members and no overflow_model"
+            )
         self.A = len(sp.member_alternatives)
         # member utilities (n_modelled x A), -inf where unavailable
         ids = {**ctx.ids}
-        mctx = ctx.with_table(compiled.member.spec.choosers, self.modelled, ids.get(compiled.member.spec.choosers, sp.member))
+        mctx = ctx.with_table(
+            compiled.member.spec.choosers, self.modelled, ids.get(compiled.member.spec.choosers, sp.member)
+        )
         self._member_bound = compiled.member.bind(mctx, self.modelled, apply_filter=False)
         self.member_utilities = self._member_bound.utilities()
         # groups by size class
@@ -264,7 +306,7 @@ class BoundJoint:
         self.classes: dict[int, dict] = {}
         for s in sorted(set(sizes.tolist())):
             sel = sizes == s
-            rows = starts[sel][:, None] + np.arange(s)[None, :]           # member row positions
+            rows = starts[sel][:, None] + np.arange(s)[None, :]  # member row positions
             alts = np.array(list(itertools.product(range(self.A), repeat=s)), dtype=np.int8).reshape(-1, s)
             self.classes[s] = {"groups": g[starts[sel]], "rows": rows, "alts": alts}
         self._U: dict[int, np.ndarray] = {}
@@ -277,7 +319,7 @@ class BoundJoint:
 
     def _member_part(self, s: int) -> np.ndarray:
         c = self.classes[s]
-        Um = self.member_utilities[c["rows"]]                           # (G, s, A)
+        Um = self.member_utilities[c["rows"]]  # (G, s, A)
         U = np.zeros((len(c["groups"]), len(c["alts"])))
         for i in range(s):
             U += Um[:, i, :][:, c["alts"][:, i]]
@@ -294,7 +336,7 @@ class BoundJoint:
             if r.types is not None:
                 by_key.setdefault(r.types, []).append(r)
         if sp.member_type:
-            T = self.modelled[sp.member_type].cast(pl.String).to_numpy()[c["rows"]]   # (G, s)
+            T = self.modelled[sp.member_type].cast(pl.String).to_numpy()[c["rows"]]  # (G, s)
         for k in range(1, min(s, sp.max_cardinality) + 1):
             for S in itertools.combinations(range(s), k):
                 keys = np.sort(T[:, list(S)], axis=1)
@@ -329,8 +371,10 @@ class BoundJoint:
         U = np.where(avail & np.isfinite(U), U, -np.inf)
         stranded = ~np.isfinite(U).any(axis=1)
         if stranded.any():
-            raise DataError(f"{self.spec.name}: {int(stranded.sum())} groups have no available joint "
-                            f"alternative, e.g. {self.classes[s]['groups'][stranded][:5].tolist()}")
+            raise DataError(
+                f"{self.spec.name}: {int(stranded.sum())} groups have no available joint "
+                f"alternative, e.g. {self.classes[s]['groups'][stranded][:5].tolist()}"
+            )
         self._U[s] = U
         return U
 
@@ -351,7 +395,7 @@ class BoundJoint:
             if isinstance(node, ast.Call):
                 if node.func.id == "where":
                     return np.where(*[ev(a) for a in node.args])
-                chosen = c["alts"] == alt_ix[str(node.args[0].value)]          # (J, s)
+                chosen = c["alts"] == alt_ix[str(node.args[0].value)]  # (J, s)
                 if len(node.args) == 1:
                     return np.broadcast_to(chosen.sum(axis=1)[None, :], (len(c["groups"]), len(c["alts"])))
                 col = node.args[1].attr
@@ -370,8 +414,14 @@ class BoundJoint:
                 ops = {ast.Add: np.add, ast.Sub: np.subtract, ast.Mult: np.multiply}
                 return ops[type(node.op)](ev(node.left), ev(node.right))
             if isinstance(node, ast.Compare):
-                ops = {ast.Eq: np.equal, ast.NotEq: np.not_equal, ast.Lt: np.less, ast.LtE: np.less_equal,
-                       ast.Gt: np.greater, ast.GtE: np.greater_equal}
+                ops = {
+                    ast.Eq: np.equal,
+                    ast.NotEq: np.not_equal,
+                    ast.Lt: np.less,
+                    ast.LtE: np.less_equal,
+                    ast.Gt: np.greater,
+                    ast.GtE: np.greater_equal,
+                }
                 left, out = ev(node.left), True
                 for op, comp in zip(node.ops, node.comparators):
                     right = ev(comp)
@@ -379,6 +429,7 @@ class BoundJoint:
                     left = right
                 return out
             raise SpecError(f"{sp.name}.constraint: unsupported {type(node).__name__}")
+
         assert sp.constraint is not None
         res = ev(ast.parse(sp.constraint, mode="eval"))
         return np.broadcast_to(np.asarray(res, dtype=bool), (len(c["groups"]), len(c["alts"])))
@@ -390,8 +441,10 @@ class BoundJoint:
 
     def logsums(self) -> pl.DataFrame:
         """Logsum of the joint choice per group."""
-        frames = [pl.DataFrame({self.spec.group: c["groups"], "logsum": _logsumexp(self.utilities(s))})
-                  for s, c in self.classes.items()]
+        frames = [
+            pl.DataFrame({self.spec.group: c["groups"], "logsum": _logsumexp(self.utilities(s))})
+            for s, c in self.classes.items()
+        ]
         return pl.concat(frames).sort(self.spec.group)
 
     def member_probabilities(self) -> pl.DataFrame:
@@ -404,12 +457,18 @@ class BoundJoint:
             for i in range(s):
                 for a in range(self.A):
                     out[c["rows"][:, i], a] = P[:, c["alts"][:, i] == a].sum(axis=1)
-        frames = [self.modelled.select(sp.group, sp.member).with_columns(
-            **{a: out[:, j] for j, a in enumerate(sp.member_alternatives)})]
+        frames = [
+            self.modelled.select(sp.group, sp.member).with_columns(
+                **{a: out[:, j] for j, a in enumerate(sp.member_alternatives)}
+            )
+        ]
         if self.overflow_members.height:
             Po = self._overflow_bound().probabilities()
-            frames.append(self.overflow_members.select(sp.group, sp.member).with_columns(
-                **{a: Po[:, j] for j, a in enumerate(sp.member_alternatives)}))
+            frames.append(
+                self.overflow_members.select(sp.group, sp.member).with_columns(
+                    **{a: Po[:, j] for j, a in enumerate(sp.member_alternatives)}
+                )
+            )
         return pl.concat(frames).sort(sp.group, sp.member)
 
     def pattern_probabilities(self, s: int) -> pl.DataFrame:
@@ -420,8 +479,9 @@ class BoundJoint:
 
     def _overflow_bound(self):
         ov = self.compiled.overflow
-        octx = self.ctx.with_table(ov.spec.choosers, self.overflow_members,
-                                   self.ctx.ids.get(ov.spec.choosers, self.spec.member))
+        octx = self.ctx.with_table(
+            ov.spec.choosers, self.overflow_members, self.ctx.ids.get(ov.spec.choosers, self.spec.member)
+        )
         return ov.bind(octx, self.overflow_members, apply_filter=False)
 
     def choose(self, streams: RandomStreams | StepStream) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -436,23 +496,30 @@ class BoundJoint:
         labels: list[str] = []
         for s, c in self.classes.items():
             idx = pick(self.probabilities(s), stream.uniform(c["groups"])[:, 0])
-            chosen = c["alts"][idx]                                         # (G, s)
+            chosen = c["alts"][idx]  # (G, s)
             for i in range(s):
                 member_choice[c["rows"][:, i]] = names[chosen[:, i]]
             groups.append(c["groups"])
             lab = self.alternative_labels(s)
             labels.extend(lab[j] for j in idx)
-        out = [self.modelled.select(sp.group, sp.member, "_pos").with_columns(
-            pl.Series(sp.name, member_choice.astype(str)), pl.lit(True).alias("modelled"))]
+        out = [
+            self.modelled.select(sp.group, sp.member, "_pos").with_columns(
+                pl.Series(sp.name, member_choice.astype(str)), pl.lit(True).alias("modelled")
+            )
+        ]
         if self.overflow_members.height:
-            ostream = StepStream(stream.key ^ np.uint64(0x5bd1e995))
+            ostream = StepStream(stream.key ^ np.uint64(0x5BD1E995))
             u = ostream.uniform(self.overflow_members[sp.member].to_numpy())[:, 0]
             oc = names[pick(self._overflow_bound().probabilities(), u)]
-            out.append(self.overflow_members.select(sp.group, sp.member, "_pos").with_columns(
-                pl.Series(sp.name, oc.astype(str)), pl.lit(False).alias("modelled")))
+            out.append(
+                self.overflow_members.select(sp.group, sp.member, "_pos").with_columns(
+                    pl.Series(sp.name, oc.astype(str)), pl.lit(False).alias("modelled")
+                )
+            )
         members = pl.concat(out).rename({"_pos": "position"}).sort(sp.group, "position")
-        gtab = pl.DataFrame({sp.group: np.concatenate(groups) if groups else np.array([]),
-                             "pattern": labels}).sort(sp.group)
+        gtab = pl.DataFrame({sp.group: np.concatenate(groups) if groups else np.array([]), "pattern": labels}).sort(
+            sp.group
+        )
         return members, gtab
 
     def explain(self, group_id) -> pl.DataFrame:
@@ -471,8 +538,13 @@ class BoundJoint:
         mids = self.modelled[sp.member].to_numpy()[c["rows"][g]]
         for i in range(s):
             for j, lab in enumerate(labels):
-                rows.append((lab, f"member {mids[i]} ({sp.member_alternatives[c['alts'][j, i]]})",
-                             float(Um[i, c["alts"][j, i]])))
+                rows.append(
+                    (
+                        lab,
+                        f"member {mids[i]} ({sp.member_alternatives[c['alts'][j, i]]})",
+                        float(Um[i, c["alts"][j, i]]),
+                    )
+                )
         for r, S, gmask, amask in self._interaction_terms(s):
             if gmask[g]:
                 beta = self.compiled.coefficients[r.coef]

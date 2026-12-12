@@ -73,12 +73,12 @@ Code: `choicegraph/skimstore.py`. Tests: `tests/test_skimstore.py`, 16 tests (th
 ```python
 from choicegraph import convert_omx, SkimStore, export_omx
 
-convert_omx(["highway.omx", "transit.omx"], "skims/2026_base")      # one-off; names split on "__" into (name, period)
+convert_omx(["highway.omx", "transit.omx"], "skims/2026_base")  # one-off; names split on "__" into (name, period)
 skims = SkimStore.open("skims/2026_base", local_copy="/local/skims")  # sync from a share, then open lazily
-skims.memory_plan(names={"CAR_TIME", "PT_IVT"})   # bytes a run will touch
-skims.prefetch(periods={"AM"})                     # optional sequential warm-up
-ctx = DataContext(..., skims=skims)                # drop-in; Skims.open(folder) also detects a store
-export_omx(skims, "for_emme.omx")                  # back to standard OMX
+skims.memory_plan(names={"CAR_TIME", "PT_IVT"})  # bytes a run will touch
+skims.prefetch(periods={"AM"})  # optional sequential warm-up
+ctx = DataContext(..., skims=skims)  # drop-in; Skims.open(folder) also detects a store
+export_omx(skims, "for_emme.omx")  # back to standard OMX
 ```
 
 - Layout: `manifest.json` (format version, shape, dtype, zone mapping name, source OMX paths, sizes and dates, per-matrix original name, attributes and the largest float32 rounding change), `zones.npy`, one `<NAME>__<PERIOD>.npy` per matrix. Matrices without a period are stored as `ALL` and serve every period.

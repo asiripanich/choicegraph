@@ -21,6 +21,7 @@ adult pairs (adult), child pairs (child) and adult-child pairs (adult_child),
 0 where it has no such pair. It reads the persons' household link and their
 `adult` column, and the tours' person link, start and end.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -28,8 +29,11 @@ import polars as pl
 
 from choicegraph.spec import SpecError
 
-OVERLAPS = {"aa": "time_window_overlap_adult", "cc": "time_window_overlap_child",
-            "ac": "time_window_overlap_adult_child"}
+OVERLAPS = {
+    "aa": "time_window_overlap_adult",
+    "cc": "time_window_overlap_child",
+    "ac": "time_window_overlap_adult_child",
+}
 
 
 def household_overlaps(ctx, households: pl.DataFrame) -> pl.DataFrame:
@@ -50,8 +54,12 @@ def tour_overlaps(ctx, tours: pl.DataFrame) -> pl.DataFrame:
 def participant_overlaps(ctx, participants: pl.DataFrame) -> pl.DataFrame:
     key = ctx.project.declarations.entities["tour_participants"].key
     pairs = _overlapping_pairs(ctx)
-    either = pl.concat([pairs.select(pl.col("person_id").alias("person"), "kind", "overlap"),
-                        pairs.select(pl.col("person_id_right").alias("person"), "kind", "overlap")])
+    either = pl.concat(
+        [
+            pairs.select(pl.col("person_id").alias("person"), "kind", "overlap"),
+            pairs.select(pl.col("person_id_right").alias("person"), "kind", "overlap"),
+        ]
+    )
     out = participants.select(key, "person")
     out = out.join(_wide(either, "person"), on="person", how="left", maintain_order="left")
     return _fill(out.drop("person"))
@@ -71,8 +79,9 @@ def _wide(pairs: pl.DataFrame, by: str) -> pl.DataFrame:
     longest = pairs.group_by(by, "kind").agg(pl.col("overlap").max())
     wide = pl.DataFrame({by: longest[by].unique().sort()})
     for kind, col in OVERLAPS.items():
-        wide = wide.join(longest.filter(pl.col("kind") == kind).select(by, pl.col("overlap").alias(col)),
-                         on=by, how="left")
+        wide = wide.join(
+            longest.filter(pl.col("kind") == kind).select(by, pl.col("overlap").alias(col)), on=by, how="left"
+        )
     return wide
 
 
@@ -84,8 +93,7 @@ def _overlapping_pairs(ctx) -> pl.DataFrame:
         raise SpecError("windows.household_overlaps reads persons.adult; declare it (age >= 18)")
     hours = _hours(ctx)
     free = free_hours(persons["person_id"].to_numpy(), ctx.table("tours"), hours)
-    pairs = _pairs(persons.select("person_id", "household", "adult").with_columns(
-        pl.int_range(pl.len()).alias("row")))
+    pairs = _pairs(persons.select("person_id", "household", "adult").with_columns(pl.int_range(pl.len()).alias("row")))
     run = longest_run(free[pairs["row"].to_numpy()] & free[pairs["row_right"].to_numpy()])
     return pairs.with_columns(pl.Series("overlap", run))
 
@@ -105,8 +113,7 @@ def free_hours(person_ids: np.ndarray, tours: pl.DataFrame, hours: np.ndarray) -
     row = order[np.searchsorted(person_ids, t["person"].to_numpy(), sorter=order)]
     s, e = t["start"].to_numpy()[:, None], t["end"].to_numpy()[:, None]
     busy = (s < hours) & (hours < e)
-    np.logical_and.at(free, (np.repeat(row, len(hours)), np.tile(np.arange(len(hours)), len(row))),
-                      ~busy.ravel())
+    np.logical_and.at(free, (np.repeat(row, len(hours)), np.tile(np.arange(len(hours)), len(row))), ~busy.ravel())
     return free
 
 

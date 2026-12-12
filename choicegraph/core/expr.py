@@ -17,6 +17,7 @@ Bare names are columns of the table the expression runs on; `year` is the
 simulation year. Link paths such as parcel.zone_id are resolved by the
 store before the expression runs, so they never reach this module.
 """
+
 from __future__ import annotations
 
 import ast
@@ -30,10 +31,16 @@ from ..spec import SpecError
 _FUNCS = {"log", "exp", "abs", "sqrt", "min", "max", "clip", "where", "log1p", "skim"}
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
 AGGREGATES = {"count", "sum", "any", "mean"}
-_BIN = {ast.Add: "__add__", ast.Sub: "__sub__", ast.Mult: "__mul__", ast.Div: "__truediv__",
-        ast.Pow: "__pow__", ast.FloorDiv: "__floordiv__", ast.Mod: "__mod__"}
-_CMP = {ast.Eq: "__eq__", ast.NotEq: "__ne__", ast.Lt: "__lt__", ast.LtE: "__le__",
-        ast.Gt: "__gt__", ast.GtE: "__ge__"}
+_BIN = {
+    ast.Add: "__add__",
+    ast.Sub: "__sub__",
+    ast.Mult: "__mul__",
+    ast.Div: "__truediv__",
+    ast.Pow: "__pow__",
+    ast.FloorDiv: "__floordiv__",
+    ast.Mod: "__mod__",
+}
+_CMP = {ast.Eq: "__eq__", ast.NotEq: "__ne__", ast.Lt: "__lt__", ast.LtE: "__le__", ast.Gt: "__gt__", ast.GtE: "__ge__"}
 
 
 def parse(source: str, where: str = "") -> ast.AST:
@@ -49,28 +56,54 @@ def parse(source: str, where: str = "") -> ast.AST:
             if node.func.id in AGGREGATES:
                 n_args = (1, 2) if node.func.id == "count" else (2,)
                 if len(node.args) not in n_args or not isinstance(node.args[0], ast.Name):
-                    raise SpecError(f"{where}: write {node.func.id}(rows, expression), where rows is a link to "
-                                    f"many rows or a link's back: name, e.g. count(members, worker): {text!r}")
-                if any(isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id in AGGREGATES for a in node.args[1:]
-                       for c in ast.walk(a)):
+                    raise SpecError(
+                        f"{where}: write {node.func.id}(rows, expression), where rows is a link to "
+                        f"many rows or a link's back: name, e.g. count(members, worker): {text!r}"
+                    )
+                if any(
+                    isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id in AGGREGATES
+                    for a in node.args[1:]
+                    for c in ast.walk(a)
+                ):
                     raise SpecError(f"{where}: an aggregate cannot hold another aggregate: {text!r}")
-            if node.func.id == "skim" and (len(node.args) != 4 or not all(
-                    isinstance(a, ast.Constant) and isinstance(a.value, str) for a in node.args[:2])):
-                raise SpecError(f"{where}: write skim('NAME', 'PERIOD', origin, destination) with the skim's "
-                                f"name and period in quotes: {text!r}")
+            if node.func.id == "skim" and (
+                len(node.args) != 4
+                or not all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in node.args[:2])
+            ):
+                raise SpecError(
+                    f"{where}: write skim('NAME', 'PERIOD', origin, destination) with the skim's "
+                    f"name and period in quotes: {text!r}"
+                )
         elif isinstance(node, ast.Attribute):
             if not isinstance(node.value, (ast.Name, ast.Attribute)):
                 raise SpecError(f"{where}: {ast.unparse(node)!r} is not a column or link path")
-        elif not isinstance(node, (ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.Name, ast.Constant,
-                                   ast.Load, ast.operator, ast.unaryop, ast.boolop, ast.cmpop)):
+        elif not isinstance(
+            node,
+            (
+                ast.BinOp,
+                ast.UnaryOp,
+                ast.BoolOp,
+                ast.Compare,
+                ast.Name,
+                ast.Constant,
+                ast.Load,
+                ast.operator,
+                ast.unaryop,
+                ast.boolop,
+                ast.cmpop,
+            ),
+        ):
             raise SpecError(f"{where}: '{type(node).__name__}' is not allowed: {text!r}")
     return tree
 
 
 def aggregates(tree: ast.AST) -> list[ast.Call]:
     """The aggregate calls in an expression; each becomes one column named by its text."""
-    return [n for n in ast.walk(tree)
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in AGGREGATES]
+    return [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in AGGREGATES
+    ]
 
 
 def _outside_aggregates(tree: ast.AST) -> set[int]:
@@ -83,8 +116,11 @@ def names(tree: ast.AST) -> set[str]:
     skip = _outside_aggregates(tree)
     called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)} | skip
     inner = {id(c) for a in ast.walk(tree) if isinstance(a, ast.Attribute) for c in ast.walk(a.value)}
-    return {n.id for n in ast.walk(tree)
-            if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner and n.id != "year"}
+    return {
+        n.id
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner and n.id != "year"
+    }
 
 
 def paths(tree: ast.AST) -> set[str]:
@@ -100,8 +136,11 @@ def paths(tree: ast.AST) -> set[str]:
 
 def skims_used(tree: ast.AST) -> set[tuple[str, str]]:
     """(name, period) of every skim() an expression reads."""
-    return {(str(cast(ast.Constant, n.args[0]).value), str(cast(ast.Constant, n.args[1]).value)) for n in ast.walk(tree)
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "skim"}
+    return {
+        (str(cast(ast.Constant, n.args[0]).value), str(cast(ast.Constant, n.args[1]).value))
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "skim"
+    }
 
 
 def _skim_lookup(skims, name: str, period: str):
@@ -113,6 +152,7 @@ def _skim_lookup(skims, name: str, period: str):
         if ok.any():
             out[ok] = skims.lookup(name, o[ok].astype(np.int64), d[ok].astype(np.int64), period)
         return pl.Series(out).fill_nan(None)
+
     return look
 
 
@@ -126,7 +166,8 @@ def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
                 raise SpecError(f"{ast.unparse(n)}: no skim named {name!r}")
             o, d = go(n.args[2]), go(n.args[3])
             return pl.struct(o.alias("o"), d.alias("d")).map_batches(
-                _skim_lookup(skims, name, period), return_dtype=pl.Float64)
+                _skim_lookup(skims, name, period), return_dtype=pl.Float64
+            )
         if isinstance(n, ast.Constant):
             return pl.lit(n.value)
         if isinstance(n, ast.Name):
@@ -136,7 +177,7 @@ def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
                 return pl.lit(year)
             return pl.col(n.id)
         if isinstance(n, ast.Attribute):
-            return pl.col(ast.unparse(n))           # link path, materialised by the store
+            return pl.col(ast.unparse(n))  # link path, materialised by the store
         if isinstance(n, ast.BinOp):
             return getattr(go(n.left), _BIN[type(n.op)])(go(n.right))
         if isinstance(n, ast.UnaryOp):
@@ -157,7 +198,7 @@ def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
                 left = right
             return out
         if isinstance(n, ast.Call) and n.func.id in AGGREGATES:
-            return pl.col(ast.unparse(n))           # aggregate, materialised by the store
+            return pl.col(ast.unparse(n))  # aggregate, materialised by the store
         if isinstance(n, ast.Call):
             f, args = n.func.id, [go(a) for a in n.args]
             if f == "where":
@@ -170,4 +211,5 @@ def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
                 return pl.max_horizontal(*args)
             return getattr(args[0], f)()
         raise SpecError(f"unsupported expression {ast.unparse(n)!r}")
+
     return go(tree)

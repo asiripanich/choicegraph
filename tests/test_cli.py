@@ -1,4 +1,5 @@
 """The model system as a graph, and the choicegraph command."""
+
 import shutil
 from pathlib import Path
 
@@ -51,8 +52,24 @@ def test_cli(tmp_path, capsys):
         assert cli(["graph", str(URBAN), "-o", str(tmp_path / f"g.{ext}")]) == 0
     assert (tmp_path / "g.md").read_text().startswith("```mermaid")
     out = tmp_path / "run"
-    assert cli(["run", str(URBAN), "--years", "2026", "--option", "households=300", "--option", "firms=200",
-                "--out", str(out), "-q"]) == 0
+    assert (
+        cli(
+            [
+                "run",
+                str(URBAN),
+                "--years",
+                "2026",
+                "--option",
+                "households=300",
+                "--option",
+                "firms=200",
+                "--out",
+                str(out),
+                "-q",
+            ]
+        )
+        == 0
+    )
     capsys.readouterr()
     assert cli(["explain", str(out), "firm_location", "--year", "2026"]) == 0
     assert "firms made the firm_location choice" in capsys.readouterr().out

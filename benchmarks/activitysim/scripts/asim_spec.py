@@ -11,6 +11,7 @@ importer cannot convert are printed, so they can be written by hand. The importe
 itself is examples/activitysim_mtc/asim_mtc/importer.py (expression translation,
 unavailable cells, templates, nests).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,13 +39,20 @@ def main(argv=None):
     consts = (yaml.safe_load(Path(o.constants).read_text()) or {}).get("CONSTANTS", {}) if o.constants else {}
     names = dict(n.split("=", 1) for n in o.name)
     od = dict(n.split("=", 1) for n in o.od) or None
-    got = imp.import_spec(o.spec, imp.read_coefficients(o.coefficients), model=o.model, unit=o.unit,
-                          constants=consts, names=names, od=od,
-                          header=o.header or f"from ActivitySim's {Path(o.spec).name}")
+    got = imp.import_spec(
+        o.spec,
+        imp.read_coefficients(o.coefficients),
+        model=o.model,
+        unit=o.unit,
+        constants=consts,
+        names=names,
+        od=od,
+        header=o.header or f"from ActivitySim's {Path(o.spec).name}",
+    )
     path = got.write(o.out)
     text = path.read_text()
-    if text.startswith("'# ': "):                  # the importer's header key, as a plain comment
-        path.write_text("# " + text[len("'# ': "):])
+    if text.startswith("'# ': "):  # the importer's header key, as a plain comment
+        path.write_text("# " + text[len("'# ': ") :])
     print(f"{path}: {got.rows} rows, {len(got.skipped)} skipped")
     for label, expr, why in got.skipped:
         print(f"  skipped {label}: {expr}  ({why})")

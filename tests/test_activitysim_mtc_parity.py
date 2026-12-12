@@ -4,6 +4,7 @@ Default tier: the pass rule and the segmenting on tiny tables. The full parity r
 `python -m asim_mtc.parity` (about 2 minutes plus ActivitySim's reference runs); the test
 that runs it on 3 seeds needs both --runslow and --runbenchmark.
 """
+
 import os
 import subprocess
 import sys
@@ -19,8 +20,16 @@ from asim_mtc import compare, fractional  # noqa: E402
 
 
 def _runs(values, kind="share", source="x"):
-    return pl.DataFrame({"section": "s", "metric": "m", "kind": kind, "value": values,
-                         "run": list(range(len(values))), "source": source})
+    return pl.DataFrame(
+        {
+            "section": "s",
+            "metric": "m",
+            "kind": kind,
+            "value": values,
+            "run": list(range(len(values))),
+            "source": source,
+        }
+    )
 
 
 def test_noise_level_difference_passes():
@@ -44,8 +53,9 @@ def test_rate_tolerance_is_relative():
 
 
 def test_segments_keep_categories_and_average_the_rest():
-    ch = pl.DataFrame({"zone": [1, 1, 2, 2, 2], "mode_pref": ["a", "a", "a", "b", "b"],
-                       "income": [10.0, 30.0, 20.0, 40.0, 60.0]})
+    ch = pl.DataFrame(
+        {"zone": [1, 1, 2, 2, 2], "mode_pref": ["a", "a", "a", "b", "b"], "income": [10.0, 30.0, 20.0, 40.0, 60.0]}
+    )
     seg, keys, means = fractional.segment(ch, {"zone", "mode_pref", "income"}, {})
     assert set(keys) == {"zone", "mode_pref"} and means == ["income"]
     got = {(r["zone"], r["mode_pref"]): (r["weight"], r["income"]) for r in seg.iter_rows(named=True)}
@@ -60,11 +70,21 @@ def test_parity_on_three_seeds(tmp_path):
     ex = Path(os.environ.get("ASIM_EXAMPLE", EXAMPLE / "activitysim" / "prototype_mtc"))
     if not (ex / "configs").is_dir() or not list(runs.glob("ind*/final_trips.csv")):
         pytest.skip("needs the example data and ActivitySim's chain runs (run_activitysim.sh chain)")
-    env = {**os.environ, "ASIM_EXAMPLE": str(ex), "ASIM_RUNS": str(runs),
-           "PORT_RESULTS": str(tmp_path), "PORT_OURS_RUNS": str(tmp_path / "runs"),
-           "PYTHONPATH": os.pathsep.join([str(EXAMPLE), str(EXAMPLE.parents[1]), os.environ.get("PYTHONPATH", "")])}
-    subprocess.run([sys.executable, "-m", "asim_mtc.parity", "--seeds", "3"], check=True, env=env,
-                   capture_output=True, cwd=tmp_path)
+    env = {
+        **os.environ,
+        "ASIM_EXAMPLE": str(ex),
+        "ASIM_RUNS": str(runs),
+        "PORT_RESULTS": str(tmp_path),
+        "PORT_OURS_RUNS": str(tmp_path / "runs"),
+        "PYTHONPATH": os.pathsep.join([str(EXAMPLE), str(EXAMPLE.parents[1]), os.environ.get("PYTHONPATH", "")]),
+    }
+    subprocess.run(
+        [sys.executable, "-m", "asim_mtc.parity", "--seeds", "3"],
+        check=True,
+        env=env,
+        capture_output=True,
+        cwd=tmp_path,
+    )
     for name in ("chain_parity", "fractional_parity"):
         res = pl.read_csv(tmp_path / f"{name}.csv")
         assert (res["verdict"] == "pass").mean() >= 0.97, name
