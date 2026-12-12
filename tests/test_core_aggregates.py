@@ -1,5 +1,4 @@
 """Aggregates over related rows in entity derived columns: count, sum, any, mean."""
-import polars as pl
 import pytest
 
 import choicegraph

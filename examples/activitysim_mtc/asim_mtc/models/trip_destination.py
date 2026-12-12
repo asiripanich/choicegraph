@@ -51,7 +51,6 @@ def _segmented_to_interaction(src: Path, coefs: dict) -> tuple[Path, dict]:
     rows = list(csv.reader(open(src)))
     head = [h.strip() for h in rows[0]]
     segs = [h for h in head if h in SEGMENTS]
-    lab = 0 if head[0] in ("Label", "Description") else None
     out = [["Label", "Description", "Expression", "Coefficient"]]
     template = {}
     for i, r in enumerate(rows[1:]):

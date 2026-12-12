@@ -1,7 +1,6 @@
 """The example city: demography, land use and travel on one world, 2026 onwards."""
 from pathlib import Path
 
-import numpy as np
 import polars as pl
 import pytest
 

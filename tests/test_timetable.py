@@ -10,8 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 
-from choicegraph import DataContext, SpecError, compile_model, parse_spec  # noqa: E402
-from choicegraph.timetable import (FEATURES, I_END, I_MIDDLE, I_START, Timetable, footprints,  # noqa: E402
+from choicegraph import DataContext, DataError, SpecError, compile_model, parse_spec  # noqa: E402
+from choicegraph.timetable import (FEATURES, Timetable, footprints,  # noqa: E402
                                  schedule_rounds)
 
 DATA = Path(__file__).parent / "data"
@@ -155,7 +155,7 @@ def test_tt_namespace_in_the_engine():
     expect = np.where(fits, np.exp(U), 0)
     assert np.allclose(P, expect / expect.sum(axis=1, keepdims=True))
     ctx.timetables = {}
-    with pytest.raises(Exception):
+    with pytest.raises(DataError):
         m.bind(ctx, tours).probabilities()
 
 

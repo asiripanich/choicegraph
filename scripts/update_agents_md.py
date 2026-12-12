@@ -45,12 +45,18 @@ def _workflow(name: str) -> dict:
     return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
 
 
-def _step_run(workflow: dict, step_name: str) -> str:
+def _step_run(workflow: dict, step_name: str, required: bool = True) -> str | None:
     for job in workflow["jobs"].values():
         for step in job.get("steps", []):
             if step.get("name") == step_name:
                 return step["run"].strip()
-    raise SystemExit(f"no step named {step_name!r} in the workflow")
+    if required:
+        raise SystemExit(f"no step named {step_name!r} in the workflow")
+    return None
+
+
+# CI checks listed in AGENTS.md, by step name in tests.yml; run them before pushing.
+CHECKS = {"Lint": "lint (bug rules only); CI fails on any finding"}
 
 
 def _pytest_options() -> list[tuple[str, str]]:
@@ -67,10 +73,12 @@ def _pytest_options() -> list[tuple[str, str]]:
 def commands() -> str:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     extras = ", ".join(project.get("optional-dependencies", {}))
-    lines = [(f'python -m pip install -e ".[test]"', f"setup, Python {project['requires-python']}; extras: {extras}"),
+    lines = [('python -m pip install -e ".[test]"', f"setup, Python {project['requires-python']}; extras: {extras}"),
              ("python -m pytest", "quick suite; run this while developing (tiers in tests/conftest.py)")]
     lines += [(f"python -m pytest {flag}", help_) for flag, help_ in _pytest_options()]
-    lines.append((_step_run(_workflow("tests.yml"), "Run tests"), "what CI runs on every PR"))
+    tests = _workflow("tests.yml")
+    lines.append((_step_run(tests, "Run tests"), "what CI runs on every PR"))
+    lines += [(run, note) for name, note in CHECKS.items() if (run := _step_run(tests, name, required=False))]
 
     sys.path.insert(0, str(ROOT))
     from choicegraph.cli import build_parser

@@ -3,7 +3,7 @@ prototype_mtc tour mode choice: 7 alternatives (drive alone, shared 2, shared 3+
 walk, bike, walk-local-bus, walk-heavy-rail), 3 nests, same rows, same
 coefficients and purpose-specific coefficient template. Writes an ActivitySim
 config folder that overrides only the tour mode choice files."""
-import csv, sys, os, re
+import csv, sys, re
 src, dst = sys.argv[1], sys.argv[2]
 KEEP = ["DRIVEALONEFREE", "SHARED2FREE", "SHARED3FREE", "WALK", "BIKE", "WALK_LOC", "WALK_HVY"]
 rows = list(csv.reader(open(f"{src}/tour_mode_choice.csv")))

@@ -1,5 +1,4 @@
 """Links sit under the entity that holds them, so two entities can share a link name."""
-from pathlib import Path
 
 import polars as pl
 import pytest

@@ -342,7 +342,7 @@ class FusedDestinationMode:
 
     def _blocks(self, a: dict, block: int | None):
         """Yield (lo, hi, kernel args) for each block of origins that has choosers."""
-        Z, P, J, n = a["Z"], a["P"], a["J"], a["n"]
+        Z, P, J = a["Z"], a["P"], a["J"]
         B = block or self.block_rows(Z, P)
         ctx, zone_ids, periods = a["ctx"], a["zone_ids"], a["periods"]
         sorted_orig = a["orig_pos"][a["order"]]
@@ -547,7 +547,7 @@ def _kernel(order, starts, orig, o_lo, per, grp, w, od_vals, seg_vals, avail_od,
     into out; MODE_STORE_V writes destination utilities without shadow prices
     into V_out; MODE_DRAW picks each chooser's destination from its uniform
     draw u, walking zones in alt_pos order (the NumPy path's alternative order)."""
-    J, P, Z = avail_od.shape[0], avail_od.shape[1], avail_od.shape[3]
+    J, Z = avail_od.shape[0], avail_od.shape[3]
     store_V = kmode == 1
     n_nests = mu.shape[1]
     n_blocks = starts.shape[0] - 1

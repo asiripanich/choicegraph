@@ -7,10 +7,10 @@ Tests
   gather_10k same with 10,000 tours (a small run or one chunk)
   rows_100  destination choice pattern: 100 origins x all destinations x 12 measures, one period
 """
-import json, os, re, resource, sys, time
+import json, os, re, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from formats import open_format, files_of, DATA
+from formats import open_format, files_of
 
 fmt, test, mode = sys.argv[1], sys.argv[2], sys.argv[3]
 MEASURES = ["CAR_TIME", "CAR_DIST", "CAR_TOLL", "PT_IVT", "PT_WAIT", "PT_ACC", "PT_EGR", "PT_FARE",

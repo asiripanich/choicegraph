@@ -8,7 +8,6 @@ Imported directly (no hand edits): every row, including the timetable rows (tt.*
 `mode_choice_logsum` (logsum.tour_mode with logsum_inputs). Added: availability `tt.fits`.
 Order: rounds of tour_num, `end_previous` from the person's previous tour (schedule_rounds).
 """
-import numpy as np
 import polars as pl
 from asim_mtc import asim_state as st
 from asim_mtc.common import RUNS
