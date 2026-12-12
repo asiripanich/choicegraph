@@ -21,11 +21,14 @@ chosen option minus its probability-weighted mean over all options.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
 import polars as pl
+
+_WHOLE = re.compile(r"-?\d+")
 
 SCHEMA = {"run": pl.String, "year": pl.Int32, "model": pl.String, "chooser": pl.String, "key": pl.Int64,
           "option": pl.Int64, "prob": pl.Float64, "logsum": pl.Float64, "weight": pl.Float64}
@@ -110,6 +113,8 @@ class ChoiceLog:
     def view(self, model: str, year: int | None = None, run: str | None = None, name: str | None = None) -> pl.DataFrame:
         """A model's choices as a column: key, <name>, prob (and weight for fractional runs).
 
+        Alternatives named by whole numbers (alternatives: [0, 1, 2, 3, 4]) give
+        a whole-number column, so later specs can count and compare with it.
         Micro runs give one row per chooser. Fractional runs give one row per
         chooser and option, the weight being the chooser's weight x probability.
         """
@@ -130,6 +135,8 @@ class ChoiceLog:
         df = self.labelled(df)
         name = name or model
         value = pl.col("label") if info.labels is not None else pl.col("option")
+        if info.labels is not None and all(_WHOLE.fullmatch(lab) for lab in info.labels):
+            value = value.cast(pl.Int64)              # alternatives: [0, 1, 2] make a number column
         cols = ["key", value.alias(name), "prob"] + (["weight"] if info.kind == "fractional" else [])
         return df.select(cols)
 

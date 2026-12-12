@@ -54,7 +54,7 @@ def shares(s): return (s.value_counts().with_columns(pl.col("count")/len(s)))
 ours=[]; theirs=[]
 for seed in range(10):
     cg=project(seed); cg.simulate()
-    v=cg.view("households",2025)["auto_ownership"].str.replace("cars","").cast(pl.Int64)
+    v=cg.view("households",2025)["auto_ownership"]
     ours.append(np.bincount(v.to_numpy(),minlength=5)/len(v))
     a=pl.read_csv(f"{R}/seed{seed}/final_households.csv", infer_schema_length=None)["auto_ownership"].to_numpy()
     theirs.append(np.bincount(a,minlength=5)/len(a))

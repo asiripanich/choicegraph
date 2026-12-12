@@ -271,6 +271,7 @@ class Project:
                                 f"(micro mode); read log.view() for fractional runs")
             spec = step.options["as"]
             column, label = (spec, None) if isinstance(spec, str) else next(iter(spec.items()))
+            label = None if label is None else str(label)      # as: {cars: 0} names alternative 0
             if label is not None and label not in (result.labels or []):
                 raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
             self._views.setdefault((year, result.chooser), {})[column] = (result.model, label)
@@ -369,7 +370,7 @@ class Project:
         for column, (model, label) in self._views.get((year, entity), {}).items():
             v = self.log.view(model, year=year, run=self.run_id, name=column).select("key", column)
             if label is not None:                       # as: {relocating: move} -> True / False
-                v = v.with_columns(pl.col(column) == label)
+                v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
             df = df.drop(column, strict=False).join(v.rename({"key": e.key}), on=e.key, how="left",
                                                     maintain_order="left")
             if label is not None:
