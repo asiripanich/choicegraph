@@ -69,7 +69,7 @@ the tour frequency alternatives. Specs choose among a table with
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); telecommute status done on MWCOG (SANDAG ABM3's spec, its 2-3 days a week counted as 2.5; over 3 seeds the share telecommuting by days a week is within 1.8 standard errors of days / 5); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project) |
-| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices done on MTC (from prototype_mtc_extended), its escort tours and trips not yet |
+| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices and its escort tours and trips done on MTC (from prototype_mtc_extended) |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind); trip scheduling choice and trip departure done (ARC's specs, run on MTC in place of trip scheduling; leg_departures kind); probabilistic tour scheduling done (start_end kind, from SANDAG's cross-border model, tested on a small project) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind); disaggregate accessibility done on MTC (from prototype_mtc_extended, python step `disaggregate.accessibility`) |
@@ -213,8 +213,36 @@ prepare column matches ActivitySim's preprocessor and every probability matches
 ActivitySim's utilities to within 1e-7. In our own runs about 212 of 437 households
 choose to escort on seed 1, against ActivitySim's 201 of 429.
 
-The escort tours and trips that ActivitySim builds from these choices, and the way later
-models use them, are not ported yet.
+Five python steps in `escorting` then build what ActivitySim builds from these choices
+(its school_escort_tours_trips.py):
+
+- `escorting.tours` (after `school_escorting_outbound_cond`, `with: {order: ...}` names the
+  persons column that orders the children in a bundle, `time_home_to_school` on MTC) makes
+  an `escort_bundles` row per bundle, adds a pure escort tour for each pure escort bundle,
+  tags the chauffeur's and children's tours (`school_esc_outbound`, `school_esc_inbound`,
+  `num_escortees`), moves their start or end to the school times and marks the persons'
+  time windows.
+- `escorting.number_tours` (after `non_mandatory_tour_frequency`) numbers every person's
+  tours again in creation order, as ActivitySim's recompute_tour_count_statistics does.
+- `escorting.trips` (after `stop_frequency`) replaces the generated trips on each escorted
+  half tour with the bundle's drop-off or pick-up trips (`trips.school_escort`,
+  `escort_participants`, `num_escortees`, linked to the bundle) and sets the tours'
+  `stop_frequency` again.
+- `escorting.tour_modes` (after `tour_mode_choice`) and `escorting.trip_modes` (after
+  `trip_mode_choice`) give escorted children their chauffeur's tour and trip mode.
+
+`stop_frequency` sets `school_escort` false on the trips it makes, and trip purpose,
+destination and scheduling skip escort trips. The MTC specs take prototype_mtc_extended's
+escort terms: pure escort tours skip non-mandatory destination choice and keep their
+fixed time in scheduling, escorted half tours get no stops, and drive alone (and shared
+ride 2) are not available with one (two) or more children in the car.
+
+As in ActivitySim, a pure escort pick-up tour's way out goes from home to the last school
+while its pick-ups start at the first school, so the chauffeur's trips do not join up
+there. Three things differ on purpose: an escorted tour's duration is worked out again
+from its new start and end, a child escorted only home starts that trip at school (not
+at the chauffeur's last stop), and a trip's `num_escortees` counts the children in the
+car (ActivitySim gives every trip 1, so drive alone is never available on its trips).
 
 ## Scheduling
 

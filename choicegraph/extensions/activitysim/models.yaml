@@ -304,6 +304,7 @@ models:
         origin: {out: origin, in: destination}
         destination: {out: destination, in: origin}
       last: {purpose: {out: primary_purpose, in: return_purpose}}
+      set: {school_escort: false, num_escortees: 0}   # escorting.trips makes the school escort trips
       lasts: year
   trip_purpose:
     description: >
@@ -311,8 +312,9 @@ models:
       trip but the last of its direction, which stop_frequency gave. ActivitySim draws it from
       a table of observed shares, so the project's spec is a probabilities: table, matched
       on the tour's primary purpose, the direction, the person type and the tour's start.
+      School escort trips (escorting.trips) keep the purpose escorting gave them.
     choosers: trips
-    filter: chooser.trip_num < chooser.trip_count
+    filter: chooser.trip_num < chooser.trip_count and not chooser.school_escort
     as: purpose
   trip_destination:
     description: >
@@ -322,8 +324,9 @@ models:
       trip_num order, so each starts where the one before it ended: the trip's destination
       link is set, and the next trip's origin. A stop with no zone available keeps its
       destination and is marked failed (trips.failed); the next trip starts where it started.
+      School escort trips (escorting.trips) keep the zones escorting gave them.
     choosers: trips
-    filter: chooser.trip_num < chooser.trip_count
+    filter: chooser.trip_num < chooser.trip_count and not chooser.school_escort
     kind: stops
     link: destination
     with: {round: trip_num, leg: [tour, direction], next: origin}
@@ -335,9 +338,11 @@ models:
       spec with one column per hour), out in trip order and back in reverse, each within
       the hours the trips before it and the tour's at-work subtours leave free. A trip
       whose window has no share fails, and its direction draws again (with: max_iterations).
+      School escort trips (escorting.trips) keep the hour escorting gave them, and the
+      tour's other direction is scheduled without them.
     choosers: trips
     filter: >
-      tour.tour_category != 'atwork'
+      tour.tour_category != 'atwork' and not chooser.school_escort
       and ((chooser.direction == 'out' and chooser.trip_num > 1)
            or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
     kind: departures

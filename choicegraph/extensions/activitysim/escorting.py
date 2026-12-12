@@ -1,12 +1,18 @@
-"""ActivitySim's school escorting participants: who might be escorted to school, and by whom.
+"""ActivitySim's school escorting: who might be escorted to school and by whom, then the
+escort tours and trips its three choices (school_escorting_outbound, inbound,
+outbound_cond) make, and the way later models keep them. A project lists these python
+steps around the models, in prototype_mtc_extended's order:
 
-A project lists it as a python step after mandatory tour scheduling, before the three
-school escorting choices:
+    - python: escorting.participants          # after mandatory tour scheduling
+    - (the three school_escorting choices)
+    - python: escorting.tours                 # after school_escorting_outbound_cond
+      with: {order: time_home_to_school}      # persons column: the car time from home to school
+    - python: escorting.number_tours          # after non_mandatory_tour_frequency
+    - python: escorting.trips                 # after stop_frequency
+    - python: escorting.tour_modes            # after tour_mode_choice
+    - python: escorting.trip_modes            # after trip_mode_choice
 
-    - python: escorting.participants
-      description: the children to escort and the adults who could take them, for the year
-
-As ActivitySim's determine_escorting_participants, for each household:
+participants, as ActivitySim's determine_escorting_participants, for each household:
 
 - children to escort: students under 16 with a mandatory day (cdap_activity M), up to 3,
   youngest first (then by person id), linked as households.child1, child2, child3;
@@ -17,6 +23,43 @@ As ActivitySim's determine_escorting_participants, for each household:
 Only households with a child to escort get links. The links last for the year, since
 next year's tours and day patterns pick them again. The person columns read are the
 project's: is_student, age, cdap_activity, ptype and sex.
+
+tours makes the escort_bundles rows from the outbound_cond and inbound choices: the
+children a chauffeur takes together, in drop-off order (nearest school first, by the
+`order` column) or pick-up order (farthest first), with each child's first school tour.
+A ride share bundle rides on the chauffeur's first mandatory tour; a pure escort bundle
+gets a non-mandatory escort tour of its own from home to the last school, starting
+(outbound) or ending (inbound) at the school hours, its other end left to
+non-mandatory tour scheduling. The escorted tours are marked (tours.school_esc_outbound,
+school_esc_inbound: ride_share or pure_escort), the chauffeur tours get num_escortees,
+and the tours move to the bundle's hours: an outbound bundle's start to the first school
+start, an inbound one's end to the last school end. Every tour's hours go into its
+person's time windows again, so joint and non-mandatory scheduling see them.
+
+number_tours numbers each person's tours again over all of them (tour_num, tour_count,
+tour_type_num, tour_type_count), in the order they were made, as ActivitySim does once
+non-mandatory tours exist alongside the pure escort tours.
+
+trips puts the bundles' trips (trips.school_escort, linked to their bundle) in place of
+the trips stop frequency made on each escorted half tour. The chauffeur drops each child
+at school in turn and, on a ride share, goes on to the mandatory tour; on the way back
+the chauffeur leaves the mandatory tour (or home), picks each child up and drives home.
+Each child's trips follow the car until their own school, or from their own school home.
+Every trip of a bundle leaves at the first school start (outbound) or the last school
+end (inbound); escort_participants names the children in the car and num_escortees counts
+them. Trip purpose, destination and scheduling leave these trips as they are.
+
+tour_modes and trip_modes give the escorted children their chauffeur's tour mode and
+trip modes.
+
+Where this differs from ActivitySim 1.6.0, on purpose:
+
+- an escorted tour's duration is end - start after its hours move (ActivitySim keeps the
+  old duration);
+- a child escorted home only starts the first trip home at school (ActivitySim starts it
+  at home);
+- trips.num_escortees counts the children in the car, 0 for none (ActivitySim's
+  trip mode preprocessor counts 1 for every trip).
 """
 
 from __future__ import annotations
@@ -57,3 +100,438 @@ def participants(ctx) -> None:
             if got.height:
                 ctx.world.link(name, got[hh].to_numpy(), got["person_id"].to_numpy(), ctx.year)
                 ctx.world.unlink(name, got[hh].to_numpy(), ctx.year + 1)
+
+
+# ---- escort bundles, pure escort tours and the school tours' times (escorting.tours) ----
+
+STAGES = (("outbound", "escort_outbound_cond"), ("inbound", "escort_inbound"))
+ESCORT_TYPES = ("ride_share", "pure_escort")  # odd chauf codes ride share, even pure escort
+TDD = "tdd_alts"  # the start-end alternatives the persons' time windows are over
+
+
+def _join(col: str) -> pl.Expr:
+    return pl.col(col).list.eval(pl.element().cast(pl.Int64).cast(pl.String)).list.join("_")
+
+
+def _split(col: str) -> pl.Expr:
+    return pl.col(col).str.split("_").list.eval(pl.element().cast(pl.Int64))
+
+
+def _keys(ctx, *names: str) -> list[str]:
+    return [ctx.project.declarations.entities[n].key for n in names]
+
+
+def tours(ctx) -> None:
+    """ActivitySim's school_escorting after its three choices: the bundles, the pure escort
+    tours, and the school and chauffeur tours' times moved to the bundles' (module doc)."""
+    opts = ctx.step.options.get("with") or {}
+    if set(opts) != {"order"}:
+        raise SpecError(
+            "escorting.tours: with: takes order, the persons column that orders the children of a bundle "
+            "(ActivitySim: the car time from home to school)"
+        )
+    pkey, tkey = _keys(ctx, "persons", "tours")
+    persons = ctx.table("persons")
+    if opts["order"] not in persons.columns:
+        raise SpecError(f"escorting.tours: with: order names persons.{opts['order']}, which is not a column")
+    tours_now = ctx.table("tours")
+    b = _bundles(ctx, persons.select(pl.col(pkey).alias("child"), pl.col(opts["order"]).alias("_time")), tours_now)
+    if not b.height:
+        return
+    pe = _pure_escort_tours(ctx, b)
+    b = b.join(pe.select("bundle_id", pl.col(tkey).alias("_pe")), on="bundle_id", how="left").with_columns(
+        chauffeur_tour=pl.when(pl.col("escort_type") == "ride_share")
+        .then(pl.col("first_mand_tour"))
+        .otherwise(pl.col("_pe"))
+    )
+    rows = b.select(
+        "bundle_id",
+        "direction",
+        "bundle_num",
+        "escort_type",
+        "num_escortees",
+        *(
+            _join(c).alias(c)
+            for c in ("escortees", "school_destinations", "school_starts", "school_ends", "school_tour_ids")
+        ),
+    )
+    ids = b["bundle_id"].to_numpy()
+    ctx.world.add("escort_bundles", rows, ctx.year)
+    for link, col in (("household", "household"), ("chauffeur", "chauffeur"), ("chauffeur_tour", "chauffeur_tour")):
+        ctx.world.link(f"escort_bundles.{link}", ids, b[col].to_numpy(), ctx.year)
+    ctx.world.remove("escort_bundles", ids, ctx.year + 1)
+    _move_tours(ctx, b, tkey)
+    _fill_windows(ctx, tkey)
+
+
+def _bundles(ctx, order: pl.DataFrame, tours_now: pl.DataFrame) -> pl.DataFrame:
+    """One row per bundle: its household, direction, chauffeur and the children's lists in
+    drop-off (pick-up) order; bundle_id as ActivitySim numbers them."""
+    hkey, tkey, akey = _keys(ctx, "households", "tours", "escort_alts")
+    hh = ctx.table("households")
+    alts = ctx.table("escort_alts").rename({f"chauf{i}": f"_chauf{i}" for i in range(1, CHILDREN + 1)})
+    long = []
+    for direction, link in STAGES:
+        d = hh.filter(pl.col(link).is_not_null()).join(alts.rename({akey: link}), on=link, how="inner")
+        d = d.filter(pl.col("nbundles") > 0)
+        for i in range(1, CHILDREN + 1):
+            long.append(
+                d.select(
+                    pl.col(hkey).alias("household"),
+                    "chauf1",
+                    "chauf2",
+                    pl.col(f"child{i}").alias("child"),
+                    pl.col(f"bundle{i}").cast(pl.Int64).alias("bundle_num"),
+                    pl.col(f"_chauf{i}").cast(pl.Int64).alias("chauf_type"),
+                    pl.lit(i).alias("child_num"),
+                    pl.lit(direction).alias("direction"),
+                )
+            )
+    kids = pl.concat(long).filter((pl.col("bundle_num") > 0) & pl.col("child").is_not_null())
+    school = tours_now.filter((pl.col("tour_type") == "school") & (pl.col("tour_num") == 1)).select(
+        pl.col("person").alias("child"),
+        pl.col(tkey).alias("school_tour"),
+        pl.col("destination").alias("school_dest"),
+        "start",
+        "end",
+    )
+    kids = kids.join(school, on="child", how="inner").join(order, on="child", how="left")
+    by_time = pl.when(pl.col("direction") == "outbound").then(pl.col("_time")).otherwise(-pl.col("_time"))
+    kids = kids.with_columns(_k=by_time).sort(
+        ["household", "direction", "bundle_num", "_k", "child_num"], nulls_last=True
+    )
+    b = kids.group_by(["household", "direction", "bundle_num"], maintain_order=True).agg(
+        pl.col("child").alias("escortees"),
+        pl.col("school_dest").alias("school_destinations"),
+        pl.col("start").alias("school_starts"),
+        pl.col("end").alias("school_ends"),
+        pl.col("school_tour").alias("school_tour_ids"),
+        pl.col("chauf_type").first(),
+        pl.col("chauf1").first(),
+        pl.col("chauf2").first(),
+    )
+    b = b.with_columns(
+        chauffeur=pl.when((pl.col("chauf_type") + 1) // 2 == 1).then(pl.col("chauf1")).otherwise(pl.col("chauf2")),
+        escort_type=pl.when(pl.col("chauf_type") % 2 == 1).then(pl.lit("ride_share")).otherwise(pl.lit("pure_escort")),
+        num_escortees=pl.col("escortees").list.len().cast(pl.Int64),
+    )
+    if b["chauffeur"].null_count() or (b["chauf_type"] < 1).any():
+        raise SpecError(
+            "escorting.tours: a bundle has children but no chauffeur; check escort_alts and households.chauf1, chauf2"
+        )
+    mand = tours_now.filter((pl.col("tour_category") == "mandatory") & (pl.col("tour_num") == 1)).select(
+        pl.col("person").alias("chauffeur"), pl.col(tkey).alias("first_mand_tour")
+    )
+    b = b.join(mand, on="chauffeur", how="left")
+    if b.filter((pl.col("escort_type") == "ride_share") & pl.col("first_mand_tour").is_null()).height:
+        raise SpecError("escorting.tours: a ride share bundle's chauffeur has no mandatory tour to share")
+    b = b.sort(["household", pl.col("direction") != "inbound", "bundle_num"])  # inbound before outbound
+    return b.with_columns(bundle_id=pl.col("household") * 10 + pl.int_range(1, pl.len() + 1).over("household"))
+
+
+def _pure_escort_tours(ctx, b: pl.DataFrame) -> pl.DataFrame:
+    """Add a tour from home for each pure escort bundle: its chauffeur's, to the last school,
+    starting (outbound) or ending (inbound) at the school times; end equals start until
+    non-mandatory tour scheduling gives the other half its hours."""
+    (tkey,) = _keys(ctx, "tours")
+    out = pl.col("direction") == "outbound"
+    pe = (
+        b.filter(pl.col("escort_type") == "pure_escort")
+        .with_columns(
+            destination=pl.col("school_destinations").list.last(),
+            start=pl.when(out).then(pl.col("school_starts").list.first()).otherwise(pl.col("school_ends").list.last()),
+        )
+        .sort(["household", "chauffeur", "start", "bundle_id"])
+        .with_columns(
+            next_pure_escort_start=pl.col("start").shift(-1).over("chauffeur").fill_null(0),
+            tour_num=pl.int_range(1, pl.len() + 1).over("chauffeur"),
+            tour_count=pl.len().over("chauffeur"),
+        )
+    )
+    if not pe.height:
+        return pe.select("bundle_id", pl.lit(None, pl.Int64).alias(tkey))
+    pe = pe.with_columns(pl.Series(tkey, ctx.world.new_keys("tours", pe.height)))
+    rows = pe.select(
+        tkey,
+        tour_type=pl.lit("escort"),
+        tour_category=pl.lit("non_mandatory"),
+        tour_num=pl.col("tour_num").cast(pl.Int64),
+        tour_count=pl.col("tour_count").cast(pl.Int64),
+        tour_type_num=pl.col("tour_num").cast(pl.Int64),
+        tour_type_count=pl.col("tour_count").cast(pl.Int64),
+        start=pl.col("start"),
+        end=pl.col("start"),
+        duration=pl.lit(0, pl.Int64),
+        number_of_participants=pl.lit(1, pl.Int64),
+        school_esc_outbound=pl.when(out).then(pl.lit("pure_escort")),
+        school_esc_inbound=pl.when(~out).then(pl.lit("pure_escort")),
+        num_escortees=pl.col("num_escortees"),
+        school_escort_direction=pl.col("direction"),
+        next_pure_escort_start=pl.col("next_pure_escort_start"),
+    )
+    attrs = ctx.project.declarations.entities["tours"].attrs
+    rows = rows.with_columns(pl.lit(None).alias(a) for a in attrs if a not in rows.columns)
+    ids = pe[tkey].to_numpy()
+    ctx.world.add("tours", rows, ctx.year)
+    ctx.world.link("tours.person", ids, pe["chauffeur"].to_numpy(), ctx.year)
+    ctx.world.link("tours.destination", ids, pe["destination"].to_numpy(), ctx.year)
+    ctx.world.remove("tours", ids, ctx.year + 1)
+    return pe
+
+
+def _move_tours(ctx, b: pl.DataFrame, tkey: str) -> None:
+    """Mark the escorted half tours (school_esc_outbound, school_esc_inbound), set the
+    chauffeur tours' num_escortees, and move the tours to the bundles' times: an outbound
+    bundle sets its tours' start to the first school start, an inbound one their end to the
+    last school end (an end before the start becomes the start)."""
+    tours_now = ctx.table("tours")
+    kids = b.select("bundle_id", "direction", "escort_type", pl.col("school_tour_ids").alias("tour")).explode("tour")
+    chauf = b.select("bundle_id", "direction", "escort_type", pl.col("chauffeur_tour").alias("tour"))
+    first_start = b.select("bundle_id", s=pl.col("school_starts").list.first(), e=pl.col("school_ends").list.last())
+    tagged = (
+        pl.concat([kids, chauf])
+        .join(first_start, on="bundle_id")
+        .sort([pl.col("escort_type") == "pure_escort", "bundle_id"])
+    )
+    cols = []
+    for direction in ("outbound", "inbound"):
+        d = tagged.filter(pl.col("direction") == direction).unique("tour", keep="last", maintain_order=True)
+        cols.append(d.select("tour", pl.col("escort_type").alias(f"school_esc_{direction}")))
+    times = tagged.sort("bundle_id")
+    out_start = times.filter(pl.col("direction") == "outbound").unique("tour", keep="last").select("tour", _start="s")
+    in_end = times.filter(pl.col("direction") == "inbound").unique("tour", keep="last").select("tour", _end="e")
+    n = (
+        b.sort("bundle_id")
+        .unique("chauffeur_tour", keep="first")
+        .select(pl.col("chauffeur_tour").alias("tour"), pl.col("num_escortees").alias("_n"))
+    )
+    touched = tagged.select("tour").unique()
+    for df in (*cols, out_start, in_end, n):
+        touched = touched.join(df, on="tour", how="left")
+    now = tours_now.select(pl.col(tkey).alias("tour"), "start", "end", "num_escortees").join(touched, on="tour")
+    start = pl.coalesce("_start", "start")
+    end = pl.coalesce("_end", "end")
+    upd = now.with_columns(start=start, end=pl.max_horizontal(end, start)).select(
+        pl.col("tour").alias(tkey),
+        "school_esc_outbound",
+        "school_esc_inbound",
+        pl.coalesce("_n", "num_escortees").cast(pl.Int64).alias("num_escortees"),
+        "start",
+        "end",
+        (pl.col("end") - pl.col("start")).alias("duration"),
+    )
+    alts = ctx.table(TDD).select("start", "end")
+    bad = upd.join(alts, on=["start", "end"], how="anti")
+    if bad.height:
+        raise SpecError(f"escorting.tours: {bad.height} escorted tours get hours that are not in {TDD}")
+    ctx.world.update("tours", upd, ctx.year)
+
+
+def _fill_windows(ctx, tkey: str) -> None:
+    """Write every scheduled tour's hours into its person's windows again, as ActivitySim
+    does after escorting, one tour per person at a time (by category and tour_num)."""
+    tt = ctx.timetable("persons", TDD)
+    (dkey,) = _keys(ctx, TDD)
+    alts = ctx.table(TDD).select(dkey, "start", "end")
+    t = (
+        ctx.table("tours")
+        .filter(pl.col("start").is_not_null() & pl.col("end").is_not_null() & pl.col("person").is_not_null())
+        .join(alts, on=["start", "end"], how="inner")
+    )
+    for _, g in t.group_by(["tour_category", "tour_num"], maintain_order=True):
+        tt.assign(g["person"].to_numpy(), tt.alt_positions(g[dkey].to_numpy()))
+
+
+# ---- tour numbers again, once non-mandatory tours exist (escorting.number_tours) ----
+
+
+def number_tours(ctx) -> None:
+    """ActivitySim's recompute_tour_count_statistics: tour_num and tour_count over each
+    person's tours, tour_type_num and tour_type_count over their tours of each type, all
+    in the order the tours were made, so pure escort tours count among the others."""
+    (tkey,) = _keys(ctx, "tours")
+    t = ctx.table("tours").filter(pl.col("person").is_not_null()).sort(tkey)
+    if not t.height:
+        return
+    upd = t.select(
+        tkey,
+        tour_num=pl.int_range(1, pl.len() + 1).over("person"),
+        tour_count=pl.len().over("person"),
+        tour_type_num=pl.int_range(1, pl.len() + 1).over("person", "tour_type"),
+        tour_type_count=pl.len().over("person", "tour_type"),
+    ).with_columns(pl.exclude(tkey).cast(pl.Int64))
+    ctx.world.update("tours", upd, ctx.year)
+
+
+# ---- the school escort trips (escorting.trips) ----
+
+
+def trips(ctx) -> None:
+    """Put each bundle's trips in place of the trips stop frequency made on the half tours
+    it escorts: the chauffeur's (to each school and on to the mandatory tour, or from the
+    mandatory tour or home to each school and back home) and each child's (module doc)."""
+    hkey, tkey, rkey, bkey = _keys(ctx, "households", "tours", "trips", "escort_bundles")
+    b = ctx.table("escort_bundles")
+    if not b.height:
+        return
+    tours_now = ctx.table("tours")
+    home = ctx.table("households").select(pl.col(hkey).alias("household"), pl.col("home_zone").alias("_home"))
+    chauf = tours_now.select(
+        pl.col(tkey).alias("chauffeur_tour"),
+        pl.col("destination").alias("_work"),
+        pl.col("tour_type").alias("_purpose"),
+    )
+    b = b.join(home, on="household", how="left").join(chauf, on="chauffeur_tour", how="left")
+    b = b.with_columns(
+        *(
+            _split(c).alias(c)
+            for c in ("escortees", "school_destinations", "school_starts", "school_ends", "school_tour_ids")
+        )
+    ).sort(bkey)
+    made = [t for row in b.iter_rows(named=True) for t in _bundle_trips(row, bkey)]
+    new = pl.DataFrame(made, schema=TRIP_SCHEMA, orient="row")
+    # a pure escort inbound tour's way out is its own trips, not the escort trip to the first school
+    new = new.join(
+        tours_now.select(pl.col(tkey).alias("tour"), "school_escort_direction"),
+        on="tour",
+        how="left",
+        maintain_order="left",
+    ).filter(
+        pl.col("school_escort_direction").is_null()
+        | ((pl.col("school_escort_direction") == "outbound") == (pl.col("direction") == "out"))
+    )
+    new = new.with_columns(
+        trip_num=pl.int_range(1, pl.len() + 1).over("tour", "direction"),
+        trip_count=pl.len().over("tour", "direction"),
+    )
+    escorted = tours_now.select(pl.col(tkey).alias("tour"), "school_esc_outbound", "school_esc_inbound")
+    old = ctx.table("trips").join(escorted, on="tour", how="inner")
+    gone = old.filter(
+        ~pl.col("school_escort").fill_null(False)
+        & (
+            ((pl.col("direction") == "out") & pl.col("school_esc_outbound").is_not_null())
+            | ((pl.col("direction") == "in") & pl.col("school_esc_inbound").is_not_null())
+        )
+    )
+    if gone.height:
+        ctx.world.remove("trips", gone[rkey].to_numpy(), ctx.year)
+    ids = ctx.world.new_keys("trips", new.height)
+    rows = new.select(
+        pl.Series(rkey, ids),
+        "direction",
+        pl.col("trip_num").cast(pl.Int64),
+        pl.col("trip_count").cast(pl.Int64),
+        "purpose",
+        failed=pl.lit(False),
+        depart=pl.col("depart"),
+        school_escort=pl.lit(True),
+        escort_participants=pl.col("escort_participants"),
+        num_escortees=pl.col("num_escortees"),
+    )
+    attrs = ctx.project.declarations.entities["trips"].attrs
+    rows = rows.with_columns(pl.lit(None).alias(a) for a in attrs if a not in rows.columns)
+    ctx.world.add("trips", rows, ctx.year)
+    for link in ("tour", "person", "origin", "destination", "bundle"):
+        ctx.world.link(f"trips.{link}", ids, new[link].to_numpy(), ctx.year)
+    ctx.world.remove("trips", ids, ctx.year + 1)
+    _stop_frequency(ctx, tkey, new["tour"].unique())
+
+
+TRIP_SCHEMA = {
+    "tour": pl.Int64,
+    "person": pl.Int64,
+    "bundle": pl.Int64,
+    "direction": pl.String,
+    "purpose": pl.String,
+    "origin": pl.Int64,
+    "destination": pl.Int64,
+    "depart": pl.Int64,
+    "escort_participants": pl.String,
+    "num_escortees": pl.Int64,
+}
+
+
+def _bundle_trips(r: dict, bkey: str) -> list[tuple]:
+    """The bundle's trips in travel order: (tour, person, bundle, direction, purpose, origin,
+    destination, depart, escort_participants, num_escortees)."""
+    kids, schools, n = r["escortees"], r["school_destinations"], len(r["escortees"])
+    out, home, ride = r["direction"] == "outbound", r["_home"], r["escort_type"] == "ride_share"
+    depart = min(r["school_starts"]) if out else max(r["school_ends"])
+    made: list[tuple] = []
+
+    def leg(tour, person, steps, origin):
+        # steps: (direction, purpose, destination, children in the car)
+        for direction, purpose, dest, car in steps:
+            made.append(
+                (tour, person, r[bkey], direction, purpose, origin, dest, depart, "_".join(map(str, car)), len(car))
+            )
+            origin = dest
+
+    if out:  # drop-off: to each school in turn, then (ride share) on to the mandatory tour
+        steps = [("out", "escort", schools[i], kids[i:]) for i in range(n)]
+        if ride:
+            steps.append(("out", r["_purpose"], r["_work"], []))
+        leg(r["chauffeur_tour"], r["chauffeur"], steps, home)
+        for k in range(n):
+            mine = [("out", "school" if i == k else "escort", schools[i], kids[i:]) for i in range(k + 1)]
+            leg(r["school_tour_ids"][k], kids[k], mine, home)
+    else:  # pick-up: from the mandatory tour (or home) to each school, then home
+        first = "in" if ride else "out"  # a pure escort chauffeur's first trip is the way out
+        steps = [(first if i == 0 else "in", "escort", schools[i], kids[:i]) for i in range(n)]
+        steps.append(("in", "home", home, kids))
+        leg(r["chauffeur_tour"], r["chauffeur"], steps, r["_work"] if ride else home)
+        for k in range(n):
+            mine = [
+                ("in", "home" if i == n - 1 else "escort", home if i == n - 1 else schools[i + 1], kids[: i + 1])
+                for i in range(k, n)
+            ]
+            leg(r["school_tour_ids"][k], kids[k], mine, schools[k])
+    return made
+
+
+def _stop_frequency(ctx, tkey: str, tours_changed: pl.Series) -> None:
+    """The escorted tours' stop_frequency again, from the trips they now have."""
+    t = ctx.table("trips").filter(pl.col("tour").is_in(tours_changed.implode()))
+    n = t.group_by("tour").agg(o=(pl.col("direction") == "out").sum() - 1, i=(pl.col("direction") == "in").sum() - 1)
+    upd = n.select(
+        pl.col("tour").alias(tkey),
+        stop_frequency=pl.format("{}out_{}in", "o", "i"),
+    )
+    ctx.world.update("tours", upd, ctx.year)
+
+
+# ---- escorted children travel by their chauffeur's mode (escorting.tour_modes, trip_modes) ----
+
+
+def tour_modes(ctx) -> None:
+    """ActivitySim's force_escortee_tour_modes_to_match_chauffeur: each escorted child's
+    school tour takes the mode of the chauffeur tour (the outbound bundle's when both
+    directions are escorted)."""
+    (tkey,) = _keys(ctx, "tours")
+    b = ctx.table("escort_bundles")
+    if not b.height:
+        return
+    modes = ctx.table("tours").select(pl.col(tkey).alias("chauffeur_tour"), "tour_mode")
+    m = (
+        b.sort(_keys(ctx, "escort_bundles")[0])
+        .select("chauffeur_tour", _split("school_tour_ids").alias(tkey))
+        .explode(tkey)
+        .join(modes, on="chauffeur_tour", how="left")
+        .unique(tkey, keep="last", maintain_order=True)
+        .select(tkey, "tour_mode")
+    )
+    ctx.world.update("tours", m, ctx.year)
+
+
+def trip_modes(ctx) -> None:
+    """ActivitySim's force_escortee_trip_modes_to_match_chauffeur: each school escort trip
+    of a child takes the mode of the chauffeur's trip of the same bundle that carries the
+    same children to the same place."""
+    rkey, bkey = _keys(ctx, "trips", "escort_bundles")
+    b = ctx.table("escort_bundles").select(pl.col(bkey).alias("bundle"), "chauffeur")
+    t = ctx.table("trips").filter(pl.col("school_escort").fill_null(False)).join(b, on="bundle", how="inner")
+    on = ["bundle", "destination", "escort_participants"]
+    drivers = t.filter(pl.col("person") == pl.col("chauffeur")).select(*on, pl.col("trip_mode").alias("_mode"))
+    kids = t.filter(pl.col("person") != pl.col("chauffeur")).join(drivers.unique(on), on=on, how="inner")
+    if kids.height:
+        ctx.world.update("trips", kids.select(rkey, pl.col("_mode").alias("trip_mode")), ctx.year)
