@@ -49,6 +49,7 @@ def test_starter_project_runs_activitysim_models_in_order():
         "atwork_subtour_scheduling",
         "atwork_subtour_mode_choice",
         "stop_frequency",
+        "trip_purpose",
     ]
 
 

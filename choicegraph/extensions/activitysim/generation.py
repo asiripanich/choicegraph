@@ -30,6 +30,8 @@ The step's `with:` names everything the rows get, so nothing is hidden:
     lasts: year                       # year: the rows are gone next year; forever: they stay
     add: 1                            # optional: each type gets this many rows more than its
                                       # count (a tour leg has one trip more than it has stops)
+    last:                             # optional: columns the last row of each type takes from
+      purpose: {out: primary_purpose, in: return_purpose}   # a chooser column, by type
     extend:                           # optional: ActivitySim's extend_tour_counts
       probs: non_mandatory_tour_frequency_extension_probs.csv   # beside package.yaml
       by: [ptype, has_mandatory_tour, has_joint_tour]           # chooser columns the file matches
@@ -53,7 +55,7 @@ import polars as pl
 from ...core.choice import run_named
 from ...spec import SpecError
 
-_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts", "links", "extend", "add"}
+_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts", "links", "extend", "add", "last"}
 _EXTEND = ["0_tours", "1_tours", "2_tours"]
 _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
@@ -89,7 +91,8 @@ def generation(step, model, compiled):
     if rows.height:
         entity = step.project.declarations.entities[opts["makes"]]
         keys = step.world.new_keys(opts["makes"], rows.height)
-        new = rows.drop("_parent").with_columns(pl.Series(entity.key, keys))
+        new = rows.drop("_parent", "_last").with_columns(pl.Series(entity.key, keys))
+        new = new.with_columns(_last_values(step, model, opts, choosers, rows))
         new = new.with_columns(
             pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns
         )  # filled later (start, end)
@@ -148,6 +151,27 @@ def _set_links(step, model, opts, choosers, rows, keys) -> None:
             step.world.link(link.id, np.concatenate(src), np.concatenate(dst).astype(np.int64), step.year)
 
 
+def _last_values(step, model, opts, choosers, rows) -> list[pl.Series]:
+    """last: the last new row of each type takes its chooser's value of the column its type
+    names; the other rows are left empty."""
+    at = _rows_at(step, model, choosers, rows)
+    types, last = rows[opts["columns"]["type"]].to_numpy(), rows["_last"].to_numpy()
+    out = []
+    for name, by_type in (opts.get("last") or {}).items():
+        if name not in step.project.declarations.entities[opts["makes"]].attrs:
+            raise SpecError(f"{model.name}: last: {name!r} is not a column of {opts['makes']}")
+        values = np.full(rows.height, None, dtype=object)
+        for typ, col in by_type.items():
+            if typ not in opts["types"] or col not in choosers.columns:
+                raise SpecError(
+                    f"{model.name}: last: {name}: {typ}: {col} needs a type in types: and a column of {model.choosers}"
+                )
+            m = (types == typ) & last
+            values[m] = choosers[col].to_numpy()[at[m]]
+        out.append(pl.Series(name, values.tolist()))
+    return out
+
+
 def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     """One row per count of each type in each logged choice row.
 
@@ -168,6 +192,7 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
         out[cols["type_num"]] = type_num
     if "type_count" in cols:
         out[cols["type_count"]] = np.repeat(per, n, axis=0)[np.arange(len(parent)), type_idx] if n.sum() else num
+    out["_last"] = type_num == (np.repeat(per, n, axis=0)[np.arange(len(parent)), type_idx] if n.sum() else num)
     df = pl.DataFrame(out)
     for c, v in (opts.get("set") or {}).items():
         df = df.with_columns(pl.lit(v).alias(c))

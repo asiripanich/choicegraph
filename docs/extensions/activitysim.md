@@ -33,7 +33,7 @@ covers every model ActivitySim 1.6.0 registers.
 
 | group | models | status |
 | --- | --- | --- |
-| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode and at-work subtour mode done on MTC |
+| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table) |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC |
@@ -263,6 +263,17 @@ own tours over 4 seeds, the spec with ActivitySim's lookup predicts ActivitySim'
 within noise (chi-square 19.5 on 15 degrees of freedom), and with the household's own
 count it expects 0.6 points more tours without stops (75.4% against 74.8%).
 
+`activitysim.trip_purpose` gives each stop its purpose. As in ActivitySim, the last trip
+of each direction has no choice to make: stop frequency gives it the tour's
+`primary_purpose` on the way out and `return_purpose` on the way back (home, or work for
+an at-work subtour; the stop frequency spec's `prepare:` names it). The other trips draw
+from ActivitySim's `trip_purpose_probs.csv`, unchanged, as a
+[probability table](../models/spec.md#probability-tables) matched on the tour's primary
+purpose, the direction, the person type and the tour's start hour. On ActivitySim's own
+15,519 intermediate trips over 4 seeds, the table predicts ActivitySim's purposes within
+noise (chi-square 1.4 on 7 degrees of freedom), and every last trip gets ActivitySim's
+rule.
+
 ## Kinds
 
 ### accessibility
@@ -338,6 +349,7 @@ work_and_school,1,1
     links: {destination: {work: work_zone, school: school_zone}}   # optional
     lasts: year                  # year: the rows are gone next year; forever: they stay
     add: 1                       # optional: rows each type gets beyond its count
+    last: {purpose: {out: primary_purpose, in: return_purpose}}   # optional
 ```
 
 `links:` gives each new row a link, by its type, from the chooser's links: a work
@@ -375,7 +387,9 @@ probabilities file beside `package.yaml` with the `by:` chooser columns,
 ```
 
 `add: 1` gives each type one row more than its count, as stop frequency's trips: a tour
-leg has one trip more than it has stops. `columns:` needs `type`; the numbering columns
+leg has one trip more than it has stops. `last:` gives the last row of each type a column
+from the chooser's columns, by type, and leaves the other rows empty: a leg's last trip
+takes the tour's purpose. `columns:` needs `type`; the numbering columns
 are optional. In a micro run each
 chooser gets the rows of its chosen alternative. In a fractional run a segment gets
 the rows of every alternative, each weighted by the segment's weight times the

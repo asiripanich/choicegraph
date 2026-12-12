@@ -12,6 +12,7 @@ prepare:
     # tours merged with persons_merged of the tour's person (a joint tour's point person);
     # a subtour starts from its work tour's destination
     origin: where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id)
+    return_purpose: where(tour_category == 'atwork', 'work', 'home')  # the last trip back's purpose
     hhsize: person.household.hhsize
     income_in_thousands: person.household.income_in_thousands
     auto_ownership: person.household.auto_ownership
