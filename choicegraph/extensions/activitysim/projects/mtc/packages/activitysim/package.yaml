@@ -59,3 +59,5 @@ steps:
     with: {counts: atwork_subtour_frequency_alternatives.csv}
   - use: activitysim.atwork_subtour_destination
     spec: models/atwork_subtour_destination.yaml
+  - use: activitysim.atwork_subtour_scheduling
+    spec: models/atwork_subtour_scheduling.yaml
