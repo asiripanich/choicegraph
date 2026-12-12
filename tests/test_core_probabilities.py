@@ -33,6 +33,7 @@ True,True,18,64,1,0,0
 True,False,18,64,0,1,0
 True,True,65,120,0,2,0
 True,False,65,120,2,2,0
+# lines starting with # are comments
 """
 
 DATA = """
