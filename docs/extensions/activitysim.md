@@ -30,7 +30,7 @@ covers every model ActivitySim 1.6.0 registers.
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency done on MTC |
-| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint and non-mandatory tour scheduling done on MTC |
+| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
 
@@ -219,6 +219,14 @@ sample spec. As in ActivitySim, the logsum's choosers carry the person's columns
 atwork purpose but no parent tour. Over 4 seeds the mean distance from the workplace was
 0.70 miles here and 0.71 in ActivitySim (1.4 se), with 11.9% and 11.2% in the workplace
 zone.
+
+`activitysim.atwork_subtour_scheduling` gives each subtour its start and end hours with
+`sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end]}`: only the
+parent work tour's hours are free, so the first subtour fits inside the work tour and the
+second around the first. Its `prepare:` block reads the off-peak auto time from the
+workplace to the subtour's destination and back. Over 4 seeds no subtour fell outside its
+work tour, and the mean start was 11.75 here and 11.71 in ActivitySim (0.8 se), with mean
+duration 0.83 and 0.81 hours.
 
 ## Kinds
 

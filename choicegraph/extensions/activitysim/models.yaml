@@ -184,6 +184,13 @@ models:
       each zone, from the person's workplace. Sets the tours' destination link.
     choosers: tours
     link: destination
+  atwork_subtour_scheduling:
+    description: >
+      Each at-work subtour's start and end hour (ActivitySim's atwork_subtour_scheduling),
+      among the tdd_alts table, inside its parent work tour's hours, the work tour's first
+      subtour before its second. The spec's sequence: block names the parent tour as the
+      timetable (inside: its start and end) and keeps start, end and duration on the tours.
+    choosers: tours
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
