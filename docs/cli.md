@@ -1,0 +1,121 @@
+# Command line
+
+```console
+$ choicegraph --help
+```
+
+`python -m choicegraph` works the same when the command isn't on your path.
+
+| command | reads | does |
+|---|---|---|
+| [`lint`](#lint) | YAML only | checks declarations, models, links and measures; loads no data |
+| [`graph`](#graph) | YAML only | draws the model system |
+| [`run`](#run) | everything | lints, then runs the project in its run order |
+| [`explain`](#explain) | a saved run | says why choosers chose what they chose |
+
+## lint
+
+```console
+$ choicegraph lint examples/urban
+urban: no problems in 3 packages and 7 models (names and links checked; data is not loaded)
+```
+
+Checks entity and link declarations, model specs, chooser and alternative
+attributes, links named by `link:`, measures read and published, and Python steps
+(read from their source, not run). It exits with 1 and lists each problem when it
+finds any. `--packages travel,landuse` checks a subset.
+
+## graph
+
+```console
+$ choicegraph graph examples/urban                    # Mermaid text to stdout
+$ choicegraph graph examples/urban -o urban.html      # drawing, lint result and Mermaid in one page
+$ choicegraph graph examples/urban -o urban.svg       # also .dot, .json, .mmd, .md
+$ choicegraph graph examples/urban --packages travel -o travel.svg
+$ choicegraph graph examples/urban --io -o urban-io.svg
+```
+
+The format follows the file's extension, or `--format`. The SVG layout is built
+in, so it needs no Graphviz or network.
+
+```{image} _generated/graphs/urban.svg
+:alt: The example city: inputs on the left, one lane per package with steps numbered in run order, entities on the right
+:width: 100%
+```
+
+*The example city. <a href="graphs/urban.html">Open the interactive page</a> and hover over
+a box for its full detail.*
+
+### Reading a graph
+
+Left to right: inputs (skims, published measures), one lane per package with its
+steps numbered in run order, then the entities with link arcs between them.
+
+| box | is |
+|---|---|
+| blue, rounded | a choice model |
+| grey | a Python step |
+| amber | an entity |
+| purple | a measure one package publishes for others |
+| light grey | skims |
+
+| arrow | means |
+|---|---|
+| dark grey | next step in the run order |
+| amber | a link between entities; dashed when the link is dated |
+| purple | publishes or reads a measure |
+| blue (`--io`) | the model's chooser |
+| orange (`--io`) | where the alternatives come from |
+| green (`--io`) | what a step writes: a link, a column or new rows |
+
+With `--packages`, the graph shows one package:
+
+```{image} _generated/graphs/travel.svg
+:alt: The travel package alone: make tours, choose tour mode with skims, publish accessibility
+:width: 100%
+```
+
+## run
+
+```console
+$ choicegraph run examples/urban --out runs/base
+$ choicegraph run examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
+```
+
+| option | meaning |
+|---|---|
+| `--years 2026-2040` or `--years 2031` | years to run; default is `run.years` in `project.yaml` |
+| `--packages a,b` | run a subset of packages |
+| `--mode micro` or `--mode fractional` | individuals, or weighted segments |
+| `--no-base` | skip the base-year packages |
+| `--option name=value` | a data option, repeatable |
+| `--run-id` | the run's id in the choice log |
+| `--out folder` | save the world and the choice log for `explain` and later queries |
+| `-q` | no progress output |
+
+`run` lints first and runs nothing if lint finds a problem.
+
+## explain
+
+```console
+$ choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
+$ choicegraph explain runs/base tour_mode --year 2031 --shares
+```
+
+| option | meaning |
+|---|---|
+| `--year` | one year |
+| `--where name=value` | a filter on the log or the chosen option's attributes, repeatable |
+| `--top` | how many reasons to list (default 2) |
+| `--shares` | weighted shares by option instead of reasons |
+
+## Planned commands
+
+:::{note}
+**Planned:**
+
+- `choicegraph check`: everything `lint` checks, plus input files against
+  `inputs.yaml`, constants and scenarios; runs no model.
+- `choicegraph trace tours.cars`: where a column comes from and which models use it.
+- `choicegraph run . --scenario free_bus`: run a scenario into `outputs/free_bus/`.
+:::
