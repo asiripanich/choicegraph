@@ -308,7 +308,7 @@ def run_named(compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, year: int
 
 def run_entity(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.DataFrame, alternatives: pl.DataFrame,
                world, *, year: int, streams: RandomStreams, kind: str = "micro",
-               explain: bool = True) -> ChoiceResult:
+               explain: bool = True, table=None) -> ChoiceResult:
     """A choice among entities, with capacity balancing when the spec asks for it."""
     decl = world.decl
     akey = decl.entities[model.alternatives].key
@@ -340,7 +340,8 @@ def run_entity(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.
         return ChoiceResult(model.name, model.chooser, np.empty(0, np.int64), np.empty(0, np.int64),
                             np.empty(0), np.empty(0), np.empty(0), kind, alternatives=model.alternatives,
                             alt_ids=alternatives[akey].to_numpy())
-    ctx = snap.context(model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives)
+    ctx = snap.context(model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives,
+                       table=table)
     bound = compiled.bind(ctx)
     U0 = bound.utilities()
     alt_ids = bound.alt_ids.astype(np.int64)
