@@ -106,6 +106,9 @@ steps:
     spec: models/trip_purpose.yaml
   - use: activitysim.trip_destination
     spec: models/trip_destination.yaml
+  - python: trips.trip_purpose_and_destination
+    description: another try for the legs whose stops found no zone; what still fails is dropped
+    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}   # MAX_ITERATIONS
   # ARC chooses the hours each tour spends on its stops, then each trip's hour: to run it,
   # put these two steps in place of trip_scheduling
   #   - use: activitysim.trip_scheduling_choice
