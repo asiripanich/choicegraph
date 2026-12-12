@@ -1,8 +1,8 @@
 # ActivitySim's workplace location (prototype_mtc workplace_location.csv): each
 # worker chooses a work zone. The size of a zone is its employment weighted by the
 # worker's income segment (destination_choice_size_terms.csv); the coefficients
-# file holds the weights. Every zone is an alternative (ActivitySim samples 30;
-# with 25 zones the full choice set is the same model).
+# file holds the weights. Each chooser picks among 30 zones drawn
+# from the simpler sample model, as ActivitySim does.
 model: workplace_location
 unit: persons
 filter: chooser.is_worker
@@ -10,6 +10,7 @@ alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
 coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: workplace_location_sample.yaml}   # SAMPLE_SIZE
 
 prepare:
   derived:
