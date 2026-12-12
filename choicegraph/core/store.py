@@ -9,7 +9,7 @@ the building row. Only changed rows are stored, which keeps a 15-year run
 close to the size of one year.
 
     world.add("firms", df, year=2026)
-    world.link("occupies", firm_ids, bldg_ids, year=2026)     # closes the old link
+    world.link("building", firm_ids, bldg_ids, year=2026)     # closes the old link
     world.update("buildings", df_with_new_price, year=2031)
     world.remove("persons", dead_ids, year=2031)              # also ends their links
     snap = world.snapshot(2031)
@@ -312,7 +312,7 @@ class Snapshot:
         return df
 
     def path_values(self, name: str, df: pl.DataFrame, path: str) -> pl.Series:
-        """Values of a link path (located_on.zone_id) aligned to the rows of df."""
+        """Values of a link path (parcel.zone_id) aligned to the rows of df."""
         resolved = self.world.decl.resolve_path(name, path)
         if resolved is None:
             raise DataError(f"{name}: link path {path!r} does not resolve")
@@ -332,8 +332,8 @@ class Snapshot:
     def relations(self, chooser: str) -> dict[str, tuple[str, str]]:
         """Spec namespaces reachable from a chooser through one-target links.
 
-        Each link is a namespace (made_by.age) and so is the target entity's
-        alias (person.age); further hops chain (hh = person.member_of).
+        Each link is a namespace (person.age from tours) and so is the target
+        entity's alias where it has one; further hops chain (hh = person.household).
         """
         decl = self.world.decl
         out: dict[str, tuple[str, str]] = {}

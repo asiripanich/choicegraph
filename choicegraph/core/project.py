@@ -26,7 +26,7 @@ Each package runs its steps in order. A model step logs every choice, then
 
     as: relocating     makes the choice a column of the chooser for the rest
                        of the year (a view of the log, not a stored column)
-    link: occupies     moves the chooser to the chosen entity (a dated link)
+    link: building     moves the chooser to the chosen entity (a dated link)
     then: steps.fn     calls fn(step, result) to apply anything else
 """
 from __future__ import annotations

@@ -12,4 +12,4 @@ steps:
     as: {moving: move}
   - python: steps.vacant_dwellings
   - model: models/residential_location.yaml
-    link: lives_in
+    link: home_zone

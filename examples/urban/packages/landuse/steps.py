@@ -6,7 +6,7 @@ import polars as pl
 def vacant_floorspace(step):
     """Floorspace each building has left once firms that move have gone."""
     firms = step.table("firms").filter(~pl.col("relocating"))
-    used = firms.group_by(pl.col("occupies").alias("bldg_id")).agg(
+    used = firms.group_by(pl.col("building").alias("bldg_id")).agg(
         (pl.col("space_need") * pl.col("weight")).sum().alias("used"))
     b = step.table("buildings").join(used, on="bldg_id", how="left").with_columns(pl.col("used").fill_null(0.0))
     step.attach("buildings", b.select("bldg_id", (pl.col("floorspace") - pl.col("used")).clip(0)
