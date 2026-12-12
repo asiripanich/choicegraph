@@ -69,8 +69,9 @@ leaves open (a file of its own, say) but not change the extension's.
 
 A model whose choosers are only some rows of the table says which with ``filter:``,
 an expression in the spec grammar, joined to the spec's own filter with ``and``.
-Two models can then share one spec, as ActivitySim's tour mode choice and at-work
-subtour mode choice share tour_mode_choice.yaml::
+Such a model is logged under its own name, not the spec's, so two models can share
+one spec, as ActivitySim's tour mode choice and at-work subtour mode choice share
+tour_mode_choice.yaml::
 
       atwork_subtour_mode_choice:
         choosers: tours
