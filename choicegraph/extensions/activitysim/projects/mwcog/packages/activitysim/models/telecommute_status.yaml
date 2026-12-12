@@ -1,0 +1,21 @@
+model: telecommute_status
+type: mnl
+unit: persons
+filter: chooser.is_worker                 # CHOOSER_FILTER_COLUMN_NAME, as in ActivitySim
+coefficients: telecommute_status.csv
+alternatives: [telecommuting, commuting]
+# SANDAG ABM3's spec: the odds of telecommuting today are the days a week telecommuted
+# against the days commuted. SANDAG has 1, 2, 3 or 4 days; MWCOG's telecommute frequency
+# has 1_day_week, 2_3_days_week and 4_days_week, so 2_3_days_week counts as 2.5 days.
+availability:
+  telecommuting: not (chooser.telecommute_frequency == 'No_Telecommute')
+  commuting: not chooser.work_from_home
+utilities:
+  telecommuting: |-
+    p.coef_one * (chooser.telecommute_frequency == '4_days_week') * log(4)
+    + p.coef_one * (chooser.telecommute_frequency == '2_3_days_week') * log(2.5)
+    + p.coef_one * (chooser.telecommute_frequency == '1_day_week') * log(1)
+  commuting: |-
+    p.coef_one * (chooser.telecommute_frequency == '4_days_week') * log(1)
+    + p.coef_one * (chooser.telecommute_frequency == '2_3_days_week') * log(2.5)
+    + p.coef_one * (chooser.telecommute_frequency == '1_day_week') * log(4)

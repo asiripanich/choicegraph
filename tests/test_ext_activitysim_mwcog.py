@@ -14,6 +14,7 @@ MODELS = [
     "auto_ownership",
     "free_parking",
     "telecommute_frequency",
+    "telecommute_status",
 ]
 
 
