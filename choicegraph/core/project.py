@@ -46,6 +46,7 @@ from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
 from ..spec import ChoiceModel, Lookup, Sample, SpecError, load_sample_spec, load_spec
+from ..timetable import Timetable
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     ChoiceResult,
@@ -716,6 +717,26 @@ class StepContext:
 
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         self.project.attach(entity, self.year, df)
+
+    def timetable(self, owner: str, alternatives: str) -> Timetable:
+        """The year's time windows of `owner` (e.g. persons) over the start-end table
+        `alternatives` (e.g. tdd_alts): the windows scheduling models fill and read. A
+        python step that adds or moves scheduled tours writes their footprints here
+        (Timetable.assign), so later scheduling steps see them."""
+        decl = self.project.declarations
+        for name in (owner, alternatives):
+            if name not in decl.entities:
+                raise SpecError(f"{self.step.label}: timetable names {name!r}, which is not a table")
+        alts = self.table(alternatives)
+        owners = self.table(owner)[decl.entities[owner].key].to_numpy()
+        return timetable_for(
+            self.project._timetables,
+            (self.year, owner, alternatives),
+            alts,
+            decl.entities[alternatives].key,
+            owners,
+            self.step.label,
+        )
 
     def publish(self, measure: str, df: pl.DataFrame) -> None:
         if measure.split(".")[0] != self.package.name:

@@ -30,6 +30,7 @@ prepare:
     is_joint: "False"
     is_atwork_subtour: "False"
     is_escort: "False"
+    escortees_in_car: 0
     free_parking_available: "False"
 
 alternatives: [zone]

@@ -199,6 +199,9 @@ entities:
       # ActivitySim's zone ids: -1 with no work or school place
       workplace_zone_id: where(work_zone >= 0, work_zone, -1)
       school_zone_id: where(school_zone >= 0, school_zone, -1)
+      # school escorting's order of the children in a car (escorting.tours, with: order), as
+      # school_escorting_preprocessor's time_home_to_school
+      time_home_to_school: where(school_zone >= 0, skim('SOV_TIME', 'AM', home_zone_id, school_zone), 0)
       # annotate_persons_mtf.csv
       work_and_school_and_worker: (mandatory_tour_frequency == 'work_and_school') and is_worker
       work_and_school_and_student: (mandatory_tour_frequency == 'work_and_school') and is_student
@@ -281,6 +284,14 @@ entities:
       # the hours out and back that trip_scheduling_choice chose (0 for a tour with no stops)
       outbound_duration: max(leg_schedule.outbound_duration, 0)
       inbound_duration: max(leg_schedule.inbound_duration, 0)
+      # school escorting (escorting.tours): the escorted half tours and the pure escort tours,
+      # false (not empty) on the other tours
+      is_outbound_school_escort: where(school_esc_outbound == 'ride_share' or school_esc_outbound == 'pure_escort', True, False)
+      is_inbound_school_escort: where(school_esc_inbound == 'ride_share' or school_esc_inbound == 'pure_escort', True, False)
+      is_outbound_pure_escort: where(school_escort_direction == 'outbound', True, False)
+      is_inbound_pure_escort: where(school_escort_direction == 'inbound', True, False)
+      is_pure_escort: is_outbound_pure_escort or is_inbound_pure_escort
+      escortees_in_car: where(num_escortees > 0, num_escortees, 0)   # tour mode choice's school escort lines
   trips:
     key: trip_id
     attrs: []

@@ -59,6 +59,9 @@ steps:
     spec: models/school_escorting_inbound.yaml
   - use: activitysim.school_escorting_outbound_cond
     spec: models/school_escorting_outbound_cond.yaml
+  - python: escorting.tours
+    description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
+    with: {order: time_home_to_school}   # drop-off order: nearest school first
   # prototype_mtc again
   # SANDAG ABM3 chooses joint tours and their parties at once: to run it, put this step in
   # place of joint_tour_frequency and joint_tour_composition
@@ -81,6 +84,8 @@ steps:
       extend:
         probs: models/non_mandatory_tour_frequency_extension_probs.csv
         by: [ptype, has_mandatory_tour, has_joint_tour]
+  - python: escorting.number_tours
+    description: each person's tours numbered again, the pure escort tours among them
   - use: activitysim.non_mandatory_tour_destination
     spec: models/non_mandatory_tour_destination.yaml
   - use: activitysim.non_mandatory_tour_scheduling
@@ -90,6 +95,8 @@ steps:
     with: {levels: [1, 2, 3.5]}   # OCCUPANCY_LEVELS
   - use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml
+  - python: escorting.tour_modes
+    description: escorted children's school tours take their chauffeur's tour mode
   - use: activitysim.atwork_subtour_frequency
     spec: models/atwork_subtour_frequency.yaml
     with: {counts: subtour_alts}
@@ -102,6 +109,8 @@ steps:
   - use: activitysim.stop_frequency
     spec: models/stop_frequency.yaml
     with: {counts: stop_alts}
+  - python: escorting.trips
+    description: the school escort trips in place of the escorted half tours' trips
   - use: activitysim.trip_purpose
     spec: models/trip_purpose.yaml
   - use: activitysim.trip_destination
@@ -120,3 +129,5 @@ steps:
     with: {first_hour: 5, max_iterations: 100}   # DEPART_ALT_BASE, MAX_ITERATIONS
   - use: activitysim.trip_mode_choice
     spec: models/trip_mode_choice.yaml
+  - python: escorting.trip_modes
+    description: escorted children's school escort trips take their chauffeur's trip mode

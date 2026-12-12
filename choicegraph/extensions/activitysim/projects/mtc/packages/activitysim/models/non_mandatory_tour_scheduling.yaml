@@ -114,4 +114,9 @@ utilities:
     + p.coef_escort_tour_duration_constants_11_to_13_hours * ((chooser.tour_type == 'escort') * (alt.duration > 10) * (alt.duration < 14))
     + p.coef_escort_tour_duration_constants_14_to_18_hours * ((chooser.tour_type == 'escort') * (alt.duration > 13) * (alt.duration < 19))
 availability:
-  tdd: tt.fits and not (alt.start < chooser.end_previous and chooser.tour_type_num > 1)
+  # prototype_mtc_extended's school escort lines: a pure escort tour keeps the hour escorting
+  # gave it (its start out, its end back) and ends before the chauffeur's next one starts
+  tdd: |-
+    tt.fits and not (alt.start < chooser.end_previous and chooser.tour_type_num > 1)
+    and not (chooser.is_outbound_pure_escort and (alt.start != chooser.start or (chooser.next_pure_escort_start > 0 and alt.end > chooser.next_pure_escort_start)))
+    and not (chooser.is_inbound_pure_escort and alt.end != chooser.end)

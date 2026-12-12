@@ -6,7 +6,8 @@ spec, a probabilities: table (one column per hour, from `first_hour` on), in the
 window the trips before it leave: out, in trip_num order, from the hour the trip before
 left; back, in reverse order, up to the hour the trip after leaves. A tour's work trips
 leave the at-work subtours' time free, and the trips back leave no earlier than the
-last trip out.
+last trip out. School escort trips (trips.school_escort, made by escorting.trips) keep
+the hour escorting gave them and are left out, as ActivitySim leaves them out.
 
 As in ActivitySim (departure mode, logic version 1), the window cuts the table's row
 without scaling it up, except for the first trip drawn in each direction; the share it
@@ -80,7 +81,10 @@ def legs(step) -> pl.DataFrame:
     decl = step.project.declarations
     tkey = decl.entities["tours"].key
     tours = step.table("tours")
-    trips = step.table("trips").select(
+    trips = step.table("trips")
+    if "school_escort" in trips.columns:  # escorting.trips gave these their hour
+        trips = trips.filter(~pl.col("school_escort").fill_null(False))
+    trips = trips.select(
         pl.col(decl.entities["trips"].key).cast(pl.Int64).alias("trip_id"),
         pl.col("tour").cast(pl.Int64),
         (pl.col("direction") == "out").alias("outbound"),

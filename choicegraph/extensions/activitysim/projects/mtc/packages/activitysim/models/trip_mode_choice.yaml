@@ -535,14 +535,15 @@ utilities:
     + p.coef_ivt[chooser.primary_purpose] * (where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school', 0.0, 1.0) * max(-15 * origin_density_index, -15))
     + p.coef_ivt[chooser.primary_purpose] * 30.0
 availability:
+  # prototype_mtc_extended's school escort lines: no driving alone with children in the car, no shared ride for two with two
   DRIVEALONEFREE: |-
-    not (sov_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail)
+    not (sov_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (chooser.num_escortees >= 1)
   DRIVEALONEPAY: |-
-    not (sovtoll_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail)
+    not (sovtoll_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (chooser.num_escortees >= 1)
   SHARED2FREE: |-
-    not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
+    not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (chooser.num_escortees >= 2)
   SHARED2PAY: |-
-    not (hov2toll_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
+    not (hov2toll_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (chooser.num_escortees >= 2)
   SHARED3FREE: |-
     not (hov3_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
   SHARED3PAY: |-
