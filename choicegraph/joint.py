@@ -65,7 +65,7 @@ import polars as pl
 
 from .data import DataContext, DataError
 from .engine import CompiledModel, _as_coef_table, _logsumexp
-from .rng import RandomStreams, StepStream
+from .rng import RandomStreams, StepStream, pick
 from .spec import SpecError
 
 UNAVAILABLE = -999.0
@@ -433,11 +433,7 @@ class BoundJoint:
         member_choice = np.empty(self.modelled.height, dtype=object)
         groups, labels = [], []
         for s, c in self.classes.items():
-            P = self.probabilities(s)
-            cum = np.cumsum(P, axis=1)
-            cum /= cum[:, -1:]
-            u = stream.uniform(c["groups"], 1)[:, :1]
-            idx = np.argmax(cum > u, axis=1)
+            idx = pick(self.probabilities(s), stream.uniform(c["groups"])[:, 0])
             chosen = c["alts"][idx]                                         # (G, s)
             for i in range(s):
                 member_choice[c["rows"][:, i]] = names[chosen[:, i]]
@@ -448,11 +444,8 @@ class BoundJoint:
             pl.Series(sp.name, member_choice.astype(str)), pl.lit(True).alias("modelled"))]
         if self.overflow_members.height:
             ostream = StepStream(stream.key ^ np.uint64(0x5bd1e995))
-            Po = self._overflow_bound().probabilities()
-            cum = np.cumsum(Po, axis=1)
-            cum /= cum[:, -1:]
-            u = ostream.uniform(self.overflow_members[sp.member].to_numpy(), 1)[:, :1]
-            oc = names[np.argmax(cum > u, axis=1)]
+            u = ostream.uniform(self.overflow_members[sp.member].to_numpy())[:, 0]
+            oc = names[pick(self._overflow_bound().probabilities(), u)]
             out.append(self.overflow_members.select(sp.group, sp.member, "_pos").with_columns(
                 pl.Series(sp.name, oc.astype(str)), pl.lit(False).alias("modelled")))
         members = pl.concat(out).rename({"_pos": "position"}).sort(sp.group, "position")
