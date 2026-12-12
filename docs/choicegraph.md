@@ -390,3 +390,33 @@ alternative from a separate overflow model; an optional `constraint` removes
 combinations that break a rule. See `choicegraph/joint.py` for the spec.
 A fractional version needs household rows (up to 3^5 = 243 branches per
 household), so CDAP is run as micro simulation in the ActivitySim port.
+
+In a project, a joint spec is a model step like any other. `group:` names a link
+from the members to the group, `member:` is the members' key, and `member_model:`
+and `overflow_model:` are spec files beside it:
+
+```yaml
+model: cdap
+type: joint
+group: household             # link from persons to households
+member: person_id            # the persons key
+order: cdap_rank
+member_type: ptype
+member_alternatives: [M, N, H]
+max_members: 5
+member_model: cdap_indiv.yaml
+overflow_model: cdap_extra.yaml
+coefficients: cdap.csv
+interactions:
+  - {alt: H, types: [1, 1], coef: coef_H_11}
+```
+
+```yaml
+- model: models/cdap.yaml
+  as: cdap_activity          # each member's alternative, for later steps
+```
+
+The choice log has one row per member: its alternative, its marginal probability
+of that alternative, and the household's logsum. It runs in micro mode only. Lint
+checks that the group is a link or column of the members, that `member:` is their
+key, and the member models' references.
