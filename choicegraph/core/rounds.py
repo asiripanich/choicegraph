@@ -82,11 +82,14 @@ def timetable_for(store: dict, key: tuple, alts: pl.DataFrame, id_col: str, owne
 
 
 def run_rounds(compiled, data, choosers: pl.DataFrame, tt: Timetable, alts: pl.DataFrame, *, year: int,
-               streams, explain: bool = True, members: pl.DataFrame | None = None) -> ChoiceResult:
+               streams, explain: bool = True, members: pl.DataFrame | None = None,
+               last: dict | None = None) -> ChoiceResult:
     """Choose round by round, filling `tt` and the `<carry>_previous` columns as it goes.
 
     members: (owner, member) rows when the timetable link goes to many rows: each round
-    reads the union of the members' windows and the choice fills every member's."""
+    reads the union of the members' windows and the choice fills every member's.
+    last: previous_by key -> chosen position, kept by the caller so that later steps on
+    the same chains continue them (a work step, then a school step); filled as it goes."""
     spec = compiled.spec
     seq = spec.sequence
     id_col = data.id_column(spec.choosers)
@@ -100,7 +103,7 @@ def run_rounds(compiled, data, choosers: pl.DataFrame, tt: Timetable, alts: pl.D
     carry = {c: alts[c].to_numpy() for c in seq.carry}
     if members is None:
         data.timetables = {**data.timetables, "tt": (tt, seq.timetable)}
-    last: dict = {}                                    # previous_by key -> chosen position
+    last = {} if last is None else last                # previous_by key -> chosen position
     parts: list[ChoiceResult] = []
     for r in sorted(choosers[seq.rounds].drop_nulls().unique().to_list()):
         df = choosers.filter(pl.col(seq.rounds) == r)
