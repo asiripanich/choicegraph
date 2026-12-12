@@ -8,8 +8,14 @@ under a second. Two markers hold the rest back:
   Run with ``--runslow``; CI always does.
 - ``benchmark``: needs data from outside the repository, such as the ActivitySim
   parity check. Run with ``--runbenchmark``.
+
+An unmarked test whose call takes longer than ``QUICK_LIMIT`` seconds fails, so the
+quick suite stays quick: speed it up or mark it ``slow``. The limit sits above the
+"about a second" rule to leave room for slower CI machines.
 """
 import pytest
+
+QUICK_LIMIT = 2.0   # seconds, for the call phase of an unmarked test
 
 
 def pytest_addoption(parser):
@@ -34,3 +40,14 @@ def pytest_collection_modifyitems(config, items):
         for name, skip in skips.items():
             if skip is not None and name in item.keywords:
                 item.add_marker(skip)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if (call.when == "call" and report.passed and call.duration > QUICK_LIMIT
+            and "slow" not in item.keywords and "benchmark" not in item.keywords):
+        report.outcome = "failed"
+        report.longrepr = (f"{item.nodeid} took {call.duration:.1f} s, over the quick-suite limit of "
+                           f"{QUICK_LIMIT:g} s: speed it up or mark it @pytest.mark.slow (tests/conftest.py)")
