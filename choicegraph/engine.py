@@ -189,11 +189,16 @@ class CompiledModel:
         if problems:
             raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
         if self.spec.filter is not None and apply_filter:
-            pre = BoundModel(self, ctx, df, build=False, unit=unit)
-            keep = np.asarray(pre._eval(self.spec.filter.tree, template=False), dtype=bool)
-            df = df.filter(pl.Series(keep))
+            df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
         bound = BoundModel(self, ctx, df, unit=unit, draws=draws)
         return bound.with_shadow(shadow) if shadow is not None else bound
+
+    def keeps(self, ctx: DataContext, df: pl.DataFrame, unit: str | None = None) -> np.ndarray:
+        """Which rows of df the spec's filter: keeps (all of them with no filter)."""
+        if self.spec.filter is None:
+            return np.ones(df.height, dtype=bool)
+        pre = BoundModel(self, ctx, df, build=False, unit=unit)
+        return np.asarray(pre._eval(self.spec.filter.tree, template=False), dtype=bool)
 
     def simulate(
         self,

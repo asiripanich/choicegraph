@@ -247,6 +247,21 @@ models:
     kind: stops
     link: destination
     with: {round: trip_num, leg: [tour, direction], next: origin}
+  trip_scheduling:
+    description: >
+      The hour each trip leaves (ActivitySim's trip_scheduling). The first trip out leaves
+      at the tour's start and the last trip back at its end, as do an at-work subtour's
+      trips; the others draw from the project's table of observed shares (a probabilities:
+      spec with one column per hour), out in trip order and back in reverse, each within
+      the hours the trips before it and the tour's at-work subtours leave free. A trip
+      whose window has no share fails, and its direction draws again (with: max_iterations).
+    choosers: trips
+    filter: >
+      tour.tour_category != 'atwork'
+      and ((chooser.direction == 'out' and chooser.trip_num > 1)
+           or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
+    kind: departures
+    as: depart
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do

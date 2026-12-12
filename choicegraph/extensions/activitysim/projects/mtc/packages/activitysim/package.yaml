@@ -70,3 +70,6 @@ steps:
     spec: models/trip_purpose.yaml
   - use: activitysim.trip_destination
     spec: models/trip_destination.yaml
+  - use: activitysim.trip_scheduling
+    spec: models/trip_scheduling.yaml
+    with: {first_hour: 5, max_iterations: 100}   # DEPART_ALT_BASE, MAX_ITERATIONS

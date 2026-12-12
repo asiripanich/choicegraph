@@ -44,7 +44,7 @@ import yaml
 
 from ..data import DataError
 from ..rng import RandomStreams
-from ..engine import SAMPLE_KEY
+from ..engine import SAMPLE_KEY, compile_model
 from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
@@ -436,7 +436,15 @@ class Project:
         if p.python and not set(p.adds) & set(df.columns):
             df = self._prepare_python(model, ctx, df)
         if p.lookup is not None:
-            df = lookup_probabilities(df, p.lookup, f"{model.name}.probabilities", model.choosers)
+            where = f"{model.name}.probabilities"
+            if model.filter is None:
+                return lookup_probabilities(df, p.lookup, where, model.choosers)
+            # only the rows the filter keeps need a table row; the rest get none
+            data = snap.context(model.choosers, choosers=df, table=ctx.table)
+            keep = pl.Series("_keep", compile_model(model).keeps(data, df))
+            df = df.with_row_index("_row")
+            found = lookup_probabilities(df.filter(keep), p.lookup, where, model.choosers)
+            df = df.join(found.select("_row", *p.lookup.columns), on="_row", how="left").sort("_row").drop("_row")
         return df
 
     def _prepare_python(self, model: ChoiceModel, ctx: "StepContext", df: pl.DataFrame) -> pl.DataFrame:

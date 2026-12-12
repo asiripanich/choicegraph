@@ -36,7 +36,7 @@ covers every model ActivitySim 1.6.0 registers.
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table) |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC |
-| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC |
+| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
 
@@ -295,6 +295,28 @@ same zones as ActivitySim's (chi-square 7.7 on 12 degrees of freedom by zone, 49
 by purpose and zone). Neither run has a failed stop on MTC, so ActivitySim's
 trip_purpose_and_destination step, which retries failed stops, isn't ported yet.
 
+`activitysim.trip_scheduling` picks the hour each trip leaves with the
+[departures kind](#departures). The first trip out leaves when the tour starts, the last
+trip back when it ends, and an at-work subtour's trips at its own start and end. The other
+trips draw from ActivitySim's `trip_scheduling_probs.csv`, unchanged, as a
+[probability table](../models/spec.md#probability-tables) matched on the primary purpose,
+the direction, the tour's hour and the trip number. Each draw keeps only the hours its
+tour leaves open after the trip before it, and a direction with a trip that has no hour
+left draws again, up to 100 times, as in ActivitySim's departure mode. In the last try a
+trip with no hour leaves at the first hour it may (`choose_most_initial`). ActivitySim's
+version 1 rule that a trip back can't leave before the last trip out is kept, with its
+quirk: a tour with no trip out to draw gives its trips back no hour, so they fail every
+try and leave at the tour's end.
+
+On ActivitySim's own 93,657 trips over 4 seeds, 20 of our draws predict ActivitySim's
+hours within noise: chi-square 14.7 on 16 degrees of freedom out, 15.2 on 18 back, and
+145.8 on 142 by primary purpose; every fixed trip leaves at ActivitySim's hour. In our
+own runs the drawn trips leave at the same hours as ActivitySim's (chi-square 18.5 on 18
+degrees of freedom). By primary purpose the hours differ beyond noise, but so do the tour
+hours the trips start from (chi-square 248 on 162), so the gap comes from the tours
+before this step. Only ActivitySim's departure mode with `choose_most_initial` is ported;
+`drop_and_cleanup`, the stop duration and relative modes and logic version 2 are not.
+
 ## Kinds
 
 ### accessibility
@@ -343,6 +365,32 @@ the youngest first within each group. The step names the person types:
 The choice goes to `persons.cdap_activity`, which the MTC project declares, so its
 household counts (`num_travel_active` and the others from `annotate_households_cdap.csv`)
 read it.
+
+### departures
+
+The hour each trip leaves (ActivitySim's trip_scheduling in departure mode). The spec is a
+`probabilities:` table with one column per hour from `first_hour`; its filter must pick
+exactly the trips that draw (not the first trip out, the last trip back or a subtour's
+trips, which leave at their tour's hour). Trips draw out in trip number order and back in
+reverse, each within the hours its tour and the trip before it leave open; a direction
+with a failed trip draws again, up to `max_iterations` times. It runs in micro mode only.
+
+```yaml
+trip_scheduling:                     # the extension's models.yaml
+  choosers: trips
+  filter: >
+    tour.tour_category != 'atwork'
+    and ((chooser.direction == 'out' and chooser.trip_num > 1)
+         or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
+  kind: departures
+  as: depart
+```
+
+```yaml
+- use: activitysim.trip_scheduling   # the project's step list
+  spec: models/trip_scheduling.yaml
+  with: {first_hour: 5, max_iterations: 100}
+```
 
 ### generation
 

@@ -1,0 +1,199 @@
+"""The departures kind: the hour each trip leaves (ActivitySim's trip_scheduling).
+
+The first trip out leaves at the tour's start and the last trip back at its end; so do
+all the trips of an at-work subtour. Every other trip draws its hour from the project's
+spec, a probabilities: table (one column per hour, from `first_hour` on), in the
+window the trips before it leave: out, in trip_num order, from the hour the trip before
+left; back, in reverse order, up to the hour the trip after leaves. A tour's work trips
+leave the at-work subtours' time free, and the trips back leave no earlier than the
+last trip out.
+
+As in ActivitySim (departure mode, logic version 1), the window cuts the table's row
+without scaling it up, except for the first trip drawn in each direction; the share it
+cuts off is the chance the trip fails. A failed trip's whole direction draws again,
+from the start, up to `max_iterations` times; in the last, a trip that fails leaves at
+the earliest hour it may (out) or the latest (back). The step's with: names the
+options:
+
+    with: {first_hour: 5, max_iterations: 100}
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import polars as pl
+
+from choicegraph.core.choice import ChoiceResult
+from choicegraph.spec import SpecError
+
+_OPTS = {"first_hour": 5, "max_iterations": 1}
+
+
+def departures(step, model, compiled):
+    where = f"{model.name} (kind activitysim.departures)"
+    opts = {**_OPTS, **(step.step.options.get("with") or {})}
+    unknown = sorted(set(opts) - set(_OPTS))
+    if unknown:
+        raise SpecError(f"{where}: with: takes first_hour (the hour of the table's first column) and max_iterations")
+    if step.mode != "micro":
+        raise SpecError(f"{where}: each trip leaves after the one before, so it runs in micro mode only")
+    if model.prepare is None or model.prepare.lookup is None:
+        raise SpecError(f"{where}: the spec is a probabilities: table, one column per hour")
+    trips = legs(step)
+    if not trips.height:
+        return None
+    hours = int(opts["first_hour"]) + np.arange(len(model.alternative_names))
+
+    # the table's row for every trip that draws (the spec's filter: picks them)
+    choosers = step.choosers(model)
+    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
+    bound = compiled.bind(data, choosers)
+    ids = np.asarray(bound.ids).astype(np.int64)
+    drawn = trips.filter(~pl.col("fixed"))
+    if not np.array_equal(np.sort(ids), np.sort(drawn["trip_id"].to_numpy())):
+        raise SpecError(
+            f"{where}: the spec's filter: must pick the trips that draw an hour: all but the first "
+            f"trip out, the last trip back and the trips of at-work subtours"
+        )
+    P = np.asarray(bound.probabilities(), dtype=np.float64)
+    rows = dict(zip(ids.tolist(), range(len(ids))))
+
+    depart = schedule(trips, P, rows, hours, int(opts["max_iterations"]), step.project.streams, model.name, step.year)
+    keys = trips["trip_id"].to_numpy()
+    leave = np.array([depart[k][0] for k in keys.tolist()], dtype=np.int64)
+    prob = np.array([depart[k][1] for k in keys.tolist()], dtype=np.float64)
+    return ChoiceResult(
+        model.name,
+        model.choosers,
+        keys,
+        leave,
+        prob,
+        np.zeros(len(keys)),
+        np.ones(len(keys)),
+        "micro",
+    )
+
+
+def legs(step) -> pl.DataFrame:
+    """trip_id, tour, outbound, trip_num, trip_count, tour_hour, earliest, latest, fixed:
+    each trip with the hours its tour allows (ActivitySim's set_tour_hour)."""
+    decl = step.project.declarations
+    tkey = decl.entities["tours"].key
+    tours = step.table("tours")
+    trips = step.table("trips").select(
+        pl.col(decl.entities["trips"].key).cast(pl.Int64).alias("trip_id"),
+        pl.col("tour").cast(pl.Int64),
+        (pl.col("direction") == "out").alias("outbound"),
+        "trip_num",
+        "trip_count",
+    )
+    t = tours.select(
+        pl.col(tkey).cast(pl.Int64).alias("tour"), "start", "end", (pl.col("tour_category") == "atwork").alias("sub")
+    )
+    subs = tours.filter(pl.col("tour_category") == "atwork").select(
+        pl.col("parent_tour").cast(pl.Int64).alias("tour"), "tour_num", "tour_count", "start", "end"
+    )
+    first = subs.filter(pl.col("tour_num") == 1).select("tour", pl.col("start").alias("sub_start"))
+    last = subs.filter(pl.col("tour_num") == pl.col("tour_count")).select("tour", pl.col("end").alias("sub_end"))
+    out = pl.col("outbound")
+    return (
+        trips.join(t, on="tour", how="left")
+        .join(first, on="tour", how="left")
+        .join(last, on="tour", how="left")
+        .with_columns(
+            tour_hour=pl.when(out).then(pl.col("start")).otherwise(pl.col("end")),
+            earliest=pl.when(~out & pl.col("sub_end").is_not_null()).then(pl.col("sub_end")).otherwise(pl.col("start")),
+            latest=pl.when(out & pl.col("sub_start").is_not_null()).then(pl.col("sub_start")).otherwise(pl.col("end")),
+            fixed=(out & (pl.col("trip_num") == 1))
+            | (~out & (pl.col("trip_num") == pl.col("trip_count")))
+            | pl.col("sub"),
+        )
+        .select("trip_id", "tour", "outbound", "trip_num", "trip_count", "tour_hour", "earliest", "latest", "fixed")
+        .sort("trip_id")
+    )
+
+
+def schedule(trips, P, rows, hours, max_iterations, streams, name, year) -> dict[int, tuple[int, float]]:
+    """Each trip's (hour, probability): ActivitySim's iterations over failed directions."""
+    done: dict[int, tuple[int, float]] = {}
+    todo = trips
+    for it in range(1, max_iterations + 1):
+        last = it == max_iterations
+        hour, prob = _iteration(todo, P, rows, hours, streams.step(f"{name}.i{it}@{year}"), last)
+        ids = todo["trip_id"].to_numpy()
+        bad = todo.filter(pl.Series(np.isnan(hour))).select("tour", "outbound").unique()
+        again = todo.join(bad, on=["tour", "outbound"], how="semi")
+        keep = ~np.isnan(hour) & (last | ~np.isin(ids, again["trip_id"].to_numpy()))
+        done.update(zip(ids[keep].tolist(), zip(hour[keep].astype(np.int64).tolist(), prob[keep].tolist())))
+        todo = again
+        if not todo.height or last:
+            break
+    missing = sorted(set(trips["trip_id"].to_list()) - set(done))
+    if missing:
+        raise SpecError(f"{name}: {len(missing)} trips found no hour to leave (e.g. {missing[:5]})")
+    return done
+
+
+def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
+    """One pass of ActivitySim's run_trip_scheduling over these trips: each trip's hour
+    (nan where it failed) and its probability."""
+    t = {c: trips[c].to_numpy() for c in trips.columns}
+    n = trips.height
+    ids, out, fixed = t["trip_id"].astype(np.int64), t["outbound"].astype(bool), t["fixed"].astype(bool)
+    num, count = t["trip_num"].astype(np.int64), t["trip_count"].astype(np.int64)
+    earliest, latest = t["earliest"].astype(np.float64), t["latest"].astype(np.float64)
+    hour, prob = np.full(n, np.nan), np.zeros(n)
+    hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
+    # the trip after (out) or before (back) each trip in its direction, -1 for none
+    legs = pl.DataFrame({"tour": t["tour"], "out": out, "num": num, "i": np.arange(n)})
+    step = pl.when(pl.col("out")).then(pl.col("num") + 1).otherwise(pl.col("num") - 1)
+    nxt = (
+        legs.with_columns(step.alias("num"))
+        .join(legs.rename({"i": "j"}), on=["tour", "out", "num"], how="left")
+        .sort("i")["j"]
+        .fill_null(-1)
+        .to_numpy()
+    )
+    prow = np.array([rows.get(k, -1) for k in ids.tolist()], dtype=np.int64)
+
+    def draw(sel, first, adjust):
+        if not sel.size:
+            return
+        p = P[prow[sel]] * ((hours >= earliest[sel, None]) & (hours <= latest[sel, None]))  # nan window: none
+        if first:  # the first trip drawn in a direction: its window's shares scaled to 1
+            s = p.sum(axis=1, keepdims=True)
+            p = np.divide(p, s, out=np.zeros_like(p), where=s > 0)
+        r = u.uniform(ids[sel])[:, 0]
+        j = (np.cumsum(p, axis=1) <= r[:, None]).sum(axis=1)  # past the last column: the trip fails
+        ok = j < len(hours)
+        hour[sel[ok]], prob[sel[ok]] = hours[j[ok]], p[ok, j[ok]]
+        if last:  # ActivitySim's choose_most_initial
+            hour[sel[~ok]] = adjust[sel[~ok]]
+
+    def pass_on(sel, bound, is_end):
+        go = sel[~is_end[sel] & (nxt[sel] >= 0)]
+        bound[nxt[go]] = np.where(np.isnan(hour[go]), bound[go], hour[go])
+
+    # out: trip_num order, each from the hour the one before left
+    if out.any():
+        sched = np.flatnonzero(out & ~fixed)
+        if sched.size:
+            lo = int(num[sched].min())
+            for r in range(lo, int(num[sched].max()) + 1):
+                sel = sched[num[sched] == r]
+                draw(sel, r == lo, earliest)
+                pass_on(sel, earliest, num == count)
+        # the trips back leave no earlier than the last trip out (logic version 1)
+        codes, inv = np.unique(t["tour"], return_inverse=True)
+        top = np.full(codes.size, np.nan)
+        np.fmax.at(top, inv[out], hour[out])
+        earliest[~out] = top[inv[~out]]
+    # back: from the trip before the last, backwards, each up to the hour the one after left
+    sched = np.flatnonzero(~out & ~fixed)
+    if sched.size:
+        lo = int(num[sched].min())
+        for r in range(lo, int(num[sched].max()) + 1):
+            sel = sched[num[sched] == count[sched] - r]
+            draw(sel, r == lo, latest)
+            pass_on(sel, latest, num == 1)
+    return hour, prob
