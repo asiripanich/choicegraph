@@ -225,3 +225,42 @@ one target per source reads as a column in a snapshot.
 another. `world.snapshot(2031)` is the world as of 2031; a move closes one link
 and opens another, a rent rise adds a version of the building row. Only changed
 rows are stored, so a 15-year run stays close to the size of one year.
+
+**The choice log** has one row per choice (micro) or per chooser and option
+(fractional): run, year, model, chooser, key, option, prob, logsum, weight. A
+reasons table holds, per chosen option and term, the term's value at the chosen
+option minus its probability-weighted mean. Outputs such as tour mode are views:
+`log.view("tour_mode", year=2031)`. `log.where(model=..., year=..., chosen_zone=412)
+.explain()` reads the chosen building's zone from the world as of that year and
+gives a line such as "18 firms chose zone 412; top reasons: access +1.5, rent -1.1".
+
+**Projects.** A project folder holds `project.yaml` (packages, base year, seed,
+the function that builds base-year data, and the run order) and one folder per
+package. `choicegraph.open(folder)` loads it; `simulate()` runs the base-year
+packages, then each year's packages in order; `save()` and `choicegraph.load()`
+keep a run for later queries. `examples/urban` is a synthetic city; travel is
+its first package (work tours, tour mode choice and accessibility published as
+`travel.logsum` by zone and purpose), and it runs micro or fractional
+(`segment_size=50` makes weighted household rows, as STM segments).
+
+**Steps.** A package runs its steps in order. A model step logs its choices; `as:`
+makes the choice a column for the rest of the year, `link:` moves the chooser to
+the chosen entity, `then:` calls a Python hook. Python steps get the year's
+tables and can attach columns for that year, update the world and publish
+measures (such as `travel.logsum` by zone and purpose) for other packages.
+
+**Entity choice grammar.** Choosing among entities is written with the chooser
+and the alternatives, their filters and capacity:
+
+```yaml
+model: firm_location
+chooser: firms[relocating]
+alternatives: buildings[vacant_floorspace > 0]
+utility:
+  - p.access * travel.logsum(zone, purpose=work)
+  - p.rent   * price
+capacity: {supply: vacant_floorspace, demand: space_need, balance: price}
+parameters: {access: 0.8, rent: -0.006}
+```
+
+It compiles to the same IR and engine as destination choice.
