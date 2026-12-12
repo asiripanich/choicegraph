@@ -444,11 +444,14 @@ class BoundModel:
 
     def _submodel_logsum(self, name: str, template: bool) -> np.ndarray:
         sub = self.compiled.submodels[name]
+        given = getattr(self.spec, "logsum_inputs", {}).get(name) or {}
+        inputs = {col: v for col, v in given.items() if isinstance(v, Ref)}
+        fixed = {col: v for col, v in given.items() if not isinstance(v, Ref)}
+        choosers = self.choosers.with_columns(pl.lit(v).alias(col) for col, v in fixed.items())
         if not template:
-            return sub.bind(self.ctx, self.choosers, apply_filter=False).logsums()
-        inputs = getattr(self.spec, "logsum_inputs", {}).get(name)
+            return sub.bind(self.ctx, choosers, apply_filter=False).logsums()
         if inputs:  # logsum per alternative attributes
-            return self._submodel_logsum_by_inputs(sub, inputs)
+            return self._submodel_logsum_by_inputs(sub, inputs, choosers)
         dest = sub.spec.od.get("dest")
         if not (isinstance(dest, Ref) and dest.ns == "chooser"):
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
@@ -456,17 +459,17 @@ class BoundModel:
             rows, cols = np.nonzero(self.picks)
             out = np.zeros((self.n, self.J))
             if rows.size:
-                pairs = self.choosers[rows].with_columns(pl.Series(dest.name, self.alt_ids[cols]))
+                pairs = choosers[rows].with_columns(pl.Series(dest.name, self.alt_ids[cols]))
                 out[rows, cols] = sub.bind(self.ctx, pairs, apply_filter=False, unit=self.spec.choosers).logsums()
             return out
-        expanded = self.choosers[np.repeat(np.arange(self.n), self.J)].with_columns(
+        expanded = choosers[np.repeat(np.arange(self.n), self.J)].with_columns(
             pl.Series(dest.name, np.tile(self.alt_ids, self.n))
         )
         return (
             sub.bind(self.ctx, expanded, apply_filter=False, unit=self.spec.choosers).logsums().reshape(self.n, self.J)
         )
 
-    def _submodel_logsum_by_inputs(self, sub, inputs: dict) -> np.ndarray:
+    def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of
         the alternative columns in `inputs` (sub-model chooser column -> alt.<column>),
         e.g. tour mode logsums per (out_period, in_period) of a departure-duration choice."""
@@ -481,7 +484,7 @@ class BoundModel:
             .to_numpy()
         )
         K = uniq.height
-        base = self.choosers.drop([c for c in keys.columns if c in self.choosers.columns])
+        base = choosers.drop([c for c in keys.columns if c in choosers.columns])
         expanded = base[np.repeat(np.arange(self.n), K)].with_columns(
             [pl.Series(c, np.tile(uniq[c].to_numpy(), self.n)) for c in uniq.columns]
         )

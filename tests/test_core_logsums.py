@@ -82,3 +82,30 @@ def test_lint_and_errors(tmp_path):
         choicegraph.open(project(tmp_path / "d", DEST.replace("tour_mode.yaml}", "tour_mode.csv}")), households=20).run(
             "travel", 2025
         )
+
+
+def test_logsum_inputs_can_fix_a_column_the_submodel_reads(tmp_path):
+    spec = DEST + "logsum_inputs:\n  tour_mode: {period: IP}\n"
+    cg = choicegraph.open(project(tmp_path, spec), households=150)
+    cg.run("travel", 2025)
+    steps = {m.name: s for _, s, m in cg.models()}
+    _, mode = cg.model(steps["tour_mode"])
+    snap = cg.world.snapshot(2025)
+    tours = cg.view("tours", 2025).sort("tour_id")
+    assert set(tours["period"].unique()) != {"IP"}  # the tours keep their own periods
+    zones = snap.table("zones")["zone_id"].to_list()
+    per_zone = []
+    for z in zones:  # every tour's mode logsum in the inter-peak
+        t = tours.with_columns(dest_zone=pl.lit(z, dtype=tours["dest_zone"].dtype), period=pl.lit("IP"))
+        ctx = snap.context("tours", choosers=t, table=lambda e: cg.view(e, 2025))
+        per_zone.append(mode.bind(ctx, t).logsums())
+    expected = np.log(np.exp(np.column_stack(per_zone)).sum(1))
+    got = (
+        cg.log.frame.filter(pl.col("model") == "tour_destination")
+        .group_by("key")
+        .agg(pl.col("logsum").first())
+        .sort("key")["logsum"]
+        .to_numpy()
+    )
+    np.testing.assert_allclose(got, expected, rtol=1e-6)
+    assert not describe(project(tmp_path / "lint", spec)).problems

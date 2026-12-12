@@ -463,6 +463,16 @@ logsum_inputs:
   tour_mode: {out_period: alt.out_period, in_period: alt.in_period}
 ```
 
+A column can also take one value for every chooser, when the sub-model should see
+the choice as if it had it, whatever the chooser's own column says. ActivitySim's
+non-mandatory destination models do this: a tour's mode logsum is worked out for
+a tour of no duration, however long the tour turns out to be:
+
+```yaml
+logsum_inputs:
+  tour_mode_choice: {duration: 0, number_of_participants: 1}
+```
+
 Lint takes the columns `logsum_inputs` names as given to the sub-model, so the
 choosers need not have them.
 

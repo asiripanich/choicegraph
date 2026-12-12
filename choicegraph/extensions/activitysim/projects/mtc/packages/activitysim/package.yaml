@@ -38,3 +38,5 @@ steps:
     spec: models/joint_tour_composition.yaml
   - use: activitysim.joint_tour_participation
     spec: models/joint_tour_participation.yaml
+  - use: activitysim.joint_tour_destination
+    spec: models/joint_tour_destination.yaml

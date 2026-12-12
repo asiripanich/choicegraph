@@ -107,6 +107,13 @@ models:
     choosers: tour_participants
     kind: participation
     with: {participate: participate, max_iterations: 5000}
+  joint_tour_destination:
+    description: >
+      Each joint tour's destination zone (ActivitySim's joint_tour_destination), chosen
+      among a sample of zones with the tour type's size term and the tour mode choice
+      logsum of each zone. Sets the tours' destination link.
+    choosers: tours
+    link: destination
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
