@@ -28,6 +28,7 @@ so travel can declare the persons it needs and demography can add birth_year.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import sys
 from dataclasses import dataclass, field
@@ -128,12 +129,14 @@ class PackageDecl:
 
     def module(self, name: str):
         """Import a Python module that sits in the package folder."""
-        qual = f"choicegraph_pkg_{self.name}_{name}"
-        if qual in sys.modules:
-            return sys.modules[qual]
         path = self.find(f"{name}.py")
         if path is None:
             raise SpecError(f"package {self.name}: no module {name}.py")
+        # keyed by file, so two projects with a package of the same name never share a module
+        tag = hashlib.sha1(str(path.resolve()).encode()).hexdigest()[:10]
+        qual = f"choicegraph_pkg_{self.name}_{name}_{tag}"
+        if qual in sys.modules:
+            return sys.modules[qual]
         spec = importlib.util.spec_from_file_location(qual, path)
         mod = importlib.util.module_from_spec(spec)
         sys.modules[qual] = mod
@@ -217,9 +220,14 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             if found is None:
                 raise SpecError(f"{name}.steps[{i}]: model spec {s['model']!r} not found")
             target = str(found.resolve())
-        unknown = set(s) - {kind, "as", "link", "then", "explain", "description"}
+        unknown = set(s) - {kind, "as", "link", "then", "explain", "description", "skims"}
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
+        if "skims" in s:
+            if kind != "python":
+                raise SpecError(f"{name}.steps[{i}]: skims: is for python steps; a model names its skims "
+                                f"with od./do. terms in its spec")
+            s = {**s, "skims": [str(x) for x in _as_list(s["skims"])]}
         steps.append(StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind}))
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
