@@ -9,8 +9,8 @@ def make_tours(step):
     In a fractional run the persons are weighted segments, and each tour row
     carries its person's weight.
     """
-    p = step.table("persons").filter(pl.col("worker") & (pl.col("age") < 67) & pl.col("works_at").is_not_null()
-                                     & pl.col("member_of").is_not_null())
+    p = step.table("persons").filter(pl.col("worker") & (pl.col("age") < 67) & pl.col("work_zone").is_not_null()
+                                     & pl.col("household").is_not_null())
     if not p.height:
         return
     keys = step.world.new_keys("tours", p.height)
@@ -18,7 +18,7 @@ def make_tours(step):
     tours = pl.DataFrame({"tour_id": keys, "purpose": np.full(p.height, "work"),
                           "period": np.where(am, "AM", "IP"), "weight": p["weight"].to_numpy()})
     step.world.add("tours", tours, step.year)
-    step.world.link("made_by", keys, p["person_id"].to_numpy(), step.year)
+    step.world.link("person", keys, p["person_id"].to_numpy(), step.year)
     step.world.remove("tours", keys, step.year + 1)          # tours last one year
 
 

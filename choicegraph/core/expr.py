@@ -9,7 +9,7 @@ into Polars expressions so filters and derived columns run inside Polars:
     clip(income / 1000, 10, 250)
 
 Bare names are columns of the table the expression runs on; `year` is the
-simulation year. Link paths such as located_on.zone_id are resolved by the
+simulation year. Link paths such as parcel.zone_id are resolved by the
 store before the expression runs, so they never reach this module.
 """
 from __future__ import annotations
@@ -55,7 +55,7 @@ def names(tree: ast.AST) -> set[str]:
 
 
 def paths(tree: ast.AST) -> set[str]:
-    """Dotted link paths an expression reads, e.g. {'located_on.zone_id'}."""
+    """Dotted link paths an expression reads, e.g. {'parcel.zone_id'}."""
     out = set()
     inner = set()
     for n in ast.walk(tree):

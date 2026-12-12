@@ -25,7 +25,7 @@ def births(step, result):
     })
     cols = [c for c in babies.columns if c in step.world.decl.entities["persons"].columns]
     step.world.add("persons", babies.select(cols), step.year + 1)
-    step.world.link("member_of", keys, mothers["member_of"].to_numpy(), step.year + 1)
+    step.world.link("household", keys, mothers["household"].to_numpy(), step.year + 1)
 
 
 def start_work(step):
@@ -41,7 +41,7 @@ def start_work(step):
 def vacant_dwellings(step):
     """Dwellings not occupied by households that stay."""
     stay = step.table("households").filter(~pl.col("moving"))
-    used = stay.group_by(pl.col("lives_in").alias("zone_id")).agg(pl.col("weight").sum().alias("used"))
+    used = stay.group_by(pl.col("home_zone").alias("zone_id")).agg(pl.col("weight").sum().alias("used"))
     z = step.table("zones").join(used, on="zone_id", how="left").with_columns(pl.col("used").fill_null(0.0))
     step.attach("zones", z.select("zone_id", (pl.col("dwellings") - pl.col("used")).clip(0)
                                   .alias("vacant_dwellings")))

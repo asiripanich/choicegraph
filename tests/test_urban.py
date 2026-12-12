@@ -28,10 +28,10 @@ def test_project_runs_the_loop_and_logs_every_model(city):
 
 def test_link_step_moves_choosers(city):
     chosen = city.log.view("firm_location", year=2027)
-    firms = city.world.snapshot(2027).table("firms").select("firm_id", "occupies")
+    firms = city.world.snapshot(2027).table("firms").select("firm_id", "building")
     joined = chosen.join(firms, left_on="key", right_on="firm_id")
     assert joined.height == chosen.height > 0
-    assert (joined["firm_location"] == joined["occupies"]).all()
+    assert (joined["firm_location"] == joined["building"]).all()
 
 
 def test_as_makes_a_view_column(city):

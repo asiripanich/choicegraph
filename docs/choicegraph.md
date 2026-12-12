@@ -241,14 +241,20 @@ dated.
 
 **Entities** are declared per package in `entities.yaml` with a key, attributes,
 derived attributes (an expression, or a link path such as
-`made_by.member_of.lives_in`) and an optional weight. Packages that declare the
+`person.household.home_zone`) and an optional weight. Packages that declare the
 same entity must agree on its key; their attributes are merged. Every row has a
 weight (1 when not declared), so a micro population and STM segments are the
 same table.
 
-**Links** (`from`, `to`, `dated`, `many`) join entities: a person is a member of a
-household, a household lives in a zone, a firm occupies a building. A link with
-one target per source reads as a column in a snapshot.
+**Links** (`from`, `to`, `dated`, `many`) join entities: a person's `household`, a
+household's `home_zone`, a firm's `building`. A link with one target per source
+reads as a column in a snapshot.
+
+Name a link after the thing it points to, not a verb, so a path reads as plain
+English: `tour.person.household.cars`. When two links point at the same table,
+the name says the role (`home_zone`, `work_zone`). A link to many rows takes a
+plural (`participants`). A link's name must not clash with an attribute of the
+entity it starts from, because it reads as a column there.
 
 **Time is a column.** Entity rows and links are versions valid from one year to
 another. `world.snapshot(2031)` is the world as of 2031; a move closes one link

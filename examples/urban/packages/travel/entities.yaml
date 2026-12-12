@@ -21,10 +21,10 @@ entities:
     key: tour_id
     attrs: [purpose, period]
     derived:
-      home_zone: made_by.member_of.lives_in
-      dest_zone: made_by.works_at
+      home_zone: person.household.home_zone
+      dest_zone: person.work_zone
 links:
-  member_of: {from: persons, to: households, dated: true}
-  lives_in:  {from: households, to: zones, dated: true}
-  works_at:  {from: persons, to: zones, dated: true}
-  made_by:   {from: tours, to: persons}
+  household: {from: persons, to: households, dated: true}
+  home_zone: {from: households, to: zones, dated: true}
+  work_zone: {from: persons, to: zones, dated: true}
+  person:    {from: tours, to: persons}

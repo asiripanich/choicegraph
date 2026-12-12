@@ -7,5 +7,5 @@ steps:
   - python: steps.vacant_floorspace
     description: floorspace not used by firms that stay
   - model: models/firm_location.yaml
-    link: occupies
+    link: building
     then: steps.post_rents
