@@ -6,14 +6,14 @@ packages: [mtc, activitysim]
 base_year: 2025
 seed: 0
 data: inputs.py:build
-options:
+options:   # alternatives files sit with the specs that use them, in packages/activitysim
   data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
   skim_store: skims              # float32 skim store made from skims.omx on first run
   households: null               # null: all; a number: the first n households
-  vehicle_types: vehicle_type_data.csv   # from prototype_mtc_extended, for vehicle_type_choice
-  tdd_alts: tour_departure_and_duration_alternatives.csv   # tour scheduling's alternatives
-  nmtf_alts: non_mandatory_tour_frequency_alternatives.csv   # non-mandatory tour frequency's alternatives
-  escort_alts: school_escorting_alts.csv   # from prototype_mtc_extended, for school escorting
-  jtfc_alts: joint_tour_frequency_composition_alternatives.csv   # from SANDAG ABM3, for joint tour frequency with composition
+  vehicle_types: packages/activitysim/vehicle_type_data.csv   # from prototype_mtc_extended, for vehicle_type_choice
+  tdd_alts: packages/activitysim/tour_departure_and_duration_alternatives.csv   # tour scheduling's alternatives
+  nmtf_alts: packages/activitysim/non_mandatory_tour_frequency_alternatives.csv   # non-mandatory tour frequency's alternatives
+  escort_alts: packages/activitysim/school_escorting_alts.csv   # from prototype_mtc_extended, for school escorting
+  jtfc_alts: packages/activitysim/joint_tour_frequency_composition_alternatives.csv   # from SANDAG ABM3, for joint tour frequency with composition
 run:
   base: [mtc, activitysim]
