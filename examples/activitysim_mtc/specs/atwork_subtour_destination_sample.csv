@@ -1,0 +1,7 @@
+name,index,value
+coef_distance_piecewise_linear_for_15_plus_miles,"",-0.2045
+coef_distance_piecewise_linear_from_0_to_1_miles,"",-0.7926
+coef_distance_piecewise_linear_from_1_to_2_miles,"",-0.7926
+coef_distance_piecewise_linear_from_2_to_5_miles,"",-0.5197
+coef_distance_piecewise_linear_from_5_to_15_miles,"",-0.2045
+coef_size_variable_atwork,"",1.0
