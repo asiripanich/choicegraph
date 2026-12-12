@@ -21,6 +21,8 @@ What it has today:
   are views of it, `explain()` says why), capacity balancing for any chooser
   (shadow, price or target), and packages that run on one world year by year.
   See `examples/urban`.
+- **A `choicegraph` command:** `lint`, `graph` (draws the model system as HTML,
+  SVG, Mermaid, DOT or JSON), `run` and `explain`.
 
 See [`docs/choicegraph.md`](docs/choicegraph.md) for the full design notes, and
 [`benchmarks/activitysim`](benchmarks/activitysim/README.md) for a tour mode choice
@@ -29,8 +31,8 @@ comparison against ActivitySim.
 ## Layout
 
 ```
-choicegraph/          the package (spec, dsl, data, engine, fused, rng, pipeline, shadow)
-choicegraph/core/     the general core (decl, store, log, capacity, choice, project)
+choicegraph/          the package (spec, dsl, data, engine, fused, rng, pipeline, shadow, cli)
+choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
 tests/                pytest suite
 examples/             example specs, coefficients, toy data and runnable scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
@@ -54,6 +56,18 @@ python examples/run_example.py
 python examples/run_shadow_pricing.py
 python examples/urban/run_examples.py      # the general core: a 2026-2040 land use, demography and travel loop
 ```
+
+## The command line
+
+```
+choicegraph lint    examples/urban                    # declarations, models, links, measures; no data loaded
+choicegraph graph   examples/urban                    # Mermaid text to stdout
+choicegraph graph   examples/urban -o urban.html      # drawing, lint result and Mermaid in one page
+choicegraph run     examples/urban --out runs/urban   # the run order in project.yaml, saved for later queries
+choicegraph explain runs/urban firm_location --year 2031 --where chosen_zone=412
+```
+
+`python -m choicegraph` works the same without installing the command.
 
 ## Releases
 

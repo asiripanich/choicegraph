@@ -270,3 +270,11 @@ parameters: {access: 0.8, rent: -0.006}
 ```
 
 It compiles to the same IR and engine as destination choice.
+
+**Lint and graph** read the project without data: declarations, model specs,
+chooser and alternative attributes, links named by `link:`, measures read and
+published, and python steps (read with `ast`, not run).
+`choicegraph graph` draws entities, links (dashed when dated), models with their
+choosers and alternatives, python steps, published measures and skims, in package
+lanes in run order. The SVG layout is built in, so it needs no Graphviz or
+network; `--format dot` and Mermaid are there for other tools.
