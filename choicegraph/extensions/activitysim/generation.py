@@ -1,7 +1,8 @@
 """The generation kind: a frequency choice that makes new rows (tours, stops).
 
-Each alternative of the choice stands for counts of row types, read from a
-CSV the project owns (ActivitySim's *_frequency_alternatives.csv):
+Each alternative of the choice stands for counts of row types, read from an
+alternatives table (ActivitySim's *_frequency_alternatives.csv, read by
+inputs.read_alternatives), whose alt column holds the spec's alternative labels:
 
     alt,work,school
     work1,1,0
@@ -14,9 +15,9 @@ The step's `with:` names everything the rows get, so nothing is hidden:
                                       # {person: point_person}: a link of the new rows that
                                       # takes the chooser's column (a household's tours
                                       # belong to its point person)
-    counts:  mandatory_tour_frequency_alternatives.csv   # beside package.yaml; left out when
-                                      # the spec has alternatives_from: a table whose
-                                      # columns are the counts (96 non-mandatory alternatives)
+    counts:  mtf_alts                 # the alternatives table; left out when the spec has
+                                      # alternatives_from: a table whose columns are the
+                                      # counts (96 non-mandatory alternatives)
     types:   [work, school]           # count columns, in the order rows are numbered
     columns:                          # where the row's type and numbers go
       type: tour_type                 #   required
@@ -40,7 +41,7 @@ The step's `with:` names everything the rows get, so nothing is hidden:
         columns: [party1, party2]     #   values; rows are numbered in slot order. The key
         values: {1: adults, 2: children, 3: mixed}   # that names columns: type: is required
     extend:                           # optional: ActivitySim's extend_tour_counts
-      probs: non_mandatory_tour_frequency_extension_probs.csv   # beside package.yaml
+      probs: models/non_mandatory_tour_frequency_extension_probs.csv   # from package.yaml's folder
       by: [ptype, has_mandatory_tour, has_joint_tour]           # chooser columns the file matches
 
 With extend:, a chooser with 1 to 4 rows in all may get more rows of a type whose count
@@ -329,22 +330,19 @@ def _slots(step, model, opts, labels, data, chosen) -> dict[str, np.ndarray]:
 
 
 def _alternatives(step, model, opts, labels, data, need) -> tuple[pl.DataFrame, str]:
-    """The alternatives' columns need, one row per label in order: from the counts file, or
-    from the spec's alternatives table when counts: is left out."""
-    if "counts" not in opts:
-        table = model.alternatives_from if isinstance(model.alternatives_from, str) else None
-        if table is None:
-            raise SpecError(f"{model.name}: with: needs counts:, or a spec with alternatives_from: a table")
-        t = data.table(table)
-        key = step.project.declarations.entities[table].key
-        where = f"the {table} table"
+    """The alternatives' columns need, one row per label in order, from the counts table (or
+    the spec's alternatives table): its alt column holds the labels, or else its key does."""
+    table = opts.get("counts") or (model.alternatives_from if isinstance(model.alternatives_from, str) else None)
+    entities = step.project.declarations.entities
+    if table is None:
+        raise SpecError(f"{model.name}: with: needs counts: a table, or a spec with alternatives_from: a table")
+    if table not in entities:
+        raise SpecError(f"{model.name}: counts table {table} is not declared in entities.yaml")
+    t = data.table(table) if table in data.tables else step.table(table)
+    key = entities[table].key
+    where = f"the {table} table"
+    if key == "alt" or "alt" not in t.columns:
         t = t.with_columns(pl.col(key).cast(pl.String).alias("alt"))
-    else:
-        path = step.package.root / opts["counts"]
-        if not path.exists():
-            raise SpecError(f"{model.name}: counts file {opts['counts']} is not beside package.yaml")
-        t = pl.read_csv(path, comment_prefix="#")
-        where = opts["counts"]
     missing = [c for c in ["alt", *need] if c not in t.columns]
     if missing:
         raise SpecError(f"{model.name}: {where} lacks columns {missing}")
@@ -368,10 +366,12 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
     if step.mode != "micro":
         raise SpecError(f"{where} draws extra rows, so it runs in micro mode only")
     if not isinstance(ext, dict) or set(ext) != {"probs", "by"}:
-        raise SpecError(f"{where} needs probs: (a file beside package.yaml) and by: (chooser columns)")
+        raise SpecError(f"{where} needs probs: (a file in the package) and by: (chooser columns)")
     path = step.package.root / ext["probs"]
     if not path.exists():
-        raise SpecError(f"{where} probs file {ext['probs']} is not beside package.yaml")
+        raise SpecError(
+            f"{where} probs file {ext['probs']} is not in the package (paths are from package.yaml's folder)"
+        )
     probs = pl.read_csv(path, comment_prefix="#")
     by = list(ext["by"])
     missing = [c for c in [*by, "nonmandatory_tour_type", *_EXTEND] if c not in probs.columns]

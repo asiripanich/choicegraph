@@ -9,7 +9,7 @@ order, and every spec, coefficients file and constant in it is this project's ow
 | `inputs.py` | Reads ActivitySim's land_use, households and persons CSV files and the skims |
 | `packages/mtc/entities.yaml` | MTC's columns, and ActivitySim's annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
+| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model, with the alternatives files they use (as ActivitySim keeps them beside its configs) |
 
 The tables and links (zones, households, persons, tours, `home_zone`, `work_zone` and
 so on) come from the activitysim extension itself.

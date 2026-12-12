@@ -29,6 +29,39 @@ models MTC doesn't run (work from home, transit passes, free parking, telecommut
 frequency, and SANDAG ABM3's telecommute status). They are demonstrations and parity checks, not the scope: the extension
 covers every model ActivitySim 1.6.0 registers.
 
+## Alternatives tables
+
+Every ActivitySim alternatives file a project uses becomes a table of the same name,
+loaded one way: the project lists the files in `project.yaml`, and its input adapter
+hands that list to the extension's `read_alternatives`. The files sit with the specs in
+`packages/activitysim/models`, as ActivitySim keeps them beside its configs.
+
+```yaml
+options:
+  alternatives:      # table: file, paths from the project folder
+    tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
+    mtf_alts: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv
+```
+
+The extension's `entities.yaml` declares each table's key and columns. A table takes its
+key from the file's column of that name when the file has one (school escorting's `Alt`);
+otherwise its rows are numbered from 0 in file order, as ActivitySim numbers `tdd` and
+the tour frequency alternatives. Specs choose among a table with
+`alternatives_from: tdd_alts`; generation steps read counts with `counts: mtf_alts`, whose
+`alt` column holds the spec's labels (work1, work_and_school).
+
+| table | file |
+| --- | --- |
+| vehicle_types | vehicle_type_data.csv |
+| tdd_alts | tour_departure_and_duration_alternatives.csv |
+| mtf_alts | mandatory_tour_frequency_alternatives.csv |
+| jtf_alts | joint_tour_frequency_alternatives.csv |
+| nmtf_alts | non_mandatory_tour_frequency_alternatives.csv |
+| subtour_alts | atwork_subtour_frequency_alternatives.csv |
+| stop_alts | stop_frequency_alternatives.csv |
+| escort_alts | school_escorting_alts.csv |
+| jtfc_alts | joint_tour_frequency_composition_alternatives.csv |
+
 ## Models
 
 | group | models | status |
@@ -479,7 +512,8 @@ trip_scheduling:                     # the extension's models.yaml
 ### generation
 
 A frequency choice that makes new rows, such as tours. Each alternative stands for
-counts of row types, read from a CSV beside `package.yaml`:
+counts of row types, read from an alternatives table (see Alternatives tables) whose
+`alt` column holds the spec's alternative labels:
 
 ```text
 alt,work,school
@@ -494,7 +528,7 @@ work_and_school,1,1
     makes: tours                 # entity of the new rows
     link: person                 # link from the new rows to the choosers, or
                                  # {person: point_person}: a link that takes the chooser's column
-    counts: mandatory_tour_frequency_alternatives.csv
+    counts: mtf_alts             # the alternatives table with the counts
     types: [work, school]        # count columns, in the order rows are numbered
     columns: {type: tour_type, num: tour_num, count: tour_count,
               type_num: tour_type_num, type_count: tour_type_count}
@@ -514,12 +548,12 @@ spec's `prepare:` block first, so that column can come from it.
 
 The extension defines `activitysim.mandatory_tour_frequency` with all of these
 options but `counts:`, so the MTC project's step names only its spec and the
-alternatives file:
+alternatives table:
 
 ```yaml
 - use: activitysim.mandatory_tour_frequency
   spec: models/mandatory_tour_frequency.yaml       # filter: chooser.cdap_activity == 'M'
-  with: {counts: mandatory_tour_frequency_alternatives.csv}
+  with: {counts: mtf_alts}
 ```
 
 `slots:` takes the place of `types:` when each alternative lists its rows one at a
@@ -543,7 +577,8 @@ When the spec chooses among a table (`alternatives_from: nmtf_alts`), `counts:` 
 left out: the table's columns named in `types:` are the counts. `extend:` is
 ActivitySim's extend_tour_counts: for a chooser whose total is 1 to 4, each type at its
 largest count across the alternatives may get up to two more rows, drawn from a
-probabilities file beside `package.yaml` with the `by:` chooser columns,
+probabilities file in the package (its path from `package.yaml`'s folder; it holds
+probabilities, like a coefficients file, not alternatives) with the `by:` chooser columns,
 `nonmandatory_tour_type` (the type's place in `types:`, from 1) and the cumulative
 `0_tours`, `1_tours` and `2_tours`. It runs in micro mode only:
 
@@ -552,7 +587,7 @@ probabilities file beside `package.yaml` with the `by:` chooser columns,
   spec: models/non_mandatory_tour_frequency.yaml   # alternatives_from: nmtf_alts
   with:
     extend:
-      probs: non_mandatory_tour_frequency_extension_probs.csv
+      probs: models/non_mandatory_tour_frequency_extension_probs.csv
       by: [ptype, has_mandatory_tour, has_joint_tour]
 ```
 
