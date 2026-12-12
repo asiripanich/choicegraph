@@ -53,7 +53,7 @@ def cmd_graph(args) -> int:
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
     if args.out:
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8")
         print(f"wrote {args.out} ({fmt}): {sum(n.kind == 'model' for n in g.nodes.values())} models, "
               f"{sum(n.kind == 'entity' for n in g.nodes.values())} entities", file=sys.stderr)
     else:
@@ -160,6 +160,9 @@ def main(argv: list[str] | None = None) -> int:
     e.set_defaults(fn=cmd_explain)
 
     args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):    # graph labels use arrows; Windows pipes default to cp1252
+        if getattr(stream, "encoding", "utf-8").lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     try:
         return args.fn(args)
     except (SpecError, FileNotFoundError) as exc:

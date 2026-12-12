@@ -114,7 +114,7 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
     out = _Scan()
     if not mod or not path.exists():
         return out
-    tree = ast.parse(path.read_text(), str(path))
+    tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
     func = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn), None)
     if func is None:
         return out
