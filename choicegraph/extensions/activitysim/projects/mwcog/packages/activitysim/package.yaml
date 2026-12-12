@@ -1,0 +1,23 @@
+package: activitysim
+description: >
+  ActivitySim's models in prototype_mwcog's order, from compute_accessibility to
+  telecommute_frequency. The extension defines each model; this project gives its
+  spec and coefficients. School and workplace location come before work from home in
+  MWCOG; until they are ported the work zones and logsums are an input (workplaces:).
+steps:
+  - python: steps.accessibility
+    description: compute_accessibility, zone accessibility to retail and total employment
+    skims: [SOV_TIME, WK_TRN_WK_TOTIVT, WK_TRN_WK_IWAIT, WK_TRN_WK_XWAIT, WK_TRN_WK_WACC_EGR,
+            WK_TRN_WK_WAUX, DISTWALK]
+  - use: activitysim.work_from_home
+    spec: models/work_from_home.yaml
+  - use: activitysim.transit_pass_subsidy
+    spec: models/transit_pass_subsidy.yaml
+  - use: activitysim.transit_pass_ownership
+    spec: models/transit_pass_ownership.yaml
+  - use: activitysim.auto_ownership
+    spec: models/auto_ownership.yaml
+  - use: activitysim.free_parking
+    spec: models/free_parking.yaml
+  - use: activitysim.telecommute_frequency
+    spec: models/telecommute_frequency.yaml

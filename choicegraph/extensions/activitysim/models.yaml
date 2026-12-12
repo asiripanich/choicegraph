@@ -11,3 +11,25 @@ models:
     description: Number of cars each household owns (ActivitySim's auto_ownership_simulate).
     choosers: households
     as: auto_ownership
+  work_from_home:
+    description: >
+      Whether each worker works from home (ActivitySim's work_from_home). Those who do
+      are left out of free parking and telecommute frequency.
+    choosers: persons
+    as: {work_from_home: work_at_home}
+  transit_pass_subsidy:
+    description: Whether each person's employer or school offers a transit pass subsidy (transit_pass_subsidy).
+    choosers: persons
+    as: {transit_pass_subsidy: subsidy}
+  transit_pass_ownership:
+    description: Whether each person owns a transit pass (transit_pass_ownership).
+    choosers: persons
+    as: {transit_pass_ownership: pass}
+  free_parking:
+    description: Whether each worker with a work place outside the home parks free at work (free_parking).
+    choosers: persons
+    as: {free_parking_at_work: free}
+  telecommute_frequency:
+    description: How many days a week each worker with a work place outside the home telecommutes (telecommute_frequency).
+    choosers: persons
+    as: telecommute_frequency

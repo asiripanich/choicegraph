@@ -1,0 +1,62 @@
+model: telecommute_frequency
+type: mnl
+unit: persons
+# ActivitySim picks persons with a work zone, after work from home clears it for those who work at home.
+filter: chooser.work_zone >= 0 and not chooser.work_from_home
+coefficients: telecommute_frequency.csv
+alternatives: [No_Telecommute, 1_day_week, 2_3_days_week, 4_days_week]
+utilities:
+  # the occupation terms are commented out in ActivitySim's file and left out here;
+  # util_2plusAdultsInHH tests num_adults == 2, as there
+  No_Telecommute: '0'
+  1_day_week: |-
+    p.coef_HasChildren0to5_1day * chooser.has_young_children
+    + p.coef_HasChildren6to12_1day * chooser.has_children_6_to_12
+    + p.coef_OneAdultInHH_1day * (household.num_adults == 1)
+    + p.coef_2plusAdultsInHH_1day * (household.num_adults == 2)
+    + p.coef_Female_1day * (chooser.SEX == 2)
+    + p.coef_PartTimeWorker_1day * (chooser.pemploy == 2)
+    + p.coef_CollegeStudent_1day * (chooser.ptype == 3)
+    + p.coef_PaysToPark_1day * (not chooser.free_parking_at_work)
+    + p.coef_Income60to100k_1day * (chooser.income >= 60000 and chooser.income <= 100000)
+    + p.coef_Income100to150k_1day * (chooser.income >= 100000 and chooser.income <= 150000)
+    + p.coef_Income150kplus_1day * (chooser.income > 150000)
+    + p.coef_0Autos_1day * (household.auto_ownership == 0)
+    + p.coef_1Auto_1day * (household.auto_ownership == 1)
+    + p.coef_3plusAutos_1day * (household.auto_ownership >= 3)
+    + p.coef_DistanceToWork_1day * chooser.distance_to_work
+    + p.coef_temp_calib_1day
+  2_3_days_week: |-
+    p.coef_HasChildren0to5_23day * chooser.has_young_children
+    + p.coef_HasChildren6to12_23day * chooser.has_children_6_to_12
+    + p.coef_OneAdultInHH_23day * (household.num_adults == 1)
+    + p.coef_2plusAdultsInHH_23day * (household.num_adults == 2)
+    + p.coef_Female_23day * (chooser.SEX == 2)
+    + p.coef_PartTimeWorker_23day * (chooser.pemploy == 2)
+    + p.coef_CollegeStudent_23day * (chooser.ptype == 3)
+    + p.coef_PaysToPark_23day * (not chooser.free_parking_at_work)
+    + p.coef_Income60to100k_23day * (chooser.income >= 60000 and chooser.income <= 100000)
+    + p.coef_Income100to150k_23day * (chooser.income >= 100000 and chooser.income <= 150000)
+    + p.coef_Income150kplus_23day * (chooser.income > 150000)
+    + p.coef_0Autos_23day * (household.auto_ownership == 0)
+    + p.coef_1Auto_23day * (household.auto_ownership == 1)
+    + p.coef_3plusAutos_23day * (household.auto_ownership >= 3)
+    + p.coef_DistanceToWork_23day * chooser.distance_to_work
+    + p.coef_temp_calib_23day
+  4_days_week: |-
+    p.coef_HasChildren0to5_4day * chooser.has_young_children
+    + p.coef_HasChildren6to12_4day * chooser.has_children_6_to_12
+    + p.coef_OneAdultInHH_4day * (household.num_adults == 1)
+    + p.coef_2plusAdultsInHH_4day * (household.num_adults == 2)
+    + p.coef_Female_4day * (chooser.SEX == 2)
+    + p.coef_PartTimeWorker_4day * (chooser.pemploy == 2)
+    + p.coef_CollegeStudent_4day * (chooser.ptype == 3)
+    + p.coef_PaysToPark_4day * (not chooser.free_parking_at_work)
+    + p.coef_Income60to100k_4day * (chooser.income >= 60000 and chooser.income <= 100000)
+    + p.coef_Income100to150k_4day * (chooser.income >= 100000 and chooser.income <= 150000)
+    + p.coef_Income150kplus_4day * (chooser.income > 150000)
+    + p.coef_0Autos_4day * (household.auto_ownership == 0)
+    + p.coef_1Auto_4day * (household.auto_ownership == 1)
+    + p.coef_3plusAutos_4day * (household.auto_ownership >= 3)
+    + p.coef_DistanceToWork_4day * chooser.distance_to_work
+    + p.coef_temp_calib_4day

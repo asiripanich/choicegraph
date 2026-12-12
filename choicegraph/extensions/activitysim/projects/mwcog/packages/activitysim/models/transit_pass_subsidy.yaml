@@ -1,0 +1,18 @@
+model: transit_pass_subsidy
+type: mnl
+unit: persons
+od:
+  orig: chooser.home_zone_id
+coefficients: transit_pass_subsidy.csv
+alternatives: [no_subsidy, subsidy]
+utilities:
+  # util_un is labelled University/College in ActivitySim's file but tests ptype == PTYPE_SCHOOL (7);
+  # written as it runs. The NAICS terms are commented out there and left out here.
+  no_subsidy: '0'
+  subsidy: |-
+    p.coef_ft * (chooser.pemploy == 1)
+    + p.coef_pt * (chooser.pemploy == 2)
+    + p.coef_un * (chooser.ptype == 7)
+    + p.coef_tr_hh_emp * orig.trOpRetail
+    + p.coef_pkcost * (orig.PRKCST + orig.OPRKCST)
+    + p.coef_sub_asc
