@@ -26,7 +26,8 @@ from pathlib import Path
 from ..spec import ChoiceModel, SpecError
 from .choice import EntityChoice, JointModel, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
-from .extensions import package_roots
+from . import expr as cexpr
+from .extensions import find_kind, package_roots
 
 SKIM_NS = {"od", "do"}
 ZONE_NS = {"orig", "dest"}
@@ -180,6 +181,10 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
         if e.alias:
             detail.append(f"in specs: {e.alias}")
         g.add(Node(_eid(e.name), "entity", e.name, detail=detail))
+        used = sorted({f"{n}@{p}" for src in e.derived.values() for n, p in cexpr.skims_used(cexpr.parse(src))})
+        if used:                                       # derived columns that read skims (skim(...))
+            g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
+            g.edge("skims", _eid(e.name), "skims", ", ".join(used))
     for link in decl.links.values():
         g.edge(_eid(link.source), _eid(link.target), "link", link.name + (" (many)" if link.many else ""),
                dashed=link.dated)
@@ -318,6 +323,11 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         if seq is not None:                            # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
             detail.append(f"in rounds by {seq.rounds}, filling {seq.timetable} windows")
+            if seq.inside:
+                detail.append(f"inside the {seq.timetable}'s {seq.inside[0]}..{seq.inside[1]}")
+            if seq.keep:                               # later steps read the kept times
+                made.setdefault(chooser, set()).update(seq.keep)
+                detail.append("keeps " + ", ".join(seq.keep))
             known = _known(decl, chooser) | made[chooser] | made.get("*", set()) if chooser in decl.entities else None
             for col in {seq.rounds, seq.previous_by} - {seq.timetable}:
                 if known is not None and col not in known:
@@ -337,6 +347,12 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         detail.append(f"link: {opts['link']}")
     if "then" in opts:
         detail.append(f"then: {opts['then']}")
+    if "kind" in opts:
+        detail.insert(1, f"kind: {opts['kind']}")
+        try:
+            find_kind(opts["kind"])
+        except SpecError as exc:
+            g.problems.append(f"{where} {spec.name}: {exc}")
     g.add(Node(sid, "model", spec.name, pkg.name, i + 1, detail))
 
     g.edge(_eid(chooser), sid, "chooser", "chooses")
