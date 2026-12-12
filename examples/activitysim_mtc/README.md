@@ -52,10 +52,18 @@ There are two levels of check.
   correlated (seed s for person p replays seed 0 for person p + s), so those runs use seeds
   k x 390451572 instead.
 
+  ```bash
+  python -m asim_mtc.parity --seeds 10 --parallel 3   # runs ours, compares, writes results/*_parity.csv
+  ```
+
+  The results, including fractional (segment) mode, are in [PARITY.md](PARITY.md).
+
 Tests: `tests/test_activitysim_mtc_example.py` in the repository root. By default it only
 compiles a few specs (under a second). `--runslow` compiles every spec (about 5 s).
 `--runbenchmark` needs the example data and checks that rebuilding the specs gives the
 committed ones and that the chain runs on 200 households (about 15 s in all).
+`tests/test_activitysim_mtc_parity.py` checks the comparison rules in well under a second;
+with `--runslow --runbenchmark` it also runs the chain parity on 3 seeds.
 
 ## Layout
 
