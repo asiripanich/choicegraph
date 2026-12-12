@@ -261,7 +261,47 @@ same entity must agree on its key; their attributes are merged. Every row has a
 weight (1 when not declared), so a micro population and STM segments are the
 same table.
 
-**Links** (`from`, `to`, `dated`, `many`) join entities: a person's `household`, a
+A derived attribute can read a skim with `skim('NAME', 'PERIOD', origin, destination)`,
+where origin and destination are columns or link paths:
+
+```yaml
+derived:
+  distance_to_school: skim('DIST', 'MD', household.home_zone, school_zone)
+  roundtrip_auto_time_to_school: skim('SOV_TIME', 'MD', household.home_zone, school_zone) + skim('SOV_TIME', 'MD', school_zone, household.home_zone)
+```
+
+A row with no origin or destination (null or negative) gets null. The skim name and
+period are written out, so `choicegraph graph` draws which skims each table reads and
+no Python needs to name a skim (ActivitySim's annotate steps become YAML).
+
+A derived attribute can also sum up related rows with `count`, `sum`, `any` or `mean`.
+The rows are a link to many rows from this entity, or the `back:` name of a link that
+points at it:
+
+```yaml
+links:
+  household:    {from: persons, to: households, back: members}
+  participants: {from: tours, to: persons, many: true}
+entities:
+  households:
+    derived:
+      n_workers: count(members, worker)          # persons whose household is this one
+      has_child: any(members, age < 18)
+  tours:
+    derived:
+      n_participants: count(participants)
+      mean_age: mean(participants, age)
+```
+
+The expression inside reads the related rows' columns and link paths. With no
+related rows, `count` and `sum` give 0, `any` gives false and `mean` gives null.
+Lint checks the rows name and the columns read inside.
+
+Derived columns are worked out one at a time, so the two tables can lean on each
+other: households can count persons by a person column while persons read
+`household.n_workers`. Only a column that ends up reading itself is an error.
+
+**Links** (`from`, `to`, `dated`, `many`, `back`) join entities: a person's `household`, a
 household's `home_zone`, a firm's `building`. A link with one target per source
 reads as a column in a snapshot.
 

@@ -29,8 +29,9 @@ comparison against ActivitySim.
 
 ## Documentation
 
-The documentation site is built from `docs/` with Sphinx and published to GitHub
-Pages by `.github/workflows/docs.yml` on every push to main. Build it locally:
+The documentation site is built from `docs/` with Sphinx. `.github/workflows/docs.yml`
+can publish it to GitHub Pages; it runs only when started by hand for now, because
+Pages isn't available for this private repository. Build it locally:
 
 ```
 python -m pip install -e ".[docs]"
@@ -65,6 +66,24 @@ The extensions that ship with choicegraph are registered the same way. To change
 extension for one region, put only the files that differ in `packages/<name>/` with the same
 relative path (a spec, its coefficients CSV, or `package.yaml` for a different step list); every
 other file still comes from the extension, like ActivitySim's stacked config folders.
+
+An extension can also supply **model kinds**: library code for choices that a spec alone
+can't run, such as sampled destination choice with size terms. The project still owns
+the spec, coefficients and constants and picks which models run in which order; a
+step just names the kind and gives its options:
+
+```yaml
+steps:
+  - model: models/auto_ownership.yaml          # a plain choice needs no kind
+  - model: models/workplace_location.yaml
+    kind: activitysim.location                 # <extension>.<kind>
+    with: {sample: 30}                         # the kind's own options
+```
+
+The extension module lists its kinds in `KINDS = {"location": run}`; each is called as
+`run(step, model, compiled)` and returns the choice result, which is logged and used by
+`as:`, `link:` and `then:` like any model's. `choicegraph graph` shows the kind on the
+model's box and lint reports a kind that no installed extension has.
 
 ## Running the tests
 
