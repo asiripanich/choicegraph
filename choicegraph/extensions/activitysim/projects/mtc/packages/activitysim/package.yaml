@@ -54,3 +54,6 @@ steps:
     spec: models/non_mandatory_tour_scheduling.yaml
   - use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml
+  - use: activitysim.atwork_subtour_frequency
+    spec: models/atwork_subtour_frequency.yaml
+    with: {counts: atwork_subtour_frequency_alternatives.csv}
