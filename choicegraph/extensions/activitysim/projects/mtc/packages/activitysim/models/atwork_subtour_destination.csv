@@ -1,0 +1,9 @@
+name,index,value
+# atwork_subtour_destination_coefficients.csv; the size term (coef 1) and no attractions
+# (-999) are the spec's log(1 + size) and availability
+dist_0_1,,-0.7926
+dist_1_2,,-0.7926
+dist_2_5,,-0.5197
+dist_5_15,,-0.2045
+dist_15_plus,,-0.2045
+mode_logsum,,0.5136

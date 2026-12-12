@@ -177,6 +177,13 @@ models:
       set: {tour_category: atwork, number_of_participants: 1}
       links: {person: {eat: person, business: person, maint: person}}
       lasts: year
+  atwork_subtour_destination:
+    description: >
+      Each at-work subtour's destination zone (ActivitySim's atwork_subtour_destination),
+      chosen among a sample of zones with the size term and the tour mode choice logsum of
+      each zone, from the person's workplace. Sets the tours' destination link.
+    choosers: tours
+    link: destination
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
