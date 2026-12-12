@@ -1,0 +1,111 @@
+"""The allocation kind: which of the household's vehicles each tour uses
+(ActivitySim's vehicle_allocation).
+
+The spec's alternatives are the household's vehicles by number, veh_num1 to veh_numN,
+then non_hh_veh, a vehicle from outside the household. The spec runs once for each
+occupancy level in `levels`, with the level in the choosers' `occup` column (the spec's
+prepare: block names it, and the kind sets it for each level), so its terms can weigh a vehicle's size by how many people ride. Each level's choice is
+logged as `<model>_<level>` and written to the tours column `<prefix>_<level>`
+(a level's dot becomes an underscore: 3.5 makes vehicle_occup_3_5): the chosen
+vehicle's type as ActivitySim names it, `<body_type>_<age>_<fuel_type>`, or
+non_hh_veh. A tour's household is its person's; the vehicles table gives each
+household's vehicles (household link, vehicle_num, body_type, age, fuel_type). A declared tours column is stored; any other
+lasts for the year, for later steps to read. The step's with: names the options:
+
+    with: {levels: [1, 2, 3.5]}
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import polars as pl
+
+from choicegraph.spec import SpecError
+
+_OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup"}
+_OTHER = "non_hh_veh"
+
+
+def allocation(step, model, compiled):
+    where = f"{model.name} (kind activitysim.allocation)"
+    opts = {**_OPTS, **(step.step.options.get("with") or {})}
+    if set(opts) - set(_OPTS) or not opts["levels"]:
+        raise SpecError(f"{where}: with: takes levels (the occupancy levels to run, e.g. [1, 2, 3.5]) and prefix")
+    if step.mode != "micro":
+        raise SpecError(f"{where}: each tour takes one vehicle per level, so it runs in micro mode only")
+    names = list(model.alternative_names)
+    cars = [f"veh_num{k}" for k in range(1, len(names))]
+    if names != cars + [_OTHER]:
+        raise SpecError(f"{where}: the alternatives must be {cars + [_OTHER]}, in that order")
+
+    choosers = step.choosers(model)
+    if not choosers.height:
+        return None
+    decl = step.project.declarations
+    key = decl.entities[model.choosers].key
+    types = _vehicle_types(step, len(cars))
+    for level in opts["levels"]:
+        df = choosers.with_columns(pl.lit(float(level)).alias(opts["column"]))
+        data = step.snapshot.context(model.choosers, choosers=df, table=step.table)
+        bound = compiled.bind(data, df)
+        ids = np.asarray(bound.ids).astype(np.int64)
+        P = np.asarray(bound.probabilities(), dtype=np.float64)
+        suffix = f"{level:g}".replace(".", "_")
+        u = step.project.streams.step(f"{model.name}_{suffix}@{step.year}").uniform(ids)[:, 0]
+        cum = np.cumsum(P, axis=1)
+        chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
+        step.log.record(
+            run=step.project.run_id,
+            year=step.year,
+            model=f"{model.name}_{suffix}",
+            chooser=model.choosers,
+            keys=ids,
+            options=chosen,
+            prob=P[np.arange(len(ids)), chosen],
+            logsum=np.log(np.maximum(cum[:, -1], 1e-300)),
+            weight=np.ones(len(ids)),
+            labels=names,
+        )
+        _write(step, model, key, ids, chosen, types, f"{opts['prefix']}_{suffix}", len(cars))
+    return None
+
+
+def _vehicle_types(step, n: int) -> pl.DataFrame:
+    """household, then veh_num1..veh_numN: the type of each of its vehicles, by number."""
+    v = step.table("vehicles").select(
+        pl.col("household").cast(pl.Int64),
+        "vehicle_num",
+        pl.concat_str(
+            [pl.col("body_type"), pl.col("age").cast(pl.Int64).cast(pl.String), pl.col("fuel_type")], separator="_"
+        ).alias("type"),
+    )
+    wide = pl.DataFrame({"household": v["household"].unique().sort()})
+    for k in range(1, n + 1):
+        wide = wide.join(
+            v.filter(pl.col("vehicle_num") == k).select("household", pl.col("type").alias(f"veh_num{k}")),
+            on="household",
+            how="left",
+        )
+    return wide
+
+
+def _write(step, model, key, ids, chosen, types, column, n) -> None:
+    persons = step.table("persons").select(
+        pl.col("person_id").cast(pl.Int64).alias("person"), pl.col("household").cast(pl.Int64)
+    )
+    tours = (
+        step.table(model.choosers)
+        .select(pl.col(key).cast(pl.Int64), pl.col("person").cast(pl.Int64))
+        .join(persons, on="person", how="left")
+    )
+    picked = (
+        pl.DataFrame({key: ids, "_alt": chosen}).join(tours, on=key, how="left").join(types, on="household", how="left")
+    )
+    value = pl.lit(_OTHER, dtype=pl.String)
+    for k in range(n, 0, -1):
+        value = pl.when(pl.col("_alt") == k - 1).then(pl.col(f"veh_num{k}")).otherwise(value)
+    out = picked.select(key, value.alias(column))
+    if column in step.project.declarations.entities[model.choosers].attrs:
+        step.world.update(model.choosers, out, step.year)
+    else:
+        step.attach(model.choosers, out)

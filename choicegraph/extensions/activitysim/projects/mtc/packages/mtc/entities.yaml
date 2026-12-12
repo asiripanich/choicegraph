@@ -117,6 +117,24 @@ entities:
       num_hh_BEV: count(vehicles, fuel_type == 'BEV')
       num_hh_PEV: count(vehicles, fuel_type == 'PEV')
       num_hh_EV: num_hh_BEV + num_hh_PEV
+      # vehicle_allocation's preprocessor (prototype_mtc_extended): each vehicle's body
+      # type, fuel type, age and range by its number (codes as on vehicles below)
+      body_type_1: sum(vehicles, where(vehicle_num == 1, body_code, 0))
+      fuel_type_1: sum(vehicles, where(vehicle_num == 1, fuel_code, 0))
+      age_1: sum(vehicles, where(vehicle_num == 1, age, 0))
+      Range_1: sum(vehicles, where(vehicle_num == 1, Range, 0))
+      body_type_2: sum(vehicles, where(vehicle_num == 2, body_code, 0))
+      fuel_type_2: sum(vehicles, where(vehicle_num == 2, fuel_code, 0))
+      age_2: sum(vehicles, where(vehicle_num == 2, age, 0))
+      Range_2: sum(vehicles, where(vehicle_num == 2, Range, 0))
+      body_type_3: sum(vehicles, where(vehicle_num == 3, body_code, 0))
+      fuel_type_3: sum(vehicles, where(vehicle_num == 3, fuel_code, 0))
+      age_3: sum(vehicles, where(vehicle_num == 3, age, 0))
+      Range_3: sum(vehicles, where(vehicle_num == 3, Range, 0))
+      body_type_4: sum(vehicles, where(vehicle_num == 4, body_code, 0))
+      fuel_type_4: sum(vehicles, where(vehicle_num == 4, fuel_code, 0))
+      age_4: sum(vehicles, where(vehicle_num == 4, age, 0))
+      Range_4: sum(vehicles, where(vehicle_num == 4, Range, 0))
   persons:
     key: person_id
     attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, free_parking_at_work, cdap_activity, mandatory_tour_frequency, non_mandatory_tour_frequency]   # the last four: models' choices
@@ -205,6 +223,9 @@ entities:
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]
+    derived:                                    # vehicle_allocation's integer codes
+      body_code: where(body_type == 'Car', 1, where(body_type == 'Motorcycle', 2, where(body_type == 'Pickup', 3, where(body_type == 'SUV', 4, where(body_type == 'Van', 5, -1)))))
+      fuel_code: where(fuel_type == 'BEV', 1, where(fuel_type == 'Diesel', 2, where(fuel_type == 'Gas', 3, where(fuel_type == 'Hybrid', 4, where(fuel_type == 'PEV', 5, -1)))))
   vehicle_types:                                # vehicle_type_data.csv (prototype_mtc_extended)
     key: vehicle_type_id
     attrs: [body_type, fuel_type, vehicle_year, NumMakes, NumModels, MPG, Range, NewPrice, auto_operating_cost, co2gpm]

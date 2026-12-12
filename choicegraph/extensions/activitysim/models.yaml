@@ -153,6 +153,15 @@ models:
       participants' time windows, which mandatory scheduling filled, and its choice fills all
       of them. The spec's sequence: block keeps start, end and duration on the tours.
     choosers: tours
+  vehicle_allocation:
+    description: >
+      Which of the household's vehicles each tour would use, or one from outside the
+      household (ActivitySim's vehicle_allocation, from prototype_mtc_extended), chosen
+      once for each occupancy level in the step's with: levels. Each level writes the
+      chosen vehicle's type, or non_hh_veh, to tours.vehicle_occup_<level>.
+    choosers: tours
+    kind: allocation
+    with: {prefix: vehicle_occup}
   tour_mode_choice:
     description: >
       Each tour's main mode (ActivitySim's tour_mode_choice_simulate), a nested logit over

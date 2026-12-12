@@ -12,6 +12,7 @@ file and constant:
 """
 
 from .accessibility import accessibility
+from .allocation import allocation
 from .cdap import cdap
 from .departures import departures
 from .generation import generation
@@ -20,6 +21,7 @@ from .stops import stops
 
 KINDS = {
     "accessibility": accessibility,
+    "allocation": allocation,
     "cdap": cdap,
     "departures": departures,
     "generation": generation,
