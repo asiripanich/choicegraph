@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "choicegraph"
+version = "0.0.1"
+description = "Discrete choice simulation framework for travel, land use and demographic models. In early development."
+readme = "README.md"
+requires-python = ">=3.12"
+classifiers = [
+  "Development Status :: 1 - Planning",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering",
+]
