@@ -28,4 +28,4 @@ def test_each_model_step_uses_the_extensions_definition():
     for step in _steps()[1:]:
         assert step.kind == "model"
         assert step.options["use"] == f"activitysim.{step.label}"
-        assert step.target.endswith(f"models/{step.label}.yaml")
+        assert Path(step.target).parts[-2:] == ("models", f"{step.label}.yaml")
