@@ -1,0 +1,44 @@
+"""Input adapter: ActivitySim's prototype_mtc input files into the world.
+
+Does what ActivitySim's input_table_list in settings.yaml does: reads the three
+CSV files, renames and keeps the same columns, and loads the skims. Zones keep
+their TAZ numbers (1..25), which is how the skims are numbered too.
+"""
+from pathlib import Path
+
+import polars as pl
+
+from choicegraph.skimstore import SkimStore, convert_omx
+
+LAND_USE = {"TAZ": "zone_id", "COUNTY": "county_id"}
+HOUSEHOLDS = {"HHID": "household_id", "PERSONS": "hhsize", "workers": "num_workers", "VEHICL": "auto_ownership_input",
+              "TAZ": "home_zone"}
+PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}   # pstudent is corrected in entities.yaml
+
+
+def build(world, year, *, data_dir, skim_store, households=None, **_):
+    root = Path(__file__).resolve().parent         # paths in project.yaml are relative to the project
+    data = (root / data_dir).resolve()
+    decl = world.decl
+
+    def keep(entity, df):
+        return df.select([c for c in df.columns if c in decl.entities[entity].columns])
+
+    store = root / skim_store
+    if not (store / "manifest.json").exists():
+        convert_omx(data / "skims.omx", store)
+    world.use_skims(SkimStore(store), "zones")
+
+    lu = pl.read_csv(data / "land_use.csv").rename(LAND_USE)
+    world.add("zones", keep("zones", lu), year)
+
+    hh = pl.read_csv(data / "households.csv").rename(HOUSEHOLDS)
+    if households:
+        hh = hh.sort("household_id").head(int(households))
+    world.add("households", keep("households", hh), year)
+    world.link("home_zone", hh["household_id"], hh["home_zone"], year)
+
+    per = pl.read_csv(data / "persons.csv").rename(PERSONS)
+    per = per.filter(pl.col("household_id").is_in(hh["household_id"].implode()))
+    world.add("persons", keep("persons", per), year)
+    world.link("household", per["person_id"], per["household_id"], year)

@@ -1,0 +1,5 @@
+package: activitysim
+description: >
+  The tables ActivitySim's models work on. A project lists its own models, in order,
+  in its packages/activitysim/package.yaml; see projects/mtc for a starter to copy.
+steps: []

@@ -1,0 +1,9 @@
+package: activitysim
+description: ActivitySim's prototype_mtc models, in ActivitySim's order. Each spec and coefficients file is this project's own.
+steps:
+  - python: steps.accessibility
+    description: compute_accessibility, zone accessibility to retail and total employment
+    skims: [SOVTOLL_TIME, WLK_TRN_WLK_IVT, WLK_TRN_WLK_IWAIT, WLK_TRN_WLK_XWAIT, WLK_TRN_WLK_WACC,
+            WLK_TRN_WLK_WAUX, WLK_TRN_WLK_WEGR, DISTWALK]
+  - model: models/auto_ownership.yaml
+    as: auto_ownership
