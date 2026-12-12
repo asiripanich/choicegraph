@@ -255,6 +255,32 @@ entities:
       # stop_frequency_annotate_tours_preprocessor.csv: the purpose that picks the trip
       # models' coefficients (university students' school tours: univ; subtours: atwork)
       primary_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
+      # trip_scheduling_choice (ARC's model, an alternative to trip_scheduling): the stops out
+      # and back, by purpose, and the ends of the main leg, from the last stop out (or the
+      # tour's origin) to the first stop back (or the tour's origin)
+      num_outbound_stops: count(trips, direction == 'out') - 1
+      num_inbound_stops: count(trips, direction == 'in') - 1
+      num_work_stops_ob: max(count(trips, direction == 'out' and purpose == 'work') - 1, 0)
+      num_school_stops_ob: max(count(trips, direction == 'out' and purpose == 'school') - 1, 0)
+      num_escort_stops_ob: max(count(trips, direction == 'out' and purpose == 'escort') - 1, 0)
+      num_shopping_stops_ob: max(count(trips, direction == 'out' and purpose == 'shopping') - 1, 0)
+      num_maint_stops_ob: max(count(trips, direction == 'out' and purpose == 'othmaint') - 1, 0)
+      num_eat_out_stops_ob: max(count(trips, direction == 'out' and purpose == 'eatout') - 1, 0)
+      num_social_visit_stops_ob: max(count(trips, direction == 'out' and purpose == 'social') - 1, 0)
+      num_discr_stops_ob: max(count(trips, direction == 'out' and purpose == 'othdiscr') - 1, 0)
+      num_work_stops_ib: max(count(trips, direction == 'in' and purpose == 'work') - 1, 0)
+      num_school_stops_ib: max(count(trips, direction == 'in' and purpose == 'school') - 1, 0)
+      num_escort_stops_ib: max(count(trips, direction == 'in' and purpose == 'escort') - 1, 0)
+      num_shopping_stops_ib: max(count(trips, direction == 'in' and purpose == 'shopping') - 1, 0)
+      num_maint_stops_ib: max(count(trips, direction == 'in' and purpose == 'othmaint') - 1, 0)
+      num_eat_out_stops_ib: max(count(trips, direction == 'in' and purpose == 'eatout') - 1, 0)
+      num_social_visit_stops_ib: max(count(trips, direction == 'in' and purpose == 'social') - 1, 0)
+      num_discr_stops_ib: max(count(trips, direction == 'in' and purpose == 'othdiscr') - 1, 0)
+      last_outbound_stop: sum(trips, where(direction == 'out' and trip_num == trip_count, origin, 0))
+      first_inbound_stop: sum(trips, where(direction == 'in' and trip_num == 1, destination, 0))
+      # the hours out and back that trip_scheduling_choice chose (0 for a tour with no stops)
+      outbound_duration: max(leg_schedule.outbound_duration, 0)
+      inbound_duration: max(leg_schedule.inbound_duration, 0)
   trips:
     key: trip_id
     attrs: []

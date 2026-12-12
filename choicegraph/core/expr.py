@@ -28,7 +28,7 @@ import polars as pl
 
 from ..spec import SpecError
 
-_FUNCS = {"log", "exp", "abs", "sqrt", "min", "max", "clip", "where", "log1p", "skim"}
+_FUNCS = {"log", "exp", "abs", "sqrt", "sin", "cos", "min", "max", "clip", "where", "log1p", "skim"}
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
 AGGREGATES = {"count", "sum", "any", "mean"}
 _BIN = {

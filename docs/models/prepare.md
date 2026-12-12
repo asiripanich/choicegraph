@@ -30,6 +30,8 @@ utilities:
   A logsum model that this model reads sees them too, since it scores the same choosers.
 - A formula reads the chooser's columns, link paths such as `household.cars`, and
   the block's other columns, in any order.
+- A formula can call `log`, `log1p`, `exp`, `abs`, `sqrt`, `sin`, `cos`, `min`, `max`,
+  `clip`, `where` and `skim(...)`.
 - The Python function is `def tour_mode_prep(step, choosers)`. It returns the
   choosers' key plus the `adds:` columns, nothing else, so it can't touch other
   tables or replace a column the table already has. Formulas that read its columns

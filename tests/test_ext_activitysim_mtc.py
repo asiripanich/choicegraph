@@ -192,3 +192,24 @@ def test_disaggregate_accessibility_templates_fit_the_projects_tables():
         links = {lk.name for lk in d.links.values() if lk.source == name}
         assert set(t.columns) <= {e.key, *e.attrs, *links}, name
     assert pl.read_csv(d.packages["activitysim"].find(opts["templates"]["households"]), comment_prefix="#").height == 24
+
+
+@pytest.mark.slow  # copies and lints every MTC model, about 7 s
+def test_arcs_trip_timing_lints_clean_in_place_of_trip_scheduling(tmp_path):
+    import shutil
+
+    shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
+    steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
+    text = steps.read_text()
+    old = "  - use: activitysim.trip_scheduling\n    spec: models/trip_scheduling.yaml\n    with:"
+    assert old in text
+    old = old + text.split(old)[1].split("\n")[0] + "\n"
+    steps.write_text(
+        text.replace(
+            old,
+            "  - use: activitysim.trip_scheduling_choice\n    spec: models/trip_scheduling_choice.yaml\n"
+            "  - use: activitysim.trip_departure_choice\n    spec: models/trip_departure_choice.yaml\n",
+        )
+    )
+    d = describe(tmp_path / "mtc")
+    assert not d.problems, d.problems

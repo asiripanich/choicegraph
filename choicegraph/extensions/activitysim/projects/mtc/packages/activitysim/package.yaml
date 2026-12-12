@@ -106,6 +106,12 @@ steps:
     spec: models/trip_purpose.yaml
   - use: activitysim.trip_destination
     spec: models/trip_destination.yaml
+  # ARC chooses the hours each tour spends on its stops, then each trip's hour: to run it,
+  # put these two steps in place of trip_scheduling
+  #   - use: activitysim.trip_scheduling_choice
+  #     spec: models/trip_scheduling_choice.yaml
+  #   - use: activitysim.trip_departure_choice
+  #     spec: models/trip_departure_choice.yaml
   - use: activitysim.trip_scheduling
     spec: models/trip_scheduling.yaml
     with: {first_hour: 5, max_iterations: 100}   # DEPART_ALT_BASE, MAX_ITERATIONS

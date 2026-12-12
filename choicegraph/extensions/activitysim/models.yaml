@@ -322,6 +322,28 @@ models:
            or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
     kind: departures
     as: depart
+  trip_scheduling_choice:
+    description: >
+      How many hours each tour with a stop spends on its stops out and on its stops back
+      (ARC's trip_scheduling_choice, the first stage of the alternative to
+      trip_scheduling); the main leg between them takes the rest of the tour. Tours choose
+      among schedule_alts and the choice is linked as tours.leg_schedule; a tour with no
+      stops spends its whole duration on the main leg.
+    choosers: tours
+    link: leg_schedule
+  trip_departure_choice:
+    description: >
+      The hour each trip leaves, from the hours its tour gave each leg (ARC's
+      trip_departure_choice, the second stage after trip_scheduling_choice). The first
+      trip out leaves at the tour's start and the last trip out when the hours out are
+      spent; the first trip back leaves when the hours back begin and the last at the
+      tour's end. The spec scores each trip in between for every number of hours at the
+      stop before it; each leg chooses how to split its hours among its stops, a pattern
+      scored by the sum of its trips' utilities, and each trip leaves when the stops
+      before it on the leg are done.
+    choosers: trips
+    kind: leg_departures
+    as: depart
   trip_mode_choice:
     description: >
       Each trip's mode (ActivitySim's trip_mode_choice), a nested logit over the auto, walk
