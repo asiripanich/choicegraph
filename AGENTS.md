@@ -1,36 +1,48 @@
 # AGENTS.md
 
 Notes for coding agents working on choicegraph. Keep this file short. When you change
-a rule, a command or the layout, update this file in the same PR.
+a rule, a command or the layout, update this file in the same PR: run
+`python scripts/update_agents_md.py` for the generated blocks (a test fails while they
+are stale) and edit the rest by hand.
 
 ## Commands
 
+<!-- BEGIN GENERATED: commands -->
 ```
-python -m pip install -e ".[test]"          # setup (Python 3.11+); add ,docs to build the docs
-python -m pytest                            # quick suite, a few seconds; run this while developing
-python -m pytest --runslow                  # also tests marked slow (Numba kernels); CI runs this
-python -m pytest --runbenchmark             # also tests marked benchmark (need external data, CHOICEGRAPH_BENCH_DATA)
-python -m choicegraph lint examples/urban   # check a project's declarations and links, no data loaded
-python -m choicegraph graph examples/urban -o urban.html
-python -m sphinx -W --keep-going -b html docs docs/_build/html   # docs; the docs workflow is manual-only
+python -m pip install -e ".[test]"                              # setup, Python >=3.11; extras: omx, test, docs
+python -m pytest                                                # quick suite; run this while developing (tiers in tests/conftest.py)
+python -m pytest --runslow                                      # also run tests marked slow (Numba compilation, large examples)
+python -m pytest --runbenchmark                                 # also run tests marked benchmark (need external data)
+python -m pytest -q --runslow                                   # what CI runs on every PR
+python -m choicegraph graph PROJECT                             # draw the model system: entities, links, models, inputs and run order
+python -m choicegraph lint PROJECT                              # check declarations, models, links and measures without loading data
+python -m choicegraph run PROJECT                               # run the project in its run order
+python -m choicegraph explain RUN MODEL                         # why choosers chose what they chose, from a saved run
+python -m sphinx -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
 ```
+<!-- END GENERATED: commands -->
 
 There is no code formatter or linter configured; match the surrounding style.
-CLI subcommands: `graph`, `lint`, `run`, `explain`.
+Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
 ## Map
 
+<!-- BEGIN GENERATED: map -->
 ```
-choicegraph/core/                     general core: declarations, store, choice log, capacity, project, graph, rounds
-choicegraph/extensions/activitysim/   the activitysim extension: model kinds for ActivitySim models
-choicegraph/*.py                      spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
-examples/urban/                       a project on the general core (project.yaml + packages/)
-examples/activitysim_mtc/             the older MTC port and its parity checks
-docs/                                 Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
-docs/choicegraph.md                   full design notes
-benchmarks/                           activitysim, skims and dest_memory comparisons with results
-tests/                                pytest suite; tiers and markers in tests/conftest.py
+benchmarks/                          # activitysim, skims and dest_memory comparisons with results
+choicegraph/                         # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
+choicegraph/core/                    # general core: declarations, store, choice log, capacity, project, graph, rounds
+choicegraph/extensions/              # extensions that ship with choicegraph, one folder each
+choicegraph/extensions/activitysim/  # the activitysim extension: model kinds for ActivitySim models
+docs/                                # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
+docs/choicegraph.md                  # full design notes
+examples/                            # example specs, coefficients, toy data and runnable scripts
+examples/activitysim_mtc/            # the older MTC port and its parity checks
+examples/urban/                      # a project on the general core (project.yaml + packages/)
+scripts/                             # repository tooling, such as update_agents_md.py
+tests/                               # pytest suite; tiers and markers in tests/conftest.py
 ```
+<!-- END GENERATED: map -->
 
 A project is a folder with `project.yaml`; read `docs/concepts/packages.md` before
 changing how packages, extensions or kinds are found.

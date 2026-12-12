@@ -1,0 +1,144 @@
+"""Keep the generated parts of AGENTS.md in step with the code.
+
+AGENTS.md has two generated blocks, each between ``<!-- BEGIN GENERATED: name -->``
+and ``<!-- END GENERATED: name -->``:
+
+- ``commands``: setup extras from pyproject.toml, test tiers from tests/conftest.py,
+  CLI subcommands from choicegraph.cli, the CI test command and the docs build from
+  .github/workflows.
+- ``map``: one line per folder. Top-level folders, packages under choicegraph/ and
+  project folders (holding project.yaml) must be listed; descriptions are kept from
+  the file, lines for paths that no longer exist are dropped, and new folders get a
+  placeholder that has to be replaced by hand.
+
+Everything outside the blocks is written by hand. Run from anywhere:
+
+    python scripts/update_agents_md.py          # rewrite AGENTS.md
+    python scripts/update_agents_md.py --check  # exit 1 if AGENTS.md is stale (tests run this)
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import glob
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+AGENTS = ROOT / "AGENTS.md"
+PLACEHOLDER = "(describe this folder)"
+BLOCK = re.compile(r"(<!-- BEGIN GENERATED: (\w+) -->\n)(.*?)(<!-- END GENERATED: \2 -->)", re.S)
+
+
+def _code(lines: list[tuple[str, str]]) -> str:
+    width = max(len(cmd) for cmd, _ in lines) + 2
+    body = "\n".join(f"{cmd:<{width}}# {note}" if note else cmd for cmd, note in lines)
+    return f"```\n{body}\n```\n"
+
+
+def _workflow(name: str) -> dict:
+    return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
+
+
+def _step_run(workflow: dict, step_name: str) -> str:
+    for job in workflow["jobs"].values():
+        for step in job.get("steps", []):
+            if step.get("name") == step_name:
+                return step["run"].strip()
+    raise SystemExit(f"no step named {step_name!r} in the workflow")
+
+
+def _pytest_options() -> list[tuple[str, str]]:
+    tree = ast.parse((ROOT / "tests" / "conftest.py").read_text(encoding="utf-8"))
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "addoption":
+            flag = node.args[0].value
+            help_ = next(k.value.value for k in node.keywords if k.arg == "help")
+            found.append((flag, help_))
+    return found
+
+
+def commands() -> str:
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    extras = ", ".join(project.get("optional-dependencies", {}))
+    lines = [(f'python -m pip install -e ".[test]"', f"setup, Python {project['requires-python']}; extras: {extras}"),
+             ("python -m pytest", "quick suite; run this while developing (tiers in tests/conftest.py)")]
+    lines += [(f"python -m pytest {flag}", help_) for flag, help_ in _pytest_options()]
+    lines.append((_step_run(_workflow("tests.yml"), "Run tests"), "what CI runs on every PR"))
+
+    sys.path.insert(0, str(ROOT))
+    from choicegraph.cli import build_parser
+    sub = next(a for a in build_parser()._actions if a.__class__.__name__ == "_SubParsersAction")
+    helps = {c.dest: c.help for c in sub._choices_actions}
+    for name, parser in sub.choices.items():
+        args = " ".join(a.dest.upper() for a in parser._actions if not a.option_strings)
+        lines.append((f"python -m choicegraph {name} {args}", helps.get(name, "")))
+
+    docs = _workflow("docs.yml")
+    triggers = docs.get("on", docs.get(True)) or {}
+    when = "manual-only workflow" if list(triggers) == ["workflow_dispatch"] else "also run by the docs workflow"
+    lines.append((_step_run(docs, "Build"), f"docs build; {when}"))
+    return _code(lines)
+
+
+def _required_folders() -> list[str]:
+    files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    folders = {f.split("/")[0] + "/" for f in files if "/" in f and not f.startswith(".")}
+    folders |= {f.rsplit("/", 1)[0] + "/" for f in files
+                if f.startswith("choicegraph/") and f.endswith("/__init__.py")}
+    folders |= {f.rsplit("/", 1)[0] + "/" for f in files if f.endswith("/project.yaml")}
+    return sorted(folders)
+
+
+def _exists(path: str) -> bool:
+    return bool(glob.glob(str(ROOT / path)))
+
+
+def folder_map(current: str) -> str:
+    entries = {}
+    for line in current.strip().strip("`").strip().splitlines():
+        path, _, note = line.partition(" ")
+        if path and _exists(path):
+            entries[path] = note.strip().removeprefix("# ")
+    for path in _required_folders():
+        entries.setdefault(path, PLACEHOLDER)
+    return _code(sorted(entries.items()))
+
+
+def render(text: str) -> str:
+    def fill(m: re.Match) -> str:
+        name = m.group(2)
+        body = {"commands": lambda _: commands(), "map": folder_map}[name](m.group(3))
+        return m.group(1) + body + m.group(4)
+    return BLOCK.sub(fill, text)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="fail if AGENTS.md is stale instead of rewriting it")
+    args = ap.parse_args(argv)
+    text = AGENTS.read_text(encoding="utf-8")
+    new = render(text)
+    if args.check:
+        problems = []
+        if new != text:
+            problems.append("AGENTS.md is stale: run python scripts/update_agents_md.py and commit the result")
+        if PLACEHOLDER in new:
+            problems.append(f"AGENTS.md map has a new folder marked {PLACEHOLDER}: describe it in a few words")
+        for p in problems:
+            print(p, file=sys.stderr)
+        return 1 if problems else 0
+    if new != text:
+        AGENTS.write_text(new, encoding="utf-8", newline="\n")
+        print("AGENTS.md updated" + (f"; describe the folders marked {PLACEHOLDER}" if PLACEHOLDER in new else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
