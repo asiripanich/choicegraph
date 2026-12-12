@@ -168,6 +168,9 @@ entities:
       num_work_tours: count(tours, tour_type == 'work')
       num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person: its point person, then participant 1
       num_joint_tours: count(joint_tours)   # joint tours this person goes on (tour_participants rows)
+      # atwork_subtour_frequency_annotate_tours_preprocessor.csv: joint tours gone on, by purpose
+      num_joint_discr: count(joint_tours, tour.tour_type == 'othdiscr')
+      num_joint_maint_shop_eat: count(joint_tours, tour.tour_type == 'othmaint' or tour.tour_type == 'shopping' or tour.tour_type == 'eatout')
       num_joint_shop_tours_led: count(tours, tour_category == 'joint' and tour_type == 'shopping')
       num_joint_eatout_tours_led: count(tours, tour_category == 'joint' and tour_type == 'eatout')
       num_joint_social_tours_led: count(tours, tour_category == 'joint' and tour_type == 'social')

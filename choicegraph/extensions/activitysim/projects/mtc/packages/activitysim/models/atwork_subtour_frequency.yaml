@@ -1,0 +1,173 @@
+# ActivitySim's atwork_subtour_frequency: how many at-work subtours (eat, business,
+# maint) each work tour has. The step's with: names the alternatives file (counts:).
+model: atwork_subtour_frequency
+type: mnl
+unit: tours
+coefficients: atwork_subtour_frequency.csv
+filter: chooser.tour_type == 'work'
+prepare:
+  derived:
+    pemploy: person.pemploy
+    ptype: person.ptype
+    is_worker: person.is_worker
+    is_student: person.is_student
+    income_segment: person.household.income_segment
+    auto_ownership: person.household.auto_ownership
+    num_work_tours: person.num_work_tours
+    num_non_mand: person.num_non_mand
+    num_discr_tours: person.num_discr_tours
+    num_eatout_tours: person.num_eatout_tours
+    num_maint_shop_escort: person.num_maint_tours + person.num_shop_tours + person.num_escort_tours
+    num_joint_discr: person.num_joint_discr
+    num_joint_maint_shop_eat: person.num_joint_maint_shop_eat
+    work_tour_is_SOV: tour_mode == 'DRIVEALONEFREE' or tour_mode == 'DRIVEALONEPAY'
+    work_zone_area_type: person.work_zone_area_type
+    # persons_merged: the home zone's accessibility, though the coefficients say work zone
+    auOpRetail: person.household.home_zone.auOpRetail
+    nmRetail: person.household.home_zone.nmRetail
+alternatives:
+- no_subtours
+- eat
+- business1
+- maint
+- business2
+- eat_business
+utilities:
+  no_subtours: |-
+    p.coefficient_dummy_for_full_time_worker_no_subtours * (chooser.pemploy == 1)
+    + p.coefficient_dummy_for_non_full_time_worker_no_subtours * (chooser.pemploy != 1)
+    + p.coefficient_dummy_for_non_workers_no_subtours * (chooser.ptype == 4 or chooser.ptype == 5)
+    + p.coefficient_medium_hh_income_dummy_no_subtours * (chooser.income_segment == 2)
+    + p.coefficient_high_hh_income_dummy_no_subtours * (chooser.income_segment > 2 and chooser.income_segment < 5)
+    + p.coefficient_zero_cars_owned_by_hh_dummy_no_subtours * (chooser.auto_ownership == 0)
+    + p.coefficient_individual_discretionary_tours_made_by_full_time_worker_no_subtours * ((chooser.pemploy == 1) * chooser.num_discr_tours)
+    + p.coefficient_individual_discretionary_tours_made_by_part_time_worker_no_subtours * ((chooser.pemploy == 2) * chooser.num_discr_tours)
+    + p.coefficient_individual_eating_out_tours_made_by_person_no_subtours * chooser.num_eatout_tours
+    + p.coefficient_main_shop_escort_tours_allocated_to_full_time_worker_no_subtours * ((chooser.pemploy == 1) * chooser.num_maint_shop_escort)
+    + p.coefficient_main_shop_escort_tours_allocated_to_part_time_worker_no_subtours * ((chooser.pemploy == 2) * chooser.num_maint_shop_escort)
+    + p.coefficient_participation_in_joint_shop_main_eat_tours_no_subtours * chooser.num_joint_maint_shop_eat
+    + p.coefficient_participation_in_joint_discretionary_tours_no_subtours * chooser.num_joint_discr
+    + p.coefficient_log_of_the_work_tour_duration_no_subtours * log(chooser.duration + 0.5)
+    + p.coefficient_dummy_for_drive_alone_mode_for_work_tour_no_subtours * chooser.work_tour_is_SOV
+    + p.coefficient_two_work_tours_by_person_no_subtours * (chooser.num_work_tours == 2)
+    + p.coefficient_workplace_urban_area_dummy_no_subtours * (chooser.work_zone_area_type < 4)
+    + p.coefficient_workplace_suburban_area_dummy_no_subtours * (chooser.work_zone_area_type > 3 and chooser.work_zone_area_type < 6)
+    + p.coefficient_auto_accessibility_to_retail_for_work_taz_no_subtours * chooser.auOpRetail
+    + p.coefficient_walk_accessibility_to_retail_for_work_taz_no_subtours * chooser.nmRetail
+    + p.coefficient_dummy_for_worker_or_student_with_non_mandatory_tour_no_subtours * ((chooser.is_worker or chooser.is_student) * chooser.num_non_mand)
+    + p.coefficient_at_work_sub_tour_asc_no_subtours
+  eat: |-
+    p.coefficient_dummy_for_full_time_worker_eat * (chooser.pemploy == 1)
+    + p.coefficient_dummy_for_non_full_time_worker_eat * (chooser.pemploy != 1)
+    + p.coefficient_dummy_for_non_workers_eat * (chooser.ptype == 4 or chooser.ptype == 5)
+    + p.coefficient_medium_hh_income_dummy_eat * (chooser.income_segment == 2)
+    + p.coefficient_high_hh_income_dummy_eat * (chooser.income_segment > 2 and chooser.income_segment < 5)
+    + p.coefficient_zero_cars_owned_by_hh_dummy_eat * (chooser.auto_ownership == 0)
+    + p.coefficient_individual_discretionary_tours_made_by_full_time_worker_eat * ((chooser.pemploy == 1) * chooser.num_discr_tours)
+    + p.coefficient_individual_discretionary_tours_made_by_part_time_worker_eat * ((chooser.pemploy == 2) * chooser.num_discr_tours)
+    + p.coefficient_individual_eating_out_tours_made_by_person_eat * chooser.num_eatout_tours
+    + p.coefficient_main_shop_escort_tours_allocated_to_full_time_worker_eat * ((chooser.pemploy == 1) * chooser.num_maint_shop_escort)
+    + p.coefficient_main_shop_escort_tours_allocated_to_part_time_worker_eat * ((chooser.pemploy == 2) * chooser.num_maint_shop_escort)
+    + p.coefficient_participation_in_joint_shop_main_eat_tours_eat * chooser.num_joint_maint_shop_eat
+    + p.coefficient_participation_in_joint_discretionary_tours_eat * chooser.num_joint_discr
+    + p.coefficient_log_of_the_work_tour_duration_eat * log(chooser.duration + 0.5)
+    + p.coefficient_dummy_for_drive_alone_mode_for_work_tour_eat * chooser.work_tour_is_SOV
+    + p.coefficient_two_work_tours_by_person_eat * (chooser.num_work_tours == 2)
+    + p.coefficient_workplace_urban_area_dummy_eat * (chooser.work_zone_area_type < 4)
+    + p.coefficient_workplace_suburban_area_dummy_eat * (chooser.work_zone_area_type > 3 and chooser.work_zone_area_type < 6)
+    + p.coefficient_auto_accessibility_to_retail_for_work_taz_eat * chooser.auOpRetail
+    + p.coefficient_walk_accessibility_to_retail_for_work_taz_eat * chooser.nmRetail
+    + p.coefficient_dummy_for_worker_or_student_with_non_mandatory_tour_eat * ((chooser.is_worker or chooser.is_student) * chooser.num_non_mand)
+    + p.coefficient_at_work_sub_tour_asc_eat
+  business1: |-
+    p.coefficient_dummy_for_full_time_worker_business1 * (chooser.pemploy == 1)
+    + p.coefficient_dummy_for_non_full_time_worker_business1 * (chooser.pemploy != 1)
+    + p.coefficient_dummy_for_non_workers_business1 * (chooser.ptype == 4 or chooser.ptype == 5)
+    + p.coefficient_medium_hh_income_dummy_business1 * (chooser.income_segment == 2)
+    + p.coefficient_high_hh_income_dummy_business1 * (chooser.income_segment > 2 and chooser.income_segment < 5)
+    + p.coefficient_zero_cars_owned_by_hh_dummy_business1 * (chooser.auto_ownership == 0)
+    + p.coefficient_individual_discretionary_tours_made_by_full_time_worker_business1 * ((chooser.pemploy == 1) * chooser.num_discr_tours)
+    + p.coefficient_individual_discretionary_tours_made_by_part_time_worker_business1 * ((chooser.pemploy == 2) * chooser.num_discr_tours)
+    + p.coefficient_individual_eating_out_tours_made_by_person_business1 * chooser.num_eatout_tours
+    + p.coefficient_main_shop_escort_tours_allocated_to_full_time_worker_business1 * ((chooser.pemploy == 1) * chooser.num_maint_shop_escort)
+    + p.coefficient_main_shop_escort_tours_allocated_to_part_time_worker_business1 * ((chooser.pemploy == 2) * chooser.num_maint_shop_escort)
+    + p.coefficient_participation_in_joint_shop_main_eat_tours_business1 * chooser.num_joint_maint_shop_eat
+    + p.coefficient_participation_in_joint_discretionary_tours_business1 * chooser.num_joint_discr
+    + p.coefficient_log_of_the_work_tour_duration_business1 * log(chooser.duration + 0.5)
+    + p.coefficient_dummy_for_drive_alone_mode_for_work_tour_business1 * chooser.work_tour_is_SOV
+    + p.coefficient_two_work_tours_by_person_business1 * (chooser.num_work_tours == 2)
+    + p.coefficient_workplace_urban_area_dummy_business1 * (chooser.work_zone_area_type < 4)
+    + p.coefficient_workplace_suburban_area_dummy_business1 * (chooser.work_zone_area_type > 3 and chooser.work_zone_area_type < 6)
+    + p.coefficient_auto_accessibility_to_retail_for_work_taz_business1 * chooser.auOpRetail
+    + p.coefficient_walk_accessibility_to_retail_for_work_taz_business1 * chooser.nmRetail
+    + p.coefficient_dummy_for_worker_or_student_with_non_mandatory_tour_business1 * ((chooser.is_worker or chooser.is_student) * chooser.num_non_mand)
+    + p.coefficient_at_work_sub_tour_asc_business1
+  maint: |-
+    p.coefficient_dummy_for_full_time_worker_maint * (chooser.pemploy == 1)
+    + p.coefficient_dummy_for_non_full_time_worker_maint * (chooser.pemploy != 1)
+    + p.coefficient_dummy_for_non_workers_maint * (chooser.ptype == 4 or chooser.ptype == 5)
+    + p.coefficient_medium_hh_income_dummy_maint * (chooser.income_segment == 2)
+    + p.coefficient_high_hh_income_dummy_maint * (chooser.income_segment > 2 and chooser.income_segment < 5)
+    + p.coefficient_zero_cars_owned_by_hh_dummy_maint * (chooser.auto_ownership == 0)
+    + p.coefficient_individual_discretionary_tours_made_by_full_time_worker_maint * ((chooser.pemploy == 1) * chooser.num_discr_tours)
+    + p.coefficient_individual_discretionary_tours_made_by_part_time_worker_maint * ((chooser.pemploy == 2) * chooser.num_discr_tours)
+    + p.coefficient_individual_eating_out_tours_made_by_person_maint * chooser.num_eatout_tours
+    + p.coefficient_main_shop_escort_tours_allocated_to_full_time_worker_maint * ((chooser.pemploy == 1) * chooser.num_maint_shop_escort)
+    + p.coefficient_main_shop_escort_tours_allocated_to_part_time_worker_maint * ((chooser.pemploy == 2) * chooser.num_maint_shop_escort)
+    + p.coefficient_participation_in_joint_shop_main_eat_tours_maint * chooser.num_joint_maint_shop_eat
+    + p.coefficient_participation_in_joint_discretionary_tours_maint * chooser.num_joint_discr
+    + p.coefficient_log_of_the_work_tour_duration_maint * log(chooser.duration + 0.5)
+    + p.coefficient_dummy_for_drive_alone_mode_for_work_tour_maint * chooser.work_tour_is_SOV
+    + p.coefficient_two_work_tours_by_person_maint * (chooser.num_work_tours == 2)
+    + p.coefficient_workplace_urban_area_dummy_maint * (chooser.work_zone_area_type < 4)
+    + p.coefficient_workplace_suburban_area_dummy_maint * (chooser.work_zone_area_type > 3 and chooser.work_zone_area_type < 6)
+    + p.coefficient_auto_accessibility_to_retail_for_work_taz_maint * chooser.auOpRetail
+    + p.coefficient_walk_accessibility_to_retail_for_work_taz_maint * chooser.nmRetail
+    + p.coefficient_dummy_for_worker_or_student_with_non_mandatory_tour_maint * ((chooser.is_worker or chooser.is_student) * chooser.num_non_mand)
+    + p.coefficient_at_work_sub_tour_asc_maint
+  business2: |-
+    p.coefficient_dummy_for_full_time_worker_business2 * (chooser.pemploy == 1)
+    + p.coefficient_dummy_for_non_full_time_worker_business2 * (chooser.pemploy != 1)
+    + p.coefficient_dummy_for_non_workers_business2 * (chooser.ptype == 4 or chooser.ptype == 5)
+    + p.coefficient_medium_hh_income_dummy_business2 * (chooser.income_segment == 2)
+    + p.coefficient_high_hh_income_dummy_business2 * (chooser.income_segment > 2 and chooser.income_segment < 5)
+    + p.coefficient_zero_cars_owned_by_hh_dummy_business2 * (chooser.auto_ownership == 0)
+    + p.coefficient_individual_discretionary_tours_made_by_full_time_worker_business2 * ((chooser.pemploy == 1) * chooser.num_discr_tours)
+    + p.coefficient_individual_discretionary_tours_made_by_part_time_worker_business2 * ((chooser.pemploy == 2) * chooser.num_discr_tours)
+    + p.coefficient_individual_eating_out_tours_made_by_person_business2 * chooser.num_eatout_tours
+    + p.coefficient_main_shop_escort_tours_allocated_to_full_time_worker_business2 * ((chooser.pemploy == 1) * chooser.num_maint_shop_escort)
+    + p.coefficient_main_shop_escort_tours_allocated_to_part_time_worker_business2 * ((chooser.pemploy == 2) * chooser.num_maint_shop_escort)
+    + p.coefficient_participation_in_joint_shop_main_eat_tours_business2 * chooser.num_joint_maint_shop_eat
+    + p.coefficient_participation_in_joint_discretionary_tours_business2 * chooser.num_joint_discr
+    + p.coefficient_log_of_the_work_tour_duration_business2 * log(chooser.duration + 0.5)
+    + p.coefficient_dummy_for_drive_alone_mode_for_work_tour_business2 * chooser.work_tour_is_SOV
+    + p.coefficient_two_work_tours_by_person_business2 * (chooser.num_work_tours == 2)
+    + p.coefficient_workplace_urban_area_dummy_business2 * (chooser.work_zone_area_type < 4)
+    + p.coefficient_workplace_suburban_area_dummy_business2 * (chooser.work_zone_area_type > 3 and chooser.work_zone_area_type < 6)
+    + p.coefficient_auto_accessibility_to_retail_for_work_taz_business2 * chooser.auOpRetail
+    + p.coefficient_walk_accessibility_to_retail_for_work_taz_business2 * chooser.nmRetail
+    + p.coefficient_dummy_for_worker_or_student_with_non_mandatory_tour_business2 * ((chooser.is_worker or chooser.is_student) * chooser.num_non_mand)
+    + p.coefficient_at_work_sub_tour_asc_business2
+  eat_business: |-
+    p.coefficient_dummy_for_full_time_worker_eat_business * (chooser.pemploy == 1)
+    + p.coefficient_dummy_for_non_full_time_worker_eat_business * (chooser.pemploy != 1)
+    + p.coefficient_dummy_for_non_workers_eat_business * (chooser.ptype == 4 or chooser.ptype == 5)
+    + p.coefficient_medium_hh_income_dummy_eat_business * (chooser.income_segment == 2)
+    + p.coefficient_high_hh_income_dummy_eat_business * (chooser.income_segment > 2 and chooser.income_segment < 5)
+    + p.coefficient_zero_cars_owned_by_hh_dummy_eat_business * (chooser.auto_ownership == 0)
+    + p.coefficient_individual_discretionary_tours_made_by_full_time_worker_eat_business * ((chooser.pemploy == 1) * chooser.num_discr_tours)
+    + p.coefficient_individual_discretionary_tours_made_by_part_time_worker_eat_business * ((chooser.pemploy == 2) * chooser.num_discr_tours)
+    + p.coefficient_individual_eating_out_tours_made_by_person_eat_business * chooser.num_eatout_tours
+    + p.coefficient_main_shop_escort_tours_allocated_to_full_time_worker_eat_business * ((chooser.pemploy == 1) * chooser.num_maint_shop_escort)
+    + p.coefficient_main_shop_escort_tours_allocated_to_part_time_worker_eat_business * ((chooser.pemploy == 2) * chooser.num_maint_shop_escort)
+    + p.coefficient_participation_in_joint_shop_main_eat_tours_eat_business * chooser.num_joint_maint_shop_eat
+    + p.coefficient_participation_in_joint_discretionary_tours_eat_business * chooser.num_joint_discr
+    + p.coefficient_log_of_the_work_tour_duration_eat_business * log(chooser.duration + 0.5)
+    + p.coefficient_dummy_for_drive_alone_mode_for_work_tour_eat_business * chooser.work_tour_is_SOV
+    + p.coefficient_two_work_tours_by_person_eat_business * (chooser.num_work_tours == 2)
+    + p.coefficient_workplace_urban_area_dummy_eat_business * (chooser.work_zone_area_type < 4)
+    + p.coefficient_workplace_suburban_area_dummy_eat_business * (chooser.work_zone_area_type > 3 and chooser.work_zone_area_type < 6)
+    + p.coefficient_auto_accessibility_to_retail_for_work_taz_eat_business * chooser.auOpRetail
+    + p.coefficient_walk_accessibility_to_retail_for_work_taz_eat_business * chooser.nmRetail
+    + p.coefficient_dummy_for_worker_or_student_with_non_mandatory_tour_eat_business * ((chooser.is_worker or chooser.is_student) * chooser.num_non_mand)
+    + p.coefficient_at_work_sub_tour_asc_eat_business
