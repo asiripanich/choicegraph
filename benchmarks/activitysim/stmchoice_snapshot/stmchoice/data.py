@@ -1,0 +1,263 @@
+"""Data processing layer (Polars).
+
+Turns raw inputs into validated, model-ready tables and exposes them to the
+engine through a read-only DataContext. Knows nothing about choice models.
+
+* Schema / Column  : the contract each table must meet, including dtypes
+* DerivedRegistry  : derived variables as Polars expressions; inputs are read
+                     from the expression itself
+* Skims            : dense OD matrices keyed by (name, period); memory-mappable
+* DataContext      : tables + ID columns + relations + skims
+
+Tables are Polars DataFrames with an explicit ID column (no row index). The
+engine pulls numeric columns out as NumPy arrays, zero-copy where possible.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from .spec import Ref
+
+
+class DataError(ValueError):
+    pass
+
+
+# ---------------------------------------------------------------- schemas
+_DTYPE_CHECKS = {
+    "int": lambda t: t.is_integer(),
+    "float": lambda t: t.is_float() or t.is_integer(),
+    "bool": lambda t: t == pl.Boolean,
+    "category": lambda t: t in (pl.String, pl.Categorical) or isinstance(t, (pl.Categorical, pl.Enum)),
+    "str": lambda t: t == pl.String,
+}
+
+
+@dataclass(frozen=True)
+class Column:
+    dtype: str                 # "int", "float", "bool", "category", "str"
+    ge: float | None = None
+    le: float | None = None
+    nullable: bool = False
+
+
+@dataclass(frozen=True)
+class Schema:
+    table: str
+    id: str
+    columns: dict[str, Column]
+
+    def validate(self, df: pl.DataFrame) -> list[str]:
+        problems = []
+        if self.id not in df.columns:
+            problems.append(f"{self.table}: id column {self.id!r} missing")
+        elif df[self.id].is_duplicated().any():
+            problems.append(f"{self.table}: id column {self.id!r} has duplicates")
+        for name, col in self.columns.items():
+            if name not in df.columns:
+                problems.append(f"{self.table}.{name}: missing")
+                continue
+            s = df[name]
+            if not _DTYPE_CHECKS[col.dtype](s.dtype):
+                problems.append(f"{self.table}.{name}: expected {col.dtype}, found {s.dtype}")
+                continue
+            if not col.nullable and s.null_count():
+                problems.append(f"{self.table}.{name}: {s.null_count()} null values")
+            if col.ge is not None and (s < col.ge).any():
+                problems.append(f"{self.table}.{name}: values below {col.ge}")
+            if col.le is not None and (s > col.le).any():
+                problems.append(f"{self.table}.{name}: values above {col.le}")
+        return problems
+
+
+# ---------------------------------------------------------------- derived variables
+@dataclass(frozen=True)
+class Derived:
+    table: str
+    name: str
+    expr: pl.Expr
+
+    @property
+    def inputs(self) -> list[str]:
+        return self.expr.meta.root_names()
+
+
+@dataclass
+class DerivedRegistry:
+    """derived("households", "income_k", (pl.col("income") / 1000).clip(10, 250))"""
+    items: list[Derived] = field(default_factory=list)
+
+    def __call__(self, table: str, name: str, expr: pl.Expr) -> Derived:
+        d = Derived(table, name, expr.alias(name))
+        self.items.append(d)
+        return d
+
+    def apply(self, tables: dict[str, pl.DataFrame]) -> dict[str, pl.DataFrame]:
+        out = dict(tables)
+        for d in self.items:                       # registration order = dependency order
+            df = out[d.table]
+            missing = [c for c in d.inputs if c not in df.columns]
+            if missing:
+                raise DataError(f"derived {d.table}.{d.name}: inputs {missing} not found")
+            out[d.table] = df.with_columns(d.expr)
+        return out
+
+
+# ---------------------------------------------------------------- skims
+class Skims:
+    """Dense OD matrices keyed by (name, period). Never a dataframe."""
+
+    def __init__(self, zone_ids, matrices: dict[tuple[str, str], np.ndarray]):
+        self.zone_ids = np.asarray(zone_ids)
+        self._order = np.argsort(self.zone_ids)
+        self._sorted = self.zone_ids[self._order]
+        self._m = matrices
+
+    def names(self) -> set[str]:
+        return {name for name, _ in self._m}
+
+    def periods(self) -> list[str]:
+        return sorted({p for _, p in self._m})
+
+    def matrix(self, name: str, period: str) -> np.ndarray:
+        try:
+            return self._m[(name, period)]
+        except KeyError:
+            raise DataError(f"skim {name!r} has no period {period!r}") from None
+
+    def positions(self, zones) -> np.ndarray:
+        zones = np.asarray(zones)
+        pos = np.searchsorted(self._sorted, zones.ravel())
+        pos = np.clip(pos, 0, len(self._sorted) - 1)
+        if (self._sorted[pos] != zones.ravel()).any():
+            raise DataError("zone ids not in skim zone system")
+        return self._order[pos].reshape(zones.shape)
+
+    def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        o, d = self.positions(orig), self.positions(dest)
+        period = np.broadcast_to(np.asarray(period, dtype=object), o.shape)
+        out = np.empty(o.shape, dtype=float)
+        for p in np.unique(period):
+            mask = period == p
+            out[mask] = self.matrix(name, p)[o[mask], d[mask]]
+        return out
+
+    # memory-mapped storage: one .npy per matrix, opened read-only on demand
+    def save(self, folder: str | Path) -> None:
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        np.save(folder / "zone_ids.npy", self.zone_ids)
+        index = []
+        for (name, period), m in self._m.items():
+            fname = f"{name}__{period}.npy"
+            np.save(folder / fname, np.ascontiguousarray(m))
+            index.append({"name": name, "period": period, "file": fname})
+        (folder / "index.json").write_text(json.dumps(index, indent=1))
+
+    @classmethod
+    def open(cls, folder: str | Path) -> "Skims":
+        folder = Path(folder)
+        index = json.loads((folder / "index.json").read_text())
+        mats = {(e["name"], e["period"]): np.load(folder / e["file"], mmap_mode="r") for e in index}
+        return cls(np.load(folder / "zone_ids.npy"), mats)
+
+
+# ---------------------------------------------------------------- context
+@dataclass
+class DataContext:
+    """Read-only view handed to the engine.
+
+    ids maps each table to its ID column. relations maps a spec namespace to
+    (table, key), where key is a column on the chooser table or a reference
+    through another namespace, e.g.
+    {"person": ("persons", "person_id"), "hh": ("households", "person.hh_id")}.
+
+    A relation can also be the string "chooser": the attributes sit on the
+    chooser row itself. Fractional runs use this, where a row is a weighted
+    population segment, so the same spec that reads hh.cars from a households
+    table in micro-simulation reads it from the segment row instead.
+    """
+    tables: dict[str, pl.DataFrame]
+    ids: dict[str, str]
+    relations: dict[str, tuple[str, str] | str] = field(default_factory=dict)
+    skims: Skims | None = None
+    zones: str = "zones"
+    _pos_cache: dict = field(default_factory=dict, repr=False, compare=False)
+
+    def with_table(self, name: str, df: pl.DataFrame, id_column: str | None = None) -> "DataContext":
+        """New context with one table replaced; the original is untouched."""
+        ids = {**self.ids, name: id_column or self.ids[name]}
+        if ids[name] not in df.columns:
+            raise DataError(f"table {name!r} has no id column {ids[name]!r}")
+        return DataContext({**self.tables, name: df}, ids, self.relations, self.skims, self.zones)
+
+    def table(self, name: str) -> pl.DataFrame:
+        try:
+            return self.tables[name]
+        except KeyError:
+            raise DataError(f"table {name!r} not in data context") from None
+
+    def id_column(self, name: str) -> str:
+        return self.ids[name]
+
+    def positions(self, table: str, keys) -> np.ndarray:
+        """Row positions in `table` for the given ID values."""
+        cached = self._pos_cache.get(table)
+        if cached is None or cached[0] is not self.tables[table]:
+            ids = self.table(table)[self.id_column(table)].to_numpy()
+            order = np.argsort(ids, kind="stable")
+            cached = (self.tables[table], ids[order], order)
+            self._pos_cache[table] = cached
+        _, sorted_ids, order = cached
+        keys = np.asarray(keys)
+        pos = np.clip(np.searchsorted(sorted_ids, keys), 0, len(sorted_ids) - 1)
+        bad = sorted_ids[pos] != keys
+        if bad.any():
+            raise DataError(f"{int(bad.sum())} keys have no match in {table}")
+        return order[pos]
+
+    def check(self, choosers: pl.DataFrame, refs: set[Ref], submodels: set[str] = frozenset()) -> list[str]:
+        """List every reference that cannot be resolved, without computing anything."""
+        problems = []
+        chooser_cols = set(choosers.columns)
+        zone_cols = set(self.table(self.zones).columns) if self.zones in self.tables else set()
+        for r in sorted(refs, key=str):
+            if r.ns == "chooser" and r.name not in chooser_cols:
+                problems.append(f"{r}: no column {r.name!r} on the chooser table")
+            elif r.ns in self.relations:
+                if self.relations[r.ns] == "chooser":
+                    if r.name not in chooser_cols:
+                        problems.append(f"{r}: no column {r.name!r} on the chooser table")
+                else:
+                    table, _ = self.relations[r.ns]
+                    if r.name not in self.table(table).columns:
+                        problems.append(f"{r}: no column {r.name!r} on {table}")
+            elif r.ns in ("orig", "dest") and r.name not in zone_cols:
+                problems.append(f"{r}: no column {r.name!r} on {self.zones}")
+            elif r.ns in ("skim", "skim_back") and (self.skims is None or r.name not in self.skims.names()):
+                problems.append(f"{r}: no skim named {r.name!r}")
+            elif r.ns == "logsum" and r.name not in submodels:
+                problems.append(f"{r}: no sub-model {r.name!r} was passed to compile()")
+            elif r.ns not in ("chooser", "orig", "dest", "skim", "skim_back", "logsum") and r.ns not in self.relations:
+                problems.append(f"{r}: namespace {r.ns!r} has no relation in the data context")
+        return problems
+
+    def related(self, choosers: pl.DataFrame, ns: str, column: str) -> np.ndarray:
+        """Values of a related table's column aligned to chooser rows."""
+        if self.relations[ns] == "chooser":
+            return choosers[column].to_numpy()
+        table, key = self.relations[ns]
+        if "." in key:
+            key_ns, key_col = key.split(".", 1)
+            keys = self.related(choosers, key_ns, key_col)
+        else:
+            keys = choosers[key].to_numpy()
+        return self.table(table)[column].to_numpy()[self.positions(table, keys)]
+
+    def zone_values(self, column: str, zone_ids) -> np.ndarray:
+        return self.table(self.zones)[column].to_numpy()[self.positions(self.zones, zone_ids)]

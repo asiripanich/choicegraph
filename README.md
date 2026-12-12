@@ -1,0 +1,49 @@
+# travel: next-generation choice simulation
+
+This repository holds **stmchoice**, a prototype discrete choice simulation framework
+for strategic transport models. It is being designed to replace ActivitySim-style
+tooling with something easier to write specs for, faster, more memory efficient and
+friendlier to AI tooling. It is a design prototype, not a production model.
+
+What it has today:
+
+- **Specs:** YAML or a Python DSL, both compiled to one immutable model IR
+  (format 2 adds `p.` parameters, indexing, WTP space, set templates, derived locals
+  and Box-Cox).
+- **Data:** Polars tables with schema checks; dense, memory-mapped skims.
+- **Engines:** a NumPy reference engine (utilities, probabilities, logsums,
+  simulation, explain) and a Numba kernel for destination x mode in one pass.
+- **Runs:** micro-simulation with keyed random streams, and fractional runs that
+  apply choice probabilities to weighted population segments.
+- **Shadow pricing** for destination choice, with appraisal switches.
+
+See [`docs/stmchoice.md`](docs/stmchoice.md) for the full design notes, and
+[`benchmarks/activitysim`](benchmarks/activitysim/README.md) for a tour mode choice
+comparison against ActivitySim.
+
+## Layout
+
+```
+stmchoice/            the package (spec, dsl, data, engine, fused, rng, pipeline, shadow)
+tests/                pytest suite
+examples/             example specs, coefficients, toy data and runnable scripts
+benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
+```
+
+## Running the tests
+
+Python 3.11 or newer.
+
+```
+python -m pip install -e ".[test]"
+python -m pytest
+```
+
+The first run compiles the Numba kernels, so it takes longer than later runs.
+
+## Running an example
+
+```
+python examples/run_example.py
+python examples/run_shadow_pricing.py
+```

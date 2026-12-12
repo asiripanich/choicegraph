@@ -1,0 +1,14 @@
+name,segment,value,note
+asc_car_driver,*,0.0,reference alternative
+asc_car_passenger,work,-2.1,
+asc_car_passenger,education,-1.2,
+asc_pt,work,-0.4,
+asc_pt,education,-0.1,
+asc_walk,*,0.8,
+b_ivt,work,-0.035,per minute
+b_ivt,education,-0.025,per minute
+b_wait,*,-0.06,per minute
+b_cost,*,-15.0,per dollar over income in $k
+b_cars,*,0.35,
+b_walk_dist,*,-1.2,per km
+mu_car,*,0.7,nest scale

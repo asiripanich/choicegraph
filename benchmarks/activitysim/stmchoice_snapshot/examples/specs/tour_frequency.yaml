@@ -1,0 +1,12 @@
+# Work tours per person per day: none, one or two.
+model: tour_frequency
+choosers: segments
+coefficients: ../coefficients/tour_frequency.csv
+
+alternatives:
+  none:
+    utility: "0"
+  one:
+    utility: asc_one + b_age_one * person.age + b_cars_one * hh.cars
+  two:
+    utility: asc_two + b_age_two * person.age

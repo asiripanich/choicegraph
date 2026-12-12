@@ -1,0 +1,24 @@
+#!/bin/bash
+# stmchoice timings: scales x1 x10 x40, 3 reps each, appended to results/stm_runs.jsonl.
+# Rep 1 also writes probabilities for the check against ActivitySim.
+# usage: bench_stm.sh [snapshot|tuned]   (snapshot = the prototype as copied, plus skim_back;
+#                                         tuned = snapshot plus two lookup fixes)
+# PY overrides the Python to use (default: python).
+set -e
+cd "$(dirname "$0")/.."
+VARIANT=${1:-snapshot}
+if [ "$VARIANT" = tuned ] && [ ! -d stmchoice_tuned ]; then
+  # Build the tuned copy from the snapshot plus stmchoice_tuned.patch.
+  cp -r stmchoice_snapshot stmchoice_tuned
+  (cd stmchoice_tuned && patch -p1 < ../stmchoice_tuned.patch)
+fi
+export PYTHONPATH="$PWD/stmchoice_$VARIANT"
+PY=${PY:-python}
+for scale in x1 x10 x40; do
+  for rep in 1 2 3; do
+    extra=""; [ $rep = 1 ] && extra="--probs results/stm_probs_${VARIANT}_${scale}.parquet"
+    out=$($PY scripts/run_stm.py inputs/$scale inputs/skims_stm stmchoice_spec/tour_mode_mtc_lite.yaml --simulate $extra)
+    echo "{\"variant\": \"$VARIANT\", \"scale\": \"$scale\", \"rep\": $rep, \"res\": $out}" | tee -a results/stm_runs.jsonl
+  done
+  $PY scripts/compare_probs.py inputs/$scale/asim_probs.parquet results/stm_probs_${VARIANT}_${scale}.parquet > results/probcheck_${VARIANT}_${scale}.json
+done

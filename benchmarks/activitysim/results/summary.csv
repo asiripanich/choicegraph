@@ -1,0 +1,19 @@
+setup,scale,tours,reps,step_s_median,step_s_min,step_s_max,process_wall_s_median,peak_rss_mb_max
+ActivitySim full legacy,x1,9103,3,4.41,4.39,4.41,6.35,494
+ActivitySim full legacy,x10,90590,3,8.18,7.67,8.18,10.64,827
+ActivitySim full legacy,x40,363103,3,18.57,16.55,19.19,21.84,1913
+ActivitySim full sharrow,x1,9103,3,5.22,5.01,5.27,7.29,513
+ActivitySim full sharrow,x10,90590,3,6.56,6.55,7.47,8.8,796
+ActivitySim full sharrow,x40,363103,3,11.66,10.8,12.85,15.43,1724
+ActivitySim lite legacy,x1,9103,3,2.44,2.36,2.45,4.74,490
+ActivitySim lite legacy,x10,90590,3,3.52,3.17,3.58,5.8,763
+ActivitySim lite legacy,x40,363103,3,7.29,6.18,7.46,10.55,1626
+ActivitySim lite sharrow,x1,9103,3,3.79,3.62,3.87,5.84,501
+ActivitySim lite sharrow,x10,90590,3,4.38,4.29,4.67,6.76,753
+ActivitySim lite sharrow,x40,363103,3,7.16,6.16,7.26,10.58,1596
+stmchoice lite snapshot,x1,9103,3,0.29,0.28,0.31,0.59,127
+stmchoice lite snapshot,x10,90590,3,3.52,3.29,3.55,3.81,423
+stmchoice lite snapshot,x40,363103,3,14.9,14.14,15.53,15.39,1389
+stmchoice lite tuned,x1,9103,3,0.06,0.06,0.06,0.34,124
+stmchoice lite tuned,x10,90590,3,0.49,0.48,0.55,0.78,409
+stmchoice lite tuned,x40,363103,3,2.11,2.06,2.21,2.55,1344

@@ -1,0 +1,32 @@
+# The format-1 model specs/tour_mode.yaml, rewritten in format 2. It reads the
+# same coefficients file (its segment column becomes a one-position index) and
+# gives the same probabilities.
+model: tour_mode
+type: nested_logit
+unit: tours
+od: {orig: chooser.home_zone, dest: chooser.dest_zone, period: chooser.period}
+coefficients: ../coefficients/tour_mode.csv
+
+alternatives: [car_driver, car_passenger, pt, walk]
+derived:
+  purpose: chooser.purpose
+
+utilities:
+  car_driver: >
+    p.asc_car_driver[purpose]
+    + p.b_ivt[purpose] * skim.car_time
+    + p.b_cost[purpose] * (skim.car_cost + dest.parking_cost) / hh.income_k
+    + p.b_cars[purpose] * hh.cars
+  car_passenger: p.asc_car_passenger[purpose] + p.b_ivt[purpose] * skim.car_time
+  pt: >
+    p.asc_pt[purpose] + p.b_ivt[purpose] * skim.pt_ivt + p.b_wait[purpose] * skim.pt_wait
+    + p.b_cost[purpose] * skim.pt_fare / hh.income_k
+  walk: p.asc_walk[purpose] + p.b_walk_dist[purpose] * skim.dist
+
+availability:
+  car_driver: person.licensed_adult and hh.cars > 0
+  pt: skim.pt_ivt < 999
+  walk: skim.dist <= 3
+
+nests:
+  car: {scale: p.mu_car, members: [car_driver, car_passenger]}

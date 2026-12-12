@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.numba_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Benchmark data and generated outputs (see benchmarks/activitysim/README.md)
+benchmarks/activitysim/inputs/
+benchmarks/activitysim/stmchoice_tuned/
+benchmarks/activitysim/results/*.parquet
+benchmarks/activitysim/runs/
+
+# Large model data
+*.omx
+*.h5
+*.zarr/
+*.parquetpipeline/

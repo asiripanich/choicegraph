@@ -1,0 +1,22 @@
+# Work destination choice constrained to jobs by shadow pricing.
+# Same utility as work_destination.yaml; the shadow_price block makes the
+# engine add shadow_price[zone, income group] as its own named term.
+model: work_destination
+choosers: tours
+filter: chooser.purpose == 'work'
+alternatives_from: zones
+od:
+  orig: chooser.home_zone
+  period: chooser.period
+coefficients: ../coefficients/work_destination.csv
+shadow_price:
+  target: dest.jobs            # zone attractions match jobs, scaled to modelled totals
+  segment: hh.income_group     # one price per zone and income group
+
+alternatives:
+  zone:
+    utility: >
+      dest.log_jobs
+      + theta_logsum * logsum.tour_mode
+      + b_dist * skim.dist
+      + b_cbd * dest.is_cbd

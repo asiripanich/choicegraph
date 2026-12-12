@@ -1,0 +1,41 @@
+# Tour mode choice. Reads like the utility equations in a model report.
+# Bare names are coefficients (see coefficients/tour_mode.csv);
+# dotted names are data, provided and validated by the data layer.
+model: tour_mode
+choosers: tours
+od:
+  orig: chooser.home_zone
+  dest: chooser.dest_zone
+  period: chooser.period
+segment_by: chooser.purpose
+coefficients: ../coefficients/tour_mode.csv
+
+alternatives:
+  car_driver:
+    utility: >
+      asc_car_driver
+      + b_ivt * skim.car_time
+      + b_cost * (skim.car_cost + dest.parking_cost) / hh.income_k
+      + b_cars * hh.cars
+    available: person.licensed_adult and hh.cars > 0
+  car_passenger:
+    utility: >
+      asc_car_passenger
+      + b_ivt * skim.car_time
+  pt:
+    utility: >
+      asc_pt
+      + b_ivt * skim.pt_ivt
+      + b_wait * skim.pt_wait
+      + b_cost * skim.pt_fare / hh.income_k
+    available: skim.pt_ivt < 999
+  walk:
+    utility: >
+      asc_walk
+      + b_walk_dist * skim.dist
+    available: skim.dist <= 3
+
+nests:
+  car:
+    scale: mu_car
+    members: [car_driver, car_passenger]

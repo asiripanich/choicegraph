@@ -1,0 +1,541 @@
+"""Simulation engine (NumPy reference implementation).
+
+Generic and stateless: contains no model-specific code. The flow is
+
+    compiled = compile_model(spec, coefficients, submodels)   # checks spec + coefficients
+    bound    = compiled.bind(ctx)                              # checks data, builds design
+    bound.utilities() / probabilities() / logsums()
+    bound.simulate(streams) / enumerate(weights) / explain(id) / design_matrix()
+    bound.branch(...) / expected(...) / aggregate(...)         # fractional runs
+
+Utilities are linear in parameters: U[n, j] = X[n, j, :] @ beta[n, :] + fixed[n, j].
+beta varies by chooser only when the spec is segmented.
+
+Tables come in and go out as Polars DataFrames; all maths is NumPy. The
+compiled production path for destination x mode lives in fused.py (Numba).
+"""
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from .data import DataContext, DataError
+from .rng import RandomStreams, StepStream
+from .spec import ChoiceModel, Nest, Ref, SpecError
+
+BRANCH_ID = "row_id"
+
+def _boxcox(x, lam):
+    x, lam = np.asarray(x, dtype=float), np.asarray(lam, dtype=float)
+    safe = np.where(np.abs(lam) < 1e-12, 1.0, lam)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
+
+
+_FUNCS = {
+    "log": np.log, "exp": np.exp, "min": np.minimum, "max": np.maximum,
+    "where": np.where, "clip": np.clip, "clamp": np.clip, "abs": np.abs, "sqrt": np.sqrt,
+    "boxcox": _boxcox,
+}
+_BINOPS = {
+    ast.Add: np.add, ast.Sub: np.subtract, ast.Mult: np.multiply,
+    ast.Div: np.divide, ast.Pow: np.power,
+}
+_CMPOPS = {
+    ast.Eq: np.equal, ast.NotEq: np.not_equal, ast.Lt: np.less,
+    ast.LtE: np.less_equal, ast.Gt: np.greater, ast.GtE: np.greater_equal,
+}
+
+
+# ---------------------------------------------------------------- coefficients
+def load_coefficients(path: str | Path) -> pl.DataFrame:
+    """CSV with columns name, value and optionally index.
+
+    index holds the values a parameter is indexed by, joined with "|", for
+    example "train|low" for p.asc[train, person.income_group]. "*" matches any
+    value in that position, and a lone "*" matches any index. Format-1 files
+    call the column segment; it is read as a one-position index.
+    """
+    df = pl.read_csv(path, comment_prefix="#", schema_overrides={"index": pl.String, "segment": pl.String})
+    return _normalise_coefs(df, str(path))
+
+
+def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFrame:
+    if "index" not in df.columns:
+        df = df.rename({"segment": "index"}) if "segment" in df.columns else df.with_columns(index=pl.lit(""))
+    df = df.with_columns(pl.col("index").cast(pl.String).fill_null("").str.strip_chars(),
+                         pl.col("value").cast(pl.Float64)).select("name", "index", "value")
+    dupes = df.filter(df.select("name", "index").is_duplicated())
+    if dupes.height:
+        raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}")
+    return df
+
+
+def _as_coef_table(coefficients) -> pl.DataFrame:
+    if isinstance(coefficients, pl.DataFrame):
+        return _normalise_coefs(coefficients)
+    if isinstance(coefficients, dict):
+        return _normalise_coefs(pl.DataFrame({"name": list(coefficients),
+                                              "value": [float(v) for v in coefficients.values()]}))
+    return load_coefficients(coefficients)
+
+
+# ---------------------------------------------------------------- compile
+@dataclass
+class CompiledModel:
+    spec: ChoiceModel
+    coefficients: pl.DataFrame
+    submodels: dict[str, "CompiledModel"] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+    def __post_init__(self):
+        self._patterns: dict[str, list] = {}
+        for n, idx, v in self.coefficients.iter_rows():
+            pattern = tuple(idx.split("|")) if idx else ()
+            self._patterns.setdefault(n, []).append((pattern, v))
+
+    @property
+    def coef_names(self) -> list[str]:
+        """Effective coefficient keys: the columns of the per-chooser beta matrix."""
+        return self.spec.effective_keys()
+
+    def parameter(self, name: str, key: tuple = ()) -> float:
+        """Value of parameter `name` at index `key`; the most specific match wins."""
+        best, best_wild = None, None
+        for pattern, value in self._patterns.get(name, ()):
+            if pattern == ("*",) and key != ("*",):
+                wild = len(key) + 1                      # matches anything, least specific
+            elif len(pattern) == len(key) and all(p in ("*", k) for p, k in zip(pattern, key)):
+                wild = sum(p == "*" for p in pattern)
+            else:
+                continue
+            if best_wild is None or wild < best_wild:
+                best, best_wild = value, wild
+        if best is None:
+            shown = f"{name}[{', '.join(key)}]" if key else name
+            raise SpecError(f"{self.spec.name}: no value for {shown} in the coefficients file")
+        return best
+
+    def with_coefficients(self, coefficients) -> "CompiledModel":
+        """Same spec, new coefficients: used by calibration loops."""
+        return compile_model(self.spec, coefficients, self.submodels)
+
+    def bind(self, ctx: DataContext, choosers: pl.DataFrame | None = None,
+             apply_filter: bool = True) -> "BoundModel":
+        df = ctx.table(self.spec.choosers) if choosers is None else choosers
+        problems = ctx.check(df, self.spec.requires(), set(self.submodels))
+        if problems:
+            raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
+        if self.spec.filter is not None and apply_filter:
+            pre = BoundModel(self, ctx, df, build=False)
+            keep = np.asarray(pre._eval(self.spec.filter.tree, template=False), dtype=bool)
+            df = df.filter(pl.Series(keep))
+        return BoundModel(self, ctx, df)
+
+    def simulate(self, ctx: DataContext, streams: RandomStreams, chunk_size: int | None = None,
+                 method: str = "monte_carlo") -> pl.DataFrame:
+        """Bind and simulate in chunks. Results are identical for any chunk size."""
+        df = ctx.table(self.spec.choosers)
+        if not chunk_size:
+            return self.bind(ctx, df).simulate(streams, method)
+        return pl.concat([self.bind(ctx, df.slice(i, chunk_size)).simulate(streams, method)
+                          for i in range(0, df.height, chunk_size)])
+
+
+def compile_model(spec: ChoiceModel, coefficients=None,
+                  submodels: dict[str, CompiledModel] | None = None) -> CompiledModel:
+    if coefficients is None:
+        if not spec.coefficients:
+            raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
+        coefficients = spec.coefficients
+    table = _as_coef_table(coefficients)
+    needed, have = spec.parameter_names(), set(table["name"].to_list())
+    missing = sorted(needed - have)
+    if missing:
+        raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
+    if spec.format == 1 and not spec.segment_by and table.filter(
+            (pl.col("index") != "") & (pl.col("index") != "*")).height:
+        raise SpecError(f"{spec.name}: coefficient file is segmented but the spec has no segment_by")
+    warnings = list(spec.notes)
+    warnings += [f"{spec.name}: coefficient {c!r} is in the file but unused" for c in sorted(have - needed)]
+    return CompiledModel(spec, table, dict(submodels or {}), warnings)
+
+
+# ---------------------------------------------------------------- bound model
+class BoundModel:
+    def __init__(self, compiled: CompiledModel, ctx: DataContext, choosers: pl.DataFrame, build: bool = True):
+        self.compiled, self.spec, self.ctx = compiled, compiled.spec, ctx
+        self.choosers = choosers
+        self.id_col = ctx.id_column(self.spec.choosers)
+        self.ids = choosers[self.id_col].to_numpy()
+        self.n = choosers.height
+        self._cache: dict[tuple, np.ndarray] = {}
+        if self.spec.alternatives_from:
+            zones = ctx.table(self.spec.alternatives_from)
+            self.alt_ids = zones[ctx.id_column(self.spec.alternatives_from)].to_numpy()
+            self.alt_names = tuple(self.alt_ids.tolist())
+        else:
+            self.alt_names = self.spec.alternative_names
+        self.J = len(self.alt_names)
+        if build:
+            self.X, self.fixed, self.avail = self._design()
+            self.beta = self._coefficient_matrix()
+            stranded = ~self.avail.any(axis=1)
+            if stranded.any():
+                raise DataError(f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
+                                f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}")
+
+    # ---- data resolution -------------------------------------------------
+    def _od(self, key: str):
+        value = self.spec.od.get(key)
+        if isinstance(value, Ref):
+            return self._resolve(value, template=False)
+        return np.full(self.n, value, dtype=object)
+
+    def _resolve(self, ref: Ref, template: bool) -> np.ndarray:
+        key = (ref, template)
+        if key in self._cache:
+            return self._cache[key]
+        col = (lambda a: a[:, None]) if template else (lambda a: a)
+        ctx = self.ctx
+        if ref.ns == "chooser":
+            out = col(self.choosers[ref.name].to_numpy())
+        elif ref.ns in ctx.relations:
+            out = col(ctx.related(self.choosers, ref.ns, ref.name))
+        elif ref.ns == "orig":
+            out = col(ctx.zone_values(ref.name, self._od("orig")))
+        elif ref.ns == "dest":
+            if template:
+                out = ctx.zone_values(ref.name, self.alt_ids)[None, :]
+            else:
+                out = ctx.zone_values(ref.name, self._od("dest"))
+        elif ref.ns == "skim":
+            orig, period = self._od("orig"), self._od("period")
+            if template:
+                shape = (self.n, self.J)
+                out = ctx.skims.lookup(ref.name, np.broadcast_to(orig[:, None], shape),
+                                       np.broadcast_to(self.alt_ids[None, :], shape),
+                                       np.broadcast_to(period[:, None], shape))
+            else:
+                out = ctx.skims.lookup(ref.name, orig, self._od("dest"), period)
+        elif ref.ns == "skim_back":                    # return leg: dest -> orig at back_period
+            if template:
+                raise SpecError("skim_back is not supported with alternatives_from (destination choice)")
+            out = ctx.skims.lookup(ref.name, self._od("dest"), self._od("orig"), self._od("back_period"))
+        elif ref.ns == "logsum":
+            out = self._submodel_logsum(ref.name, template)
+        else:
+            raise DataError(f"cannot resolve {ref}")
+        self._cache[key] = out
+        return out
+
+    def _submodel_logsum(self, name: str, template: bool) -> np.ndarray:
+        sub = self.compiled.submodels[name]
+        if not template:
+            return sub.bind(self.ctx, self.choosers, apply_filter=False).logsums()
+        dest = sub.spec.od.get("dest")
+        if not (isinstance(dest, Ref) and dest.ns == "chooser"):
+            raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
+        expanded = self.choosers[np.repeat(np.arange(self.n), self.J)].with_columns(
+            pl.Series(dest.name, np.tile(self.alt_ids, self.n)))
+        return sub.bind(self.ctx, expanded, apply_filter=False).logsums().reshape(self.n, self.J)
+
+    def _eval(self, node: ast.AST, template: bool):
+        ev = lambda n: self._eval(n, template)
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and node.value.id == "p"):
+            return self._param(node, template)
+        if isinstance(node, ast.Attribute):
+            return self._resolve(Ref(node.value.id, node.attr), template)
+        if isinstance(node, ast.BinOp):
+            return _BINOPS[type(node.op)](ev(node.left), ev(node.right))
+        if isinstance(node, ast.UnaryOp):
+            v = ev(node.operand)
+            return np.logical_not(v) if isinstance(node.op, ast.Not) else (-v if isinstance(node.op, ast.USub) else v)
+        if isinstance(node, ast.BoolOp):
+            f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
+            return f.reduce([np.asarray(ev(v)) for v in node.values])
+        if isinstance(node, ast.Compare):
+            left, result = ev(node.left), True
+            for op, comp in zip(node.ops, node.comparators):
+                right = ev(comp)
+                result = np.logical_and(result, _CMPOPS[type(op)](left, right))
+                left = right
+            return result
+        if isinstance(node, ast.Call):
+            return _FUNCS[node.func.id](*[ev(a) for a in node.args])
+        raise SpecError(f"unsupported node {type(node).__name__}")
+
+    # ---- design ----------------------------------------------------------
+    def _design(self):
+        names = self.compiled.coef_names
+        k_of = {c: i for i, c in enumerate(names)}
+        X = np.zeros((self.n, self.J, len(names)))
+        fixed = np.zeros((self.n, self.J))
+        avail = np.ones((self.n, self.J), dtype=bool)
+        template = bool(self.spec.alternatives_from)
+        shape = (self.n, self.J) if template else (self.n,)
+        for j, alt in enumerate(self.spec.alternatives):
+            cols = slice(None) if template else j
+            for term in alt.terms:
+                value = np.broadcast_to(np.asarray(self._eval(term.expr.tree, template), dtype=float), shape)
+                if term.coef is None:
+                    fixed[:, cols] += value
+                else:
+                    X[:, cols, k_of[term.coef]] += value
+            if alt.available is not None:
+                avail[:, cols] &= np.broadcast_to(np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape)
+        return X, fixed, avail
+
+    def _param(self, node, template: bool):
+        """Parameter values per chooser: p.name, or p.name[i, ...] indexed by
+        alternatives (constants) and data (looked up per chooser)."""
+        sub = node if isinstance(node, ast.Subscript) else None
+        name = (sub.value if sub else node).attr
+        idx = []
+        if sub is not None:
+            elts = sub.slice.elts if isinstance(sub.slice, ast.Tuple) else [sub.slice]
+            for e in elts:
+                if isinstance(e, ast.Constant):
+                    idx.append(np.full(self.n, str(e.value), dtype=object))
+                else:
+                    idx.append(self._resolve(Ref(e.value.id, e.attr), template=False).astype(str).astype(object))
+        elif self.spec.segment_by is not None:          # format 1: every parameter by segment
+            idx.append(self._resolve(self.spec.segment_by, template=False).astype(str).astype(object))
+        cache_key = ("param", ast.unparse(node))
+        if cache_key not in self._cache:
+            if not idx:
+                values = np.full(self.n, self.compiled.parameter(name, ()))
+            else:
+                joined = idx[0] if len(idx) == 1 else np.array(["|".join(t) for t in zip(*idx)], dtype=object)
+                uniq, inverse = np.unique(joined.astype(str), return_inverse=True)
+                lookup = np.array([self.compiled.parameter(name, tuple(u.split("|")) if len(idx) > 1 else (u,))
+                                   for u in uniq])
+                values = lookup[inverse.ravel()] if self.n else np.empty(0)
+            self._cache[cache_key] = values
+        values = self._cache[cache_key]
+        return values[:, None] if template else values
+
+    def _coefficient_matrix(self) -> np.ndarray:
+        """Effective coefficients per chooser: one column per key in spec.effective."""
+        keys = self.compiled.coef_names
+        beta = np.empty((self.n, len(keys)))
+        for k, key in enumerate(keys):
+            beta[:, k] = np.broadcast_to(np.asarray(self._eval(self.spec.effective[key].tree, False), float),
+                                         (self.n,))
+        for nest in self.spec.nests:
+            mu = beta[:, keys.index(nest.scale)]
+            if ((mu <= 0) | (mu > 1)).any():
+                raise SpecError(f"{self.spec.name}: nest scale {nest.scale} must be in (0, 1], "
+                                f"got values from {mu.min():g} to {mu.max():g}")
+        return beta
+
+    def _coef(self, name: str) -> np.ndarray:
+        return self.beta[:, self.compiled.coef_names.index(name)]
+
+    # ---- outputs ---------------------------------------------------------
+    def utilities(self) -> np.ndarray:
+        U = np.einsum("njk,nk->nj", self.X, self.beta) + self.fixed
+        return np.where(self.avail, U, -np.inf)
+
+    def _tree(self):
+        nests = {n.name: n for n in self.spec.nests}
+        nested = {m for n in self.spec.nests for m in n.members}
+        roots = [m for m in list(self.alt_names) + list(nests) if m not in nested]
+        return nests, roots
+
+    def _inclusive(self, U):
+        """Inclusive values for every node (alternatives and nests)."""
+        nests, roots = self._tree()
+        iv = {a: U[:, j] for j, a in enumerate(self.alt_names)}
+
+        def visit(name):
+            if name in iv:
+                return iv[name]
+            nest: Nest = nests[name]
+            mu = self._coef(nest.scale)
+            iv[name] = mu * _logsumexp(np.stack([visit(m) for m in nest.members], 1) / mu[:, None])
+            return iv[name]
+
+        root = _logsumexp(np.stack([visit(r) for r in roots], 1))
+        return iv, root, nests, roots
+
+    def logsums(self) -> np.ndarray:
+        return self._inclusive(self.utilities())[1]
+
+    def probabilities(self) -> np.ndarray:
+        iv, root, nests, roots = self._inclusive(self.utilities())
+        P = np.zeros((self.n, self.J))
+        col = {a: j for j, a in enumerate(self.alt_names)}
+
+        def descend(name, p, parent_iv, parent_mu):
+            with np.errstate(invalid="ignore"):
+                p_here = p * np.exp((iv[name] - parent_iv) / parent_mu)
+            p_here = np.nan_to_num(p_here)
+            if name in col:
+                P[:, col[name]] = p_here
+            else:
+                nest = nests[name]
+                for m in nest.members:
+                    descend(m, p_here, iv[name], self._coef(nest.scale))
+
+        for r in roots:
+            descend(r, np.ones(self.n), root, 1.0)
+        return P
+
+    def probabilities_frame(self) -> pl.DataFrame:
+        P = self.probabilities()
+        return pl.DataFrame({self.id_col: self.ids, **{str(a): P[:, j] for j, a in enumerate(self.alt_names)}})
+
+    def choose(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> np.ndarray:
+        """Chosen alternative per row, as a NumPy array aligned to the choosers."""
+        stream = streams.step(self.spec.name) if isinstance(streams, RandomStreams) else streams
+        if method == "monte_carlo":
+            cum = np.cumsum(self.probabilities(), axis=1)
+            cum /= cum[:, -1:]
+            idx = np.argmax(cum > stream.uniform(self.ids)[:, :1], axis=1)
+        elif method == "eet":
+            if self.spec.nests:
+                raise NotImplementedError("explicit error terms for nested logit need nested draws (not in prototype)")
+            idx = np.argmax(self.utilities() + stream.gumbel(self.ids, self.J), axis=1)
+        else:
+            raise ValueError(f"unknown method {method!r}")
+        return np.asarray(self.alt_names)[idx]
+
+    def simulate(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> pl.DataFrame:
+        return pl.DataFrame({self.id_col: self.ids, self.spec.name: self.choose(streams, method)})
+
+    def enumerate(self, weights: str | None = None) -> pl.DataFrame:
+        """Sample enumeration: expected choices, no random draws."""
+        w = np.ones(self.n) if weights is None else self._weights(weights)
+        return pl.DataFrame({"alternative": [str(a) for a in self.alt_names], "expected": w @ self.probabilities()})
+
+    # ---- fractional (sample enumeration) operations ----------------------
+    def _weights(self, weight: str) -> np.ndarray:
+        w = self.choosers[weight].to_numpy().astype(float)
+        if (w < 0).any() or not np.isfinite(w).all():
+            raise DataError(f"{self.spec.name}: weight column {weight!r} must be finite and >= 0")
+        return w
+
+    def branch(self, weight: str, into: str, values: dict | None = None,
+               min_weight: float = 0.0) -> pl.DataFrame:
+        """Split each row into one row per alternative, weight x probability.
+
+        The outcome goes in column `into` (mapped through `values` if given),
+        so later models can condition on it. The result gets a fresh ID column
+        `row_id`, and `parent_row` holds the ID of the row it came from. Rows
+        with zero weight are dropped, which loses nothing. `min_weight` also
+        drops small branches, then rescales the survivors so each parent row
+        keeps its total weight.
+        """
+        W = self._weights(weight)[:, None] * self.probabilities()
+        if min_weight > 0:
+            parent = W.sum(axis=1, keepdims=True)
+            kept = np.where(W >= min_weight, W, 0.0)
+            top = np.zeros_like(W, dtype=bool)
+            top[np.arange(self.n), W.argmax(axis=1)] = True
+            kept = np.where(kept.sum(axis=1, keepdims=True) > 0, kept, np.where(top, W, 0.0))
+            W = kept * parent / kept.sum(axis=1, keepdims=True).clip(min=1e-300)
+        rows, cols = np.nonzero(W > 0)
+        labels = np.asarray(self.alt_names)
+        if values is not None:
+            missing = set(self.alt_names) - set(values)
+            if missing:
+                raise SpecError(f"{self.spec.name}: branch values missing for {sorted(missing)}")
+            labels = np.array([values[a] for a in self.alt_names])
+        out = self.choosers[rows].with_columns(
+            pl.Series("parent_row", self.ids[rows]),
+            pl.Series(into, labels[cols]),
+            pl.Series(weight, W[rows, cols]),
+        )
+        if BRANCH_ID in out.columns:
+            out = out.drop(BRANCH_ID)
+        return out.with_columns(pl.Series(BRANCH_ID, np.arange(1, len(rows) + 1)))
+
+    def expected(self, values: dict) -> np.ndarray:
+        """Expected value per row, e.g. expected tours from a frequency model."""
+        v = np.array([values[a] for a in self.alt_names], dtype=float)
+        return self.probabilities() @ v
+
+    def aggregate(self, weight: str, by: list[str]) -> pl.DataFrame:
+        """Sum weight x probability by keys, without expanding rows in the result.
+
+        Keys are chooser columns or "alternative". fused.py does the same for
+        destination x mode in one compiled pass, straight into dense matrices.
+        """
+        W = (self._weights(weight)[:, None] * self.probabilities()).ravel()
+        cols = {}
+        for k in by:
+            if k == "alternative":
+                cols[k] = np.tile(np.asarray(self.alt_names), self.n)
+            else:
+                cols[k] = np.repeat(self.choosers[k].to_numpy(), self.J)
+        long = pl.DataFrame({**cols, "weight": W}).filter(pl.col("weight") > 0)
+        return long.group_by(by).agg(pl.col("weight").sum()).sort(by)
+
+    def explain(self, chooser_id) -> pl.DataFrame:
+        """Term-by-term utility breakdown for one chooser."""
+        one = self.compiled.bind(self.ctx, self.choosers.filter(pl.col(self.id_col) == chooser_id),
+                                 apply_filter=False)
+        rows = []
+        template = bool(self.spec.alternatives_from)
+        U, P = one.utilities()[0], one.probabilities()[0]
+        for j, alt_name in enumerate(one.alt_names):
+            alt = self.spec.alternatives[0 if template else j]
+            for term in alt.terms:
+                value = np.broadcast_to(np.asarray(one._eval(term.expr.tree, template), dtype=float),
+                                        (1, one.J) if template else (1,))
+                x = float(value[0, j] if template else value[0])
+                b = 1.0 if term.coef is None else float(one._coef(term.coef)[0])
+                rows.append({"alternative": str(alt_name), "term": term.source, "coefficient": term.coef,
+                             "beta": b, "x": x, "contribution": b * x, "available": None, "probability": None})
+            rows.append({"alternative": str(alt_name), "term": "= utility", "coefficient": None,
+                         "beta": None, "x": None, "contribution": float(U[j]),
+                         "available": bool(one.avail[0, j]), "probability": float(P[j])})
+        return pl.DataFrame(rows)
+
+    def design_matrix(self, choices: pl.DataFrame | None = None) -> pl.DataFrame:
+        """Long (chooser x alternative) table for estimation software."""
+        names = self.compiled.coef_names
+        X = self.X.reshape(-1, len(names))
+        long = pl.DataFrame({
+            "chooser_id": np.repeat(self.ids, self.J),
+            "alternative": np.tile(np.asarray([str(a) for a in self.alt_names]), self.n),
+            **{c: X[:, k] for k, c in enumerate(names)},
+            "fixed": self.fixed.ravel(),
+            "available": self.avail.ravel(),
+        })
+        if choices is not None:
+            chosen = choices.select(pl.col(choices.columns[0]).alias("chooser_id"),
+                                    pl.col(choices.columns[1]).cast(pl.String).alias("_choice"))
+            long = long.join(chosen, on="chooser_id", how="left", maintain_order="left").with_columns(
+                chosen=pl.col("alternative") == pl.col("_choice")).drop("_choice")
+        return long
+
+
+def od_matrices(totals: pl.DataFrame, zone_ids, orig: str, dest: str, value: str = "weight") -> dict[tuple, np.ndarray]:
+    """Turn aggregate() output into dense OD matrices, one per remaining key."""
+    zone_ids = np.asarray(zone_ids)
+    order = np.argsort(zone_ids)
+    other = [c for c in totals.columns if c not in (orig, dest, value)]
+    out: dict[tuple, np.ndarray] = {}
+    parts = totals.partition_by(other, as_dict=True, maintain_order=True) if other else {(): totals}
+    for key, part in parts.items():
+        m = np.zeros((len(zone_ids), len(zone_ids)))
+        o = order[np.searchsorted(zone_ids[order], part[orig].to_numpy())]
+        d = order[np.searchsorted(zone_ids[order], part[dest].to_numpy())]
+        np.add.at(m, (o, d), part[value].to_numpy())
+        out[tuple(key)] = m
+    return out
+
+
+def _logsumexp(a: np.ndarray) -> np.ndarray:
+    m = np.max(a, axis=1)
+    safe = np.where(np.isfinite(m), m, 0.0)
+    with np.errstate(divide="ignore"):
+        return safe + np.log(np.sum(np.exp(a - safe[:, None]), axis=1))
