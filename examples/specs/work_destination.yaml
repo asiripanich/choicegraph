@@ -1,17 +1,17 @@
 # Work destination choice over all zones, using the mode choice logsum.
 model: work_destination
-choosers: tours
-filter: chooser.purpose == 'work'
+type: mnl
+unit: tours
+filter: "chooser.purpose == 'work'"
 alternatives_from: zones
-od:
-  orig: chooser.home_zone
-  period: chooser.period
+od: {orig: chooser.home_zone, period: chooser.period}
 coefficients: ../coefficients/work_destination.csv
 
-alternatives:
-  zone:
-    utility: >
-      dest.log_jobs
-      + theta_logsum * logsum.tour_mode
-      + b_dist * od.dist
-      + b_cbd * dest.is_cbd
+alternatives: [zone]
+
+utilities:
+  zone: >
+    dest.log_jobs
+    + p.theta_logsum * logsum.tour_mode
+    + p.b_dist * od.dist
+    + p.b_cbd * dest.is_cbd

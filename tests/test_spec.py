@@ -1,4 +1,4 @@
-"""Format 2: p. parameters, indexes, templates, derived locals, WTP space, Box-Cox."""
+"""Spec grammar: p. parameters, indexes, templates, derived locals, WTP space, Box-Cox."""
 import sys
 from pathlib import Path
 
@@ -27,10 +27,10 @@ def ctx():
 
 @pytest.fixture(scope="module")
 def mode7():
-    return compile_model(load_spec(EX / "specs_v2/tour_mode.yaml"))
+    return compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))
 
 
-def v2(utilities, **extra):
+def make_spec(utilities, **extra):
     return parse_spec({"model": "m", "unit": "tours", "od": OD,
                        "alternatives": list(extra.pop("alternatives", utilities)),
                        "utilities": utilities, **extra})
@@ -39,11 +39,11 @@ def v2(utilities, **extra):
 # ---------------------------------------------------------------- the user's draft
 def test_draft_as_received_names_what_is_missing():
     with pytest.raises(SpecError, match=r"no utility for \['shared_ride', 'bike'\]"):
-        load_spec(EX / "specs_v2/user_draft_original.yaml")
+        load_spec(EX / "specs/user_draft_original.yaml")
 
 
 def test_draft_with_fixes_loads_and_expands():
-    m = load_spec(EX / "specs_v2/user_draft.yaml")
+    m = load_spec(EX / "specs/user_draft.yaml")
     assert m.alternative_names == ("drive_alone", "shared_ride", "train", "bus", "ferry", "walk", "bike")
     assert any("'vot' is never used" in n for n in m.notes)
     keys = set(m.effective)
@@ -63,7 +63,7 @@ def test_draft_with_fixes_loads_and_expands():
 ])
 def test_grammar_errors(utility, message):
     with pytest.raises(SpecError, match=message):
-        v2({"a": utility, "b": "p.k"})
+        make_spec({"a": utility, "b": "p.k"})
 
 
 @pytest.mark.parametrize("extra, message", [
@@ -74,22 +74,22 @@ def test_grammar_errors(utility, message):
 ])
 def test_structure_errors(extra, message):
     with pytest.raises(SpecError, match=message):
-        v2({"a": "p.ka + p.b * od.dist", "b": "p.kb"}, **extra)
+        make_spec({"a": "p.ka + p.b * od.dist", "b": "p.kb"}, **extra)
 
 
 def test_template_errors():
     with pytest.raises(SpecError, match="unknown set 'rail'"):
-        v2({"for m in rail": "p.k[m]"}, alternatives=["a"])
+        make_spec({"for m in rail": "p.k[m]"}, alternatives=["a"])
     with pytest.raises(SpecError, match="'a' is defined more than once"):
-        v2({"a": "p.k", "for m in s": "p.k[m]"}, alternatives=["a", "b"], sets={"s": ["a", "b"]})
+        make_spec({"a": "p.k", "for m in s": "p.k[m]"}, alternatives=["a", "b"], sets={"s": ["a", "b"]})
 
 
 # ---------------------------------------------------------------- same model, different spellings
 def test_wtp_space_equals_preference_space(ctx):
-    wtp = v2({"car": "p.b_cost * (od.car_cost + p.wtp_time * od.car_time)",
+    wtp = make_spec({"car": "p.b_cost * (od.car_cost + p.wtp_time * od.car_time)",
               "pt": "p.asc_pt + p.b_cost * (od.pt_fare + p.wtp_time * od.pt_ivt)"},
              availability={"pt": "od.pt_ivt < 999"})
-    pref = v2({"car": "p.b_cost * od.car_cost + p.b_time * od.car_time",
+    pref = make_spec({"car": "p.b_cost * od.car_cost + p.b_time * od.car_time",
                "pt": "p.asc_pt + p.b_cost * od.pt_fare + p.b_time * od.pt_ivt"},
               availability={"pt": "od.pt_ivt < 999"})
     b_cost, wtp_time = -0.3, 0.25
@@ -97,13 +97,6 @@ def test_wtp_space_equals_preference_space(ctx):
     P2 = compile_model(pref, {"b_cost": b_cost, "b_time": b_cost * wtp_time, "asc_pt": -0.2}).bind(ctx).probabilities()
     assert np.allclose(P1, P2, rtol=0, atol=1e-14)
     assert set(wtp.effective) == {"asc_pt", "b_cost", "b_cost*wtp_time"}
-
-
-def test_format_1_and_format_2_give_the_same_model(ctx):
-    a = compile_model(load_spec(EX / "specs/tour_mode.yaml")).bind(ctx)
-    b = compile_model(load_spec(EX / "specs_v2/tour_mode_compat.yaml")).bind(ctx)
-    assert np.allclose(a.probabilities(), b.probabilities(), rtol=0, atol=1e-14)
-    assert np.allclose(a.logsums(), b.logsums(), rtol=0, atol=1e-12)
 
 
 def test_split_utilities_equal_the_expression_as_written(ctx, mode7):
@@ -154,9 +147,9 @@ def test_design_matrix_columns_are_effective_coefficients(ctx, mode7):
 
 # ---------------------------------------------------------------- compiled kernel
 @pytest.mark.slow
-def test_kernel_runs_the_format_2_model_and_matches_numpy():
+def test_kernel_runs_the_wtp_model_and_matches_numpy():
     dest = compile_model(load_spec(EX / "specs/work_destination.yaml"),
-                         submodels={"tour_mode": compile_model(load_spec(EX / "specs_v2/tour_mode.yaml"))})
+                         submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))})
     mode = dest.submodels["tour_mode"]
     ctx = build_fractional_context(zones=12)
     seg = car.bind(ctx).branch(weight="w", into="cars", values=CARS)

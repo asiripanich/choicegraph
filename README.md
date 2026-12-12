@@ -8,8 +8,7 @@ friendlier to AI tooling. It is a design prototype, not a production model.
 What it has today:
 
 - **Specs:** YAML, compiled to one immutable model IR
-  (format 2 adds `p.` parameters, indexing, WTP space, set templates, derived locals
-  and Box-Cox).
+  (`p.` parameters, indexing, WTP space, set templates, derived locals and Box-Cox).
 - **Data:** Polars tables with schema checks; dense, memory-mapped skims.
 - **Engines:** a NumPy reference engine (utilities, probabilities, logsums,
   simulation, explain) and a Numba kernel for destination x mode in one pass.

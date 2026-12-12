@@ -39,11 +39,11 @@ def measure(fn, ctx):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args and args[0] == "v2":          # the 7-mode format-2 model instead of the 4-mode one
+    if args and args[0] == "wtp":         # the 7-mode WTP model instead of the 4-mode one
         args = args[1:]
-        mode = compile_model(load_spec("specs_v2/tour_mode.yaml"))
+        mode = compile_model(load_spec("specs/tour_mode_wtp.yaml"))
         dest = compile_model(dest.spec, submodels={"tour_mode": mode})
-        print("model: specs_v2/tour_mode.yaml (7 modes, WTP space, Box-Cox)")
+        print("model: specs/tour_mode_wtp.yaml (7 modes, WTP space, Box-Cox)")
     fused = compile_fused(dest, mode)
     sizes = [int(z) for z in args] or [8, 50, 100, 150, 400, 1000]
     fused.run(tours_from_segments(build_fractional_context()), "w")          # JIT warm-up

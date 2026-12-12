@@ -51,8 +51,6 @@ def _reference_param(self, node, template):
                 idx.append(np.full(self.n, str(e.value), dtype=object))
             else:
                 idx.append(self._resolve(Ref(e.value.id, e.attr), template=False).astype(str).astype(object))
-    elif self.spec.segment_by is not None:
-        idx.append(self._resolve(self.spec.segment_by, template=False).astype(str).astype(object))
     cache_key = ("param", ast.unparse(node))
     if cache_key not in self._cache:
         if not idx:
@@ -91,9 +89,8 @@ def ctx():
 
 # ---------------------------------------------------------------- whole models
 @pytest.mark.parametrize("spec", [
-    "specs_v2/tour_mode.yaml",          # indexed parameters by alternative and income group
-    "specs_v2/tour_mode_compat.yaml",
-    "specs/tour_mode.yaml",             # format 1, every parameter by segment
+    "specs/tour_mode_wtp.yaml",         # indexed parameters by alternative and income group
+    "specs/tour_mode.yaml",             # parameters indexed by tour purpose
 ])
 def test_mode_and_choice_models_match_the_reference(ctx, spec, monkeypatch):
     _check_same(compile_model(load_spec(EX / spec)), ctx, monkeypatch)
@@ -101,7 +98,7 @@ def test_mode_and_choice_models_match_the_reference(ctx, spec, monkeypatch):
 
 def test_destination_model_with_logsums_matches_the_reference(ctx, monkeypatch):
     dest = compile_model(load_spec(EX / "specs/work_destination.yaml"),
-                         submodels={"tour_mode": compile_model(load_spec(EX / "specs_v2/tour_mode.yaml"))})
+                         submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))})
     _check_same(dest, ctx, monkeypatch)
 
 

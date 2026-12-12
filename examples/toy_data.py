@@ -61,7 +61,7 @@ def _zone_system(rng, Z: int = 8):
         mats[("pt_ivt", period)] = pt_ivt
         mats[("pt_wait", period)] = np.full((Z, Z), 6.0 if period == "AM" else 10.0)
         mats[("pt_fare", period)] = 3.0 + dist * 0.1
-        # PT sub-modes for the format-2 example (deterministic: no random draws)
+        # PT sub-modes for the WTP example (deterministic: no random draws)
         peak = period == "AM"
         mats[("train_ivt", period)] = np.where(dist > 3, 4 + dist * 1.2, 999.0)
         mats[("train_wait", period)] = np.full((Z, Z), 5.0 if peak else 10.0)

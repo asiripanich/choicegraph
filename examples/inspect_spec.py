@@ -1,6 +1,6 @@
 """Show what the parser made of a spec: terms, parameters, data needed, warnings.
 
-    python inspect_spec.py specs_v2/user_draft.yaml
+    python inspect_spec.py specs/user_draft.yaml
 """
 import sys
 
@@ -13,7 +13,7 @@ def main(path: str) -> int:
     except SpecError as exc:
         print(f"does not load: {exc}")
         return 1
-    print(f"{m.name}: format {m.format}, {m.kind}, {len(m.alternatives)} alternatives, unit {m.choosers}")
+    print(f"{m.name}: {m.kind}, {len(m.alternatives)} alternatives, unit {m.choosers}")
     for a in m.alternatives:
         print(f"\n  {a.name}" + (f"   (available if {a.available.source})" if a.available else ""))
         for t in a.terms:
