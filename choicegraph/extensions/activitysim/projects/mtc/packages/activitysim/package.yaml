@@ -52,6 +52,9 @@ steps:
     spec: models/non_mandatory_tour_destination.yaml
   - use: activitysim.non_mandatory_tour_scheduling
     spec: models/non_mandatory_tour_scheduling.yaml
+  - use: activitysim.vehicle_allocation   # prototype_mtc_extended
+    spec: models/vehicle_allocation.yaml
+    with: {levels: [1, 2, 3.5]}   # OCCUPANCY_LEVELS
   - use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml
   - use: activitysim.atwork_subtour_frequency

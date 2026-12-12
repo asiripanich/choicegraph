@@ -33,7 +33,7 @@ covers every model ActivitySim 1.6.0 registers.
 
 | group | models | status |
 | --- | --- | --- |
-| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
+| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind) |
@@ -89,6 +89,20 @@ see the vehicles picked in earlier rounds, as ActivitySim's preprocessor does. O
 runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
 operating cost all match ActivitySim within 2 standard errors
 (`benchmarks/activitysim/scripts/mtc_vehicle_parity.py`).
+
+`activitysim.vehicle_allocation` (kind `allocation`) then picks, for each tour, which of
+its household's vehicles it uses, or `non_hh_veh` for one from outside the household. It
+runs once for each occupancy level in the step's `with: {levels: [1, 2, 3.5]}`, and
+writes the chosen vehicle's type (`Car_3_Gas`) to the tours column `vehicle_occup_1`,
+`vehicle_occup_2` or `vehicle_occup_3_5`. The MTC spec reads each vehicle's body, fuel,
+age and range from households columns that sum over the vehicles by `vehicle_num`
+(`body_type_1 ... Range_4`), the way ActivitySim's preprocessor pivots them. On
+ActivitySim's own tours and vehicles over 4 seeds, the chosen types, grouped by body,
+fuel and age band, match what our probabilities expect at every level (the largest gap is
+2.1 standard errors among the cells with variance over 5). In our own runs about 53.5% of
+tours borrow a vehicle at each level, against ActivitySim's 53.8%, and the body and fuel
+shares differ no more than ActivitySim's own seeds differ from each other. ActivitySim's
+extended tour mode choice reads these columns; our MTC tour mode spec doesn't yet.
 
 ## Scheduling
 
@@ -355,6 +369,23 @@ utilities:
 ```
 
 The columns go on the zones for the year. Nothing is chosen, so the step logs nothing.
+
+### allocation
+
+Which of the household's vehicles each tour uses, as ActivitySim's vehicle_allocation
+picks it. The spec's alternatives are the vehicles by number, `veh_num1` to `veh_numN`,
+then `non_hh_veh`. The spec runs once for each occupancy level in `with: levels`, with
+the level in the choosers' `occup` column, which the spec's `prepare:` block declares
+(`occup: 1`) and the kind sets. Each level is logged as `<model>_<level>` and written to
+the tours column `<prefix>_<level>` (prefix `vehicle_occup` by default; 3.5 becomes
+`3_5`): the chosen vehicle's `<body_type>_<age>_<fuel_type>` from the vehicles table, or
+`non_hh_veh`. A declared tours column is stored; any other lasts for the year.
+
+```yaml
+- use: activitysim.vehicle_allocation
+  spec: models/vehicle_allocation.yaml
+  with: {levels: [1, 2, 3.5]}
+```
 
 ### cdap
 

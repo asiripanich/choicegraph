@@ -2,7 +2,7 @@
 
     python benchmarks/activitysim/scripts/asim_reference.py EXAMPLE OUT --upto cdap_simulate \
         --seeds 1 2 [--configs configs_extended/configs configs] [--tables households persons tours] \
-        [--activitysim /home/user/asimenv/bin/activitysim] [--jobs 2]
+        [--activitysim /home/user/asimenv/bin/activitysim] [--jobs 2] [--skip school_escorting]
 
 Each seed k runs in OUT/runK with rng_base_seed k * 390451572 (spread apart, since
 neighbouring seeds give correlated runs) and every household, keeping the example's
@@ -30,6 +30,7 @@ def main(argv=None):
     a.add_argument("--tables", nargs="+", default=["households", "persons"])
     a.add_argument("--activitysim", default="/home/user/asimenv/bin/activitysim")
     a.add_argument("--jobs", type=int, default=2)
+    a.add_argument("--skip", nargs="*", default=[], help="models to leave out (school_escorting fails on numpy 2)")
     o = a.parse_args(argv)
     ex = o.example.resolve()
     models = None
@@ -43,7 +44,7 @@ def main(argv=None):
     keep = [
         m
         for m in models[: models.index(o.upto) + 1]
-        if m not in ("input_checker", "initialize_proto_population", "compute_disaggregate_accessibility")
+        if m not in ("input_checker", "initialize_proto_population", "compute_disaggregate_accessibility", *o.skip)
     ]
 
     def run(k: int) -> str:
