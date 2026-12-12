@@ -544,7 +544,7 @@ def _check_prepare(g, decl, pkg: PackageDecl, where, model: ChoiceModel, made) -
         for name in sorted(cexpr.names(tree) - known):
             g.problems.append(f"{where} {model.name}: prepare {n} reads {name!r}, which {chooser} does not declare")
         for path in sorted(cexpr.paths(tree)):
-            if decl.resolve_path(chooser, path) is None:
+            if decl.resolve_path(chooser, path, made) is None:
                 g.problems.append(f"{where} {model.name}: prepare {n}: link path {path!r} does not resolve")
     if prep.python and not _scan_function(pkg, prep.python).found:
         g.problems.append(

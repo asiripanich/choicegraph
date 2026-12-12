@@ -25,7 +25,7 @@ HOUSEHOLDS = {
 PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}  # pstudent is corrected in entities.yaml
 
 
-def build(world, year, *, data_dir, skim_store, vehicle_types, tdd_alts, households=None, **_):
+def build(world, year, *, data_dir, skim_store, vehicle_types, tdd_alts, nmtf_alts, households=None, **_):
     root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
@@ -66,3 +66,7 @@ def build(world, year, *, data_dir, skim_store, vehicle_types, tdd_alts, househo
     # tour scheduling's start-end alternatives, numbered from 0 in file order (ActivitySim's tdd)
     tdd = pl.read_csv(root / tdd_alts).with_row_index("tdd").with_columns(pl.col("tdd").cast(pl.Int64))
     world.add("tdd_alts", keep("tdd_alts", tdd), year)
+
+    # non-mandatory tour frequency's alternatives: tour counts by type, numbered from 0 in file order
+    nm = pl.read_csv(root / nmtf_alts).with_row_index("alt").with_columns(pl.col("alt").cast(pl.Int64))
+    world.add("nmtf_alts", keep("nmtf_alts", nm), year)

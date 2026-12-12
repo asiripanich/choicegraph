@@ -461,8 +461,12 @@ class Declarations:
     def one_links(self, entity: str) -> list[LinkDecl]:
         return [link for link in self.links.values() if link.source == entity and not link.many]
 
-    def resolve_path(self, entity: str, path: str) -> tuple[list[LinkDecl], str] | None:
-        """parcel.zone_id from buildings -> ([parcel], 'zone_id'); None if it does not resolve."""
+    def resolve_path(
+        self, entity: str, path: str, made: dict[str, set[str]] | None = None
+    ) -> tuple[list[LinkDecl], str] | None:
+        """parcel.zone_id from buildings -> ([parcel], 'zone_id'); None if it does not resolve.
+
+        `made` names columns that earlier steps write on each entity, which count too."""
         parts = path.split(".")
         hops, current = [], entity
         for p in parts[:-1]:
@@ -475,7 +479,7 @@ class Declarations:
         e = self.entities.get(current)
         if e is None:
             return None
-        if last in e.columns or last in e.derived:
+        if last in e.columns or last in e.derived or last in (made or {}).get(current, ()):
             return hops, last
         link = self.link(current, last)
         if link is not None and not link.many:

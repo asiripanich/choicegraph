@@ -416,9 +416,20 @@ class Snapshot:
             out = out.fill_null(False)
         return out
 
-    def path_values(self, name: str, df: pl.DataFrame, path: str) -> pl.Series:
-        """Values of a link path (parcel.zone_id) aligned to the rows of df."""
-        resolved = self.world.decl.resolve_path(name, path)
+    def path_values(self, name: str, df: pl.DataFrame, path: str, table=None) -> pl.Series:
+        """Values of a link path (parcel.zone_id) aligned to the rows of df.
+
+        `table(entity)`, when given, is the entity with the columns earlier steps this
+        year attached (zone accessibility); the path may end at one of them."""
+        decl, made = self.world.decl, None
+        if table is not None:
+            current: str | None = name
+            for p in path.split(".")[:-1]:
+                link = decl.link(current, p) if current else None
+                current = link.target if link is not None and not link.many else None
+            if current in decl.entities:
+                made = {current: set(table(current).columns)}
+        resolved = decl.resolve_path(name, path, made)
         if resolved is None:
             raise DataError(f"{name}: link path {path!r} does not resolve")
         hops, last = resolved
@@ -431,6 +442,8 @@ class Snapshot:
             )[link.name]
         target = hops[-1].target if hops else name
         t = self.columns(target, {last})
+        if last not in t.columns and table is not None:
+            t = table(target)
         k = self.world._entity(target).key
         return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
 

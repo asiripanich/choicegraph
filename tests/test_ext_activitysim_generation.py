@@ -165,3 +165,45 @@ def build(world, year, **_):
     chosen = dict(cg.log.frame.select("key", "option").iter_rows())
     t = cg.view("tours", 2025)
     assert t.height and sorted(set(t["person"])) == sorted(10 * h for h, o in chosen.items() if o)
+
+
+def test_counts_from_an_alternatives_table_and_extend(tmp_path):
+    # counts come from the spec's alternatives table; extend: adds two more tours of a
+    # type at its most when the probabilities file says so (here always)
+    with_ = (
+        "{makes: tours, link: person, types: [escort, shopping], lasts: year, "
+        "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
+        "type_count: tour_type_count}, set: {tour_category: non_mandatory}, "
+        "extend: {probs: probs.csv, by: [worker]}}"
+    )
+    root = make(tmp_path, with_)
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(ENTITIES + "  freq_alts: {key: alt, attrs: [escort, shopping]}\n")
+    (pkg / "models" / "mtf.yaml").write_text(
+        "model: non_mandatory_tour_frequency\nunit: persons\nalternatives_from: freq_alts\n"
+        "coefficients: coef.csv\nalternatives: [alt]\n"
+        "utilities:\n  alt: p.b_work * 10 * (alt.escort == chooser.worker) * (alt.shopping == 0)\n"
+    )
+    (pkg / "probs.csv").write_text(
+        "worker,nonmandatory_tour_type,0_tours,1_tours,2_tours\n1,1,0,0,1\n1,2,0,0,1\n0,1,1,1,1\n0,2,1,1,1\n"
+    )
+    (root / "data.py").write_text(
+        DATA
+        + '    world.add("freq_alts", pl.DataFrame({"alt": [0, 1, 2], "escort": [0, 1, 0], "shopping": [0, 0, 1]}), year)\n'
+    )
+    assert not describe(root).problems
+    cg = choicegraph.open(root)
+    cg.simulate()
+    t = cg.view("tours", 2025).sort("person", "tour_num")
+    assert t.group_by("person").len().sort("person").rows() == [(1, 3), (2, 3), (3, 3)]
+    assert set(t["tour_type"]) == {"escort"} and (t["tour_type_count"] == 3).all()
+    assert t.filter(pl.col("person") == 1)["tour_type_num"].to_list() == [1, 2, 3]
+
+
+def test_extend_needs_probs_for_each_group(tmp_path):
+    root = make(tmp_path, WITH[:-1] + ", extend: {probs: probs.csv, by: [worker]}}")
+    (root / "packages" / "travel" / "probs.csv").write_text(
+        "worker,nonmandatory_tour_type,0_tours,1_tours,2_tours\n1,1,0,0,1\n"
+    )
+    with pytest.raises(SpecError, match="has no row for some school choosers"):
+        choicegraph.open(root).simulate()

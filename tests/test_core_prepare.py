@@ -107,3 +107,27 @@ def test_prepare_syntax(tmp_path, block, message):
     model = MODEL.split("prepare:")[0] + block + "\nutilities:\n  stay: 0\n  go: 0\n"
     with pytest.raises(SpecError, match=message):
         choicegraph.open(make(tmp_path, model)).simulate()
+
+
+def test_a_link_path_can_end_at_a_column_a_step_attached_this_year(tmp_path):
+    # a python step attaches households.garage for the year; the model's prepare: reads it
+    # through the person's household, as non-mandatory tour frequency reads zone accessibility
+    root = make(tmp_path, MODEL.replace("household.cars", "household.garage"))
+    pkg = root / "packages" / "travel"
+    (pkg / "steps.py").write_text(
+        STEPS
+        + '''
+
+def garages(step):
+    """Each household has as many garage spaces as cars."""
+    hh = step.table("households")
+    step.attach("households", hh.select("hh_id", pl.col("cars").alias("garage")))
+'''
+    )
+    (pkg / "package.yaml").write_text(
+        "package: travel\nsteps:\n  - python: steps.garages\n  - model: models/go.yaml\n    as: going\n"
+    )
+    assert not describe(root).problems
+    cg = choicegraph.open(root)
+    cg.simulate()
+    assert cg.view("persons", 2025).sort("person_id")["going"].to_list() == ["go", "stay", "stay", "stay"]

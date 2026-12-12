@@ -20,6 +20,9 @@ entities:
     links: {household: {to: households, back: vehicles}}
   vehicle_types:   {key: vehicle_type_id, attrs: []}   # vehicle_type_choice's alternatives
   tdd_alts:        {key: tdd, attrs: [start, end]}     # tour scheduling's start-end alternatives
+  nmtf_alts:                                  # non-mandatory tour frequency's alternatives: tours by type
+    key: alt
+    attrs: [escort, shopping, othmaint, othdiscr, eatout, social, tot_tours]
   tours:
     key: tour_id
     attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants]

@@ -431,7 +431,7 @@ class Project:
                 tree = cexpr.parse(pending.pop(n), f"{where}.derived.{n}")
                 tmp = []
                 for path in sorted(cexpr.paths(tree)):
-                    df = df.with_columns(snap.path_values(model.choosers, df, path).alias(path))
+                    df = df.with_columns(snap.path_values(model.choosers, df, path, ctx.table).alias(path))
                     tmp.append(path)
                 df = df.with_columns(cexpr.to_polars(tree, ctx.year, self.world._skims).alias(n)).drop(tmp)
         if p.python and not set(p.adds) & set(df.columns):

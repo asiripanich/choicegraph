@@ -83,6 +83,13 @@ entities:
       num_driving_max3: clip(count(members, ptype == 6), 0, 3)
       more_cars_than_workers: auto_ownership > count(members, ptype == 1 or ptype == 2)
       num_hh_joint_tours: sum(members, num_joint_tours_led)
+      # non_mandatory_tour_frequency_annotate_persons_preprocessor.csv; its maintenance count
+      # asks for tour type 'maint', which no tour has, so it is 0 there and here
+      num_hh_joint_shop_tours: sum(members, num_joint_shop_tours_led)
+      num_hh_joint_eatout_tours: sum(members, num_joint_eatout_tours_led)
+      num_hh_joint_maint_tours: 0
+      num_hh_joint_social_tours: sum(members, num_joint_social_tours_led)
+      num_hh_joint_othdiscr_tours: sum(members, num_joint_othdiscr_tours_led)
       num_travel_active_non_preschoolers: num_travel_active - num_travel_active_preschoolers
       participates_in_jtf_model: num_travel_active > 1
       # vehicle_type_choice's preprocessor (prototype_mtc_extended); the counts see the
@@ -103,7 +110,7 @@ entities:
       num_hh_EV: num_hh_BEV + num_hh_PEV
   persons:
     key: person_id
-    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, free_parking_at_work, cdap_activity, mandatory_tour_frequency]   # the last three: models' choices
+    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, free_parking_at_work, cdap_activity, mandatory_tour_frequency, non_mandatory_tour_frequency]   # the last four: models' choices
     derived:                                    # annotate_persons.csv
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
@@ -161,6 +168,22 @@ entities:
       num_work_tours: count(tours, tour_type == 'work')
       num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person: its point person, then participant 1
       num_joint_tours: count(joint_tours)   # joint tours this person goes on (tour_participants rows)
+      num_joint_shop_tours_led: count(tours, tour_category == 'joint' and tour_type == 'shopping')
+      num_joint_eatout_tours_led: count(tours, tour_category == 'joint' and tour_type == 'eatout')
+      num_joint_social_tours_led: count(tours, tour_category == 'joint' and tour_type == 'social')
+      num_joint_othdiscr_tours_led: count(tours, tour_category == 'joint' and tour_type == 'othdiscr')
+      # non_mandatory_tour_frequency_annotate_persons_preprocessor.csv: the extension's columns
+      has_mandatory_tour: (num_mand > 0) * 1
+      has_joint_tour: (num_joint_tours > 0) * 1
+      # annotate_persons_nmtf.csv
+      num_non_mand: count(tours, tour_category == 'non_mandatory')
+      num_escort_tours: count(tours, tour_type == 'escort')
+      num_eatout_tours: count(tours, tour_type == 'eatout')
+      num_shop_tours: count(tours, tour_type == 'shopping')
+      num_maint_tours: count(tours, tour_type == 'othmaint')
+      num_discr_tours: count(tours, tour_type == 'othdiscr')
+      num_social_tours: count(tours, tour_type == 'social')
+      num_non_escort_tours: num_non_mand - num_escort_tours
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]

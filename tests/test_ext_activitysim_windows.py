@@ -4,13 +4,14 @@ from types import SimpleNamespace
 
 import polars as pl
 
-from choicegraph.extensions.activitysim.windows import household_overlaps, tour_overlaps
+from choicegraph.extensions.activitysim.windows import household_overlaps, person_windows, tour_overlaps
 
 
-def ctx(persons, tours):
-    tables = {"persons": persons, "tours": tours, "tdd_alts": pl.DataFrame({"start": [5, 5], "end": [5, 23]})}
+def ctx(persons, tours, **more):
+    extra = list(more)
+    tables = {**more, "persons": persons, "tours": tours, "tdd_alts": pl.DataFrame({"start": [5, 5], "end": [5, 23]})}
     decl = SimpleNamespace(
-        entities={n: SimpleNamespace(key=f"{n[:-1]}_id") for n in ("households", "persons", "tours")}
+        entities={n: SimpleNamespace(key=f"{n[:-1]}_id") for n in ("households", "persons", "tours", *extra)}
     )
     return SimpleNamespace(table=tables.__getitem__, project=SimpleNamespace(declarations=decl))
 
@@ -32,3 +33,13 @@ def test_longest_hours_both_members_are_free():
     # a tour takes its person's household's values
     joint = pl.DataFrame({"tour_id": [7, 8], "person": [2, 4]})
     assert tour_overlaps(c, joint).rows() == [(7, 7, 0, 9), (8, 0, 0, 0)]
+
+
+def test_person_windows_count_the_joint_tours_a_person_goes_on():
+    # person 1 works 8-17; person 2 goes on joint tour 9 (10-14) that person 1 leads, and
+    # has nothing else; person 3 has no tours: the whole day 5..23 (19 hours)
+    persons = pl.DataFrame({"person_id": [1, 2, 3]})
+    tours = pl.DataFrame({"tour_id": [1, 9], "person": [1, 1], "start": [8, 10], "end": [17, 14]})
+    participants = pl.DataFrame({"tour_participant_id": [1, 2], "tour": [9, 9], "person": [1, 2]})
+    c = ctx(persons, tours, tour_participants=participants)
+    assert person_windows(c, persons).rows() == [(1, 7), (2, 10), (3, 19)]  # 2: 14..23
