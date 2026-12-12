@@ -139,6 +139,13 @@ models:
       link.
     choosers: tours
     link: destination
+  non_mandatory_tour_scheduling:
+    description: >
+      Each non-mandatory tour's start and end hour (ActivitySim's
+      non_mandatory_tour_scheduling), among the tdd_alts table, each person's first tour
+      before their second. A tour sees its person's time windows, which mandatory and joint
+      scheduling filled. The spec's sequence: block keeps start, end and duration on the tours.
+    choosers: tours
   joint_tour_scheduling:
     description: >
       Each joint tour's start and end hour (ActivitySim's joint_tour_scheduling), among the
