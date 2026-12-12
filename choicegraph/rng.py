@@ -9,6 +9,10 @@ Consequences:
 * no generator state is carried between steps.
 
 The hash is splitmix64, vectorised over numpy uint64 arrays.
+
+``pick`` and ``pick_counts`` turn draws into choices: each draw picks the first
+alternative whose running share of the row's probabilities passes it (inverse
+CDF). Large problems run that search on all cores, one binary search per draw.
 """
 from __future__ import annotations
 
@@ -60,3 +64,35 @@ class StepStream:
     def gumbel(self, ids, k: int) -> np.ndarray:
         """Standard Gumbel draws for explicit error terms."""
         return -np.log(-np.log(self.uniform(ids, k)))
+
+
+# ---------------------------------------------------------------- draws into choices
+PARALLEL_PICK_MIN = 1_000_000   # cells (rows x alternatives); below this numpy is quicker than starting threads
+
+
+def pick(P: np.ndarray, u: np.ndarray) -> np.ndarray:
+    """Column chosen in each row of P (n, J) by its uniform draw u (n,): the first
+    column whose running share of the row passes the draw."""
+    return _inverse_cdf(P, np.asarray(u, dtype=np.float64).reshape(-1, 1))[:, 0]
+
+
+def pick_counts(P: np.ndarray, U: np.ndarray) -> np.ndarray:
+    """Times each column of P (n, J) is picked by the k draws in each row of U (n, k)."""
+    n, J = P.shape
+    idx = _inverse_cdf(P, np.asarray(U, dtype=np.float64))
+    flat = (np.arange(n, dtype=np.int64)[:, None] * J + idx).ravel()
+    return np.bincount(flat, minlength=n * J).reshape(n, J)
+
+
+def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
+    n, J = P.shape
+    if P.size < PARALLEL_PICK_MIN:
+        cum = np.cumsum(P, axis=1)
+        cum /= cum[:, -1:]
+        return np.stack([np.argmax(cum > U[:, d:d + 1], axis=1) for d in range(U.shape[1])], axis=1)
+    import numba
+    from ._pick import inverse_cdf          # imported only for large problems
+    out = np.empty(U.shape, dtype=np.int64)
+    inverse_cdf(np.ascontiguousarray(P, dtype=np.float64), np.ascontiguousarray(U), out,
+                min(n, numba.get_num_threads() * 8))
+    return out

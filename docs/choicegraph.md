@@ -20,7 +20,9 @@ choicegraph/
   fused.py     Numba kernel: destination x mode straight into OD matrices, with
                utility terms sorted into od / segment / mixed
   shadow.py    shadow price table (segment x zone), update rule, Parquet I/O
-  rng.py       keyed random streams: draw = f(seed, step, agent id, index)
+  rng.py       keyed random streams: draw = f(seed, step, agent id, index);
+               pick / pick_counts turn draws into choices (inverse CDF)
+  _pick.py     Numba kernel for large pick / pick_counts: one binary search per draw
   pipeline.py  orchestration: steps return result tables, contexts are replaced,
                checkpoints written as Parquet; the shadow price loop and the
                appraisal treatments for destination steps
