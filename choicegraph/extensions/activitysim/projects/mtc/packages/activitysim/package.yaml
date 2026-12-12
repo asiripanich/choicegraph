@@ -11,6 +11,8 @@ steps:
     spec: models/workplace_location.yaml
   - use: activitysim.auto_ownership
     spec: models/auto_ownership.yaml
+  - use: activitysim.free_parking
+    spec: models/free_parking.yaml
   # from prototype_mtc_extended, which runs on the same data
   - python: vehicles.initialize_vehicles
     description: one vehicle per car each household owns, for the year

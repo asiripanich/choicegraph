@@ -76,7 +76,7 @@ entities:
       num_hh_EV: num_hh_BEV + num_hh_PEV
   persons:
     key: person_id
-    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, cdap_activity, mandatory_tour_frequency]   # the last two: models' choices
+    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, free_parking_at_work, cdap_activity, mandatory_tour_frequency]   # the last three: models' choices
     derived:                                    # annotate_persons.csv
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
