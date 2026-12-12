@@ -58,6 +58,15 @@ def test_convert_keeps_names_periods_and_zone_mapping(omx, tmp_path):
     assert note["attrs"]["units"] == "minutes"
 
 
+def test_convert_keeps_an_attribute_with_no_value_as_null(omx, tmp_path):
+    path, mats, zones = omx                     # ActivitySim's prototype_mwcog skims have such attributes
+    with h5py.File(path, "a") as f:
+        f["data"]["DIST"].attrs["description"] = h5py.Empty("S1")
+    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    note = next(e["note"] for e in s.manifest["matrices"] if e["source_name"] == "DIST")
+    assert note["attrs"]["description"] is None
+
+
 def test_period_less_matrix_serves_every_period(omx, tmp_path):
     path, mats, zones = omx
     s = SkimStore(convert_omx(path, tmp_path / "store"))

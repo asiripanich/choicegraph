@@ -424,6 +424,8 @@ def convert_omx(omx_paths, folder: str | Path, *, dtype: str = "float32", sep: s
 
 
 def _jsonable(v):
+    if type(v).__name__ == "Empty":            # h5py's attribute with a type but no value
+        return None
     if isinstance(v, bytes):
         return v.decode(errors="replace")
     if isinstance(v, np.ndarray):
