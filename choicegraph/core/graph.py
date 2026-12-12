@@ -26,6 +26,7 @@ from pathlib import Path
 from ..spec import ChoiceModel, SpecError
 from .choice import EntityChoice, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
+from .extensions import package_roots
 
 SKIM_NS = {"od", "do"}
 ZONE_NS = {"orig", "dest"}
@@ -110,9 +111,9 @@ class _Scan:
 def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
     """What a python step does, read from its source with ast (it is not run)."""
     mod, _, fn = dotted.rpartition(".")
-    path = pkg.root / f"{mod}.py"
+    path = pkg.find(f"{mod}.py") if mod else None
     out = _Scan()
-    if not mod or not path.exists():
+    if path is None:
         return out
     tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
     func = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn), None)
@@ -155,7 +156,7 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
     decl = Declarations()
     for name in names:
         try:
-            decl.add(load_package(pdecl.root / "packages" / name))
+            decl.add(load_package(package_roots(pdecl.root, name)))
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
     g.problems += decl.check()
