@@ -17,9 +17,9 @@ r = rng.gamma(2.0, 8.0, Z)
 th = rng.uniform(0, 2 * np.pi, Z)
 x, y = r * np.cos(th), r * np.sin(th)
 dist = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :]).astype(np.float32)
-dist *= rng.uniform(1.15, 1.45, (Z, Z)).astype(np.float32)          # circuity
+dist *= rng.uniform(1.15, 1.45, (Z, Z)).astype(np.float32)  # circuity
 np.fill_diagonal(dist, rng.uniform(0.3, 1.5, Z).astype(np.float32))  # intrazonal
-centre = np.exp(-r / 10.0).astype(np.float32)                         # congestion exposure
+centre = np.exp(-r / 10.0).astype(np.float32)  # congestion exposure
 pt_ok = (rng.random((Z, Z)) > 0.33) & (dist < 80)
 np.fill_diagonal(pt_ok, False)
 cong = {"AM": 1.6, "IP": 1.15, "PM": 1.55, "EV": 1.05, "NT": 1.0}
@@ -35,7 +35,10 @@ def measures(p):
     car_time = dist / 50 * 60 * exposure * noise()
     yield "CAR_TIME", car_time
     yield "CAR_DIST", dist * noise(0.01)
-    yield "CAR_TOLL", np.where((centre[:, None] + centre[None, :]) > 0.9, np.round(dist * 0.12, 2), 0).astype(np.float32)
+    yield (
+        "CAR_TOLL",
+        np.where((centre[:, None] + centre[None, :]) > 0.9, np.round(dist * 0.12, 2), 0).astype(np.float32),
+    )
     ivt = np.where(pt_ok, dist / 28 * 60 * noise(0.1), 0)
     yield "PT_IVT", ivt
     yield "PT_WAIT", np.where(pt_ok, rng.gamma(2, 4 * c, (Z, Z)), 0)
@@ -48,8 +51,8 @@ def measures(p):
     yield "BIKE_TIME", np.where(dist < 25, dist / 16 * 60 * noise(0.03), 0)
 
 
-
 from choicegraph.skimstore import SkimStoreWriter
+
 t0 = time.time()
 with SkimStoreWriter(out, np.arange(1001, 1001 + Z), overwrite=True, source={"mapping": "zone_number"}) as w:
     for p in PERIODS:

@@ -18,6 +18,7 @@ times the probability. Fractional runs balance exact expected demand; micro
 runs balance expected demand and then draw, so drawn demand can still miss
 supply by sampling noise.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -33,10 +34,10 @@ MODES = ("shadow", "price", "target")
 
 @dataclass(frozen=True)
 class Capacity:
-    supply: str                   # attribute of the alternatives
-    demand: str | None = None     # attribute of the chooser (None: each chooser counts 1)
+    supply: str  # attribute of the alternatives
+    demand: str | None = None  # attribute of the chooser (None: each chooser counts 1)
     balance: str = "shadow"
-    price: str = "price"          # attribute adjusted when balance is price
+    price: str = "price"  # attribute adjusted when balance is price
     damping: float = 1.0
     tol: float = 0.005
     max_iter: int = 200
@@ -56,9 +57,9 @@ class Capacity:
 
 @dataclass
 class CapacityResult:
-    constants: np.ndarray         # per alternative, added to utility
+    constants: np.ndarray  # per alternative, added to utility
     supply: np.ndarray
-    demand: np.ndarray            # modelled (expected) demand at the constants
+    demand: np.ndarray  # modelled (expected) demand at the constants
     iterations: int
     converged: bool
     history: list
@@ -73,8 +74,14 @@ class CapacityResult:
         return np.where(np.isfinite(self.constants), self.constants / self.price_coef, np.nan)
 
     def report(self, alt_ids) -> pl.DataFrame:
-        df = pl.DataFrame({"alternative": np.asarray(alt_ids), "supply": self.supply, "demand": self.demand,
-                           "constant": self.constants})
+        df = pl.DataFrame(
+            {
+                "alternative": np.asarray(alt_ids),
+                "supply": self.supply,
+                "demand": self.demand,
+                "constant": self.constants,
+            }
+        )
         if self.price_coef is not None:
             df = df.with_columns(price_change=pl.Series(self.price_change))
         return df
@@ -88,9 +95,17 @@ def _softmax(U: np.ndarray) -> np.ndarray:
     return e / np.where(s > 0, s, 1.0)
 
 
-def balance(U0: np.ndarray, demand: np.ndarray, supply: np.ndarray, mode: str = "shadow", *,
-            damping: float = 1.0, tol: float = 0.005, max_iter: int = 200,
-            start: np.ndarray | None = None) -> CapacityResult:
+def balance(
+    U0: np.ndarray,
+    demand: np.ndarray,
+    supply: np.ndarray,
+    mode: str = "shadow",
+    *,
+    damping: float = 1.0,
+    tol: float = 0.005,
+    max_iter: int = 200,
+    start: np.ndarray | None = None,
+) -> CapacityResult:
     """Find per-alternative constants so demand fits supply (see module docstring).
 
     U0 is choosers x alternatives utilities (-inf where unavailable), demand the
@@ -107,8 +122,9 @@ def balance(U0: np.ndarray, demand: np.ndarray, supply: np.ndarray, mode: str = 
             raise DataError("capacity target is zero for every alternative")
         S = S / S.sum() * d.sum()
     elif d.sum() > S.sum() * (1 + 1e-12):
-        raise DataError(f"total demand {d.sum():,.1f} is more than total supply {S.sum():,.1f}, "
-                        f"so no prices can fit it")
+        raise DataError(
+            f"total demand {d.sum():,.1f} is more than total supply {S.sum():,.1f}, so no prices can fit it"
+        )
     c = np.zeros(len(S)) if start is None else np.asarray(start, float).copy()
     c = np.where(S > 0, np.nan_to_num(c, neginf=0.0), -np.inf)
     history, converged, D = [], False, None

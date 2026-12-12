@@ -8,6 +8,7 @@ Differences from ActivitySim, on purpose: full 25-zone choice set instead of a 3
 (annotate_persons_workplace.csv, annotate_households_workplace.csv) use skim_dict.lookup with fixed
 periods, which the importer does not translate; they are written below as NumPy glue.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -24,10 +25,12 @@ OUT_HOUR, IN_HOUR = 8, 17
 
 def build():
     du.build_mode_nontour()
-    du.import_sample("workplace_location.yaml", STEP, "persons", "income_segment", {"coefficient": "all"}, SEGMENTS,
-                     "home_zone_id")
-    return du.import_location("workplace_location.yaml", STEP, "persons", "income_segment",
-                              {"coefficient": "all"}, SEGMENTS, "home_zone_id")
+    du.import_sample(
+        "workplace_location.yaml", STEP, "persons", "income_segment", {"coefficient": "all"}, SEGMENTS, "home_zone_id"
+    )
+    return du.import_location(
+        "workplace_location.yaml", STEP, "persons", "income_segment", {"coefficient": "all"}, SEGMENTS, "home_zone_id"
+    )
 
 
 def zones(env):
@@ -35,8 +38,9 @@ def zones(env):
 
 
 def choosers_for(persons, households, lu):
-    pm = du.persons_merged(persons, households, lu).filter(pl.col("is_worker")
-                                                           & pl.col("income_segment").is_in(list(SEGMENTS)))
+    pm = du.persons_merged(persons, households, lu).filter(
+        pl.col("is_worker") & pl.col("income_segment").is_in(list(SEGMENTS))
+    )
     return du.logsum_columns(pm, "home_zone_id", OUT_HOUR, IN_HOUR, "work")
 
 
@@ -57,19 +61,34 @@ def annotate(persons, households, env):
     walk = np.where((wt1 > 0) & (wt2 > 0), wt1 + wt2, 999)
     i1, i2 = m("WLK_TRN_WLK_IVT", "MD", h, wz) / tsf, m("WLK_TRN_WLK_IVT", "MD", wz, h) / tsf
     two = lambda n: (m(n, "MD", h, wz) + m(n, "MD", wz, h)) / tsf
-    trn = i1 + i2 + two("WLK_TRN_WLK_IWAIT") + two("WLK_TRN_WLK_XWAIT") + two("WLK_TRN_WLK_WAUX") \
-        + two("WLK_TRN_WLK_WACC") + two("WLK_TRN_WLK_WEGR")
+    trn = (
+        i1
+        + i2
+        + two("WLK_TRN_WLK_IWAIT")
+        + two("WLK_TRN_WLK_XWAIT")
+        + two("WLK_TRN_WLK_WAUX")
+        + two("WLK_TRN_WLK_WACC")
+        + two("WLK_TRN_WLK_WEGR")
+    )
     mn = np.where((i1 > 0) & (i2 > 0), np.minimum(trn, walk), walk)
     is_worker = persons["is_worker"].to_numpy()
     sav = np.where(is_worker, mn - auto, 0)
     persons = persons.with_columns(
-        distance_to_work=pl.Series(dist), workplace_in_cbd=pl.Series(np.where(has, area[wz] < cbd, False)),
+        distance_to_work=pl.Series(dist),
+        workplace_in_cbd=pl.Series(np.where(has, area[wz] < cbd, False)),
         work_zone_area_type=pl.Series(np.where(has, area[wz], np.nan)),
-        roundtrip_auto_time_to_work=pl.Series(auto), work_auto_savings=pl.Series(sav),
-        work_auto_savings_ratio=pl.Series(np.clip(sav / 120.0, -1.0, 1.0)))
-    hh = persons.group_by("household_id").agg(pl.col("work_auto_savings_ratio").sum().alias("hh_work_auto_savings_ratio"))
-    households = households.drop("hh_work_auto_savings_ratio", strict=False).join(hh, on="household_id", how="left") \
+        roundtrip_auto_time_to_work=pl.Series(auto),
+        work_auto_savings=pl.Series(sav),
+        work_auto_savings_ratio=pl.Series(np.clip(sav / 120.0, -1.0, 1.0)),
+    )
+    hh = persons.group_by("household_id").agg(
+        pl.col("work_auto_savings_ratio").sum().alias("hh_work_auto_savings_ratio")
+    )
+    households = (
+        households.drop("hh_work_auto_savings_ratio", strict=False)
+        .join(hh, on="household_id", how="left")
         .with_columns(pl.col("hh_work_auto_savings_ratio").fill_null(0.0))
+    )
     return persons, households
 
 
@@ -78,7 +97,11 @@ def run(state: dict, env) -> dict:
     b = loc.bind(env, STEP, ch, zones(env), "persons", "person_id")
     choice, ls = loc.choose(b, env, STEP)
     res = pl.DataFrame({"person_id": ch["person_id"], "workplace_zone_id": choice, "workplace_location_logsum": ls})
-    p = state["persons"].drop([c for c in res.columns[1:] if c in state["persons"].columns]).join(res, on="person_id", how="left")
+    p = (
+        state["persons"]
+        .drop([c for c in res.columns[1:] if c in state["persons"].columns])
+        .join(res, on="person_id", how="left")
+    )
     p = p.with_columns(pl.col("workplace_zone_id").fill_null(-1))
     state["persons"], state["households"] = annotate(p, state["households"], env)
     return state
@@ -86,6 +109,7 @@ def run(state: dict, env) -> dict:
 
 def check(n_seeds=10, env=None):
     from asim_mtc.env import Env
+
     env = env or Env.load()
     t = du.Timer()
     Z, D = zones(env), loc.dist_matrix(env)
@@ -99,8 +123,9 @@ def check(n_seeds=10, env=None):
         ch = choosers_for(per, hh, env.lu)
         b = loc.bind(env, STEP, ch, Z, "persons", "person_id")
         P = b.probabilities()
-        got = ch.select("person_id").join(res.select("person_id", "workplace_zone_id", "workplace_location_logsum"),
-                                          on="person_id", how="left")
+        got = ch.select("person_id").join(
+            res.select("person_id", "workplace_zone_id", "workplace_location_logsum"), on="person_id", how="left"
+        )
         act = got["workplace_zone_id"].to_numpy()
         orig = ch["home_zone_id"].to_numpy()
         zc, db, me, ma = loc.compare_location(P, b.alt_ids, act, orig, D, STEP)
@@ -114,22 +139,33 @@ def check(n_seeds=10, env=None):
             ids0 = ids
             Q = loc.sample_probs(env, f"{STEP}_sample", ch, Z, "persons", "person_id")
             Ps = loc.sampled_expectation(b.utilities(), Q)
-        frames += loc.sampled_rows(P, Ps, b.alt_ids, act, STEP)       # Monte Carlo over ActivitySim's sampling
+        frames += loc.sampled_rows(P, Ps, b.alt_ids, act, STEP)  # Monte Carlo over ActivitySim's sampling
         if s == 0:
             smp = st.read(loc.SAMPLES_RUN, "workplace_location_sample", STEP)
             pos = {int(i): k for k, i in enumerate(ch["person_id"].to_numpy())}
             sm = smp.filter(pl.col("person_id").is_in(list(pos)))
             r = np.array([pos[int(i)] for i in sm["person_id"].to_numpy()])
-            extra0 = {"sample_prob_max_abs_diff": float(np.abs(Q[r, sm["alt_dest"].to_numpy().astype(int)]
-                                                               - sm["prob"].to_numpy()).max())}
-            extra = loc.sample_check(b, ch["person_id"].to_numpy(), smp, "person_id",
-                                     got["workplace_location_logsum"].to_numpy()) | extra0
+            extra0 = {
+                "sample_prob_max_abs_diff": float(
+                    np.abs(Q[r, sm["alt_dest"].to_numpy().astype(int)] - sm["prob"].to_numpy()).max()
+                )
+            }
+            extra = (
+                loc.sample_check(
+                    b, ch["person_id"].to_numpy(), smp, "person_id", got["workplace_location_logsum"].to_numpy()
+                )
+                | extra0
+            )
             # size terms vs ActivitySim's desired size table
             ds = st.read(R, "workplace_destination_size", "initialize_households").sort("zone_id")
-            extra["size_term_max_abs_diff"] = float(max(np.abs(Z[f"size_{n}"].to_numpy() - ds[n].to_numpy()).max()
-                                                        for n in SEGMENTS.values()))
-    extra.update(mean_dist_expected=round(float(np.mean(mexp)), 4), mean_dist_asim=round(float(np.mean(mact)), 4),
-                 check_seconds=t())
+            extra["size_term_max_abs_diff"] = float(
+                max(np.abs(Z[f"size_{n}"].to_numpy() - ds[n].to_numpy()).max() for n in SEGMENTS.values())
+            )
+    extra.update(
+        mean_dist_expected=round(float(np.mean(mexp)), 4),
+        mean_dist_asim=round(float(np.mean(mact)), 4),
+        check_seconds=t(),
+    )
     return loc.write(loc.pooled_table(frames, extra), STEP)
 
 

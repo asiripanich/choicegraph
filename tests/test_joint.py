@@ -1,4 +1,5 @@
 """Joint choices over group members."""
+
 import itertools
 import sys
 from pathlib import Path
@@ -18,14 +19,16 @@ def coefs(**kv):
     return pl.DataFrame({"name": list(kv), "index": [""] * len(kv), "value": [float(v) for v in kv.values()]})
 
 
-MEMBERS = pl.DataFrame({
-    "person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    "household_id": [10, 10, 20, 20, 20, 30, 30, 30, 30],
-    "rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
-    "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
-    "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1],
-    "adult": [True, True, True, True, False, True, True, False, False],
-})
+MEMBERS = pl.DataFrame(
+    {
+        "person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "household_id": [10, 10, 20, 20, 20, 30, 30, 30, 30],
+        "rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
+        "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
+        "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1],
+        "adult": [True, True, True, True, False, True, True, False, False],
+    }
+)
 
 
 def member_model(alts=("M", "N", "H")):
@@ -40,8 +43,17 @@ def ctx(df=MEMBERS):
 
 
 def joint(**extra):
-    raw = {"model": "j", "type": "joint", "group": "household_id", "member": "person_id", "order": "rank",
-           "member_type": "ptype", "member_alternatives": ["M", "N", "H"], "member_model": "mem", **extra}
+    raw = {
+        "model": "j",
+        "type": "joint",
+        "group": "household_id",
+        "member": "person_id",
+        "order": "rank",
+        "member_type": "ptype",
+        "member_alternatives": ["M", "N", "H"],
+        "member_model": "mem",
+        **extra,
+    }
     return parse_joint_spec(raw)
 
 
@@ -58,30 +70,31 @@ def test_alternatives_are_member_combinations_and_member_terms_add_up():
 
 
 def test_interaction_rules_by_member_type_and_all_members():
-    sp = joint(interactions=[{"alt": "H", "types": [1, 2], "coef": "c12"},
-                             {"alt": "M", "all_members": 3, "coef": "call3"}],
-               coefficients=None)
+    sp = joint(
+        interactions=[{"alt": "H", "types": [1, 2], "coef": "c12"}, {"alt": "M", "all_members": 3, "coef": "call3"}],
+        coefficients=None,
+    )
     j = compile_joint(sp, member_model(), coefficients=coefs(c12=0.8, call3=-0.6))
     b = j.bind(ctx(), MEMBERS)
     base = compile_joint(joint(), member_model()).bind(ctx(), MEMBERS)
-    d2 = b.utilities(2)[0] - base.utilities(2)[0]                 # household 10: types (1, 2)
+    d2 = b.utilities(2)[0] - base.utilities(2)[0]  # household 10: types (1, 2)
     labels = b.alternative_labels(2)
     assert d2[labels.index("HH")] == pytest.approx(0.8) and d2[labels.index("HM")] == 0
-    d3 = b.utilities(3)[0] - base.utilities(3)[0]                 # household 20: types (1, 1, 3): no pair (1,2)
+    d3 = b.utilities(3)[0] - base.utilities(3)[0]  # household 20: types (1, 1, 3): no pair (1,2)
     l3 = b.alternative_labels(3)
     assert d3[l3.index("MMM")] == pytest.approx(-0.6) and np.count_nonzero(d3) == 1
-    d4 = b.utilities(4)[0] - base.utilities(4)[0]                 # 4 members: all_members: 3 does not apply
+    d4 = b.utilities(4)[0] - base.utilities(4)[0]  # 4 members: all_members: 3 does not apply
     l4 = b.alternative_labels(4)
-    assert d4[l4.index("HHMM")] == pytest.approx(0.8)             # members 1 (type 1) and 2 (type 2) at H
+    assert d4[l4.index("HHMM")] == pytest.approx(0.8)  # members 1 (type 1) and 2 (type 2) at H
     assert d4[l4.index("MMMM")] == 0
 
 
 def test_unavailable_rule_and_min_group():
     sp = joint(interactions=[{"alt": "M", "types": [3], "coef": "no"}], interactions_min_group=3)
     b = compile_joint(sp, member_model(), coefficients=coefs(no=-999)).bind(ctx(), MEMBERS)
-    assert np.isfinite(b.utilities(2)).all()                      # group of 2: no interaction terms
+    assert np.isfinite(b.utilities(2)).all()  # group of 2: no interaction terms
     l3 = b.alternative_labels(3)
-    assert not np.isfinite(b.utilities(3)[0][l3.index("MMM")])     # member 5 (type 3) cannot take M
+    assert not np.isfinite(b.utilities(3)[0][l3.index("MMM")])  # member 5 (type 3) cannot take M
     assert b.member_probabilities().filter(pl.col("person_id") == 5)["M"][0] == 0
 
 
@@ -102,15 +115,28 @@ def test_overflow_members_use_the_overflow_model():
 def test_constraint_equals_repeat_until_valid():
     """A logit over the valid combinations = independent member draws, rejected until valid."""
     alts = ("participate", "not_participate")
-    rule = ("where(group.kind == 'mixed', n('participate', member.adult) > 0 and "
-            "n('participate') > n('participate', member.adult), n('participate') > 1)")
-    df = MEMBERS.with_columns(kind=pl.when(pl.col("household_id") == 30).then(pl.lit("mixed")).otherwise(pl.lit("adults")))
-    sp = parse_joint_spec({"model": "jp", "type": "joint", "group": "household_id", "member": "person_id",
-                           "order": "rank", "member_alternatives": list(alts), "member_model": "mem",
-                           "constraint": rule})
+    rule = (
+        "where(group.kind == 'mixed', n('participate', member.adult) > 0 and "
+        "n('participate') > n('participate', member.adult), n('participate') > 1)"
+    )
+    df = MEMBERS.with_columns(
+        kind=pl.when(pl.col("household_id") == 30).then(pl.lit("mixed")).otherwise(pl.lit("adults"))
+    )
+    sp = parse_joint_spec(
+        {
+            "model": "jp",
+            "type": "joint",
+            "group": "household_id",
+            "member": "person_id",
+            "order": "rank",
+            "member_alternatives": list(alts),
+            "member_model": "mem",
+            "constraint": rule,
+        }
+    )
     mm = member_model(alts)
     b = compile_joint(sp, mm).bind(ctx(df), df)
-    p = mm.bind(ctx(df), df).probabilities()[:, 0]                 # independent participation probabilities
+    p = mm.bind(ctx(df), df).probabilities()[:, 0]  # independent participation probabilities
     rng = np.random.default_rng(0)
     for s, gi in ((2, 0), (4, 0)):
         rows = b.classes[s]["rows"][gi]

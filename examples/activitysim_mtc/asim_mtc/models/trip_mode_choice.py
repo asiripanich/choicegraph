@@ -11,6 +11,7 @@ key, parent_tour_id, which DataContext relations cannot follow) and is_atwork_su
 The same spec, with the od block pointed at other columns, gives the two logsums of trip
 destination (origin -> stop, stop -> tour leg destination): see variant().
 """
+
 from __future__ import annotations
 
 import time
@@ -34,13 +35,28 @@ def build(out=SPECS, name="trip_mode", od=None, flags=None):
     y = yaml_cfg("trip_mode_choice.yaml")
     const = constants("trip_mode_choice.yaml")
     flags = flags or FLAGS
-    derived, skipped_pre = imp.import_preprocessor(cfg(y["preprocessor"]["SPEC"] + ".csv"), constants=const,
-                                                   flags=flags, skip=DATA_LAYER)
-    m = imp.import_spec(cfg(y["SPEC"]), imp.read_coefficients(cfg(y["COEFFICIENTS"])), model=name, unit="trips",
-                        constants=const, nests=y["NESTS"], template=imp.read_template(cfg(y["COEFFICIENT_TEMPLATE"])),
-                        segment="chooser.primary_purpose", derived=derived, flags=flags,
-                        od=od or {"orig": "chooser.origin", "dest": "chooser.destination",
-                                  "period": "chooser.trip_period", "back_period": "chooser.trip_period"})
+    derived, skipped_pre = imp.import_preprocessor(
+        cfg(y["preprocessor"]["SPEC"] + ".csv"), constants=const, flags=flags, skip=DATA_LAYER
+    )
+    m = imp.import_spec(
+        cfg(y["SPEC"]),
+        imp.read_coefficients(cfg(y["COEFFICIENTS"])),
+        model=name,
+        unit="trips",
+        constants=const,
+        nests=y["NESTS"],
+        template=imp.read_template(cfg(y["COEFFICIENT_TEMPLATE"])),
+        segment="chooser.primary_purpose",
+        derived=derived,
+        flags=flags,
+        od=od
+        or {
+            "orig": "chooser.origin",
+            "dest": "chooser.destination",
+            "period": "chooser.trip_period",
+            "back_period": "chooser.trip_period",
+        },
+    )
     m.skipped = skipped_pre + m.skipped
     m.write(out)
     return m
@@ -51,10 +67,12 @@ def choosers(trips: pl.DataFrame, tours_m: pl.DataFrame, period_col="depart") ->
     ch = _trips.trips_with_tours(trips, tours_m, tours_cols())
     par = tours_m.select(pl.col("tour_id").alias("parent_tour_id"), pl.col("tour_mode").alias("parent_tour_mode"))
     ch = ch.with_columns(pl.col("parent_tour_id").cast(pl.Int64)).join(par, on="parent_tour_id", how="left")
-    ch = ch.with_columns(pl.col("parent_tour_mode").cast(pl.String).fill_null(""),
-                         is_atwork_subtour=pl.col("parent_tour_id").is_not_null(),
-                         primary_purpose=pl.col("primary_purpose").cast(pl.String),
-                         tour_mode=pl.col("tour_mode").cast(pl.String))
+    ch = ch.with_columns(
+        pl.col("parent_tour_mode").cast(pl.String).fill_null(""),
+        is_atwork_subtour=pl.col("parent_tour_id").is_not_null(),
+        primary_purpose=pl.col("primary_purpose").cast(pl.String),
+        tour_mode=pl.col("tour_mode").cast(pl.String),
+    )
     if period_col is not None:
         ch = ch.with_columns(trip_period=_trips.period(ch[period_col].to_numpy()))
     return ch
@@ -66,15 +84,22 @@ def run(state: dict, env) -> dict:
     tm = _trips.tours_merged(state["tours"], state["persons"], state["households"], env.lu)
     ch = choosers(trips, tm)
     b = env.model("trip_mode").bind(env.ctx({"trips": ch}, {"trips": "trip_id"}))
-    res = pl.DataFrame({"trip_id": ch["trip_id"], "trip_mode": b.choose(env.streams.step("trip_mode_choice")),
-                        "mode_choice_logsum": b.logsums()})
+    res = pl.DataFrame(
+        {
+            "trip_id": ch["trip_id"],
+            "trip_mode": b.choose(env.streams.step("trip_mode_choice")),
+            "mode_choice_logsum": b.logsums(),
+        }
+    )
     state["trips"] = trips.drop([c for c in ("trip_mode", "mode_choice_logsum") if c in trips.columns]).join(
-        res, on="trip_id", how="left")
+        res, on="trip_id", how="left"
+    )
     return state
 
 
 def check(n_seeds=10, env=None):
     from asim_mtc.env import Env
+
     env = env or Env.load()
     model = env.model("trip_mode")
     t0 = time.time()
@@ -85,8 +110,9 @@ def check(n_seeds=10, env=None):
         tours = st.read(R, "tours", "stop_frequency")
         persons = st.read(R, "persons", "stop_frequency")
         hh = st.read(R, "households", "stop_frequency")
-        res = st.read(R, "trips", "trip_mode_choice").select("trip_id", pl.col("trip_mode").cast(pl.String),
-                                                              "mode_choice_logsum")
+        res = st.read(R, "trips", "trip_mode_choice").select(
+            "trip_id", pl.col("trip_mode").cast(pl.String), "mode_choice_logsum"
+        )
         ch = choosers(trips, _trips.tours_merged(tours, persons, hh, env.lu))
         b = model.bind(env.ctx({"trips": ch}, {"trips": "trip_id"}))
         P = b.probabilities()
@@ -103,9 +129,13 @@ def check(n_seeds=10, env=None):
                 m = v == seg
                 sink.append(chk.compare(P[m], alts, act[m], f"trip_mode:{col}={seg}"))
     out = pl.concat([chk.pooled(frames), chk.pooled(bytm), chk.pooled(bypp)]).filter(
-        pl.col("expected") + pl.col("asim") > 0)
-    out = out.with_columns(pl.lit(worst).alias("max_logsum_diff"), pl.lit(n).alias("logsums_compared"),
-                           pl.lit(round(time.time() - t0, 1)).alias("seconds"))
+        pl.col("expected") + pl.col("asim") > 0
+    )
+    out = out.with_columns(
+        pl.lit(worst).alias("max_logsum_diff"),
+        pl.lit(n).alias("logsums_compared"),
+        pl.lit(round(time.time() - t0, 1)).alias("seconds"),
+    )
     RESULTS.mkdir(parents=True, exist_ok=True)
     out.write_csv(RESULTS / "check_trip_mode_choice.csv")
     return out
@@ -116,7 +146,12 @@ if __name__ == "__main__":
     print(m.rows, "rows;", len(m.skipped), "skipped", m.skipped)
     out = check()
     pl.Config.set_tbl_rows(60)
-    print(out.group_by(pl.col("step").str.split("=").list.first(), maintain_order=True).agg(
-        pl.len(), pl.col("z").abs().max(), (pl.col("z").abs() > 3).sum().alias("gt3")))
+    print(
+        out.group_by(pl.col("step").str.split("=").list.first(), maintain_order=True).agg(
+            pl.len(), pl.col("z").abs().max(), (pl.col("z").abs() > 3).sum().alias("gt3")
+        )
+    )
     print(out.filter(pl.col("z").abs() > 3))
-    print("max logsum diff", out["max_logsum_diff"][0], "over", out["logsums_compared"][0], "seconds", out["seconds"][0])
+    print(
+        "max logsum diff", out["max_logsum_diff"][0], "over", out["logsums_compared"][0], "seconds", out["seconds"][0]
+    )

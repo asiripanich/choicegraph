@@ -3,6 +3,7 @@ SkimStore.lookup with periods grouped once (as BoundModel does).
 
 usage: python bench_lookup.py STORE_FOLDER [N]
 Prints seconds for numpy on one core and for the parallel gather."""
+
 import sys, time
 import numpy as np
 from choicegraph import SkimStore
@@ -17,7 +18,7 @@ o, d = rng.choice(z, n), rng.choice(z, n)
 labels = np.array(["AM", "IP", "PM"])
 groups = PeriodGroups(labels, rng.integers(0, 3, n))
 names = sorted(store.names())[:12]
-store.prefetch(names, set(labels))   # read up front, as binding does
+store.prefetch(names, set(labels))  # read up front, as binding does
 
 
 def run():
@@ -26,10 +27,10 @@ def run():
     return time.perf_counter() - t, out
 
 
-cgdata.PARALLEL_GATHER_MIN = 10**12          # force numpy
+cgdata.PARALLEL_GATHER_MIN = 10**12  # force numpy
 t_np, a = run()
 cgdata.PARALLEL_GATHER_MIN = 200_000
-run()                                         # compile / load the cached kernel
+run()  # compile / load the cached kernel
 t_par, b = run()
 assert all(np.array_equal(x, y) for x, y in zip(a, b))
 print(f"{n:,} tours x {len(names)} skims: numpy {t_np:.2f} s, parallel {t_par:.2f} s")

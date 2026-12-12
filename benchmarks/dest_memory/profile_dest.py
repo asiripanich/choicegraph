@@ -16,6 +16,7 @@ usage:
   stream       : fractional OD matrices, kernel by origin block
   probs_*      : destination probabilities for every tour, to compare the paths
 """
+
 from __future__ import annotations
 
 import argparse, json, re, sys, threading, time
@@ -25,6 +26,7 @@ import numpy as np
 import polars as pl
 
 import os
+
 # CHOICEGRAPH_ROOT points at another checkout (the code before this change, say)
 ROOT = Path(os.environ.get("CHOICEGRAPH_ROOT", Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(ROOT))
@@ -41,6 +43,7 @@ def anon_mb():
 
 class Peak:
     """Highest private memory seen while the block runs, above the level at entry."""
+
     def __enter__(self):
         self.base = anon_mb()
         self.peak = self.base
@@ -70,29 +73,47 @@ def population(zone_ids, n, seed=100):
     weight = rng.gamma(0.7, 1.0, Z)
     home = rng.choice(zone_ids, n, p=weight / weight.sum())
     n_hh = max(n // 2, 1)
-    households = pl.DataFrame({"hh_id": np.arange(1, n_hh + 1),
-                               "income_k": rng.lognormal(4.4, 0.5, n_hh).clip(10, 250),
-                               "cars": rng.choice([0, 1, 2, 3], n_hh, p=[0.1, 0.4, 0.4, 0.1])})
-    persons = pl.DataFrame({"person_id": np.arange(1, n + 1), "hh_id": rng.integers(1, n_hh + 1, n),
-                            "licensed_adult": rng.random(n) < 0.8})
-    tours = pl.DataFrame({"tour_id": np.arange(1, n + 1), "person_id": np.arange(1, n + 1),
-                          "home_zone": home, "dest_zone": home,
-                          "purpose": np.full(n, "work"),
-                          "period": rng.choice(PERIODS, n, p=[0.3, 0.3, 0.25, 0.1, 0.05]),
-                          # fractional runs: each row stands for a segment of people
-                          "weight": rng.uniform(0.5, 20.0, n)}) \
-        .with_columns(pl.col("purpose", "period").cast(pl.Categorical))
-    zones = pl.DataFrame({"zone_id": zone_ids, "log_jobs": np.log1p(weight * 2000),
-                          "jobs": np.round(weight * 2000),
-                          "is_cbd": (np.arange(Z) < 20).astype(np.int64)})
+    households = pl.DataFrame(
+        {
+            "hh_id": np.arange(1, n_hh + 1),
+            "income_k": rng.lognormal(4.4, 0.5, n_hh).clip(10, 250),
+            "cars": rng.choice([0, 1, 2, 3], n_hh, p=[0.1, 0.4, 0.4, 0.1]),
+        }
+    )
+    persons = pl.DataFrame(
+        {"person_id": np.arange(1, n + 1), "hh_id": rng.integers(1, n_hh + 1, n), "licensed_adult": rng.random(n) < 0.8}
+    )
+    tours = pl.DataFrame(
+        {
+            "tour_id": np.arange(1, n + 1),
+            "person_id": np.arange(1, n + 1),
+            "home_zone": home,
+            "dest_zone": home,
+            "purpose": np.full(n, "work"),
+            "period": rng.choice(PERIODS, n, p=[0.3, 0.3, 0.25, 0.1, 0.05]),
+            # fractional runs: each row stands for a segment of people
+            "weight": rng.uniform(0.5, 20.0, n),
+        }
+    ).with_columns(pl.col("purpose", "period").cast(pl.Categorical))
+    zones = pl.DataFrame(
+        {
+            "zone_id": zone_ids,
+            "log_jobs": np.log1p(weight * 2000),
+            "jobs": np.round(weight * 2000),
+            "is_cbd": (np.arange(Z) < 20).astype(np.int64),
+        }
+    )
     return {"tours": tours, "persons": persons, "households": households, "zones": zones}
 
 
 def context(tables, skims):
-    return DataContext(tables=tables, ids={"tours": "tour_id", "persons": "person_id",
-                                           "households": "hh_id", "zones": "zone_id"},
-                       relations={"person": ("persons", "person_id"), "hh": ("households", "person.hh_id")},
-                       skims=skims, zones="zones")
+    return DataContext(
+        tables=tables,
+        ids={"tours": "tour_id", "persons": "person_id", "households": "hh_id", "zones": "zone_id"},
+        relations={"person": ("persons", "person_id"), "hh": ("households", "person.hh_id")},
+        skims=skims,
+        zones="zones",
+    )
 
 
 def main():
@@ -119,6 +140,7 @@ def main():
 
     if a.path == "fused" or a.path == "stream":
         from choicegraph.fused import compile_fused
+
         k = compile_fused(dest, mode)
         kw = {} if a.path == "fused" else {"block": a.block or None}
         if a.path == "stream" and a.out:
@@ -133,15 +155,16 @@ def main():
         with Peak() as pk:
             od = k.run(ctx, "weight", **kw)
         tot = sum(m.sum() for m in od.values())
-        res.update(total=round(float(tot), 6),
-                   mode_shares={f"{m}|{p}": round(float(v.sum() / tot), 6) for (m, p), v in od.items()
-                                if p == "AM"})
+        res.update(
+            total=round(float(tot), 6),
+            mode_shares={f"{m}|{p}": round(float(v.sum() / tot), 6) for (m, p), v in od.items() if p == "AM"},
+        )
         saved = {f"{m}__{p}": v for (m, p), v in od.items()}
     elif a.path in ("numpy", "stream_micro"):
         res["chunk"] = a.chunk
         kw = {"chunk_size": a.chunk}
         if a.path == "numpy" and not os.environ.get("CHOICEGRAPH_ROOT"):
-            kw["engine"] = "numpy"            # the old code has no engine argument
+            kw["engine"] = "numpy"  # the old code has no engine argument
         if a.path == "stream_micro":
             kw.update(engine="fused", block=a.block or None)
             res["block"] = a.block
@@ -149,8 +172,9 @@ def main():
         with Peak() as pk:
             d = dest.simulate(ctx, streams, **kw)
         z = d["stm_work_destination"].to_numpy()
-        res["mean_car_km"] = round(float(np.mean(skims.lookup(
-            "CAR_DIST", tables["tours"]["home_zone"].to_numpy(), z, "AM"))), 4)
+        res["mean_car_km"] = round(
+            float(np.mean(skims.lookup("CAR_DIST", tables["tours"]["home_zone"].to_numpy(), z, "AM"))), 4
+        )
         saved = {"tour_id": d["tour_id"].to_numpy(), "dest": z}
     elif a.path in ("probs_numpy", "probs_stream"):
         # destination probabilities for every tour (to compare paths), one chunk
@@ -160,6 +184,7 @@ def main():
                 P = b.probabilities()
         else:
             from choicegraph.fused import compile_fused
+
             k = compile_fused(dest, mode)
             with Peak() as pk:
                 P = k.destination_probabilities(ctx, block=a.block)

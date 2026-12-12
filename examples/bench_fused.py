@@ -4,6 +4,7 @@ Same specs, same weighted segments, growing zone counts. Reports warm run
 time, peak memory (tracemalloc) and the largest matrix-cell difference.
 The NumPy path is skipped where its memory would not fit this machine.
 """
+
 import os
 import sys
 import time
@@ -39,16 +40,18 @@ def measure(fn, ctx):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args and args[0] == "wtp":         # the 7-mode WTP model instead of the 4-mode one
+    if args and args[0] == "wtp":  # the 7-mode WTP model instead of the 4-mode one
         args = args[1:]
         mode = compile_model(load_spec("specs/tour_mode_wtp.yaml"))
         dest = compile_model(dest.spec, submodels={"tour_mode": mode})
         print("model: specs/tour_mode_wtp.yaml (7 modes, WTP space, Box-Cox)")
     fused = compile_fused(dest, mode)
     sizes = [int(z) for z in args] or [8, 50, 100, 150, 400, 1000]
-    fused.run(tours_from_segments(build_fractional_context()), "w")          # JIT warm-up
-    print(f"{'zones':>6} {'rows':>8} | {'numpy s':>8} {'numpy MB':>9} | {'numba s':>8} {'numba MB':>9} | "
-          f"{'speed-up':>8} {'max diff':>9}")
+    fused.run(tours_from_segments(build_fractional_context()), "w")  # JIT warm-up
+    print(
+        f"{'zones':>6} {'rows':>8} | {'numpy s':>8} {'numpy MB':>9} | {'numba s':>8} {'numba MB':>9} | "
+        f"{'speed-up':>8} {'max diff':>9}"
+    )
     for Z in sizes:
         ctx = tours_from_segments(build_fractional_context(zones=Z))
         rows = ctx.table("tours").height
@@ -56,7 +59,9 @@ if __name__ == "__main__":
         if Z <= NUMPY_MAX_ZONES:
             R, t_np, m_np = measure(lambda c: numpy_path(c, dest, mode), ctx)
             diff = max(np.abs(M[k] - R.get(k, 0.0)).max() for k in M)
-            print(f"{Z:>6} {rows:>8,} | {t_np:>8.3f} {m_np:>9.0f} | {t_nb:>8.3f} {m_nb:>9.0f} | "
-                  f"{t_np / t_nb:>7.0f}x {diff:>9.1e}")
+            print(
+                f"{Z:>6} {rows:>8,} | {t_np:>8.3f} {m_np:>9.0f} | {t_nb:>8.3f} {m_nb:>9.0f} | "
+                f"{t_np / t_nb:>7.0f}x {diff:>9.1e}"
+            )
         else:
             print(f"{Z:>6} {rows:>8,} | {'skipped':>8} {'':>9} | {t_nb:>8.3f} {m_nb:>9.0f} |")

@@ -25,6 +25,7 @@ Two kinds of model run here:
 Both log every choice; micro runs draw with keyed random streams, fractional
 runs log probabilities.
 """
+
 from __future__ import annotations
 
 import ast
@@ -40,8 +41,20 @@ from ..data import DataError
 from ..engine import CompiledModel, compile_model
 from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
 from ..rng import RandomStreams, pick
-from ..spec import (FUNCTIONS, PARAM, Alternative, ChoiceModel, Expr, SpecError, Term, _is_one, _linearise,
-                    _param_key, _parse_expr, load_spec)
+from ..spec import (
+    FUNCTIONS,
+    PARAM,
+    Alternative,
+    ChoiceModel,
+    Expr,
+    SpecError,
+    Term,
+    _is_one,
+    _linearise,
+    _param_key,
+    _parse_expr,
+    load_spec,
+)
 from . import expr as cexpr
 from .capacity import Capacity, CapacityResult, balance
 from .match import Match, stable_match
@@ -52,10 +65,10 @@ ALT = "_alt"
 
 @dataclass(frozen=True)
 class MeasureRef:
-    column: str              # column added to the alternatives table
-    measure: str             # travel.logsum
-    at: str                  # attribute of the alternative holding the measure key (zone)
-    by: tuple                # (("purpose", "work"),)
+    column: str  # column added to the alternatives table
+    measure: str  # travel.logsum
+    at: str  # attribute of the alternative holding the measure key (zone)
+    by: tuple  # (("purpose", "work"),)
 
     def __str__(self) -> str:
         extra = "".join(f", {k}={v}" for k, v in self.by)
@@ -101,7 +114,7 @@ class EntityChoice:
             if self.capacity.demand:
                 chooser.add(self.capacity.demand)
         measures = list(self.measures)
-        if self.match is not None:                    # the reply reads the other way round
+        if self.match is not None:  # the reply reads the other way round
             assert isinstance(self.match.spec, ChoiceModel)
             for r in self.match.spec.requires():
                 if r.ns == "dest":
@@ -114,8 +127,7 @@ class EntityChoice:
             chooser |= {m.at for m in self.match.measures}
             measures += self.match.measures
         alt |= {m.at for m in self.measures}
-        return {"alternatives": alt, "chooser": chooser, "other": other,
-                "measures": {m.measure for m in measures}}
+        return {"alternatives": alt, "chooser": chooser, "other": other, "measures": {m.measure for m in measures}}
 
 
 def _split_target(text: str, where: str) -> tuple[str, str | None]:
@@ -140,8 +152,10 @@ class _Rewrite(ast.NodeTransformer):
         f = node.func
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
             if len(node.args) != 1 or not isinstance(node.args[0], ast.Name):
-                raise SpecError(f"{self.where}: {ast.unparse(node)!r}: a measure takes the attribute that "
-                                f"holds its key, e.g. travel.logsum(zone, purpose=work)")
+                raise SpecError(
+                    f"{self.where}: {ast.unparse(node)!r}: a measure takes the attribute that "
+                    f"holds its key, e.g. travel.logsum(zone, purpose=work)"
+                )
             by = []
             for kw in node.keywords:
                 v = kw.value
@@ -164,7 +178,7 @@ class _Rewrite(ast.NodeTransformer):
         return self.generic_visit(node)
 
     def visit_Attribute(self, node):
-        return node                         # p.x, chooser.x, person.x stay as they are
+        return node  # p.x, chooser.x, person.x stay as they are
 
     def visit_Name(self, node):
         if node.id in FUNCTIONS or node.id == PARAM:
@@ -173,8 +187,9 @@ class _Rewrite(ast.NodeTransformer):
         return ast.copy_location(ast.Attribute(ast.Name("dest", ast.Load()), node.id, ast.Load()), node)
 
 
-def _entity_spec(name: str, chooser: str, alts: str, utility, available, coefficients,
-                 where: str) -> tuple[ChoiceModel, list[MeasureRef]]:
+def _entity_spec(
+    name: str, chooser: str, alts: str, utility, available, coefficients, where: str
+) -> tuple[ChoiceModel, list[MeasureRef]]:
     """One template alternative over the alternatives' rows: bare names read the
     alternative, chooser.x the chooser, package.measure(attr) a published measure."""
     text = " + ".join(f"({u})" for u in utility) if isinstance(utility, list) else str(utility)
@@ -211,17 +226,31 @@ def _entity_spec(name: str, chooser: str, alts: str, utility, available, coeffic
         data = ast.fix_missing_locations(data)
         shown = ast.unparse(data) if key is None else (key if _is_one(data) else f"{key} * {ast.unparse(data)}")
         terms.append(Term(key, Expr(ast.unparse(data), data), shown))
-    spec = ChoiceModel(name=name, choosers=chooser,
-                       alternatives=(Alternative(ALT, tuple(terms), avail, Expr(ast.unparse(body), body)),),
-                       alternatives_from=alts, coefficients=coefficients if isinstance(coefficients, str) else None,
-                       effective=effective)
+    spec = ChoiceModel(
+        name=name,
+        choosers=chooser,
+        alternatives=(Alternative(ALT, tuple(terms), avail, Expr(ast.unparse(body), body)),),
+        alternatives_from=alts,
+        coefficients=coefficients if isinstance(coefficients, str) else None,
+        effective=effective,
+    )
     return spec, rw.measures
 
 
 def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
     name = raw["model"]
-    unknown = set(raw) - {"model", "chooser", "alternatives", "utility", "available", "capacity", "match",
-                          "coefficients", "parameters", "description"}
+    unknown = set(raw) - {
+        "model",
+        "chooser",
+        "alternatives",
+        "utility",
+        "available",
+        "capacity",
+        "match",
+        "coefficients",
+        "parameters",
+        "description",
+    }
     if unknown:
         raise SpecError(f"{name}: unknown keys {sorted(unknown)}")
     chooser, cfilter = _split_target(raw["chooser"], f"{name}.chooser")
@@ -229,18 +258,27 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
     coefficients = raw.get("coefficients")
     if raw.get("parameters"):
         coefficients = {str(k): float(v) for k, v in raw["parameters"].items()}
-    spec, measures = _entity_spec(name, chooser, alts, raw["utility"], raw.get("available"), coefficients,
-                                  f"{name}.utility")
+    spec, measures = _entity_spec(
+        name, chooser, alts, raw["utility"], raw.get("available"), coefficients, f"{name}.utility"
+    )
     cap = Capacity.parse(raw["capacity"], name) if raw.get("capacity") else None
     match = None
     if raw.get("match") is not None:
         if cap is not None:
-            raise SpecError(f"{name}: capacity: and match: don't go together; a match gives each "
-                            f"alternative to one chooser at most")
+            raise SpecError(
+                f"{name}: capacity: and match: don't go together; a match gives each alternative to one chooser at most"
+            )
         match = Match.parse(raw["match"], name)
         # the other side's view: the alternatives choose among the choosers, in the same words
-        reply, reply_measures = _entity_spec(name, alts, chooser, match.reply or raw["utility"],
-                                             raw.get("available"), coefficients, f"{name}.match.reply")
+        reply, reply_measures = _entity_spec(
+            name,
+            alts,
+            chooser,
+            match.reply or raw["utility"],
+            raw.get("available"),
+            coefficients,
+            f"{name}.match.reply",
+        )
         match = Match(match.reply, match.by, reply, tuple(reply_measures))
     model = EntityChoice(spec, chooser, cfilter, alts, afilter, measures, cap, source, match)
     model.inline_parameters = coefficients if isinstance(coefficients, dict) else None
@@ -251,6 +289,7 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
 class JointModel:
     """A `type: joint` spec on the core (CDAP): one alternative for every member of a
     group at once. Its member and overflow models are spec files beside it."""
+
     spec: JointSpec
     member: ChoiceModel
     overflow: ChoiceModel | None = None
@@ -270,14 +309,18 @@ def _load_joint(path: Path) -> JointModel:
     def part(ref, key):
         file = path.parent / ref
         if file.suffix not in (".yaml", ".yml") or not file.exists():
-            raise SpecError(f"{spec.name}: {key} names a spec file beside {path.name}, "
-                            f"e.g. {key}: cdap_indiv.yaml; {ref!r} is not one")
+            raise SpecError(
+                f"{spec.name}: {key} names a spec file beside {path.name}, "
+                f"e.g. {key}: cdap_indiv.yaml; {ref!r} is not one"
+            )
         return load_spec(file)
 
     member = part(spec.member_model, "member_model")
     overflow = part(spec.overflow_model, "overflow_model") if spec.overflow_model else None
     if overflow is not None and overflow.choosers != member.choosers:
-        raise SpecError(f"{spec.name}: overflow_model chooses for {overflow.choosers}, member_model for {member.choosers}")
+        raise SpecError(
+            f"{spec.name}: overflow_model chooses for {overflow.choosers}, member_model for {member.choosers}"
+        )
     return JointModel(spec, member, overflow)
 
 
@@ -297,8 +340,9 @@ def load_model(path: str | Path):
 
 def compile_any(model, submodels: dict | None = None) -> CompiledModel | CompiledJoint:
     if isinstance(model, JointModel):
-        return compile_joint(model.spec, compile_model(model.member),
-                             overflow=compile_model(model.overflow) if model.overflow else None)
+        return compile_joint(
+            model.spec, compile_model(model.member), overflow=compile_model(model.overflow) if model.overflow else None
+        )
     if isinstance(model, EntityChoice):
         return compile_model(model.spec, getattr(model, "inline_parameters", None))
     return compile_model(model, submodels=submodels or None)
@@ -309,11 +353,11 @@ def compile_any(model, submodels: dict | None = None) -> CompiledModel | Compile
 class ChoiceResult:
     model: str
     chooser: str
-    keys: np.ndarray              # one per logged row
-    options: np.ndarray           # option index (named) or alternative entity key
+    keys: np.ndarray  # one per logged row
+    options: np.ndarray  # option index (named) or alternative entity key
     prob: np.ndarray
     logsum: np.ndarray
-    weight: np.ndarray            # micro: chooser weight; fractional: weight x prob
+    weight: np.ndarray  # micro: chooser weight; fractional: weight x prob
     kind: str
     labels: list | None = None
     alternatives: str | None = None
@@ -322,45 +366,71 @@ class ChoiceResult:
     alt_ids: np.ndarray | None = None
 
     def frame(self) -> pl.DataFrame:
-        opt = (pl.Series(self.labels, dtype=pl.String).gather(self.options) if self.labels is not None
-               else pl.Series(self.options))
-        return pl.DataFrame({"key": self.keys, "option": opt, "prob": self.prob, "logsum": self.logsum,
-                             "weight": self.weight})
+        opt = (
+            pl.Series(self.labels, dtype=pl.String).gather(self.options)
+            if self.labels is not None
+            else pl.Series(self.options)
+        )
+        return pl.DataFrame(
+            {"key": self.keys, "option": opt, "prob": self.prob, "logsum": self.logsum, "weight": self.weight}
+        )
 
 
 def _reasons(X, beta, fixed, P, rows, cols, names, extra: dict | None = None) -> pl.DataFrame:
     """Per logged row, each term's value at the option minus its expected value."""
-    EX = np.einsum("njk,nj->nk", X, P)                       # expected data per chooser
+    EX = np.einsum("njk,nj->nk", X, P)  # expected data per chooser
     at = X[rows, cols, :]
     r = (at - EX[rows]) * beta[rows]
     cols_out = {n: r[:, k] for k, n in enumerate(names)}
     if fixed is not None and np.any(fixed):
         cols_out["fixed"] = fixed[rows, cols] - np.einsum("nj,nj->n", fixed, P)[rows]
-    for n, (vals, by_alt) in (extra or {}).items():          # e.g. the capacity constant
+    for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant
         v = vals[cols] - P[rows] @ vals if by_alt else vals
         cols_out[n] = cols_out.get(n, 0) + v
     keep = {n: v for n, v in cols_out.items() if np.any(np.abs(v) > 0)}
     n = len(rows)
     if not keep:
         return pl.DataFrame(schema={"row": pl.Int64, "term": pl.String, "value": pl.Float64})
-    return pl.DataFrame({"row": np.tile(np.arange(n), len(keep)),
-                         "term": np.repeat(np.asarray(list(keep), dtype=object), n).astype(str),
-                         "value": np.concatenate(list(keep.values()))})
+    return pl.DataFrame(
+        {
+            "row": np.tile(np.arange(n), len(keep)),
+            "term": np.repeat(np.asarray(list(keep), dtype=object), n).astype(str),
+            "value": np.concatenate(list(keep.values())),
+        }
+    )
 
 
 def _term_names(compiled: CompiledModel) -> list[str]:
-    return [k[len(PARAM) + 1:] if k.startswith(PARAM + ".") else k for k in compiled.coef_names]
+    return [k[len(PARAM) + 1 :] if k.startswith(PARAM + ".") else k for k in compiled.coef_names]
 
 
 def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str, year: int) -> np.ndarray:
     return pick(P, streams.step(f"{model}@{year}").uniform(keys)[:, 0])
 
 
-def _finish(model, chooser, bound_ids, P, LS, w, kind, streams, year, X, beta, fixed, names, explain,
-            option_values, extra=None, redraw=None, **kw) -> ChoiceResult:
+def _finish(
+    model,
+    chooser,
+    bound_ids,
+    P,
+    LS,
+    w,
+    kind,
+    streams,
+    year,
+    X,
+    beta,
+    fixed,
+    names,
+    explain,
+    option_values,
+    extra=None,
+    redraw=None,
+    **kw,
+) -> ChoiceResult:
     if kind == "micro":
         j = _draw(P, bound_ids, streams, model, year)
-        if redraw is not None:                      # a kind draws some choices again (participation retries)
+        if redraw is not None:  # a kind draws some choices again (participation retries)
             j = redraw(P, j, bound_ids)
         rows = np.arange(len(bound_ids))
         weight = w
@@ -372,15 +442,27 @@ def _finish(model, chooser, bound_ids, P, LS, w, kind, streams, year, X, beta, f
     reasons = None
     if explain:
         r = _reasons(X, beta, fixed, P, rows, j, names, extra)
-        reasons = r.with_columns(key=pl.Series(bound_ids[rows]).gather(r["row"]),
-                                 option=pl.Series(option_values[j]).gather(r["row"])).drop("row")
-    return ChoiceResult(model, chooser, bound_ids[rows], option_values[j], P[rows, j], LS[rows], weight, kind,
-                        reasons=reasons, **kw)
+        reasons = r.with_columns(
+            key=pl.Series(bound_ids[rows]).gather(r["row"]), option=pl.Series(option_values[j]).gather(r["row"])
+        ).drop("row")
+    return ChoiceResult(
+        model, chooser, bound_ids[rows], option_values[j], P[rows, j], LS[rows], weight, kind, reasons=reasons, **kw
+    )
 
 
-def run_named(compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, year: int, streams: RandomStreams,
-              kind: str = "micro", explain: bool = True, weight: str = "weight",
-              entity: str | None = None, redraw=None) -> ChoiceResult:
+def run_named(
+    compiled: CompiledModel,
+    ctx,
+    choosers: pl.DataFrame,
+    *,
+    year: int,
+    streams: RandomStreams,
+    kind: str = "micro",
+    explain: bool = True,
+    weight: str = "weight",
+    entity: str | None = None,
+    redraw=None,
+) -> ChoiceResult:
     """A model with named alternatives (any spec the engine reads).
 
     entity names the table a destination model's alternatives come from
@@ -398,13 +480,45 @@ def run_named(compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, year: int
     names, ids = _term_names(compiled), bound.ids.astype(np.int64)
     if entity is not None:
         alt_ids = bound.alt_ids.astype(np.int64)
-        return _finish(compiled.spec.name, compiled.spec.choosers, ids, P, LS, w, kind, streams, year,
-                       bound.X, bound.beta, bound.fixed, names, explain, alt_ids, alternatives=entity,
-                       alt_ids=alt_ids)
+        return _finish(
+            compiled.spec.name,
+            compiled.spec.choosers,
+            ids,
+            P,
+            LS,
+            w,
+            kind,
+            streams,
+            year,
+            bound.X,
+            bound.beta,
+            bound.fixed,
+            names,
+            explain,
+            alt_ids,
+            alternatives=entity,
+            alt_ids=alt_ids,
+        )
     labels = [str(a) for a in bound.alt_names]
-    return _finish(compiled.spec.name, compiled.spec.choosers, ids, P, LS, w, kind, streams, year,
-                   bound.X, bound.beta, bound.fixed, names, explain, np.arange(len(labels)), labels=labels,
-                   redraw=redraw)
+    return _finish(
+        compiled.spec.name,
+        compiled.spec.choosers,
+        ids,
+        P,
+        LS,
+        w,
+        kind,
+        streams,
+        year,
+        bound.X,
+        bound.beta,
+        bound.fixed,
+        names,
+        explain,
+        np.arange(len(labels)),
+        labels=labels,
+        redraw=redraw,
+    )
 
 
 def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world, year: int) -> pl.DataFrame:
@@ -412,8 +526,9 @@ def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world,
     for m in measures:
         values = world.measure(m.measure, year)
         if values is None:
-            raise DataError(f"{name}: no package has published {m.measure} by {year}; run the package "
-                            f"that publishes it first")
+            raise DataError(
+                f"{name}: no package has published {m.measure} by {year}; run the package that publishes it first"
+            )
         for k, v in m.by:
             if k not in values.columns:
                 raise DataError(f"{name}: {m.measure} has no index {k!r}")
@@ -423,16 +538,28 @@ def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world,
         if m.at not in table.columns:
             raise DataError(f"{name}: {entity} has no attribute {m.at!r} for {m}")
         looked = table.select(pl.col(m.at).cast(pl.Int64).alias("key")).join(
-            values.select("key", "value"), on="key", how="left", maintain_order="left")["value"]
+            values.select("key", "value"), on="key", how="left", maintain_order="left"
+        )["value"]
         if looked.null_count():
             raise DataError(f"{name}: {m} is missing for {looked.null_count()} {entity}")
         table = table.with_columns(looked.alias(m.column))
     return table
 
 
-def run_entity(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.DataFrame, alternatives: pl.DataFrame,
-               world, *, year: int, streams: RandomStreams, kind: str = "micro",
-               explain: bool = True, table=None) -> ChoiceResult:
+def run_entity(
+    model: EntityChoice,
+    compiled: CompiledModel,
+    snap,
+    choosers: pl.DataFrame,
+    alternatives: pl.DataFrame,
+    world,
+    *,
+    year: int,
+    streams: RandomStreams,
+    kind: str = "micro",
+    explain: bool = True,
+    table=None,
+) -> ChoiceResult:
     """A choice among entities, with capacity balancing when the spec asks for it."""
     decl = world.decl
     akey = decl.entities[model.alternatives].key
@@ -444,12 +571,22 @@ def run_entity(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r} in {year}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world, year)
     if not choosers.height:
-        return ChoiceResult(model.name, model.chooser, np.empty(0, np.int64), np.empty(0, np.int64),
-                            np.empty(0), np.empty(0), np.empty(0), kind, alternatives=model.alternatives,
-                            alt_ids=alternatives[akey].to_numpy())
-    ctx = snap.context(model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives,
-                       table=table)
-    bound = compiled.bind(ctx, choosers)     # choosers given: they may be rows of the alternatives' entity
+        return ChoiceResult(
+            model.name,
+            model.chooser,
+            np.empty(0, np.int64),
+            np.empty(0, np.int64),
+            np.empty(0),
+            np.empty(0),
+            np.empty(0),
+            kind,
+            alternatives=model.alternatives,
+            alt_ids=alternatives[akey].to_numpy(),
+        )
+    ctx = snap.context(
+        model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives, table=table
+    )
+    bound = compiled.bind(ctx, choosers)  # choosers given: they may be rows of the alternatives' entity
     U0 = bound.utilities()
     alt_ids = bound.alt_ids.astype(np.int64)
     w = bound.choosers["weight"].to_numpy().astype(float)
@@ -459,13 +596,12 @@ def run_entity(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.
         cap = model.capacity
         size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else np.ones(bound.n)
         supply = alternatives[cap.supply].to_numpy().astype(float)
-        cap_result = balance(U0, size * w, supply, cap.balance, damping=cap.damping, tol=cap.tol,
-                             max_iter=cap.max_iter)
+        cap_result = balance(U0, size * w, supply, cap.balance, damping=cap.damping, tol=cap.tol, max_iter=cap.max_iter)
         c = np.where(np.isfinite(cap_result.constants), cap_result.constants, 0.0)
         if cap.balance == "price":
             cap_result.price_coef = _price_coef(model, compiled, bound, cap.price)
             k = names.index(_strip(_price_key(model, cap.price)))
-            extra = {names[k]: (c, True)}           # the premium counts as part of the price term
+            extra = {names[k]: (c, True)}  # the premium counts as part of the price term
         else:
             extra = {"capacity": (c, True)}
         U = U0 + cap_result.constants[None, :]
@@ -475,17 +611,46 @@ def run_entity(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.
     e = np.exp(U - m)
     s = e.sum(axis=1, keepdims=True)
     P, LS = e / s, (m + np.log(s))[:, 0]
-    return _finish(model.name, model.chooser, bound.ids.astype(np.int64), P, LS, w, kind, streams, year,
-                   bound.X, bound.beta, bound.fixed, names, explain, alt_ids, extra,
-                   alternatives=model.alternatives, capacity=cap_result, alt_ids=alt_ids)
+    return _finish(
+        model.name,
+        model.chooser,
+        bound.ids.astype(np.int64),
+        P,
+        LS,
+        w,
+        kind,
+        streams,
+        year,
+        bound.X,
+        bound.beta,
+        bound.fixed,
+        names,
+        explain,
+        alt_ids,
+        extra,
+        alternatives=model.alternatives,
+        capacity=cap_result,
+        alt_ids=alt_ids,
+    )
 
 
-MAX_PAIRS = 25_000_000      # chooser x alternative pairs in one market; split bigger ones with match: {by: [...]}
+MAX_PAIRS = 25_000_000  # chooser x alternative pairs in one market; split bigger ones with match: {by: [...]}
 
 
-def run_match(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.DataFrame,
-              alternatives: pl.DataFrame, world, *, year: int, streams: RandomStreams, kind: str = "micro",
-              explain: bool = True, table=None) -> ChoiceResult:
+def run_match(
+    model: EntityChoice,
+    compiled: CompiledModel,
+    snap,
+    choosers: pl.DataFrame,
+    alternatives: pl.DataFrame,
+    world,
+    *,
+    year: int,
+    streams: RandomStreams,
+    kind: str = "micro",
+    explain: bool = True,
+    table=None,
+) -> ChoiceResult:
     """A choice among entities with match:, solved as a stable matching (core/match.py).
 
     Logs one row per matched pair, keyed by the chooser, with the chosen
@@ -514,14 +679,16 @@ def run_match(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.D
     if model.chooser == model.alternatives and choosers.height and alternatives.height:
         both = np.intersect1d(choosers[ckey].to_numpy(), alternatives[akey].to_numpy())
         if both.size:
-            raise DataError(f"{where}: {both.size} {model.chooser} are both choosers and alternatives "
-                            f"(e.g. {both[:3].tolist()}); a match needs two sides that don't overlap")
+            raise DataError(
+                f"{where}: {both.size} {model.chooser} are both choosers and alternatives "
+                f"(e.g. {both[:3].tolist()}); a match needs two sides that don't overlap"
+            )
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world, year)
     choosers = _with_measures(model.name, m.measures, choosers, model.chooser, world, year)
     params = getattr(model, "inline_parameters", None) or model.spec.coefficients
     reply = compile_model(m.spec, params)
     for c in (compiled, reply):
-        c.allow_stranded = True              # a row may have nobody it would pair with
+        c.allow_stranded = True  # a row may have nobody it would pair with
     names = _term_names(compiled)
     stream = streams.step(f"{model.name}.match@{year}")
     if m.by:
@@ -536,12 +703,15 @@ def run_match(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.D
         if not (ch.height and al.height):
             continue
         if ch.height * al.height > MAX_PAIRS:
-            raise DataError(f"{where}: {ch.height} choosers x {al.height} alternatives is more than "
-                            f"{MAX_PAIRS:,} pairs; split the market with match: {{by: [...]}}")
+            raise DataError(
+                f"{where}: {ch.height} choosers x {al.height} alternatives is more than "
+                f"{MAX_PAIRS:,} pairs; split the market with match: {{by: [...]}}"
+            )
         ctx = snap.context(model.chooser, choosers=ch, alternatives=model.alternatives, alt_table=al, table=table)
         bound = compiled.bind(ctx, ch)
-        back = reply.bind(snap.context(model.alternatives, choosers=al, alternatives=model.chooser,
-                                       alt_table=ch, table=table), al)
+        back = reply.bind(
+            snap.context(model.alternatives, choosers=al, alternatives=model.chooser, alt_table=ch, table=table), al
+        )
         UA, UB = bound.utilities(), back.utilities()
         a_ids, b_ids = bound.ids.astype(np.int64), bound.alt_ids.astype(np.int64)
         pair = (a_ids.astype(np.uint64)[:, None] << np.uint64(32)) | b_ids.astype(np.uint64)[None, :]
@@ -559,23 +729,54 @@ def run_match(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.D
         reasons = None
         if explain:
             r = _reasons(bound.X, bound.beta, bound.fixed, np.nan_to_num(P), rows, cols, names)
-            reasons = r.with_columns(key=pl.Series(a_ids[rows]).gather(r["row"]),
-                                     option=pl.Series(b_ids[cols]).gather(r["row"])).drop("row")
+            reasons = r.with_columns(
+                key=pl.Series(a_ids[rows]).gather(r["row"]), option=pl.Series(b_ids[cols]).gather(r["row"])
+            ).drop("row")
         w = bound.choosers["weight"].to_numpy().astype(float)
-        parts.append(ChoiceResult(model.name, model.chooser, a_ids[rows], b_ids[cols], P[rows, cols], LS[rows],
-                                  w[rows], kind, alternatives=model.alternatives, reasons=reasons))
+        parts.append(
+            ChoiceResult(
+                model.name,
+                model.chooser,
+                a_ids[rows],
+                b_ids[cols],
+                P[rows, cols],
+                LS[rows],
+                w[rows],
+                kind,
+                alternatives=model.alternatives,
+                reasons=reasons,
+            )
+        )
     if not parts:
-        return ChoiceResult(model.name, model.chooser, np.empty(0, np.int64), np.empty(0, np.int64),
-                            np.empty(0), np.empty(0), np.empty(0), kind, alternatives=model.alternatives)
+        return ChoiceResult(
+            model.name,
+            model.chooser,
+            np.empty(0, np.int64),
+            np.empty(0, np.int64),
+            np.empty(0),
+            np.empty(0),
+            np.empty(0),
+            kind,
+            alternatives=model.alternatives,
+        )
     rparts = [p.reasons for p in parts if p.reasons is not None]
     cat = lambda f: np.concatenate([getattr(p, f) for p in parts])
-    return ChoiceResult(model.name, model.chooser, cat("keys"), cat("options"), cat("prob"), cat("logsum"),
-                        cat("weight"), kind, alternatives=model.alternatives,
-                        reasons=pl.concat(rparts) if rparts else None)
+    return ChoiceResult(
+        model.name,
+        model.chooser,
+        cat("keys"),
+        cat("options"),
+        cat("prob"),
+        cat("logsum"),
+        cat("weight"),
+        kind,
+        alternatives=model.alternatives,
+        reasons=pl.concat(rparts) if rparts else None,
+    )
 
 
 def _strip(k: str) -> str:
-    return k[len(PARAM) + 1:] if k.startswith(PARAM + ".") else k
+    return k[len(PARAM) + 1 :] if k.startswith(PARAM + ".") else k
 
 
 def _price_key(model: EntityChoice, price: str) -> str:
@@ -589,16 +790,19 @@ def _price_coef(model: EntityChoice, compiled: CompiledModel, bound, price: str)
     key = _price_key(model, price)
     b = bound.beta[:, compiled.coef_names.index(key)]
     if b.size and not np.allclose(b, b[0]):
-        raise SpecError(f"{model.name}: the price coefficient varies by chooser, so one market price per "
-                        f"alternative cannot be found; use balance: shadow")
+        raise SpecError(
+            f"{model.name}: the price coefficient varies by chooser, so one market price per "
+            f"alternative cannot be found; use balance: shadow"
+        )
     b0 = float(b[0]) if b.size else -1.0
     if b0 >= 0:
         raise SpecError(f"{model.name}: the price coefficient {key} must be negative for balance: price")
     return b0
 
 
-def run_joint(model: JointModel, compiled, ctx, members: pl.DataFrame, *, year: int, streams: RandomStreams,
-              kind: str = "micro") -> ChoiceResult:
+def run_joint(
+    model: JointModel, compiled, ctx, members: pl.DataFrame, *, year: int, streams: RandomStreams, kind: str = "micro"
+) -> ChoiceResult:
     """Every group's members choose together; one logged row per member, keyed by member,
     with the member's marginal probability of its alternative and the group's logsum."""
     sp = model.spec
@@ -611,17 +815,37 @@ def run_joint(model: JointModel, compiled, ctx, members: pl.DataFrame, *, year: 
     labels = list(sp.member_alternatives)
     if not members.height:
         none = np.array([], dtype=np.int64)
-        return ChoiceResult(sp.name, model.choosers, none, none, none.astype(float), none.astype(float),
-                            none.astype(float), kind, labels=labels)
+        return ChoiceResult(
+            sp.name,
+            model.choosers,
+            none,
+            none,
+            none.astype(float),
+            none.astype(float),
+            none.astype(float),
+            kind,
+            labels=labels,
+        )
     bound = compiled.bind(ctx, members)
     chosen, _ = bound.choose(streams.step(f"{sp.name}@{year}"))
     P = bound.member_probabilities()
-    t = (chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"))
-         .join(P, on=[sp.group, sp.member]).join(bound.logsums(), on=sp.group, how="left")
-         .join(members.select(sp.member, *(["weight"] if "weight" in members.columns else [])), on=sp.member))
+    t = (
+        chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"))
+        .join(P, on=[sp.group, sp.member])
+        .join(bound.logsums(), on=sp.group, how="left")
+        .join(members.select(sp.member, *(["weight"] if "weight" in members.columns else [])), on=sp.member)
+    )
     option = t["_member_alt"].replace_strict({a: i for i, a in enumerate(labels)}, return_dtype=pl.Int64).to_numpy()
     prob = t.select(pl.coalesce([pl.when(pl.col("_member_alt") == a).then(pl.col(a)) for a in labels]))
     w = t["weight"].to_numpy().astype(float) if "weight" in t.columns else np.ones(t.height)
-    return ChoiceResult(sp.name, model.choosers, t[sp.member].to_numpy().astype(np.int64), option,
-                        prob.to_series().to_numpy().astype(float), t["logsum"].fill_null(0.0).to_numpy(), w, kind,
-                        labels=labels)
+    return ChoiceResult(
+        sp.name,
+        model.choosers,
+        t[sp.member].to_numpy().astype(np.int64),
+        option,
+        prob.to_series().to_numpy().astype(float),
+        t["logsum"].fill_null(0.0).to_numpy(),
+        w,
+        kind,
+        labels=labels,
+    )

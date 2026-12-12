@@ -7,6 +7,7 @@ or ASIM_EXAMPLE pointing at a prototype_mtc folder). Rebuilding the specs from A
 configs gives the committed specs, and the whole chain runs on a 200-household sample
 (about 10 s). The full parity check is a script, not a test: see the example's README.
 """
+
 import os
 import subprocess
 import sys
@@ -26,8 +27,11 @@ JOINT = {"cdap": ("cdap_indiv", "cdap_extra"), "joint_tour_participation_joint":
 def _compile(name):
     if name in JOINT:
         member, overflow = JOINT[name]
-        return compile_joint(load_joint_spec(SPECS / f"{name}.yaml"), compile_model(load_spec(SPECS / f"{member}.yaml")),
-                             **({"overflow": compile_model(load_spec(SPECS / f"{overflow}.yaml"))} if overflow else {}))
+        return compile_joint(
+            load_joint_spec(SPECS / f"{name}.yaml"),
+            compile_model(load_spec(SPECS / f"{member}.yaml")),
+            **({"overflow": compile_model(load_spec(SPECS / f"{overflow}.yaml"))} if overflow else {}),
+        )
     return compile_model(load_spec(SPECS / f"{name}.yaml"))
 
 
@@ -58,8 +62,12 @@ def _env(**extra):
 
 @pytest.mark.benchmark
 def test_rebuilt_specs_match_committed(tmp_path):
-    subprocess.run([sys.executable, "-m", "asim_mtc.chain", "build"], check=True, capture_output=True,
-                   env=_env(PORT_SPECS=str(tmp_path)))
+    subprocess.run(
+        [sys.executable, "-m", "asim_mtc.chain", "build"],
+        check=True,
+        capture_output=True,
+        env=_env(PORT_SPECS=str(tmp_path)),
+    )
     committed = sorted(p.relative_to(SPECS) for p in SPECS.rglob("*") if p.is_file())
     rebuilt = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*") if p.is_file())
     assert rebuilt == committed
@@ -69,8 +77,12 @@ def test_rebuilt_specs_match_committed(tmp_path):
 
 @pytest.mark.benchmark
 def test_chain_runs_on_household_sample(tmp_path):
-    subprocess.run([sys.executable, "-m", "asim_mtc.chain", "run", "1", str(tmp_path), "--households", "200"],
-                   check=True, capture_output=True, env=_env())
+    subprocess.run(
+        [sys.executable, "-m", "asim_mtc.chain", "run", "1", str(tmp_path), "--households", "200"],
+        check=True,
+        capture_output=True,
+        env=_env(),
+    )
     hh = pl.read_parquet(tmp_path / "final_households.parquet")
     persons = pl.read_parquet(tmp_path / "final_persons.parquet")
     tours = pl.read_parquet(tmp_path / "final_tours.parquet")

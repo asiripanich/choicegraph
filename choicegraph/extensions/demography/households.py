@@ -18,6 +18,7 @@ starts as a copy of the household its first member came from, attributes and
 links, so a project that declares columns on households (income, a home zone)
 needs no code of its own; a later step can move it or work its columns out.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -45,17 +46,16 @@ def form(step, people, groups=None) -> np.ndarray:
     uniq, first, inv = np.unique(groups, return_index=True, return_inverse=True)
     world, year, decl = step.world, step.year, step.project.declarations
     pk, hk = _keys(step, PERSONS), _keys(step, HOUSEHOLDS)
-    home = (pl.DataFrame({pk: people[first]})
-            .join(persons(step).select(pk, "household"), on=pk, how="left")["household"])
+    home = pl.DataFrame({pk: people[first]}).join(persons(step).select(pk, "household"), on=pk, how="left")["household"]
     if home.null_count():
         raise ValueError("demography.form: everyone who starts a household must live in one now")
     new = world.new_keys(HOUSEHOLDS, len(uniq))
     e = decl.entities[HOUSEHOLDS]
     old = world.snapshot(year).table(HOUSEHOLDS)
     links = [link for link in decl.one_links(HOUSEHOLDS) if link.name in old.columns]
-    copy = (pl.DataFrame({"_old": home.to_numpy(), "_new": new})
-            .join(old.select(hk, "weight", *e.attrs, *[link.name for link in links]),
-                  left_on="_old", right_on=hk, how="left"))
+    copy = pl.DataFrame({"_old": home.to_numpy(), "_new": new}).join(
+        old.select(hk, "weight", *e.attrs, *[link.name for link in links]), left_on="_old", right_on=hk, how="left"
+    )
     world.add(HOUSEHOLDS, copy.select(pl.col("_new").alias(hk), "weight", *e.attrs), year)
     for link in links:
         has = copy.filter(pl.col(link.name).is_not_null())
@@ -82,8 +82,9 @@ def couple(step, a, b) -> None:
 def partners(step, people) -> np.ndarray:
     """Each person's current partner (-1 for none)."""
     pk = _keys(step, PERSONS)
-    p = (pl.DataFrame({pk: np.asarray(people, np.int64)})
-         .join(persons(step).select(pk, "partner"), on=pk, how="left")["partner"])
+    p = pl.DataFrame({pk: np.asarray(people, np.int64)}).join(persons(step).select(pk, "partner"), on=pk, how="left")[
+        "partner"
+    ]
     return p.fill_null(-1).to_numpy().astype(np.int64)
 
 
@@ -104,13 +105,16 @@ def children(step, parents, under: float) -> pl.DataFrame:
     pk = _keys(step, PERSONS)
     p = persons(step)
     parents = pl.DataFrame({"parent": np.asarray(parents, np.int64)}).join(
-        p.select(pl.col(pk).alias("parent"), pl.col("household").alias("_home")), on="parent", how="left")
+        p.select(pl.col(pk).alias("parent"), pl.col("household").alias("_home")), on="parent", how="left"
+    )
     kids = p.filter(pl.col("age") < under).select(pk, "household", "mother", "father")
     out = []
     for col in ("mother", "father"):
-        out.append(kids.join(parents, left_on=col, right_on="parent", how="inner")
-                   .filter(pl.col("household") == pl.col("_home"))
-                   .select(pl.col(pk).alias("child"), pl.col(col).alias("parent")))
+        out.append(
+            kids.join(parents, left_on=col, right_on="parent", how="inner")
+            .filter(pl.col("household") == pl.col("_home"))
+            .select(pl.col(pk).alias("child"), pl.col(col).alias("parent"))
+        )
     return pl.concat(out).unique("child", keep="first", maintain_order=True)
 
 

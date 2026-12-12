@@ -14,6 +14,7 @@ beta varies by chooser only when a parameter is indexed by data.
 Tables come in and go out as Polars DataFrames; all maths is NumPy. The
 compiled production path for destination x mode lives in fused.py (Numba).
 """
+
 from __future__ import annotations
 
 import ast
@@ -37,6 +38,7 @@ SAMPLE_KEY = "@sample"
 
 BRANCH_ID = "row_id"
 
+
 def _boxcox(x, lam):
     x, lam = np.asarray(x, dtype=float), np.asarray(lam, dtype=float)
     safe = np.where(np.abs(lam) < 1e-12, 1.0, lam)
@@ -45,17 +47,31 @@ def _boxcox(x, lam):
 
 
 _FUNCS: dict[str, Callable[..., Any]] = {
-    "log": np.log, "exp": np.exp, "min": np.minimum, "max": np.maximum,
-    "where": np.where, "clip": np.clip, "clamp": np.clip, "abs": np.abs, "sqrt": np.sqrt,
+    "log": np.log,
+    "exp": np.exp,
+    "min": np.minimum,
+    "max": np.maximum,
+    "where": np.where,
+    "clip": np.clip,
+    "clamp": np.clip,
+    "abs": np.abs,
+    "sqrt": np.sqrt,
     "boxcox": _boxcox,
 }
 _BINOPS = {
-    ast.Add: np.add, ast.Sub: np.subtract, ast.Mult: np.multiply,
-    ast.Div: np.divide, ast.Pow: np.power,
+    ast.Add: np.add,
+    ast.Sub: np.subtract,
+    ast.Mult: np.multiply,
+    ast.Div: np.divide,
+    ast.Pow: np.power,
 }
 _CMPOPS = {
-    ast.Eq: np.equal, ast.NotEq: np.not_equal, ast.Lt: np.less,
-    ast.LtE: np.less_equal, ast.Gt: np.greater, ast.GtE: np.greater_equal,
+    ast.Eq: np.equal,
+    ast.NotEq: np.not_equal,
+    ast.Lt: np.less,
+    ast.LtE: np.less_equal,
+    ast.Gt: np.greater,
+    ast.GtE: np.greater_equal,
 }
 
 
@@ -74,8 +90,9 @@ def load_coefficients(path: str | Path) -> pl.DataFrame:
 def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFrame:
     if "index" not in df.columns:
         df = df.with_columns(index=pl.lit(""))
-    df = df.with_columns(pl.col("index").cast(pl.String).fill_null("").str.strip_chars(),
-                         pl.col("value").cast(pl.Float64)).select("name", "index", "value")
+    df = df.with_columns(
+        pl.col("index").cast(pl.String).fill_null("").str.strip_chars(), pl.col("value").cast(pl.Float64)
+    ).select("name", "index", "value")
     dupes = df.filter(df.select("name", "index").is_duplicated())
     if dupes.height:
         raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}")
@@ -86,8 +103,9 @@ def _as_coef_table(coefficients) -> pl.DataFrame:
     if isinstance(coefficients, pl.DataFrame):
         return _normalise_coefs(coefficients)
     if isinstance(coefficients, dict):
-        return _normalise_coefs(pl.DataFrame({"name": list(coefficients),
-                                              "value": [float(v) for v in coefficients.values()]}))
+        return _normalise_coefs(
+            pl.DataFrame({"name": list(coefficients), "value": [float(v) for v in coefficients.values()]})
+        )
     return load_coefficients(coefficients)
 
 
@@ -124,16 +142,19 @@ class CompiledModel:
         memo_key = (name, tuple(key))
         if memo_key in self._memo:
             return self._memo[memo_key]
-        if memo_key in self._exact:                      # no wildcard: the most specific match
+        if memo_key in self._exact:  # no wildcard: the most specific match
             self._memo[memo_key] = self._exact[memo_key]
             return self._exact[memo_key]
         first = key[0] if key else None
-        candidates = (self._by_first.get((name, first), []) + self._by_first.get((name, "*"), [])
-                      + ([] if first is None else self._by_first.get((name, None), [])))
+        candidates = (
+            self._by_first.get((name, first), [])
+            + self._by_first.get((name, "*"), [])
+            + ([] if first is None else self._by_first.get((name, None), []))
+        )
         best, best_wild = None, None
         for pattern, value in candidates:
             if pattern == ("*",) and key != ("*",):
-                wild = len(key) + 1                      # matches anything, least specific
+                wild = len(key) + 1  # matches anything, least specific
             elif len(pattern) == len(key) and all(p in ("*", k) for p, k in zip(pattern, key)):
                 wild = sum(p == "*" for p in pattern)
             else:
@@ -150,9 +171,15 @@ class CompiledModel:
         """Same spec, new coefficients: used by calibration loops."""
         return compile_model(self.spec, coefficients, self.submodels)
 
-    def bind(self, ctx: DataContext, choosers: pl.DataFrame | None = None,
-             apply_filter: bool = True, shadow: ShadowPrices | None = None,
-             unit: str | None = None, draws: StepStream | None = None) -> "BoundModel":
+    def bind(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame | None = None,
+        apply_filter: bool = True,
+        shadow: ShadowPrices | None = None,
+        unit: str | None = None,
+        draws: StepStream | None = None,
+    ) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
         zone, as the logsum of a location model, binds to persons. draws is the random
@@ -168,9 +195,16 @@ class CompiledModel:
         bound = BoundModel(self, ctx, df, unit=unit, draws=draws)
         return bound.with_shadow(shadow) if shadow is not None else bound
 
-    def simulate(self, ctx: DataContext, streams: RandomStreams, chunk_size: int | None = None,
-                 method: str = "monte_carlo", shadow: ShadowPrices | None = None,
-                 engine: str = "auto", block: int | None = None) -> pl.DataFrame:
+    def simulate(
+        self,
+        ctx: DataContext,
+        streams: RandomStreams,
+        chunk_size: int | None = None,
+        method: str = "monte_carlo",
+        shadow: ShadowPrices | None = None,
+        engine: str = "auto",
+        block: int | None = None,
+    ) -> pl.DataFrame:
         """Bind and simulate in chunks. Results are identical for any chunk size.
 
         engine="auto" runs a destination model with a mode logsum through the
@@ -180,20 +214,26 @@ class CompiledModel:
         fused = self.fused() if engine in ("auto", "fused") and method == "monte_carlo" else None
         if engine == "fused" and fused is None:
             from .fused import compile_fused
-            compile_fused(*self._fused_pair())          # raises with the reason
+
+            compile_fused(*self._fused_pair())  # raises with the reason
         if fused is not None:
             return fused.simulate(ctx, streams, shadow=shadow, block=block)
         df = ctx.table(self.spec.choosers)
         draws = streams.step(f"{self.spec.name}.sample") if self.spec.sample else None
         if not chunk_size:
             return self.bind(ctx, df, shadow=shadow, draws=draws).simulate(streams, method)
-        return pl.concat([self.bind(ctx, df.slice(i, chunk_size), shadow=shadow, draws=draws).simulate(streams, method)
-                          for i in range(0, df.height, chunk_size)])
+        return pl.concat(
+            [
+                self.bind(ctx, df.slice(i, chunk_size), shadow=shadow, draws=draws).simulate(streams, method)
+                for i in range(0, df.height, chunk_size)
+            ]
+        )
 
     def _fused_pair(self):
         logsums = {r.name for r in self.spec.requires() if r.ns == "logsum"}
         if not self.spec.alternatives_from or len(logsums) != 1 or self.spec.sample:
             from .fused import FusedSpecError
+
             raise FusedSpecError(f"{self.spec.name}: the kernel needs a destination model with one mode logsum")
         return self, self.submodels[logsums.pop()]
 
@@ -203,6 +243,7 @@ class CompiledModel:
         or a term the kernel does not support)."""
         if not hasattr(self, "_fused"):
             from .fused import FusedSpecError, compile_fused
+
             try:
                 self._fused = compile_fused(*self._fused_pair())
             except FusedSpecError:
@@ -210,8 +251,9 @@ class CompiledModel:
         return self._fused
 
 
-def compile_model(spec: ChoiceModel, coefficients=None,
-                  submodels: dict[str, CompiledModel] | None = None) -> CompiledModel:
+def compile_model(
+    spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
+) -> CompiledModel:
     if coefficients is None:
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
@@ -228,9 +270,16 @@ def compile_model(spec: ChoiceModel, coefficients=None,
 
 # ---------------------------------------------------------------- bound model
 class BoundModel:
-    def __init__(self, compiled: CompiledModel, ctx: DataContext, choosers: pl.DataFrame, build: bool = True,
-                 unit: str | None = None, draws: StepStream | None = None):
-        if compiled.spec.alternatives_table is not None:      # the spec's own alternatives (grid:)
+    def __init__(
+        self,
+        compiled: CompiledModel,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        build: bool = True,
+        unit: str | None = None,
+        draws: StepStream | None = None,
+    ):
+        if compiled.spec.alternatives_table is not None:  # the spec's own alternatives (grid:)
             name = compiled.spec.alternatives_from
             assert name is not None
             ctx = ctx.with_table(name, compiled.spec.alternatives_table, name)
@@ -250,8 +299,8 @@ class BoundModel:
         else:
             self.alt_names = self.spec.alternative_names
         self.J = len(self.alt_names)
-        self.picks: np.ndarray | None = None          # times each alternative was drawn (sample:)
-        self.pick_prob: np.ndarray | None = None      # its probability in the sample model
+        self.picks: np.ndarray | None = None  # times each alternative was drawn (sample:)
+        self.pick_prob: np.ndarray | None = None  # its probability in the sample model
         if build:
             if self.spec.sample:
                 self._draw_sample(draws, unit)
@@ -261,16 +310,20 @@ class BoundModel:
             stranded = ~self.avail.any(axis=1)
             # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
             if stranded.any() and not getattr(compiled, "allow_stranded", False):
-                raise DataError(f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
-                                f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}")
+                raise DataError(
+                    f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
+                    f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}"
+                )
 
     def _draw_sample(self, draws: StepStream | None, unit: str | None) -> None:
         """Each chooser draws sample.size alternatives, with replacement, from the
         sample model's probabilities (never more draws than alternatives, as in
         ActivitySim). Alternatives not drawn become unavailable."""
         if draws is None:
-            raise DataError(f"{self.spec.name}: samples its alternatives, so it needs random draws "
-                            f"(bind(..., draws=streams.step(...)))")
+            raise DataError(
+                f"{self.spec.name}: samples its alternatives, so it needs random draws "
+                f"(bind(..., draws=streams.step(...)))"
+            )
         sampler = self.compiled.submodels.get(SAMPLE_KEY)
         if sampler is None:
             raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
@@ -304,7 +357,7 @@ class BoundModel:
         return self.ctx.skims
 
     def _od(self, key: str):
-        if key in ("period", "back_period"):           # tuned: grouped once, reused per skim
+        if key in ("period", "back_period"):  # tuned: grouped once, reused per skim
             ck = ("od_groups", key)
             if ck not in self._cache:
                 value = self.spec.od.get(key)
@@ -338,21 +391,24 @@ class BoundModel:
             orig, period = self._od("orig"), self._od("period")
             if template:
                 shape = (self.n, self.J)
-                out = self._skims(ref).lookup(ref.name, np.broadcast_to(orig[:, None], shape),
-                                       np.broadcast_to(self.alt_ids[None, :], shape),
-                                       period.broadcast(shape))
+                out = self._skims(ref).lookup(
+                    ref.name,
+                    np.broadcast_to(orig[:, None], shape),
+                    np.broadcast_to(self.alt_ids[None, :], shape),
+                    period.broadcast(shape),
+                )
             else:
                 out = self._skims(ref).lookup(ref.name, orig, self._od("dest"), period)
-        elif ref.ns == "alt":                          # a column of the alternatives table
+        elif ref.ns == "alt":  # a column of the alternatives table
             if not self.spec.alternatives_from:
                 raise SpecError(f"{ref} needs alternatives_from")
             vals = ctx.table(self.spec.alternatives_from)[ref.name].to_numpy()
             out = vals[None, :] if template else np.broadcast_to(vals[None, :], (self.n, self.J))
-        elif ref.ns in ("do", "od_back", "do_out"):    # the return leg and the other two direction x period legs
+        elif ref.ns in ("do", "od_back", "do_out"):  # the return leg and the other two direction x period legs
             back = ref.ns in ("do", "od_back")
             per = self._od("back_period" if back else "period")
-            outbound = ref.ns == "od_back"             # origin -> destination, else destination -> origin
-            if template:                               # each alternative is the destination
+            outbound = ref.ns == "od_back"  # origin -> destination, else destination -> origin
+            if template:  # each alternative is the destination
                 shape = (self.n, self.J)
                 o, d = np.broadcast_to(self._od("orig")[:, None], shape), np.broadcast_to(self.alt_ids[None, :], shape)
                 o, d = (o, d) if outbound else (d, o)
@@ -360,12 +416,16 @@ class BoundModel:
             else:
                 o, d = (self._od("orig"), self._od("dest")) if outbound else (self._od("dest"), self._od("orig"))
                 out = self._skims(ref).lookup(ref.name, o, d, per)
-        elif ref.ns == "dp":                           # second leg of a detour: dest (or each alternative) -> primary at period
+        elif ref.ns == "dp":  # second leg of a detour: dest (or each alternative) -> primary at period
             primary, period = self._od("primary"), self._od("period")
             if template:
                 shape = (self.n, self.J)
-                out = self._skims(ref).lookup(ref.name, np.broadcast_to(self.alt_ids[None, :], shape),
-                                       np.broadcast_to(primary[:, None], shape), period.broadcast(shape))
+                out = self._skims(ref).lookup(
+                    ref.name,
+                    np.broadcast_to(self.alt_ids[None, :], shape),
+                    np.broadcast_to(primary[:, None], shape),
+                    period.broadcast(shape),
+                )
             else:
                 out = self._skims(ref).lookup(ref.name, self._od("dest"), primary, period)
         elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
@@ -392,7 +452,7 @@ class BoundModel:
         dest = sub.spec.od.get("dest")
         if not (isinstance(dest, Ref) and dest.ns == "chooser"):
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
-        if self.picks is not None:                     # sample: drawn pairs only; the rest are unavailable
+        if self.picks is not None:  # sample: drawn pairs only; the rest are unavailable
             rows, cols = np.nonzero(self.picks)
             out = np.zeros((self.n, self.J))
             if rows.size:
@@ -400,9 +460,11 @@ class BoundModel:
                 out[rows, cols] = sub.bind(self.ctx, pairs, apply_filter=False, unit=self.spec.choosers).logsums()
             return out
         expanded = self.choosers[np.repeat(np.arange(self.n), self.J)].with_columns(
-            pl.Series(dest.name, np.tile(self.alt_ids, self.n)))
-        return sub.bind(self.ctx, expanded, apply_filter=False,
-                        unit=self.spec.choosers).logsums().reshape(self.n, self.J)
+            pl.Series(dest.name, np.tile(self.alt_ids, self.n))
+        )
+        return (
+            sub.bind(self.ctx, expanded, apply_filter=False, unit=self.spec.choosers).logsums().reshape(self.n, self.J)
+        )
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of
@@ -412,12 +474,17 @@ class BoundModel:
         alts = self.ctx.table(self.spec.alternatives_from)
         keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
         uniq = keys.unique(maintain_order=True)
-        inverse = keys.with_row_index("_j").join(uniq.with_row_index("_k"), on=list(keys.columns),
-                                                 how="left", nulls_equal=True).sort("_j")["_k"].to_numpy()
+        inverse = (
+            keys.with_row_index("_j")
+            .join(uniq.with_row_index("_k"), on=list(keys.columns), how="left", nulls_equal=True)
+            .sort("_j")["_k"]
+            .to_numpy()
+        )
         K = uniq.height
         base = self.choosers.drop([c for c in keys.columns if c in self.choosers.columns])
         expanded = base[np.repeat(np.arange(self.n), K)].with_columns(
-            [pl.Series(c, np.tile(uniq[c].to_numpy(), self.n)) for c in uniq.columns])
+            [pl.Series(c, np.tile(uniq[c].to_numpy(), self.n)) for c in uniq.columns]
+        )
         ls = sub.bind(self.ctx, expanded, apply_filter=False).logsums().reshape(self.n, K)
         return ls[:, inverse]
 
@@ -434,8 +501,9 @@ class BoundModel:
         ev = lambda n: self._eval(n, template)
         if isinstance(node, ast.Constant):
             return node.value
-        if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-                                               and node.value.id == "p"):
+        if isinstance(node, ast.Subscript) or (
+            isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "p"
+        ):
             return self._param(node, template)
         if isinstance(node, ast.Attribute):
             assert isinstance(node.value, ast.Name)
@@ -478,12 +546,16 @@ class BoundModel:
                 else:
                     X[:, cols, k_of[term.coef]] += value
             if alt.available is not None:
-                avail[:, cols] &= np.broadcast_to(np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape)
-        if self.picks is not None:                     # sample: drawn alternatives only, with the correction
+                avail[:, cols] &= np.broadcast_to(
+                    np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape
+                )
+        if self.picks is not None:  # sample: drawn alternatives only, with the correction
             drawn = self.picks > 0
             avail &= drawn
             with np.errstate(divide="ignore"):
-                fixed += np.where(drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0)
+                fixed += np.where(
+                    drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0
+                )
         return X, fixed, avail
 
     def _param(self, node, template: bool):
@@ -538,13 +610,14 @@ class BoundModel:
         keys = self.compiled.coef_names
         beta = np.empty((self.n, len(keys)))
         for k, key in enumerate(keys):
-            beta[:, k] = np.broadcast_to(np.asarray(self._eval(self.spec.effective[key].tree, False), float),
-                                         (self.n,))
+            beta[:, k] = np.broadcast_to(np.asarray(self._eval(self.spec.effective[key].tree, False), float), (self.n,))
         for nest in self.spec.nests:
             mu = beta[:, keys.index(nest.scale)]
             if ((mu <= 0) | (mu > 1)).any():
-                raise SpecError(f"{self.spec.name}: nest scale {nest.scale} must be in (0, 1], "
-                                f"got values from {mu.min():g} to {mu.max():g}")  # type: ignore[call-overload]  # numpy stubs lack a no-argument min/max overload for this array
+                raise SpecError(
+                    f"{self.spec.name}: nest scale {nest.scale} must be in (0, 1], "
+                    f"got values from {mu.min():g} to {mu.max():g}"  # type: ignore[call-overload]  # numpy stubs: no-argument min/max
+                )
         return beta
 
     def _coef(self, name: str) -> np.ndarray:
@@ -555,7 +628,7 @@ class BoundModel:
         """Utilities per chooser and alternative. Shadow prices, when bound, are
         added as their own term; shadow=False leaves the price out but keeps
         zones with a zero target unavailable (used to strip it from logsums)."""
-        if self._U0 is None:                    # computed once, reused every iteration
+        if self._U0 is None:  # computed once, reused every iteration
             U = np.einsum("njk,nk->nj", self.X, self.beta) + self.fixed
             self._U0 = np.where(self.avail, U, -np.inf)
         if self._sp_term is None:
@@ -598,7 +671,7 @@ class BoundModel:
             raise SpecError(f"{self.spec.name}: shadow prices given but the spec has no shadow_price block")
         if not hasattr(self, "X"):
             raise SpecError("with_shadow needs a fully bound model")
-        self.utilities()                       # make sure the shared base is computed
+        self.utilities()  # make sure the shared base is computed
         out = copy.copy(self)
         out.shadow = prices
         if prices is None:
@@ -633,8 +706,10 @@ class BoundModel:
             labels, by_name = self.choosers[by].cast(pl.String).to_numpy().astype(str), by
         else:
             return pl.DataFrame({"zone": self.alt_ids, "attractions": w @ P})
-        frames = [pl.DataFrame({by_name: sgm, "zone": self.alt_ids, "attractions": w[labels == sgm] @ P[labels == sgm]})
-                  for sgm in sorted(set(labels.tolist()))]
+        frames = [
+            pl.DataFrame({by_name: sgm, "zone": self.alt_ids, "attractions": w[labels == sgm] @ P[labels == sgm]})
+            for sgm in sorted(set(labels.tolist()))
+        ]
         return pl.concat(frames)
 
     def _tree(self):
@@ -717,8 +792,7 @@ class BoundModel:
             raise DataError(f"{self.spec.name}: weight column {weight!r} must be finite and >= 0")
         return w
 
-    def branch(self, weight: str, into: str, values: dict | None = None,
-               min_weight: float = 0.0) -> pl.DataFrame:
+    def branch(self, weight: str, into: str, values: dict | None = None, min_weight: float = 0.0) -> pl.DataFrame:
         """Split each row into one row per alternative, weight x probability.
 
         The outcome goes in column `into` (mapped through `values` if given),
@@ -775,45 +849,83 @@ class BoundModel:
 
     def explain(self, chooser_id) -> pl.DataFrame:
         """Term-by-term utility breakdown for one chooser."""
-        one = self.compiled.bind(self.ctx, self.choosers.filter(pl.col(self.id_col) == chooser_id),
-                                 apply_filter=False, shadow=self.shadow)
+        one = self.compiled.bind(
+            self.ctx, self.choosers.filter(pl.col(self.id_col) == chooser_id), apply_filter=False, shadow=self.shadow
+        )
         rows = []
         template = bool(self.spec.alternatives_from)
         U, P = one.utilities()[0], one.probabilities()[0]
         for j, alt_name in enumerate(one.alt_names):
             alt = self.spec.alternatives[0 if template else j]
             for term in alt.terms:
-                value = np.broadcast_to(np.asarray(one._eval(term.expr.tree, template), dtype=float),
-                                        (1, one.J) if template else (1,))
+                value = np.broadcast_to(
+                    np.asarray(one._eval(term.expr.tree, template), dtype=float), (1, one.J) if template else (1,)
+                )
                 x = float(value[0, j] if template else value[0])
                 b = 1.0 if term.coef is None else float(one._coef(term.coef)[0])
-                rows.append({"alternative": str(alt_name), "term": term.source, "coefficient": term.coef,
-                             "beta": b, "x": x, "contribution": b * x, "available": None, "probability": None})
+                rows.append(
+                    {
+                        "alternative": str(alt_name),
+                        "term": term.source,
+                        "coefficient": term.coef,
+                        "beta": b,
+                        "x": x,
+                        "contribution": b * x,
+                        "available": None,
+                        "probability": None,
+                    }
+                )
             if one._sp_term is not None:
                 sp = float(one._sp_term[0, j])
-                rows.append({"alternative": str(alt_name), "term": "shadow_price", "coefficient": None,
-                             "beta": 1.0, "x": sp, "contribution": sp, "available": None, "probability": None})
-            rows.append({"alternative": str(alt_name), "term": "= utility", "coefficient": None,
-                         "beta": None, "x": None, "contribution": float(U[j]),
-                         "available": bool(one.avail[0, j]), "probability": float(P[j])})
+                rows.append(
+                    {
+                        "alternative": str(alt_name),
+                        "term": "shadow_price",
+                        "coefficient": None,
+                        "beta": 1.0,
+                        "x": sp,
+                        "contribution": sp,
+                        "available": None,
+                        "probability": None,
+                    }
+                )
+            rows.append(
+                {
+                    "alternative": str(alt_name),
+                    "term": "= utility",
+                    "coefficient": None,
+                    "beta": None,
+                    "x": None,
+                    "contribution": float(U[j]),
+                    "available": bool(one.avail[0, j]),
+                    "probability": float(P[j]),
+                }
+            )
         return pl.DataFrame(rows)
 
     def design_matrix(self, choices: pl.DataFrame | None = None) -> pl.DataFrame:
         """Long (chooser x alternative) table for estimation software."""
         names = self.compiled.coef_names
         X = self.X.reshape(-1, len(names))
-        long = pl.DataFrame({
-            "chooser_id": np.repeat(self.ids, self.J),
-            "alternative": np.tile(np.asarray([str(a) for a in self.alt_names]), self.n),
-            **{c: X[:, k] for k, c in enumerate(names)},
-            "fixed": self.fixed.ravel(),
-            "available": self.avail.ravel(),
-        })
+        long = pl.DataFrame(
+            {
+                "chooser_id": np.repeat(self.ids, self.J),
+                "alternative": np.tile(np.asarray([str(a) for a in self.alt_names]), self.n),
+                **{c: X[:, k] for k, c in enumerate(names)},
+                "fixed": self.fixed.ravel(),
+                "available": self.avail.ravel(),
+            }
+        )
         if choices is not None:
-            chosen = choices.select(pl.col(choices.columns[0]).alias("chooser_id"),
-                                    pl.col(choices.columns[1]).cast(pl.String).alias("_choice"))
-            long = long.join(chosen, on="chooser_id", how="left", maintain_order="left").with_columns(
-                chosen=pl.col("alternative") == pl.col("_choice")).drop("_choice")
+            chosen = choices.select(
+                pl.col(choices.columns[0]).alias("chooser_id"),
+                pl.col(choices.columns[1]).cast(pl.String).alias("_choice"),
+            )
+            long = (
+                long.join(chosen, on="chooser_id", how="left", maintain_order="left")
+                .with_columns(chosen=pl.col("alternative") == pl.col("_choice"))
+                .drop("_choice")
+            )
         return long
 
 

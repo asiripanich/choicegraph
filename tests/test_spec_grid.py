@@ -1,4 +1,5 @@
 """alternatives_from: {grid: ...}: a spec builds its own alternatives table."""
+
 import sys
 from pathlib import Path
 
@@ -13,8 +14,13 @@ from choicegraph import DataContext, SpecError, compile_model, parse_spec  # noq
 
 
 def spec(alts_from, utility="p.b_dur * alt.duration"):
-    return {"model": "schedule", "unit": "tours", "alternatives": ["tdd"], "alternatives_from": alts_from,
-            "utilities": {"tdd": utility}}
+    return {
+        "model": "schedule",
+        "unit": "tours",
+        "alternatives": ["tdd"],
+        "alternatives_from": alts_from,
+        "utilities": {"tdd": utility},
+    }
 
 
 GRID = {"grid": {"start": "5..23", "end": "start..23"}, "columns": {"duration": "end - start"}}
@@ -25,7 +31,7 @@ def test_grid_matches_activitysim_tdd_table():
     t = m.alternatives_table
     assert m.alternatives_from == "tdd"
     assert t.columns == ["tdd", "start", "end", "duration"]
-    assert t.height == 190                                   # MTC's departure-duration alternatives
+    assert t.height == 190  # MTC's departure-duration alternatives
     assert t["tdd"].to_list() == list(range(190))
     assert t.row(0) == (0, 5, 5, 0) and t.row(1) == (1, 5, 6, 1) and t.row(189) == (189, 23, 23, 0)
     assert (t["end"] >= t["start"]).all()
@@ -36,25 +42,29 @@ def test_lists_and_number_ends():
     assert t.height == 6 and t["period"].to_list() == ["am"] * 3 + ["pm"] * 3
 
 
-@pytest.mark.parametrize("bad, msg", [
-    ({"grid": {"end": "start..23"}}, "not an earlier grid column"),
-    ({"grid": {"start": "5-23"}}, "range like 5..23"),
-    ({"grid": {"tdd": "1..3"}}, "id column"),
-    ({"grid": {"start": "1..3"}, "columns": {"d": "end - start"}}, "not grid columns"),
-    ({"rows": {"start": "1..3"}}, "unknown keys"),
-])
+@pytest.mark.parametrize(
+    "bad, msg",
+    [
+        ({"grid": {"end": "start..23"}}, "not an earlier grid column"),
+        ({"grid": {"start": "5-23"}}, "range like 5..23"),
+        ({"grid": {"tdd": "1..3"}}, "id column"),
+        ({"grid": {"start": "1..3"}, "columns": {"d": "end - start"}}, "not grid columns"),
+        ({"rows": {"start": "1..3"}}, "unknown keys"),
+    ],
+)
 def test_grid_errors(bad, msg):
     with pytest.raises(SpecError, match=msg):
         parse_spec(spec(bad))
 
 
 def test_model_reads_alt_columns_from_its_grid():
-    m = compile_model(parse_spec(spec({"grid": {"start": "8..9", "end": "start..10"},
-                                        "columns": {"duration": "end - start"}})),
-                      coefficients={"b_dur": 1.0})
+    m = compile_model(
+        parse_spec(spec({"grid": {"start": "8..9", "end": "start..10"}, "columns": {"duration": "end - start"}})),
+        coefficients={"b_dur": 1.0},
+    )
     tours = pl.DataFrame({"tour_id": [1, 2]})
     ctx = DataContext({"tours": tours}, {"tours": "tour_id"})
     P = m.bind(ctx, tours).probabilities()
-    dur = np.array([0, 1, 2, 0, 1])                          # (8,8) (8,9) (8,10) (9,9) (9,10)
+    dur = np.array([0, 1, 2, 0, 1])  # (8,8) (8,9) (8,10) (9,9) (9,10)
     expect = np.exp(dur) / np.exp(dur).sum()
     assert np.allclose(P, expect[None, :])

@@ -7,6 +7,7 @@ OUT_PERIOD 8 -> AM, IN_PERIOD 14 -> MD, duration 6.
 Full 25-zone choice set (no sampling, correction row dropped); shadow pricing off as in the example.
 annotate_persons_school.csv (skim_dict.lookup with fixed periods) is NumPy glue below.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -17,16 +18,30 @@ from asim_mtc.common import RUNS
 from asim_mtc.models import _dutil as du, _location as loc
 
 STEP = "school_location"
-SEGMENTS = {3: "university", 2: "highschool", 1: "gradeschool"}       # school_segment -> size segment
+SEGMENTS = {3: "university", 2: "highschool", 1: "gradeschool"}  # school_segment -> size segment
 OUT_HOUR, IN_HOUR = 8, 14
 
 
 def build():
     du.build_mode_nontour()
-    du.import_sample("school_location.yaml", STEP, "persons", "school_segment",
-                     {"university": 3, "highschool": 2, "gradeschool": 1}, SEGMENTS, "home_zone_id")
-    return du.import_location("school_location.yaml", STEP, "persons", "school_segment",
-                              {"university": 3, "highschool": 2, "gradeschool": 1}, SEGMENTS, "home_zone_id")
+    du.import_sample(
+        "school_location.yaml",
+        STEP,
+        "persons",
+        "school_segment",
+        {"university": 3, "highschool": 2, "gradeschool": 1},
+        SEGMENTS,
+        "home_zone_id",
+    )
+    return du.import_location(
+        "school_location.yaml",
+        STEP,
+        "persons",
+        "school_segment",
+        {"university": 3, "highschool": 2, "gradeschool": 1},
+        SEGMENTS,
+        "home_zone_id",
+    )
 
 
 def zones(env):
@@ -34,8 +49,9 @@ def zones(env):
 
 
 def choosers_for(persons, households, lu):
-    pm = du.persons_merged(persons, households, lu).filter(pl.col("is_student")
-                                                           & pl.col("school_segment").is_in(list(SEGMENTS)))
+    pm = du.persons_merged(persons, households, lu).filter(
+        pl.col("is_student") & pl.col("school_segment").is_in(list(SEGMENTS))
+    )
     purpose = pl.when(pl.col("school_segment") == 3).then(pl.lit("univ")).otherwise(pl.lit("school"))
     return du.logsum_columns(pm, "home_zone_id", OUT_HOUR, IN_HOUR, purpose)
 
@@ -47,8 +63,10 @@ def annotate(persons, env):
     sz = np.where(has, s, h)
     dist = np.asarray(env.skims.matrix("DIST", "MD"))
     sov = np.asarray(env.skims.matrix("SOV_TIME", "MD"))
-    return persons.with_columns(distance_to_school=pl.Series(np.where(has, dist[h, sz], np.nan)),
-                                roundtrip_auto_time_to_school=pl.Series(np.where(has, sov[h, sz] + sov[sz, h], 0.0)))
+    return persons.with_columns(
+        distance_to_school=pl.Series(np.where(has, dist[h, sz], np.nan)),
+        roundtrip_auto_time_to_school=pl.Series(np.where(has, sov[h, sz] + sov[sz, h], 0.0)),
+    )
 
 
 def run(state: dict, env) -> dict:
@@ -56,13 +74,18 @@ def run(state: dict, env) -> dict:
     b = loc.bind(env, STEP, ch, zones(env), "persons", "person_id")
     choice, ls = loc.choose(b, env, STEP)
     res = pl.DataFrame({"person_id": ch["person_id"], "school_zone_id": choice, "school_location_logsum": ls})
-    p = state["persons"].drop([c for c in res.columns[1:] if c in state["persons"].columns]).join(res, on="person_id", how="left")
+    p = (
+        state["persons"]
+        .drop([c for c in res.columns[1:] if c in state["persons"].columns])
+        .join(res, on="person_id", how="left")
+    )
     state["persons"] = annotate(p.with_columns(pl.col("school_zone_id").fill_null(-1)), env)
     return state
 
 
 def check(n_seeds=10, env=None):
     from asim_mtc.env import Env
+
     env = env or Env.load()
     t = du.Timer()
     Z, D = zones(env), loc.dist_matrix(env)
@@ -76,8 +99,9 @@ def check(n_seeds=10, env=None):
         ch = choosers_for(per, hh, env.lu)
         b = loc.bind(env, STEP, ch, Z, "persons", "person_id")
         P = b.probabilities()
-        got = ch.select("person_id").join(res.select("person_id", "school_zone_id", "school_location_logsum"),
-                                          on="person_id", how="left")
+        got = ch.select("person_id").join(
+            res.select("person_id", "school_zone_id", "school_location_logsum"), on="person_id", how="left"
+        )
         act = got["school_zone_id"].to_numpy()
         orig = ch["home_zone_id"].to_numpy()
         zc, db, me, ma = loc.compare_location(P, b.alt_ids, act, orig, D, STEP)
@@ -91,16 +115,21 @@ def check(n_seeds=10, env=None):
             ids0 = ids
             Q = loc.sample_probs(env, f"{STEP}_sample", ch, Z, "persons", "person_id")
             Ps = loc.sampled_expectation(b.utilities(), Q)
-        frames += loc.sampled_rows(P, Ps, b.alt_ids, act, STEP)       # Monte Carlo over ActivitySim's sampling
+        frames += loc.sampled_rows(P, Ps, b.alt_ids, act, STEP)  # Monte Carlo over ActivitySim's sampling
         if s == 0:
             smp = st.read(loc.SAMPLES_RUN, "school_location_sample", STEP)
-            extra = loc.sample_check(b, ch["person_id"].to_numpy(), smp, "person_id",
-                                     got["school_location_logsum"].to_numpy())
+            extra = loc.sample_check(
+                b, ch["person_id"].to_numpy(), smp, "person_id", got["school_location_logsum"].to_numpy()
+            )
             ds = st.read(R, "school_destination_size", "initialize_households").sort("zone_id")
-            extra["size_term_max_abs_diff"] = float(max(np.abs(Z[f"size_{n}"].to_numpy() - ds[n].to_numpy()).max()
-                                                        for n in SEGMENTS.values()))
-    extra.update(mean_dist_expected=round(float(np.mean(mexp)), 4), mean_dist_asim=round(float(np.mean(mact)), 4),
-                 check_seconds=t())
+            extra["size_term_max_abs_diff"] = float(
+                max(np.abs(Z[f"size_{n}"].to_numpy() - ds[n].to_numpy()).max() for n in SEGMENTS.values())
+            )
+    extra.update(
+        mean_dist_expected=round(float(np.mean(mexp)), 4),
+        mean_dist_asim=round(float(np.mean(mact)), 4),
+        check_seconds=t(),
+    )
     return loc.write(loc.pooled_table(frames, extra), STEP)
 
 

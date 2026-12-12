@@ -12,6 +12,7 @@ household_id * 10 + vehicle_num as in ActivitySim, linked to the household
 vehicle_num start empty, for vehicle_type_choice to fill. The rows last for the
 year, since next year's auto ownership makes them again.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -19,7 +20,7 @@ import polars as pl
 
 from choicegraph.spec import SpecError
 
-CARS = "auto_ownership"          # the households column auto_ownership's as: makes
+CARS = "auto_ownership"  # the households column auto_ownership's as: makes
 
 
 def initialize_vehicles(ctx) -> None:
@@ -34,7 +35,7 @@ def initialize_vehicles(ctx) -> None:
     entity = ctx.project.declarations.entities["vehicles"]
     df = pl.DataFrame({"vehicle_id": parent * 10 + num, "vehicle_num": num})
     weight = np.repeat(hh["weight"].to_numpy(), n) if "weight" in hh.columns else None
-    for a in entity.attrs:                       # filled later, by vehicle_type_choice
+    for a in entity.attrs:  # filled later, by vehicle_type_choice
         if a not in df.columns:
             df = df.with_columns(pl.lit(None).alias(a))
     if weight is not None:

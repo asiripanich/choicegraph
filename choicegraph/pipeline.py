@@ -4,6 +4,7 @@ Each step reads a context, returns its own result table, and the pipeline
 attaches the result to a NEW context for later steps. Nothing is edited in
 place, so every intermediate state can be checkpointed and inspected.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -23,8 +24,8 @@ from .spec import SpecError
 class Step:
     name: str
     model: CompiledModel
-    writes: str                      # "table.column" the result is attached to
-    how: str = "simulate"            # simulate | eet
+    writes: str  # "table.column" the result is attached to
+    how: str = "simulate"  # simulate | eet
     chunk_size: int | None = None
 
     @property
@@ -32,8 +33,9 @@ class Step:
         return {str(r) for r in self.model.spec.requires()}
 
 
-def run_pipeline(steps: list[Step], ctx: DataContext, streams: RandomStreams,
-                 checkpoint_dir: str | Path | None = None) -> tuple[DataContext, dict[str, pl.DataFrame]]:
+def run_pipeline(
+    steps: list[Step], ctx: DataContext, streams: RandomStreams, checkpoint_dir: str | Path | None = None
+) -> tuple[DataContext, dict[str, pl.DataFrame]]:
     results: dict[str, pl.DataFrame] = {}
     for step in steps:
         table, column = step.writes.split(".")
@@ -46,7 +48,7 @@ def run_pipeline(steps: list[Step], ctx: DataContext, streams: RandomStreams,
             out.write_parquet(Path(checkpoint_dir) / f"{step.name}.parquet")
         base = ctx.table(table)
         merged = base.join(out.rename({column: "_new"}), on=id_col, how="left", maintain_order="left")
-        if column in base.columns:       # filtered-out rows keep their old value
+        if column in base.columns:  # filtered-out rows keep their old value
             merged = merged.with_columns(pl.coalesce("_new", column).alias(column)).drop("_new")
         else:
             merged = merged.rename({"_new": column})
@@ -66,10 +68,10 @@ TREATMENTS = ("solve", "freeze_prices", "freeze_locations")
 @dataclass
 class ShadowPriceResult:
     prices: ShadowPrices
-    targets: np.ndarray               # (segments, zones), zones in prices.zone_ids order
-    attractions: np.ndarray           # modelled, same shape
+    targets: np.ndarray  # (segments, zones), zones in prices.zone_ids order
+    attractions: np.ndarray  # modelled, same shape
     iterations: int
-    history: list                     # max relative error after each evaluation
+    history: list  # max relative error after each evaluation
     converged: bool
     treatment: str = "solve"
     evaluator: _NumpyEvaluator | _KernelEvaluator | None = None  # for logsums with or without the shadow price term
@@ -85,7 +87,8 @@ class ShadowPriceResult:
         with np.errstate(divide="ignore", invalid="ignore"):
             rel = np.where(T > 0, (A - T) / T, np.where(A > 0, np.inf, 0.0))
         return self.prices.to_frame().with_columns(
-            target=pl.Series(T.ravel()), modelled=pl.Series(A.ravel()), relative_error=pl.Series(rel.ravel()))
+            target=pl.Series(T.ravel()), modelled=pl.Series(A.ravel()), relative_error=pl.Series(rel.ravel())
+        )
 
     def logsums(self, shadow: bool = True) -> np.ndarray:
         """Destination logsum per chooser at these prices. shadow=False strips
@@ -145,10 +148,19 @@ def _evaluator(model, ctx, weight, kernel, dtype):
     return _NumpyEvaluator(model, ctx, weight)
 
 
-def solve_shadow_prices(model: CompiledModel, ctx: DataContext, weight: str | None = None, *,
-                        start: ShadowPrices | None = None, max_iter: int = 50, tol: float = 0.005,
-                        damping: float = 1.0, kernel=None, dtype=np.float64,
-                        save: str | Path | None = None) -> ShadowPriceResult:
+def solve_shadow_prices(
+    model: CompiledModel,
+    ctx: DataContext,
+    weight: str | None = None,
+    *,
+    start: ShadowPrices | None = None,
+    max_iter: int = 50,
+    tol: float = 0.005,
+    damping: float = 1.0,
+    kernel=None,
+    dtype=np.float64,
+    save: str | Path | None = None,
+) -> ShadowPriceResult:
     """Iterate sp += damping * ln(T / A) until the largest relative error over
     zones with a target is below `tol` (0.5% by default).
 
@@ -163,8 +175,9 @@ def solve_shadow_prices(model: CompiledModel, ctx: DataContext, weight: str | No
     sp = ShadowPrices.from_targets(ev.zone_ids, segments, T)
     if start is not None:
         warm = start.with_segments(segments)
-        sp = ShadowPrices(ev.zone_ids, segments, np.where(T > 0, np.nan_to_num(warm.aligned(ev.zone_ids),
-                                                                                 neginf=0.0), -np.inf))
+        sp = ShadowPrices(
+            ev.zone_ids, segments, np.where(T > 0, np.nan_to_num(warm.aligned(ev.zone_ids), neginf=0.0), -np.inf)
+        )
     history, converged, A = [], False, None
     for it in range(max_iter + 1):
         A = ev.attractions(sp)
@@ -182,8 +195,15 @@ def solve_shadow_prices(model: CompiledModel, ctx: DataContext, weight: str | No
     return ShadowPriceResult(sp, T, A, it, history, converged, "solve", ev)
 
 
-def apply_shadow_prices(model: CompiledModel, ctx: DataContext, prices: ShadowPrices,
-                        weight: str | None = None, *, kernel=None, dtype=np.float64) -> ShadowPriceResult:
+def apply_shadow_prices(
+    model: CompiledModel,
+    ctx: DataContext,
+    prices: ShadowPrices,
+    weight: str | None = None,
+    *,
+    kernel=None,
+    dtype=np.float64,
+) -> ShadowPriceResult:
     """Freeze prices (appraisal switch 3): use the given prices as they are, for
     example a base run's in a project run, and report how far attractions miss
     the targets instead of re-solving."""
@@ -201,15 +221,24 @@ def apply_shadow_prices(model: CompiledModel, ctx: DataContext, prices: ShadowPr
 class DestinationResult:
     """Output of a constrained destination step: the chosen or branched rows,
     and the shadow prices with their report."""
+
     rows: pl.DataFrame
     shadow: ShadowPriceResult
     treatment: str
 
 
-def run_destination(model: CompiledModel, ctx: DataContext, *, weight: str | None = None,
-                    into: str = "dest_zone", how: str = "branch", streams: RandomStreams | None = None,
-                    treatment: str = "solve", base: DestinationResult | None = None,
-                    **solve_options) -> DestinationResult:
+def run_destination(
+    model: CompiledModel,
+    ctx: DataContext,
+    *,
+    weight: str | None = None,
+    into: str = "dest_zone",
+    how: str = "branch",
+    streams: RandomStreams | None = None,
+    treatment: str = "solve",
+    base: DestinationResult | None = None,
+    **solve_options,
+) -> DestinationResult:
     """A shadow-priced destination step with the appraisal treatments.
 
     treatment

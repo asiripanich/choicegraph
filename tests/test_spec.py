@@ -1,4 +1,5 @@
 """Spec grammar: p. parameters, indexes, templates, derived locals, WTP space, Box-Cox."""
+
 import sys
 from pathlib import Path
 
@@ -31,9 +32,16 @@ def mode7():
 
 
 def make_spec(utilities, **extra):
-    return parse_spec({"model": "m", "unit": "tours", "od": OD,
-                       "alternatives": list(extra.pop("alternatives", utilities)),
-                       "utilities": utilities, **extra})
+    return parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "od": OD,
+            "alternatives": list(extra.pop("alternatives", utilities)),
+            "utilities": utilities,
+            **extra,
+        }
+    )
 
 
 # ---------------------------------------------------------------- the user's draft
@@ -49,29 +57,35 @@ def test_draft_with_fixes_loads_and_expands():
     keys = set(m.effective)
     assert {"b_cost*wtp_auto_time", "b_cost*wtp_ivt[ferry]", "asc[train,person.income_group]"} <= keys
     assert {"od.ferry_transfers", "household.autos", "person.income_group"} <= {str(r) for r in m.requires()}
-    assert "person.value_of_time" not in {str(r) for r in m.requires()}       # unused local adds no need
+    assert "person.value_of_time" not in {str(r) for r in m.requires()}  # unused local adds no need
     assert [(n.name, n.scale) for n in m.nests] == [("auto", "mu_auto"), ("pt", "mu_pt")]
 
 
 # ---------------------------------------------------------------- grammar
-@pytest.mark.parametrize("utility, message", [
-    ("b_cost * od.car_time", "unknown name 'b_cost'; parameters need the p. prefix"),
-    ("p.b * od.car_time[0]", "only parameters can be indexed"),
-    ("p.b * p.x[p.y]", "a parameter index must be"),
-    ("p.b * open(od.dist)", "unknown function"),
-    ("p.b * od.dist.km", "not a data reference or parameter"),
-])
+@pytest.mark.parametrize(
+    "utility, message",
+    [
+        ("b_cost * od.car_time", "unknown name 'b_cost'; parameters need the p. prefix"),
+        ("p.b * od.car_time[0]", "only parameters can be indexed"),
+        ("p.b * p.x[p.y]", "a parameter index must be"),
+        ("p.b * open(od.dist)", "unknown function"),
+        ("p.b * od.dist.km", "not a data reference or parameter"),
+    ],
+)
 def test_grammar_errors(utility, message):
     with pytest.raises(SpecError, match=message):
         make_spec({"a": utility, "b": "p.k"})
 
 
-@pytest.mark.parametrize("extra, message", [
-    ({"derived": {"x": "p.b * od.dist"}}, "derived variables are data only"),
-    ({"availability": {"a": "od.dist < p.limit"}}, "availability conditions are data only"),
-    ({"type": "nested_logit"}, "no nests are given"),
-    ({"nests": {"n": {"scale": "od.dist", "members": ["a", "b"]}}}, "the scale must be a parameter"),
-])
+@pytest.mark.parametrize(
+    "extra, message",
+    [
+        ({"derived": {"x": "p.b * od.dist"}}, "derived variables are data only"),
+        ({"availability": {"a": "od.dist < p.limit"}}, "availability conditions are data only"),
+        ({"type": "nested_logit"}, "no nests are given"),
+        ({"nests": {"n": {"scale": "od.dist", "members": ["a", "b"]}}}, "the scale must be a parameter"),
+    ],
+)
 def test_structure_errors(extra, message):
     with pytest.raises(SpecError, match=message):
         make_spec({"a": "p.ka + p.b * od.dist", "b": "p.kb"}, **extra)
@@ -86,12 +100,20 @@ def test_template_errors():
 
 # ---------------------------------------------------------------- same model, different spellings
 def test_wtp_space_equals_preference_space(ctx):
-    wtp = make_spec({"car": "p.b_cost * (od.car_cost + p.wtp_time * od.car_time)",
-              "pt": "p.asc_pt + p.b_cost * (od.pt_fare + p.wtp_time * od.pt_ivt)"},
-             availability={"pt": "od.pt_ivt < 999"})
-    pref = make_spec({"car": "p.b_cost * od.car_cost + p.b_time * od.car_time",
-               "pt": "p.asc_pt + p.b_cost * od.pt_fare + p.b_time * od.pt_ivt"},
-              availability={"pt": "od.pt_ivt < 999"})
+    wtp = make_spec(
+        {
+            "car": "p.b_cost * (od.car_cost + p.wtp_time * od.car_time)",
+            "pt": "p.asc_pt + p.b_cost * (od.pt_fare + p.wtp_time * od.pt_ivt)",
+        },
+        availability={"pt": "od.pt_ivt < 999"},
+    )
+    pref = make_spec(
+        {
+            "car": "p.b_cost * od.car_cost + p.b_time * od.car_time",
+            "pt": "p.asc_pt + p.b_cost * od.pt_fare + p.b_time * od.pt_ivt",
+        },
+        availability={"pt": "od.pt_ivt < 999"},
+    )
     b_cost, wtp_time = -0.3, 0.25
     P1 = compile_model(wtp, {"b_cost": b_cost, "wtp_time": wtp_time, "asc_pt": -0.2}).bind(ctx).probabilities()
     P2 = compile_model(pref, {"b_cost": b_cost, "b_time": b_cost * wtp_time, "asc_pt": -0.2}).bind(ctx).probabilities()
@@ -114,8 +136,8 @@ def test_most_specific_index_wins(ctx, mode7):
     b = mode7.bind(ctx)
     k = mode7.coef_names.index("asc[train,hh.income_group]")
     group = ctx.related(b.choosers, "hh", "income_group")
-    assert np.allclose(b.beta[group == "low", k], 0.1)          # asc,train|low
-    assert np.allclose(b.beta[group != "low", k], -0.2)         # asc,train|*
+    assert np.allclose(b.beta[group == "low", k], 0.1)  # asc,train|low
+    assert np.allclose(b.beta[group != "low", k], -0.2)  # asc,train|*
 
 
 def test_missing_index_value_is_reported(ctx, mode7):
@@ -128,11 +150,14 @@ def test_boxcox_parameter_is_applied_when_bound(ctx, mode7):
     walk = mode7.spec.alternative_names.index("walk")
     b = mode7.bind(ctx)
     ok = b.avail[:, walk]
-    flat = mode7.with_coefficients(mode7.coefficients.with_columns(
-        value=pl.when(pl.col("name") == "lambda_walk").then(0.0).otherwise(pl.col("value")))).bind(ctx)
+    flat = mode7.with_coefficients(
+        mode7.coefficients.with_columns(
+            value=pl.when(pl.col("name") == "lambda_walk").then(0.0).otherwise(pl.col("value"))
+        )
+    ).bind(ctx)
     k_a, k_b = (mode7.coef_names.index(c) for c in ("asc_walk[hh.income_group]", "b_walk_dist"))
     dist = b._resolve(next(r for r in mode7.spec.requires() if str(r) == "od.dist"), False)
-    expected = flat.beta[ok, k_a] + flat.beta[ok, k_b] * np.log(dist[ok])        # lambda = 0 -> log
+    expected = flat.beta[ok, k_a] + flat.beta[ok, k_b] * np.log(dist[ok])  # lambda = 0 -> log
     assert np.allclose(flat.utilities()[ok, walk], expected)
     assert not np.allclose(flat.utilities()[ok, walk], b.utilities()[ok, walk])
 
@@ -148,20 +173,21 @@ def test_design_matrix_columns_are_effective_coefficients(ctx, mode7):
 # ---------------------------------------------------------------- compiled kernel
 @pytest.mark.slow
 def test_kernel_runs_the_wtp_model_and_matches_numpy():
-    dest = compile_model(load_spec(EX / "specs/work_destination.yaml"),
-                         submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))})
+    dest = compile_model(
+        load_spec(EX / "specs/work_destination.yaml"),
+        submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))},
+    )
     mode = dest.submodels["tour_mode"]
     ctx = build_fractional_context(zones=12)
     seg = car.bind(ctx).branch(weight="w", into="cars", values=CARS)
     ctx = ctx.with_table("segments", seg, id_column=BRANCH_ID)
-    ctx = ctx.with_table("tours", seg.with_columns(w=pl.col("w") * freq.bind(ctx).expected(TOURS)),
-                         id_column=BRANCH_ID)
+    ctx = ctx.with_table("tours", seg.with_columns(w=pl.col("w") * freq.bind(ctx).expected(TOURS)), id_column=BRANCH_ID)
     R = numpy_path(ctx, dest, mode)
     fused = compile_fused(dest, mode)
     M = fused.run(ctx, "w")
     for key, m in M.items():
         assert np.allclose(m, R.get(key, 0.0), rtol=1e-10, atol=1e-10), key
     kinds = {(alt, key): kind for _, alt, key, kind in fused.explain_terms()}
-    assert kinds[("walk", "b_walk_dist")] == "od"                       # boxcox with fixed lambda
-    assert kinds[("bus", "b_cost*wtp_ivt[bus]")] == "mixed"             # skim / income
+    assert kinds[("walk", "b_walk_dist")] == "od"  # boxcox with fixed lambda
+    assert kinds[("bus", "b_cost*wtp_ivt[bus]")] == "mixed"  # skim / income
     assert kinds[("train", "asc[train,hh.income_group]")] == "segment"

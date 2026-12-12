@@ -2,13 +2,17 @@
 
 python -m asim_mtc.fractional_parity OUT_CSV --ours DIR ... --asim DIR ...
 Uses the same metric names and the same pass rule as asim_mtc.compare."""
+
 from __future__ import annotations
 import argparse
 import polars as pl
 from asim_mtc import compare, fractional
 
 MAP = {  # fractional step/by -> compare metric prefix
-    ("auto_ownership", "all"): ("auto ownership", lambda a: f"households with {a[-1]}{'+' if a[-1] == '4' else ''} cars"),
+    ("auto_ownership", "all"): (
+        "auto ownership",
+        lambda a: f"households with {a[-1]}{'+' if a[-1] == '4' else ''} cars",
+    ),
     ("tour_mode (coarse)", "mandatory"): ("tour mode", lambda a: f"mandatory {a}"),
     ("tour_mode (coarse)", "non_mandatory"): ("tour mode", lambda a: f"non_mandatory {a}"),
     ("tour_mode (coarse)", "joint"): ("tour mode", lambda a: f"joint {a}"),
@@ -27,7 +31,9 @@ def frac_frame(dirs) -> pl.DataFrame:
                 out.append((sec, name(r["alternative"]), "share", r["segments"], i))
             elif r["step"] == "non_mandatory_tour_destination (coarse)" and r["by"].startswith("mean distance"):
                 out.append(("tour destination", "mean non_mandatory tour distance (miles)", "rate", r["segments"], i))
-    return pl.DataFrame(out, schema=["section", "metric", "kind", "value", "run"], orient="row").with_columns(source=pl.lit("fractional"))
+    return pl.DataFrame(out, schema=["section", "metric", "kind", "value", "run"], orient="row").with_columns(
+        source=pl.lit("fractional")
+    )
 
 
 if __name__ == "__main__":

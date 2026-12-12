@@ -13,6 +13,7 @@ Import:
   utility p.ext[...] = log-probability per alternative, indexed by (ptype, has_mandatory_tour, has_joint_tour,
   nonmandatory_tour_type), see build_extension().
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -25,8 +26,16 @@ from asim_mtc.models import _dutil as du, _location as loc
 STEP = "non_mandatory_tour_frequency"
 EXT = "nmtf_extension"
 TYPES = ["escort", "shopping", "othmaint", "othdiscr", "eatout", "social"]
-GLUE = {"max_window", "_JOINT_TOURS", "num_hh_joint_tours", "num_hh_joint_shop_tours", "num_hh_joint_eatout_tours",
-        "num_hh_joint_maint_tours", "num_hh_joint_social_tours", "num_hh_joint_othdiscr_tours"}
+GLUE = {
+    "max_window",
+    "_JOINT_TOURS",
+    "num_hh_joint_tours",
+    "num_hh_joint_shop_tours",
+    "num_hh_joint_eatout_tours",
+    "num_hh_joint_maint_tours",
+    "num_hh_joint_social_tours",
+    "num_hh_joint_othdiscr_tours",
+}
 
 
 def alternatives() -> pl.DataFrame:
@@ -56,9 +65,18 @@ def build(out=SPECS):
         rows.append({"Label": r["Label"], "Description": "", "Expression": r["Expression"], "Coefficient": c})
     pl.DataFrame(rows).write_csv(du.SRC / f"{STEP}.csv")
     altcols = [c for c in alternatives().columns if c != "alt_id"]
-    m = imp.import_spec(du.SRC / f"{STEP}.csv", {}, model=STEP, unit="persons", constants=const,
-                        names={c: f"alt.{c}" for c in altcols}, template=template, segment="chooser.ptype",
-                        alternatives_from="nmtf_alts", derived=derived)
+    m = imp.import_spec(
+        du.SRC / f"{STEP}.csv",
+        {},
+        model=STEP,
+        unit="persons",
+        constants=const,
+        names={c: f"alt.{c}" for c in altcols},
+        template=template,
+        segment="chooser.ptype",
+        alternatives_from="nmtf_alts",
+        derived=derived,
+    )
     m.skipped = skipped + m.skipped
     m.write(out)
     build_extension(out)
@@ -73,12 +91,17 @@ def build_extension(out=SPECS):
         cum = [r["0_tours"], r["1_tours"], r["2_tours"]]
         p = [cum[0], cum[1] - cum[0], cum[2] - cum[1]]
         key = f"{r['ptype']}|{r['has_mandatory_tour']}|{r['has_joint_tour']}|{r['nonmandatory_tour_type']}"
-        rows += [("ext", f"x{k}|{key}", float(np.log(max(p[k], 1e-300)))) for k in range(3)]   # log-probability
+        rows += [("ext", f"x{k}|{key}", float(np.log(max(p[k], 1e-300)))) for k in range(3)]  # log-probability
     pl.DataFrame(rows, schema=["name", "index", "value"], orient="row").write_csv(SPECS / f"{EXT}.csv")
     idx = "chooser.ptype, chooser.has_mandatory_tour, chooser.has_joint_tour, chooser.nonmandatory_tour_type"
-    spec = {"model": EXT, "type": "mnl", "unit": "persons", "coefficients": f"{EXT}.csv",
-            "alternatives": ["x0", "x1", "x2"],
-            "utilities": {f"x{k}": f"p.ext['x{k}', {idx}]" for k in range(3)}}
+    spec = {
+        "model": EXT,
+        "type": "mnl",
+        "unit": "persons",
+        "coefficients": f"{EXT}.csv",
+        "alternatives": ["x0", "x1", "x2"],
+        "utilities": {f"x{k}": f"p.ext['x{k}', {idx}]" for k in range(3)},
+    }
     (SPECS / f"{EXT}.yaml").write_text(imp.dump_yaml(spec))
 
 
@@ -86,11 +109,21 @@ def build_extension(out=SPECS):
 def joint_counts(tours: pl.DataFrame | None, persons: pl.DataFrame) -> pl.DataFrame:
     """num_hh_joint_*_tours (household counts of joint tours; 'maint' as in the CSV, which matches none)."""
     out = persons.select("person_id", "household_id")
-    jt = (tours.filter(pl.col("tour_category").cast(pl.String) == "joint")
-          .with_columns(pl.col("tour_type").cast(pl.String)) if tours is not None else None)
-    spec = {"num_hh_joint_tours": None, "num_hh_joint_shop_tours": "shopping", "num_hh_joint_eatout_tours": "eatout",
-            "num_hh_joint_maint_tours": "maint", "num_hh_joint_social_tours": "social",
-            "num_hh_joint_othdiscr_tours": "othdiscr"}
+    jt = (
+        tours.filter(pl.col("tour_category").cast(pl.String) == "joint").with_columns(
+            pl.col("tour_type").cast(pl.String)
+        )
+        if tours is not None
+        else None
+    )
+    spec = {
+        "num_hh_joint_tours": None,
+        "num_hh_joint_shop_tours": "shopping",
+        "num_hh_joint_eatout_tours": "eatout",
+        "num_hh_joint_maint_tours": "maint",
+        "num_hh_joint_social_tours": "social",
+        "num_hh_joint_othdiscr_tours": "othdiscr",
+    }
     for col, ty in spec.items():
         if jt is None or jt.height == 0:
             out = out.with_columns(pl.lit(0).alias(col))
@@ -111,7 +144,8 @@ def windows_for(persons, tours, jtp) -> np.ndarray:
         if jtp is not None and jtp.height:
             j = jtp.select("tour_id", "person_id").join(
                 t.filter(pl.col("tour_category").cast(pl.String) == "joint").select("tour_id", "start", "end"),
-                on="tour_id")
+                on="tour_id",
+            )
             spans += list(zip(j["person_id"].to_list(), j["start"].to_list(), j["end"].to_list()))
     return du.windows_from_tours(persons["person_id"].to_numpy(), spans)
 
@@ -125,8 +159,9 @@ def choosers_for(persons, households, lu, tours, jtp=None, windows=None):
 
 
 def bind(env, ch):
-    return env.model(STEP).bind(env.ctx({"persons": ch, "nmtf_alts": alternatives()},
-                                        {"persons": "person_id", "nmtf_alts": "alt_id"}))
+    return env.model(STEP).bind(
+        env.ctx({"persons": ch, "nmtf_alts": alternatives()}, {"persons": "person_id", "nmtf_alts": "alt_id"})
+    )
 
 
 # ---------------------------------------------------------------- extension and tours
@@ -140,7 +175,8 @@ def extension_choosers(ch: pl.DataFrame, counts: pl.DataFrame, t_idx: int) -> pl
     pre = ch.select("person_id", "ptype", "num_mand", "num_joint_tours").with_columns(
         has_mandatory_tour=(pl.col("num_mand") > 0).cast(pl.Int64),
         has_joint_tour=(pl.col("num_joint_tours") > 0).cast(pl.Int64),
-        nonmandatory_tour_type=pl.lit(t_idx + 1))
+        nonmandatory_tour_type=pl.lit(t_idx + 1),
+    )
     return elig.select("person_id").join(pre, on="person_id", how="left")
 
 
@@ -154,8 +190,11 @@ def extend(env, ch, counts):
         b = model.bind(env.ctx({"persons": e}, {"persons": "person_id"}))
         add = np.array([int(x[1]) for x in b.choose(env.streams.step(f"{EXT}_{ty}"))])
         upd = pl.DataFrame({"person_id": e["person_id"], "_add": add})
-        counts = counts.join(upd, on="person_id", how="left").with_columns(
-            (pl.col(ty) + pl.col("_add").fill_null(0)).alias(ty)).drop("_add")
+        counts = (
+            counts.join(upd, on="person_id", how="left")
+            .with_columns((pl.col(ty) + pl.col("_add").fill_null(0)).alias(ty))
+            .drop("_add")
+        )
     return counts.drop("_tot0")
 
 
@@ -170,9 +209,13 @@ def annotate(persons, tours):
     t = tours.with_columns(pl.col("tour_type").cast(pl.String), pl.col("tour_category").cast(pl.String))
     cnt = t.group_by("person_id").agg(
         num_non_mand=(pl.col("tour_category") == "non_mandatory").sum(),
-        num_escort_tours=(pl.col("tour_type") == "escort").sum(), num_eatout_tours=(pl.col("tour_type") == "eatout").sum(),
-        num_shop_tours=(pl.col("tour_type") == "shopping").sum(), num_maint_tours=(pl.col("tour_type") == "othmaint").sum(),
-        num_discr_tours=(pl.col("tour_type") == "othdiscr").sum(), num_social_tours=(pl.col("tour_type") == "social").sum())
+        num_escort_tours=(pl.col("tour_type") == "escort").sum(),
+        num_eatout_tours=(pl.col("tour_type") == "eatout").sum(),
+        num_shop_tours=(pl.col("tour_type") == "shopping").sum(),
+        num_maint_tours=(pl.col("tour_type") == "othmaint").sum(),
+        num_discr_tours=(pl.col("tour_type") == "othdiscr").sum(),
+        num_social_tours=(pl.col("tour_type") == "social").sum(),
+    )
     cols = cnt.columns[1:]
     p = persons.drop(cols + ["num_non_escort_tours"], strict=False).join(cnt, on="person_id", how="left")
     p = p.with_columns(*[pl.col(c).fill_null(0).cast(pl.Int8) for c in cols])
@@ -180,8 +223,9 @@ def annotate(persons, tours):
 
 
 def run(state: dict, env) -> dict:
-    ch = choosers_for(state["persons"], state["households"], env.lu, state.get("tours"),
-                      state.get("joint_tour_participants"))
+    ch = choosers_for(
+        state["persons"], state["households"], env.lu, state.get("tours"), state.get("joint_tour_participants")
+    )
     b = bind(env, ch)
     alt = b.choose(env.streams.step(STEP)).astype(np.int64)
     a = alternatives()
@@ -200,12 +244,15 @@ def _ptype_windows(R, persons):
     w = st.read(R, "person_windows", "joint_tour_scheduling")
     idc = "person_id" if "person_id" in w.columns else w.columns[-1]
     cols = [str(c) for c in range(4, 25)]
-    w = persons.select("person_id").join(w.rename({idc: "person_id"}) if idc != "person_id" else w, on="person_id", how="left")
+    w = persons.select("person_id").join(
+        w.rename({idc: "person_id"}) if idc != "person_id" else w, on="person_id", how="left"
+    )
     return w.select(cols).fill_null(0).to_numpy().astype(np.int8)
 
 
 def check(n_seeds=10, env=None):
     from asim_mtc.env import Env
+
     env = env or Env.load()
     t = du.Timer()
     a = alternatives()
@@ -241,31 +288,54 @@ def check(n_seeds=10, env=None):
         E_ext = np.zeros((ch.height, len(TYPES)))
         V_ext = np.zeros((ch.height, len(TYPES)))
         for i, ty in enumerate(TYPES):
-            e = extension_choosers(ch, pl.DataFrame({"person_id": ch["person_id"], **{c: [int(A[:, k].max())] * ch.height
-                                                                                     for k, c in enumerate(TYPES)},
-                                                     }).with_columns(**{c: (1 if c == ty else 0) for c in TYPES if c != ty}), i)
+            e = extension_choosers(
+                ch,
+                pl.DataFrame(
+                    {
+                        "person_id": ch["person_id"],
+                        **{c: [int(A[:, k].max())] * ch.height for k, c in enumerate(TYPES)},
+                    }
+                ).with_columns(**{c: (1 if c == ty else 0) for c in TYPES if c != ty}),
+                i,
+            )
             pe = ext_model.bind(env.ctx({"persons": e}, {"persons": "person_id"})).probabilities()
             E_ext[:, i] = pe @ np.array([0, 1, 2])
             V_ext[:, i] = pe @ np.array([0, 1, 4]) - E_ext[:, i] ** 2
-        elig = ((tot >= 1) & (tot <= 4))[:, None] & maxed                      # alts x types
+        elig = ((tot >= 1) & (tot <= 4))[:, None] & maxed  # alts x types
         exp_cnt = P @ A + (P @ elig.astype(float)) * E_ext
-        m2 = P @ (A ** 2) + (P @ (elig * (2 * A)).astype(float)) * E_ext + (P @ elig.astype(float)) * (V_ext + E_ext ** 2)
-        var = m2 - exp_cnt ** 2
-        nm = res_t.filter(pl.col("tour_category").cast(pl.String) == "non_mandatory").with_columns(pl.col("tour_type").cast(pl.String))
+        m2 = P @ (A**2) + (P @ (elig * (2 * A)).astype(float)) * E_ext + (P @ elig.astype(float)) * (V_ext + E_ext**2)
+        var = m2 - exp_cnt**2
+        nm = res_t.filter(pl.col("tour_category").cast(pl.String) == "non_mandatory").with_columns(
+            pl.col("tour_type").cast(pl.String)
+        )
         for k, ty in enumerate(TYPES):
-            frames.append(pl.DataFrame({"step": f"{STEP}:tours", "alt": ty, "expected": round(float(exp_cnt[:, k].sum()), 1),
-                                        "asim": int((nm["tour_type"] == ty).sum()), "sd": round(float(np.sqrt(var[:, k].sum())), 1),
-                                        "z": 0.0}))
+            frames.append(
+                pl.DataFrame(
+                    {
+                        "step": f"{STEP}:tours",
+                        "alt": ty,
+                        "expected": round(float(exp_cnt[:, k].sum()), 1),
+                        "asim": int((nm["tour_type"] == ty).sum()),
+                        "sd": round(float(np.sqrt(var[:, k].sum())), 1),
+                        "z": 0.0,
+                    }
+                )
+            )
         # extension alone, on ActivitySim's own frequency choices
-        counts = pl.DataFrame({"person_id": ch["person_id"], "alt_id": act}).join(a.select("alt_id", *TYPES), on="alt_id")
+        counts = pl.DataFrame({"person_id": ch["person_id"], "alt_id": act}).join(
+            a.select("alt_id", *TYPES), on="alt_id"
+        )
         cnt_asim = nm.group_by("person_id", "tour_type").agg(pl.len().alias("n"))
         for i, ty in enumerate(TYPES):
             e = extension_choosers(ch, counts, i)
             if e.height == 0:
                 continue
             pe = ext_model.bind(env.ctx({"persons": e}, {"persons": "person_id"})).probabilities()
-            got = e.select("person_id").join(cnt_asim.filter(pl.col("tour_type") == ty), on="person_id", how="left") \
+            got = (
+                e.select("person_id")
+                .join(cnt_asim.filter(pl.col("tour_type") == ty), on="person_id", how="left")
                 .join(counts.select("person_id", ty), on="person_id")
+            )
             add = (got["n"].fill_null(0) - got[ty]).to_numpy()
             frames.append(chk.compare(pe, [0, 1, 2], add, f"{STEP}:extension:{ty}"))
         # bookkeeping: tour rows rebuilt from ActivitySim's own (extended) counts = ActivitySim's rows
@@ -273,15 +343,27 @@ def check(n_seeds=10, env=None):
         wide = wide.with_columns(*[pl.lit(0, pl.UInt32).alias(c) for c in TYPES if c not in wide.columns])
         mine = make_tours(per, wide)
         key = ["person_id", "tour_type", "tour_type_num"]
-        j = mine.join(nm.with_columns(pl.col("tour_category").cast(pl.String)), on=key, how="full", suffix="_asim",
-                      coalesce=True)
-        cols = ["tour_type_count", "tour_num", "tour_count", "tour_category", "number_of_participants", "origin",
-                "household_id"]
-        bad = j.filter(pl.any_horizontal(*[pl.col(c).cast(pl.String).ne_missing(pl.col(c + "_asim").cast(pl.String))
-                                           for c in cols]))
+        j = mine.join(
+            nm.with_columns(pl.col("tour_category").cast(pl.String)), on=key, how="full", suffix="_asim", coalesce=True
+        )
+        cols = [
+            "tour_type_count",
+            "tour_num",
+            "tour_count",
+            "tour_category",
+            "number_of_participants",
+            "origin",
+            "household_id",
+        ]
+        bad = j.filter(
+            pl.any_horizontal(
+                *[pl.col(c).cast(pl.String).ne_missing(pl.col(c + "_asim").cast(pl.String)) for c in cols]
+            )
+        )
         tour_rows_diff += bad.height + abs(mine.height - nm.height)
-    out = loc.pooled_table(frames, {"max_window_differing": win_diff, "tour_rows_differing": tour_rows_diff,
-                                    "check_seconds": t()})
+    out = loc.pooled_table(
+        frames, {"max_window_differing": win_diff, "tour_rows_differing": tour_rows_diff, "check_seconds": t()}
+    )
     return loc.write(out, STEP)
 
 

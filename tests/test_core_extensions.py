@@ -1,4 +1,5 @@
 """Packages found in installed extensions, and project files over an extension's."""
+
 import shutil
 from pathlib import Path
 
@@ -24,8 +25,7 @@ def ext_project(tmp_path, monkeypatch):
     proj.mkdir()
     for f in ("data.py",):
         shutil.copy(URBAN / f, proj / f)
-    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]",
-                                                          "packages: [travel]")
+    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]", "packages: [travel]")
     text = text.replace("each_year: [demography, landuse, travel]", "each_year: [travel]")
     (proj / "project.yaml").write_text(text)
     return proj, ext
@@ -50,8 +50,9 @@ def test_project_file_replaces_the_extensions_file(ext_project):
     coef = pl.read_csv(ext / "models" / "tour_mode.csv")
     col = "value" if "value" in coef.columns else coef.columns[-1]
     name = coef.columns[0]
-    coef = coef.with_columns(pl.when(pl.col(name) == "asc_bike").then(pl.col(col) - 5.0)
-                             .otherwise(pl.col(col)).alias(col))
+    coef = coef.with_columns(
+        pl.when(pl.col(name) == "asc_bike").then(pl.col(col) - 5.0).otherwise(pl.col(col)).alias(col)
+    )
     coef.write_csv(local / "tour_mode.csv")
     over = choicegraph.open(proj, households=300)
     assert extensions.package_roots(proj, "travel") == [proj / "packages" / "travel", ext]
@@ -77,11 +78,16 @@ def _use_tour_mode(proj, ext, models_yaml, step_extra=""):
     (ext / "models.yaml").write_text(models_yaml)
     local = proj / "packages" / "travel"
     (local / "models").mkdir(parents=True)
-    for f in ("tour_mode.yaml", "tour_mode.csv"):             # the project owns spec and coefficients
+    for f in ("tour_mode.yaml", "tour_mode.csv"):  # the project owns spec and coefficients
         shutil.copy(ext / "models" / f, local / "models" / f)
-    text = (ext / "package.yaml").read_text().replace(
-        "  - model: models/tour_mode.yaml\n",
-        "  - use: travel.tour_mode\n    spec: models/tour_mode.yaml\n" + step_extra)
+    text = (
+        (ext / "package.yaml")
+        .read_text()
+        .replace(
+            "  - model: models/tour_mode.yaml\n",
+            "  - use: travel.tour_mode\n    spec: models/tour_mode.yaml\n" + step_extra,
+        )
+    )
     (local / "package.yaml").write_text(text)
 
 
@@ -101,10 +107,14 @@ def test_use_step_checks_the_choosers_and_the_projects_keys(ext_project):
     proj, ext = ext_project
     _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: persons}\n")
     assert any("is chosen by persons, but the spec has tours choosing" in p for p in describe(proj).problems)
-    _use_tour_mode_again = lambda extra: (shutil.rmtree(proj / "packages"),
-                                          _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: tours}\n", extra))
-    for extra, says in (("    as: mode\n", "the extension's model says the rest"),
-                        ("    with: {sample: 3}\n", "has no kind")):
+    _use_tour_mode_again = lambda extra: (
+        shutil.rmtree(proj / "packages"),
+        _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: tours}\n", extra),
+    )
+    for extra, says in (
+        ("    as: mode\n", "the extension's model says the rest"),
+        ("    with: {sample: 3}\n", "has no kind"),
+    ):
         _use_tour_mode_again(extra)
         try:
             problems = describe(proj).problems

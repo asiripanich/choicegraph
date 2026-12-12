@@ -1,4 +1,5 @@
 """Compiled destination x mode kernel: must match the NumPy path, and refuse what it cannot do."""
+
 import sys
 from pathlib import Path
 
@@ -34,9 +35,14 @@ def test_terms_are_sorted_by_what_they_vary_with():
 
 def _mode_variant(availability=None, **alts):
     utilities = {"car": "p.b_ivt * od.car_time", "walk": "p.asc_walk + p.b_walk * od.dist", **alts}
-    raw = {"model": "tour_mode", "unit": "tours",
-           "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
-           "alternatives": list(utilities), "utilities": utilities, "availability": availability or {}}
+    raw = {
+        "model": "tour_mode",
+        "unit": "tours",
+        "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
+        "alternatives": list(utilities),
+        "utilities": utilities,
+        "availability": availability or {},
+    }
     return parse_spec(raw)
 
 
@@ -58,11 +64,16 @@ def test_mixed_availability_is_refused():
 
 
 def test_deep_nests_are_refused():
-    raw = {"model": "tour_mode", "unit": "tours",
-           "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
-           "alternatives": ["a", "b", "c"],
-           "utilities": {"a": "p.k_a * od.dist", "b": "p.k_b * od.dist", "c": "p.k_c * od.dist"},
-           "nests": {"inner": {"scale": "p.mu_i", "members": ["a", "b"]},
-                     "outer": {"scale": "p.mu_o", "members": ["inner", "c"]}}}
+    raw = {
+        "model": "tour_mode",
+        "unit": "tours",
+        "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
+        "alternatives": ["a", "b", "c"],
+        "utilities": {"a": "p.k_a * od.dist", "b": "p.k_b * od.dist", "c": "p.k_c * od.dist"},
+        "nests": {
+            "inner": {"scale": "p.mu_i", "members": ["a", "b"]},
+            "outer": {"scale": "p.mu_o", "members": ["inner", "c"]},
+        },
+    }
     with pytest.raises(FusedSpecError, match="deeper than one level"):
         compile_fused(dest, _compile(parse_spec(raw)))

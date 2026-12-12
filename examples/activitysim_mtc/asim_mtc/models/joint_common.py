@@ -7,6 +7,7 @@ persons is the longest run of periods both have available, counting only the inn
 (overlap.rle drops the buffer columns). Checked against ActivitySim's rle on random windows
 and against the traced time_window_overlap values.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -24,7 +25,7 @@ def availability(person_ids: np.ndarray, tours: pl.DataFrame) -> np.ndarray:
     for pid, s, e in zip(t["person_id"].to_list(), t["start"].to_list(), t["end"].to_list()):
         s, e = int(s), int(e)
         if e - s > 1:
-            A[pos[int(pid)], s + 1 - FIRST:e - FIRST] = 0
+            A[pos[int(pid)], s + 1 - FIRST : e - FIRST] = 0
     return A
 
 
@@ -43,9 +44,13 @@ def pairs(persons: pl.DataFrame) -> pl.DataFrame:
     """ActivitySim's person_pairs: every pair person1 < person2 in a household with p2p_type aa/ac/cc."""
     p = persons.select("household_id", "person_id", pl.col("adult").cast(pl.Int8))
     pp = p.join(p, on="household_id", suffix="_2").filter(pl.col("person_id") < pl.col("person_id_2"))
-    return pp.with_columns(p2p_type=pl.col("adult") + pl.col("adult_2")).with_columns(
-        p2p_type=pl.col("p2p_type").replace_strict({0: "cc", 1: "ac", 2: "aa"}, return_dtype=pl.String)
-    ).select("household_id", pl.col("person_id").alias("person1"), pl.col("person_id_2").alias("person2"), "p2p_type")
+    return (
+        pp.with_columns(p2p_type=pl.col("adult") + pl.col("adult_2"))
+        .with_columns(p2p_type=pl.col("p2p_type").replace_strict({0: "cc", 1: "ac", 2: "aa"}, return_dtype=pl.String))
+        .select(
+            "household_id", pl.col("person_id").alias("person1"), pl.col("person_id_2").alias("person2"), "p2p_type"
+        )
+    )
 
 
 def _pair_overlaps(persons: pl.DataFrame, tours: pl.DataFrame) -> pl.DataFrame:
@@ -63,8 +68,9 @@ def _wide(df: pl.DataFrame, key: str) -> pl.DataFrame:
     w = df.group_by(key, "p2p_type").agg(pl.col("max_overlap").max())
     out = df.select(key).unique()
     for c in ("aa", "cc", "ac"):
-        out = out.join(w.filter(pl.col("p2p_type") == c).select(key, pl.col("max_overlap").alias(c)), on=key,
-                       how="left")
+        out = out.join(
+            w.filter(pl.col("p2p_type") == c).select(key, pl.col("max_overlap").alias(c)), on=key, how="left"
+        )
     return out.with_columns(pl.col(c).fill_null(0) for c in ("aa", "cc", "ac"))
 
 
@@ -72,22 +78,31 @@ def hh_overlaps(households: pl.DataFrame, persons: pl.DataFrame, tours: pl.DataF
     """hh_time_window_overlap: household_id, aa, cc, ac (max over pairs of that type, 0 when none)."""
     p = persons.filter(pl.col("household_id").is_in(households["household_id"].implode()))
     w = _wide(_pair_overlaps(p, tours), "household_id")
-    return households.select("household_id").join(w, on="household_id", how="left").with_columns(
-        pl.col(c).fill_null(0) for c in ("aa", "cc", "ac"))
+    return (
+        households.select("household_id")
+        .join(w, on="household_id", how="left")
+        .with_columns(pl.col(c).fill_null(0) for c in ("aa", "cc", "ac"))
+    )
 
 
 def person_overlaps(persons: pl.DataFrame, tours: pl.DataFrame) -> pl.DataFrame:
     """person_time_window_overlap: person_id, aa, cc, ac (each person's max over the pairs it is in)."""
     po = _pair_overlaps(persons, tours)
-    long = pl.concat([po.select(pl.col("person1").alias("person_id"), "p2p_type", "max_overlap"),
-                      po.select(pl.col("person2").alias("person_id"), "p2p_type", "max_overlap")])
+    long = pl.concat(
+        [
+            po.select(pl.col("person1").alias("person_id"), "p2p_type", "max_overlap"),
+            po.select(pl.col("person2").alias("person_id"), "p2p_type", "max_overlap"),
+        ]
+    )
     w = _wide(long, "person_id")
-    return persons.select("person_id").join(w, on="person_id", how="left").with_columns(
-        pl.col(c).fill_null(0) for c in ("aa", "cc", "ac"))
+    return (
+        persons.select("person_id")
+        .join(w, on="person_id", how="left")
+        .with_columns(pl.col(c).fill_null(0) for c in ("aa", "cc", "ac"))
+    )
 
 
 def ptype_counts(households: pl.DataFrame, persons: pl.DataFrame, exprs: dict) -> pl.DataFrame:
     """households + one count column per {name: polars person filter} (0 where none)."""
     agg = persons.group_by("household_id").agg(**{k: v.cast(pl.Int32).sum() for k, v in exprs.items()})
-    return households.join(agg, on="household_id", how="left").with_columns(
-        pl.col(k).fill_null(0) for k in exprs)
+    return households.join(agg, on="household_id", how="left").with_columns(pl.col(k).fill_null(0) for k in exprs)

@@ -1,5 +1,6 @@
 """Shadow pricing: spec, targets, convergence (fractional and micro, NumPy and
 compiled kernel), and the four appraisal switches."""
+
 import sys
 from pathlib import Path
 
@@ -13,8 +14,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 from choicegraph import (  # noqa: E402
-    DataContext, RandomStreams, ShadowPrices, Skims, SpecError, apply_shadow_prices, compile_model,
-    load_spec, parse_spec, run_destination, solve_shadow_prices,
+    DataContext,
+    RandomStreams,
+    ShadowPrices,
+    Skims,
+    SpecError,
+    apply_shadow_prices,
+    compile_model,
+    load_spec,
+    parse_spec,
+    run_destination,
+    solve_shadow_prices,
 )
 from choicegraph.fused import compile_fused  # noqa: E402
 from run_fractional import mode, tours_from_segments  # noqa: E402
@@ -84,12 +94,15 @@ def test_spec_parses_shadow_price_block():
     assert {"dest.jobs", "hh.income_group"} <= names
 
 
-@pytest.mark.parametrize("block, message", [
-    ("shadow_price: {target: chooser.x}", "dest"),
-    ("shadow_price: {target: dest.jobs, segment: od.dist}", "segment"),
-    ("shadow_price: {target: dest.jobs, weight: 2}", "weight"),
-    ("shadow_price: dest.jobs", "mapping"),
-])
+@pytest.mark.parametrize(
+    "block, message",
+    [
+        ("shadow_price: {target: chooser.x}", "dest"),
+        ("shadow_price: {target: dest.jobs, segment: od.dist}", "segment"),
+        ("shadow_price: {target: dest.jobs, weight: 2}", "weight"),
+        ("shadow_price: dest.jobs", "mapping"),
+    ],
+)
 def test_spec_rejects_bad_shadow_price(block, message):
     with pytest.raises(SpecError, match=message):
         parse_spec(yaml.safe_load(BASE_YAML + block))
@@ -146,7 +159,7 @@ def test_parquet_roundtrip(tmp_path, dsp, frac):
 def test_converges_fractional_numpy(dsp, frac):
     res = solve_shadow_prices(dsp, frac, "w")
     assert res.converged and res.max_relative_error < TOL
-    assert res.history[0] > TOL                       # it had work to do
+    assert res.history[0] > TOL  # it had work to do
     np.testing.assert_allclose(res.attractions.sum(1), res.targets.sum(1), rtol=1e-9)
 
 
@@ -172,8 +185,9 @@ def test_kernel_matches_numpy(dsp, frac, kernel):
     a = solve_shadow_prices(dsp, frac, "w")
     b = solve_shadow_prices(dsp, frac, "w", kernel=kernel)
     assert a.iterations == b.iterations
-    np.testing.assert_allclose(np.nan_to_num(a.prices.values, neginf=-1e9),
-                               np.nan_to_num(b.prices.values, neginf=-1e9), atol=1e-9)
+    np.testing.assert_allclose(
+        np.nan_to_num(a.prices.values, neginf=-1e9), np.nan_to_num(b.prices.values, neginf=-1e9), atol=1e-9
+    )
     np.testing.assert_allclose(a.logsums(), b.logsums(), atol=1e-9)
     np.testing.assert_allclose(a.logsums(shadow=False), b.logsums(shadow=False), atol=1e-9)
 
@@ -191,7 +205,7 @@ def test_kernel_float32_halves_memory_and_converges(dsp, frac, kernel):
 def test_kernel_od_matrices_hit_targets(dsp, frac, kernel):
     res = solve_shadow_prices(dsp, frac, "w", kernel=kernel)
     od = kernel.run(frac, "w", shadow=res.prices)
-    by_dest = sum(m for m in od.values()).sum(0)       # zones in skim order
+    by_dest = sum(m for m in od.values()).sum(0)  # zones in skim order
     pos = {z: i for i, z in enumerate(frac.skims.zone_ids.tolist())}
     by_dest = by_dest[[pos[z] for z in res.prices.zone_ids.tolist()]]
     rel = np.abs(by_dest - res.targets.sum(0)) / res.targets.sum(0)
@@ -199,8 +213,7 @@ def test_kernel_od_matrices_hit_targets(dsp, frac, kernel):
 
 
 def test_zero_target_zone_is_unavailable(dsp, frac):
-    zones = frac.table("zones").with_columns(
-        jobs=pl.when(pl.col("zone_id") == 103).then(0.0).otherwise(pl.col("jobs")))
+    zones = frac.table("zones").with_columns(jobs=pl.when(pl.col("zone_id") == 103).then(0.0).otherwise(pl.col("jobs")))
     ctx = frac.with_table("zones", zones)
     res = solve_shadow_prices(dsp, ctx, "w")
     j = int(np.flatnonzero(res.prices.zone_ids == 103)[0])
@@ -243,13 +256,12 @@ def test_project_resolved_meets_targets(dsp, frac, base):
 
 def test_project_frozen_prices_reports_misses(dsp, frac, base):
     resolved = run_destination(dsp, project(frac), weight="w", how="branch", base=base)
-    frozen = run_destination(dsp, project(frac), weight="w", how="branch", base=base,
-                             treatment="freeze_prices")
+    frozen = run_destination(dsp, project(frac), weight="w", how="branch", base=base, treatment="freeze_prices")
     assert frozen.treatment == "freeze_prices"
     np.testing.assert_array_equal(frozen.shadow.prices.values, base.shadow.prices.values)
-    assert frozen.shadow.max_relative_error > TOL      # the project pulls demand off target
+    assert frozen.shadow.max_relative_error > TOL  # the project pulls demand off target
     report = frozen.shadow.report().filter(pl.col("zone") == PROJECT_ZONE)
-    assert (report["relative_error"] > TOL).all()      # overshoot at the improved zone
+    assert (report["relative_error"] > TOL).all()  # overshoot at the improved zone
     j = int(np.flatnonzero(frozen.shadow.prices.zone_ids == PROJECT_ZONE)[0])
     assert frozen.shadow.attractions[:, j].sum() > resolved.shadow.attractions[:, j].sum()
     # re-solving the prices claws the benefit back, so frozen prices give the larger gain
@@ -260,8 +272,7 @@ def test_project_frozen_prices_reports_misses(dsp, frac, base):
 
 
 def test_project_frozen_locations_reuses_base(dsp, frac, base):
-    frozen = run_destination(dsp, project(frac), weight="w", how="branch", base=base,
-                             treatment="freeze_locations")
+    frozen = run_destination(dsp, project(frac), weight="w", how="branch", base=base, treatment="freeze_locations")
     assert frozen.rows.equals(base.rows)
     resolved = run_destination(dsp, project(frac), weight="w", how="branch", base=base)
     assert not resolved.rows.equals(base.rows)
@@ -277,7 +288,7 @@ def test_treatments_need_a_base(dsp, frac):
 def test_apply_prices_from_parquet(tmp_path, dsp, frac, base):
     base.shadow.prices.save(tmp_path / "base.parquet")
     again = apply_shadow_prices(dsp, frac, ShadowPrices.load(tmp_path / "base.parquet"), "w")
-    assert again.max_relative_error < TOL             # same data, same prices, still on target
+    assert again.max_relative_error < TOL  # same data, same prices, still on target
 
 
 def test_models_without_block_refuse_prices(frac):

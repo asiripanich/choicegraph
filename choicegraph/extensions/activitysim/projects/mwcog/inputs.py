@@ -5,6 +5,7 @@ household and person CSV files, renames the same columns, and loads the skims.
 Zones keep their TAZ numbers, which is how skims.omx numbers them and how
 ActivitySim writes zone ids in its output tables.
 """
+
 from pathlib import Path
 
 import polars as pl
@@ -16,7 +17,7 @@ PERSONS = {"AGEP": "age"}
 
 
 def build(world, year, *, data_dir, skim_store, households=None, workplaces=None, **_):
-    root = Path(__file__).resolve().parent         # paths in project.yaml are relative to the project
+    root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
 
@@ -43,8 +44,9 @@ def build(world, year, *, data_dir, skim_store, households=None, workplaces=None
         path = (root / workplaces).resolve()
         work = pl.read_parquet(path) if path.suffix == ".parquet" else pl.read_csv(path, infer_schema_length=None)
         work = work.select("person_id", "workplace_zone_id", "workplace_location_logsum")
-        work = work.with_columns(work_zone=pl.when(pl.col("workplace_zone_id") >= 0)
-                                 .then(pl.col("workplace_zone_id")))          # -1: no work place
+        work = work.with_columns(
+            work_zone=pl.when(pl.col("workplace_zone_id") >= 0).then(pl.col("workplace_zone_id"))
+        )  # -1: no work place
         per = per.join(work.drop("workplace_zone_id"), on="person_id", how="left")
     else:
         per = per.with_columns(work_zone=pl.lit(None, pl.Int64), workplace_location_logsum=pl.lit(None, pl.Float64))

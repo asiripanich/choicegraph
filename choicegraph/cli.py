@@ -1,14 +1,15 @@
 """The choicegraph command.
 
-    choicegraph graph   examples/urban                  # Mermaid text to stdout
-    choicegraph graph   examples/urban -o urban.html    # drawing, lint and Mermaid in one page
-    choicegraph graph   examples/urban -o urban.svg     # also .dot, .json, .mmd, .md
-    choicegraph lint    examples/urban
-    choicegraph run     examples/urban --out runs/base  # the run order in project.yaml
-    choicegraph run     examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
-    choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
-    choicegraph explain runs/base tour_mode --year 2031 --shares
+choicegraph graph   examples/urban                  # Mermaid text to stdout
+choicegraph graph   examples/urban -o urban.html    # drawing, lint and Mermaid in one page
+choicegraph graph   examples/urban -o urban.svg     # also .dot, .json, .mmd, .md
+choicegraph lint    examples/urban
+choicegraph run     examples/urban --out runs/base  # the run order in project.yaml
+choicegraph run     examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
+choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
+choicegraph explain runs/base tour_mode --year 2031 --shares
 """
+
 from __future__ import annotations
 
 import argparse
@@ -44,18 +45,21 @@ def _pairs(items: list[str] | None, flag: str) -> dict:
 
 def cmd_graph(args) -> int:
     from .core.graph import FORMATS, SUFFIX, describe, to_html, to_svg
+
     g = describe(args.project, _packages(args.packages))
     fmt = args.format or (SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
     if fmt is None:
-        raise SystemExit(f"cannot tell the format from {args.out!r}; pass --format "
-                         f"({', '.join(FORMATS)})")
+        raise SystemExit(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(FORMATS)})")
     text = {"svg": to_svg, "html": to_html}[fmt](g, io=True) if args.io and fmt in ("svg", "html") else FORMATS[fmt](g)
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
-        print(f"wrote {args.out} ({fmt}): {sum(n.kind == 'model' for n in g.nodes.values())} models, "
-              f"{sum(n.kind == 'entity' for n in g.nodes.values())} entities", file=sys.stderr)
+        print(
+            f"wrote {args.out} ({fmt}): {sum(n.kind == 'model' for n in g.nodes.values())} models, "
+            f"{sum(n.kind == 'entity' for n in g.nodes.values())} entities",
+            file=sys.stderr,
+        )
     else:
         sys.stdout.write(text)
     if g.problems:
@@ -65,11 +69,14 @@ def cmd_graph(args) -> int:
 
 def cmd_lint(args) -> int:
     from .core.graph import describe
+
     g = describe(args.project, _packages(args.packages))
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if not g.problems:
-        print(f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
-              f"(names and links checked; data is not loaded)")
+        print(
+            f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
+            f"(names and links checked; data is not loaded)"
+        )
         return 0
     print(f"{g.name}: {len(g.problems)} problems")
     for p in g.problems:
@@ -81,20 +88,26 @@ def cmd_run(args) -> int:
     from .core.project import Project, ProjectDecl
     from .data import DataError
     from .core.graph import describe
+
     problems = describe(args.project, _packages(args.packages)).problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
     t = time.perf_counter()
     try:
-        project = Project(ProjectDecl.load(args.project), _packages(args.packages), run_id=args.run_id,
-                          **_pairs(args.option, "--option"))
+        project = Project(
+            ProjectDecl.load(args.project),
+            _packages(args.packages),
+            run_id=args.run_id,
+            **_pairs(args.option, "--option"),
+        )
         last = [None]
 
         def progress(year, package):
             if not args.quiet and year != last[0]:
                 print(f"  {year}", end="", flush=True)
                 last[0] = year
+
         print(f"running {project.decl.name} ({args.mode})", end="", flush=True)
         project.simulate(years=args.years, mode=args.mode, base=not args.no_base, progress=progress)
     except (SpecError, DataError, KeyError, ValueError) as exc:
@@ -109,6 +122,7 @@ def cmd_run(args) -> int:
 
 def cmd_explain(args) -> int:
     from .core.project import Project
+
     project = Project.load(args.run)
     filters = {"model": args.model, **_pairs(args.where, "--where")}
     if args.year is not None:
@@ -128,12 +142,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     g = sub.add_parser("graph", help="draw the model system: entities, links, models, inputs and run order")
     g.add_argument("project", help="project folder (holds project.yaml)")
-    g.add_argument("-o", "--out", help="file to write; the format follows the extension "
-                                       "(.html .svg .dot .json .mmd .md). Without it, Mermaid goes to stdout")
+    g.add_argument(
+        "-o",
+        "--out",
+        help="file to write; the format follows the extension "
+        "(.html .svg .dot .json .mmd .md). Without it, Mermaid goes to stdout",
+    )
     g.add_argument("--format", choices=["mermaid", "dot", "json", "svg", "html"])
     g.add_argument("--packages", help="comma-separated subset of packages")
-    g.add_argument("--io", action="store_true", help="in .svg and .html, also draw a line from each step to the "
-                                                     "entities it chooses, chooses from and writes")
+    g.add_argument(
+        "--io",
+        action="store_true",
+        help="in .svg and .html, also draw a line from each step to the entities it chooses, chooses from and writes",
+    )
     g.set_defaults(fn=cmd_graph)
 
     lint = sub.add_parser("lint", help="check declarations, models, links and measures without loading data")
@@ -166,7 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):    # graph labels use arrows; Windows pipes default to cp1252
+    for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if getattr(stream, "encoding", "utf-8").lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     try:

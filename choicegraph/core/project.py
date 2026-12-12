@@ -29,6 +29,7 @@ Each package runs its steps in order. A model step logs every choice, then
     link: building     moves the chooser to the chosen entity (a dated link)
     then: steps.fn     calls fn(step, result) to apply anything else
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -46,8 +47,17 @@ from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY
 from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
-from .choice import (ChoiceResult, EntityChoice, JointModel, compile_any, load_model, run_entity, run_joint,
-                     run_match, run_named)
+from .choice import (
+    ChoiceResult,
+    EntityChoice,
+    JointModel,
+    compile_any,
+    load_model,
+    run_entity,
+    run_joint,
+    run_match,
+    run_named,
+)
 from . import expr as cexpr
 from .decl import Declarations, PackageDecl, StepDecl, load_package
 from .extensions import find_kind, package_roots
@@ -69,9 +79,9 @@ class ProjectDecl:
     seed: int
     data: str | None
     options: dict = field(default_factory=dict)
-    base: list[str] = field(default_factory=list)       # packages run in the base year
+    base: list[str] = field(default_factory=list)  # packages run in the base year
     each_year: list[str] = field(default_factory=list)  # packages run every year, in order
-    years: tuple[int, int] | None = None                # first and last simulated year
+    years: tuple[int, int] | None = None  # first and last simulated year
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -90,8 +100,18 @@ class ProjectDecl:
         for name in base + each:
             if name not in packages:
                 raise SpecError(f"{path}: run names package {name!r}, which is not under packages:")
-        return cls(raw.get("name", root.name), root, packages, base_year, int(raw.get("seed", 0)), raw.get("data"),
-                   dict(raw.get("options") or {}), base, each, parse_years(run.get("years"), base_year))
+        return cls(
+            raw.get("name", root.name),
+            root,
+            packages,
+            base_year,
+            int(raw.get("seed", 0)),
+            raw.get("data"),
+            dict(raw.get("options") or {}),
+            base,
+            each,
+            parse_years(run.get("years"), base_year),
+        )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations()
@@ -144,8 +164,10 @@ def _logsum_models(model, pkg: PackageDecl, seen: tuple[str, ...] = ()) -> dict:
     wanted = sorted({r.name for r in model.requires() if r.ns == "logsum"})
     missing = [n for n in wanted if n not in model.logsums]
     if missing:
-        raise SpecError(f"{model.name}: reads logsum.{missing[0]}; name its spec under logsums:, "
-                        f"e.g. logsums: {{{missing[0]}: {missing[0]}.yaml}}")
+        raise SpecError(
+            f"{model.name}: reads logsum.{missing[0]}; name its spec under logsums:, "
+            f"e.g. logsums: {{{missing[0]}: {missing[0]}.yaml}}"
+        )
     out = {}
     for name, path in model.logsums.items():
         if name in seen:
@@ -174,8 +196,14 @@ def _load_function(root: Path, ref: str):
 
 
 class Project:
-    def __init__(self, decl: ProjectDecl, packages: list[str] | None = None, run_id: str = "run",
-                 build: bool = True, **data_options):
+    def __init__(
+        self,
+        decl: ProjectDecl,
+        packages: list[str] | None = None,
+        run_id: str = "run",
+        build: bool = True,
+        **data_options,
+    ):
         self.decl = decl
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
@@ -187,7 +215,7 @@ class Project:
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
-        self._chains: dict[tuple, dict] = {}        # (year, choosers, previous_by, alternatives) -> last choice per chain
+        self._chains: dict[tuple, dict] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self.options = {**decl.options, **data_options}
         if build and decl.data:
@@ -253,22 +281,42 @@ class Project:
         model, compiled = self.model(step)
         explain = step.options.get("explain", True)
         snap = self.world.snapshot(year)
-        if "kind" in step.options:                     # an extension's model kind runs the project's spec
+        if "kind" in step.options:  # an extension's model kind runs the project's spec
             result = find_kind(step.options["kind"])(ctx, model, compiled)
-            if result is None:                         # the kind wrote columns; nothing was chosen
+            if result is None:  # the kind wrote columns; nothing was chosen
                 return None
-        elif isinstance(model, JointModel):            # CDAP: a group's members choose together
+        elif isinstance(model, JointModel):  # CDAP: a group's members choose together
             members = ctx.table(model.choosers)
             data = snap.context(model.choosers, choosers=members, table=ctx.table)
             result = run_joint(model, compiled, data, members, year=year, streams=self.streams, kind=ctx.mode)
         elif isinstance(model, EntityChoice) and model.match is not None:
-            result = run_match(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
-                               self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain,
-                               table=ctx.table)
+            result = run_match(
+                model,
+                compiled,
+                snap,
+                ctx.table(model.chooser),
+                ctx.table(model.alternatives),
+                self.world,
+                year=year,
+                streams=self.streams,
+                kind=ctx.mode,
+                explain=explain,
+                table=ctx.table,
+            )
         elif isinstance(model, EntityChoice):
-            result = run_entity(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
-                                self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain,
-                                table=ctx.table)
+            result = run_entity(
+                model,
+                compiled,
+                snap,
+                ctx.table(model.chooser),
+                ctx.table(model.alternatives),
+                self.world,
+                year=year,
+                streams=self.streams,
+                kind=ctx.mode,
+                explain=explain,
+                table=ctx.table,
+            )
         elif model.sequence is not None and model.sequence.timetable is None:
             result = self._run_plain_rounds(model, compiled, ctx)
         else:
@@ -280,26 +328,50 @@ class Project:
             if model.sequence is not None:
                 result = self._run_rounds(model, compiled, snap, data, ctx, choosers)
             else:
-                entity = (model.alternatives_from if model.alternatives_table is None
-                          and model.alternatives_from in self.declarations.entities else None)
-                result = run_named(compiled, data, choosers, year=year, streams=self.streams,
-                                   kind=ctx.mode, explain=explain, entity=entity)
-        self.log.record(run=self.run_id, year=year, model=result.model, chooser=result.chooser, keys=result.keys,
-                        options=result.options, prob=result.prob, logsum=result.logsum, weight=result.weight,
-                        labels=result.labels, alternatives=result.alternatives, kind=result.kind,
-                        reasons=result.reasons)
+                entity = (
+                    model.alternatives_from
+                    if model.alternatives_table is None and model.alternatives_from in self.declarations.entities
+                    else None
+                )
+                result = run_named(
+                    compiled,
+                    data,
+                    choosers,
+                    year=year,
+                    streams=self.streams,
+                    kind=ctx.mode,
+                    explain=explain,
+                    entity=entity,
+                )
+        self.log.record(
+            run=self.run_id,
+            year=year,
+            model=result.model,
+            chooser=result.chooser,
+            keys=result.keys,
+            options=result.options,
+            prob=result.prob,
+            logsum=result.logsum,
+            weight=result.weight,
+            labels=result.labels,
+            alternatives=result.alternatives,
+            kind=result.kind,
+            reasons=result.reasons,
+        )
         self.results[(year, result.model)] = result
         if "as" in step.options:
             if ctx.mode != "micro":
-                raise SpecError(f"{result.model}: 'as:' makes a column, which needs one choice per chooser "
-                                f"(micro mode); read log.view() for fractional runs")
+                raise SpecError(
+                    f"{result.model}: 'as:' makes a column, which needs one choice per chooser "
+                    f"(micro mode); read log.view() for fractional runs"
+                )
             spec = step.options["as"]
             column, label = (spec, None) if isinstance(spec, str) else next(iter(spec.items()))
-            label = None if label is None else str(label)      # as: {cars: 0} names alternative 0
+            label = None if label is None else str(label)  # as: {cars: 0} names alternative 0
             if label is not None and label not in (result.labels or []):
                 raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
             e = self.declarations.entities[result.chooser]
-            if column in e.attrs:                      # a declared column is stored, so formulas over it see it
+            if column in e.attrs:  # a declared column is stored, so formulas over it see it
                 v = self.log.view(result.model, year=year, run=self.run_id, name=column).select("key", column)
                 if label is not None:
                     v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
@@ -313,13 +385,23 @@ class Project:
             if link is None:
                 raise SpecError(f"{result.model}: link {step.options['link']!r} is not declared on {result.chooser}")
             if link.target != result.alternatives:
-                raise SpecError(f"{result.model}: link {link.name} goes {link.source} -> {link.target}, "
-                                f"but the model has {result.chooser} choosing {result.alternatives}")
+                raise SpecError(
+                    f"{result.model}: link {link.name} goes {link.source} -> {link.target}, "
+                    f"but the model has {result.chooser} choosing {result.alternatives}"
+                )
             if len(result.keys):
-                current = self.world.snapshot(year).table(link.source).select(
-                    pl.col(self.declarations.entities[link.source].key).alias("key"), pl.col(link.name).alias("cur"))
-                moved = pl.DataFrame({"key": result.keys, "new": result.options}).join(
-                    current, on="key", how="left").filter(pl.col("cur").is_null() | (pl.col("cur") != pl.col("new")))
+                current = (
+                    self.world.snapshot(year)
+                    .table(link.source)
+                    .select(
+                        pl.col(self.declarations.entities[link.source].key).alias("key"), pl.col(link.name).alias("cur")
+                    )
+                )
+                moved = (
+                    pl.DataFrame({"key": result.keys, "new": result.options})
+                    .join(current, on="key", how="left")
+                    .filter(pl.col("cur").is_null() | (pl.col("cur") != pl.col("new")))
+                )
                 self.world.link(link.id, moved["key"].to_numpy(), moved["new"].to_numpy(), year)
         if "then" in step.options:
             ctx.package.function(step.options["then"])(ctx, result)
@@ -368,67 +450,90 @@ class Project:
     def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext", choosers) -> ChoiceResult:
         """A `sequence:` model: round by round, on the year's windows of the timetable owner."""
         if ctx.mode != "micro":
-            raise SpecError(f"{model.name}: sequence: chooses round by round, each round seeing the "
-                            f"windows the one before filled, so it runs in micro mode only")
+            raise SpecError(
+                f"{model.name}: sequence: chooses round by round, each round seeing the "
+                f"windows the one before filled, so it runs in micro mode only"
+            )
         seq = model.sequence
         link = owner_link(model, self.declarations)
         owner = link.target
         own_key = self.declarations.entities[owner].key
         table = model.alternatives_from
-        if (model.alternatives_table is None and table in self.declarations.entities
-                and table not in data.tables):         # alternatives from a table like tdd_alts
+        if (
+            model.alternatives_table is None and table in self.declarations.entities and table not in data.tables
+        ):  # alternatives from a table like tdd_alts
             data = data.with_table(table, ctx.table(table), self.declarations.entities[table].key)
         alts = model.alternatives_table if model.alternatives_table is not None else data.table(model.alternatives_from)
-        alt_id = (model.alternatives_from if model.alternatives_table is not None
-                  else data.id_column(model.alternatives_from))
-        if seq.inside:                                 # only the owner's own span is free
+        alt_id = (
+            model.alternatives_from if model.alternatives_table is not None else data.id_column(model.alternatives_from)
+        )
+        if seq.inside:  # only the owner's own span is free
             tt = inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
         else:
             owners = snap.table(owner)[own_key].to_numpy()
-            tt = timetable_for(self._timetables, (ctx.year, owner, model.alternatives_from), alts, alt_id,
-                               owners, model.name)
+            tt = timetable_for(
+                self._timetables, (ctx.year, owner, model.alternatives_from), alts, alt_id, owners, model.name
+            )
         members = None
         if link.many:
             members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
         last = self._chains.setdefault((ctx.year, model.choosers, seq.previous_by, model.alternatives_from), {})
-        result = run_rounds(compiled, data, choosers, tt, alts, year=ctx.year, streams=self.streams,
-                            explain=ctx.step.options.get("explain", True), members=members, last=last)
-        if seq.keep and len(result.keys):              # the chosen times, on the chooser rows
-            self._keep(model, ctx.year, result.keys,
-                       {c: alts[c].to_numpy()[result.options] for c in seq.keep})
+        result = run_rounds(
+            compiled,
+            data,
+            choosers,
+            tt,
+            alts,
+            year=ctx.year,
+            streams=self.streams,
+            explain=ctx.step.options.get("explain", True),
+            members=members,
+            last=last,
+        )
+        if seq.keep and len(result.keys):  # the chosen times, on the chooser rows
+            self._keep(model, ctx.year, result.keys, {c: alts[c].to_numpy()[result.options] for c in seq.keep})
         return result
 
     def _run_plain_rounds(self, model, compiled, ctx: "StepContext") -> ChoiceResult:
         """A `sequence:` model without a timetable: round by round, each round preparing
         the choosers afresh after the round before stored its kept columns."""
         if ctx.mode != "micro":
-            raise SpecError(f"{model.name}: sequence: chooses round by round, each round seeing the "
-                            f"choices the one before made, so it runs in micro mode only")
+            raise SpecError(
+                f"{model.name}: sequence: chooses round by round, each round seeing the "
+                f"choices the one before made, so it runs in micro mode only"
+            )
         chooser, seq, year = model.choosers, model.sequence, ctx.year
         if chooser not in self.declarations.entities:
             raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
         first = ctx.table(chooser)
         if seq.rounds not in first.columns:
             raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
-        entity = (model.alternatives_from if model.alternatives_table is None
-                  and model.alternatives_from in self.declarations.entities else None)
+        entity = (
+            model.alternatives_from
+            if model.alternatives_table is None and model.alternatives_from in self.declarations.entities
+            else None
+        )
         explain = ctx.step.options.get("explain", True)
         parts = []
         for r in sorted(first[seq.rounds].drop_nulls().unique().to_list()):
-            snap = self.world.snapshot(year)           # what the rounds before stored
+            snap = self.world.snapshot(year)  # what the rounds before stored
             choosers = self._prepare(model, ctx, snap).filter(pl.col(seq.rounds) == r)
             data = snap.context(chooser, choosers=choosers, table=ctx.table)
-            if entity is not None and entity not in data.tables:   # alternatives from a table like vehicle_types
+            if entity is not None and entity not in data.tables:  # alternatives from a table like vehicle_types
                 data = data.with_table(entity, ctx.table(entity), self.declarations.entities[entity].key)
-            res = run_named(compiled, data, choosers, year=year, streams=self.streams, kind="micro",
-                            explain=explain, entity=entity)
+            res = run_named(
+                compiled, data, choosers, year=year, streams=self.streams, kind="micro", explain=explain, entity=entity
+            )
             if len(res.keys) == 0:
                 continue
             if seq.keep:
                 alts = model.alternatives_table if entity is None else data.table(entity)
                 alt_id = model.alternatives_from if entity is None else data.id_column(entity)
-                got = pl.DataFrame({alt_id: res.options}).with_columns(pl.col(alt_id).cast(alts[alt_id].dtype)).join(
-                    alts.select(alt_id, *seq.keep), on=alt_id, how="left", maintain_order="left")
+                got = (
+                    pl.DataFrame({alt_id: res.options})
+                    .with_columns(pl.col(alt_id).cast(alts[alt_id].dtype))
+                    .join(alts.select(alt_id, *seq.keep), on=alt_id, how="left", maintain_order="left")
+                )
                 self._keep(model, year, res.keys, {c: got[c] for c in seq.keep})
             parts.append(res)
         return combine(parts, model)
@@ -445,7 +550,7 @@ class Project:
         if rest:
             new = new.select(e.key, *rest)
             have = self._extra.get((year, model.choosers))
-            if have is not None and all(c in have.columns for c in rest):   # another step kept them for other rows
+            if have is not None and all(c in have.columns for c in rest):  # another step kept them for other rows
                 new = have.select(e.key, *rest).update(new, on=e.key, how="full")
             self.attach(model.choosers, year, new)
 
@@ -455,16 +560,18 @@ class Project:
         df = self.world.snapshot(year).table(entity)
         for column, (model, label) in self._views.get((year, entity), {}).items():
             v = self.log.view(model, year=year, run=self.run_id, name=column).select("key", column)
-            if label is not None:                       # as: {relocating: move} -> True / False
+            if label is not None:  # as: {relocating: move} -> True / False
                 v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
-            df = df.drop(column, strict=False).join(v.rename({"key": e.key}), on=e.key, how="left",
-                                                    maintain_order="left")
+            df = df.drop(column, strict=False).join(
+                v.rename({"key": e.key}), on=e.key, how="left", maintain_order="left"
+            )
             if label is not None:
                 df = df.with_columns(pl.col(column).fill_null(False))
         extra = self._extra.get((year, entity))
         if extra is not None:
             df = df.drop([c for c in extra.columns if c != e.key], strict=False).join(
-                extra, on=e.key, how="left", maintain_order="left")
+                extra, on=e.key, how="left", maintain_order="left"
+            )
         return df
 
     def attach(self, entity: str, year: int, df: pl.DataFrame) -> None:
@@ -475,10 +582,10 @@ class Project:
             raise DataError(f"attach {entity}: needs the key column {key!r}")
         have = self._extra.get((year, entity))
         if have is not None:
-            df = have.drop([c for c in df.columns if c != key], strict=False).join(df, on=key, how="full",
-                                                                                     coalesce=True)
+            df = have.drop([c for c in df.columns if c != key], strict=False).join(
+                df, on=key, how="full", coalesce=True
+            )
         self._extra[(year, entity)] = df
-
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path) -> Path:
@@ -488,11 +595,24 @@ class Project:
         folder.mkdir(parents=True, exist_ok=True)
         self.world.save(folder / "world")
         self.log.save(folder / "log")
-        views = [{"year": y, "entity": e, "column": c, "model": m, "label": label}
-                 for (y, e), cols in self._views.items() for c, (m, label) in cols.items()]
-        (folder / "run.json").write_text(json.dumps({
-            "project": str(self.decl.root.resolve()), "packages": self.packages, "run_id": self.run_id,
-            "options": self.options, "views": views}, indent=1, default=str))
+        views = [
+            {"year": y, "entity": e, "column": c, "model": m, "label": label}
+            for (y, e), cols in self._views.items()
+            for c, (m, label) in cols.items()
+        ]
+        (folder / "run.json").write_text(
+            json.dumps(
+                {
+                    "project": str(self.decl.root.resolve()),
+                    "packages": self.packages,
+                    "run_id": self.run_id,
+                    "options": self.options,
+                    "views": views,
+                },
+                indent=1,
+                default=str,
+            )
+        )
         return folder
 
     @classmethod
@@ -512,6 +632,7 @@ class Project:
 @dataclass
 class StepContext:
     """What a python step or a `then:` hook gets."""
+
     project: Project
     package: PackageDecl
     step: StepDecl
@@ -540,8 +661,9 @@ class StepContext:
     @property
     def skims(self) -> "DeclaredSkims":
         """The skims this step names under skims: in package.yaml, and no others."""
-        return DeclaredSkims(self.world._skims, self.step.options.get("skims") or [],
-                             f"{self.package.name}.{self.step.label}")
+        return DeclaredSkims(
+            self.world._skims, self.step.options.get("skims") or [], f"{self.package.name}.{self.step.label}"
+        )
 
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         self.project.attach(entity, self.year, df)
@@ -553,8 +675,9 @@ class StepContext:
 
     def draw(self, name: str, keys) -> np.ndarray:
         """Keyed uniform draws for a python step (same rules as model draws)."""
-        return self.project.streams.step(f"{self.package.name}.{name}@{self.year}").uniform(
-            np.asarray(keys, np.int64))[:, 0]
+        return self.project.streams.step(f"{self.package.name}.{name}@{self.year}").uniform(np.asarray(keys, np.int64))[
+            :, 0
+        ]
 
 
 class DeclaredSkims:
@@ -566,8 +689,10 @@ class DeclaredSkims:
 
     def _check(self, name: str) -> None:
         if name not in self._declared:
-            raise DataError(f"{self._where}: reads skim {name!r} without declaring it; add it under skims: "
-                            f"for this step in package.yaml (declared: {self._declared or 'none'})")
+            raise DataError(
+                f"{self._where}: reads skim {name!r} without declaring it; add it under skims: "
+                f"for this step in package.yaml (declared: {self._declared or 'none'})"
+            )
         if self._s is None:
             raise DataError(f"{self._where}: the project has no skims")
         if name not in self._s.names():
@@ -595,7 +720,7 @@ class DeclaredSkims:
         return self._s.lookup(name, orig, dest, period)
 
 
-def open(root: str | Path, packages: list[str] | None = None, **options) -> Project:   # noqa: A001
+def open(root: str | Path, packages: list[str] | None = None, **options) -> Project:  # noqa: A001
     """Load a project folder: its packages, its base-year data and an empty log."""
     return Project(ProjectDecl.load(root), packages, **options)
 

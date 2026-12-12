@@ -11,6 +11,7 @@ Tolerances (chosen to sit well inside what a calibration would accept, see PARIT
  - shares: 1.0 percentage point absolute
  - rates and means (tours per person, distances, durations): 2 % relative
 """
+
 from __future__ import annotations
 import argparse
 from pathlib import Path
@@ -23,13 +24,22 @@ from asim_mtc.inputs import period_of_hour
 
 SHARE_TOL = 0.01
 REL_TOL = 0.02
-PTYPES = {1: "full-time worker", 2: "part-time worker", 3: "university student", 4: "non-worker",
-          5: "retired", 6: "driving-age student", 7: "school child", 8: "preschool child"}
+PTYPES = {
+    1: "full-time worker",
+    2: "part-time worker",
+    3: "university student",
+    4: "non-worker",
+    5: "retired",
+    6: "driving-age student",
+    7: "school child",
+    8: "preschool child",
+}
 PERIODS = ["EA", "AM", "MD", "PM", "EV"]
 
 
 def _dist():
     import openmatrix as omx
+
     with omx.open_file(str(EXAMPLE / "data" / "skims.omx")) as f:
         return np.asarray(f["DIST"])
 
@@ -84,12 +94,39 @@ def metrics(d: Path, zone_base: int) -> list[tuple[str, str, str, float]]:
     # 3 long-term locations
     w = p.filter(pl.col("workplace_zone_id") >= zone_base)
     s = p.filter(pl.col("school_zone_id") >= zone_base)
-    add("work and school location", "workers with a usual workplace", "share", w.height / p.filter(pl.col("ptype").is_in([1, 2])).height)
-    add("work and school location", "mean home-work distance (miles)", "rate", dist(w["home_zone_id"], w["workplace_zone_id"]).mean())
-    add("work and school location", "home-work intrazonal", "share", (w["home_zone_id"] == w["workplace_zone_id"]).mean())
-    add("work and school location", "mean home-school distance (miles)", "rate", dist(s["home_zone_id"], s["school_zone_id"]).mean())
-    add("work and school location", "home-school intrazonal", "share", (s["home_zone_id"] == s["school_zone_id"]).mean())
-    add("work and school location", "workers with free parking", "share", w["free_parking_at_work"].cast(pl.Float64).mean())
+    add(
+        "work and school location",
+        "workers with a usual workplace",
+        "share",
+        w.height / p.filter(pl.col("ptype").is_in([1, 2])).height,
+    )
+    add(
+        "work and school location",
+        "mean home-work distance (miles)",
+        "rate",
+        dist(w["home_zone_id"], w["workplace_zone_id"]).mean(),
+    )
+    add(
+        "work and school location",
+        "home-work intrazonal",
+        "share",
+        (w["home_zone_id"] == w["workplace_zone_id"]).mean(),
+    )
+    add(
+        "work and school location",
+        "mean home-school distance (miles)",
+        "rate",
+        dist(s["home_zone_id"], s["school_zone_id"]).mean(),
+    )
+    add(
+        "work and school location", "home-school intrazonal", "share", (s["home_zone_id"] == s["school_zone_id"]).mean()
+    )
+    add(
+        "work and school location",
+        "workers with free parking",
+        "share",
+        w["free_parking_at_work"].cast(pl.Float64).mean(),
+    )
     # 4 tour generation
     n = p.height
     add("tour generation", "tours per person", "rate", t.height / n)
@@ -109,7 +146,12 @@ def metrics(d: Path, zone_base: int) -> list[tuple[str, str, str, float]]:
     for k, v in _shares(_period(t["start"]), PERIODS).items():
         add("tour time of day", f"tours starting {k}", "share", v)
     for cat in ("mandatory", "non_mandatory", "joint", "atwork"):
-        add("tour time of day", f"mean {cat} tour duration (hours)", "rate", t.filter(pl.col("tour_category") == cat)["duration"].mean())
+        add(
+            "tour time of day",
+            f"mean {cat} tour duration (hours)",
+            "rate",
+            t.filter(pl.col("tour_category") == cat)["duration"].mean(),
+        )
     # 7 tour mode
     modes = sorted(set(t["tour_mode"].to_list()))
     for k, v in _shares(t["tour_mode"], modes).items():
@@ -124,9 +166,19 @@ def metrics(d: Path, zone_base: int) -> list[tuple[str, str, str, float]]:
     for k, v in _shares(tr["purpose"]).items():
         add("stops and trips", f"trip purpose {k}", "share", v)
     # 9 trip destination and timing
-    add("trip destination and timing", "mean trip distance (miles)", "rate", dist(tr["origin"], tr["destination"]).mean())
-    inter = tr.filter(pl.col("trip_num") < pl.col("trip_count"))   # trips that end at a stop
-    add("trip destination and timing", "mean distance to a stop (miles)", "rate", dist(inter["origin"], inter["destination"]).mean())
+    add(
+        "trip destination and timing",
+        "mean trip distance (miles)",
+        "rate",
+        dist(tr["origin"], tr["destination"]).mean(),
+    )
+    inter = tr.filter(pl.col("trip_num") < pl.col("trip_count"))  # trips that end at a stop
+    add(
+        "trip destination and timing",
+        "mean distance to a stop (miles)",
+        "rate",
+        dist(inter["origin"], inter["destination"]).mean(),
+    )
     for k, v in _shares(_period(tr["depart"]), PERIODS).items():
         add("trip destination and timing", f"trips departing {k}", "share", v)
     # 10 trip mode
@@ -139,27 +191,40 @@ def metrics(d: Path, zone_base: int) -> list[tuple[str, str, str, float]]:
 def frame(dirs, zone_base, label) -> pl.DataFrame:
     out = []
     for i, d in enumerate(dirs):
-        out.append(pl.DataFrame(metrics(Path(d), zone_base), schema=["section", "metric", "kind", "value"], orient="row")
-                   .with_columns(run=pl.lit(i), source=pl.lit(label)))
+        out.append(
+            pl.DataFrame(
+                metrics(Path(d), zone_base), schema=["section", "metric", "kind", "value"], orient="row"
+            ).with_columns(run=pl.lit(i), source=pl.lit(label))
+        )
     return pl.concat(out)
 
 
 def compare(ours: pl.DataFrame, asim: pl.DataFrame) -> pl.DataFrame:
     def summ(df, tag):
         return df.group_by("section", "metric", "kind").agg(
-            pl.col("value").mean().alias(f"{tag}_mean"), pl.col("value").std().alias(f"{tag}_sd"),
-            pl.len().alias(f"{tag}_n"))
+            pl.col("value").mean().alias(f"{tag}_mean"),
+            pl.col("value").std().alias(f"{tag}_sd"),
+            pl.len().alias(f"{tag}_n"),
+        )
+
     o, a = summ(ours, "ours"), summ(asim, "asim")
     m = o.join(a, on=["section", "metric", "kind"], how="full", coalesce=True).fill_null(0.0)
     m = m.with_columns(diff=pl.col("ours_mean") - pl.col("asim_mean"))
-    se = ((pl.col("ours_sd") ** 2 / pl.col("ours_n").clip(1)) + (pl.col("asim_sd") ** 2 / pl.col("asim_n").clip(1))).sqrt()
+    se = (
+        (pl.col("ours_sd") ** 2 / pl.col("ours_n").clip(1)) + (pl.col("asim_sd") ** 2 / pl.col("asim_n").clip(1))
+    ).sqrt()
     tol = pl.when(pl.col("kind") == "share").then(SHARE_TOL).otherwise(REL_TOL * pl.col("asim_mean").abs())
     m = m.with_columns(z=pl.when(se > 0).then(pl.col("diff") / se).otherwise(0.0), tolerance=tol)
-    m = m.with_columns(within_tol=pl.col("diff").abs() <= pl.col("tolerance"),
-                       not_significant=pl.col("z").abs() < 3)
-    m = m.with_columns(verdict=pl.when(pl.col("not_significant") | pl.col("within_tol")).then(pl.lit("pass")).otherwise(pl.lit("differs")))
+    m = m.with_columns(within_tol=pl.col("diff").abs() <= pl.col("tolerance"), not_significant=pl.col("z").abs() < 3)
+    m = m.with_columns(
+        verdict=pl.when(pl.col("not_significant") | pl.col("within_tol"))
+        .then(pl.lit("pass"))
+        .otherwise(pl.lit("differs"))
+    )
     order = {s: i for i, s in enumerate(dict.fromkeys(asim["section"].to_list()))}
-    return m.with_columns(order=pl.col("section").replace_strict(order, default=99)).sort("order", "metric").drop("order")
+    return (
+        m.with_columns(order=pl.col("section").replace_strict(order, default=99)).sort("order", "metric").drop("order")
+    )
 
 
 if __name__ == "__main__":
@@ -172,6 +237,15 @@ if __name__ == "__main__":
     res = compare(frame(a.ours, a.ours_zone_base, "ours"), frame(a.asim, 1, "asim"))
     res.write_csv(a.out)
     with pl.Config(tbl_rows=400, tbl_width_chars=200, fmt_str_lengths=60):
-        print(res.filter(pl.col("verdict") == "differs").select("section", "metric", "ours_mean", "asim_mean", "asim_sd", "z"))
-        print(res.group_by("section").agg(pl.len().alias("metrics"), (pl.col("verdict") == "pass").sum().alias("pass"),
-                                          pl.col("z").abs().max().alias("max_abs_z")))
+        print(
+            res.filter(pl.col("verdict") == "differs").select(
+                "section", "metric", "ours_mean", "asim_mean", "asim_sd", "z"
+            )
+        )
+        print(
+            res.group_by("section").agg(
+                pl.len().alias("metrics"),
+                (pl.col("verdict") == "pass").sum().alias("pass"),
+                pl.col("z").abs().max().alias("max_abs_z"),
+            )
+        )

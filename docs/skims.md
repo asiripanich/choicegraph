@@ -46,7 +46,7 @@ period. Period labels are plain strings that come from the assignment, such as
 ```python
 from choicegraph import SkimStore, convert_omx, export_omx
 
-convert_omx(["skims_2026.omx"], "skims/2026")          # CAR_TIME__AM -> name CAR_TIME, period AM
+convert_omx(["skims_2026.omx"], "skims/2026")  # CAR_TIME__AM -> name CAR_TIME, period AM
 store = SkimStore.open("skims/2026", local_copy="/local/skims/2026")
 store.lookup("CAR_TIME", orig, dest, "AM")
 export_omx(store, "skims_2026_out.omx")

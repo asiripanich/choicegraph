@@ -1,10 +1,11 @@
 """Shared bits for importing the MTC example's ActivitySim configs."""
+
 from __future__ import annotations
 import os
 from pathlib import Path
 import yaml
 
-HERE = Path(__file__).resolve().parents[1]          # examples/activitysim_mtc
+HERE = Path(__file__).resolve().parents[1]  # examples/activitysim_mtc
 # ActivitySim's prototype_mtc example (configs + data), see fetch_activitysim.sh
 EXAMPLE = Path(os.environ.get("ASIM_EXAMPLE", HERE / "activitysim" / "prototype_mtc"))
 CONFIGS = EXAMPLE / "configs"

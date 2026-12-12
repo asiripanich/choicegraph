@@ -1,4 +1,5 @@
 """Model kinds: an extension's code runs a model step whose spec the project owns."""
+
 import shutil
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ from choicegraph.spec import SpecError
 
 URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
-KIND = '''
+KIND = """
 from choicegraph.core.choice import run_named
 
 CALLS = []
@@ -34,7 +35,7 @@ def flag(step, model, compiled):
 flag.writes = lambda model: {model.choosers: ["even"]}
 
 KINDS = {"plain": plain, "flag": flag}
-'''
+"""
 
 
 @pytest.fixture
@@ -46,13 +47,15 @@ def project(tmp_path, monkeypatch):
     proj = tmp_path / "proj"
     shutil.copytree(URBAN / "packages" / "travel", proj / "packages" / "travel")
     shutil.copy(URBAN / "data.py", proj / "data.py")
-    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]",
-                                                          "packages: [travel]")
+    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]", "packages: [travel]")
     (proj / "project.yaml").write_text(text.replace("each_year: [demography, landuse, travel]", "each_year: [travel]"))
     pkg = proj / "packages" / "travel" / "package.yaml"
-    pkg.write_text(pkg.read_text().replace("  - model: models/tour_mode.yaml\n",
-                                           "  - model: models/tour_mode.yaml\n    kind: fakeext.plain\n"
-                                           "    with: {sample: 30}\n"))
+    pkg.write_text(
+        pkg.read_text().replace(
+            "  - model: models/tour_mode.yaml\n",
+            "  - model: models/tour_mode.yaml\n    kind: fakeext.plain\n    with: {sample: 30}\n",
+        )
+    )
     yield proj, pkg
     sys.modules.pop("fakeext_kinds", None)
 
@@ -62,6 +65,7 @@ def test_kind_runs_the_projects_spec(project):
     cg = choicegraph.open(proj, households=300)
     cg.run("travel", 2025)
     import fakeext_kinds
+
     assert fakeext_kinds.CALLS == [{"sample": 30}]
     assert cg.log.frame.filter(pl.col("model") == "tour_mode").height > 0
 
@@ -89,7 +93,9 @@ def test_kind_names_and_options_are_checked(project):
 def test_kind_can_write_columns_instead_of_choosing(project):
     proj, pkg = project
     models = pkg.parent / "models"
-    (models / "flag.yaml").write_text((models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: flag"))
+    (models / "flag.yaml").write_text(
+        (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: flag")
+    )
     pkg.write_text(pkg.read_text() + "  - model: models/flag.yaml\n    kind: fakeext.flag\n")
     g = describe(proj)
     assert not g.problems, g.problems

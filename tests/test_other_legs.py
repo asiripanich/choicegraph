@@ -2,6 +2,7 @@
 
 ActivitySim's MTC tour mode choice charges bridge tolls on the outbound direction at the return
 period and on the return direction at the outbound period, so it needs all four legs."""
+
 import numpy as np
 import pytest
 
@@ -10,14 +11,16 @@ from test_return_leg import OD, _expected, ctx  # noqa: F401  (fixture)
 
 
 def _model(utilities, **extra):
-    spec = parse_spec({"model": "legs", "unit": "tours", "od": OD,
-                       "alternatives": list(utilities), "utilities": utilities, **extra})
+    spec = parse_spec(
+        {"model": "legs", "unit": "tours", "od": OD, "alternatives": list(utilities), "utilities": utilities, **extra}
+    )
     return compile_model(spec, {"b": 1.0})
 
 
 def test_all_four_legs(ctx):
-    m = _model({"od": "p.b * od.asym", "do": "p.b * do.asym",
-                "od_back": "p.b * od_back.asym", "do_out": "p.b * do_out.asym"})
+    m = _model(
+        {"od": "p.b * od.asym", "do": "p.b * do.asym", "od_back": "p.b * od_back.asym", "do_out": "p.b * do_out.asym"}
+    )
     U = m.bind(ctx).utilities()
     assert np.array_equal(U[:, 0], _expected(ctx, "home_zone", "dest_zone", "period"))
     assert np.array_equal(U[:, 1], _expected(ctx, "dest_zone", "home_zone", "back_period"))
@@ -32,22 +35,36 @@ def test_unknown_skim_on_a_new_leg_is_reported(ctx):
 
 def test_mixed_shape_and_or(ctx):
     # chooser column (n,) combined with a scalar comparison and an (n,) one: reduce must broadcast
-    m = _model({"a": "p.b * where(chooser.home_zone > 2 and 1 > 0 or chooser.dest_zone == 1, 1, 0)",
-                "b": "p.b * where(chooser.home_zone > 2 and 1 > 0, 1, 0)", "c": "0 * p.b"})
+    m = _model(
+        {
+            "a": "p.b * where(chooser.home_zone > 2 and 1 > 0 or chooser.dest_zone == 1, 1, 0)",
+            "b": "p.b * where(chooser.home_zone > 2 and 1 > 0, 1, 0)",
+            "c": "0 * p.b",
+        }
+    )
     U = m.bind(ctx).utilities()
     t = ctx.table("tours")
     h, d = t["home_zone"].to_numpy(), t["dest_zone"].to_numpy()
-    assert np.array_equal(U[:, 0], (((h > 2)) | (d == 1)).astype(float))
+    assert np.array_equal(U[:, 0], ((h > 2) | (d == 1)).astype(float))
     assert np.array_equal(U[:, 1], (h > 2).astype(float))
 
 
 def test_alt_reads_the_alternatives_table(ctx):
     col = [c for c in ctx.table("zones").columns if c != "zone_id"][0]
+
     def dest_model(expr):
-        spec = parse_spec({"model": "d", "unit": "tours", "alternatives_from": "zones",
-                           "od": {"orig": "chooser.home_zone"}, "alternatives": ["zone"],
-                           "utilities": {"zone": expr}})
+        spec = parse_spec(
+            {
+                "model": "d",
+                "unit": "tours",
+                "alternatives_from": "zones",
+                "od": {"orig": "chooser.home_zone"},
+                "alternatives": ["zone"],
+                "utilities": {"zone": expr},
+            }
+        )
         return compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
+
     assert np.array_equal(dest_model(f"p.b * alt.{col}"), dest_model(f"p.b * dest.{col}"))
 
 

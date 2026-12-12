@@ -1,4 +1,5 @@
 """Python steps read only the skims they declare under skims: in package.yaml."""
+
 import shutil
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from choicegraph.data import DataError
 
 URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
-STEP = '''
+STEP = """
 
 def far_tours(step):
     t = step.table("tours")
@@ -22,7 +23,7 @@ def far_tours(step):
 
 def sneaky(step):
     return step.world.skims
-'''
+"""
 
 
 def project(tmp_path, name="dist", declared="[dist]", target="far_tours"):
@@ -32,7 +33,9 @@ def project(tmp_path, name="dist", declared="[dist]", target="far_tours"):
     (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEP.replace("{name}", name))
     text = (pkg / "package.yaml").read_text()
     extra = f"  - python: steps.{target}\n" + (f"    skims: {declared}\n" if declared else "")
-    (pkg / "package.yaml").write_text(text.replace("  - model: models/tour_mode.yaml", extra + "  - model: models/tour_mode.yaml"))
+    (pkg / "package.yaml").write_text(
+        text.replace("  - model: models/tour_mode.yaml", extra + "  - model: models/tour_mode.yaml")
+    )
     y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
     (proj / "project.yaml").write_text(y)
     return proj
@@ -74,6 +77,10 @@ def test_models_still_read_skims_through_their_specs(tmp_path):
 def test_skims_option_is_only_for_python_steps(tmp_path):
     proj = project(tmp_path)
     pkg = proj / "packages" / "travel" / "package.yaml"
-    pkg.write_text(pkg.read_text().replace("  - model: models/tour_mode.yaml", "  - model: models/tour_mode.yaml\n    skims: [dist]"))
+    pkg.write_text(
+        pkg.read_text().replace(
+            "  - model: models/tour_mode.yaml", "  - model: models/tour_mode.yaml\n    skims: [dist]"
+        )
+    )
     with pytest.raises(Exception, match="for python steps"):
         choicegraph.open(proj, households=50)

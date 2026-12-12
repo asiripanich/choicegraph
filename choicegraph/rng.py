@@ -14,6 +14,7 @@ The hash is splitmix64, vectorised over numpy uint64 arrays.
 alternative whose running share of the row's probabilities passes it (inverse
 CDF). Large problems run that search on all cores, one binary search per draw.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -58,7 +59,7 @@ class StepStream:
         draws = np.arange(k, dtype=np.uint64)
         with np.errstate(over="ignore"):
             x = _mix(ids[:, None] * _GOLDEN ^ self.key) + draws[None, :] * _M1
-        bits = _mix(x) >> np.uint64(11)          # top 53 bits
+        bits = _mix(x) >> np.uint64(11)  # top 53 bits
         return (bits.astype(np.float64) + 0.5) / float(1 << 53)
 
     def gumbel(self, ids, k: int) -> np.ndarray:
@@ -67,7 +68,7 @@ class StepStream:
 
 
 # ---------------------------------------------------------------- draws into choices
-PARALLEL_PICK_MIN = 1_000_000   # cells (rows x alternatives); below this numpy is quicker than starting threads
+PARALLEL_PICK_MIN = 1_000_000  # cells (rows x alternatives); below this numpy is quicker than starting threads
 
 
 def pick(P: np.ndarray, u: np.ndarray) -> np.ndarray:
@@ -89,10 +90,12 @@ def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
     if P.size < PARALLEL_PICK_MIN:
         cum = np.cumsum(P, axis=1)
         cum /= cum[:, -1:]
-        return np.stack([np.argmax(cum > U[:, d:d + 1], axis=1) for d in range(U.shape[1])], axis=1)
+        return np.stack([np.argmax(cum > U[:, d : d + 1], axis=1) for d in range(U.shape[1])], axis=1)
     import numba
-    from ._pick import inverse_cdf          # imported only for large problems
+    from ._pick import inverse_cdf  # imported only for large problems
+
     out = np.empty(U.shape, dtype=np.int64)
-    inverse_cdf(np.ascontiguousarray(P, dtype=np.float64), np.ascontiguousarray(U), out,
-                min(n, numba.get_num_threads() * 8))
+    inverse_cdf(
+        np.ascontiguousarray(P, dtype=np.float64), np.ascontiguousarray(U), out, min(n, numba.get_num_threads() * 8)
+    )
     return out

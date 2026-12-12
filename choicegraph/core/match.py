@@ -28,6 +28,7 @@ unmatched.
 `by:` splits the market into groups with equal values of those columns on both
 sides, so the pair table is groups of n x m instead of one big one.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -39,10 +40,10 @@ from ..spec import SpecError
 
 @dataclass(frozen=True)
 class Match:
-    reply: object = None              # the alternatives' utility as written; None: the same as utility:
-    by: tuple[str, ...] = ()          # columns on both sides; pairs only within equal values
-    spec: object = None               # the reply, parsed (a ChoiceModel with the sides swapped)
-    measures: tuple = ()              # measures the reply reads
+    reply: object = None  # the alternatives' utility as written; None: the same as utility:
+    by: tuple[str, ...] = ()  # columns on both sides; pairs only within equal values
+    spec: object = None  # the reply, parsed (a ChoiceModel with the sides swapped)
+    measures: tuple = ()  # measures the reply reads
 
     @classmethod
     def parse(cls, raw, where: str) -> "Match":
@@ -70,11 +71,11 @@ def stable_match(UA: np.ndarray, UB: np.ndarray) -> np.ndarray:
     n, m = UA.shape
     if UB.shape != (m, n):
         raise ValueError(f"UB has shape {UB.shape}, expected {(m, n)}")
-    ok = np.isfinite(UA) & np.isfinite(UB.T)          # both sides must accept the pair
+    ok = np.isfinite(UA) & np.isfinite(UB.T)  # both sides must accept the pair
     order = np.argsort(np.where(ok, -UA, np.inf), axis=1, kind="stable")
     n_ok = ok.sum(axis=1)
     tried = np.zeros(n, np.int64)
-    holder = np.full(m, -1, np.int64)                 # proposer each reviewer holds
+    holder = np.full(m, -1, np.int64)  # proposer each reviewer holds
     partner = np.full(n, -1, np.int64)
     free = np.flatnonzero(n_ok > 0)
     while free.size:
@@ -86,7 +87,7 @@ def stable_match(UA: np.ndarray, UB: np.ndarray) -> np.ndarray:
         p = np.concatenate([free, holder[held]])
         r = np.concatenate([rev, held])
         score = UB[r, p]
-        keep = np.lexsort((-score, r))                # by reviewer, best offer first
+        keep = np.lexsort((-score, r))  # by reviewer, best offer first
         r, p = r[keep], p[keep]
         first = np.r_[True, r[1:] != r[:-1]]
         winners, losers = p[first], p[~first]

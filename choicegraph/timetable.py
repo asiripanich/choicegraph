@@ -31,6 +31,7 @@ period by period:
     0 empty, 2 tour starts here, 4 tour ends here, 6 starts and ends here,
     7 middle of a tour (unavailable)
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -42,9 +43,17 @@ import polars as pl
 I_EMPTY, I_START, I_END, I_START_END, I_MIDDLE = 0, 2, 4, 6, 7
 
 # (footprint state, window state) pairs that may not meet in one period
-_COLLISIONS = [(I_START, I_START), (I_END, I_END), (I_MIDDLE, I_MIDDLE), (I_START, I_MIDDLE),
-               (I_MIDDLE, I_START), (I_END, I_MIDDLE), (I_MIDDLE, I_END), (I_START_END, I_MIDDLE),
-               (I_MIDDLE, I_START_END)]
+_COLLISIONS = [
+    (I_START, I_START),
+    (I_END, I_END),
+    (I_MIDDLE, I_MIDDLE),
+    (I_START, I_MIDDLE),
+    (I_MIDDLE, I_START),
+    (I_END, I_MIDDLE),
+    (I_MIDDLE, I_END),
+    (I_START_END, I_MIDDLE),
+    (I_MIDDLE, I_START_END),
+]
 _COLLIDE = np.zeros((8, 8), dtype=bool)
 for _f, _w in _COLLISIONS:
     _COLLIDE[_f, _w] = True
@@ -73,11 +82,12 @@ def footprints(starts, ends, periods) -> np.ndarray:
 @dataclass
 class Timetable:
     """Window rows per owner and footprints per alternative."""
-    owners: np.ndarray                 # owner id per row
-    alt_ids: np.ndarray                # alternative ids, in alternatives-table order
+
+    owners: np.ndarray  # owner id per row
+    alt_ids: np.ndarray  # alternative ids, in alternatives-table order
     starts: np.ndarray
     ends: np.ndarray
-    periods: np.ndarray                # window columns, padded by one period at both ends
+    periods: np.ndarray  # window columns, padded by one period at both ends
     windows: np.ndarray = cast(np.ndarray, None)  # (owners, periods) int8
     _index: dict = field(default_factory=dict, repr=False)
 
@@ -91,8 +101,9 @@ class Timetable:
         self._sorted_ids = self.owners[self._sorted]
 
     @classmethod
-    def from_alternatives(cls, alts: pl.DataFrame, owners, id_col: str = "tdd", start: str = "start",
-                          end: str = "end") -> "Timetable":
+    def from_alternatives(
+        cls, alts: pl.DataFrame, owners, id_col: str = "tdd", start: str = "start", end: str = "end"
+    ) -> "Timetable":
         s, e = alts[start].to_numpy(), alts[end].to_numpy()
         periods = np.arange(int(s.min()) - 1, int(e.max()) + 2)
         return cls(np.asarray(owners), alts[id_col].to_numpy(), s, e, periods)
@@ -101,8 +112,7 @@ class Timetable:
         return Timetable(np.asarray(owners), self.alt_ids, self.starts, self.ends, self.periods)
 
     def copy(self) -> "Timetable":
-        return Timetable(self.owners.copy(), self.alt_ids, self.starts, self.ends, self.periods,
-                         self.windows.copy())
+        return Timetable(self.owners.copy(), self.alt_ids, self.starts, self.ends, self.periods, self.windows.copy())
 
     # ---- rows -----------------------------------------------------------
     def rows(self, owner_ids) -> np.ndarray:
@@ -156,7 +166,7 @@ class Timetable:
 
     def _fits(self, W):
         out = np.ones((W.shape[0], len(self.alt_ids)), dtype=bool)
-        for c in range(W.shape[1]):                       # periods: few; rows x alts per period
+        for c in range(W.shape[1]):  # periods: few; rows x alts per period
             out &= ~_COLLIDE[self.fp[None, :, c], W[:, None, c]]
         return out
 
@@ -170,7 +180,7 @@ class Timetable:
         free = self._free(W)
         T = W.shape[1]
         idx = np.arange(T)
-        last_busy = np.maximum.accumulate(np.where(~free, idx, 0), axis=1)      # last busy at or before c
+        last_busy = np.maximum.accumulate(np.where(~free, idx, 0), axis=1)  # last busy at or before c
         prev_busy = np.concatenate([np.zeros((W.shape[0], 1), dtype=int), last_busy[:, :-1]], axis=1)
         run = idx[None, :] - prev_busy - 1
         return run[:, self._cols(self.starts)]
@@ -179,7 +189,7 @@ class Timetable:
         free = self._free(W)
         T = W.shape[1]
         idx = np.arange(T)
-        nxt = np.minimum.accumulate(np.where(~free, idx, T)[:, ::-1], axis=1)[:, ::-1]   # first busy at or after c
+        nxt = np.minimum.accumulate(np.where(~free, idx, T)[:, ::-1], axis=1)[:, ::-1]  # first busy at or after c
         next_busy = np.concatenate([nxt[:, 1:], np.full((W.shape[0], 1), T)], axis=1)
         run = next_busy - idx[None, :] - 1
         return run[:, self._cols(self.ends)]
@@ -199,10 +209,20 @@ class Timetable:
 
 
 # ---------------------------------------------------------------- rounds
-def schedule_rounds(choosers: pl.DataFrame, *, id_col: str, rounds: str, owner: str, previous_by: str,
-                    timetable: Timetable, alts: pl.DataFrame, choose: Callable,
-                    members: pl.DataFrame | None = None, carry=("start", "end"),
-                    initial_previous: int = 0) -> pl.DataFrame:
+def schedule_rounds(
+    choosers: pl.DataFrame,
+    *,
+    id_col: str,
+    rounds: str,
+    owner: str,
+    previous_by: str,
+    timetable: Timetable,
+    alts: pl.DataFrame,
+    choose: Callable,
+    members: pl.DataFrame | None = None,
+    carry=("start", "end"),
+    initial_previous: int = 0,
+) -> pl.DataFrame:
     """Choose one alternative per chooser, round by round.
 
     choosers     one row per tour, with `rounds` (e.g. tour_num), `owner` (the window row
