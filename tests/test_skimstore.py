@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
@@ -201,3 +202,34 @@ def test_float32_store_changes_probabilities_negligibly(tmp_path):
     ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(tmp_path / "store"), ctx.zones)
     mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
     assert np.abs(mode.bind(ctx).probabilities() - mode.bind(ctx2).probabilities()).max() < 1e-6
+
+
+def _store_ctx(tmp_path, **kw):
+    ctx = build_context(n_tours=200)
+    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:
+        for (n, p), m in ctx.skims._m.items():
+            w.add(n, p, m)
+    store = SkimStore(tmp_path / "store", **kw)
+    return ctx, store, DataContext(ctx.tables, ctx.ids, ctx.relations, store, ctx.zones)
+
+
+def test_binding_reads_only_the_declared_skims_up_front(tmp_path):
+    ctx, store, ctx2 = _store_ctx(tmp_path)
+    mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
+    declared = {r.name for r in mode.spec.requires() if r.ns in ("od", "do", "od_back", "do_out", "dp")}
+    am = ctx2.table("tours").filter(pl.col("period") == "AM")
+    mode.bind(ctx2, am)
+    assert store._warm == {(n, "AM") for n in declared}       # only declared names, only periods used
+    assert declared < store.names()
+    assert store.warm(declared, {"AM"}) == 0.0                 # already read: nothing to do
+    b = mode.bind(ctx2).probabilities()                        # IP now read too; results unchanged
+    assert {p for _, p in store._warm} == {"AM", "IP"}
+    assert np.abs(mode.bind(ctx).probabilities() - b).max() < 1e-6
+
+
+def test_prefetch_can_be_switched_off(tmp_path):
+    _, store, ctx2 = _store_ctx(tmp_path, prefetch="off")
+    compile_model(load_spec(EX / "specs/tour_mode.yaml")).bind(ctx2)
+    assert not store._warm
+    with pytest.raises(DataError, match="prefetch must be"):
+        SkimStore(tmp_path / "store", prefetch="always")
