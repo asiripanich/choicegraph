@@ -11,7 +11,6 @@ No pandas.
 choicegraph/
   spec.py      model specification layer: two file formats -> one immutable IR
                (format 2: p. parameters, indexes, templates, derived locals)
-  dsl.py       Python front-end for specs: builds the same IR through the same parser
   data.py      data layer (Polars): schemas with dtype checks, derived variables
                as Polars expressions, ID-column lookups, memory-mapped skims
   engine.py    NumPy reference engine: compile, bind, utilities, probabilities,
@@ -34,8 +33,6 @@ examples/
   specs_v2/tour_mode_compat.yaml     the format-1 tour mode model in format 2
   specs_v2/user_draft*.yaml          the draft as received, and with the fixes
                                      that make it load
-  specs_py/*.py                      tour mode and destination in Python, plus a
-                                     generated-alternatives example
   toy_data.py                        synthetic data: individuals (build_context)
                                      or weighted segments (build_fractional_context)
   run_example.py                     end to end, micro-simulation
@@ -43,9 +40,8 @@ examples/
   run_shadow_pricing.py              shadow pricing, then a project run under each
                                      appraisal treatment
   bench_fused.py                     NumPy path vs Numba kernel at growing zone counts
-  compare_formats.py                 YAML vs Python: same spec, same probabilities
   inspect_spec.py                    what the parser made of a spec
-tests/                               99 tests: api, dsl, data, fractional, fused,
+tests/                               tests: api, data, fractional, fused,
                                      shadow, spec_v2
 ```
 
@@ -220,16 +216,15 @@ by chooser, availability conditions that mix the two,
 nests deeper than one level, destination availability, and logsum terms other
 than `coef * logsum.<mode model>`. Those models use the NumPy path.
 
-## YAML or Python specs
+## Specs are YAML only
 
-Both produce the same parsed spec. YAML is editable without Python; Python
-allows helper functions and loops but needs `lint_python_spec` to keep specs
-declarative (a guard against mistakes, not a sandbox). The DSL raises a
-TypeError for `and`/`or`/`not`, chained comparisons, and `a & x > 0` without
-brackets.
+Specs are written in YAML only (decided 2026-12-12). The Python spec builder was
+removed: on ActivitySim's full MTC tour mode model a format-2 Python front end gave
+the same compiled model as the YAML, but the YAML read more directly for people who
+don't write Python. Python stays for steps, not for specs.
 
 Not in the prototype: shadow pricing in format 2 specs, format 2 for destination models (alternatives_from) and
-for the Python DSL, estimation export for models with parameters inside data
+estimation export for models with parameters inside data
 transforms, JAX backend, sampling of alternatives, explicit error
 terms for nested logit, logsums by car level, OMX/Zarr readers, multiprocess runs.
 
