@@ -28,7 +28,7 @@ docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
 include = ["choicegraph*"]
 
 [tool.setuptools.package-data]
-"choicegraph.extensions" = ["**/*.yaml", "**/*.csv"]
+"choicegraph.extensions" = ["**/*.yaml", "**/*.csv", "**/*.py", "**/*.md"]   # starter projects ship whole
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
