@@ -29,18 +29,19 @@ Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DAT
 
 <!-- BEGIN GENERATED: map -->
 ```
-benchmarks/                          # activitysim, skims and dest_memory comparisons with results
-choicegraph/                         # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
-choicegraph/core/                    # general core: declarations, store, choice log, capacity, project, graph, rounds
-choicegraph/extensions/              # extensions that ship with choicegraph, one folder each
-choicegraph/extensions/activitysim/  # the activitysim extension: model kinds for ActivitySim models
-docs/                                # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
-docs/choicegraph.md                  # full design notes
-examples/                            # example specs, coefficients, toy data and runnable scripts
-examples/activitysim_mtc/            # the older MTC port and its parity checks
-examples/urban/                      # a project on the general core (project.yaml + packages/)
-scripts/                             # repository tooling, such as update_agents_md.py
-tests/                               # pytest suite; tiers and markers in tests/conftest.py
+benchmarks/                                       # activitysim, skims and dest_memory comparisons with results
+choicegraph/                                      # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
+choicegraph/core/                                 # general core: declarations, store, choice log, capacity, project, graph, rounds
+choicegraph/extensions/                           # extensions that ship with choicegraph, one folder each
+choicegraph/extensions/activitysim/               # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
+choicegraph/extensions/activitysim/projects/mtc/  # starter project on prototype_mtc data: a demo and parity check
+docs/                                             # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
+docs/choicegraph.md                               # full design notes
+examples/                                         # example specs, coefficients, toy data and runnable scripts
+examples/activitysim_mtc/                         # the older MTC port and its parity checks
+examples/urban/                                   # a project on the general core (project.yaml + packages/)
+scripts/                                          # repository tooling, such as update_agents_md.py
+tests/                                            # pytest suite; tiers and markers in tests/conftest.py
 ```
 <!-- END GENERATED: map -->
 
@@ -65,9 +66,11 @@ These were decided by the project owner. Don't change them without being asked.
 - **Polars** for bigger data steps; no SQL.
 - **Link names are nouns named after the target:** `person`, `household`,
   `home_zone`, `work_zone`; plurals for many (`participants`).
-- **Extensions supply model kinds; projects own their models.** Each project lists
-  its models in order, names each step's kind, and owns every spec, coefficients
-  file and constant. No hidden defaults in an extension.
+- **Extensions define their models; projects own specs, coefficients, preprocessors
+  and the step list.** An extension's `models.yaml` says who chooses, where the
+  choice goes and which kind runs it; a project's step `use:`s a model and gives
+  its spec. The activitysim extension covers every ActivitySim 1.6.0 model; its MTC
+  starter project is a demo and parity check.
 - **Extensions use deep modules and shared APIs**, so there is less code to review.
 
 ## Where to read more

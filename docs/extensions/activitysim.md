@@ -4,11 +4,33 @@
 model system (MTC) as a choicegraph extension: car ownership, work from home, daily
 activity patterns, tour frequency, destination, scheduling, mode choice and the rest.
 
-The extension works like ActivitySim's own list of models. It supplies model kinds,
-for the steps that plain choices can't express. A project lists the models it runs,
-in order, names the kind for each, and owns every spec, coefficients file and
-constant. The extension has no defaults that a project can't see in its own files,
-and plain choices (car ownership, work from home, mode choice) need no kind at all.
+The extension works like ActivitySim's own list of models. It defines each model in
+`models.yaml`: who chooses, where the choice goes and which kind runs it, for the
+steps that plain choices can't express (location, scheduling, generation, group
+choices). A project owns only its specs, coefficients, preprocessors (each spec's
+`prepare:` block, or columns in its own tables) and the list of steps in order:
+
+```yaml
+# packages/activitysim/package.yaml in a project
+steps:
+  - use: activitysim.auto_ownership
+    spec: models/auto_ownership.yaml       # the project's spec; coefficients beside it
+```
+
+`projects/mtc` in the extension is a starter project to copy, on ActivitySim's
+prototype_mtc data. It is a demonstration and a parity check, not the scope: the
+extension covers every model ActivitySim 1.6.0 registers.
+
+## Models
+
+| group | models | status |
+| --- | --- | --- |
+| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition, trip purpose, tour mode, subtour mode, trip mode | auto ownership done |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | to do |
+| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done |
+| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done |
+| group choices | daily activity pattern (CDAP), joint tour participation | joint choice done |
+| accessibility | zone accessibility, disaggregate accessibility | zone accessibility as a project step |
 
 ## Kinds
 

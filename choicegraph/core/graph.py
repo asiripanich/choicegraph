@@ -346,6 +346,11 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         g.problems.append(f"{where} {spec.name}: chooser {chooser!r} is not a declared entity")
 
     opts = step.options
+    if "use" in opts:
+        detail.insert(1, f"use: {opts['use']}")
+        if opts["choosers"] != chooser:
+            g.problems.append(f"{where} {spec.name}: {opts['use']} is chosen by {opts['choosers']}, "
+                              f"but the spec has {chooser} choosing")
     if "as" in opts:
         a = opts["as"]
         detail.append(f"as: {a}" if isinstance(a, str) else "as: " + ", ".join(f"{k} = {v}" for k, v in a.items()))
