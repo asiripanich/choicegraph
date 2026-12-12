@@ -121,7 +121,8 @@ def cmd_explain(args) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The command line's parser, without running anything."""
     ap = argparse.ArgumentParser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
     sub = ap.add_subparsers(dest="command", required=True)
 
@@ -160,8 +161,11 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--top", type=int, default=2)
     e.add_argument("--shares", action="store_true", help="print shares by option instead")
     e.set_defaults(fn=cmd_explain)
+    return ap
 
-    args = ap.parse_args(argv)
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     for stream in (sys.stdout, sys.stderr):    # graph labels use arrows; Windows pipes default to cp1252
         if getattr(stream, "encoding", "utf-8").lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
