@@ -83,3 +83,27 @@ def test_aggregate_syntax(tmp_path, bad):
     with pytest.raises(SpecError):
         make(tmp_path, ENTITIES.replace("count(members, worker)", bad))
         choicegraph.open(tmp_path)
+
+
+def test_households_count_persons_while_persons_read_household_columns(tmp_path):
+    both_ways = ENTITIES.replace("    attrs: [age, worker]\n", """    attrs: [age, worker]
+    derived:
+      child: age < 18
+      other_workers: household.n_workers - worker
+      household_cars: household.cars
+""").replace("      has_child: any(members, age < 18)", "      has_child: any(members, child)")
+    snap = choicegraph.open(make(tmp_path, both_ways)).world.snapshot(2025)
+    p = snap.table("persons").sort("person_id")
+    assert p["other_workers"].to_list() == [1, 1, 2, 0]
+    assert p["household_cars"].to_list() == [2, 2, 2, 0]
+    assert snap.table("households").sort("hh_id")["has_child"].to_list() == [True, False, False]
+
+
+def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):
+    loop = ENTITIES.replace("    attrs: [age, worker]\n", """    attrs: [age, worker]
+    derived:
+      busy: household.n_people > 2
+""").replace("      n_people: count(members)", "      n_people: count(members, busy)")
+    snap = choicegraph.open(make(tmp_path, loop)).world.snapshot(2025)
+    with pytest.raises(choicegraph.DataError, match="n_people.*loop"):
+        snap.table("households")

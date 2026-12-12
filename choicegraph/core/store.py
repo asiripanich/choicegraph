@@ -271,7 +271,8 @@ class Snapshot:
 
     def __post_init__(self):
         self._tables: dict[str, pl.DataFrame] = {}
-        self._building: set[str] = set()
+        self._partial: dict[str, pl.DataFrame] = {}    # derived columns worked out so far
+        self._building: set[tuple[str, str]] = set()   # (entity, derived column) being worked out
 
     def _active(self, df: pl.DataFrame) -> pl.DataFrame:
         return df.filter((pl.col(_FROM) <= self.year) & (pl.col(_TO) > self.year)).drop(_FROM, _TO)
@@ -287,54 +288,69 @@ class Snapshot:
 
     def table(self, name: str) -> pl.DataFrame:
         """Attributes, one-target links as columns (the target key) and derived attributes."""
+        if name not in self._tables:
+            self._tables[name] = self.columns(name, set(self.world._entity(name).derived))
+        return self._tables[name]
+
+    def columns(self, name: str, need: set[str]) -> pl.DataFrame:
+        """Attributes and links of an entity plus the derived columns in `need` and those they read.
+
+        Derived columns are worked out one at a time, so households can count
+        persons by a person column while persons read other household columns;
+        only a column that ends up reading itself is a loop.
+        """
         if name in self._tables:
             return self._tables[name]
-        if name in self._building:
-            raise DataError(f"{name}: derived attributes depend on each other in a loop")
-        self._building.add(name)
-        try:
-            e = self.world._entity(name)
+        e = self.world._entity(name)
+        if name not in self._partial:
             df = self.raw(name)
             for link in self.world.decl.one_links(name):
                 lf = self.links(link.name).select(pl.col("source").alias(e.key), pl.col("target").alias(link.name))
                 df = df.join(lf, on=e.key, how="left", maintain_order="left")
-            df = self._derive(name, df)
-            self._tables[name] = df
-            return df
-        finally:
-            self._building.discard(name)
+            self._partial[name] = df
+        for d in sorted(set(need) & set(e.derived)):
+            self._derive(name, d)
+        return self._partial[name]
 
-    def _derive(self, name: str, df: pl.DataFrame) -> pl.DataFrame:
-        e = self.world._entity(name)
-        pending = dict(e.derived)
-        while pending:
-            progressed = False
-            for d, src in list(pending.items()):
-                tree = cexpr.parse(src, f"{name}.{d}")
-                if any(n in pending for n in cexpr.names(tree)):
-                    continue
-                tmp = []
-                for agg in cexpr.aggregates(tree):
-                    col = ast.unparse(agg)
-                    if col not in df.columns:
-                        df = df.with_columns(self._aggregate(name, df, agg).alias(col))
-                        tmp.append(col)
-                for p in sorted(cexpr.paths(tree)):
-                    df = df.with_columns(self.path_values(name, df, p).alias(p))
-                    tmp.append(p)
-                df = df.with_columns(cexpr.to_polars(tree, self.year).alias(d)).drop(tmp)
-                del pending[d]
-                progressed = True
-            if not progressed:
-                raise DataError(f"{name}: derived attributes {sorted(pending)} depend on each other in a loop")
-        return df
+    def _derive(self, name: str, d: str) -> None:
+        """Add derived column d (and the derived columns it reads) to the entity's partial table."""
+        if d in self._partial[name].columns:
+            return
+        if (name, d) in self._building:
+            raise DataError(f"{name}: derived attribute {d!r} depends on itself in a loop")
+        self._building.add((name, d))
+        try:
+            e = self.world._entity(name)
+            tree = cexpr.parse(e.derived[d], f"{name}.{d}")
+            for n in sorted(cexpr.names(tree) & set(e.derived)):
+                self._derive(name, n)
+            df = self._partial[name]
+            tmp = []
+            for agg in cexpr.aggregates(tree):
+                col = ast.unparse(agg)
+                if col not in df.columns:
+                    df = df.with_columns(self._aggregate(name, df, agg).alias(col))
+                    tmp.append(col)
+            for p in sorted(cexpr.paths(tree)):
+                df = df.with_columns(self.path_values(name, df, p).alias(p))
+                tmp.append(p)
+            # a path or aggregate may have added columns to this table meanwhile
+            got = self._partial[name]
+            extra = [c for c in got.columns if c not in df.columns]
+            if extra:
+                df = df.with_columns(got.select(extra))
+            self._partial[name] = df.with_columns(cexpr.to_polars(tree, self.year).alias(d)).drop(tmp)
+        finally:
+            self._building.discard((name, d))
 
     def _aggregate(self, name: str, df: pl.DataFrame, agg) -> pl.Series:
         """count/sum/any/mean over related rows, aligned to the rows of df."""
         decl = self.world.decl
         link, related = decl.rows_of(name, agg.args[0].id)
         key, rkey = decl.entities[name].key, decl.entities[related].key
-        rows = self.table(related)
+        inner = agg.args[1] if len(agg.args) > 1 else None
+        need = set() if inner is None else cexpr.names(inner) | {q.split(".")[0] for q in cexpr.paths(inner)}
+        rows = self.columns(related, need)
         if link.many:                                 # this entity -> many related rows
             pairs = self.links(link.name).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
         else:                                         # related rows point here (back:)
@@ -368,12 +384,12 @@ class Snapshot:
         hops, last = resolved
         keys = df[hops[0].name] if hops else df[self.world._entity(name).key]
         for link in hops[1:]:
-            source_table = self.table(link.source)
+            source_table = self.columns(link.source, set())
             k = self.world._entity(link.source).key
             keys = pl.DataFrame({k: keys}).join(source_table.select(k, link.name), on=k, how="left",
                                                 maintain_order="left")[link.name]
         target = hops[-1].target if hops else name
-        t = self.table(target)
+        t = self.columns(target, {last})
         k = self.world._entity(target).key
         return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
 

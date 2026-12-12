@@ -284,6 +284,10 @@ The expression inside reads the related rows' columns and link paths. With no
 related rows, `count` and `sum` give 0, `any` gives false and `mean` gives null.
 Lint checks the rows name and the columns read inside.
 
+Derived columns are worked out one at a time, so the two tables can lean on each
+other: households can count persons by a person column while persons read
+`household.n_workers`. Only a column that ends up reading itself is an error.
+
 **Links** (`from`, `to`, `dated`, `many`, `back`) join entities: a person's `household`, a
 household's `home_zone`, a firm's `building`. A link with one target per source
 reads as a column in a snapshot.
