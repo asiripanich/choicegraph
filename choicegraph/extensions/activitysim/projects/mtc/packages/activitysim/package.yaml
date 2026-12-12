@@ -31,3 +31,6 @@ steps:
     spec: models/mandatory_tour_scheduling_work.yaml
   - use: activitysim.mandatory_tour_scheduling
     spec: models/mandatory_tour_scheduling_school.yaml
+  - use: activitysim.joint_tour_frequency
+    spec: models/joint_tour_frequency.yaml
+    with: {counts: joint_tour_frequency_alternatives.csv}

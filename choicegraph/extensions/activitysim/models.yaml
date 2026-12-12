@@ -73,6 +73,23 @@ models:
       first's windows and tour order. The spec's sequence: block keeps start, end and
       duration on the tours.
     choosers: tours
+  joint_tour_frequency:
+    description: >
+      Each household's fully joint tours (ActivitySim's joint_tour_frequency): an alternative
+      such as 2_SE makes that many tours rows of each purpose, numbered as ActivitySim numbers
+      them, each belonging to the household's point person (the chooser column point_person;
+      ActivitySim takes PNUM 1). The spec's prepare: can ask windows.household_overlaps for
+      the members' time-window overlaps; the step's with: names the alternatives file (counts:).
+    choosers: households
+    kind: generation
+    as: joint_tour_frequency
+    with:
+      makes: tours
+      link: {person: point_person}
+      types: [shopping, othmaint, eatout, social, othdiscr]
+      columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
+      set: {tour_category: joint}
+      lasts: year
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do

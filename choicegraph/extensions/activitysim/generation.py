@@ -10,7 +10,10 @@ CSV the project owns (ActivitySim's *_frequency_alternatives.csv):
 The step's `with:` names everything the rows get, so nothing is hidden:
 
     makes:   tours                    # entity the new rows belong to
-    link:    person                   # link from the new rows to the choosers
+    link:    person                   # link from the new rows to the choosers, or
+                                      # {person: point_person}: a link of the new rows that
+                                      # takes the chooser's column (a household's tours
+                                      # belong to its point person)
     counts:  mandatory_tour_frequency_alternatives.csv   # beside package.yaml
     types:   [work, school]           # count columns, in the order rows are numbered
     columns:                          # where the row's type and numbers go
@@ -42,7 +45,7 @@ _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
 def generation(step, model, compiled):
     opts = _options(step, model)
-    choosers = step.table(model.choosers)
+    choosers = step.choosers(model)
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     result = run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, kind=step.mode,
                        explain=step.step.options.get("explain", True))
@@ -53,20 +56,40 @@ def generation(step, model, compiled):
         new = rows.drop("_parent").with_columns(pl.Series(entity.key, keys))
         new = new.with_columns(pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns)   # filled later (start, end)
         step.world.add(opts["makes"], new, step.year)
-        link = step.project.declarations.link(opts["makes"], opts["link"])
-        step.world.link(link.id, keys, rows["_parent"].to_numpy(), step.year)
+        name, column = _link(opts)
+        link = step.project.declarations.link(opts["makes"], name)
+        parent = rows["_parent"].to_numpy() if column is None else _chooser_values(step, model, choosers, rows, column)
+        ok = ~pl.Series(parent).is_null().to_numpy()
+        step.world.link(link.id, keys[ok], parent[ok].astype(np.int64), step.year)
         _set_links(step, model, opts, choosers, rows, keys)
         if opts["lasts"] == "year":
             step.world.remove(opts["makes"], keys, step.year + 1)
     return result
 
 
+def _link(opts) -> tuple[str, str | None]:
+    """link: names a link to the choosers, or {link: chooser column}."""
+    link = opts["link"]
+    return (link, None) if isinstance(link, str) else next(iter(link.items()))
+
+
+def _rows_at(step, model, choosers, rows) -> np.ndarray:
+    """Each new row's chooser, as a row number of choosers."""
+    by_key = choosers[step.project.declarations.entities[model.choosers].key].to_numpy()
+    order = np.argsort(by_key)
+    return order[np.searchsorted(by_key, rows["_parent"].to_numpy(), sorter=order)]
+
+
+def _chooser_values(step, model, choosers, rows, column) -> np.ndarray:
+    if column not in choosers.columns:
+        raise SpecError(f"{model.name}: link: takes {column!r}, which is not a column of {model.choosers}")
+    return choosers[column].to_numpy()[_rows_at(step, model, choosers, rows)]
+
+
 def _set_links(step, model, opts, choosers, rows, keys) -> None:
     """links: each new row's link takes its chooser's value of the column its type names."""
     decl = step.project.declarations
-    by_key = choosers[decl.entities[model.choosers].key].to_numpy()
-    order = np.argsort(by_key)
-    at = order[np.searchsorted(by_key, rows["_parent"].to_numpy(), sorter=order)]
+    at = _rows_at(step, model, choosers, rows)
     types = rows[opts["columns"]["type"]].to_numpy()
     for name, by_type in (opts.get("links") or {}).items():
         link = decl.link(opts["makes"], name)
@@ -125,10 +148,14 @@ def _options(step, model) -> dict:
     decl = step.project.declarations
     if opts["makes"] not in decl.entities:
         raise SpecError(f"{where}: makes {opts['makes']!r}, which is not a declared entity")
-    link = decl.link(opts["makes"], opts["link"])
-    if link is None or link.target != model.choosers or link.many:
-        raise SpecError(f"{where}: link must name a link from {opts['makes']} to {model.choosers}; "
-                        f"{opts['link']!r} is not one")
+    if not isinstance(opts["link"], str) and not (isinstance(opts["link"], dict) and len(opts["link"]) == 1):
+        raise SpecError(f"{where}: link: is a link to {model.choosers}, or one {{link: chooser column}}")
+    name, column = _link(opts)
+    link = decl.link(opts["makes"], name)
+    if link is None or link.many or (column is None and link.target != model.choosers):
+        raise SpecError(f"{where}: link must name a link from {opts['makes']} to {model.choosers}, or map "
+                        f"a link of {opts['makes']} to one row to a column of {model.choosers}; "
+                        f"{opts['link']!r} is neither")
     cols = opts["columns"]
     if not isinstance(cols, dict) or "type" not in cols or set(cols) - _COLUMNS:
         raise SpecError(f"{where}: columns: maps type (required), num, count, type_num, type_count to column names")
