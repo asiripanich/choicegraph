@@ -133,12 +133,13 @@ names it with `alternatives_from:` and reads its columns as `alt.x`.
 
 ## Model-level columns
 
-Columns that only one model needs go in that model's [`prepare:` block](prepare.md).
+Columns that only one model needs go in that model's [`prepare:` block](prepare.md):
+one value per chooser, made before the model runs. A top-level `derived:` block
+names parts of the utilities, so it can read `dest.`, `od.` and `alt.` and vary by
+alternative.
 
 :::{note}
-**Planned:** `prepare:` replaces the top-level `derived:` block that specs use
-today, such as `derived: {income_scale: clamp(hh.income_k / 100, 0.3, 3.0)}` in
-the example. Also planned for the grammar: named constants (`c.name`), extra terms
+**Planned for the grammar: named constants (`c.name`), extra terms
 for one member of a template, skim sets by mode and leg, `bands()` and `cut()`,
 aggregates over related rows such as `count(members, worker)`, `in`, and errors
 that name the alternative and line with a "did you mean" suggestion.

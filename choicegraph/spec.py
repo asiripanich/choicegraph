@@ -150,6 +150,23 @@ class ShadowPrice:
 
 
 @dataclass(frozen=True)
+class Prepare:
+    """Columns one model makes on its choosers before it runs; never saved to the table.
+
+    derived: name -> formula over the chooser's columns and link paths, in any order.
+    python: an optional package function that gets the choosers and returns their key
+    plus the `adds:` columns, for logic a formula can't say.
+    """
+    derived: dict = field(default_factory=dict)
+    python: str | None = None
+    adds: tuple[str, ...] = ()
+
+    @property
+    def columns(self) -> tuple[str, ...]:
+        return tuple(self.derived) + self.adds
+
+
+@dataclass(frozen=True)
 class Sequence:
     """`sequence:` - choose round by round, each round seeing the choices before it.
 
@@ -159,11 +176,21 @@ class Sequence:
     previous_by  chooser column whose last choice fills `<carry>_previous`;
                  defaults to `timetable`
     carry        alternatives columns that the next round sees as `<col>_previous`
+    keep         alternatives columns written onto the chooser rows for the year
+                 (start, end, duration), so later steps read the chosen times
+    inside       [start, end] columns of the timetable owner: only the owner's own
+                 span is free (at-work subtours inside their parent tour)
+
+    `timetable` may be a link to many rows (a joint tour's participants): each
+    round reads the union of their windows and the choice fills every one; then
+    `previous_by` must name a chooser column.
     """
     rounds: str
     timetable: str
     previous_by: str
     carry: tuple[str, ...] = ()
+    keep: tuple[str, ...] = ()
+    inside: tuple[str, ...] = ()
 
     @property
     def previous_columns(self) -> tuple[str, ...]:
@@ -191,6 +218,7 @@ class ChoiceModel:
     alternatives_table: object = field(default=None, compare=False, repr=False)
     sequence: Sequence | None = None              # round-by-round choice (scheduling)
     logsums: dict = field(default_factory=dict)   # logsum.<name> -> spec file of that model
+    prepare: Prepare | None = None                # columns this model makes on its choosers
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -412,6 +440,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         alternatives_table=alt_table,
         sequence=_parse_sequence(raw.get("sequence"), alt_from, alt_table, f"{where}.sequence"),
         logsums=_parse_logsums(raw.get("logsums"), f"{where}.logsums"),
+        prepare=_parse_prepare(raw.get("prepare"), f"{where}.prepare"),
     )
 
 
@@ -429,28 +458,58 @@ def _parse_logsums(raw, where: str) -> dict:
     return out
 
 
+def _parse_prepare(raw, where: str) -> Prepare | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: expected derived:, python: and adds:")
+    unknown = set(raw) - {"derived", "python", "adds"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use derived:, python: and adds:")
+    from .core import expr as cexpr                  # here to avoid an import cycle
+    derived = {}
+    for name, src in (raw.get("derived") or {}).items():
+        if not str(name).isidentifier():
+            raise SpecError(f"{where}.derived: {name!r} is not a valid column name")
+        cexpr.parse(str(src), f"{where}.derived.{name}")
+        derived[str(name)] = str(src)
+    python, adds = raw.get("python"), tuple(str(a) for a in (raw.get("adds") or []))
+    if bool(python) != bool(adds):
+        raise SpecError(f"{where}: python: and adds: go together; adds: lists the only columns "
+                        f"the function may return")
+    clash = sorted(set(derived) & set(adds))
+    if clash:
+        raise SpecError(f"{where}: {clash} are both derived and added by python")
+    return Prepare(derived, python, adds)
+
+
 def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
     if raw is None:
         return None
     if not isinstance(raw, dict):
         raise SpecError(f"{where}: write a mapping, e.g. {{rounds: tour_num, timetable: person, carry: [start, end]}}")
-    unknown = set(raw) - {"rounds", "timetable", "previous_by", "carry"}
+    unknown = set(raw) - {"rounds", "timetable", "previous_by", "carry", "keep", "inside"}
     if unknown:
-        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use rounds, timetable, previous_by, carry")
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use rounds, timetable, previous_by, "
+                        f"carry, keep, inside")
     for key in ("rounds", "timetable"):
         if not isinstance(raw.get(key), str) or not raw[key].isidentifier():
             raise SpecError(f"{where}.{key}: name one chooser column")
     if not alt_from:
         raise SpecError(f"{where}: needs an alternatives table (alternatives_from), as time windows "
                         f"are read per alternative")
-    carry = raw.get("carry") or []
-    if isinstance(carry, str):
-        carry = [carry]
-    if alt_table is not None:
-        missing = [c for c in carry if c not in alt_table.columns]
-        if missing:
-            raise SpecError(f"{where}.carry: {missing} are not columns of the alternatives table")
-    return Sequence(raw["rounds"], raw["timetable"], raw.get("previous_by") or raw["timetable"], tuple(carry))
+    lists = {}
+    for key in ("carry", "keep", "inside"):
+        v = raw.get(key) or []
+        lists[key] = [v] if isinstance(v, str) else [str(x) for x in v]
+        if key != "inside" and alt_table is not None:
+            missing = [c for c in lists[key] if c not in alt_table.columns]
+            if missing:
+                raise SpecError(f"{where}.{key}: {missing} are not columns of the alternatives table")
+    if lists["inside"] and len(lists["inside"]) != 2:
+        raise SpecError(f"{where}.inside: name the owner's start and end columns, e.g. [start, end]")
+    return Sequence(raw["rounds"], raw["timetable"], raw.get("previous_by") or raw["timetable"],
+                    tuple(lists["carry"]), tuple(lists["keep"]), tuple(lists["inside"]))
 
 
 _RANGE = re.compile(r"^\s*([A-Za-z_]\w*|-?\d+)\s*\.\.\s*([A-Za-z_]\w*|-?\d+)\s*$")
