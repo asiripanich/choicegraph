@@ -172,6 +172,17 @@ shadow_price:
 In the example project (in-vehicle times to zone 105 halved), re-solving keeps
 zone 105 within 0.5% of its target; frozen prices let it overshoot by about 9%.
 
+### Capacity for any chooser
+
+`choicegraph.core.capacity.balance` is the same idea for any chooser and any
+alternatives (households and dwellings, firms and floorspace), given a
+chooser-by-alternative utility matrix, each chooser's demand and each
+alternative's supply. `balance: target` is shadow pricing as
+before (demand matches supply shares, `c += ln(T/A)`). `balance: shadow` treats
+supply as a ceiling (constants stay at or below 0). `balance: price` does the same
+and converts each constant into a price rise through the price coefficient, so a
+step can post next year's rents.
+
 ## Kernel limits
 
 The kernel refuses (FusedSpecError) mixed terms that are not a product of an
