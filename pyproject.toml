@@ -16,6 +16,9 @@ dependencies = [
     "pyarrow>=14",
 ]
 
+[project.scripts]
+choicegraph = "choicegraph.cli:main"
+
 [project.optional-dependencies]
 test = ["pytest>=8"]
 

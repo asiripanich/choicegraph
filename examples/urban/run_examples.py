@@ -2,13 +2,20 @@
 
     python examples/urban/run_examples.py
 
-1. Package declaration: three packages declare entities and links on one core,
-   checked without data.
+1. Package declaration: three packages declare entities and links on one core;
+   `choicegraph lint` checks them without data.
 2. Firm location choice with capacity: firms[relocating] choose buildings,
    floorspace is the capacity and rents clear it (balance: price).
 3. A yearly loop 2026-2040: demography, land use, travel, in the run order of
    project.yaml; travel publishes accessibility that the others read next year.
 4. Asking the choice log why: firms that chose zone 412 (the CBD) in 2031.
+
+The same run from the command line:
+
+    choicegraph lint    examples/urban
+    choicegraph graph   examples/urban -o urban.html
+    choicegraph run     examples/urban --out runs/urban
+    choicegraph explain runs/urban firm_location --year 2031 --where chosen_zone=412
 """
 import time
 from pathlib import Path
@@ -16,16 +23,15 @@ from pathlib import Path
 import polars as pl
 
 import choicegraph
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.graph import describe
 
 HERE = Path(__file__).parent
 
 # ---- 1. package declaration -------------------------------------------------
-project = ProjectDecl.load(HERE)
-decl = project.declarations()
-print("1. packages:", ", ".join(project.packages), "| problems:", len(decl.check()))
-print("   entities:", ", ".join(decl.entities))
-print("   links:", ", ".join(f"{k} ({v.source} -> {v.target})" for k, v in decl.links.items()))
+g = describe(HERE)
+print("1. packages:", ", ".join(g.packages), "| lint problems:", len(g.problems))
+print("   entities:", ", ".join(n.label for n in g.nodes.values() if n.kind == "entity"))
+print("   run order:", g.run_order)
 
 # ---- 3. the yearly loop (it includes example 2 every year) ------------------
 t = time.perf_counter()
