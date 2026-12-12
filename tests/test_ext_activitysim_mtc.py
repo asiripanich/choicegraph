@@ -21,7 +21,7 @@ def test_starter_project_runs_activitysim_models_in_order():
                                         "workplace_location", "auto_ownership", "free_parking", "initialize_vehicles",
                                         "vehicle_type_choice", "cdap", "mandatory_tour_frequency",
                                         "mandatory_tour_scheduling_work", "mandatory_tour_scheduling_school",
-                                        "joint_tour_frequency"]
+                                        "joint_tour_frequency", "joint_tour_composition"]
 
 
 def test_use_step_takes_the_extensions_definition():

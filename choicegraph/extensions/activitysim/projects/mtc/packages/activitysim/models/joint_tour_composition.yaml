@@ -1,0 +1,70 @@
+# ActivitySim's joint_tour_composition.csv: whether each joint tour's party is adults, children
+# or mixed. The spec's tour_type == 'eat' and 'disc' terms never match ActivitySim's purposes
+# (eatout, othdiscr); they are kept as written, as ActivitySim runs them.
+model: joint_tour_composition
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'joint'
+coefficients: joint_tour_composition.csv
+prepare:
+  python: windows.tour_overlaps
+  adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
+  derived:
+    num_full_max3: person.household.num_full_max3
+    num_part_max3: person.household.num_part_max3
+    num_univ_max3: person.household.num_univ_max3
+    num_nonwork_max3: person.household.num_nonwork_max3
+    num_preschool_max3: person.household.num_preschool_max3
+    num_school_max3: person.household.num_school_max3
+    num_driving_max3: person.household.num_driving_max3
+    more_cars_than_workers: person.household.more_cars_than_workers
+    income_in_thousands: person.household.income_in_thousands
+    home_is_urban: person.household.home_is_urban
+    home_is_rural: person.household.home_is_rural
+    num_travel_active_adults: person.household.num_travel_active_adults
+    num_travel_active_children: person.household.num_travel_active_children
+    log_time_window_overlap_adult: log(1 + time_window_overlap_adult)
+    log_time_window_overlap_child: log(1 + time_window_overlap_child)
+    log_time_window_overlap_adult_child: log(1 + time_window_overlap_adult_child)
+alternatives:
+- adults
+- children
+- mixed
+utilities:
+  adults: |-
+    p.coef_tour_purpose_is_discretionary_adults * (chooser.tour_type == 'disc')
+    + p.coef_number_of_full_time_workers_adults * chooser.num_full_max3
+    + p.coef_number_of_part_time_workers_adults * chooser.num_part_max3
+    + p.coef_number_of_university_students * chooser.num_univ_max3
+    + p.coef_number_of_non_workers_adults * chooser.num_nonwork_max3
+    + p.coef_low_income_households_adults * (chooser.income_in_thousands < 30)
+    + p.coef_medium_income_households * (chooser.income_in_thousands >= 30 and chooser.income_in_thousands < 60)
+    + p.coef_household_has_more_cars_than_workers_adults * chooser.more_cars_than_workers
+    + p.coef_household_in_urban_area * chooser.home_is_urban
+    + p.coef_household_in_suburban_area_adults * (not (chooser.home_is_urban or chooser.home_is_rural))
+    + p.coef_log_max_overlap_of_adults_time_windows * chooser.log_time_window_overlap_adult
+  children: |-
+    p.coef_asc_children
+    + p.coef_tour_purpose_is_eating_out_children * (chooser.tour_type == 'eat')
+    + p.coef_tour_purpose_is_discretionary_children * (chooser.tour_type == 'disc')
+    + p.coef_number_of_children_too_young_for_school_children * chooser.num_preschool_max3
+    + p.coef_number_of_pre_driving_age_children_children * chooser.num_school_max3
+    + p.coef_number_of_driving_age_children_children * chooser.num_driving_max3
+    + p.coef_log_max_overlap_of_childrens_time_windows * chooser.log_time_window_overlap_child
+  mixed: |-
+    p.coef_asc_mixed
+    + p.coef_tour_purpose_is_eating_out_mixed * (chooser.tour_type == 'eat')
+    + p.coef_number_of_full_time_workers_mixed * chooser.num_full_max3
+    + p.coef_number_of_part_time_workers_mixed * chooser.num_part_max3
+    + p.coef_number_of_non_workers_mixed * chooser.num_nonwork_max3
+    + p.coef_number_of_children_too_young_for_school_mixed * chooser.num_preschool_max3
+    + p.coef_number_of_pre_driving_age_children_mixed * chooser.num_school_max3
+    + p.coef_number_of_driving_age_children_mixed * chooser.num_driving_max3
+    + p.coef_low_income_households_mixed * (chooser.income_in_thousands < 30)
+    + p.coef_household_has_more_cars_than_workers_mixed * chooser.more_cars_than_workers
+    + p.coef_household_in_suburban_area_mixed * (not (chooser.home_is_urban or chooser.home_is_rural))
+    + p.coef_log_max_overlap_of_time_windows * chooser.log_time_window_overlap_adult_child
+availability:
+  adults: not (chooser.num_travel_active_adults < 2)
+  children: not (chooser.num_travel_active_children < 2)
+  mixed: not (chooser.num_travel_active_adults == 0 or chooser.num_travel_active_children == 0)
