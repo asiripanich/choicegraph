@@ -1,0 +1,73 @@
+"""Packages found in installed extensions, and project files over an extension's."""
+import shutil
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.core import extensions
+from choicegraph.core.graph import describe
+from choicegraph.spec import SpecError
+
+URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+
+
+@pytest.fixture
+def ext_project(tmp_path, monkeypatch):
+    """The urban travel package installed as an extension, and a project that
+    uses it without a packages/ folder of its own."""
+    ext = tmp_path / "site" / "travel"
+    shutil.copytree(URBAN / "packages" / "travel", ext)
+    monkeypatch.setattr(extensions, "_BUILTIN", tmp_path / "site")
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    for f in ("data.py",):
+        shutil.copy(URBAN / f, proj / f)
+    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]",
+                                                          "packages: [travel]")
+    text = text.replace("each_year: [demography, landuse, travel]", "each_year: [travel]")
+    (proj / "project.yaml").write_text(text)
+    return proj, ext
+
+
+def test_package_found_in_an_extension(ext_project):
+    proj, ext = ext_project
+    assert extensions.installed()["travel"] == ext
+    assert extensions.package_roots(proj, "travel") == [ext]
+    cg = choicegraph.open(proj, households=300)
+    cg.run("travel", 2025)
+    assert cg.log.frame.filter(pl.col("model") == "tour_mode").height > 0
+
+
+def test_project_file_replaces_the_extensions_file(ext_project):
+    proj, ext = ext_project
+    base = choicegraph.open(proj, households=300)
+    base.run("travel", 2025)
+    # the project replaces only the coefficients: bike becomes much less attractive
+    local = proj / "packages" / "travel" / "models"
+    local.mkdir(parents=True)
+    coef = pl.read_csv(ext / "models" / "tour_mode.csv")
+    col = "value" if "value" in coef.columns else coef.columns[-1]
+    name = coef.columns[0]
+    coef = coef.with_columns(pl.when(pl.col(name) == "asc_bike").then(pl.col(col) - 5.0)
+                             .otherwise(pl.col(col)).alias(col))
+    coef.write_csv(local / "tour_mode.csv")
+    over = choicegraph.open(proj, households=300)
+    assert extensions.package_roots(proj, "travel") == [proj / "packages" / "travel", ext]
+    over.run("travel", 2025)
+    share = lambda cg: cg.log.where(model="tour_mode").shares().filter(pl.col("label") == "bike")["share"][0]
+    assert share(over) < share(base)
+
+
+def test_unknown_package_is_an_error(ext_project):
+    proj, _ = ext_project
+    with pytest.raises(SpecError, match="no installed extension"):
+        extensions.package_roots(proj, "nope")
+
+
+def test_graph_draws_an_extension(ext_project):
+    proj, _ = ext_project
+    g = describe(proj)
+    assert not g.problems
+    assert any(n.kind == "model" for n in g.nodes.values())

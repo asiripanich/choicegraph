@@ -171,6 +171,9 @@ class ChoiceModel:
     # sub-model logsums evaluated per alternative (alternatives_from models):
     # sub-model name -> {sub-model chooser column: Ref to an alternatives-table column (alt.x)}
     logsum_inputs: dict = field(default_factory=dict)
+    # the alternatives table when the spec builds it itself (alternatives_from: {grid: ...});
+    # registered under the name in alternatives_from, with one id column of that name
+    alternatives_table: object = field(default=None, compare=False, repr=False)
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -502,6 +505,10 @@ def _parse_v2(raw: dict) -> ChoiceModel:
                 raise SpecError(f"{where}.logsum_inputs.{sub}.{col}: must be an alternatives column (alt.<name>)")
             refs[str(col)] = ref
         logsum_inputs[str(sub)] = refs
+    alt_from, alt_table = raw.get("alternatives_from"), None
+    if isinstance(alt_from, dict):                   # the spec builds its own alternatives table
+        alt_from = alts[0]
+        alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
     return ChoiceModel(
         name=name,
         choosers=raw.get("unit") or raw.get("choosers"),
@@ -513,9 +520,66 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         effective=effective,
         notes=notes,
         format=2,
-        alternatives_from=raw.get("alternatives_from"),   # format 2 destination and other table-based models
+        alternatives_from=alt_from,   # format 2 destination and other table-based models
         logsum_inputs=logsum_inputs,
+        alternatives_table=alt_table,
     )
+
+
+_RANGE = re.compile(r"^\s*([A-Za-z_]\w*|-?\d+)\s*\.\.\s*([A-Za-z_]\w*|-?\d+)\s*$")
+
+
+def build_grid(raw: dict, id_name: str, where: str):
+    """The alternatives table of `alternatives_from: {grid: ..., columns: ...}`.
+
+    grid     one entry per column, in order; each is a list of values or a range
+             `a..b` (both ends included) whose ends are numbers or earlier columns:
+             {start: 5..23, end: start..23} gives every (start, end) with end >= start.
+    columns  extra columns as expressions over the grid columns: {duration: end - start}.
+
+    Rows come in grid order (first column slowest) and are numbered from 0 in the id
+    column, which is named after the template alternative (for example tdd).
+    """
+    import polars as pl
+    from .core import expr as cexpr
+
+    unknown = set(raw) - {"grid", "columns"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use grid: and columns:")
+    grid = raw.get("grid")
+    if not isinstance(grid, dict) or not grid:
+        raise SpecError(f"{where}: needs grid: with one entry per column, e.g. {{start: 5..23, end: start..23}}")
+    rows: list[dict] = [{}]
+    for col, spec in grid.items():
+        col = str(col)
+        if col == id_name:
+            raise SpecError(f"{where}.grid: {col!r} is the id column's name; pick another")
+        if isinstance(spec, list):
+            if not spec:
+                raise SpecError(f"{where}.grid.{col}: the list is empty")
+            rows = [{**r, col: v} for r in rows for v in spec]
+            continue
+        m = _RANGE.match(str(spec))
+        if not m:
+            raise SpecError(f"{where}.grid.{col}: write a list or a range like 5..23 or start..23, not {spec!r}")
+
+        def end(text, row, _col=col):
+            if text.lstrip("-").isdigit():
+                return int(text)
+            if text not in row:
+                raise SpecError(f"{where}.grid.{_col}: {text!r} is not an earlier grid column")
+            return int(row[text])
+        rows = [{**r, col: v} for r in rows for v in range(end(m.group(1), r), end(m.group(2), r) + 1)]
+    if not rows:
+        raise SpecError(f"{where}: the grid has no rows")
+    table = pl.DataFrame(rows).with_row_index(id_name).with_columns(pl.col(id_name).cast(pl.Int64))
+    for col, src in (raw.get("columns") or {}).items():
+        tree = cexpr.parse(src, f"{where}.columns.{col}")
+        missing = cexpr.names(tree) - set(table.columns)
+        if missing:
+            raise SpecError(f"{where}.columns.{col}: {sorted(missing)} are not grid columns")
+        table = table.with_columns(cexpr.to_polars(tree).alias(str(col)))
+    return table
 
 
 def _expand_block(block: dict, alts: list, sets: dict, where: str, require_all: bool) -> dict:

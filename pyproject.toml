@@ -23,8 +23,11 @@ choicegraph = "choicegraph.cli:main"
 omx = ["h5py>=3.8"]
 test = ["pytest>=8", "h5py>=3.8"]
 
-[tool.setuptools]
-packages = ["choicegraph", "choicegraph.core"]
+[tool.setuptools.packages.find]
+include = ["choicegraph*"]
+
+[tool.setuptools.package-data]
+"choicegraph.extensions" = ["**/*.yaml", "**/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

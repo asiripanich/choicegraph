@@ -222,6 +222,9 @@ def compile_model(spec: ChoiceModel, coefficients=None,
 # ---------------------------------------------------------------- bound model
 class BoundModel:
     def __init__(self, compiled: CompiledModel, ctx: DataContext, choosers: pl.DataFrame, build: bool = True):
+        if compiled.spec.alternatives_table is not None:      # the spec's own alternatives (grid:)
+            name = compiled.spec.alternatives_from
+            ctx = ctx.with_table(name, compiled.spec.alternatives_table, name)
         self.compiled, self.spec, self.ctx = compiled, compiled.spec, ctx
         self.choosers = choosers
         self.id_col = ctx.id_column(self.spec.choosers)
