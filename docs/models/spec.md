@@ -47,6 +47,7 @@ nests:
 | `unit` | the entity that chooses |
 | `coefficients` | the CSV of parameter values, beside the spec |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
+| `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}` |
 
 ## Names in expressions
 
@@ -59,7 +60,7 @@ nests:
 | `alt.x` | a column of the alternatives table, in a model with `alternatives_from:` |
 | `od.x`, `do.x` | a skim on the outbound or return leg (below) |
 | `od[alt].x` | the skim `<alt>_x`, inside a template |
-| `logsum.tour_mode` | another model's logsum |
+| `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
 | `c.name` | a named constant (planned, see [constants](inputs.md#constants)) |
 
 Functions: `log`, `exp`, `min`, `max`, `where`, `clip`, `clamp`, `abs`, `sqrt` and
@@ -132,12 +133,13 @@ names it with `alternatives_from:` and reads its columns as `alt.x`.
 
 ## Model-level columns
 
-Columns that only one model needs go in that model's [`prepare:` block](prepare.md).
+Columns that only one model needs go in that model's [`prepare:` block](prepare.md):
+one value per chooser, made before the model runs. A top-level `derived:` block
+names parts of the utilities, so it can read `dest.`, `od.` and `alt.` and vary by
+alternative.
 
 :::{note}
-**Planned:** `prepare:` replaces the top-level `derived:` block that specs use
-today, such as `derived: {income_scale: clamp(hh.income_k / 100, 0.3, 3.0)}` in
-the example. Also planned for the grammar: named constants (`c.name`), extra terms
+**Planned for the grammar: named constants (`c.name`), extra terms
 for one member of a template, skim sets by mode and leg, `bands()` and `cut()`,
 aggregates over related rows such as `count(members, worker)`, `in`, and errors
 that name the alternative and line with a "did you mean" suggestion.

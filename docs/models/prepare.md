@@ -27,13 +27,19 @@ utilities:
 
 - Columns made in `prepare:` exist only while that model runs. They are never saved
   to the table, so no column can appear on `tours` from another model's preparation.
-- The Python function gets the choosers and returns their key plus the `adds:`
-  columns, nothing else. It can't touch other tables or replace a column the table
-  already has.
+  A logsum model that this model reads sees them too, since it scores the same choosers.
+- A formula reads the chooser's columns, link paths such as `household.cars`, and
+  the block's other columns, in any order.
+- The Python function is `def tour_mode_prep(step, choosers)`. It returns the
+  choosers' key plus the `adds:` columns, nothing else, so it can't touch other
+  tables or replace a column the table already has. Formulas that read its columns
+  run after it.
+- `choicegraph lint` checks every name and path a formula reads, and that the
+  function exists.
+- A top-level `derived:` block is different: it names parts of the utilities, which
+  can read `dest.`, `od.` and `alt.`, so its values can differ by alternative.
 
 :::{note}
-**Planned:** the `prepare:` block, and `choicegraph trace tours.cars`, which will
-say where a column comes from (input file, formula, step or choice) and which
-models use it. Today a spec puts its model-level formulas in a top-level
-`derived:` block.
+**Planned:** `choicegraph trace tours.cars`, which will say where a column comes
+from (input file, formula, step or choice) and which models use it.
 :::
