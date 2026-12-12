@@ -166,6 +166,9 @@ class ChoiceModel:
     notes: tuple[str, ...] = ()                   # parse-time warnings
     format: int = 1
     shadow_price: ShadowPrice | None = None       # destination models only
+    # sub-model logsums evaluated per alternative (alternatives_from models):
+    # sub-model name -> {sub-model chooser column: Ref to an alternatives-table column (alt.x)}
+    logsum_inputs: dict = field(default_factory=dict)
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -488,6 +491,15 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         od[key] = _parse_ref(value, f"{where}.od.{key}", strict=False) if "." in str(value) else value
 
     notes = tuple(f"{where}: derived {n!r} is never used" for n in local_trees if n not in used)
+    logsum_inputs = {}                               
+    for sub, cols in (raw.get("logsum_inputs") or {}).items():
+        refs = {}
+        for col, value in (cols or {}).items():
+            ref = _parse_ref(value, f"{where}.logsum_inputs.{sub}.{col}")
+            if ref.ns != "alt":
+                raise SpecError(f"{where}.logsum_inputs.{sub}.{col}: must be an alternatives column (alt.<name>)")
+            refs[str(col)] = ref
+        logsum_inputs[str(sub)] = refs
     return ChoiceModel(
         name=name,
         choosers=raw.get("unit") or raw.get("choosers"),
@@ -500,6 +512,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         notes=notes,
         format=2,
         alternatives_from=raw.get("alternatives_from"),   # format 2 destination and other table-based models
+        logsum_inputs=logsum_inputs,
     )
 
 
