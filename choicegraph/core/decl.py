@@ -220,9 +220,15 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             if found is None:
                 raise SpecError(f"{name}.steps[{i}]: model spec {s['model']!r} not found")
             target = str(found.resolve())
-        unknown = set(s) - {kind, "as", "link", "then", "explain", "description", "skims"}
+        unknown = set(s) - {kind, "as", "link", "then", "explain", "description", "skims", "kind", "with"}
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
+        if ("kind" in s or "with" in s) and kind != "model":
+            raise SpecError(f"{name}.steps[{i}]: kind: and with: are for model steps")
+        if "with" in s and "kind" not in s:
+            raise SpecError(f"{name}.steps[{i}]: with: gives a kind's options; name the kind with kind:")
+        if "with" in s and not isinstance(s["with"], dict):
+            raise SpecError(f"{name}.steps[{i}]: with: must be a mapping of the kind's options")
         if "skims" in s:
             if kind != "python":
                 raise SpecError(f"{name}.steps[{i}]: skims: is for python steps; a model names its skims "

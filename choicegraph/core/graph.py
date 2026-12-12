@@ -26,7 +26,7 @@ from pathlib import Path
 from ..spec import ChoiceModel, SpecError
 from .choice import EntityChoice, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
-from .extensions import package_roots
+from .extensions import find_kind, package_roots
 
 SKIM_NS = {"od", "do"}
 ZONE_NS = {"orig", "dest"}
@@ -320,6 +320,12 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         detail.append(f"link: {opts['link']}")
     if "then" in opts:
         detail.append(f"then: {opts['then']}")
+    if "kind" in opts:
+        detail.insert(1, f"kind: {opts['kind']}")
+        try:
+            find_kind(opts["kind"])
+        except SpecError as exc:
+            g.problems.append(f"{where} {spec.name}: {exc}")
     g.add(Node(sid, "model", spec.name, pkg.name, i + 1, detail))
 
     g.edge(_eid(chooser), sid, "chooser", "chooses")
