@@ -35,7 +35,7 @@ covers every model ActivitySim 1.6.0 registers.
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
-| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; school escorting's three choices done on MTC (from prototype_mtc_extended), its escort tours and trips not yet |
+| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices done on MTC (from prototype_mtc_extended), its escort tours and trips not yet |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
@@ -175,6 +175,21 @@ same overlaps for the household of the tour's person. ActivitySim's spec compare
 `tour_type` with `'eat'` and `'disc'`, which never match its purposes (`eatout`,
 `othdiscr`); the MTC spec keeps those terms as written, so it runs as ActivitySim does.
 Over 4 seeds the shares were within noise (454 and 421 joint tours; largest gap 1.1 se).
+
+`activitysim.joint_tour_frequency_composition` does both at once, as SANDAG ABM3 does:
+each household chooses its joint tours and their parties in one choice among the 150
+alternatives of `jtfc_alts`. Each alternative lists up to two tours, one slot each: a
+purpose code (`purpose1`, `purpose2`) and a party code (`party1`, `party2`). The MTC
+project carries SANDAG's spec, coefficients and alternatives; to run it, put its step in
+place of the two above (package.yaml shows how). There is no alternative without a tour,
+since SANDAG's households choose only when CDAP gave them a joint tour, and that CDAP
+option isn't built yet; the MTC step uses `participates_in_jtf_model` instead.
+`shopping_accessibility` and `othdiscr_accessibility` come from disaggregate
+accessibility, which isn't built either, so the spec sets them to 0. A few of SANDAG's
+terms read a column other than their name says (the spec's header lists them); they are
+kept as written. On 2,000 MTC households over 3 seeds, the utilities matched those
+ActivitySim 1.6.0 works out from SANDAG's files to 1e-12, and the tours made from the
+choices matched ActivitySim's create_joint_tours row for row.
 
 `activitysim.joint_tour_participation` decides who goes, with the `participation` kind.
 Each member of the household of the tour's person is a candidate (adults only or children
@@ -505,6 +520,23 @@ alternatives file:
 - use: activitysim.mandatory_tour_frequency
   spec: models/mandatory_tour_frequency.yaml       # filter: chooser.cdap_activity == 'M'
   with: {counts: mandatory_tour_frequency_alternatives.csv}
+```
+
+`slots:` takes the place of `types:` when each alternative lists its rows one at a
+time, as joint tour frequency with composition's alternatives do. Each key names a
+column of the new rows, with the alternatives' columns that hold it (one per slot) and
+what each code means. The key that `columns: type:` names decides which slots make a
+row; the other keys fill the same slot's row. Rows are numbered in slot order, as
+ActivitySim's create_joint_tours numbers them. `extend:` and `add:` need `types:`.
+
+```yaml
+slots:
+  tour_type:
+    columns: [purpose1, purpose2]
+    values: {5: shopping, 6: othmaint, 7: eatout, 8: social, 9: othdiscr}
+  composition:
+    columns: [party1, party2]
+    values: {1: adults, 2: children, 3: mixed}
 ```
 
 When the spec chooses among a table (`alternatives_from: nmtf_alts`), `counts:` can be

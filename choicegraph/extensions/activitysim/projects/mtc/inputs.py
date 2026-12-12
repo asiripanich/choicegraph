@@ -25,7 +25,20 @@ HOUSEHOLDS = {
 PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}  # pstudent is corrected in entities.yaml
 
 
-def build(world, year, *, data_dir, skim_store, vehicle_types, tdd_alts, nmtf_alts, escort_alts, households=None, **_):
+def build(
+    world,
+    year,
+    *,
+    data_dir,
+    skim_store,
+    vehicle_types,
+    tdd_alts,
+    nmtf_alts,
+    escort_alts,
+    jtfc_alts,
+    households=None,
+    **_,
+):
     root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
@@ -74,3 +87,7 @@ def build(world, year, *, data_dir, skim_store, vehicle_types, tdd_alts, nmtf_al
     # school escorting's alternatives, keyed by the file's Alt (1 is no escorting)
     ea = pl.read_csv(root / escort_alts).rename({"Alt": "alt"}).with_columns(pl.col("alt").cast(pl.Int64))
     world.add("escort_alts", keep("escort_alts", ea), year)
+
+    # joint tour frequency with composition's alternatives, keyed by the file's alt (from 1)
+    jt = pl.read_csv(root / jtfc_alts).with_columns(pl.col("alt").cast(pl.Int64))
+    world.add("jtfc_alts", keep("jtfc_alts", jt), year)

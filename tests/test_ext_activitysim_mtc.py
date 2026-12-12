@@ -120,3 +120,34 @@ def test_initialize_vehicles_makes_one_row_per_car():
     assert df["vehicle_id"].to_list() == [11, 12, 31] and df["vehicle_num"].to_list() == [1, 2, 1]
     assert df["body_type"].null_count() == 3 and df["weight"].to_list() == [1.0, 1.0, 2.0]
     assert parents.tolist() == [1, 1, 3] and gone.tolist() == ids.tolist() == [11, 12, 31]
+
+
+def test_joint_tour_frequency_composition_spec_compiles():
+    from choicegraph import compile_model, load_spec
+
+    model = load_spec(MTC / "packages/activitysim/models/joint_tour_frequency_composition.yaml")
+    assert model.alternatives_from == "jtfc_alts"
+    compile_model(model)
+
+
+@pytest.mark.slow  # lints every MTC model, about 3 s
+def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
+    # the step package.yaml shows, in place of joint_tour_frequency and joint_tour_composition
+    import shutil
+
+    root = tmp_path / "mtc"
+    shutil.copytree(MTC, root, ignore=shutil.ignore_patterns("__pycache__"))
+    pkg = root / "packages/activitysim/package.yaml"
+    text = pkg.read_text()
+    old = (
+        "  - use: activitysim.joint_tour_frequency\n"
+        "    spec: models/joint_tour_frequency.yaml\n"
+        "    with: {counts: joint_tour_frequency_alternatives.csv}\n"
+        "  - use: activitysim.joint_tour_composition\n"
+        "    spec: models/joint_tour_composition.yaml\n"
+    )
+    assert old in text
+    new = "  - use: activitysim.joint_tour_frequency_composition\n    spec: models/joint_tour_frequency_composition.yaml\n"
+    pkg.write_text(text.replace(old, new))
+    d = describe(root)
+    assert not d.problems, d.problems
