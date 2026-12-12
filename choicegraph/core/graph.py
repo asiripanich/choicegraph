@@ -301,6 +301,11 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         if seq is not None:                            # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
             detail.append(f"in rounds by {seq.rounds}, filling {seq.timetable} windows")
+            if seq.inside:
+                detail.append(f"inside the {seq.timetable}'s {seq.inside[0]}..{seq.inside[1]}")
+            if seq.keep:                               # later steps read the kept times
+                made.setdefault(chooser, set()).update(seq.keep)
+                detail.append("keeps " + ", ".join(seq.keep))
             known = _known(decl, chooser) | made[chooser] | made.get("*", set()) if chooser in decl.entities else None
             for col in {seq.rounds, seq.previous_by} - {seq.timetable}:
                 if known is not None and col not in known:
