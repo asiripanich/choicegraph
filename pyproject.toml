@@ -24,3 +24,4 @@ packages = ["choicegraph", "choicegraph.core"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--durations=5"

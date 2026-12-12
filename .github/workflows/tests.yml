@@ -42,4 +42,4 @@ jobs:
           python -m pip install -e ".[test]"
 
       - name: Run tests
-        run: python -m pytest -q
+        run: python -m pytest -q --runslow
