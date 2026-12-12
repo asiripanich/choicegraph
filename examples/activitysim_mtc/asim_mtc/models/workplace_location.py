@@ -90,6 +90,7 @@ def check(n_seeds=10, env=None):
     t = du.Timer()
     Z, D = zones(env), loc.dist_matrix(env)
     frames, extra, mexp, mact = [], {}, [], []
+    ids0 = None
     for s in range(n_seeds):
         R = RUNS / f"seed{s}"
         per = st.read(R, "persons", "school_location")

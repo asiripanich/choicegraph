@@ -4,7 +4,6 @@ python -m asim_mtc.fractional_parity OUT_CSV --ours DIR ... --asim DIR ...
 Uses the same metric names and the same pass rule as asim_mtc.compare."""
 from __future__ import annotations
 import argparse
-from pathlib import Path
 import polars as pl
 from asim_mtc import compare, fractional
 

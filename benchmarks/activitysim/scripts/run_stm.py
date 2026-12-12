@@ -10,7 +10,6 @@ for v in ("MKL_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMBA_N
     os.environ[v] = "1"
 import json, resource, sys, time
 t_import = time.perf_counter()
-import numpy as np
 import polars as pl
 from choicegraph import DataContext, RandomStreams, Skims, compile_model, load_spec
 

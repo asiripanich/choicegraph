@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 import polars as pl
 
-from asim_mtc import asim_state as st, check as chk, choosers
+from asim_mtc import asim_state as st, choosers
 from asim_mtc.common import RUNS
 from asim_mtc.models import _dutil as du, _location as loc
 

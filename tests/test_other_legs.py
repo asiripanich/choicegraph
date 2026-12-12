@@ -3,7 +3,6 @@
 ActivitySim's MTC tour mode choice charges bridge tolls on the outbound direction at the return
 period and on the return direction at the outbound period, so it needs all four legs."""
 import numpy as np
-import polars as pl
 import pytest
 
 from choicegraph import SpecError, compile_model, parse_spec

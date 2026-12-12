@@ -20,7 +20,7 @@ import time
 import numpy as np
 import polars as pl
 
-from asim_mtc import importer as imp, asim_state as st, check as chk, choosers
+from asim_mtc import importer as imp, asim_state as st, check as chk
 from asim_mtc.common import cfg, yaml_cfg, constants, SPECS, RESULTS, RUNS
 from asim_mtc.models import joint_common as jc
 

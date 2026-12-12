@@ -11,7 +11,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.spec import Ref
-from asim_mtc import asim_state as st, check as chk
+from asim_mtc import check as chk
 from asim_mtc.common import RESULTS, RUNS
 from asim_mtc.models import _dutil as du
 

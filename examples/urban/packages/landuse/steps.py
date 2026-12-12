@@ -1,5 +1,4 @@
 """Python steps of the land use package."""
-import numpy as np
 import polars as pl
 
 
