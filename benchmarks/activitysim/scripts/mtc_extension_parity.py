@@ -2,11 +2,13 @@
 
     python benchmarks/activitysim/scripts/mtc_extension_parity.py RUNS DATA SKIMS
 
-RUNS holds ActivitySim prototype_mtc output folders seed0 .. seed9 (run with
-`activitysim run -c configs -d data -o RUNS/seedN` and rng_base_seed N), DATA is the
-example's data folder and SKIMS a folder for the float32 skim store.
+RUNS holds ActivitySim prototype_mtc output folders, one per run, from independent
+seeds (ActivitySim's consecutive seeds give correlated runs; use k * 390451572 for run
+k). Each needs final_land_use, final_accessibility, final_households and
+final_persons, so the runs can stop after auto_ownership_simulate and write_tables.
+DATA is the example's data folder and SKIMS a folder for the float32 skim store.
 
-Compares, against seed0's final tables, every input column and annotation that does
+Compares, against the first run's final tables, every input column and annotation that does
 not depend on a choice, and accessibility. Then, over the 10 seeds, the shares of
 students and workers by zone (school and workplace location), mean distances to
 school and work, and auto ownership shares (which now see choicegraph's own work
@@ -23,12 +25,13 @@ import choicegraph
 from choicegraph.core.project import Project, ProjectDecl
 
 R, D, S = (str(Path(a).resolve()) for a in sys.argv[1:4])
-SEEDS = range(10)
+RUNS = sorted(p for p in Path(R).iterdir() if (p / "final_persons.csv").exists())
+SEEDS = range(len(RUNS))
 MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
-ap = pl.read_csv(f"{R}/seed0/final_persons.csv", infer_schema_length=None)
-ah = pl.read_csv(f"{R}/seed0/final_households.csv", infer_schema_length=None)
-al = pl.read_csv(f"{R}/seed0/final_land_use.csv", infer_schema_length=None)
-aa = pl.read_csv(f"{R}/seed0/final_accessibility.csv", infer_schema_length=None).with_columns(
+ap = pl.read_csv(RUNS[0] / "final_persons.csv", infer_schema_length=None)
+ah = pl.read_csv(RUNS[0] / "final_households.csv", infer_schema_length=None)
+al = pl.read_csv(RUNS[0] / "final_land_use.csv", infer_schema_length=None)
+aa = pl.read_csv(RUNS[0] / "final_accessibility.csv", infer_schema_length=None).with_columns(
     pl.col("zone_id") + 1)                                     # 0-based offsets in this file
 
 
@@ -81,8 +84,8 @@ for seed in SEEDS:
         cg = project(seed)
         cg.simulate()
     per, hh = cg.view("persons", 2025), cg.view("households", 2025)
-    a = pl.read_csv(f"{R}/seed{seed}/final_persons.csv", infer_schema_length=None)
-    ah_s = pl.read_csv(f"{R}/seed{seed}/final_households.csv", infer_schema_length=None)
+    a = pl.read_csv(RUNS[seed] / "final_persons.csv", infer_schema_length=None)
+    ah_s = pl.read_csv(RUNS[seed] / "final_households.csv", infer_schema_length=None)
 
     def by_zone(col, df):
         v = df[col].drop_nulls().to_numpy()
