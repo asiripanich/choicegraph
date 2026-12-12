@@ -208,3 +208,21 @@ def _raw(path):
     raw = yaml.safe_load(Path(path).read_text())
     raw.pop("coefficients", None)
     return raw
+
+
+def test_conditions_added_together_count_each_one():
+    """p.c * (x > 0) + p.c * (y > 0) is merged into one term; both conditions true must give 2c."""
+    from choicegraph.data import DataContext
+
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["a", "b"],
+            "utilities": {"a": "p.c * (chooser.x > 0) + p.c * (chooser.y > 0) - p.c * (chooser.x > 5)", "b": "0"},
+        }
+    )
+    df = pl.DataFrame({"tour_id": [1, 2, 3], "x": [1, 1, 9], "y": [1, 0, 1]})
+    ctx = DataContext(tables={"tours": df}, ids={"tours": "tour_id"})
+    U = compile_model(spec, {"c": 1.0}).bind(ctx, df).utilities()
+    assert U[:, 0].tolist() == [2.0, 1.0, 1.0]
