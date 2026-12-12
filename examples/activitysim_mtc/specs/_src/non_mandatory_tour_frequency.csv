@@ -1,0 +1,211 @@
+Label,Description,Expression,Coefficient
+util_escorting_tour,"",escort,coef_escorting_tour
+util_discretionary_tour,"",othdiscr,coef_discretionary_tour
+util_shopping_tour,"",shopping,coef_shopping_tour
+util_maintenance_tour,"",othmaint,coef_maintenance_tour
+util_visiting_or_social_tour,"",social,coef_visiting_or_social_tour
+util_eating_out_tour,"",eatout,coef_eating_out_tour
+util_total_number_of_tours_is_0_no_prior_tours,"",(tot_tours == 0) & (num_mand == 0) & (num_hh_joint_tours == 0),coef_total_number_of_tours_is_0_no_prior_tours
+util_total_number_of_tours_is_0_prior_tours,"",(tot_tours == 0) & ((num_mand > 0) | (num_hh_joint_tours > 0)),coef_total_number_of_tours_is_0_prior_tours
+util_total_number_of_tours_is_1,"",tot_tours == 1,coef_total_number_of_tours_is_1
+util_total_number_of_tours_is_2,"",tot_tours == 2,coef_total_number_of_tours_is_2
+util_total_number_of_tours_is_3,"",tot_tours == 3,coef_total_number_of_tours_is_3
+util_total_number_of_tours_is_4,"",tot_tours == 4,coef_total_number_of_tours_is_4
+util_total_number_of_tours_is_5,"",tot_tours == 5,coef_total_number_of_tours_is_5
+util_total_number_of_tours_is_6_plus,"",tot_tours > 5,coef_total_number_of_tours_is_6_plus
+util_number_of_mandatory_tours_and_tour_frequency_is_0,"",num_mand*(tot_tours == 0),coef_number_of_mandatory_tours_and_tour_frequency_is_0
+util_number_of_mandatory_tours_and_tour_frequency_is_1,"",num_mand*(tot_tours == 1),coef_number_of_mandatory_tours_and_tour_frequency_is_1
+util_number_of_mandatory_tours_and_tour_frequency_is_2,"",num_mand*(tot_tours == 2),coef_number_of_mandatory_tours_and_tour_frequency_is_2
+util_number_of_mandatory_tours_and_tour_frequency_is_3,"",num_mand*(tot_tours == 3),coef_number_of_mandatory_tours_and_tour_frequency_is_3
+util_number_of_mandatory_tours_and_tour_frequency_is_4,"",num_mand*(tot_tours == 4),coef_number_of_mandatory_tours_and_tour_frequency_is_4
+util_number_of_mandatory_tours_and_tour_frequency_is_5_plus,"",num_mand*(tot_tours > 4),coef_number_of_mandatory_tours_and_tour_frequency_is_5_plus
+util_number_of_joint_tours_and_tour_frequency_is_0,"",num_hh_joint_tours*(tot_tours == 0),coef_number_of_joint_tours_and_tour_frequency_is_0
+util_number_of_joint_tours_and_tour_frequency_is_1,"",num_hh_joint_tours*(tot_tours == 1),coef_number_of_joint_tours_and_tour_frequency_is_1
+util_number_of_joint_tours_and_tour_frequency_is_2,"",num_hh_joint_tours*(tot_tours == 2),coef_number_of_joint_tours_and_tour_frequency_is_2
+util_number_of_joint_tours_and_tour_frequency_is_3,"",num_hh_joint_tours*(tot_tours == 3),coef_number_of_joint_tours_and_tour_frequency_is_3
+util_number_of_joint_tours_and_tour_frequency_is_4,"",num_hh_joint_tours*(tot_tours == 4),coef_number_of_joint_tours_and_tour_frequency_is_4
+util_number_of_joint_tours_and_tour_frequency_is_5_plus,"",num_hh_joint_tours*(tot_tours >  4),coef_number_of_joint_tours_and_tour_frequency_is_5_plus
+util_number_of_joint_shopping_tours,"",shopping * num_hh_joint_shop_tours,coef_number_of_joint_shopping_tours
+util_number_of_joint_maintenance_tours,"",othmaint * num_hh_joint_maint_tours,coef_number_of_joint_maintenance_tours
+util_number_of_joint_eating_out_tours,"",eatout * num_hh_joint_eatout_tours,coef_number_of_joint_eating_out_tours
+util_number_of_joint_visit_tours,"",social * num_hh_joint_social_tours,coef_number_of_joint_visit_tours
+util_number_of_joint_discretionary_tours,"",othdiscr * num_hh_joint_othdiscr_tours,coef_number_of_joint_discretionary_tours
+util_logged_maximum_residual_window_tour_frequency_is_0,"",((num_mand > 0) | (num_hh_joint_tours > 0)) * log_max_window*(tot_tours == 0),coef_logged_maximum_residual_window_tour_frequency_is_0
+util_logged_maximum_residual_window_tour_frequency_is_1,"",((num_mand > 0) | (num_hh_joint_tours > 0)) * log_max_window*(tot_tours == 1),coef_logged_maximum_residual_window_tour_frequency_is_1
+util_logged_maximum_residual_window_tour_frequency_is_2,"",((num_mand > 0) | (num_hh_joint_tours > 0)) * log_max_window*(tot_tours == 2),coef_logged_maximum_residual_window_tour_frequency_is_2
+util_logged_maximum_residual_window_tour_frequency_is_3,"",((num_mand > 0) | (num_hh_joint_tours > 0)) * log_max_window*(tot_tours == 3),coef_logged_maximum_residual_window_tour_frequency_is_3
+util_logged_maximum_residual_window_tour_frequency_is_4,"",((num_mand > 0) | (num_hh_joint_tours > 0)) * log_max_window*(tot_tours == 4),coef_logged_maximum_residual_window_tour_frequency_is_4
+util_logged_maximum_residual_window_tour_frequency_is_5_plus,"",((num_mand > 0) | (num_hh_joint_tours > 0)) * log_max_window*(tot_tours >  4),coef_logged_maximum_residual_window_tour_frequency_is_5_plus
+util_mediumlow_income_group_and_tour_frequency_is_1,"",medium_low_income & (tot_tours == 1),coef_mediumlow_income_group_and_tour_frequency_is_1
+util_mediumlow_income_group_and_tour_frequency_is_2,"",medium_low_income & (tot_tours == 2),coef_mediumlow_income_group_and_tour_frequency_is_2
+util_mediumlow_income_group_and_tour_frequency_is_3,"",medium_low_income & (tot_tours == 3),coef_mediumlow_income_group_and_tour_frequency_is_3
+util_mediumlow_income_group_and_tour_frequency_is_4,"",medium_low_income & (tot_tours == 4),coef_mediumlow_income_group_and_tour_frequency_is_4
+util_mediumlow_income_group_and_tour_frequency_is_5_plus,"",medium_low_income & (tot_tours >  4),coef_mediumlow_income_group_and_tour_frequency_is_5_plus
+util_mediumhigh_income_group_and_tour_frequency_is_1,"",medium_high_income & (tot_tours == 1),coef_mediumhigh_income_group_and_tour_frequency_is_1
+util_mediumhigh_income_group_and_tour_frequency_is_2,"",medium_high_income & (tot_tours == 2),coef_mediumhigh_income_group_and_tour_frequency_is_2
+util_mediumhigh_income_group_and_tour_frequency_is_3,"",medium_high_income & (tot_tours == 3),coef_mediumhigh_income_group_and_tour_frequency_is_3
+util_mediumhigh_income_group_and_tour_frequency_is_4,"",medium_high_income & (tot_tours == 4),coef_mediumhigh_income_group_and_tour_frequency_is_4
+util_mediumhigh_income_group_and_tour_frequency_is_5_plus,"",medium_high_income & (tot_tours >  4),coef_mediumhigh_income_group_and_tour_frequency_is_5_plus
+util_high_income_group_and_tour_frequency_is_1,"",high_income & (tot_tours == 1),coef_high_income_group_and_tour_frequency_is_1
+util_high_income_group_and_tour_frequency_is_2,"",high_income & (tot_tours == 2),coef_high_income_group_and_tour_frequency_is_2
+util_high_income_group_and_tour_frequency_is_3,"",high_income & (tot_tours == 3),coef_high_income_group_and_tour_frequency_is_3
+util_high_income_group_and_tour_frequency_is_4,"",high_income & (tot_tours == 4),coef_high_income_group_and_tour_frequency_is_4
+util_high_income_group_and_tour_frequency_is_5_plus,"",high_income & (tot_tours >  4),coef_high_income_group_and_tour_frequency_is_5_plus
+util_mediumlow_income_group_and_shopping_tour,"",medium_low_income * shopping,coef_mediumlow_income_group_and_shopping_tour
+util_mediumhigh_income_group_and_shopping_tour,"",medium_high_income * shopping,coef_mediumhigh_income_group_and_shopping_tour
+util_high_income_group_and_shopping_tour,"",high_income * shopping,coef_high_income_group_and_shopping_tour
+util_mediumlow_income_group_and_maintenance_tour,"",medium_low_income * othmaint,coef_mediumlow_income_group_and_maintenance_tour
+util_mediumhigh_income_group_and_maintenance_tour,"",medium_high_income * othmaint,coef_mediumhigh_income_group_and_maintenance_tour
+util_high_income_group_and_maintenance_tour,"",high_income * othmaint,coef_high_income_group_and_maintenance_tour
+util_mediumlow_income_group_and_eating_out_tour,"",medium_low_income * eatout,coef_mediumlow_income_group_and_eating_out_tour
+util_mediumhigh_income_group_and_eating_out_tour,"",medium_high_income * eatout,coef_mediumhigh_income_group_and_eating_out_tour
+util_high_income_group_and_eating_out_tour,"",high_income * eatout,coef_high_income_group_and_eating_out_tour
+util_mediumlow_income_group_and_discretionary_tour,"",medium_low_income * othdiscr,coef_mediumlow_income_group_and_discretionary_tour
+util_mediumhigh_income_group_and_discretionary_tour,"",medium_high_income * othdiscr,coef_mediumhigh_income_group_and_discretionary_tour
+util_high_income_group_and_discretionary_tour,"",high_income * othdiscr,coef_high_income_group_and_discretionary_tour
+util_mediumlow_income_group_and_visiting_tour,"",medium_low_income * social,coef_mediumlow_income_group_and_visiting_tour
+util_mediumhigh_income_group_and_visiting_tour,"",medium_high_income * social,coef_mediumhigh_income_group_and_visiting_tour
+util_high_income_group_and_visiting_tour,"",high_income * social,coef_high_income_group_and_visiting_tour
+util_female_and_tour_frequency_is_1,"",female & (tot_tours == 1),coef_female_and_tour_frequency_is_1
+util_female_and_tour_frequency_is_2,"",female & (tot_tours == 2),coef_female_and_tour_frequency_is_2
+util_female_and_tour_frequency_is_3,"",female & (tot_tours == 3),coef_female_and_tour_frequency_is_3
+util_female_and_tour_frequency_is_4,"",female & (tot_tours == 4),coef_female_and_tour_frequency_is_4
+util_female_and_tour_frequency_is_5,"",female & (tot_tours == 5),coef_female_and_tour_frequency_is_5
+util_female_and_escorting_tour,"",female * escort,coef_female_and_escorting_tour
+util_female_and_shopping_tour,"",female * shopping,coef_female_and_shopping_tour
+util_female_and_maintenance_tour,"",female * othmaint,coef_female_and_maintenance_tour
+util_female_and_eatingout_tour,"",female * eatout,coef_female_and_eatingout_tour
+util_female_and_discretionary_tour,"",female * othdiscr,coef_female_and_discretionary_tour
+util_zero_car_ownership_and_tour_frequency_is_1,"",no_cars & (tot_tours == 1),coef_zero_car_ownership_and_tour_frequency_is_1
+util_zero_car_ownership_and_tour_frequency_is_2,"",no_cars & (tot_tours == 2),coef_zero_car_ownership_and_tour_frequency_is_2
+util_zero_car_ownership_and_tour_frequency_is_3,"",no_cars & (tot_tours == 3),coef_zero_car_ownership_and_tour_frequency_is_3
+util_zero_car_ownership_and_tour_frequency_is_4,"",no_cars & (tot_tours == 4),coef_zero_car_ownership_and_tour_frequency_is_4
+util_zero_car_ownership_and_tour_frequency_is_5_plus,"",no_cars & (tot_tours >  4),coef_zero_car_ownership_and_tour_frequency_is_5_plus
+util_car_shortage_vs_workers_and_tour_frequency_is_1,"",~no_cars & (car_sufficiency < 0) & (tot_tours == 1),coef_car_shortage_vs_workers_and_tour_frequency_is_1
+util_car_shortage_vs_workers_and_tour_frequency_is_2,"",~no_cars & (car_sufficiency < 0) & (tot_tours == 2),coef_car_shortage_vs_workers_and_tour_frequency_is_2
+util_car_shortage_vs_workers_and_tour_frequency_is_3,"",~no_cars & (car_sufficiency < 0) & (tot_tours == 3),coef_car_shortage_vs_workers_and_tour_frequency_is_3
+util_car_shortage_vs_workers_and_tour_frequency_is_4,"",~no_cars & (car_sufficiency < 0) & (tot_tours == 4),coef_car_shortage_vs_workers_and_tour_frequency_is_4
+util_car_shortage_vs_workers_and_tour_frequency_is_5_plus,"",~no_cars & (car_sufficiency < 0) & (tot_tours > 4),coef_car_shortage_vs_workers_and_tour_frequency_is_5_plus
+util_car_surplus_vs_workers_and_tour_frequency_is_1,"",~no_cars & (car_sufficiency > 0) & (tot_tours == 1),coef_car_surplus_vs_workers_and_tour_frequency_is_1
+util_car_surplus_vs_workers_and_tour_frequency_is_2,"",~no_cars & (car_sufficiency > 0) & (tot_tours == 2),coef_car_surplus_vs_workers_and_tour_frequency_is_2
+util_car_surplus_vs_workers_and_tour_frequency_is_3,"",~no_cars & (car_sufficiency > 0) & (tot_tours == 3),coef_car_surplus_vs_workers_and_tour_frequency_is_3
+util_car_surplus_vs_workers_and_tour_frequency_is_4,"",~no_cars & (car_sufficiency > 0) & (tot_tours == 4),coef_car_surplus_vs_workers_and_tour_frequency_is_4
+util_car_surplus_vs_workers_and_tour_frequency_is_5_plus,"",~no_cars & (car_sufficiency > 0) & (tot_tours > 4),coef_car_surplus_vs_workers_and_tour_frequency_is_5_plus
+util_presence_of_non_worker_and_tour_frequency_is_1,"",has_non_worker & (tot_tours == 1),coef_presence_of_non_worker_and_tour_frequency_is_1
+util_presence_of_non_worker_and_tour_frequency_is_2,"",has_non_worker & (tot_tours == 2),coef_presence_of_non_worker_and_tour_frequency_is_2
+util_presence_of_non_worker_and_tour_frequency_is_3,"",has_non_worker & (tot_tours == 3),coef_presence_of_non_worker_and_tour_frequency_is_3
+util_presence_of_non_worker_and_tour_frequency_is_4,"",has_non_worker & (tot_tours == 4),coef_presence_of_non_worker_and_tour_frequency_is_4
+util_presence_of_non_worker_and_tour_frequency_is_5,"",has_non_worker & (tot_tours == 5),coef_presence_of_non_worker_and_tour_frequency_is_5
+util_presence_of_retiree_and_tour_frequency_is_1,"",has_retiree & (tot_tours == 1),coef_presence_of_retiree_and_tour_frequency_is_1
+util_presence_of_retiree_and_tour_frequency_is_2,"",has_retiree & (tot_tours == 2),coef_presence_of_retiree_and_tour_frequency_is_2
+util_presence_of_retiree_and_tour_frequency_is_3,"",has_retiree & (tot_tours == 3),coef_presence_of_retiree_and_tour_frequency_is_3
+util_presence_of_retiree_and_tour_frequency_is_4,"",has_retiree & (tot_tours == 4),coef_presence_of_retiree_and_tour_frequency_is_4
+util_presence_of_retiree_and_tour_frequency_is_5,"",has_retiree & (tot_tours == 5),coef_presence_of_retiree_and_tour_frequency_is_5
+util_presence_of_preschool_kid_in_household_and_tour_frequency_is_1,"",has_preschool_kid & (tot_tours == 1),coef_presence_of_preschool_kid_in_household_and_tour_frequency_is_1
+util_presence_of_preschool_kid_in_household_and_tour_frequency_is_2,"",has_preschool_kid & (tot_tours == 2),coef_presence_of_preschool_kid_in_household_and_tour_frequency_is_2
+util_presence_of_preschool_kid_in_household_and_tour_frequency_is_3,"",has_preschool_kid & (tot_tours == 3),coef_presence_of_preschool_kid_in_household_and_tour_frequency_is_3
+util_presence_of_preschool_kid_in_household_and_tour_frequency_is_4,"",has_preschool_kid & (tot_tours == 4),coef_presence_of_preschool_kid_in_household_and_tour_frequency_is_4
+util_presence_of_preschool_kid_in_household_and_tour_frequency_is_5,"",has_preschool_kid & (tot_tours == 5),coef_presence_of_preschool_kid_in_household_and_tour_frequency_is_5
+util_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_1,"",has_school_kid & (tot_tours == 1),coef_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_1
+util_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_2,"",has_school_kid & (tot_tours == 2),coef_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_2
+util_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_3,"",has_school_kid & (tot_tours == 3),coef_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_3
+util_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_4,"",has_school_kid & (tot_tours == 4),coef_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_4
+util_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_5,"",has_school_kid & (tot_tours == 5),coef_presence_of_predriving_school_kid_in_household_and_tour_frequency_is_5
+util_presence_of_full_time_worker_and_escorting_tour,"",has_full_time * escort,coef_presence_of_full_time_worker_and_escorting_tour
+util_presence_of_part_time_worker_and_escorting_tour,"",has_part_time * escort,coef_presence_of_part_time_worker_and_escorting_tour
+util_presence_of_non_worker_and_escorting_tour,"",has_non_worker * escort,coef_presence_of_non_worker_and_escorting_tour
+util_presence_of_retiree_and_escorting_tour,"",has_retiree * escort,coef_presence_of_retiree_and_escorting_tour
+util_presence_of_university_student_and_escorting_tour,"",has_university * escort,coef_presence_of_university_student_and_escorting_tour
+util_presence_of_driving_school_kid_and_escorting_tour,"",has_driving_kid * escort,coef_presence_of_driving_school_kid_and_escorting_tour
+util_presence_of_pre_driving_school_kid_and_escorting_tour,"",has_school_kid * escort,coef_presence_of_pre_driving_school_kid_and_escorting_tour
+util_presence_of_pre_school_kid_and_escorting_tour,"",has_preschool_kid * escort,coef_presence_of_pre_school_kid_and_escorting_tour
+util_at_home_pre_driving_school_kid_and_escorting_tour,"",has_school_kid_at_home * escort,coef_at_home_pre_driving_school_kid_and_escorting_tour
+util_at_home_pre_school_kid_and_escorting_tour,"",has_preschool_kid_at_home * escort,coef_at_home_pre_school_kid_and_escorting_tour
+util_presence_of_full_time_worker_and_shopping_tour,"",has_full_time * shopping,coef_presence_of_full_time_worker_and_shopping_tour
+util_presence_of_part_time_worker_and_shopping_tour,"",has_part_time * shopping,coef_presence_of_part_time_worker_and_shopping_tour
+util_presence_of_non_worker_and_shopping_tour,"",has_non_worker * shopping,coef_presence_of_non_worker_and_shopping_tour
+util_presence_of_retiree_and_shopping_tour,"",has_retiree * shopping,coef_presence_of_retiree_and_shopping_tour
+util_presence_of_university_student_and_shopping_tour,"",has_university * shopping,coef_presence_of_university_student_and_shopping_tour
+util_presence_of_driving_school_kid_and_shopping_tour,"",has_driving_kid * shopping,coef_presence_of_driving_school_kid_and_shopping_tour
+util_presence_of_pre_driving_school_kid_and_shopping_tour,"",has_school_kid * shopping,coef_presence_of_pre_driving_school_kid_and_shopping_tour
+util_presence_of_pre_school_kid_and_shopping_tour,"",has_preschool_kid * shopping,coef_presence_of_pre_school_kid_and_shopping_tour
+util_at_home_pre_driving_school_kid_and_shopping_tour,"",has_school_kid_at_home * shopping,coef_at_home_pre_driving_school_kid_and_shopping_tour
+util_at_home_pre_school_kid_and_shopping_tour,"",has_preschool_kid_at_home * shopping,coef_at_home_pre_school_kid_and_shopping_tour
+util_presence_of_full_time_worker_and_maintenance_tour,"",has_full_time * othmaint,coef_presence_of_full_time_worker_and_maintenance_tour
+util_presence_of_part_time_worker_and_maintenance_tour,"",has_part_time * othmaint,coef_presence_of_part_time_worker_and_maintenance_tour
+util_presence_of_non_worker_and_maintenance_tour,"",has_non_worker * othmaint,coef_presence_of_non_worker_and_maintenance_tour
+util_presence_of_retiree_and_maintenance_tour,"",has_retiree * othmaint,coef_presence_of_retiree_and_maintenance_tour
+util_presence_of_university_student_and_maintenance_tour,"",has_university * othmaint,coef_presence_of_university_student_and_maintenance_tour
+util_presence_of_driving_school_kid_and_maintenance_tour,"",has_driving_kid * othmaint,coef_presence_of_driving_school_kid_and_maintenance_tour
+util_presence_of_pre_driving_school_kid_and_maintenance_tour,"",has_school_kid * othmaint,coef_presence_of_pre_driving_school_kid_and_maintenance_tour
+util_presence_of_pre_school_kid_and_maintenance_tour,"",has_preschool_kid * othmaint,coef_presence_of_pre_school_kid_and_maintenance_tour
+util_at_home_pre_driving_school_kid_and_maintenance_tour,"",has_school_kid_at_home * othmaint,coef_at_home_pre_driving_school_kid_and_maintenance_tour
+util_at_home_pre_school_kid_and_maintenance_tour,"",has_preschool_kid_at_home * othmaint,coef_at_home_pre_school_kid_and_maintenance_tour
+util_presence_of_full_time_worker_and_eating_out_tour,"",has_full_time * eatout,coef_presence_of_full_time_worker_and_eating_out_tour
+util_presence_of_part_time_worker_and_eating_out_tour,"",has_part_time * eatout,coef_presence_of_part_time_worker_and_eating_out_tour
+util_presence_of_non_worker_and_eating_out_tour,"",has_non_worker * eatout,coef_presence_of_non_worker_and_eating_out_tour
+util_presence_of_retiree_and_eating_out_tour,"",has_retiree * eatout,coef_presence_of_retiree_and_eating_out_tour
+util_presence_of_university_student_and_eating_out_tour,"",has_university * eatout,coef_presence_of_university_student_and_eating_out_tour
+util_presence_of_driving_school_kid_and_eating_out_tour,"",has_driving_kid * eatout,coef_presence_of_driving_school_kid_and_eating_out_tour
+util_presence_of_pre_driving_school_kid_and_eating_out_tour,"",has_school_kid * eatout,coef_presence_of_pre_driving_school_kid_and_eating_out_tour
+util_presence_of_pre_school_kid_and_eating_out_tour,"",has_preschool_kid * eatout,coef_presence_of_pre_school_kid_and_eating_out_tour
+util_at_home_pre_driving_school_kid_and_eating_out_tour,"",has_school_kid_at_home * eatout,coef_at_home_pre_driving_school_kid_and_eating_out_tour
+util_at_home_pre_school_kid_and_eating_out_tour,"",has_preschool_kid_at_home * eatout,coef_at_home_pre_school_kid_and_eating_out_tour
+util_presence_of_full_time_worker_and_discretionary_tour,"",has_full_time * othdiscr,coef_presence_of_full_time_worker_and_discretionary_tour
+util_presence_of_part_time_worker_and_discretionary_tour,"",has_part_time * othdiscr,coef_presence_of_part_time_worker_and_discretionary_tour
+util_presence_of_non_worker_and_discretionary_tour,"",has_non_worker * othdiscr,coef_presence_of_non_worker_and_discretionary_tour
+util_presence_of_retiree_and_discretionary_tour,"",has_retiree * othdiscr,coef_presence_of_retiree_and_discretionary_tour
+util_presence_of_university_student_and_discretionary_tour,"",has_university * othdiscr,coef_presence_of_university_student_and_discretionary_tour
+util_presence_of_driving_school_kid_and_discretionary_tour,"",has_driving_kid * othdiscr,coef_presence_of_driving_school_kid_and_discretionary_tour
+util_presence_of_pre_driving_school_kid_and_discretionary_tour,"",has_school_kid * othdiscr,coef_presence_of_pre_driving_school_kid_and_discretionary_tour
+util_presence_of_pre_school_kid_and_discretionary_tour,"",has_preschool_kid * othdiscr,coef_presence_of_pre_school_kid_and_discretionary_tour
+util_at_home_pre_driving_school_kid_and_discretionary_tour,"",has_school_kid_at_home * othdiscr,coef_at_home_pre_driving_school_kid_and_discretionary_tour
+util_at_home_pre_school_kid_and_discretionary_tour,"",has_preschool_kid_at_home * othdiscr,coef_at_home_pre_school_kid_and_discretionary_tour
+util_walk_access_to_retail_and_tour_frequency_is_1,"",nmRetail * (tot_tours == 1),coef_walk_access_to_retail_and_tour_frequency_is_1
+util_walk_access_to_retail_and_tour_frequency_is_2,"",nmRetail * (tot_tours == 2),coef_walk_access_to_retail_and_tour_frequency_is_2
+util_walk_access_to_retail_and_tour_frequency_is_3,"",nmRetail * (tot_tours == 3),coef_walk_access_to_retail_and_tour_frequency_is_3
+util_walk_access_to_retail_and_tour_frequency_is_4,"",nmRetail * (tot_tours == 4),coef_walk_access_to_retail_and_tour_frequency_is_4
+util_walk_access_to_retail_and_tour_frequency_is_5_plus,"",nmRetail * (tot_tours > 4),coef_walk_access_to_retail_and_tour_frequency_is_5_plus
+util_transit_access_to_retail_and_tour_frequency_is_1,"",trOpRetail * (tot_tours == 1),coef_transit_access_to_retail_and_tour_frequency_is_1
+util_transit_access_to_retail_and_tour_frequency_is_2,"",trOpRetail * (tot_tours == 2),coef_transit_access_to_retail_and_tour_frequency_is_2
+util_transit_access_to_retail_and_tour_frequency_is_3,"",trOpRetail * (tot_tours == 3),coef_transit_access_to_retail_and_tour_frequency_is_3
+util_transit_access_to_retail_and_tour_frequency_is_4,"",trOpRetail * (tot_tours == 4),coef_transit_access_to_retail_and_tour_frequency_is_4
+util_transit_access_to_retail_and_tour_frequency_is_5_plus,"",trOpRetail * (tot_tours > 4),coef_transit_access_to_retail_and_tour_frequency_is_5_plus
+util_auto_access_to_retail_and_tour_frequency_is_1,"",auOpRetail * (tot_tours == 1),coef_auto_access_to_retail_and_tour_frequency_is_1
+util_auto_access_to_retail_and_tour_frequency_is_2,"",auOpRetail * (tot_tours == 2),coef_auto_access_to_retail_and_tour_frequency_is_2
+util_auto_access_to_retail_and_tour_frequency_is_3,"",auOpRetail * (tot_tours == 3),coef_auto_access_to_retail_and_tour_frequency_is_3
+util_auto_access_to_retail_and_tour_frequency_is_4,"",auOpRetail * (tot_tours == 4),coef_auto_access_to_retail_and_tour_frequency_is_4
+util_auto_access_to_retail_and_tour_frequency_is_5_plus,"",auOpRetail * (tot_tours > 4),coef_auto_access_to_retail_and_tour_frequency_is_5_plus
+util_walk_access_to_retail_and_escorting,"",nmRetail * escort,coef_walk_access_to_retail_and_escorting
+util_transit_access_to_retail_and_escorting,"",trOpRetail * escort,coef_transit_access_to_retail_and_escorting
+util_auto_access_to_retail_and_escorting,"",auOpRetail * escort,coef_auto_access_to_retail_and_escorting
+util_walk_access_to_retail_and_shopping,"",nmRetail * shopping,coef_walk_access_to_retail_and_shopping
+util_transit_access_to_retail_and_shopping,"",trOpRetail * shopping,coef_transit_access_to_retail_and_shopping
+util_auto_access_to_retail_and_shopping,"",auOpRetail * shopping,coef_auto_access_to_retail_and_shopping
+util_walk_access_to_retail_and_maintenance,"",nmRetail * othmaint,coef_walk_access_to_retail_and_maintenance
+util_transit_access_to_retail_and_maintenance,"",trOpRetail * othmaint,coef_transit_access_to_retail_and_maintenance
+util_auto_access_to_retail_and_maintenance,"",auOpRetail * othmaint,coef_auto_access_to_retail_and_maintenance
+util_walk_access_to_retail_and_eating_out,"",nmRetail * eatout,coef_walk_access_to_retail_and_eating_out
+util_transit_access_to_retail_and_eating_out,"",trOpRetail * eatout,coef_transit_access_to_retail_and_eating_out
+util_auto_access_to_retail_and_eating_out,"",auOpRetail * eatout,coef_auto_access_to_retail_and_eating_out
+util_walk_access_to_retail_and_discretionary,"",nmRetail * othdiscr,coef_walk_access_to_retail_and_discretionary
+util_transit_access_to_retail_and_discretionary,"",trOpRetail * othdiscr,coef_transit_access_to_retail_and_discretionary
+util_auto_access_to_retail_and_discretionary,"",auOpRetail * othdiscr,coef_auto_access_to_retail_and_discretionary
+util_urban_and_tour_frequency_is_1,"",home_is_urban & (tot_tours == 1),coef_urban_and_tour_frequency_is_1
+util_urban_and_tour_frequency_is_2,"",home_is_urban & (tot_tours == 2),coef_urban_and_tour_frequency_is_2
+util_urban_and_tour_frequency_is_3,"",home_is_urban & (tot_tours == 3),coef_urban_and_tour_frequency_is_3
+util_urban_and_tour_frequency_is_4,"",home_is_urban & (tot_tours == 4),coef_urban_and_tour_frequency_is_4
+util_urban_and_tour_frequency_is_5_plus,"",home_is_urban & (tot_tours > 4),coef_urban_and_tour_frequency_is_5_plus
+util_urban_and_escorting_tour,"",home_is_urban * escort,coef_urban_and_escorting_tour
+util_urban_and_shopping_tour,"",home_is_urban * shopping,coef_urban_and_shopping_tour
+util_urban_and_maintenance_tour,"",home_is_urban * othmaint,coef_urban_and_maintenance_tour
+util_urban_and_eatingout_tour,"",home_is_urban * eatout,coef_urban_and_eatingout_tour
+util_urban_and_discretionary_tour,"",home_is_urban * othdiscr,coef_urban_and_discretionary_tour
+util_1_escort_tour_constant,"",escort == 1,coef_1_escort_tour_constant
+util_2_plus_escort_tours_constant,"",escort >= 2,coef_2_plus_escort_tours_constant
+util_1_plus_shopping_tours_constant,"",shopping >= 1,coef_1_plus_shopping_tours_constant
+util_1_plus_maintenance_tours_constant,"",othmaint >= 1,coef_1_plus_maintenance_tours_constant
+util_1_plus_eating_out_tours_constant,"",eatout >= 1,coef_1_plus_eating_out_tours_constant
+util_1_plus_visting_tours_constant,"",social >= 1,coef_1_plus_visting_tours_constant
+util_1_plus_other_discretionary_tours_constant,"",othdiscr >= 1,coef_1_plus_other_discretionary_tours_constant
+util_0_auto_household_and_escorting_tour,"",escort * no_cars,coef_0_auto_household_and_escorting_tour

@@ -1,0 +1,15 @@
+package: demography
+description: People age, die, are born and start work; some households move home.
+reads: [travel.logsum]
+steps:
+  - model: models/survival.yaml
+    then: steps.deaths
+  - model: models/birth.yaml
+    then: steps.births
+  - python: steps.start_work
+    description: people turning 22 join the labour force
+  - model: models/household_move.yaml
+    as: {moving: move}
+  - python: steps.vacant_dwellings
+  - model: models/residential_location.yaml
+    link: lives_in

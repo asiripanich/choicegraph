@@ -116,6 +116,35 @@ models (`alternatives_from`) and the fused kernel refuse `do.`.
 The earlier names `skim.` and `skim_back.` are rejected with an error
 that names `od.` or `do.`.
 
+Two more legs cover tolls that are charged in one direction only, as in
+ActivitySim's MTC bridge tolls:
+
+| namespace | from | to | period |
+|---|---|---|---|
+| `od.X` | orig | dest | period |
+| `do.X` | dest | orig | back_period |
+| `od_back.X` | orig | dest | back_period |
+| `do_out.X` | dest | orig | period |
+| `dp.X` | dest (each candidate in a destination model) | od `primary` | period |
+
+`dp.` is the second leg of a detour: trip destination choice in ActivitySim
+scores each candidate stop by the trip origin -> stop (`od.`) plus stop ->
+primary destination of the tour leg (`dp.`); set `primary:` in the `od` block.
+
+`allow_stranded: true` on a compiled model keeps choosers with no available
+alternative (logsum -inf, all probabilities 0) instead of raising, for models
+where ActivitySim lets such rows fail and handles them afterwards (trip
+destination). Parameters indexed by several keys (thousands of rows, e.g.
+probability tables) are now looked up by exact match first and memoised.
+
+## Alternatives table columns
+
+In a model with `alternatives_from: <table>`, `alt.X` reads column X of that
+table for every alternative (one row per alternative). For zones this is the
+same as `dest.X`; it also works for non-zone tables, such as tour frequency
+or time-of-day alternatives. Format-2 specs (`utilities:` with `p.`) now accept
+`alternatives_from` too.
+
 ## Fractional runs
 
 - `branch(weight, into, values)` splits each row into one row per alternative,
@@ -224,4 +253,94 @@ one target per source reads as a column in a snapshot.
 **Time is a column.** Entity rows and links are versions valid from one year to
 another. `world.snapshot(2031)` is the world as of 2031; a move closes one link
 and opens another, a rent rise adds a version of the building row. Only changed
-rows are stored, so a 15-year run stays close to the size of one year.
+rows are stored, so a 15-year run stays close to the size of one year: after
+2026–2040 in `examples/urban` the world for 3,000 households and 2,000 firms
+takes 2.7 MB, most of it the yearly work tours.
+
+**The choice log** has one row per choice (micro) or per chooser and option
+(fractional): run, year, model, chooser, key, option, prob, logsum, weight. A
+reasons table holds, per chosen option and term, the term's value at the chosen
+option minus its probability-weighted mean. Outputs such as tour mode are views:
+`log.view("tour_mode", year=2031)`. `log.where(model=..., year=..., chosen_zone=412)
+.explain()` reads the chosen building's zone from the world as of that year and
+gives a line such as "18 firms chose zone 412; top reasons: access +1.5, rent -1.1".
+
+**Projects.** A project folder holds `project.yaml` (packages, base year, seed,
+the function that builds base-year data, and the run order) and one folder per
+package. `choicegraph.open(folder)` loads it; `simulate()` runs the base-year
+packages, then each year's packages in order; `save()` and `choicegraph.load()`
+keep a run for later queries. `examples/urban` is a synthetic city with three
+packages: demography (survival, births, starting work, moving home and choosing
+a zone against vacant dwellings), land use (firms deciding to move and choosing
+a building, with rents balancing floorspace) and travel (work tours, tour mode
+choice and accessibility published as `travel.logsum` by zone and purpose, which
+the other two read). It runs 2026–2040 in about 2 seconds
+(`python examples/urban/run_examples.py`). Travel alone runs micro or fractional
+(`segment_size=50` makes weighted household rows, as STM segments).
+
+**Steps.** A package runs its steps in order. A model step logs its choices; `as:`
+makes the choice a column for the rest of the year, `link:` moves the chooser to
+the chosen entity, `then:` calls a Python hook. Python steps get the year's
+tables and can attach columns for that year, update the world and publish
+measures (such as `travel.logsum` by zone and purpose) for other packages.
+
+**Entity choice grammar.** Choosing among entities is written with the chooser
+and the alternatives, their filters and capacity:
+
+```yaml
+model: firm_location
+chooser: firms[relocating]
+alternatives: buildings[vacant_floorspace > 0]
+utility:
+  - p.access * travel.logsum(zone, purpose=work)
+  - p.rent   * price
+capacity: {supply: vacant_floorspace, demand: space_need, balance: price}
+parameters: {access: 0.8, rent: -0.006}
+```
+
+It compiles to the same IR and engine as destination choice.
+
+**Lint and graph** read the project without data: declarations, model specs,
+chooser and alternative attributes, links named by `link:`, measures read and
+published, and python steps (read with `ast`, not run).
+`choicegraph graph` draws entities, links (dashed when dated), models with their
+choosers and alternatives, python steps, published measures and skims, in package
+lanes in run order. The SVG layout is built in, so it needs no Graphviz or
+network; `--format dot` and Mermaid are there for other tools.
+
+## Scheduling: timetables
+
+Scheduling models pick a start-end alternative per tour from an alternatives
+table (`alternatives_from: tdd_alts`). `choicegraph.timetable.Timetable` keeps one
+window per owner (person, joint tour, parent tour) with ActivitySim's period
+states and exposes chooser x alternative features to specs under a namespace
+registered in `DataContext.timetables`, for example `tt.fits` (use it as the
+availability), `tt.adjacent_before`, `tt.adjacent_after`, `tt.ends_at_start`,
+`tt.begins_at_end` and `tt.remaining`. `schedule_rounds(...)` chooses round by
+round (first tours, then second tours), writes each choice into the windows,
+and fills `<col>_previous` for the next round. Joint tours read the union of
+their members' windows and write to all of them.
+
+`logsum_inputs` evaluates a sub-model's logsum once per distinct alternative
+attribute instead of once per alternative:
+
+```yaml
+logsum_inputs:
+  tour_mode: {out_period: alt.out_period, in_period: alt.in_period}
+```
+
+Scheduling stays a micro-simulation step: each choice changes the windows the
+next one sees, so there is no fractional version.
+
+## Joint choices over group members (CDAP)
+
+`type: joint` chooses one alternative for every member of a group at once,
+for example a household's daily activity pattern (M/N/H per person) or which
+members join a joint tour. Joint alternatives are generated as combinations of
+member alternatives. Member utilities come from an ordinary member-level model;
+interaction terms are data rules (`{alt, types, coef}` or
+`{alt, all_members, coef}`); members beyond `max_members` get their
+alternative from a separate overflow model; an optional `constraint` removes
+combinations that break a rule. See `choicegraph/joint.py` for the spec.
+A fractional version needs household rows (up to 3^5 = 243 branches per
+household), so CDAP is run as micro simulation in the ActivitySim port.

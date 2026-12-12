@@ -1,0 +1,25 @@
+model: school_location
+type: mnl
+unit: persons
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+coefficients: school_location.csv
+derived:
+  size_term: |-
+    where(chooser.school_segment == 3, dest.size_university, where(chooser.school_segment == 2, dest.size_highschool, dest.size_gradeschool))
+alternatives:
+- alt
+utilities:
+  alt: |-
+    p.seg_school_location_1[chooser.school_segment] * min(max(od.DIST, 0), 1)
+    + p.seg_school_location_2[chooser.school_segment] * min(max(od.DIST - 1, 0), 1)
+    + p.seg_school_location_3[chooser.school_segment] * min(max(od.DIST - 2, 0), 3)
+    + p.seg_school_location_4[chooser.school_segment] * min(max(od.DIST - 5, 0), 10)
+    + p.seg_school_location_5[chooser.school_segment] * max(od.DIST - 15.0, 0)
+    + 1.0 * log(1 + size_term * 1)
+    + 1.0 * 0
+    + p.coef_mode_logsum * logsum.tour_mode_nontour
+availability:
+  alt: not (size_term == 0)

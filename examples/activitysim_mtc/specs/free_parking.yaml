@@ -1,0 +1,20 @@
+model: free_parking
+type: mnl
+unit: persons
+coefficients: free_parking.csv
+derived:
+  workplace_county_id: work.county_id
+alternatives:
+- free
+- pay
+utilities:
+  free: |-
+    p.coef_asc_san_francisco * (workplace_county_id == 1)
+    + p.coef_asc_santa_clara * (workplace_county_id == 3)
+    + p.coef_asc_alameda * (workplace_county_id == 4)
+    + p.coef_income_very_high * (chooser.income >= 100000)
+    + p.coef_income_high * (chooser.income >= 60000 and chooser.income < 100000)
+    + p.coef_hh_size_4_up * (chooser.hhsize > 3)
+    + p.coef_more_autos_than_workers * (chooser.auto_ownership > chooser.num_workers)
+    + p.coef_fewer_autos_than_workers * (chooser.auto_ownership < chooser.num_workers)
+  pay: '0'

@@ -1,0 +1,8 @@
+model: birth
+unit: persons
+filter: chooser.female and chooser.age >= 18 and chooser.age <= 44
+alternatives: [none, birth]
+coefficients: demography.csv
+utilities:
+  none: "0"
+  birth: p.asc_birth + p.b_age_birth * (chooser.age - 31) ** 2

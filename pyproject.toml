@@ -16,6 +16,9 @@ dependencies = [
     "pyarrow>=14",
 ]
 
+[project.scripts]
+choicegraph = "choicegraph.cli:main"
+
 [project.optional-dependencies]
 omx = ["h5py>=3.8"]
 test = ["pytest>=8", "h5py>=3.8"]

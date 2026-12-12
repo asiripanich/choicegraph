@@ -1,0 +1,10 @@
+package: travel
+description: Workers make a work tour and choose its mode; zone accessibility is published for other packages.
+publishes:
+  logsum: {key: zones, by: [purpose]}
+steps:
+  - python: steps.make_tours
+    description: one work tour per worker, valid this year only
+  - model: models/tour_mode.yaml
+  - python: steps.accessibility
+    description: publishes travel.logsum by zone and purpose

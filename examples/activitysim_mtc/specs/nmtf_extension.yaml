@@ -1,0 +1,15 @@
+model: nmtf_extension
+type: mnl
+unit: persons
+coefficients: nmtf_extension.csv
+alternatives:
+- x0
+- x1
+- x2
+utilities:
+  x0: |-
+    p.ext['x0', chooser.ptype, chooser.has_mandatory_tour, chooser.has_joint_tour, chooser.nonmandatory_tour_type]
+  x1: |-
+    p.ext['x1', chooser.ptype, chooser.has_mandatory_tour, chooser.has_joint_tour, chooser.nonmandatory_tour_type]
+  x2: |-
+    p.ext['x2', chooser.ptype, chooser.has_mandatory_tour, chooser.has_joint_tour, chooser.nonmandatory_tour_type]

@@ -47,6 +47,7 @@ final run adds the converged prices inside the kernel to build OD matrices.
 from __future__ import annotations
 
 import ast
+import functools
 from dataclasses import dataclass
 
 import numpy as np
@@ -522,7 +523,7 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
         return np.logical_not(v) if isinstance(node.op, ast.Not) else (-v if isinstance(node.op, ast.USub) else v)
     if isinstance(node, ast.BoolOp):
         f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
-        return f.reduce([np.asarray(ev(v)) for v in node.values])
+        return functools.reduce(f, [np.asarray(ev(v)) for v in node.values])  # operands may differ in shape
     if isinstance(node, ast.Compare):
         left, result = ev(node.left), True
         for op, comp in zip(node.ops, node.comparators):

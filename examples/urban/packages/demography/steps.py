@@ -1,0 +1,47 @@
+"""Python steps of the demography package: what a choice changes in the world."""
+import numpy as np
+import polars as pl
+
+
+def deaths(step, result):
+    died = result.options == result.labels.index("die")
+    if died.any():
+        step.world.remove("persons", result.keys[died], step.year + 1)
+
+
+def births(step, result):
+    born = result.options == result.labels.index("birth")
+    if not born.any():
+        return
+    mothers = step.table("persons").filter(pl.col("person_id").is_in(pl.Series(result.keys[born]).implode()))
+    keys = step.world.new_keys("persons", mothers.height)
+    babies = pl.DataFrame({
+        "person_id": keys,
+        "birth_year": np.full(mothers.height, step.year + 1),
+        "female": step.draw("female", keys) < 0.49,
+        "has_licence": np.zeros(mothers.height, bool),
+        "worker": np.zeros(mothers.height, bool),
+        "weight": mothers["weight"].to_numpy(),
+    })
+    cols = [c for c in babies.columns if c in step.world.decl.entities["persons"].columns]
+    step.world.add("persons", babies.select(cols), step.year + 1)
+    step.world.link("member_of", keys, mothers["member_of"].to_numpy(), step.year + 1)
+
+
+def start_work(step):
+    p = step.table("persons").filter((pl.col("age") == 22) & ~pl.col("worker"))
+    if not p.height:
+        return
+    joins = step.draw("start_work", p["person_id"]) < 0.8
+    licence = step.draw("licence", p["person_id"]) < 0.85
+    upd = p.select("person_id").with_columns(worker=pl.Series(joins), has_licence=pl.Series(licence))
+    step.world.update("persons", upd, step.year)
+
+
+def vacant_dwellings(step):
+    """Dwellings not occupied by households that stay."""
+    stay = step.table("households").filter(~pl.col("moving"))
+    used = stay.group_by(pl.col("lives_in").alias("zone_id")).agg(pl.col("weight").sum().alias("used"))
+    z = step.table("zones").join(used, on="zone_id", how="left").with_columns(pl.col("used").fill_null(0.0))
+    step.attach("zones", z.select("zone_id", (pl.col("dwellings") - pl.col("used")).clip(0)
+                                  .alias("vacant_dwellings")))

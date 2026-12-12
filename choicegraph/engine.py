@@ -17,6 +17,7 @@ compiled production path for destination x mode lives in fused.py (Numba).
 from __future__ import annotations
 
 import ast
+import functools
 import copy
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -93,12 +94,21 @@ class CompiledModel:
     coefficients: pl.DataFrame
     submodels: dict[str, "CompiledModel"] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    allow_stranded: bool = False  # rows with no available alternative are kept
 
     def __post_init__(self):
         self._patterns: dict[str, list] = {}
         for n, idx, v in self.coefficients.iter_rows():
             pattern = tuple(idx.split("|")) if idx else ()
             self._patterns.setdefault(n, []).append((pattern, v))
+        # lookup tables (thousands of indexed rows, e.g. probability tables) -
+        # exact matches by dict, wildcard scan narrowed by the first index position, memoised
+        self._exact = {(n, p): v for n, ps in self._patterns.items() for p, v in ps}
+        self._by_first: dict[tuple, list] = {}
+        for n, ps in self._patterns.items():
+            for p, v in ps:
+                self._by_first.setdefault((n, p[0] if p else None), []).append((p, v))
+        self._memo: dict[tuple, float] = {}
 
     @property
     def coef_names(self) -> list[str]:
@@ -107,8 +117,17 @@ class CompiledModel:
 
     def parameter(self, name: str, key: tuple = ()) -> float:
         """Value of parameter `name` at index `key`; the most specific match wins."""
+        memo_key = (name, tuple(key))
+        if memo_key in self._memo:
+            return self._memo[memo_key]
+        if memo_key in self._exact:                      # no wildcard: the most specific match
+            self._memo[memo_key] = self._exact[memo_key]
+            return self._exact[memo_key]
+        first = key[0] if key else None
+        candidates = (self._by_first.get((name, first), []) + self._by_first.get((name, "*"), [])
+                      + ([] if first is None else self._by_first.get((name, None), [])))
         best, best_wild = None, None
-        for pattern, value in self._patterns.get(name, ()):
+        for pattern, value in candidates:
             if pattern == ("*",) and key != ("*",):
                 wild = len(key) + 1                      # matches anything, least specific
             elif len(pattern) == len(key) and all(p in ("*", k) for p, k in zip(pattern, key)):
@@ -120,6 +139,7 @@ class CompiledModel:
         if best is None:
             shown = f"{name}[{', '.join(key)}]" if key else name
             raise SpecError(f"{self.spec.name}: no value for {shown} in the coefficients file")
+        self._memo[memo_key] = best
         return best
 
     def with_coefficients(self, coefficients) -> "CompiledModel":
@@ -222,7 +242,8 @@ class BoundModel:
             self.X, self.fixed, self.avail = self._design()
             self.beta = self._coefficient_matrix()
             stranded = ~self.avail.any(axis=1)
-            if stranded.any():
+            # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
+            if stranded.any() and not getattr(compiled, "allow_stranded", False):
                 raise DataError(f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
                                 f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}")
 
@@ -267,10 +288,36 @@ class BoundModel:
                                        period.broadcast(shape))
             else:
                 out = ctx.skims.lookup(ref.name, orig, self._od("dest"), period)
+        elif ref.ns == "alt":                          # a column of the alternatives table
+            if not self.spec.alternatives_from:
+                raise SpecError(f"{ref} needs alternatives_from")
+            vals = ctx.table(self.spec.alternatives_from)[ref.name].to_numpy()
+            out = vals[None, :] if template else np.broadcast_to(vals[None, :], (self.n, self.J))
         elif ref.ns == "do":                           # return leg: dest -> orig at back_period
             if template:
                 raise SpecError("do. (return leg) is not supported with alternatives_from (destination choice)")
             out = ctx.skims.lookup(ref.name, self._od("dest"), self._od("orig"), self._od("back_period"))
+        elif ref.ns == "dp":                           # second leg of a detour: dest (or each alternative) -> primary at period
+            primary, period = self._od("primary"), self._od("period")
+            if template:
+                shape = (self.n, self.J)
+                out = ctx.skims.lookup(ref.name, np.broadcast_to(self.alt_ids[None, :], shape),
+                                       np.broadcast_to(primary[:, None], shape), period.broadcast(shape))
+            else:
+                out = ctx.skims.lookup(ref.name, self._od("dest"), primary, period)
+        elif ref.ns in ("od_back", "do_out"):          # the other two direction x period legs
+            if template:
+                raise SpecError(f"{ref.ns}. is not supported with alternatives_from")
+            o, d = ("orig", "dest") if ref.ns == "od_back" else ("dest", "orig")
+            per = "back_period" if ref.ns == "od_back" else "period"
+            out = ctx.skims.lookup(ref.name, self._od(o), self._od(d), self._od(per))
+        elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
+            tt, owner = ctx.timetables[ref.ns]
+            if not template:
+                raise SpecError(f"{ref} needs an alternatives table (alternatives_from)")
+            if len(tt.alt_ids) != self.J or (np.asarray(tt.alt_ids) != np.asarray(self.alt_ids)).any():
+                raise DataError(f"{ref}: the timetable's alternatives differ from {self.spec.alternatives_from}")
+            out = tt.feature(ref.name, self.choosers[owner].to_numpy())
         elif ref.ns == "logsum":
             out = self._submodel_logsum(ref.name, template)
         else:
@@ -282,6 +329,9 @@ class BoundModel:
         sub = self.compiled.submodels[name]
         if not template:
             return sub.bind(self.ctx, self.choosers, apply_filter=False).logsums()
+        inputs = getattr(self.spec, "logsum_inputs", {}).get(name)
+        if inputs:  # logsum per alternative attributes
+            return self._submodel_logsum_by_inputs(sub, inputs)
         dest = sub.spec.od.get("dest")
         if not (isinstance(dest, Ref) and dest.ns == "chooser"):
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
@@ -289,7 +339,32 @@ class BoundModel:
             pl.Series(dest.name, np.tile(self.alt_ids, self.n)))
         return sub.bind(self.ctx, expanded, apply_filter=False).logsums().reshape(self.n, self.J)
 
+    def _submodel_logsum_by_inputs(self, sub, inputs: dict) -> np.ndarray:
+        """Port addition. The sub-model sees each chooser once per distinct combination of
+        the alternative columns in `inputs` (sub-model chooser column -> alt.<column>),
+        e.g. tour mode logsums per (out_period, in_period) of a departure-duration choice."""
+        alts = self.ctx.table(self.spec.alternatives_from)
+        keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
+        uniq = keys.unique(maintain_order=True)
+        inverse = keys.with_row_index("_j").join(uniq.with_row_index("_k"), on=list(keys.columns),
+                                                 how="left", nulls_equal=True).sort("_j")["_k"].to_numpy()
+        K = uniq.height
+        base = self.choosers.drop([c for c in keys.columns if c in self.choosers.columns])
+        expanded = base[np.repeat(np.arange(self.n), K)].with_columns(
+            [pl.Series(c, np.tile(uniq[c].to_numpy(), self.n)) for c in uniq.columns])
+        ls = sub.bind(self.ctx, expanded, apply_filter=False).logsums().reshape(self.n, K)
+        return ls[:, inverse]
+
     def _eval(self, node: ast.AST, template: bool):
+        key = getattr(node, "_local_key", None)  # a derived local, evaluated once per bind
+        if key is not None:
+            ck = ("local", key, template)
+            if ck not in self._cache:
+                self._cache[ck] = self._eval_node(node, template)
+            return self._cache[ck]
+        return self._eval_node(node, template)
+
+    def _eval_node(self, node: ast.AST, template: bool):
         ev = lambda n: self._eval(n, template)
         if isinstance(node, ast.Constant):
             return node.value
@@ -304,7 +379,7 @@ class BoundModel:
             return np.logical_not(v) if isinstance(node.op, ast.Not) else (-v if isinstance(node.op, ast.USub) else v)
         if isinstance(node, ast.BoolOp):
             f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
-            return f.reduce([np.asarray(ev(v)) for v in node.values])
+            return functools.reduce(f, [np.asarray(ev(v)) for v in node.values])  # operands may differ in shape
         if isinstance(node, ast.Compare):
             left, result = ev(node.left), True
             for op, comp in zip(node.ops, node.comparators):

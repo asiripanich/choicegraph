@@ -1,0 +1,146 @@
+"""Joint choices over group members."""
+import itertools
+import sys
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT)]
+
+from choicegraph import DataContext, RandomStreams, SpecError, compile_model, parse_spec  # noqa: E402
+from choicegraph.joint import compile_joint, parse_joint_spec  # noqa: E402
+
+
+def coefs(**kv):
+    return pl.DataFrame({"name": list(kv), "index": [""] * len(kv), "value": [float(v) for v in kv.values()]})
+
+
+MEMBERS = pl.DataFrame({
+    "person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "household_id": [10, 10, 20, 20, 20, 30, 30, 30, 30],
+    "rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
+    "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
+    "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1],
+    "adult": [True, True, True, True, False, True, True, False, False],
+})
+
+
+def member_model(alts=("M", "N", "H")):
+    util = {"M": "p.b_m * chooser.x", "N": "p.asc_n", "H": "0"}
+    util = {a: util.get(a, "0") for a in alts}
+    spec = parse_spec({"model": "mem", "unit": "persons", "alternatives": list(alts), "utilities": util})
+    return compile_model(spec, coefficients=coefs(b_m=1.5, asc_n=-0.3))
+
+
+def ctx(df=MEMBERS):
+    return DataContext(tables={"persons": df}, ids={"persons": "person_id"}, relations={})
+
+
+def joint(**extra):
+    raw = {"model": "j", "type": "joint", "group": "household_id", "member": "person_id", "order": "rank",
+           "member_type": "ptype", "member_alternatives": ["M", "N", "H"], "member_model": "mem", **extra}
+    return parse_joint_spec(raw)
+
+
+def test_alternatives_are_member_combinations_and_member_terms_add_up():
+    b = compile_joint(joint(), member_model()).bind(ctx(), MEMBERS)
+    assert sorted(b.classes) == [2, 3, 4]
+    assert len(b.alternative_labels(3)) == 27 and b.alternative_labels(2)[:3] == ["MM", "MN", "MH"]
+    Um = b.member_utilities
+    U = b.utilities(2)[0]
+    for j, (a1, a2) in enumerate(itertools.product(range(3), repeat=2)):
+        assert U[j] == pytest.approx(Um[0, a1] + Um[1, a2])
+    P = b.probabilities(4)
+    assert P.shape == (1, 81) and P.sum() == pytest.approx(1.0)
+
+
+def test_interaction_rules_by_member_type_and_all_members():
+    sp = joint(interactions=[{"alt": "H", "types": [1, 2], "coef": "c12"},
+                             {"alt": "M", "all_members": 3, "coef": "call3"}],
+               coefficients=None)
+    j = compile_joint(sp, member_model(), coefficients=coefs(c12=0.8, call3=-0.6))
+    b = j.bind(ctx(), MEMBERS)
+    base = compile_joint(joint(), member_model()).bind(ctx(), MEMBERS)
+    d2 = b.utilities(2)[0] - base.utilities(2)[0]                 # household 10: types (1, 2)
+    labels = b.alternative_labels(2)
+    assert d2[labels.index("HH")] == pytest.approx(0.8) and d2[labels.index("HM")] == 0
+    d3 = b.utilities(3)[0] - base.utilities(3)[0]                 # household 20: types (1, 1, 3): no pair (1,2)
+    l3 = b.alternative_labels(3)
+    assert d3[l3.index("MMM")] == pytest.approx(-0.6) and np.count_nonzero(d3) == 1
+    d4 = b.utilities(4)[0] - base.utilities(4)[0]                 # 4 members: all_members: 3 does not apply
+    l4 = b.alternative_labels(4)
+    assert d4[l4.index("HHMM")] == pytest.approx(0.8)             # members 1 (type 1) and 2 (type 2) at H
+    assert d4[l4.index("MMMM")] == 0
+
+
+def test_unavailable_rule_and_min_group():
+    sp = joint(interactions=[{"alt": "M", "types": [3], "coef": "no"}], interactions_min_group=3)
+    b = compile_joint(sp, member_model(), coefficients=coefs(no=-999)).bind(ctx(), MEMBERS)
+    assert np.isfinite(b.utilities(2)).all()                      # group of 2: no interaction terms
+    l3 = b.alternative_labels(3)
+    assert not np.isfinite(b.utilities(3)[0][l3.index("MMM")])     # member 5 (type 3) cannot take M
+    assert b.member_probabilities().filter(pl.col("person_id") == 5)["M"][0] == 0
+
+
+def test_overflow_members_use_the_overflow_model():
+    sp = joint(max_members=2, overflow_model="mem")
+    mm = member_model()
+    b = compile_joint(sp, mm, overflow=mm).bind(ctx(), MEMBERS)
+    assert sorted(b.classes) == [2] and b.overflow_members["person_id"].to_list() == [5, 8, 9]
+    mp = b.member_probabilities().filter(pl.col("person_id") == 9)
+    alone = mm.bind(ctx(), MEMBERS).probabilities()[8]
+    assert mp.select("M", "N", "H").to_numpy()[0] == pytest.approx(alone)
+    members, groups = b.choose(RandomStreams(3).step("j"))
+    assert members.height == 9 and groups.height == 3
+    with pytest.raises(Exception, match="no overflow_model"):
+        compile_joint(joint(max_members=2), mm).bind(ctx(), MEMBERS)
+
+
+def test_constraint_equals_repeat_until_valid():
+    """A logit over the valid combinations = independent member draws, rejected until valid."""
+    alts = ("participate", "not_participate")
+    rule = ("where(group.kind == 'mixed', n('participate', member.adult) > 0 and "
+            "n('participate') > n('participate', member.adult), n('participate') > 1)")
+    df = MEMBERS.with_columns(kind=pl.when(pl.col("household_id") == 30).then(pl.lit("mixed")).otherwise(pl.lit("adults")))
+    sp = parse_joint_spec({"model": "jp", "type": "joint", "group": "household_id", "member": "person_id",
+                           "order": "rank", "member_alternatives": list(alts), "member_model": "mem",
+                           "constraint": rule})
+    mm = member_model(alts)
+    b = compile_joint(sp, mm).bind(ctx(df), df)
+    p = mm.bind(ctx(df), df).probabilities()[:, 0]                 # independent participation probabilities
+    rng = np.random.default_rng(0)
+    for s, gi in ((2, 0), (4, 0)):
+        rows = b.classes[s]["rows"][gi]
+        mixed = s == 4
+        adult = df["adult"].to_numpy()[rows]
+        draws = rng.random((200_000, s)) < p[rows]
+        n, na = draws.sum(1), (draws & adult).sum(1)
+        ok = ((na > 0) & (n > na)) if mixed else (n > 1)
+        kept = draws[ok]
+        emp = np.array([((kept == (np.array(a) == 0)).all(1)).mean() for a in b.classes[s]["alts"]])
+        assert emp == pytest.approx(b.probabilities(s)[gi], abs=0.004)
+    # invalid combinations have probability zero
+    l2 = b.alternative_labels(2)
+    assert b.probabilities(2)[0][l2.index("participate,not_participate")] == 0
+
+
+def test_choose_is_reproducible_and_keyed_on_group():
+    j = compile_joint(joint(), member_model())
+    a, ga = j.bind(ctx(), MEMBERS).choose(RandomStreams(7).step("j"))
+    b, gb = j.bind(ctx(), MEMBERS.reverse()).choose(RandomStreams(7).step("j"))
+    assert a.equals(b) and ga.equals(gb)
+    sub = MEMBERS.filter(pl.col("household_id") != 20)
+    c, _ = j.bind(ctx(sub), sub).choose(RandomStreams(7).step("j"))
+    assert c["j"].to_list() == a.filter(pl.col("household_id") != 20)["j"].to_list()
+
+
+def test_spec_errors():
+    with pytest.raises(SpecError):
+        joint(constraint="__import__('os')")
+    with pytest.raises(SpecError):
+        compile_joint(joint(member_alternatives=["A", "B"]), member_model())
+    with pytest.raises(SpecError, match="too many"):
+        compile_joint(joint(max_members=11), member_model())

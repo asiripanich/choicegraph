@@ -1,0 +1,342 @@
+"""A project: packages on one world, run year by year.
+
+    cg = choicegraph.open("examples/urban")
+    for year in range(2026, 2041):
+        cg.run("demography", year=year)
+        cg.run("landuse",    year=year)
+        cg.run("travel",     year=year)
+    cg.log.where(model="firm_location", year=2031, chosen_zone=412).explain()
+
+project.yaml names the packages, the base year, the function that loads
+base-year data and the run order:
+
+    name: urban
+    packages: [demography, landuse, travel]
+    base_year: 2025
+    seed: 42
+    data: data.py:build            # build(world, year, **options)
+    run:
+      base: [travel]               # packages run once in the base year
+      years: 2026-2040
+      each_year: [demography, landuse, travel]
+
+so `cg.simulate()` (or `choicegraph run examples/urban`) does the loop above.
+
+Each package runs its steps in order. A model step logs every choice, then
+
+    as: relocating     makes the choice a column of the chooser for the rest
+                       of the year (a view of the log, not a stored column)
+    link: occupies     moves the chooser to the chosen entity (a dated link)
+    then: steps.fn     calls fn(step, result) to apply anything else
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import yaml
+
+from ..data import DataError
+from ..rng import RandomStreams
+from ..spec import ChoiceModel, SpecError
+from .choice import ChoiceResult, EntityChoice, compile_any, load_model, run_entity, run_named
+from .decl import Declarations, PackageDecl, StepDecl, load_package
+from .log import ChoiceLog
+from .store import World
+
+KINDS = ("micro", "fractional")
+
+
+@dataclass
+class ProjectDecl:
+    name: str
+    root: Path
+    packages: list[str]
+    base_year: int
+    seed: int
+    data: str | None
+    options: dict = field(default_factory=dict)
+    base: list[str] = field(default_factory=list)       # packages run in the base year
+    each_year: list[str] = field(default_factory=list)  # packages run every year, in order
+    years: tuple[int, int] | None = None                # first and last simulated year
+
+    @classmethod
+    def load(cls, root: str | Path) -> "ProjectDecl":
+        root = Path(root)
+        path = root / "project.yaml"
+        if not path.exists():
+            raise SpecError(f"{root}: no project.yaml")
+        raw = yaml.safe_load(path.read_text()) or {}
+        packages = list(raw.get("packages") or [])
+        run = raw.get("run") or {}
+        unknown = set(run) - {"base", "years", "each_year"}
+        if unknown:
+            raise SpecError(f"{path}: run has unknown keys {sorted(unknown)}; allowed: base, years, each_year")
+        base_year = int(raw.get("base_year", 0))
+        base, each = list(run.get("base") or []), list(run.get("each_year") or packages)
+        for name in base + each:
+            if name not in packages:
+                raise SpecError(f"{path}: run names package {name!r}, which is not under packages:")
+        return cls(raw.get("name", root.name), root, packages, base_year, int(raw.get("seed", 0)), raw.get("data"),
+                   dict(raw.get("options") or {}), base, each, parse_years(run.get("years"), base_year))
+
+    def declarations(self, packages: list[str] | None = None) -> Declarations:
+        decl = Declarations()
+        for name in packages or self.packages:
+            decl.add(load_package(self.root / "packages" / name))
+        return decl
+
+
+def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
+    """2026-2040, 2031 or [2026, 2040] -> (first, last)."""
+    if text is None or text == "":
+        return None
+    if isinstance(text, int):
+        return text, text
+    if isinstance(text, (list, tuple)) and len(text) == 2:
+        first, last = int(text[0]), int(text[1])
+    else:
+        a, _, b = str(text).partition("-")
+        first, last = int(a), int(b or a)
+    if last < first:
+        raise SpecError(f"years {text!r}: the last year comes before the first")
+    if base_year and first < base_year:
+        raise SpecError(f"years {text!r}: the base year is {base_year}, so years cannot start before it")
+    return first, last
+
+
+def _load_function(root: Path, ref: str):
+    file, _, fn = ref.partition(":")
+    path = root / file
+    spec = importlib.util.spec_from_file_location(f"choicegraph_project_{root.name}_{path.stem}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return getattr(mod, fn)
+
+
+class Project:
+    def __init__(self, decl: ProjectDecl, packages: list[str] | None = None, run_id: str = "run",
+                 build: bool = True, **data_options):
+        self.decl = decl
+        self.packages = packages or decl.packages
+        self.declarations = decl.declarations(self.packages)
+        self.world = World(self.declarations)
+        self.log = ChoiceLog(world=self.world)
+        self.streams = RandomStreams(decl.seed)
+        self.run_id = run_id
+        self._models: dict[str, tuple] = {}
+        self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
+        self._extra: dict[tuple[int, str], pl.DataFrame] = {}         # columns python steps attached for a year
+        self.results: dict[tuple[int, str], ChoiceResult] = {}
+        self.options = {**decl.options, **data_options}
+        if build and decl.data:
+            options = {**decl.options, **data_options}
+            _load_function(decl.root, decl.data)(self.world, decl.base_year, packages=self.packages, **options)
+
+    # ---------------------------------------------------------------- models
+    def model(self, step: StepDecl):
+        if step.target not in self._models:
+            m = load_model(step.target)
+            self._models[step.target] = (m, compile_any(m))
+        return self._models[step.target]
+
+    def models(self):
+        """(package, step, model) for every model step, in run order."""
+        for name in self.packages:
+            for step in self.declarations.packages[name].steps:
+                if step.kind == "model":
+                    yield name, step, self.model(step)[0]
+
+    # ---------------------------------------------------------------- running
+    def simulate(self, years=None, mode: str = "micro", base: bool = True, progress=None) -> None:
+        """The run order in project.yaml: the base packages in the base year,
+        then every year's packages in order. Packages that are not loaded are
+        skipped, so a travel-only project runs travel alone."""
+        span = parse_years(years, self.decl.base_year) if years is not None else self.decl.years
+        if base:
+            for name in self.decl.base:
+                if name in self.packages:
+                    self.run(name, self.decl.base_year, mode)
+                    if progress:
+                        progress(self.decl.base_year, name)
+        if span is None:
+            return
+        for year in range(span[0], span[1] + 1):
+            for name in self.decl.each_year:
+                if name in self.packages:
+                    self.run(name, year, mode)
+                    if progress:
+                        progress(year, name)
+
+    def run(self, package: str, year: int, mode: str = "micro") -> list[ChoiceResult]:
+        if mode not in KINDS:
+            raise ValueError(f"mode must be one of {KINDS}")
+        pkg = self.declarations.packages.get(package)
+        if pkg is None:
+            raise KeyError(f"package {package!r} is not loaded; loaded: {self.packages}")
+        out = []
+        for step in pkg.steps:
+            ctx = StepContext(self, pkg, step, year, mode)
+            if step.kind == "python":
+                pkg.function(step.target)(ctx)
+                continue
+            result = self._run_model(ctx)
+            out.append(result)
+        return out
+
+    def _run_model(self, ctx: "StepContext") -> ChoiceResult:
+        step, year = ctx.step, ctx.year
+        model, compiled = self.model(step)
+        explain = step.options.get("explain", True)
+        snap = self.world.snapshot(year)
+        if isinstance(model, EntityChoice):
+            result = run_entity(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
+                                self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain)
+        else:
+            chooser = model.choosers
+            if chooser not in self.declarations.entities:
+                raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
+            data = snap.context(chooser, choosers=ctx.table(chooser))
+            result = run_named(compiled, data, ctx.table(chooser), year=year, streams=self.streams,
+                               kind=ctx.mode, explain=explain)
+        self.log.record(run=self.run_id, year=year, model=result.model, chooser=result.chooser, keys=result.keys,
+                        options=result.options, prob=result.prob, logsum=result.logsum, weight=result.weight,
+                        labels=result.labels, alternatives=result.alternatives, kind=result.kind,
+                        reasons=result.reasons)
+        self.results[(year, result.model)] = result
+        if "as" in step.options:
+            if ctx.mode != "micro":
+                raise SpecError(f"{result.model}: 'as:' makes a column, which needs one choice per chooser "
+                                f"(micro mode); read log.view() for fractional runs")
+            spec = step.options["as"]
+            column, label = (spec, None) if isinstance(spec, str) else next(iter(spec.items()))
+            if label is not None and label not in (result.labels or []):
+                raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
+            self._views.setdefault((year, result.chooser), {})[column] = (result.model, label)
+        if "link" in step.options:
+            if ctx.mode != "micro":
+                raise SpecError(f"{result.model}: 'link:' moves each chooser to one entity, which needs micro mode")
+            link = self.declarations.links[step.options["link"]]
+            if (link.source, link.target) != (result.chooser, result.alternatives):
+                raise SpecError(f"{result.model}: link {link.name} goes {link.source} -> {link.target}, "
+                                f"but the model has {result.chooser} choosing {result.alternatives}")
+            if len(result.keys):
+                current = self.world.snapshot(year).table(link.source).select(
+                    pl.col(self.declarations.entities[link.source].key).alias("key"), pl.col(link.name).alias("cur"))
+                moved = pl.DataFrame({"key": result.keys, "new": result.options}).join(
+                    current, on="key", how="left").filter(pl.col("cur").is_null() | (pl.col("cur") != pl.col("new")))
+                self.world.link(link.name, moved["key"].to_numpy(), moved["new"].to_numpy(), year)
+        if "then" in step.options:
+            ctx.package.function(step.options["then"])(ctx, result)
+        return result
+
+    def view(self, entity: str, year: int) -> pl.DataFrame:
+        """The entity as of `year`, with the columns that this year's choices made."""
+        e = self.declarations.entities[entity]
+        df = self.world.snapshot(year).table(entity)
+        for column, (model, label) in self._views.get((year, entity), {}).items():
+            v = self.log.view(model, year=year, run=self.run_id, name=column).select("key", column)
+            if label is not None:                       # as: {relocating: move} -> True / False
+                v = v.with_columns(pl.col(column) == label)
+            df = df.drop(column, strict=False).join(v.rename({"key": e.key}), on=e.key, how="left",
+                                                    maintain_order="left")
+            if label is not None:
+                df = df.with_columns(pl.col(column).fill_null(False))
+        extra = self._extra.get((year, entity))
+        if extra is not None:
+            df = df.drop([c for c in extra.columns if c != e.key], strict=False).join(
+                extra, on=e.key, how="left", maintain_order="left")
+        return df
+
+    def attach(self, entity: str, year: int, df: pl.DataFrame) -> None:
+        """Columns a python step works out for this year only (vacant floorspace):
+        later steps see them, nothing is stored in the world."""
+        key = self.declarations.entities[entity].key
+        if key not in df.columns:
+            raise DataError(f"attach {entity}: needs the key column {key!r}")
+        have = self._extra.get((year, entity))
+        if have is not None:
+            df = have.drop([c for c in df.columns if c != key], strict=False).join(df, on=key, how="full",
+                                                                                     coalesce=True)
+        self._extra[(year, entity)] = df
+
+
+    # ---------------------------------------------------------------- storage
+    def save(self, folder: str | Path) -> Path:
+        """The world, the choice log and the view columns, so a run can be
+        queried later (choicegraph explain) without running it again."""
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.world.save(folder / "world")
+        self.log.save(folder / "log")
+        views = [{"year": y, "entity": e, "column": c, "model": m, "label": label}
+                 for (y, e), cols in self._views.items() for c, (m, label) in cols.items()]
+        (folder / "run.json").write_text(json.dumps({
+            "project": str(self.decl.root.resolve()), "packages": self.packages, "run_id": self.run_id,
+            "options": self.options, "views": views}, indent=1, default=str))
+        return folder
+
+    @classmethod
+    def load(cls, folder: str | Path) -> "Project":
+        """A saved run, ready to query. Skims are not saved, so it cannot run on."""
+        folder = Path(folder)
+        meta = json.loads((folder / "run.json").read_text())
+        project = cls(ProjectDecl.load(meta["project"]), meta["packages"], meta["run_id"], build=False)
+        project.world = World.load(folder / "world", project.declarations)
+        project.log = ChoiceLog.load(folder / "log")
+        project.log.world = project.world
+        for v in meta["views"]:
+            project._views.setdefault((v["year"], v["entity"]), {})[v["column"]] = (v["model"], v["label"])
+        return project
+
+
+@dataclass
+class StepContext:
+    """What a python step or a `then:` hook gets."""
+    project: Project
+    package: PackageDecl
+    step: StepDecl
+    year: int
+    mode: str
+
+    @property
+    def world(self) -> World:
+        return self.project.world
+
+    @property
+    def log(self) -> ChoiceLog:
+        return self.project.log
+
+    @property
+    def snapshot(self):
+        return self.world.snapshot(self.year)
+
+    def table(self, entity: str) -> pl.DataFrame:
+        return self.project.view(entity, self.year)
+
+    def attach(self, entity: str, df: pl.DataFrame) -> None:
+        self.project.attach(entity, self.year, df)
+
+    def publish(self, measure: str, df: pl.DataFrame) -> None:
+        if measure.split(".")[0] != self.package.name:
+            raise DataError(f"package {self.package.name} cannot publish {measure}; a package publishes its own")
+        self.world.publish(measure, df, self.year)
+
+    def draw(self, name: str, keys) -> np.ndarray:
+        """Keyed uniform draws for a python step (same rules as model draws)."""
+        return self.project.streams.step(f"{self.package.name}.{name}@{self.year}").uniform(
+            np.asarray(keys, np.int64))[:, 0]
+
+
+def open(root: str | Path, packages: list[str] | None = None, **options) -> Project:   # noqa: A001
+    """Load a project folder: its packages, its base-year data and an empty log."""
+    return Project(ProjectDecl.load(root), packages, **options)
+
+
+def load(folder: str | Path) -> Project:
+    """A run saved with Project.save or `choicegraph run --out`."""
+    return Project.load(folder)

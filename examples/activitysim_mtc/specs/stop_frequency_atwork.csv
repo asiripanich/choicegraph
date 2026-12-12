@@ -1,0 +1,17 @@
+name,index,value
+coef_alternative_specific_constant_for_outbound_stops_1out_0in,"",-3.8960000000000004
+coef_alternative_specific_constant_for_outbound_stops_2out_0in,"",-5.709
+coef_alternative_specific_constant_for_outbound_stops_3out_0in,"",-7.361000000000001
+coef_alternative_specific_constant_for_return_stops_0out_1in,"",-3.6710000000000003
+coef_alternative_specific_constant_for_return_stops_0out_2in,"",-5.388
+coef_alternative_specific_constant_for_return_stops_0out_3in,"",-6.21
+coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in,"",0.0
+coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in,"",2.127
+coef_dummy_for_subtour_origin_tour_destination_at_exurban_or_rual_areatypes_6_or_7_,"",0.27
+coef_middle_to_low_income_hh_,"",0.45
+coef_number_of_eating_tours_tours_undertaken_by_the_person,"",-0.28
+coef_primary_destination_accessibility_log_of_it_,"",0.18
+coef_subtour_departure_less_than_or_equal_to_11am,"",0.31
+coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_,"",0.02
+coef_subtour_duration_in_hours_integer_,"",0.56
+coef_subtour_return_time_greater_or_equal_to_2pm,"",0.34
