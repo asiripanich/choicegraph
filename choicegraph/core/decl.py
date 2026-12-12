@@ -282,12 +282,12 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
         if "filter" in s and "use" not in s:
             raise SpecError(f"{name}.steps[{i}]: filter: belongs in the model's spec")
-        if ("kind" in s or "with" in s) and kind != "model":
-            raise SpecError(f"{name}.steps[{i}]: kind: and with: are for model steps")
-        if "with" in s and "kind" not in s:
+        if "kind" in s and kind != "model":
+            raise SpecError(f"{name}.steps[{i}]: kind: is for model steps")
+        if "with" in s and kind == "model" and "kind" not in s:
             raise SpecError(f"{name}.steps[{i}]: with: gives a kind's options; name the kind with kind:")
         if "with" in s and not isinstance(s["with"], dict):
-            raise SpecError(f"{name}.steps[{i}]: with: must be a mapping of the kind's options")
+            raise SpecError(f"{name}.steps[{i}]: with: must be a mapping of the step's options")
         if "skims" in s:
             if kind != "python":
                 raise SpecError(

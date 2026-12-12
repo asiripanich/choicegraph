@@ -25,6 +25,7 @@ def test_starter_project_runs_activitysim_models_in_order():
     assert [s.label for s in steps] == [
         "accessibility_peak",
         "accessibility_offpeak",
+        "accessibility",
         "school_location",
         "workplace_location",
         "auto_ownership",
@@ -65,12 +66,12 @@ def test_use_step_takes_the_extensions_definition():
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
-    steps = decl.declarations(decl.packages).packages["activitysim"].steps
-    step = steps[4]
+    steps = {s.label: s for s in decl.declarations(decl.packages).packages["activitysim"].steps}
+    step = steps["auto_ownership"]
     assert step.kind == "model" and step.target.endswith("auto_ownership.yaml")
     assert step.options["use"] == "activitysim.auto_ownership"
     assert step.options["as"] == "auto_ownership" and step.options["choosers"] == "households"
-    work = steps[3]
+    work = steps["workplace_location"]
     assert work.options["link"] == "work_zone" and work.target.endswith("workplace_location.yaml")
 
 
@@ -78,7 +79,9 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
-    step = decl.declarations(decl.packages).packages["activitysim"].steps[7]
+    step = next(
+        s for s in decl.declarations(decl.packages).packages["activitysim"].steps if s.label == "vehicle_type_choice"
+    )
     assert step.options["use"] == "activitysim.vehicle_type_choice" and step.options["choosers"] == "vehicles"
 
 
@@ -86,7 +89,8 @@ def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
-    step = decl.declarations(decl.packages).packages["activitysim"].steps[9]
+    steps = decl.declarations(decl.packages).packages["activitysim"].steps
+    step = next(s for s in steps if s.label == "mandatory_tour_frequency")
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
     assert w["counts"] == "mtf_alts"
@@ -168,3 +172,23 @@ def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
     spec.write_text(text.replace(block[0], re.sub(r"^# ", "", block[0], flags=re.M)))
     d = describe(root)
     assert not d.problems, d.problems
+
+
+def test_disaggregate_accessibility_templates_fit_the_projects_tables():
+    import polars as pl
+
+    from choicegraph.core.project import ProjectDecl
+
+    decl = ProjectDecl.load(MTC)
+    d = decl.declarations(decl.packages)
+    step = next(s for s in d.packages["activitysim"].steps if s.target == "disaggregate.accessibility")
+    opts = step.options["with"]
+    labels = {s.label for s in d.packages["activitysim"].steps}
+    assert {c["step"] for c in opts["columns"].values()} <= labels
+    assert set(opts["columns"]) <= set(d.entities["households"].attrs)
+    for name, rel in opts["templates"].items():
+        t = pl.read_csv(d.packages["activitysim"].find(rel), comment_prefix="#")
+        e = d.entities[name]
+        links = {lk.name for lk in d.links.values() if lk.source == name}
+        assert set(t.columns) <= {e.key, *e.attrs, *links}, name
+    assert pl.read_csv(d.packages["activitysim"].find(opts["templates"]["households"]), comment_prefix="#").height == 24

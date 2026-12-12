@@ -17,7 +17,8 @@ entities:
       is_cbd: area_type == 1
   households:
     key: household_id
-    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership, joint_tour_frequency, joint_tour_frequency_composition]   # the last three: models' choices
+    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership, joint_tour_frequency, joint_tour_frequency_composition,   # the last three: models' choices
+            workplace_location_accessibility, school_location_accessibility, shopping_accessibility, othdiscr_accessibility]   # disaggregate.accessibility
     derived:                                    # annotate_households.csv
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
