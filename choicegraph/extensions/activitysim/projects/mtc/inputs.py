@@ -1,9 +1,9 @@
 """Input adapter: ActivitySim's prototype_mtc input files into the world.
 
 Does what ActivitySim's input_table_list in settings.yaml does: reads the three
-CSV files, renames and keeps the same columns, and loads the skims. It also reads
-the alternatives tables that project.yaml names (tour_departure_and_duration_alternatives.csv,
-vehicle_type_data.csv and others), kept with the specs in packages/activitysim/models. Zones keep
+CSV files, renames and keeps the same columns, and loads the skims. The alternatives files
+that project.yaml lists under alternatives (kept with the specs in packages/activitysim/models)
+go into their tables through the extension's read_alternatives. Zones keep
 their TAZ numbers (1..25), which is how the skims are numbered too.
 """
 
@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from choicegraph.extensions.activitysim.inputs import read_alternatives
 from choicegraph.skimstore import SkimStore, convert_omx
 
 LAND_USE = {"TAZ": "zone_id", "COUNTY": "county_id"}
@@ -31,11 +32,7 @@ def build(
     *,
     data_dir,
     skim_store,
-    vehicle_types,
-    tdd_alts,
-    nmtf_alts,
-    escort_alts,
-    jtfc_alts,
+    alternatives,
     households=None,
     **_,
 ):
@@ -72,22 +69,4 @@ def build(
     world.add("persons", keep("persons", per), year)
     world.link("persons.household", per["person_id"], per["household_id"], year)
 
-    # vehicle_type_choice's alternatives, one row each, numbered in file order
-    vt = pl.read_csv(root / vehicle_types).with_row_index("vehicle_type_id")
-    world.add("vehicle_types", keep("vehicle_types", vt.with_columns(pl.col("vehicle_type_id").cast(pl.Int64))), year)
-
-    # tour scheduling's start-end alternatives, numbered from 0 in file order (ActivitySim's tdd)
-    tdd = pl.read_csv(root / tdd_alts).with_row_index("tdd").with_columns(pl.col("tdd").cast(pl.Int64))
-    world.add("tdd_alts", keep("tdd_alts", tdd), year)
-
-    # non-mandatory tour frequency's alternatives: tour counts by type, numbered from 0 in file order
-    nm = pl.read_csv(root / nmtf_alts).with_row_index("alt").with_columns(pl.col("alt").cast(pl.Int64))
-    world.add("nmtf_alts", keep("nmtf_alts", nm), year)
-
-    # school escorting's alternatives, keyed by the file's Alt (1 is no escorting)
-    ea = pl.read_csv(root / escort_alts).rename({"Alt": "alt"}).with_columns(pl.col("alt").cast(pl.Int64))
-    world.add("escort_alts", keep("escort_alts", ea), year)
-
-    # joint tour frequency with composition's alternatives, keyed by the file's alt (from 1)
-    jt = pl.read_csv(root / jtfc_alts).with_columns(pl.col("alt").cast(pl.Int64))
-    world.add("jtfc_alts", keep("jtfc_alts", jt), year)
+    read_alternatives(world, year, root, alternatives)

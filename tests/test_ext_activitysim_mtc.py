@@ -82,15 +82,15 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
     assert step.options["use"] == "activitysim.vehicle_type_choice" and step.options["choosers"] == "vehicles"
 
 
-def test_mandatory_tour_frequency_merges_the_projects_counts_file():
+def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     step = decl.declarations(decl.packages).packages["activitysim"].steps[9]
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
-    assert w["counts"] == "models/mandatory_tour_frequency_alternatives.csv"
-    assert (MTC / "packages" / "activitysim" / w["counts"]).exists()
+    assert w["counts"] == "mtf_alts"
+    assert (MTC / decl.options["alternatives"]["mtf_alts"]).exists()
 
 
 def test_initialize_vehicles_makes_one_row_per_car():
@@ -142,7 +142,7 @@ def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
     old = (
         "  - use: activitysim.joint_tour_frequency\n"
         "    spec: models/joint_tour_frequency.yaml\n"
-        "    with: {counts: models/joint_tour_frequency_alternatives.csv}\n"
+        "    with: {counts: jtf_alts}\n"
         "  - use: activitysim.joint_tour_composition\n"
         "    spec: models/joint_tour_composition.yaml\n"
     )
