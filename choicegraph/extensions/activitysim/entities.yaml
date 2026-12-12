@@ -6,7 +6,18 @@ entities:
   households:
     key: household_id
     attrs: []
-    links: {home_zone: {to: zones}}
+    links:
+      home_zone: {to: zones}
+      # school escorting: the children to escort and the adults who could take them
+      # (escorting.participants), then each stage's choice of escort_alts
+      child1: {to: persons}
+      child2: {to: persons}
+      child3: {to: persons}
+      chauf1: {to: persons}
+      chauf2: {to: persons}
+      escort_outbound:      {to: escort_alts, dated: true}
+      escort_inbound:       {to: escort_alts, dated: true}
+      escort_outbound_cond: {to: escort_alts, dated: true}
   persons:
     key: person_id
     attrs: []
@@ -23,6 +34,11 @@ entities:
   nmtf_alts:                                  # non-mandatory tour frequency's alternatives: tours by type
     key: alt
     attrs: [escort, shopping, othmaint, othdiscr, eatout, social, tot_tours]
+  # school escorting's alternatives: which children go together (bundle1..3) and who takes
+  # each (chauf1..3: 0 nobody, 1 and 3 ride share with chauffeur 1 and 2, 2 and 4 pure escort)
+  escort_alts:
+    key: alt
+    attrs: [bundle1, bundle2, bundle3, chauf1, chauf2, chauf3, nbund1, nbund2, nbundles, nrs1, npe1, nrs2, npe2]
   tours:
     key: tour_id
     attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency, stop_frequency]

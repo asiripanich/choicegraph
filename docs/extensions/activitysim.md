@@ -35,7 +35,7 @@ covers every model ActivitySim 1.6.0 registers.
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
-| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC |
+| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; school escorting's three choices done on MTC (from prototype_mtc_extended), its escort tours and trips not yet |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
@@ -103,6 +103,34 @@ fuel and age band, match what our probabilities expect at every level (the large
 tours borrow a vehicle at each level, against ActivitySim's 53.8%, and the body and fuel
 shares differ no more than ActivitySim's own seeds differ from each other. ActivitySim's
 extended tour mode choice reads these columns; our MTC tour mode spec doesn't yet.
+
+## School escorting
+
+ActivitySim's school escorting picks, for each household with children to take to
+school, who takes which child and how, three times: on the way there
+(`activitysim.school_escorting_outbound`), on the way back
+(`activitysim.school_escorting_inbound`), and on the way there again knowing the way
+back (`activitysim.school_escorting_outbound_cond`). A python step,
+`escorting.participants`, runs first and links each household to its children to escort
+(`child1` to `child3`: students under 16 with a mandatory day, youngest first) and to the
+adults who could take them (`chauf1`, `chauf2`), as ActivitySim's
+determine_escorting_participants ranks them. Each choice is an `escort_alts` row
+(ActivitySim's school_escorting_alts.csv: which bundle each child is in and which
+chauffeur takes each bundle, 1 or 2 for ride share, 3 or 4 for a pure escort tour),
+linked as `households.escort_outbound`, `escort_inbound` and `escort_outbound_cond`.
+Later stages read earlier choices through those links (`escort_outbound.chauf1`).
+
+The MTC specs come from `benchmarks/activitysim/scripts/asim_school_escorting.py`, which
+turns ActivitySim's preprocessor into each spec's `prepare:` block. It reproduces two
+things ActivitySim does by accident: child 1's school start hour is an 8-bit number in
+ActivitySim, so the hour times 60 wraps around past 127, and `chauf % 2 == 0` also counts
+0 (no chauffeur) as a pure escort. On ActivitySim's own choosers over 4 seeds, every
+prepare column matches ActivitySim's preprocessor and every probability matches
+ActivitySim's utilities to within 1e-7. In our own runs about 212 of 437 households
+choose to escort on seed 1, against ActivitySim's 201 of 429.
+
+The escort tours and trips that ActivitySim builds from these choices, and the way later
+models use them, are not ported yet.
 
 ## Scheduling
 

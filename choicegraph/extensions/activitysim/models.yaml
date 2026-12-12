@@ -73,6 +73,33 @@ models:
       first's windows and tour order. The spec's sequence: block keeps start, end and
       duration on the tours.
     choosers: tours
+  school_escorting_outbound:
+    description: >
+      Which children each household escorts to school, together or apart, and who takes
+      them: on the way to their own work or school (ride share) or as a trip of its own
+      (pure escort). ActivitySim's school_escorting, outbound stage, from
+      prototype_mtc_extended. Households with a child to escort (households.child1, set by
+      the escorting.participants step) choose one of escort_alts and the choice is linked
+      as households.escort_outbound.
+    choosers: households
+    filter: chooser.child1 > 0
+    link: escort_outbound
+  school_escorting_inbound:
+    description: >
+      School escorting's inbound stage: the same choice for the trips home from school,
+      knowing the outbound choice (households.escort_outbound). Linked as
+      households.escort_inbound.
+    choosers: households
+    filter: chooser.child1 > 0
+    link: escort_inbound
+  school_escorting_outbound_cond:
+    description: >
+      School escorting's last stage: the outbound choice again, now knowing the inbound
+      one, as ActivitySim does. Linked as households.escort_outbound_cond, the outbound
+      choice that escort tours are made from.
+    choosers: households
+    filter: chooser.child1 > 0
+    link: escort_outbound_cond
   joint_tour_frequency:
     description: >
       Each household's fully joint tours (ActivitySim's joint_tour_frequency): an alternative

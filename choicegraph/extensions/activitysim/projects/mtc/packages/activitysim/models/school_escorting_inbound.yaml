@@ -1,0 +1,342 @@
+# ActivitySim's school escorting, inbound stage: prototype_mtc_extended's school_escorting_inbound.csv, with
+# school_escorting_preprocessor_inbound.csv as the prepare: block. Made by benchmarks/activitysim/scripts/asim_school_escorting.py,
+# whose docstring says how the preprocessor is translated. A household with children to escort
+# picks one of escort_alts' bundles: which children go together, and whether a chauffeur takes
+# them on the way to their own tour (ride share, odd chauf) or as a trip of its own (pure
+# escort, even chauf). ActivitySim's coef_unavail terms are the availability: conditions.
+model: school_escorting_inbound
+type: mnl
+unit: households
+alternatives_from: escort_alts
+coefficients: school_escorting_inbound.csv
+prepare:
+  derived:
+    num_children_going_to_school: where(child1 > 0, 1, 0) + where(child2 > 0, 1, 0) + where(child3 > 0, 1, 0)
+    num_potential_chauffeurs: where(chauf1 > 0, 1, 0) + where(chauf2 > 0, 1, 0)
+    ptype_chauf1: chauf1.ptype
+    ptype_chauf2: chauf2.ptype
+    gender_chauf1: chauf1.sex
+    gender_chauf2: chauf2.sex
+    cdap_chauf1: chauf1.cdap_activity
+    cdap_chauf2: chauf2.cdap_activity
+    age_child1: child1.age
+    age_child2: child2.age
+    age_child3: child3.age
+    pref_depart_time_school1: child1.school_tour_end
+    pref_depart_time_school2: child2.school_tour_end
+    pref_depart_time_school3: child3.school_tour_end
+    pref_depart_time_chauf1_tour1: chauf1.mandatory_tour1_end
+    pref_depart_time_chauf2_tour1: chauf2.mandatory_tour1_end
+    pref_depart_time_chauf1_tour2: chauf1.mandatory_tour2_end
+    pref_depart_time_chauf2_tour2: chauf2.mandatory_tour2_end
+    pref_depart_time_chauf1: |-
+      where(pref_depart_time_chauf1_tour2 > pref_depart_time_chauf1_tour1, pref_depart_time_chauf1_tour2, pref_depart_time_chauf1_tour1)
+    pref_depart_time_chauf2: |-
+      where(pref_depart_time_chauf2_tour2 > pref_depart_time_chauf2_tour1, pref_depart_time_chauf2_tour2, pref_depart_time_chauf2_tour1)
+    school_location_child1: child1.school_zone_id
+    school_location_child2: child2.school_zone_id
+    school_location_child3: child3.school_zone_id
+    school_location_chauf1: chauf1.workplace_zone_id
+    work_location_chauf1: chauf1.workplace_zone_id
+    work_location_chauf2: chauf2.workplace_zone_id
+    mandatory_location_chauf1: where(ptype_chauf1 == 3, school_location_chauf1, work_location_chauf1)
+    mandatory_location_chauf2: where(ptype_chauf2 == 3, school_location_chauf1, work_location_chauf2)
+    time_home_to_school1: where(school_location_child1 > 0, skim('SOV_TIME', 'PM', home_zone, school_location_child1),
+      0)
+    time_home_to_school2: where(school_location_child2 > 0, skim('SOV_TIME', 'PM', home_zone, school_location_child2),
+      0)
+    time_home_to_school3: where(school_location_child3 > 0, skim('SOV_TIME', 'PM', home_zone, school_location_child3),
+      0)
+    time_school_to_home1: where(school_location_child1 > 0, skim('SOV_TIME', 'PM', school_location_child1, home_zone),
+      0)
+    time_school_to_home2: where(school_location_child2 > 0, skim('SOV_TIME', 'PM', school_location_child2, home_zone),
+      0)
+    time_school_to_home3: where(school_location_child3 > 0, skim('SOV_TIME', 'PM', school_location_child3, home_zone),
+      0)
+    dist_school_to_home1: where(school_location_child1 > 0, skim('SOV_DIST', 'PM', school_location_child1, home_zone),
+      0)
+    dist_school_to_home2: where(school_location_child2 > 0, skim('SOV_DIST', 'PM', school_location_child2, home_zone),
+      0)
+    dist_school_to_home3: where(school_location_child3 > 0, skim('SOV_DIST', 'PM', school_location_child3, home_zone),
+      0)
+    time_mand_to_home1: |-
+      where(mandatory_location_chauf1 > 0, skim('SOV_TIME', 'PM', mandatory_location_chauf1, home_zone), 0)
+    time_mand_to_home2: |-
+      where(mandatory_location_chauf2 > 0, skim('SOV_TIME', 'PM', mandatory_location_chauf2, home_zone), 0)
+    dist_home_to_mand1: |-
+      where(mandatory_location_chauf1 > 0, skim('SOV_DIST', 'PM', home_zone, mandatory_location_chauf1), 0)
+    dist_home_to_mand2: |-
+      where(mandatory_location_chauf2 > 0, skim('SOV_DIST', 'PM', home_zone, mandatory_location_chauf2), 0)
+    dist_mand1_to_home: |-
+      where(mandatory_location_chauf1 > 0, skim('SOV_DIST', 'PM', mandatory_location_chauf1, home_zone), 0)
+    dist_mand2_to_home: |-
+      where(mandatory_location_chauf2 > 0, skim('SOV_DIST', 'PM', mandatory_location_chauf2, home_zone), 0)
+    time_mand1_to_school1: |-
+      where(where(school_location_child1 > 0, True, False) and where(mandatory_location_chauf1 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child1, mandatory_location_chauf1), 0)
+    time_mand1_to_school2: |-
+      where(where(school_location_child2 > 0, True, False) and where(mandatory_location_chauf1 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child2, mandatory_location_chauf1), 0)
+    time_mand1_to_school3: |-
+      where(where(school_location_child3 > 0, True, False) and where(mandatory_location_chauf1 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child3, mandatory_location_chauf1), 0)
+    time_mand2_to_school1: |-
+      where(where(school_location_child1 > 0, True, False) and where(mandatory_location_chauf2 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child1, mandatory_location_chauf2), 0)
+    time_mand2_to_school2: |-
+      where(where(school_location_child2 > 0, True, False) and where(mandatory_location_chauf2 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child2, mandatory_location_chauf2), 0)
+    time_mand2_to_school3: |-
+      where(where(school_location_child3 > 0, True, False) and where(mandatory_location_chauf2 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child3, mandatory_location_chauf2), 0)
+    dist_mand1_to_school1: |-
+      where(where(school_location_child1 > 0, True, False) and where(mandatory_location_chauf1 > 0, True, False), skim('SOV_TIME', 'PM', mandatory_location_chauf1, school_location_child1), 0)
+    dist_mand2_to_school1: |-
+      where(where(school_location_child1 > 0, True, False) and where(mandatory_location_chauf2 > 0, True, False), skim('SOV_TIME', 'PM', mandatory_location_chauf2, school_location_child1), 0)
+    dist_mand1_to_school2: |-
+      where(where(school_location_child2 > 0, True, False) and where(mandatory_location_chauf1 > 0, True, False), skim('SOV_TIME', 'PM', mandatory_location_chauf1, school_location_child2), 0)
+    dist_mand2_to_school2: |-
+      where(where(school_location_child2 > 0, True, False) and where(mandatory_location_chauf2 > 0, True, False), skim('SOV_TIME', 'PM', mandatory_location_chauf2, school_location_child2), 0)
+    dist_mand1_to_school3: |-
+      where(where(school_location_child3 > 0, True, False) and where(mandatory_location_chauf1 > 0, True, False), skim('SOV_TIME', 'PM', mandatory_location_chauf1, school_location_child3), 0)
+    dist_mand2_to_school3: |-
+      where(where(school_location_child3 > 0, True, False) and where(mandatory_location_chauf2 > 0, True, False), skim('SOV_TIME', 'PM', mandatory_location_chauf2, school_location_child3), 0)
+    dist_school1_to_school2: |-
+      where(where(school_location_child1 > 0, True, False) and where(school_location_child2 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child1, school_location_child2), 0)
+    dist_school1_to_school3: |-
+      where(where(school_location_child1 > 0, True, False) and where(school_location_child3 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child1, school_location_child3), 0)
+    dist_school2_to_school3: |-
+      where(where(school_location_child2 > 0, True, False) and where(school_location_child3 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child2, school_location_child3), 0)
+    dist_school2_to_school1: |-
+      where(where(school_location_child2 > 0, True, False) and where(school_location_child1 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child2, school_location_child1), 0)
+    dist_school3_to_school1: |-
+      where(where(school_location_child3 > 0, True, False) and where(school_location_child1 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child3, school_location_child1), 0)
+    dist_school3_to_school2: |-
+      where(where(school_location_child3 > 0, True, False) and where(school_location_child2 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child3, school_location_child2), 0)
+    return_min_taking_child1: ((pref_depart_time_school1 * 60 + 128) % 256 - 128) + time_home_to_school1 + time_school_to_home1
+    return_min_taking_child2: pref_depart_time_school2 * 60 + time_home_to_school2 + time_school_to_home2
+    return_min_taking_child3: pref_depart_time_school3 * 60 + time_home_to_school3 + time_school_to_home3
+    avail_child1_then_child2: where(return_min_taking_child1 < pref_depart_time_school2 * 60, True, False)
+    avail_child2_then_child1: where(return_min_taking_child2 < ((pref_depart_time_school1 * 60 + 128) % 256 - 128),
+      True, False)
+    avail_child1_then_child3: where(return_min_taking_child1 < pref_depart_time_school3 * 60, True, False)
+    avail_child3_then_child1: where(return_min_taking_child3 < ((pref_depart_time_school1 * 60 + 128) % 256 - 128),
+      True, False)
+    avail_child2_then_child3: where(return_min_taking_child2 < pref_depart_time_school3 * 60, True, False)
+    avail_child3_then_child2: where(return_min_taking_child3 < pref_depart_time_school2 * 60, True, False)
+    avail_multiple_bundles: |-
+      ((((avail_child1_then_child2 or avail_child2_then_child1) or avail_child1_then_child3) or avail_child3_then_child1) or avail_child2_then_child3) or avail_child3_then_child2
+    abs_dev_dist_in_child1_chauf1: max(dist_mand1_to_school1 + dist_school_to_home1 - dist_mand1_to_home, 0)
+    abs_dev_dist_in_child1_chauf2: max(dist_mand2_to_school1 + dist_school_to_home1 - dist_mand2_to_home, 0)
+    abs_dev_dist_in_child2_chauf1: max(dist_mand1_to_school2 + dist_school_to_home2 - dist_mand1_to_home, 0)
+    abs_dev_dist_in_child2_chauf2: max(dist_mand2_to_school2 + dist_school_to_home2 - dist_mand2_to_home, 0)
+    abs_dev_dist_in_child3_chauf1: max(dist_mand1_to_school3 + dist_school_to_home3 - dist_mand1_to_home, 0)
+    abs_dev_dist_in_child3_chauf2: max(dist_mand2_to_school3 + dist_school_to_home3 - dist_mand2_to_home, 0)
+    abs_dev_dist_in_child12_chauf1: |-
+      max(min(dist_mand1_to_school1 + dist_school1_to_school2 + dist_school_to_home2, dist_mand1_to_school2 + dist_school2_to_school1 + dist_school_to_home1) - dist_mand1_to_home, 0)
+    abs_dev_dist_in_child12_chauf2: |-
+      max(min(dist_mand2_to_school1 + dist_school1_to_school2 + dist_school_to_home2, dist_mand2_to_school2 + dist_school2_to_school1 + dist_school_to_home1) - dist_mand2_to_home, 0)
+    abs_dev_dist_in_child13_chauf1: |-
+      max(min(dist_mand1_to_school1 + dist_school1_to_school3 + dist_school_to_home2, dist_mand1_to_school3 + dist_school3_to_school1 + dist_school_to_home3) - dist_mand1_to_home, 0)
+    abs_dev_dist_in_child13_chauf2: |-
+      max(min(dist_mand2_to_school1 + dist_school1_to_school3 + dist_school_to_home2, dist_mand2_to_school3 + dist_school3_to_school1 + dist_school_to_home3) - dist_mand2_to_home, 0)
+    abs_dev_dist_in_child23_chauf1: |-
+      max(min(dist_mand1_to_school1 + dist_school2_to_school3 + dist_school_to_home3, dist_mand1_to_school3 + dist_school3_to_school2 + dist_school_to_home2) - dist_mand1_to_home, 0)
+    abs_dev_dist_in_child23_chauf2: |-
+      max(min(dist_mand2_to_school1 + dist_school2_to_school3 + dist_school_to_home3, dist_mand2_to_school3 + dist_school3_to_school2 + dist_school_to_home2) - dist_mand2_to_home, 0)
+    dist_mand1_school1_school2_school3: dist_mand1_to_school1 + dist_school1_to_school2 + dist_school2_to_school3
+      + dist_school_to_home1
+    dist_mand1_school1_school3_school2: dist_mand1_to_school1 + dist_school1_to_school3 + dist_school3_to_school2
+      + dist_school_to_home1
+    dist_mand1_school2_school1_school3: dist_mand1_to_school2 + dist_school2_to_school1 + dist_school1_to_school3
+      + dist_school_to_home2
+    dist_mand1_school2_school3_school1: dist_mand1_to_school2 + dist_school2_to_school3 + dist_school3_to_school1
+      + dist_school_to_home2
+    dist_mand1_school3_school1_school2: dist_mand1_to_school3 + dist_school3_to_school1 + dist_school1_to_school2
+      + dist_school_to_home3
+    dist_mand1_school3_school2_school1: dist_mand1_to_school3 + dist_school3_to_school2 + dist_school2_to_school1
+      + dist_school_to_home3
+    min_dist_dropoff_order_in_child123_chauf1_2: |-
+      where(where(dist_mand1_school1_school3_school2 > 0, True, False) and where(dist_mand1_school1_school3_school2 < dist_mand1_school1_school2_school3, True, False), dist_mand1_school1_school3_school2, dist_mand1_school1_school2_school3)
+    min_dist_dropoff_order_in_child123_chauf1_3: |-
+      where(where(dist_mand1_school2_school1_school3 > 0, True, False) and where(dist_mand1_school2_school1_school3 < min_dist_dropoff_order_in_child123_chauf1_2, True, False), dist_mand1_school2_school1_school3, min_dist_dropoff_order_in_child123_chauf1_2)
+    min_dist_dropoff_order_in_child123_chauf1_4: |-
+      where(where(dist_mand1_school2_school3_school1 > 0, True, False) and where(dist_mand1_school2_school3_school1 < min_dist_dropoff_order_in_child123_chauf1_3, True, False), dist_mand1_school2_school3_school1, min_dist_dropoff_order_in_child123_chauf1_3)
+    min_dist_dropoff_order_in_child123_chauf1_5: |-
+      where(where(dist_mand1_school3_school1_school2 > 0, True, False) and where(dist_mand1_school3_school1_school2 < min_dist_dropoff_order_in_child123_chauf1_4, True, False), dist_mand1_school3_school1_school2, min_dist_dropoff_order_in_child123_chauf1_4)
+    min_dist_dropoff_order_in_child123_chauf1: |-
+      where(where(dist_mand1_school3_school2_school1 > 0, True, False) and where(dist_mand1_school3_school2_school1 < min_dist_dropoff_order_in_child123_chauf1_5, True, False), dist_mand1_school3_school2_school1, min_dist_dropoff_order_in_child123_chauf1_5)
+    abs_dev_dist_in_child123_chauf1: max(min_dist_dropoff_order_in_child123_chauf1 - dist_home_to_mand1, 0)
+    dist_mand2_school1_school2_school3: dist_mand2_to_school1 + dist_school1_to_school2 + dist_school2_to_school3
+      + dist_school_to_home1
+    dist_mand2_school1_school3_school2: dist_mand2_to_school1 + dist_school1_to_school3 + dist_school3_to_school2
+      + dist_school_to_home1
+    dist_mand2_school2_school1_school3: dist_mand2_to_school2 + dist_school2_to_school1 + dist_school1_to_school3
+      + dist_school_to_home2
+    dist_mand2_school2_school3_school1: dist_mand2_to_school2 + dist_school2_to_school3 + dist_school3_to_school1
+      + dist_school_to_home2
+    dist_mand2_school3_school1_school2: dist_mand2_to_school3 + dist_school3_to_school1 + dist_school1_to_school2
+      + dist_school_to_home3
+    dist_mand2_school3_school2_school1: dist_mand2_to_school3 + dist_school3_to_school2 + dist_school2_to_school1
+      + dist_school_to_home3
+    min_dist_dropoff_order_in_child123_chauf2_2: |-
+      where(where(dist_mand2_school1_school3_school2 > 0, True, False) and where(dist_mand2_school1_school3_school2 < dist_mand2_school1_school2_school3, True, False), dist_mand2_school1_school3_school2, dist_mand2_school1_school2_school3)
+    min_dist_dropoff_order_in_child123_chauf2_3: |-
+      where(where(dist_mand2_school2_school1_school3 > 0, True, False) and where(dist_mand2_school2_school1_school3 < min_dist_dropoff_order_in_child123_chauf2_2, True, False), dist_mand2_school2_school1_school3, min_dist_dropoff_order_in_child123_chauf2_2)
+    min_dist_dropoff_order_in_child123_chauf2_4: |-
+      where(where(dist_mand2_school2_school3_school1 > 0, True, False) and where(dist_mand2_school2_school3_school1 < min_dist_dropoff_order_in_child123_chauf2_3, True, False), dist_mand2_school2_school3_school1, min_dist_dropoff_order_in_child123_chauf2_3)
+    min_dist_dropoff_order_in_child123_chauf2_5: |-
+      where(where(dist_mand2_school3_school1_school2 > 0, True, False) and where(dist_mand2_school3_school1_school2 < min_dist_dropoff_order_in_child123_chauf2_4, True, False), dist_mand2_school3_school1_school2, min_dist_dropoff_order_in_child123_chauf2_4)
+    min_dist_dropoff_order_in_child123_chauf2: |-
+      where(where(dist_mand2_school3_school2_school1 > 0, True, False) and where(dist_mand2_school3_school2_school1 < min_dist_dropoff_order_in_child123_chauf2_5, True, False), dist_mand2_school3_school2_school1, min_dist_dropoff_order_in_child123_chauf2_5)
+    abs_dev_dist_in_child123_chauf2: max(min_dist_dropoff_order_in_child123_chauf2 - dist_home_to_mand1, 0)
+    pref_depart_time_to_school1: child1.school_tour_start
+    pref_depart_time_to_school2: child2.school_tour_start
+    pref_depart_time_to_school3: child3.school_tour_start
+    return_min_taking_outbound_child1_pe: ((pref_depart_time_to_school1 * 60 + 128) % 256 - 128) + time_home_to_school1
+      + time_school_to_home1
+    return_min_taking_outbound_child2_pe: pref_depart_time_to_school2 * 60 + time_home_to_school2 + time_school_to_home2
+    return_min_taking_outbound_child3_pe: pref_depart_time_to_school3 * 60 + time_home_to_school3 + time_school_to_home3
+    outbound_pe_return_time_home_chauf1_1: '-1'
+    outbound_pe_return_time_home_chauf1_2: |-
+      where(where(escort_outbound.chauf1 == 2, True, False) and where(return_min_taking_outbound_child1_pe > outbound_pe_return_time_home_chauf1_1, True, False), return_min_taking_outbound_child1_pe, outbound_pe_return_time_home_chauf1_1)
+    outbound_pe_return_time_home_chauf1_3: |-
+      where(where(escort_outbound.chauf2 == 2, True, False) and where(return_min_taking_outbound_child2_pe > outbound_pe_return_time_home_chauf1_2, True, False), return_min_taking_outbound_child2_pe, outbound_pe_return_time_home_chauf1_2)
+    outbound_pe_return_time_home_chauf1: |-
+      where(where(escort_outbound.chauf3 == 2, True, False) and where(return_min_taking_outbound_child3_pe > outbound_pe_return_time_home_chauf1_3, True, False), return_min_taking_outbound_child3_pe, outbound_pe_return_time_home_chauf1_3)
+    outbound_pe_return_time_home_chauf2_1: '-1'
+    outbound_pe_return_time_home_chauf2_2: |-
+      where(where(escort_outbound.chauf1 == 4, True, False) and where(return_min_taking_outbound_child1_pe > outbound_pe_return_time_home_chauf2_1, True, False), return_min_taking_outbound_child1_pe, outbound_pe_return_time_home_chauf2_1)
+    outbound_pe_return_time_home_chauf2_3: |-
+      where(where(escort_outbound.chauf2 == 4, True, False) and where(return_min_taking_outbound_child2_pe > outbound_pe_return_time_home_chauf2_2, True, False), return_min_taking_outbound_child2_pe, outbound_pe_return_time_home_chauf2_2)
+    outbound_pe_return_time_home_chauf2: |-
+      where(where(escort_outbound.chauf3 == 4, True, False) and where(return_min_taking_outbound_child3_pe > outbound_pe_return_time_home_chauf2_3, True, False), return_min_taking_outbound_child3_pe, outbound_pe_return_time_home_chauf2_3)
+    return_bin_outbound_school_escorting1: where(escort_outbound.nrs1 > 0, pref_depart_time_chauf1, outbound_pe_return_time_home_chauf1
+      / 60)
+    return_bin_outbound_school_escorting2: where(escort_outbound.nrs2 > 0, pref_depart_time_chauf2, outbound_pe_return_time_home_chauf2
+      / 60)
+    bundle1_outbound: escort_outbound.bundle1
+    bundle2_outbound: escort_outbound.bundle2
+    bundle3_outbound: escort_outbound.bundle3
+    chauf1_outbound: escort_outbound.chauf1
+    chauf2_outbound: escort_outbound.chauf2
+    chauf3_outbound: escort_outbound.chauf3
+    nbund1_outbound: escort_outbound.nbund1
+    nbund2_outbound: escort_outbound.nbund2
+alternatives:
+- alt
+utilities:
+  alt: |-
+    p.coef_child_age_16p_noes * ((alt.bundle1 == 0 and chooser.child1 > 0) and chooser.age_child1 > 15)
+    + p.coef_child_age_16p_noes * ((alt.bundle2 == 0 and chooser.child2 > 0) and chooser.age_child2 > 15)
+    + p.coef_child_age_16p_noes * ((alt.bundle3 == 0 and chooser.child3 > 0) and chooser.age_child3 > 15)
+    + p.coef_child_age_6_to_15_noes * (((alt.bundle1 == 0 and chooser.child1 > 0) and chooser.age_child1 > 5) and chooser.age_child1 < 16)
+    + p.coef_child_age_6_to_15_noes * (((alt.bundle2 == 0 and chooser.child2 > 0) and chooser.age_child2 > 5) and chooser.age_child2 < 16)
+    + p.coef_child_age_6_to_15_noes * (((alt.bundle3 == 0 and chooser.child3 > 0) and chooser.age_child3 > 5) and chooser.age_child3 < 16)
+    + p.coef_child_age_u5_noes * ((alt.bundle1 == 0 and chooser.child1 > 0) and chooser.age_child1 < 6)
+    + p.coef_child_age_u5_noes * ((alt.bundle2 == 0 and chooser.child2 > 0) and chooser.age_child2 < 6)
+    + p.coef_child_age_u5_noes * ((alt.bundle3 == 0 and chooser.child3 > 0) and chooser.age_child3 < 6)
+    + p.coef_ln_dist_from_school_noes * ((alt.bundle1 == 0) * (chooser.child1 > 0) * log(1 + chooser.dist_school_to_home1))
+    + p.coef_ln_dist_from_school_noes * ((alt.bundle2 == 0) * (chooser.child2 > 0) * log(1 + chooser.dist_school_to_home2))
+    + p.coef_ln_dist_from_school_noes * ((alt.bundle3 == 0) * (chooser.child3 > 0) * log(1 + chooser.dist_school_to_home3))
+    + p.coef_ln_dist_from_school_u6_noes * ((alt.bundle1 == 0) * (chooser.child1 > 0) * (chooser.age_child1 < 6) * log(1 + chooser.dist_school_to_home1))
+    + p.coef_ln_dist_from_school_u6_noes * ((alt.bundle2 == 0) * (chooser.child2 > 0) * (chooser.age_child2 < 6) * log(1 + chooser.dist_school_to_home2))
+    + p.coef_ln_dist_from_school_u6_noes * ((alt.bundle3 == 0) * (chooser.child3 > 0) * (chooser.age_child3 < 6) * log(1 + chooser.dist_school_to_home3))
+    + p.coef_ln_dist_from_school_6to9_noes * ((alt.bundle1 == 0) * (chooser.child1 > 0) * (chooser.age_child1 > 5) * (chooser.age_child1 < 10) * log(1 + chooser.dist_school_to_home1))
+    + p.coef_ln_dist_from_school_6to9_noes * ((alt.bundle2 == 0) * (chooser.child2 > 0) * (chooser.age_child2 > 5) * (chooser.age_child2 < 10) * log(1 + chooser.dist_school_to_home2))
+    + p.coef_ln_dist_from_school_6to9_noes * ((alt.bundle3 == 0) * (chooser.child3 > 0) * (chooser.age_child3 > 5) * (chooser.age_child3 < 10) * log(1 + chooser.dist_school_to_home3))
+    + p.coef_child_age_16p_rs * ((alt.chauf1 == 1 or alt.chauf1 == 3) and chooser.age_child1 > 15)
+    + p.coef_child_age_16p_rs * ((alt.chauf2 == 1 or alt.chauf2 == 3) and chooser.age_child2 > 15)
+    + p.coef_child_age_16p_rs * ((alt.chauf3 == 1 or alt.chauf3 == 3) and chooser.age_child3 > 15)
+    + p.coef_child_age_10to15_rs * (((alt.chauf1 == 1 or alt.chauf1 == 3) and chooser.age_child1 > 9) and chooser.age_child1 < 16)
+    + p.coef_child_age_10to15_rs * (((alt.chauf2 == 1 or alt.chauf2 == 3) and chooser.age_child2 > 9) and chooser.age_child2 < 16)
+    + p.coef_child_age_10to15_rs * (((alt.chauf3 == 1 or alt.chauf3 == 3) and chooser.age_child3 > 9) and chooser.age_child3 < 16)
+    + p.coef_child_age_6to9_rs * (((alt.chauf1 == 1 or alt.chauf1 == 3) and chooser.age_child1 > 5) and chooser.age_child1 < 10)
+    + p.coef_child_age_6to9_rs * (((alt.chauf2 == 1 or alt.chauf2 == 3) and chooser.age_child2 > 5) and chooser.age_child2 < 10)
+    + p.coef_child_age_6to9_rs * (((alt.chauf3 == 1 or alt.chauf3 == 3) and chooser.age_child3 > 5) and chooser.age_child3 < 10)
+    + p.coef_child_age_u6_rs * ((alt.chauf1 == 1 or alt.chauf1 == 3) and chooser.age_child1 < 6)
+    + p.coef_child_age_u6_rs * ((alt.chauf2 == 1 or alt.chauf2 == 3) and chooser.age_child2 < 6)
+    + p.coef_child_age_u6_rs * ((alt.chauf3 == 1 or alt.chauf3 == 3) and chooser.age_child3 < 6)
+    + p.coef_hh_inc_u25k_noes * (chooser.income <= 25000 and ((alt.bundle1 == 0 or (alt.bundle2 == 0 and chooser.num_children_going_to_school > 1)) or (alt.bundle3 == 0 and chooser.num_children_going_to_school > 2)))
+    + p.coef_hh_inc_25to50k_noes * ((chooser.income > 25000 and chooser.income <= 50000) and ((alt.bundle1 == 0 or (alt.bundle2 == 0 and chooser.num_children_going_to_school > 1)) or (alt.bundle3 == 0 and chooser.num_children_going_to_school > 2)))
+    + p.coef_zero_auto_hh_noes * (chooser.auto_ownership == 0 and ((alt.bundle1 == 0 or (alt.bundle2 == 0 and chooser.num_children_going_to_school > 1)) or (alt.bundle3 == 0 and chooser.num_children_going_to_school > 2)))
+    + p.coef_cars_lt_workers_rs * (chooser.auto_ownership < chooser.num_workers and (((alt.chauf1 == 1 or alt.chauf1 == 3) or (alt.chauf2 == 1 or alt.chauf2 == 3)) or (alt.chauf3 == 1 or alt.chauf3 == 3)))
+    + p.coef_cars_lt_workers_pe * (chooser.auto_ownership < chooser.num_workers and ((((alt.chauf1 == 0 or alt.chauf1 == 2) or alt.chauf1 == 4) or ((alt.chauf2 == 0 or alt.chauf2 == 2) or alt.chauf2 == 4)) or ((alt.chauf3 == 0 or alt.chauf3 == 2) or alt.chauf3 == 4)))
+    + p.coef_chauf_female_rs * (chooser.gender_chauf1 == 2 and ((alt.chauf1 == 1 or alt.chauf2 == 1) or alt.chauf3 == 1))
+    + p.coef_chauf_male_rs * (chooser.gender_chauf1 == 1 and ((alt.chauf1 == 1 or alt.chauf2 == 1) or alt.chauf3 == 1))
+    + p.coef_chauf_female_pe * (chooser.gender_chauf1 == 2 and ((alt.chauf1 == 2 or alt.chauf2 == 2) or alt.chauf3 == 2))
+    + p.coef_chauf_male_pe * (chooser.gender_chauf1 == 1 and ((alt.chauf1 == 2 or alt.chauf2 == 2) or alt.chauf3 == 2))
+    + p.coef_chauf_female_rs * (chooser.gender_chauf2 == 2 and ((alt.chauf1 == 3 or alt.chauf2 == 3) or alt.chauf3 == 3))
+    + p.coef_chauf_male_rs * (chooser.gender_chauf2 == 1 and ((alt.chauf1 == 3 or alt.chauf2 == 3) or alt.chauf3 == 3))
+    + p.coef_chauf_female_pe * (chooser.gender_chauf2 == 2 and ((alt.chauf1 == 4 or alt.chauf2 == 4) or alt.chauf3 == 4))
+    + p.coef_chauf_male_pe * (chooser.gender_chauf2 == 1 and ((alt.chauf1 == 4 or alt.chauf2 == 4) or alt.chauf3 == 4))
+    + p.coef_chauf_pt_worker_rs * (chooser.ptype_chauf1 == 2 and ((alt.chauf1 == 1 or alt.chauf2 == 1) or alt.chauf3 == 1))
+    + p.coef_chauf_pt_worker_pe * (chooser.ptype_chauf1 == 2 and ((alt.chauf1 == 2 or alt.chauf2 == 2) or alt.chauf3 == 2))
+    + p.coef_chauf_pt_worker_rs * (chooser.ptype_chauf2 == 2 and ((alt.chauf1 == 3 or alt.chauf2 == 3) or alt.chauf3 == 3))
+    + p.coef_chauf_pt_worker_pe * (chooser.ptype_chauf2 == 2 and ((alt.chauf1 == 4 or alt.chauf2 == 4) or alt.chauf3 == 4))
+    + p.coef_chauf_non_worker_pe * (chooser.ptype_chauf1 == 4 and ((alt.chauf1 == 2 or alt.chauf2 == 2) or alt.chauf3 == 2))
+    + p.coef_chauf_non_worker_pe * (chooser.ptype_chauf2 == 4 and ((alt.chauf1 == 4 or alt.chauf2 == 4) or alt.chauf3 == 4))
+    + p.coef_chauf_univ_stud_re * (chooser.ptype_chauf1 == 3 and ((alt.chauf1 == 1 or alt.chauf2 == 1) or alt.chauf3 == 1))
+    + p.coef_chauf_univ_stud_re * (chooser.ptype_chauf2 == 3 and ((alt.chauf1 == 3 or alt.chauf2 == 3) or alt.chauf3 == 3))
+    + p.coef_chauf_age_u35_pe * (chooser.ptype_chauf1 == 4 and ((alt.chauf1 == 2 or alt.chauf2 == 2) or alt.chauf3 == 2))
+    + p.coef_chauf_age_u35_pe * (chooser.ptype_chauf2 == 4 and ((alt.chauf1 == 4 or alt.chauf2 == 4) or alt.chauf3 == 4))
+    + p.coef_chauf_time_to_work_or_univ_rs * (chooser.time_mand_to_home1 * ((alt.chauf1 == 1 or alt.chauf2 == 1) or alt.chauf3 == 1))
+    + p.coef_chauf_time_to_work_or_univ_rs * (chooser.time_mand_to_home2 * ((alt.chauf1 == 3 or alt.chauf2 == 3) or alt.chauf3 == 3))
+    + p.coef_chauf_walk_dist_to_work_or_univ_rs * (chooser.dist_mand1_to_home < 3 and ((alt.chauf1 == 1 or alt.chauf2 == 1) or alt.chauf3 == 1))
+    + p.coef_chauf_walk_dist_to_work_or_univ_rs * (chooser.dist_mand2_to_home < 3 and ((alt.chauf1 == 3 or alt.chauf2 == 3) or alt.chauf3 == 3))
+    + p.coef_chauf_walk_dist_to_work_or_univ_pe * (chooser.dist_home_to_mand1 < 3 and ((alt.chauf1 == 2 or alt.chauf2 == 2) or alt.chauf3 == 2))
+    + p.coef_chauf_walk_dist_to_work_or_univ_pe * (chooser.dist_home_to_mand2 < 3 and ((alt.chauf1 == 4 or alt.chauf2 == 4) or alt.chauf3 == 4))
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle1 != alt.bundle3) and alt.chauf1 == 1) * chooser.abs_dev_dist_in_child1_chauf1)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle1 != alt.bundle3) and alt.chauf1 == 3) * chooser.abs_dev_dist_in_child1_chauf2)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle2 != alt.bundle3) and alt.chauf2 == 1) * chooser.abs_dev_dist_in_child2_chauf1)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle2 != alt.bundle3) and alt.chauf2 == 3) * chooser.abs_dev_dist_in_child2_chauf2)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle3 and alt.bundle2 != alt.bundle3) and alt.chauf3 == 1) * chooser.abs_dev_dist_in_child3_chauf1)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle3 and alt.bundle2 != alt.bundle3) and alt.chauf3 == 3) * chooser.abs_dev_dist_in_child3_chauf2)
+    + p.coef_abs_dev_distance * (((alt.bundle1 == alt.bundle2 and alt.bundle1 != alt.bundle3) and alt.chauf1 == 1) * chooser.abs_dev_dist_in_child12_chauf1)
+    + p.coef_abs_dev_distance * (((alt.bundle1 == alt.bundle2 and alt.bundle1 != alt.bundle3) and alt.chauf1 == 3) * chooser.abs_dev_dist_in_child12_chauf2)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle1 == alt.bundle3) and alt.chauf1 == 1) * chooser.abs_dev_dist_in_child13_chauf1)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle1 == alt.bundle3) and alt.chauf1 == 3) * chooser.abs_dev_dist_in_child13_chauf2)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle2 == alt.bundle3) and alt.chauf2 == 1) * chooser.abs_dev_dist_in_child23_chauf1)
+    + p.coef_abs_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle2 == alt.bundle3) and alt.chauf2 == 3) * chooser.abs_dev_dist_in_child23_chauf2)
+    + p.coef_abs_dev_distance * (((alt.bundle1 == alt.bundle2 and alt.bundle2 == alt.bundle3) and alt.chauf1 == 1) * chooser.abs_dev_dist_in_child123_chauf1)
+    + p.coef_abs_dev_distance * (((alt.bundle1 == alt.bundle2 and alt.bundle2 == alt.bundle3) and alt.chauf1 == 3) * chooser.abs_dev_dist_in_child123_chauf2)
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle1 != alt.bundle3) and alt.chauf1 == 1) * chooser.abs_dev_dist_in_child1_chauf1 / (chooser.dist_home_to_mand1 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle1 != alt.bundle3) and alt.chauf1 == 3) * chooser.abs_dev_dist_in_child1_chauf2 / (chooser.dist_home_to_mand2 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle2 != alt.bundle3) and alt.chauf2 == 1) * chooser.abs_dev_dist_in_child2_chauf1 / (chooser.dist_home_to_mand1 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle2 != alt.bundle3) and alt.chauf2 == 3) * chooser.abs_dev_dist_in_child2_chauf2 / (chooser.dist_home_to_mand2 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle3 and alt.bundle2 != alt.bundle3) and alt.chauf3 == 1) * chooser.abs_dev_dist_in_child3_chauf1 / (chooser.dist_home_to_mand1 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle3 and alt.bundle2 != alt.bundle3) and alt.chauf3 == 3) * chooser.abs_dev_dist_in_child3_chauf2 / (chooser.dist_home_to_mand2 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 == alt.bundle2 and alt.bundle1 != alt.bundle3) and alt.chauf1 == 1) * chooser.abs_dev_dist_in_child12_chauf1 / (chooser.dist_home_to_mand1 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 == alt.bundle2 and alt.bundle1 != alt.bundle3) and alt.chauf1 == 3) * chooser.abs_dev_dist_in_child12_chauf2 / (chooser.dist_home_to_mand2 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle1 == alt.bundle3) and alt.chauf1 == 1) * chooser.abs_dev_dist_in_child13_chauf1 / (chooser.dist_home_to_mand1 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle1 == alt.bundle3) and alt.chauf1 == 3) * chooser.abs_dev_dist_in_child13_chauf2 / (chooser.dist_home_to_mand2 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle2 == alt.bundle3) and alt.chauf2 == 1) * chooser.abs_dev_dist_in_child23_chauf1 / (chooser.dist_home_to_mand1 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 != alt.bundle2 and alt.bundle2 == alt.bundle3) and alt.chauf2 == 3) * chooser.abs_dev_dist_in_child23_chauf2 / (chooser.dist_home_to_mand2 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 == alt.bundle2 and alt.bundle2 == alt.bundle3) and alt.chauf1 == 1) * chooser.abs_dev_dist_in_child123_chauf1 / (chooser.dist_home_to_mand1 + 0.001))
+    + p.coef_rel_dev_distance * (((alt.bundle1 == alt.bundle2 and alt.bundle2 == alt.bundle3) and alt.chauf1 == 3) * chooser.abs_dev_dist_in_child123_chauf2 / (chooser.dist_home_to_mand2 + 0.001))
+    + p.coef_same_taz_escort * (((alt.bundle1 == alt.bundle2 and alt.bundle1 > 0) and chooser.school_location_child1 == chooser.school_location_child2) and chooser.school_location_child1 > 0)
+    + p.coef_same_taz_escort * (((alt.bundle1 == alt.bundle3 and alt.bundle1 > 0) and chooser.school_location_child1 == chooser.school_location_child3) and chooser.school_location_child1 > 0)
+    + p.coef_same_taz_escort * (((alt.bundle3 == alt.bundle2 and alt.bundle2 > 0) and chooser.school_location_child3 == chooser.school_location_child2) and chooser.school_location_child2 > 0)
+    + p.coef_same_taz_no_escort * (((((alt.bundle1 == 0 and alt.bundle2 == 0) and chooser.child1 > 0) and chooser.child2 > 0) and chooser.school_location_child1 == chooser.school_location_child2) and chooser.school_location_child1 > 0)
+    + p.coef_same_taz_no_escort * (((((alt.bundle1 == 0 and alt.bundle3 == 0) and chooser.child1 > 0) and chooser.child3 > 0) and chooser.school_location_child1 == chooser.school_location_child3) and chooser.school_location_child1 > 0)
+    + p.coef_same_taz_no_escort * (((((alt.bundle3 == 0 and alt.bundle2 == 0) and chooser.child3 > 0) and chooser.child2 > 0) and chooser.school_location_child3 == chooser.school_location_child2) and chooser.school_location_child2 > 0)
+    + p.coef_no_escort_outbound * ((alt.bundle1 == 0 and chooser.child1 > 0) and chooser.bundle1_outbound == 0)
+    + p.coef_no_escort_outbound * ((alt.bundle2 == 0 and chooser.child2 > 0) and chooser.bundle2_outbound == 0)
+    + p.coef_no_escort_outbound * ((alt.bundle3 == 0 and chooser.child3 > 0) and chooser.bundle3_outbound == 0)
+    + p.coef_outbound_rs * ((alt.chauf1 == 1 or alt.chauf1 == 3) and (chooser.chauf1_outbound == 1 or chooser.chauf1_outbound == 3))
+    + p.coef_outbound_rs * ((alt.chauf2 == 1 or alt.chauf2 == 3) and (chooser.chauf2_outbound == 1 or chooser.chauf2_outbound == 3))
+    + p.coef_outbound_rs * ((alt.chauf3 == 1 or alt.chauf3 == 3) and (chooser.chauf3_outbound == 1 or chooser.chauf3_outbound == 3))
+    + p.coef_same_chauf * ((((((alt.chauf1 == 1 or alt.chauf1 == 2) or alt.chauf2 == 1) or alt.chauf2 == 2) or alt.chauf3 == 1) or alt.chauf3 == 2) and chooser.nbund1_outbound > 0)
+    + p.coef_same_chauf * ((((((alt.chauf1 == 3 or alt.chauf1 == 4) or alt.chauf2 == 3) or alt.chauf2 == 4) or alt.chauf3 == 3) or alt.chauf3 == 4) and chooser.nbund2_outbound > 0)
+    + p.coef_calib_child_age_u6_rs * ((alt.chauf1 == 1 or alt.chauf1 == 3) and chooser.age_child1 < 6)
+    + p.coef_calib_child_age_u6_rs * ((alt.chauf2 == 1 or alt.chauf2 == 3) and chooser.age_child2 < 6)
+    + p.coef_calib_child_age_u6_rs * ((alt.chauf3 == 1 or alt.chauf3 == 3) and chooser.age_child3 < 6)
+    + p.coef_calib_child_age_16p_rs * ((alt.chauf1 == 1 or alt.chauf1 == 3) and chooser.age_child1 > 15)
+    + p.coef_calib_child_age_16p_rs * ((alt.chauf2 == 1 or alt.chauf2 == 3) and chooser.age_child2 > 15)
+    + p.coef_calib_child_age_16p_rs * ((alt.chauf3 == 1 or alt.chauf3 == 3) and chooser.age_child3 > 15)
+    + p.coef_calib_child_age_6to15_noes * (((alt.bundle1 == 0 and chooser.child1 > 0) and chooser.age_child1 > 5) and chooser.age_child1 < 16)
+    + p.coef_calib_child_age_6to15_noes * (((alt.bundle2 == 0 and chooser.child2 > 0) and chooser.age_child2 > 5) and chooser.age_child2 < 16)
+    + p.coef_calib_child_age_6to15_noes * (((alt.bundle3 == 0 and chooser.child3 > 0) and chooser.age_child3 > 5) and chooser.age_child3 < 16)
+    + p.coef_calib_child_age_u6_noes * ((alt.bundle1 == 0 and chooser.child1 > 0) and chooser.age_child1 < 6)
+    + p.coef_calib_child_age_u6_noes * ((alt.bundle2 == 0 and chooser.child2 > 0) and chooser.age_child2 < 6)
+    + p.coef_calib_child_age_u6_noes * ((alt.bundle3 == 0 and chooser.child3 > 0) and chooser.age_child3 < 6)
+    + p.coef_calib_child_age_6to15_rs * (((alt.chauf1 == 1 or alt.chauf1 == 3) and chooser.age_child1 > 5) and chooser.age_child1 < 16)
+    + p.coef_calib_child_age_6to15_rs * (((alt.chauf2 == 1 or alt.chauf2 == 3) and chooser.age_child2 > 5) and chooser.age_child2 < 16)
+    + p.coef_calib_child_age_6to15_rs * (((alt.chauf3 == 1 or alt.chauf3 == 3) and chooser.age_child3 > 5) and chooser.age_child3 < 16)
+availability:
+  alt: |-
+    not (alt.bundle2 + alt.bundle3 > 0 and chooser.num_children_going_to_school == 1) and not (alt.bundle3 > 0 and chooser.num_children_going_to_school == 2) and not (alt.bundle1 + alt.bundle2 + alt.bundle3 > 0 and chooser.num_potential_chauffeurs == 0) and not (((alt.chauf1 > 2 or alt.chauf2 > 2) or alt.chauf3 > 2) and chooser.num_potential_chauffeurs == 1) and not ((alt.bundle1 > 0 and alt.chauf1 == 1) and chooser.cdap_chauf1 != 'M') and not ((alt.bundle1 > 0 and alt.chauf1 == 3) and chooser.cdap_chauf2 != 'M') and not ((alt.bundle2 > 0 and alt.chauf2 == 1) and chooser.cdap_chauf1 != 'M') and not ((alt.bundle2 > 0 and alt.chauf2 == 3) and chooser.cdap_chauf2 != 'M') and not ((alt.bundle3 > 0 and alt.chauf3 == 1) and chooser.cdap_chauf1 != 'M') and not ((alt.bundle3 > 0 and alt.chauf3 == 3) and chooser.cdap_chauf2 != 'M') and not ((alt.bundle1 > 0 and alt.chauf1 == 1) and abs(chooser.pref_depart_time_chauf1 + chooser.time_mand1_to_school1 / 60 - chooser.pref_depart_time_school1) > 1) and not ((alt.bundle1 > 0 and alt.chauf1 == 3) and abs(chooser.pref_depart_time_chauf2 + chooser.time_mand2_to_school1 / 60 - chooser.pref_depart_time_school1) > 1) and not ((alt.bundle2 > 0 and alt.chauf2 == 1) and abs(chooser.pref_depart_time_chauf1 + chooser.time_mand1_to_school2 / 60 - chooser.pref_depart_time_school2) > 1) and not ((alt.bundle2 > 0 and alt.chauf2 == 3) and abs(chooser.pref_depart_time_chauf2 + chooser.time_mand2_to_school2 / 60 - chooser.pref_depart_time_school2) > 1) and not ((alt.bundle3 > 0 and alt.chauf3 == 1) and abs(chooser.pref_depart_time_chauf1 + chooser.time_mand1_to_school3 / 60 - chooser.pref_depart_time_school3) > 1) and not ((alt.bundle3 > 0 and alt.chauf3 == 3) and abs(chooser.pref_depart_time_chauf2 + chooser.time_mand2_to_school3 / 60 - chooser.pref_depart_time_school3) > 1) and not (((alt.bundle1 > 0 and alt.chauf1 == 2) and chooser.ptype_chauf1 < 6) and chooser.cdap_chauf1 == 'H') and not (((alt.bundle1 > 0 and alt.chauf1 == 4) and chooser.ptype_chauf2 < 6) and chooser.cdap_chauf2 == 'H') and not (((alt.bundle2 > 0 and alt.chauf2 == 2) and chooser.ptype_chauf1 < 6) and chooser.cdap_chauf1 == 'H') and not (((alt.bundle2 > 0 and alt.chauf2 == 4) and chooser.ptype_chauf2 < 6) and chooser.cdap_chauf2 == 'H') and not (((alt.bundle3 > 0 and alt.chauf3 == 2) and chooser.ptype_chauf1 < 6) and chooser.cdap_chauf1 == 'H') and not (((alt.bundle3 > 0 and alt.chauf3 == 4) and chooser.ptype_chauf2 < 6) and chooser.cdap_chauf2 == 'H') and not (((alt.bundle1 > 0 and alt.chauf1 == 2) and chooser.cdap_chauf1 == 'H') and chooser.pref_depart_time_chauf1 + chooser.time_mand_to_home1 / 60 - (chooser.pref_depart_time_school1 - chooser.time_home_to_school1 / 60) > 1) and not (((alt.bundle1 > 0 and alt.chauf1 == 4) and chooser.cdap_chauf2 == 'H') and chooser.pref_depart_time_chauf2 + chooser.time_mand_to_home2 / 60 - (chooser.pref_depart_time_school1 - chooser.time_home_to_school1 / 60) > 1) and not (((alt.bundle2 > 0 and alt.chauf2 == 2) and chooser.cdap_chauf1 == 'H') and chooser.pref_depart_time_chauf1 + chooser.time_mand_to_home1 / 60 - (chooser.pref_depart_time_school2 - chooser.time_home_to_school2 / 60) > 1) and not (((alt.bundle2 > 0 and alt.chauf2 == 4) and chooser.cdap_chauf2 == 'H') and chooser.pref_depart_time_chauf2 + chooser.time_mand_to_home2 / 60 - (chooser.pref_depart_time_school2 - chooser.time_home_to_school2 / 60) > 1) and not (((alt.bundle3 > 0 and alt.chauf3 == 2) and chooser.cdap_chauf1 == 'H') and chooser.pref_depart_time_chauf1 + chooser.time_mand_to_home1 / 60 - (chooser.pref_depart_time_school3 - chooser.time_home_to_school3 / 60) > 1) and not (((alt.bundle3 > 0 and alt.chauf3 == 4) and chooser.cdap_chauf2 == 'H') and chooser.pref_depart_time_chauf2 + chooser.time_mand_to_home2 / 60 - (chooser.pref_depart_time_school3 - chooser.time_home_to_school3 / 60) > 1) and not ((alt.bundle1 == alt.bundle2 and alt.bundle1 > 0) and abs(chooser.pref_depart_time_school1 - chooser.pref_depart_time_school2) > 1) and not ((alt.bundle1 == alt.bundle3 and alt.bundle1 > 0) and abs(chooser.pref_depart_time_school1 - chooser.pref_depart_time_school3) > 1) and not ((alt.bundle2 == alt.bundle3 and alt.bundle2 > 0) and abs(chooser.pref_depart_time_school2 - chooser.pref_depart_time_school3) > 1) and not (alt.nrs1 + alt.npe1 > 1 and (not chooser.avail_multiple_bundles)) and not (alt.nrs2 + alt.npe2 > 1 and (not chooser.avail_multiple_bundles)) and not ((alt.bundle1 > 0 and (alt.chauf1 == 1 or alt.chauf1 == 2)) and chooser.return_bin_outbound_school_escorting1 > chooser.pref_depart_time_school1) and not ((alt.bundle1 > 0 and (alt.chauf2 == 1 or alt.chauf2 == 2)) and chooser.return_bin_outbound_school_escorting1 > chooser.pref_depart_time_school2) and not ((alt.bundle1 > 0 and (alt.chauf3 == 1 or alt.chauf3 == 2)) and chooser.return_bin_outbound_school_escorting1 > chooser.pref_depart_time_school3) and not ((alt.bundle1 > 0 and (alt.chauf1 == 3 or alt.chauf1 == 4)) and chooser.return_bin_outbound_school_escorting2 > chooser.pref_depart_time_school1) and not ((alt.bundle1 > 0 and (alt.chauf2 == 3 or alt.chauf2 == 4)) and chooser.return_bin_outbound_school_escorting2 > chooser.pref_depart_time_school2) and not ((alt.bundle1 > 0 and (alt.chauf3 == 3 or alt.chauf3 == 4)) and chooser.return_bin_outbound_school_escorting2 > chooser.pref_depart_time_school3) and not (((alt.bundle1 > 0 and alt.chauf1 == 2) and chooser.cdap_chauf1 == 'M') and chooser.pref_depart_time_chauf1 + 1 >= chooser.pref_depart_time_school1) and not (((alt.bundle1 > 0 and alt.chauf1 == 4) and chooser.cdap_chauf2 == 'M') and chooser.pref_depart_time_chauf2 + 1 >= chooser.pref_depart_time_school1) and not (((alt.bundle2 > 0 and alt.chauf2 == 2) and chooser.cdap_chauf1 == 'M') and chooser.pref_depart_time_chauf1 + 1 >= chooser.pref_depart_time_school2) and not (((alt.bundle2 > 0 and alt.chauf2 == 4) and chooser.cdap_chauf2 == 'M') and chooser.pref_depart_time_chauf2 + 1 >= chooser.pref_depart_time_school2) and not (((alt.bundle3 > 0 and alt.chauf3 == 2) and chooser.cdap_chauf1 == 'M') and chooser.pref_depart_time_chauf1 + 1 >= chooser.pref_depart_time_school3) and not (((alt.bundle3 > 0 and alt.chauf3 == 4) and chooser.cdap_chauf2 == 'M') and chooser.pref_depart_time_chauf2 + 1 >= chooser.pref_depart_time_school3) and not ((alt.chauf1 == 2 or alt.chauf1 == 4) and chooser.dist_school_to_home1 > 30) and not ((alt.chauf2 == 2 or alt.chauf2 == 4) and chooser.dist_school_to_home2 > 30) and not ((alt.chauf3 == 2 or alt.chauf3 == 4) and chooser.dist_school_to_home3 > 30)
