@@ -5,10 +5,10 @@ description: >
   spec and coefficients. School and workplace location come before work from home in
   MWCOG; until they are ported the work zones and logsums are an input (workplaces:).
 steps:
-  - python: steps.accessibility
-    description: compute_accessibility, zone accessibility to retail and total employment
-    skims: [SOV_TIME, WK_TRN_WK_TOTIVT, WK_TRN_WK_IWAIT, WK_TRN_WK_XWAIT, WK_TRN_WK_WACC_EGR,
-            WK_TRN_WK_WAUX, DISTWALK]
+  - use: activitysim.accessibility
+    spec: models/accessibility_peak.yaml
+  - use: activitysim.accessibility
+    spec: models/accessibility_offpeak.yaml
   - use: activitysim.work_from_home
     spec: models/work_from_home.yaml
   - use: activitysim.transit_pass_subsidy

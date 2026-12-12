@@ -9,6 +9,7 @@ a project can't see in its own files.
       kind: activitysim.generation
       with: {makes: tours, link: person, counts: mandatory_tour_frequency_alternatives.csv, ...}
 """
+from .accessibility import accessibility
 from .generation import generation
 
-KINDS = {"generation": generation}
+KINDS = {"accessibility": accessibility, "generation": generation}

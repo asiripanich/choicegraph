@@ -1,0 +1,33 @@
+# Peak accessibility: out in the AM period, back in the PM period. As MWCOG's file is written,
+# the transit trip home reads the origin-to-destination skim in the PM period (od_back.).
+# Each option is a zone column: log(1 + the sum over destination zones of its expression),
+# as in ActivitySim's compute_accessibility. Constants from accessibility.yaml are in accessibility.csv.
+model: accessibility_peak
+unit: zones
+od:
+  orig: chooser.zone_id
+  period: AM
+  back_period: PM
+coefficients: accessibility.csv
+derived:
+  auto_time: od.SOV_TIME + do.SOV_TIME
+  transit_ivt_od: od.WK_TRN_WK_TOTIVT
+  transit_ovt_od: od.WK_TRN_WK_IWAIT + od.WK_TRN_WK_XWAIT + od.WK_TRN_WK_WACC_EGR + od.WK_TRN_WK_WAUX
+  transit_ivt_do: od_back.WK_TRN_WK_TOTIVT
+  transit_ovt_do: od_back.WK_TRN_WK_IWAIT + od_back.WK_TRN_WK_XWAIT + od_back.WK_TRN_WK_WACC_EGR + od_back.WK_TRN_WK_WAUX
+alternatives: [auPkRetail, auPkTotal, trPkRetail, trPkTotal]
+utilities:
+  auPkRetail: |-
+    dest.RETEMP * exp(auto_time * p.dispersion_auto)
+  auPkTotal: |-
+    dest.TOTEMP * exp(auto_time * p.dispersion_auto)
+  trPkRetail: |-
+    dest.RETEMP * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
+    * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
+    * exp((transit_ivt_od + p.ovt_weight * transit_ovt_od
+           + transit_ivt_do + p.ovt_weight * transit_ovt_do) * p.dispersion_transit)
+  trPkTotal: |-
+    dest.TOTEMP * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
+    * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
+    * exp((transit_ivt_od + p.ovt_weight * transit_ovt_od
+           + transit_ivt_do + p.ovt_weight * transit_ovt_do) * p.dispersion_transit)
