@@ -2,8 +2,8 @@
 
 Does what ActivitySim's input_table_list in settings.yaml does: reads the three
 CSV files, renames and keeps the same columns, and loads the skims. It also reads
-vehicle_type_data.csv, kept beside this file, from prototype_mtc_extended, and
-tour_departure_and_duration_alternatives.csv from prototype_mtc's configs. Zones keep
+the alternatives tables that project.yaml names (tour_departure_and_duration_alternatives.csv,
+vehicle_type_data.csv and others), kept with the specs in packages/activitysim. Zones keep
 their TAZ numbers (1..25), which is how the skims are numbered too.
 """
 
