@@ -1,0 +1,54 @@
+# ActivitySim's workplace location (prototype_mtc workplace_location.csv): each
+# worker chooses a work zone. The size of a zone is its employment weighted by the
+# worker's income segment (destination_choice_size_terms.csv); the coefficients
+# file holds the weights. Every zone is an alternative (ActivitySim samples 30;
+# with 25 zones the full choice set is the same model).
+model: workplace_location
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+coefficients: workplace_location.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+
+prepare:
+  derived:
+    income_segment: household.income_segment
+    # what the tour mode logsum reads (ActivitySim's nontour preprocessor)
+    tour_purpose: "'work'"
+    origin: home_zone_id
+    destination: home_zone_id        # replaced by each zone in turn
+    out_period: "'AM'"               # OUT_PERIOD 8
+    in_period: "'PM'"                # IN_PERIOD 17
+    duration: 9
+    auto_ownership: household.auto_ownership_input
+    hhsize: household.hhsize
+    num_workers: household.num_workers
+    density_index: household.home_zone.density_index
+    number_of_participants: 1
+    parent_tour_mode: "''"
+    is_mandatory: "False"            # ActivitySim's nontour choosers have no tour category
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    is_escort: "False"
+    free_parking_available: "False"
+
+alternatives: [zone]
+utilities:
+  zone: >
+    p.dist_0_1 * clip(od.DIST, 0, 1)
+    + p.dist_1_2 * clip(od.DIST - 1, 0, 1)
+    + p.dist_2_5 * clip(od.DIST - 2, 0, 3)
+    + p.dist_5_15 * clip(od.DIST - 5, 0, 10)
+    + p.dist_15_up * max(od.DIST - 15, 0)
+    + p.dist_0_5_high * (chooser.income_segment >= 3) * min(od.DIST, 5)
+    + p.dist_5_up_high * (chooser.income_segment >= 3) * max(od.DIST - 5, 0)
+    + log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RETEMPN
+             + p.size_FPSEMPN[chooser.income_segment] * dest.FPSEMPN
+             + p.size_HEREMPN[chooser.income_segment] * dest.HEREMPN
+             + p.size_OTHEMPN[chooser.income_segment] * dest.OTHEMPN
+             + p.size_AGREMPN[chooser.income_segment] * dest.AGREMPN
+             + p.size_MWTEMPN[chooser.income_segment] * dest.MWTEMPN)
+    + p.mode_logsum * logsum.tour_mode_choice
+availability:
+  zone: dest.RETEMPN + dest.FPSEMPN + dest.HEREMPN + dest.OTHEMPN + dest.AGREMPN + dest.MWTEMPN > 0

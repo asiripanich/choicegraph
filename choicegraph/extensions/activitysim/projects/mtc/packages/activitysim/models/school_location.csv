@@ -1,0 +1,27 @@
+name,index,value
+# by school segment: 1 grade school, 2 high school, 3 university
+dist_0_1,1,-1.6419
+dist_0_1,2,-0.9523
+dist_0_1,3,-3.2451
+dist_1_2,1,-0.57
+dist_1_2,2,-0.57
+dist_1_2,3,-2.7011
+dist_2_5,1,-0.57
+dist_2_5,2,-0.57
+dist_2_5,3,-0.5707
+dist_5_15,1,-0.2031
+dist_5_15,2,-0.193
+dist_5_15,3,-0.5002
+dist_15_up,1,-0.046
+dist_15_up,2,-0.1882
+dist_15_up,3,-0.073
+mode_logsum,,0.5358
+# size terms (destination_choice_size_terms.csv)
+size_AGE0519,1,1
+size_AGE0519,*,0
+size_HSENROLL,2,1
+size_HSENROLL,*,0
+size_COLLFTE,3,0.592
+size_COLLFTE,*,0
+size_COLLPTE,3,0.408
+size_COLLPTE,*,0

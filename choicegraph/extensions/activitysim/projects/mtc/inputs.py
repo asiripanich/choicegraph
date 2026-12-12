@@ -6,6 +6,7 @@ their TAZ numbers (1..25), which is how the skims are numbered too.
 """
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 
 from choicegraph.skimstore import SkimStore, convert_omx
@@ -35,6 +36,10 @@ def build(world, year, *, data_dir, skim_store, households=None, **_):
     hh = pl.read_csv(data / "households.csv").rename(HOUSEHOLDS)
     if households:
         hh = hh.sort("household_id").head(int(households))
+    # a standard normal draw per household for its value of time (annotate_households.csv
+    # draws a lognormal; entities.yaml turns this draw into hh_value_of_time)
+    u1, u2 = world.draw("vot_a", hh["household_id"]), world.draw("vot_b", hh["household_id"])
+    hh = hh.with_columns(vot_draw=pl.Series(np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)))
     world.add("households", keep("households", hh), year)
     world.link("home_zone", hh["household_id"], hh["home_zone"], year)
 

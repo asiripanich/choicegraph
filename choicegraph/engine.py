@@ -146,16 +146,20 @@ class CompiledModel:
         return compile_model(self.spec, coefficients, self.submodels)
 
     def bind(self, ctx: DataContext, choosers: pl.DataFrame | None = None,
-             apply_filter: bool = True, shadow: ShadowPrices | None = None) -> "BoundModel":
+             apply_filter: bool = True, shadow: ShadowPrices | None = None,
+             unit: str | None = None) -> "BoundModel":
+        """The model on these choosers. unit names the table the choosers are rows of
+        when it is not the spec's own: a tour mode model evaluated for each person and
+        zone, as the logsum of a location model, binds to persons."""
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
         if problems:
             raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
         if self.spec.filter is not None and apply_filter:
-            pre = BoundModel(self, ctx, df, build=False)
+            pre = BoundModel(self, ctx, df, build=False, unit=unit)
             keep = np.asarray(pre._eval(self.spec.filter.tree, template=False), dtype=bool)
             df = df.filter(pl.Series(keep))
-        bound = BoundModel(self, ctx, df)
+        bound = BoundModel(self, ctx, df, unit=unit)
         return bound.with_shadow(shadow) if shadow is not None else bound
 
     def simulate(self, ctx: DataContext, streams: RandomStreams, chunk_size: int | None = None,
@@ -217,13 +221,14 @@ def compile_model(spec: ChoiceModel, coefficients=None,
 
 # ---------------------------------------------------------------- bound model
 class BoundModel:
-    def __init__(self, compiled: CompiledModel, ctx: DataContext, choosers: pl.DataFrame, build: bool = True):
+    def __init__(self, compiled: CompiledModel, ctx: DataContext, choosers: pl.DataFrame, build: bool = True,
+                 unit: str | None = None):
         if compiled.spec.alternatives_table is not None:      # the spec's own alternatives (grid:)
             name = compiled.spec.alternatives_from
             ctx = ctx.with_table(name, compiled.spec.alternatives_table, name)
         self.compiled, self.spec, self.ctx = compiled, compiled.spec, ctx
         self.choosers = choosers
-        self.id_col = ctx.id_column(self.spec.choosers)
+        self.id_col = ctx.id_column(unit or self.spec.choosers)
         self.ids = choosers[self.id_col].to_numpy()
         self.n = choosers.height
         self._cache: dict[tuple, np.ndarray] = {}
@@ -354,7 +359,8 @@ class BoundModel:
             raise SpecError(f"sub-model {name!r} needs od.dest as a chooser column to be used per destination")
         expanded = self.choosers[np.repeat(np.arange(self.n), self.J)].with_columns(
             pl.Series(dest.name, np.tile(self.alt_ids, self.n)))
-        return sub.bind(self.ctx, expanded, apply_filter=False).logsums().reshape(self.n, self.J)
+        return sub.bind(self.ctx, expanded, apply_filter=False,
+                        unit=self.spec.choosers).logsums().reshape(self.n, self.J)
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of

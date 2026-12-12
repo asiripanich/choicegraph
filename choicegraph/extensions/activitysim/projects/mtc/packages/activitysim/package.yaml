@@ -5,5 +5,9 @@ steps:
     spec: models/accessibility_peak.yaml
   - use: activitysim.accessibility
     spec: models/accessibility_offpeak.yaml
+  - use: activitysim.school_location
+    spec: models/school_location.yaml
+  - use: activitysim.workplace_location
+    spec: models/workplace_location.yaml
   - use: activitysim.auto_ownership
     spec: models/auto_ownership.yaml
