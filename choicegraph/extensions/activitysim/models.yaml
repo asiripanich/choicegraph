@@ -30,6 +30,14 @@ models:
     description: Number of cars each household owns (ActivitySim's auto_ownership_simulate).
     choosers: households
     as: auto_ownership
+  vehicle_type_choice:
+    description: >
+      Each vehicle's body type, age and fuel type (ActivitySim's vehicle_type_choice, from
+      prototype_mtc_extended), chosen one vehicle number at a time so that each choice sees
+      the household's vehicles chosen before it. Needs the vehicles rows that the python
+      step vehicles.initialize_vehicles makes, and a vehicle_types table to choose from;
+      the spec's sequence: block keeps the chosen columns on the vehicles.
+    choosers: vehicles
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do

@@ -27,7 +27,7 @@ covers every model ActivitySim 1.6.0 registers.
 
 | group | models | status |
 | --- | --- | --- |
-| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition, trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done |
+| plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition, trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done; vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable) |
 | location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done |
@@ -70,6 +70,19 @@ sample spec (the same utility without the logsum, ActivitySim's `SAMPLE_SPEC`) a
 chooses among them, with ActivitySim's correction for sampling (see
 [sampling alternatives](../models/spec.md#sampling-alternatives)). Shadow pricing in
 project runs is still to come (both prototype examples run without it).
+
+## Vehicles
+
+`vehicles.initialize_vehicles` is a python step that runs after auto ownership. It
+makes one `vehicles` row for each car a household owns, numbered 1..n by
+`vehicle_num` and linked by `vehicles.household`. `activitysim.vehicle_type_choice`
+then picks among the project's `vehicle_types` table, one vehicle number per round
+(`sequence: {rounds: vehicle_num, keep: [...]}`). Each round's choice is written to
+the vehicles row, so household counts such as `count(vehicles, body_type == 'Van')`
+see the vehicles picked in earlier rounds, as ActivitySim's preprocessor does. Over 10
+runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
+operating cost all match ActivitySim within 2 standard errors
+(`benchmarks/activitysim/scripts/mtc_vehicle_parity.py`).
 
 ## Kinds
 

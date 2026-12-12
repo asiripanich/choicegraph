@@ -48,6 +48,22 @@ entities:
       n_part_time: count(members, pemploy == 2)
       n_university: count(members, ptype == 3)
       hh_work_auto_savings_ratio: sum(members, work_auto_savings_ratio)   # annotate_households_workplace.csv
+      # vehicle_type_choice's preprocessor (prototype_mtc_extended); the counts see the
+      # vehicles chosen so far, since the model chooses one vehicle number at a time
+      total_hh_dist_to_work: sum(members, distance_to_work)
+      n_dist_to_work: count(members, distance_to_work >= 0)
+      total_hh_dist_to_work_cap: where(total_hh_dist_to_work > 100 * num_workers, 100 * num_workers, total_hh_dist_to_work)
+      avg_hh_dist_to_work: where(n_dist_to_work > 0, total_hh_dist_to_work / n_dist_to_work, 0)
+      hh_per_mi: home_zone.TOTHH / home_zone.TOTACRE * 640
+      num_hh_veh_owned: count(vehicles, fuel_type != '')
+      num_hh_Van: count(vehicles, body_type == 'Van')
+      num_hh_SUV: count(vehicles, body_type == 'SUV')
+      num_hh_Pickup: count(vehicles, body_type == 'Pickup')
+      num_hh_Motorcycle: count(vehicles, body_type == 'Motorcycle')
+      num_hh_Hybrid: count(vehicles, fuel_type == 'Hybrid')
+      num_hh_BEV: count(vehicles, fuel_type == 'BEV')
+      num_hh_PEV: count(vehicles, fuel_type == 'PEV')
+      num_hh_EV: num_hh_BEV + num_hh_PEV
   persons:
     key: person_id
     attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype]
@@ -93,3 +109,11 @@ entities:
       min_work_walk_transit: where(work_transit_available, min(roundtrip_transit_time_to_work, roundtrip_walk_time_to_work), roundtrip_walk_time_to_work)
       work_auto_savings: where(is_worker, min_work_walk_transit - roundtrip_auto_time_to_work, 0)
       work_auto_savings_ratio: clip(work_auto_savings / 120.0, -1.0, 1.0)
+  vehicles:                                     # vehicle_type_choice keeps its choice here
+    key: vehicle_id
+    attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]
+  vehicle_types:                                # vehicle_type_data.csv (prototype_mtc_extended)
+    key: vehicle_type_id
+    attrs: [body_type, fuel_type, vehicle_year, NumMakes, NumModels, MPG, Range, NewPrice, auto_operating_cost, co2gpm]
+    derived:
+      age: 1 + 2017 - vehicle_year              # FLEET_YEAR 2017

@@ -53,7 +53,9 @@ changing how packages, extensions or kinds are found.
 
 These were decided by the project owner. Don't change them without being asked.
 
-- **One PR per concern.** Split unrelated changes.
+- **One PR per model or feature.** It may include the small core change that feature
+  needs. Core changes that alter shared design or other projects (like link naming)
+  get their own PR first.
 - **Tests stay quick.** Tiny fixtures by default; anything over about a second gets
   `@pytest.mark.slow` (or `benchmark` if it needs outside data).
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.

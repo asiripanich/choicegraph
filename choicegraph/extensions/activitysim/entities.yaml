@@ -14,6 +14,11 @@ entities:
       household:   {to: households, back: members}
       work_zone:   {to: zones}
       school_zone: {to: zones}
+  vehicles:                                   # one per car a household owns (initialize_vehicles)
+    key: vehicle_id
+    attrs: [vehicle_num]
+    links: {household: {to: households, back: vehicles}}
+  vehicle_types:   {key: vehicle_type_id, attrs: []}   # vehicle_type_choice's alternatives
   tours:
     key: tour_id
     attrs: []

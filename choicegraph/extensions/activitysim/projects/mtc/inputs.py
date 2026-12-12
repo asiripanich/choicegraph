@@ -1,7 +1,8 @@
 """Input adapter: ActivitySim's prototype_mtc input files into the world.
 
 Does what ActivitySim's input_table_list in settings.yaml does: reads the three
-CSV files, renames and keeps the same columns, and loads the skims. Zones keep
+CSV files, renames and keeps the same columns, and loads the skims. It also reads
+vehicle_type_data.csv, kept beside this file, from prototype_mtc_extended. Zones keep
 their TAZ numbers (1..25), which is how the skims are numbered too.
 """
 from pathlib import Path
@@ -17,7 +18,7 @@ HOUSEHOLDS = {"HHID": "household_id", "PERSONS": "hhsize", "workers": "num_worke
 PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}   # pstudent is corrected in entities.yaml
 
 
-def build(world, year, *, data_dir, skim_store, households=None, **_):
+def build(world, year, *, data_dir, skim_store, vehicle_types, households=None, **_):
     root = Path(__file__).resolve().parent         # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
@@ -47,3 +48,7 @@ def build(world, year, *, data_dir, skim_store, households=None, **_):
     per = per.filter(pl.col("household_id").is_in(hh["household_id"].implode()))
     world.add("persons", keep("persons", per), year)
     world.link("persons.household", per["person_id"], per["household_id"], year)
+
+    # vehicle_type_choice's alternatives, one row each, numbered in file order
+    vt = pl.read_csv(root / vehicle_types).with_row_index("vehicle_type_id")
+    world.add("vehicle_types", keep("vehicle_types", vt.with_columns(pl.col("vehicle_type_id").cast(pl.Int64))), year)
