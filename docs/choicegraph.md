@@ -116,6 +116,24 @@ models (`alternatives_from`) and the fused kernel refuse `do.`.
 The earlier names `skim.` and `skim_back.` are rejected with an error
 that names `od.` or `do.`.
 
+Two more legs cover tolls that are charged in one direction only, as in
+ActivitySim's MTC bridge tolls:
+
+| namespace | from | to | period |
+|---|---|---|---|
+| `od.X` | orig | dest | period |
+| `do.X` | dest | orig | back_period |
+| `od_back.X` | orig | dest | back_period |
+| `do_out.X` | dest | orig | period |
+
+## Alternatives table columns
+
+In a model with `alternatives_from: <table>`, `alt.X` reads column X of that
+table for every alternative (one row per alternative). For zones this is the
+same as `dest.X`; it also works for non-zone tables, such as tour frequency
+or time-of-day alternatives. Format-2 specs (`utilities:` with `p.`) now accept
+`alternatives_from` too.
+
 ## Fractional runs
 
 - `branch(weight, into, values)` splits each row into one row per alternative,

@@ -17,6 +17,7 @@ compiled production path for destination x mode lives in fused.py (Numba).
 from __future__ import annotations
 
 import ast
+import functools
 import copy
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -236,10 +237,21 @@ class BoundModel:
                                        period.broadcast(shape))
             else:
                 out = ctx.skims.lookup(ref.name, orig, self._od("dest"), period)
+        elif ref.ns == "alt":                          # a column of the alternatives table
+            if not self.spec.alternatives_from:
+                raise SpecError(f"{ref} needs alternatives_from")
+            vals = ctx.table(self.spec.alternatives_from)[ref.name].to_numpy()
+            out = vals[None, :] if template else np.broadcast_to(vals[None, :], (self.n, self.J))
         elif ref.ns == "do":                           # return leg: dest -> orig at back_period
             if template:
                 raise SpecError("do. (return leg) is not supported with alternatives_from (destination choice)")
             out = ctx.skims.lookup(ref.name, self._od("dest"), self._od("orig"), self._od("back_period"))
+        elif ref.ns in ("od_back", "do_out"):          # the other two direction x period legs
+            if template:
+                raise SpecError(f"{ref.ns}. is not supported with alternatives_from")
+            o, d = ("orig", "dest") if ref.ns == "od_back" else ("dest", "orig")
+            per = "back_period" if ref.ns == "od_back" else "period"
+            out = ctx.skims.lookup(ref.name, self._od(o), self._od(d), self._od(per))
         elif ref.ns == "logsum":
             out = self._submodel_logsum(ref.name, template)
         else:
@@ -273,7 +285,7 @@ class BoundModel:
             return np.logical_not(v) if isinstance(node.op, ast.Not) else (-v if isinstance(node.op, ast.USub) else v)
         if isinstance(node, ast.BoolOp):
             f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
-            return f.reduce([np.asarray(ev(v)) for v in node.values])
+            return functools.reduce(f, [np.asarray(ev(v)) for v in node.values])  # operands may differ in shape
         if isinstance(node, ast.Compare):
             left, result = ev(node.left), True
             for op, comp in zip(node.ops, node.comparators):

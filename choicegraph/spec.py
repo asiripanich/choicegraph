@@ -44,8 +44,14 @@ NAMESPACES = {
     "dest",     # zone attributes at the destination / candidate zone
     "od",       # level of service, origin to destination at the outbound period
     "do",       # level of service, destination to origin at the return period (back_period)
+    "od_back",  # origin to destination at the return period (e.g. a toll charged one way)
+    "do_out",   # destination to origin at the outbound period
     "logsum",   # logsum of another compiled model
+    "alt",      # columns of the alternatives table (alternatives_from)
 }
+# namespaces read from the skims: (from, to, period) = od (orig, dest, period), do (dest, orig,
+# back_period), od_back (orig, dest, back_period), do_out (dest, orig, period)
+SKIM_NS = ("od", "do", "od_back", "do_out")
 PARAM = "p"
 # Earlier names for od and do: rejected with an error that names the new one
 OLD_NAMESPACES = {
@@ -493,6 +499,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         effective=effective,
         notes=notes,
         format=2,
+        alternatives_from=raw.get("alternatives_from"),   # format 2 destination and other table-based models
     )
 
 
