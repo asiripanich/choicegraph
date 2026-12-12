@@ -63,3 +63,6 @@ steps:
     spec: models/atwork_subtour_scheduling.yaml
   - use: activitysim.atwork_subtour_mode_choice
     spec: models/tour_mode_choice.yaml
+  - use: activitysim.stop_frequency
+    spec: models/stop_frequency.yaml
+    with: {counts: stop_frequency_alternatives.csv}

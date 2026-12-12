@@ -25,7 +25,7 @@ entities:
     attrs: [escort, shopping, othmaint, othdiscr, eatout, social, tot_tours]
   tours:
     key: tour_id
-    attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency]
+    attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency, stop_frequency]
     links:
       person:       {to: persons, back: tours} # a joint tour's point person
       participants: {to: persons, many: true}  # joint tours
@@ -37,3 +37,11 @@ entities:
     links:
       tour:   {to: tours}
       person: {to: persons, back: joint_tours}
+  trips:                                      # each leg of a tour, one per stop and one more (stop_frequency)
+    key: trip_id
+    attrs: [direction, trip_num, trip_count]  # direction: out or in
+    links:
+      tour:        {to: tours, back: trips}
+      person:      {to: persons, back: trips}
+      origin:      {to: zones}
+      destination: {to: zones}

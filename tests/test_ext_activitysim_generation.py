@@ -108,6 +108,21 @@ def test_links_follow_the_choosers_links_by_type(tmp_path):
     assert t["start"].null_count() == t.height
 
 
+def test_add_gives_each_type_more_rows_than_its_count(tmp_path):
+    # stop frequency's trips: a tour leg has one trip more than it has stops
+    cg = choicegraph.open(make(tmp_path, WITH.replace("lasts: year", "lasts: year, add: 1")))
+    cg.simulate()
+    chosen = dict(
+        cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency").select("key", "option").iter_rows()
+    )
+    tours = cg.view("tours", 2025)
+    per = dict(tours.group_by("person").len().iter_rows())
+    assert per == {p: 2 + (o == 1) + 2 * (o == 2) for p, o in chosen.items()}
+    for (_, typ), g in tours.group_by("person", "tour_type"):
+        assert g["tour_type_num"].sort().to_list() == list(range(1, g.height + 1))
+        assert (g["tour_type_count"] == g.height).all()
+
+
 def test_fractional_rows_carry_choice_weights(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.run("travel", 2025, mode="fractional")
@@ -131,6 +146,7 @@ def test_lints_clean(tmp_path):
         (WITH.replace("counts.csv", "missing.csv"), "not beside"),
         (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
         (WITH[:-1] + ", order: 1}", "unknown"),
+        (WITH[:-1] + ", add: -1}", "add:"),
     ],
 )
 def test_errors(tmp_path, with_, msg):

@@ -28,6 +28,8 @@ The step's `with:` names everything the rows get, so nothing is hidden:
     links:                            # links of the new rows, by type, from the chooser's links (optional)
       destination: {work: work_zone, school: school_zone}
     lasts: year                       # year: the rows are gone next year; forever: they stay
+    add: 1                            # optional: each type gets this many rows more than its
+                                      # count (a tour leg has one trip more than it has stops)
     extend:                           # optional: ActivitySim's extend_tour_counts
       probs: non_mandatory_tour_frequency_extension_probs.csv   # beside package.yaml
       by: [ptype, has_mandatory_tour, has_joint_tour]           # chooser columns the file matches
@@ -51,7 +53,7 @@ import polars as pl
 from ...core.choice import run_named
 from ...spec import SpecError
 
-_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts", "links", "extend"}
+_KEYS = {"makes", "link", "counts", "types", "columns", "set", "lasts", "links", "extend", "add"}
 _EXTEND = ["0_tours", "1_tours", "2_tours"]
 _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
@@ -80,7 +82,7 @@ def generation(step, model, compiled):
         keys = np.sort(data.table(entity)[entities[entity].key].to_numpy())
         labels, chosen = [str(k) for k in keys], np.searchsorted(keys, result.options)
     counts = _counts(step, model, opts, labels, data)
-    per = counts[chosen]  # logged rows x types
+    per = counts[chosen] + opts.get("add", 0)  # logged rows x types
     if opts.get("extend"):
         per = _extend(step, model, opts, choosers, result, per, counts.max(axis=0))
     rows = make_rows(result, per, opts)
@@ -199,6 +201,8 @@ def _options(step, model) -> dict:
         raise SpecError(f"{where}: columns: maps type (required), num, count, type_num, type_count to column names")
     if opts["lasts"] not in ("year", "forever"):
         raise SpecError(f"{where}: lasts: is year (the rows are gone next year) or forever")
+    if not isinstance(opts.get("add", 0), int) or opts.get("add", 0) < 0:
+        raise SpecError(f"{where}: add: is a whole number of rows each type gets more than its count")
     if not opts["types"] or not all(isinstance(t, str) for t in opts["types"]):
         raise SpecError(f"{where}: types: lists the count columns, e.g. [work, school]")
     return opts

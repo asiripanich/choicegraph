@@ -82,6 +82,15 @@ entities:
       num_school_max3: clip(count(members, ptype == 7), 0, 3)
       num_driving_max3: clip(count(members, ptype == 6), 0, 3)
       more_cars_than_workers: auto_ownership > count(members, ptype == 1 or ptype == 2)
+      # stop_frequency_annotate_tours_preprocessor.csv (its household shop and maintenance
+      # tour counts look the household up by the person's id; here by the household)
+      num_full: count(members, ptype == 1)
+      num_part: count(members, ptype == 2)
+      num_student: count(members, pstudent != 3)
+      num_age_0_4: count(members, age < 5)
+      num_age_5_15: count(members, 5 <= age < 16)
+      num_hh_shop_tours: sum(members, num_shop_tours)
+      num_hh_maint_tours: sum(members, num_maint_tours)
       num_hh_joint_tours: sum(members, num_joint_tours_led)
       # non_mandatory_tour_frequency_annotate_persons_preprocessor.csv; its maintenance count
       # asks for tour type 'maint', which no tour has, so it is 0 there and here
@@ -187,6 +196,12 @@ entities:
       num_discr_tours: count(tours, tour_type == 'othdiscr')
       num_social_tours: count(tours, tour_type == 'social')
       num_non_escort_tours: num_non_mand - num_escort_tours
+      # stop_frequency_annotate_tours_preprocessor.csv: the person's tours, joint ones left out
+      num_school_tours: count(tours, tour_type == 'school')
+      num_indiv_shop_tours: count(tours, tour_category != 'joint' and tour_type == 'shopping')
+      num_indiv_maint_tours: count(tours, tour_category != 'joint' and tour_type == 'othmaint')
+      num_indiv_eatout_tours: count(tours, tour_category != 'joint' and tour_type == 'eatout')
+      num_indiv_social_tours: count(tours, tour_category != 'joint' and tour_type == 'social')
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]
@@ -195,6 +210,18 @@ entities:
     attrs: [body_type, fuel_type, vehicle_year, NumMakes, NumModels, MPG, Range, NewPrice, auto_operating_cost, co2gpm]
     derived:
       age: 1 + 2017 - vehicle_year              # FLEET_YEAR 2017
+  tours:
+    key: tour_id
+    attrs: []
+    derived:
+      # stop_frequency_annotate_tours_preprocessor.csv: the purpose that picks the trip
+      # models' coefficients (university students' school tours: univ; subtours: atwork)
+      primary_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
+  trips:
+    key: trip_id
+    attrs: []
+    derived:
+      outbound: direction == 'out'
   tdd_alts:                                   # tour_departure_and_duration_alternatives.csv
     key: tdd
     attrs: [start, end]
