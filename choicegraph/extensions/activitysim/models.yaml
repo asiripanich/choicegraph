@@ -131,6 +131,14 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: non_mandatory, number_of_participants: 1}
       lasts: year
+  non_mandatory_tour_destination:
+    description: >
+      Each non-mandatory tour's destination zone (ActivitySim's
+      non_mandatory_tour_destination), chosen among a sample of zones with the tour type's
+      size term and the tour mode choice logsum of each zone. Sets the tours' destination
+      link.
+    choosers: tours
+    link: destination
   joint_tour_scheduling:
     description: >
       Each joint tour's start and end hour (ActivitySim's joint_tour_scheduling), among the

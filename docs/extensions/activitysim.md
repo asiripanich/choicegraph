@@ -28,7 +28,7 @@ covers every model ActivitySim 1.6.0 registers.
 | group | models | status |
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable) |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination done on MTC |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination and non-mandatory tour destination done on MTC |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint and non-mandatory tour frequency done on MTC |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint tour scheduling done on MTC |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
@@ -177,6 +177,13 @@ tours they go on. Over 4 seeds the share of choosers with a non-mandatory tour w
 here and 47.6% in ActivitySim (about 2 se), and tours per chooser 0.669 and 0.658; the
 spec, coefficients, chooser columns and windows match ActivitySim's, so the 10-seed run
 at the end rechecks it.
+
+`activitysim.non_mandatory_tour_destination` then picks each non-mandatory tour's
+destination zone with the same spec, coefficients, sample and `logsum_inputs` as the
+joint tour destination step, filtered to `chooser.tour_category == 'non_mandatory'`.
+Over 4 seeds the mean distance from home was 0.927 miles here and 0.922 in ActivitySim
+(1.1 se), every tour type within noise, and 7.6% and 7.7% of tours stayed in the home
+zone.
 
 ## Kinds
 
