@@ -91,13 +91,21 @@ def test_missing_return_skim_is_reported(ctx):
     assert any("do.nope" in p and "no skim named" in p for p in problems)
 
 
-def test_return_leg_is_refused_for_destination_choice(ctx):
-    spec = parse_spec({"model": "dest_back", "unit": "tours", "alternatives_from": "zones",
-                       "od": {"orig": "chooser.home_zone", "period": "chooser.period",
-                              "back_period": "chooser.back_period"},
-                       "alternatives": ["zone"], "utilities": {"zone": "p.b * do.asym"}})
-    with pytest.raises(SpecError, match=r"do\. \(return leg\) is not supported with alternatives_from"):
-        compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
+def test_destination_choice_reads_every_leg_for_each_destination(ctx):
+    od = {"orig": "chooser.home_zone", "period": "chooser.period", "back_period": "chooser.back_period"}
+    tours = ctx.table("tours")
+    zones = ctx.skims.zone_ids
+    pos = {z: k for k, z in enumerate(zones)}
+    o = np.array([pos[z] for z in tours["home_zone"].to_list()])
+    d = np.arange(len(zones))[None, :]
+    period, back = tours["period"].to_numpy()[:, None], tours["back_period"].to_numpy()[:, None]
+    expected = {"od": _code(o[:, None], d, period), "do": _code(d, o[:, None], back),
+                "od_back": _code(o[:, None], d, back), "do_out": _code(d, o[:, None], period)}
+    for ns, want in expected.items():
+        spec = parse_spec({"model": f"dest_{ns}", "unit": "tours", "alternatives_from": "zones", "od": od,
+                           "alternatives": ["zone"], "utilities": {"zone": f"p.b * {ns}.asym"}})
+        U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
+        assert np.array_equal(U, want), ns
 
 
 def test_kernel_refuses_return_leg_mode_models():

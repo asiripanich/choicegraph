@@ -106,8 +106,9 @@ od: {orig: chooser.origin, dest: chooser.destination,
      period: chooser.out_period, back_period: chooser.in_period}
 ```
 
-`do[alt].X` works in set templates like `od[alt].X`. Destination
-models (`alternatives_from`) and the fused kernel refuse `do.`.
+`do[alt].X` works in set templates like `od[alt].X`. In destination
+models (`alternatives_from`) every leg is read with each alternative zone
+as the destination. The fused kernel refuses `do.`.
 The earlier names `skim.` and `skim_back.` are rejected with an error
 that names `od.` or `do.`.
 
