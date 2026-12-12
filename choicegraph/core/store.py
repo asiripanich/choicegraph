@@ -18,6 +18,8 @@ close to the size of one year.
 """
 from __future__ import annotations
 
+import ast
+
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -312,6 +314,11 @@ class Snapshot:
                 if any(n in pending for n in cexpr.names(tree)):
                     continue
                 tmp = []
+                for agg in cexpr.aggregates(tree):
+                    col = ast.unparse(agg)
+                    if col not in df.columns:
+                        df = df.with_columns(self._aggregate(name, df, agg).alias(col))
+                        tmp.append(col)
                 for p in sorted(cexpr.paths(tree)):
                     df = df.with_columns(self.path_values(name, df, p).alias(p))
                     tmp.append(p)
@@ -321,6 +328,37 @@ class Snapshot:
             if not progressed:
                 raise DataError(f"{name}: derived attributes {sorted(pending)} depend on each other in a loop")
         return df
+
+    def _aggregate(self, name: str, df: pl.DataFrame, agg) -> pl.Series:
+        """count/sum/any/mean over related rows, aligned to the rows of df."""
+        decl = self.world.decl
+        link, related = decl.rows_of(name, agg.args[0].id)
+        key, rkey = decl.entities[name].key, decl.entities[related].key
+        rows = self.table(related)
+        if link.many:                                 # this entity -> many related rows
+            pairs = self.links(link.name).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
+        else:                                         # related rows point here (back:)
+            pairs = rows.select(pl.col(rkey), pl.col(link.name).alias("_owner"))
+        f = agg.func.id
+        if len(agg.args) > 1:
+            inner = agg.args[1]
+            tmp = []
+            for p in sorted(cexpr.paths(inner)):
+                rows = rows.with_columns(self.path_values(related, rows, p).alias(p))
+                tmp.append(p)
+            rows = rows.select(rkey, cexpr.to_polars(inner, self.year).alias("_v"))
+        else:
+            rows = rows.select(rkey, pl.lit(True).alias("_v"))
+        joined = pairs.join(rows, on=rkey, how="inner")
+        value = {"count": pl.col("_v").cast(pl.Int64).sum(), "sum": pl.col("_v").sum(),
+                 "any": pl.col("_v").cast(pl.Boolean).any(), "mean": pl.col("_v").mean()}[f]
+        per = joined.group_by("_owner").agg(value.alias("_agg"))
+        out = df.select(pl.col(key)).join(per, left_on=key, right_on="_owner", how="left", maintain_order="left")["_agg"]
+        if f in ("count", "sum"):
+            out = out.fill_null(0)
+        elif f == "any":
+            out = out.fill_null(False)
+        return out
 
     def path_values(self, name: str, df: pl.DataFrame, path: str) -> pl.Series:
         """Values of a link path (parcel.zone_id) aligned to the rows of df."""
