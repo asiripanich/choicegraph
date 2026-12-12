@@ -2,12 +2,13 @@
 
     python benchmarks/activitysim/scripts/asim_reference.py EXAMPLE OUT --upto cdap_simulate \
         --seeds 1 2 [--configs configs_extended/configs configs] [--tables households persons tours] \
-        [--activitysim /home/user/asimenv/bin/activitysim] [--jobs 2] [--skip school_escorting]
+        [--python /home/user/asimenv/bin/python] [--jobs 2] [--skip MODEL ...]
 
 Each seed k runs in OUT/runK with rng_base_seed k * 390451572 (spread apart, since
 neighbouring seeds give correlated runs) and every household, keeping the example's
 models list up to and including --upto, then write_tables. A run that already has
-its final_ tables is skipped, so the runs are made once and kept.
+its final_ tables is skipped, so the runs are made once and kept. ActivitySim 1.6.0's
+school escorting uses numpy's removed np.NaN, so each run sets it back before starting.
 """
 
 from __future__ import annotations
@@ -20,6 +21,13 @@ from pathlib import Path
 import yaml
 
 
+# ActivitySim's own entry point, with numpy's np.NaN (gone in numpy 2) put back
+_START = (
+    "import sys, numpy; numpy.NaN = numpy.nan; "
+    "from activitysim.cli.main import main; sys.argv[0] = 'activitysim'; sys.exit(main())"
+)
+
+
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("example", type=Path)
@@ -28,9 +36,9 @@ def main(argv=None):
     a.add_argument("--seeds", type=int, nargs="+", required=True)
     a.add_argument("--configs", nargs="+", default=["configs"])
     a.add_argument("--tables", nargs="+", default=["households", "persons"])
-    a.add_argument("--activitysim", default="/home/user/asimenv/bin/activitysim")
+    a.add_argument("--python", default="/home/user/asimenv/bin/python", help="the python ActivitySim is installed in")
     a.add_argument("--jobs", type=int, default=2)
-    a.add_argument("--skip", nargs="*", default=[], help="models to leave out (school_escorting fails on numpy 2)")
+    a.add_argument("--skip", nargs="*", default=[], help="models to leave out")
     o = a.parse_args(argv)
     ex = o.example.resolve()
     models = None
@@ -63,7 +71,7 @@ def main(argv=None):
                 }
             )
         )
-        cmd = [o.activitysim, "run", "-c", str(d / "cfg")]
+        cmd = [o.python, "-c", _START, "run", "-c", str(d / "cfg")]
         for c in o.configs:
             cmd += ["-c", c]
         cmd += ["-o", str(d), "-d", "data"]

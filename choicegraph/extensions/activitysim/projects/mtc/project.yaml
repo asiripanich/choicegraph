@@ -13,5 +13,6 @@ options:
   vehicle_types: vehicle_type_data.csv   # from prototype_mtc_extended, for vehicle_type_choice
   tdd_alts: tour_departure_and_duration_alternatives.csv   # tour scheduling's alternatives
   nmtf_alts: non_mandatory_tour_frequency_alternatives.csv   # non-mandatory tour frequency's alternatives
+  escort_alts: school_escorting_alts.csv   # from prototype_mtc_extended, for school escorting
 run:
   base: [mtc, activitysim]
