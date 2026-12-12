@@ -68,6 +68,7 @@ cli
 :caption: Extensions
 
 extensions/activitysim
+extensions/demography
 ```
 
 ```{toctree}

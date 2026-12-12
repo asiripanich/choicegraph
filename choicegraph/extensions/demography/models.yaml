@@ -1,0 +1,33 @@
+# Household dynamics models: what each one is, who chooses and which kind runs it.
+# A project's step uses one by name and gives its own spec and coefficients:
+#
+#   - use: demography.partner_match
+#     spec: models/partner_match.yaml
+#     with: {household: new, children_under: 18}
+#
+# See docs/extensions/demography.md for how each event maps from dymium.
+models:
+  partner_match:
+    description: >
+      People looking for a partner pair up in a two-sided market: the spec is a choice
+      among persons with match:, so both sides must accept. Each pair gets partner links
+      both ways and one household (with: household: new, chooser or alternative), and
+      the children under with: children_under who live with either partner come along.
+      Households left empty end.
+    choosers: persons
+    kind: couple
+  separation:
+    description: >
+      Couples split. The spec's choosers are one partner of each couple; its alternatives
+      are what happens, and with: outcomes says who moves out for each (none, chooser or
+      partner). The partner links end, the one who moves out starts a household of their
+      own, and the children stay with the partner who stays (custody).
+    choosers: persons
+    kind: separate
+  leave_home:
+    description: >
+      People move out of the household they live in, each to a new household of their
+      own (young adults leaving the parental home). with: moves names the alternatives
+      that move out.
+    choosers: persons
+    kind: move_out

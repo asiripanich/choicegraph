@@ -41,6 +41,8 @@ choicegraph/extensions/                             # extensions that ship with 
 choicegraph/extensions/activitysim/                 # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
 choicegraph/extensions/activitysim/projects/mtc/    # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/  # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
+choicegraph/extensions/demography/                  # household dynamics: partner match, separation, leaving home; households.py holds the moves
+choicegraph/extensions/demography/projects/toy/     # starter project on a made-up population
 docs/                                               # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
 docs/choicegraph.md                                 # full design notes
 examples/                                           # example specs, coefficients, toy data and runnable scripts
