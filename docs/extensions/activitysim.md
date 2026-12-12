@@ -28,11 +28,45 @@ covers every model ActivitySim 1.6.0 registers.
 | group | models | status |
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition, trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | to do |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with the tour mode logsum; zone sampling to do) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done |
 | group choices | daily activity pattern (CDAP), joint tour participation | joint choice done |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
+
+## Location models
+
+A location model needs no kind of its own: it is a destination model in the
+project's spec, which the core already runs. The extension's definition says who
+chooses and which link the choice sets (`link: work_zone`); the project's spec gives
+the rest:
+
+```yaml
+model: workplace_location
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones                       # every zone is an alternative
+od: {orig: chooser.home_zone_id, period: MD}
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+prepare:
+  derived:                                     # the tour columns the mode logsum reads
+    tour_purpose: "'work'"
+    out_period: "'AM'"
+    # ...
+utilities:
+  zone: >
+    p.dist_0_1 * clip(od.DIST, 0, 1) + ...
+    + log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RETEMPN + ...)
+    + p.mode_logsum * logsum.tour_mode_choice
+```
+
+The size term's weights by segment (ActivitySim's
+`destination_choice_size_terms.csv`) are rows of the coefficients file, indexed by
+the segment. The mode logsum is the project's tour mode spec, evaluated for each
+chooser and zone; the `prepare:` block supplies the tour columns it reads, as
+ActivitySim's nontour preprocessor does. Two parts are still to come: drawing a
+sample of zones for large regions, and shadow pricing in project runs (both
+prototype examples run without it).
 
 ## Kinds
 

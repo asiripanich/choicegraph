@@ -1,0 +1,565 @@
+# ActivitySim's tour mode choice (prototype_mtc tour_mode_choice.csv and its
+# annotate preprocessor), as one nested logit. It runs on tours later in the
+# chain; for now the location models use it for their mode choice logsums, with
+# the tour columns (purpose, periods, flags) supplied by each location spec's
+# prepare: block, as ActivitySim's nontour preprocessor does.
+model: tour_mode_choice
+type: nested_logit
+unit: tours
+od:
+  orig: chooser.origin
+  dest: chooser.destination
+  period: chooser.out_period
+  back_period: chooser.in_period
+coefficients: tour_mode_choice.csv
+derived:
+  work_tour_is_bike: chooser.parent_tour_mode == 'BIKE'
+  work_tour_is_SOV: chooser.parent_tour_mode == 'DRIVEALONEFREE' or chooser.parent_tour_mode == 'DRIVEALONEPAY'
+  is_indiv: not chooser.is_joint
+  ivot: 1.0 / chooser.value_of_time
+  dest_topology: dest.TOPOLOGY
+  terminal_time: dest.TERMINAL
+  dest_density_index: dest.density_index
+  _origin_distance_to_transit: '0.333'
+  _destination_distance_to_transit: '0.333'
+  walk_transit_available: _origin_distance_to_transit > 0 and _destination_distance_to_transit > 0
+  drive_transit_available: _destination_distance_to_transit > 0 and chooser.auto_ownership > 0
+  origin_walk_time: _origin_distance_to_transit * 60 / 3.0
+  destination_walk_time: _destination_distance_to_transit * 60 / 3.0
+  origin_density_measure: (orig.TOTPOP + orig.TOTEMP) / (orig.TOTACRE / 640)
+  dest_density_measure: (dest.TOTPOP + dest.TOTEMP) / (dest.TOTACRE / 640)
+  origin_density: |-
+    where(origin_density_measure <= 500, 5, where(origin_density_measure <= 2000, 4, where(origin_density_measure <= 5000, 3, where(origin_density_measure <= 15000, 2, 1))))
+  dest_density: |-
+    where(dest_density_measure <= 500, 5, where(dest_density_measure <= 2000, 4, where(dest_density_measure <= 5000, 3, where(dest_density_measure <= 15000, 2, 1))))
+  origin_zone_taxi_wait_time_mean: |-
+    where(origin_density == 1, 5.5, where(origin_density == 2, 9.5, where(origin_density == 3, 13.3, where(origin_density == 4, 17.3, 26.5))))
+  dest_zone_taxi_wait_time_mean: |-
+    where(dest_density == 1, 5.5, where(dest_density == 2, 9.5, where(dest_density == 3, 13.3, where(dest_density == 4, 17.3, 26.5))))
+  origTaxiWaitTime: min(max(origin_zone_taxi_wait_time_mean, 0), 50)
+  destTaxiWaitTime: min(max(dest_zone_taxi_wait_time_mean, 0), 50)
+  origin_zone_singleTNC_wait_time_mean: |-
+    where(origin_density == 1, 3.0, where(origin_density == 2, 6.3, where(origin_density == 3, 8.4, where(origin_density == 4, 8.5, 10.3))))
+  dest_zone_singleTNC_wait_time_mean: |-
+    where(dest_density == 1, 3.0, where(dest_density == 2, 6.3, where(dest_density == 3, 8.4, where(dest_density == 4, 8.5, 10.3))))
+  origSingleTNCWaitTime: min(max(origin_zone_singleTNC_wait_time_mean, 0), 50)
+  destSingleTNCWaitTime: min(max(dest_zone_singleTNC_wait_time_mean, 0), 50)
+  origin_zone_sharedTNC_wait_time_mean: |-
+    where(origin_density == 1, 5.0, where(origin_density == 2, 8.0, where(origin_density == 3, 11.0, where(origin_density == 4, 15.0, 15.0))))
+  dest_zone_sharedTNC_wait_time_mean: |-
+    where(dest_density == 1, 5.0, where(dest_density == 2, 8.0, where(dest_density == 3, 11.0, where(dest_density == 4, 15.0, 15.0))))
+  origSharedTNCWaitTime: min(max(origin_zone_sharedTNC_wait_time_mean, 0), 50)
+  destSharedTNCWaitTime: min(max(dest_zone_sharedTNC_wait_time_mean, 0), 50)
+  totalWaitTaxi: origTaxiWaitTime + destTaxiWaitTime
+  totalWaitSingleTNC: origSingleTNCWaitTime + destSingleTNCWaitTime
+  totalWaitSharedTNC: origSharedTNCWaitTime + destSharedTNCWaitTime
+  _dest_hourly_peak_parking_cost: dest.PRKCST
+  _dest_hourly_offpeak_parking_cost: dest.OPRKCST
+  _hourly_peak_parking_cost: where(chooser.free_parking_available, 0, _dest_hourly_peak_parking_cost)
+  _hourly_offpeak_parking_cost: where(chooser.free_parking_available, 0, _dest_hourly_offpeak_parking_cost)
+  daily_parking_cost: |-
+    where(chooser.is_mandatory, _hourly_peak_parking_cost * chooser.duration, _hourly_offpeak_parking_cost * chooser.duration)
+  sov_available: od.SOV_TIME > 0 and do.SOV_TIME > 0
+  sovtoll_available: od.SOVTOLL_VTOLL > 0 or do.SOVTOLL_VTOLL > 0
+  hov2_available: od.HOV2_TIME + do.HOV2_TIME > 0
+  hov2toll_available: od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL > 0
+  hov3_available: od.HOV3_TIME > 0 and do.HOV3_TIME > 0
+  hov3toll_available: od.HOV3TOLL_VTOLL + do.HOV3TOLL_VTOLL > 0
+  walk_local_available: (walk_transit_available and od.WLK_LOC_WLK_TOTIVT / 100 > 0) and do.WLK_LOC_WLK_TOTIVT /
+    100 > 0
+  walk_commuter_available: |-
+    ((walk_transit_available and od.WLK_COM_WLK_TOTIVT / 100 > 0) and do.WLK_COM_WLK_TOTIVT / 100 > 0) and od.WLK_COM_WLK_KEYIVT / 100 + do.WLK_COM_WLK_KEYIVT / 100 > 0
+  walk_express_available: |-
+    ((walk_transit_available and od.WLK_EXP_WLK_TOTIVT / 100 > 0) and do.WLK_EXP_WLK_TOTIVT / 100 > 0) and od.WLK_EXP_WLK_KEYIVT / 100 + do.WLK_EXP_WLK_KEYIVT / 100 > 0
+  walk_heavyrail_available: |-
+    ((walk_transit_available and od.WLK_HVY_WLK_TOTIVT / 100 > 0) and do.WLK_HVY_WLK_TOTIVT / 100 > 0) and od.WLK_HVY_WLK_KEYIVT / 100 + do.WLK_HVY_WLK_KEYIVT / 100 > 0
+  walk_lrf_available: |-
+    ((walk_transit_available and od.WLK_LRF_WLK_TOTIVT / 100 > 0) and do.WLK_LRF_WLK_TOTIVT / 100 > 0) and od.WLK_LRF_WLK_KEYIVT / 100 + do.WLK_LRF_WLK_KEYIVT / 100 > 0
+  walk_ferry_available: walk_lrf_available and od.WLK_LRF_WLK_FERRYIVT / 100 + do.WLK_LRF_WLK_FERRYIVT / 100 > 0
+  drive_local_available: (drive_transit_available and od.DRV_LOC_WLK_TOTIVT / 100 > 0) and do.WLK_LOC_DRV_TOTIVT
+    / 100 > 0
+  drive_commuter_available: |-
+    ((drive_transit_available and od.DRV_COM_WLK_TOTIVT / 100 > 0) and do.WLK_COM_DRV_TOTIVT / 100 > 0) and od.DRV_COM_WLK_KEYIVT / 100 + do.WLK_COM_DRV_KEYIVT / 100 > 0
+  drive_express_available: |-
+    ((drive_transit_available and od.DRV_EXP_WLK_TOTIVT / 100 > 0) and do.WLK_EXP_DRV_TOTIVT / 100 > 0) and od.DRV_EXP_WLK_KEYIVT / 100 + do.WLK_EXP_DRV_KEYIVT / 100 > 0
+  drive_heavyrail_available: |-
+    ((drive_transit_available and od.DRV_HVY_WLK_TOTIVT / 100 > 0) and do.WLK_HVY_DRV_TOTIVT / 100 > 0) and od.DRV_HVY_WLK_KEYIVT / 100 + do.WLK_HVY_DRV_KEYIVT / 100 > 0
+  drive_lrf_available: |-
+    ((drive_transit_available and od.DRV_LRF_WLK_TOTIVT / 100 > 0) and do.WLK_LRF_DRV_TOTIVT / 100 > 0) and od.DRV_LRF_WLK_KEYIVT / 100 + do.WLK_LRF_DRV_KEYIVT / 100 > 0
+  drive_ferry_available: drive_lrf_available and od.DRV_LRF_WLK_FERRYIVT / 100 + do.WLK_LRF_WLK_FERRYIVT / 100 >
+    0
+  destination_in_cbd: (dest.area_type < 2) * 1
+alternatives:
+- DRIVEALONEFREE
+- DRIVEALONEPAY
+- SHARED2FREE
+- SHARED2PAY
+- SHARED3FREE
+- SHARED3PAY
+- WALK
+- BIKE
+- WALK_LOC
+- WALK_LRF
+- WALK_EXP
+- WALK_HVY
+- WALK_COM
+- DRIVE_LOC
+- DRIVE_LRF
+- DRIVE_EXP
+- DRIVE_HVY
+- DRIVE_COM
+- TAXI
+- TNC_SINGLE
+- TNC_SHARED
+utilities:
+  DRIVEALONEFREE: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.SOV_TIME + do.SOV_TIME)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * terminal_time)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * 18.29 * (od.SOV_DIST + do.SOV_DIST))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * daily_parking_cost)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.SOV_BTOLL + do.SOV_BTOLL))
+    + p.coef_age1619_da_multiplier[chooser.tour_purpose] * (chooser.age >= 16 and chooser.age <= 19)
+  DRIVEALONEPAY: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.SOVTOLL_TIME + do.SOVTOLL_TIME)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * terminal_time)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * 18.29 * (od.SOVTOLL_DIST + do.SOVTOLL_DIST))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * daily_parking_cost)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.SOVTOLL_BTOLL + do.SOVTOLL_BTOLL))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.SOVTOLL_VTOLL + do.SOVTOLL_VTOLL))
+    + p.coef_age1619_da_multiplier[chooser.tour_purpose] * (chooser.age >= 16 and chooser.age <= 19)
+  SHARED2FREE: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.HOV2_TIME + do.HOV2_TIME)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * terminal_time)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * 18.29 * (od.HOV2_DIST + do.HOV2_DIST))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * daily_parking_cost / 1.75)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2_BTOLL + do.HOV2_BTOLL) / 1.75)
+    + p.coef_hhsize1_sr_multiplier[chooser.tour_purpose] * (chooser.hhsize == 1)
+    + p.coef_hhsize2_sr_multiplier[chooser.tour_purpose] * (chooser.hhsize == 2)
+    + p.coef_age16p_sr_multiplier[chooser.tour_purpose] * (chooser.age >= 16)
+    + p.sr2_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.sr2_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.sr2_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_sr2_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_sr2_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_sr2_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+  SHARED2PAY: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * terminal_time)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * 18.29 * (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * daily_parking_cost / 1.75)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL) / 1.75)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) / 1.75)
+    + p.coef_hhsize1_sr_multiplier[chooser.tour_purpose] * (chooser.hhsize == 1)
+    + p.coef_hhsize2_sr_multiplier[chooser.tour_purpose] * (chooser.hhsize == 2)
+    + p.coef_age16p_sr_multiplier[chooser.tour_purpose] * (chooser.age >= 16)
+    + p.sr2_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.sr2_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.sr2_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_sr2_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_sr2_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_sr2_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+  SHARED3FREE: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.HOV3_TIME + do.HOV3_TIME)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * terminal_time)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * 18.29 * (od.HOV3_DIST + do.HOV3_DIST))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * daily_parking_cost / 2.5)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV3_BTOLL + do.HOV3_BTOLL) / 2.5)
+    + p.coef_hhsize1_sr_multiplier[chooser.tour_purpose] * (chooser.hhsize == 1)
+    + p.coef_hhsize2_sr_multiplier[chooser.tour_purpose] * (chooser.hhsize == 2)
+    + p.coef_age16p_sr_multiplier[chooser.tour_purpose] * (chooser.age >= 16)
+    + p.sr3p_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.sr3p_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.sr3p_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_sr3p_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_sr3p_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_sr3p_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+  SHARED3PAY: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.HOV3TOLL_TIME + do.HOV3TOLL_TIME)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * terminal_time)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * 18.29 * (od.HOV3TOLL_DIST + do.HOV3TOLL_DIST))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * daily_parking_cost / 2.5)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV3TOLL_BTOLL + do.HOV3TOLL_BTOLL) / 2.5)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV3TOLL_VTOLL + do.HOV3TOLL_VTOLL) / 2.5)
+    + p.coef_hhsize1_sr_multiplier[chooser.tour_purpose] * (chooser.hhsize == 1)
+    + p.coef_hhsize2_sr_multiplier[chooser.tour_purpose] * (chooser.hhsize == 2)
+    + p.coef_age16p_sr_multiplier[chooser.tour_purpose] * (chooser.age >= 16)
+    + p.sr3p_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.sr3p_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.sr3p_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_sr3p_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_sr3p_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_sr3p_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+  WALK: |-
+    p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.DISTWALK, 1.5) + min(do.DISTWALK, 1.5)) * 60 / 3.0)
+    + p.coef_ivt[chooser.tour_purpose] * (10 * (max(od.DISTWALK - 1.5, 0) + max(do.DISTWALK - 1.5, 0)) * 60 / 3.0)
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * chooser.density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 7.5, 15.0) * dest_topology)
+    + p.walk_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.walk_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.walk_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_walk_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+  BIKE: |-
+    p.coef_ivt[chooser.tour_purpose] * (4 * (min(od.DISTBIKE, 6.0) + min(do.DISTBIKE, 6.0)) * 60 / 12.0)
+    + p.coef_ivt[chooser.tour_purpose] * (20 * (max(od.DISTBIKE - 6.0, 0) + max(do.DISTBIKE - 6.0, 0)) * 60 / 12.0)
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * chooser.density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 10.0, 20.0) * dest_topology)
+    + p.bike_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.bike_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.bike_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_bike_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_bike_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_bike_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+  WALK_LOC: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.WLK_LOC_WLK_TOTIVT / 100 + do.WLK_LOC_WLK_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.WLK_LOC_WLK_IWAIT / 100, 10.0) + min(do.WLK_LOC_WLK_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.WLK_LOC_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_LOC_WLK_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_LOC_WLK_XWAIT / 100 + do.WLK_LOC_WLK_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (10 * (max(od.WLK_LOC_WLK_BOARDS - 1, 0) + max(do.WLK_LOC_WLK_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * origin_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_LOC_WLK_WAUX / 100 + do.WLK_LOC_WLK_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.WLK_LOC_WLK_FAR + do.WLK_LOC_WLK_FAR))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age <= 10)
+    + p.walk_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.local_bus_ASC[chooser.tour_purpose]
+    + p.walk_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+  WALK_LRF: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.WLK_LRF_WLK_TOTIVT / 100 + do.WLK_LRF_WLK_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * ((0.9 - 1) * (od.WLK_LRF_WLK_KEYIVT / 100 + do.WLK_LRF_WLK_KEYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * ((0.8 - 0.9) * (od.WLK_LRF_WLK_FERRYIVT / 100 + do.WLK_LRF_WLK_FERRYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.WLK_LRF_WLK_IWAIT / 100, 10.0) + min(do.WLK_LRF_WLK_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.WLK_LRF_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_LRF_WLK_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_LRF_WLK_XWAIT / 100 + do.WLK_LRF_WLK_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (10 * (max(od.WLK_LRF_WLK_BOARDS - 1, 0) + max(do.WLK_LRF_WLK_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * origin_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_LRF_WLK_WAUX / 100 + do.WLK_LRF_WLK_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.WLK_LRF_WLK_FAR + do.WLK_LRF_WLK_FAR))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age <= 10)
+    + p.walk_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.walk_light_rail_ASC[chooser.tour_purpose] * (walk_ferry_available == False)
+    + p.walk_ferry_ASC[chooser.tour_purpose] * walk_ferry_available
+    + p.walk_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+  WALK_EXP: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.WLK_EXP_WLK_TOTIVT / 100 + do.WLK_EXP_WLK_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * ((1 - 1) * (od.WLK_EXP_WLK_KEYIVT / 100 + do.WLK_EXP_WLK_KEYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.WLK_EXP_WLK_IWAIT / 100, 10.0) + min(do.WLK_EXP_WLK_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.WLK_EXP_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_EXP_WLK_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_EXP_WLK_XWAIT / 100 + do.WLK_EXP_WLK_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (10 * (max(od.WLK_EXP_WLK_BOARDS - 1, 0) + max(do.WLK_EXP_WLK_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * origin_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_EXP_WLK_WAUX / 100 + do.WLK_EXP_WLK_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.WLK_EXP_WLK_FAR + do.WLK_EXP_WLK_FAR))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age <= 10)
+    + p.walk_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.express_bus_ASC[chooser.tour_purpose]
+    + p.walk_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+  WALK_HVY: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.WLK_HVY_WLK_TOTIVT / 100 + do.WLK_HVY_WLK_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * ((0.8 - 1) * (od.WLK_HVY_WLK_KEYIVT / 100 + do.WLK_HVY_WLK_KEYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.WLK_HVY_WLK_IWAIT / 100, 10.0) + min(do.WLK_HVY_WLK_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.WLK_HVY_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_HVY_WLK_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_HVY_WLK_XWAIT / 100 + do.WLK_HVY_WLK_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (10 * (max(od.WLK_HVY_WLK_BOARDS - 1, 0) + max(do.WLK_HVY_WLK_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * origin_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_HVY_WLK_WAUX / 100 + do.WLK_HVY_WLK_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.WLK_HVY_WLK_FAR + do.WLK_HVY_WLK_FAR))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age <= 10)
+    + p.walk_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.heavy_rail_ASC[chooser.tour_purpose]
+    + p.walk_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+  WALK_COM: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.WLK_COM_WLK_TOTIVT / 100 + do.WLK_COM_WLK_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * ((0.7 - 1) * (od.WLK_COM_WLK_KEYIVT / 100 + do.WLK_COM_WLK_KEYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.WLK_COM_WLK_IWAIT / 100, 10.0) + min(do.WLK_COM_WLK_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.WLK_COM_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_COM_WLK_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_COM_WLK_XWAIT / 100 + do.WLK_COM_WLK_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (10 * (max(od.WLK_COM_WLK_BOARDS - 1, 0) + max(do.WLK_COM_WLK_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * origin_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * 2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.WLK_COM_WLK_WAUX / 100 + do.WLK_COM_WLK_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.WLK_COM_WLK_FAR + do.WLK_COM_WLK_FAR))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age < 10)
+    + p.walk_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_walk_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_walk_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.commuter_rail_ASC[chooser.tour_purpose]
+    + p.walk_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+  DRIVE_LOC: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.DRV_LOC_WLK_TOTIVT / 100 + do.WLK_LOC_DRV_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.DRV_LOC_WLK_IWAIT / 100, 10.0) + min(do.WLK_LOC_DRV_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.DRV_LOC_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_LOC_DRV_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_LOC_WLK_XWAIT / 100 + do.WLK_LOC_DRV_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (10 * (max(od.DRV_LOC_WLK_BOARDS - 1, 0) + max(do.WLK_LOC_DRV_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_LOC_WLK_DTIM / 100 + do.WLK_LOC_DRV_DTIM / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_LOC_WLK_WAUX / 100 + do.WLK_LOC_DRV_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.DRV_LOC_WLK_FAR + do.WLK_LOC_DRV_FAR + (od.DRV_LOC_WLK_DDIST / 100 + do.WLK_LOC_DRV_DDIST / 100) * 18.29))
+    + 1.0 * (0 * ((od.DRV_LOC_WLK_DDIST / 100 + do.WLK_LOC_DRV_DDIST / 100) / (od.DIST * 2)))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age < 10)
+    + p.drive_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.local_bus_ASC[chooser.tour_purpose]
+    + p.drive_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+    + p.coef_ivt[chooser.tour_purpose] * (270 * max(1 - od.DIST / 15, 0))
+  DRIVE_LRF: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.DRV_LRF_WLK_TOTIVT / 100 + do.WLK_LRF_DRV_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * ((0.9 - 1) * (od.DRV_LRF_WLK_KEYIVT / 100 + do.WLK_LRF_DRV_KEYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * ((0.8 - 0.9) * (od.DRV_LRF_WLK_FERRYIVT / 100 + do.WLK_LRF_DRV_FERRYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.DRV_LRF_WLK_IWAIT / 100, 10.0) + min(do.WLK_LRF_DRV_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.DRV_LRF_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_LRF_DRV_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_LRF_WLK_XWAIT / 100 + do.WLK_LRF_DRV_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (20 * (max(od.DRV_LRF_WLK_BOARDS - 1, 0) + max(do.WLK_LRF_DRV_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_LRF_WLK_DTIM / 100 + do.WLK_LRF_DRV_DTIM / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_LRF_WLK_WAUX / 100 + do.WLK_LRF_DRV_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.DRV_LRF_WLK_FAR + do.WLK_LRF_DRV_FAR + (od.DRV_LRF_WLK_DDIST / 100 + do.WLK_LRF_DRV_DDIST / 100) * 18.29))
+    + 1.0 * (0 * ((od.DRV_LRF_WLK_DDIST / 100 + do.WLK_LRF_DRV_DDIST / 100) / (od.DIST * 2)))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age < 10)
+    + p.drive_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.drive_light_rail_ASC[chooser.tour_purpose] * (drive_ferry_available == False)
+    + p.drive_ferry_ASC[chooser.tour_purpose] * drive_ferry_available
+    + p.drive_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+    + p.coef_ivt[chooser.tour_purpose] * (270 * max(1 - od.DIST / 15, 0))
+  DRIVE_EXP: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.DRV_EXP_WLK_TOTIVT / 100 + do.WLK_EXP_DRV_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * ((1 - 1) * (od.DRV_EXP_WLK_KEYIVT / 100 + do.WLK_EXP_DRV_KEYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.DRV_EXP_WLK_IWAIT / 100, 10.0) + min(do.WLK_EXP_DRV_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.DRV_EXP_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_EXP_DRV_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_EXP_WLK_XWAIT / 100 + do.WLK_EXP_DRV_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (20 * (max(od.DRV_EXP_WLK_BOARDS - 1, 0) + max(do.WLK_EXP_DRV_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_EXP_WLK_DTIM / 100 + do.WLK_EXP_DRV_DTIM / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_EXP_WLK_WAUX / 100 + do.WLK_EXP_DRV_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.DRV_EXP_WLK_FAR + do.WLK_EXP_DRV_FAR + (od.DRV_EXP_WLK_DDIST / 100 + do.WLK_EXP_DRV_DDIST / 100) * 18.29))
+    + 1.0 * (0 * ((od.DRV_EXP_WLK_DDIST / 100 + do.WLK_EXP_DRV_DDIST / 100) / (od.DIST * 2)))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age < 10)
+    + p.drive_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.express_bus_ASC[chooser.tour_purpose]
+    + p.drive_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+    + p.coef_ivt[chooser.tour_purpose] * (270 * max(1 - od.DIST / 15, 0))
+  DRIVE_HVY: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.DRV_HVY_WLK_TOTIVT / 100 + do.WLK_HVY_DRV_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * ((0.8 - 1) * (od.DRV_HVY_WLK_KEYIVT / 100 + do.WLK_HVY_DRV_KEYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.DRV_HVY_WLK_IWAIT / 100, 10.0) + min(do.WLK_HVY_DRV_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.DRV_HVY_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_HVY_DRV_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_HVY_WLK_XWAIT / 100 + do.WLK_HVY_DRV_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (20 * (max(od.DRV_HVY_WLK_BOARDS - 1, 0) + max(do.WLK_HVY_DRV_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_HVY_WLK_DTIM / 100 + do.WLK_HVY_DRV_DTIM / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_HVY_WLK_WAUX / 100 + do.WLK_HVY_DRV_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.DRV_HVY_WLK_FAR + do.WLK_HVY_DRV_FAR + (od.DRV_HVY_WLK_DDIST / 100 + do.WLK_HVY_DRV_DDIST / 100) * 18.29))
+    + 1.0 * (0 * (od.DRV_HVY_WLK_DDIST / 100) / od.DIST)
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age < 10)
+    + p.drive_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.heavy_rail_ASC[chooser.tour_purpose]
+    + p.drive_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+    + p.coef_ivt[chooser.tour_purpose] * (270 * max(1 - od.DIST / 15, 0))
+  DRIVE_COM: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.DRV_COM_WLK_TOTIVT / 100 + do.WLK_COM_DRV_TOTIVT / 100)
+    + p.coef_ivt[chooser.tour_purpose] * ((0.7 - 1) * (od.DRV_COM_WLK_KEYIVT / 100 + do.WLK_COM_DRV_KEYIVT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (min(od.DRV_COM_WLK_IWAIT / 100, 10.0) + min(do.WLK_COM_DRV_IWAIT / 100, 10.0)))
+    + p.coef_ivt[chooser.tour_purpose] * (1 * (max(od.DRV_COM_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_COM_DRV_IWAIT / 100 - 10.0, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_COM_WLK_XWAIT / 100 + do.WLK_COM_DRV_XWAIT / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (20 * (max(od.DRV_COM_WLK_BOARDS - 1, 0) + max(do.WLK_COM_DRV_BOARDS - 1, 0)))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_COM_WLK_DTIM / 100 + do.WLK_COM_DRV_DTIM / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * destination_walk_time)
+    + p.coef_ivt[chooser.tour_purpose] * (2 * (od.DRV_COM_WLK_WAUX / 100 + do.WLK_COM_DRV_WAUX / 100))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.DRV_COM_WLK_FAR + do.WLK_COM_DRV_FAR + (od.DRV_COM_WLK_DDIST / 100 + do.WLK_COM_DRV_DDIST / 100) * 18.29))
+    + 1.0 * (0 * ((od.DRV_COM_WLK_DDIST / 100 + do.WLK_COM_DRV_DDIST / 100) / (od.DIST * 2)))
+    + p.coef_ivt[chooser.tour_purpose] * (-0.2 * dest_density_index)
+    + p.coef_ivt[chooser.tour_purpose] * (where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology)
+    + p.coef_age010_trn_multiplier[chooser.tour_purpose] * (chooser.age < 10)
+    + p.drive_transit_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_drive_transit_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_drive_transit_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.commuter_rail_ASC[chooser.tour_purpose]
+    + p.drive_transit_CBD_ASC[chooser.tour_purpose] * destination_in_cbd
+    + p.coef_ivt[chooser.tour_purpose] * (270 * max(1 - od.DIST / 15, 0))
+  TAXI: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME)
+    + p.coef_ivt[chooser.tour_purpose] * (1.5 * totalWaitTaxi)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 2.3 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.1) * 100)
+    + p.taxi_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.taxi_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.taxi_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_taxi_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_taxi_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_taxi_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+  TNC_SINGLE: |-
+    p.coef_ivt[chooser.tour_purpose] * (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME)
+    + p.coef_ivt[chooser.tour_purpose] * (1.5 * totalWaitSingleTNC)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2TOLL_BTOLL + od_back.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL + do_out.HOV2TOLL_BTOLL))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * max(2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 1.33 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.24, 7.2) * 100)
+    + p.tnc_single_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.tnc_single_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.tnc_single_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_tnc_single_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_tnc_single_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_tnc_single_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+  TNC_SHARED: |-
+    p.coef_ivt[chooser.tour_purpose] * ((od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 1.5)
+    + p.coef_ivt[chooser.tour_purpose] * (1.5 * totalWaitSharedTNC)
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * (od.HOV2TOLL_BTOLL + od_back.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL + do_out.HOV2TOLL_BTOLL))
+    + p.coef_ivt[chooser.tour_purpose] * (0.6 * ivot * max(2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 0.53 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.1, 3.0) * 100)
+    + p.tnc_shared_ASC_no_auto[chooser.tour_purpose] * (is_indiv and chooser.auto_ownership == 0)
+    + p.tnc_shared_ASC_auto_deficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.tnc_shared_ASC_auto_sufficient[chooser.tour_purpose] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_tnc_shared_ASC_no_auto[chooser.tour_purpose] * (chooser.is_joint and chooser.auto_ownership == 0)
+    + p.joint_tnc_shared_ASC_auto_deficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+    + p.joint_tnc_shared_ASC_auto_sufficient[chooser.tour_purpose] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+availability:
+  DRIVEALONEFREE: |-
+    not (sov_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (chooser.is_escort)
+  DRIVEALONEPAY: |-
+    not (sovtoll_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (chooser.is_escort)
+  SHARED2FREE: not (hov2_available == False) and not (chooser.is_joint and chooser.number_of_participants > 2)
+  SHARED2PAY: not (hov2toll_available == False) and not (chooser.is_joint and chooser.number_of_participants > 2)
+  SHARED3FREE: not (hov3_available == False)
+  SHARED3PAY: not (hov3toll_available == False)
+  WALK: not (max(od.DISTWALK, do.DISTWALK) > 3)
+  BIKE: not (chooser.is_atwork_subtour and (not work_tour_is_bike)) and not (max(od.DISTBIKE, do.DISTBIKE) > 8)
+  WALK_LOC: not (walk_local_available == False)
+  WALK_LRF: not (walk_lrf_available == False)
+  WALK_EXP: not (walk_express_available == False)
+  WALK_HVY: not (walk_heavyrail_available == False)
+  WALK_COM: not (walk_commuter_available == False)
+  DRIVE_LOC: |-
+    not (drive_local_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+  DRIVE_LRF: not (drive_lrf_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+  DRIVE_EXP: |-
+    not (drive_express_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+  DRIVE_HVY: |-
+    not (drive_heavyrail_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+  DRIVE_COM: |-
+    not (drive_commuter_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+nests:
+  DRIVEALONE:
+    scale: p.nest_scale_DRIVEALONE
+    members:
+    - DRIVEALONEFREE
+    - DRIVEALONEPAY
+  SHAREDRIDE2:
+    scale: p.nest_scale_SHAREDRIDE2
+    members:
+    - SHARED2FREE
+    - SHARED2PAY
+  SHAREDRIDE3:
+    scale: p.nest_scale_SHAREDRIDE3
+    members:
+    - SHARED3FREE
+    - SHARED3PAY
+  AUTO:
+    scale: p.nest_scale_AUTO
+    members:
+    - DRIVEALONE
+    - SHAREDRIDE2
+    - SHAREDRIDE3
+  NONMOTORIZED:
+    scale: p.nest_scale_NONMOTORIZED
+    members:
+    - WALK
+    - BIKE
+  WALKACCESS:
+    scale: p.nest_scale_WALKACCESS
+    members:
+    - WALK_LOC
+    - WALK_LRF
+    - WALK_EXP
+    - WALK_HVY
+    - WALK_COM
+  DRIVEACCESS:
+    scale: p.nest_scale_DRIVEACCESS
+    members:
+    - DRIVE_LOC
+    - DRIVE_LRF
+    - DRIVE_EXP
+    - DRIVE_HVY
+    - DRIVE_COM
+  TRANSIT:
+    scale: p.nest_scale_TRANSIT
+    members:
+    - WALKACCESS
+    - DRIVEACCESS
+  RIDEHAIL:
+    scale: p.nest_scale_RIDEHAIL
+    members:
+    - TAXI
+    - TNC_SINGLE
+    - TNC_SHARED

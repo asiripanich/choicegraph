@@ -27,12 +27,15 @@ The first run makes a float32 skim store from `skims.omx` in `skims/`.
 
 | ActivitySim step | Here | Checked against ActivitySim 1.6.0 |
 |---|---|---|
-| initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/mtc/entities.yaml` | Every annotated column matches on all 25 zones, 5,000 households and 8,212 persons |
+| initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/mtc/entities.yaml` | Every annotated column matches on all 25 zones, 5,000 households and 8,212 persons; the value of time is a random draw, as in ActivitySim |
 | compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 10 columns match on all 25 zones |
-| auto_ownership_simulate | `models/auto_ownership.yaml` | Shares by car count within noise over 10 seeds |
+| school_location | `models/school_location.yaml`, with `models/tour_mode_choice.yaml` for the mode logsums | Students by zone and segment within noise over 10 seeds; mean distance to school 0.751 miles against 0.741 (3.2 standard errors) |
+| workplace_location | `models/workplace_location.yaml`, with the same mode logsums | Workers by zone within noise over 10 seeds; mean distance to work 0.963 miles in both |
+| auto_ownership_simulate | `models/auto_ownership.yaml` | Shares by car count within noise over 10 seeds, on the project's own work zones |
 
-Auto ownership reads each worker's work zone. Until workplace location is in the
-project, those are empty unless the input data has them; the parity script below
-fills them from ActivitySim's run, so the model is checked on the same inputs.
+Both location models use every zone as an alternative. ActivitySim draws a sample of
+30 zones from a simpler model first and corrects for it; with 25 zones the two give
+the same model up to that correction, which may explain the small gap in distance to
+school.
 
 `benchmarks/activitysim/scripts/mtc_extension_parity.py` reruns the checks.

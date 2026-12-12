@@ -14,6 +14,18 @@ models:
       the columns; a second spec covers columns at other periods.
     choosers: zones
     kind: accessibility
+  school_location:
+    description: >
+      Each student's school zone (ActivitySim's school_location), using the tour mode
+      choice logsum of each zone. Sets the school_zone link.
+    choosers: persons
+    link: school_zone
+  workplace_location:
+    description: >
+      Each worker's work zone (ActivitySim's workplace_location), using the tour mode
+      choice logsum of each zone. Sets the work_zone link.
+    choosers: persons
+    link: work_zone
   auto_ownership:
     description: Number of cars each household owns (ActivitySim's auto_ownership_simulate).
     choosers: households

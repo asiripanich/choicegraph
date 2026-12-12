@@ -17,11 +17,15 @@ entities:
       is_cbd: area_type == 1
   households:
     key: household_id
-    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers]
+    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw]
     derived:                                    # annotate_households.csv
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
       num_non_workers: hhsize - num_workers
+      # lognormal around the income segment's median (settings household_median_value_of_time,
+      # distributed_vot_mu 0.684, distributed_vot_sigma 0.85), clipped to 1..50
+      median_value_of_time: where(income_segment == 1, 6.01, where(income_segment == 2, 8.81, where(income_segment == 3, 10.44, 12.86)))
+      hh_value_of_time: clip(median_value_of_time * 0.684 * exp(0.85 * vot_draw), 1, 50)
       num_drivers: count(members, age >= 16)
       num_adults: count(members, age >= 18)
       num_children: count(members, age < 18)
@@ -72,6 +76,10 @@ entities:
       school_segment: where(is_university, 3, where(is_highschool, 2, where(is_gradeschool, 1, 0)))
       is_worker: (pemploy == 1) or (pemploy == 2)
       home_zone_id: household.home_zone
+      value_of_time: where(age >= 18, household.hh_value_of_time, household.hh_value_of_time * 0.667)   # annotate_persons_after_hh.csv
+      # annotate_persons_school.csv
+      distance_to_school: skim('DIST', 'MD', home_zone_id, school_zone)
+      roundtrip_auto_time_to_school: where(school_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, school_zone) + skim('SOV_TIME', 'MD', school_zone, home_zone_id), 0)
       # annotate_persons_workplace.csv (TRANSIT_SCALE_FACTOR 100, walk 3 mph, 999 when no walk path)
       distance_to_work: skim('DIST', 'MD', home_zone_id, work_zone)
       workplace_in_cbd: where(work_zone.area_type < 2, True, False)   # setting cbd_threshold; false with no work zone
