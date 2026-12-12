@@ -72,7 +72,8 @@ These were decided by the project owner. Don't change them without being asked.
   needs. Core changes that alter shared design or other projects (like link naming)
   get their own PR first.
 - **Tests stay quick.** Tiny fixtures by default; anything over about a second gets
-  `@pytest.mark.slow` (or `benchmark` if it needs outside data).
+  `@pytest.mark.slow` (or `benchmark` if it needs outside data). The test run fails
+  any unmarked test that takes over 2 s (`QUICK_LIMIT` in `tests/conftest.py`).
 - **Parity is risk based.** While porting a model, check it with tiny tests and a quick
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.
