@@ -25,9 +25,9 @@ from pathlib import Path
 
 from ..spec import ChoiceModel, SpecError
 from . import expr as cexpr
-from .choice import EntityChoice, compile_any, load_model
+from .choice import EntityChoice, JointModel, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
-from .extensions import package_roots
+from .extensions import find_kind, package_roots
 
 SKIM_NS = {"od", "do"}
 ZONE_NS = {"orig", "dest"}
@@ -181,6 +181,10 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
         if e.alias:
             detail.append(f"in specs: {e.alias}")
         g.add(Node(_eid(e.name), "entity", e.name, detail=detail))
+        used = sorted({f"{n}@{p}" for src in e.derived.values() for n, p in cexpr.skims_used(cexpr.parse(src))})
+        if used:                                       # derived columns that read skims (skim(...))
+            g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
+            g.edge("skims", _eid(e.name), "skims", ", ".join(used))
     for link in decl.links.values():
         g.edge(_eid(link.source), _eid(link.target), "link", link.name + (" (many)" if link.many else ""),
                dashed=link.dated)
@@ -265,7 +269,24 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
     except (SpecError, OSError, KeyError, ValueError) as exc:
         g.problems.append(f"{where} {step.label}: {exc}")
 
-    if isinstance(model, EntityChoice):
+    if isinstance(model, JointModel):                  # CDAP: members of a group choose together
+        spec, chooser, alts, measures = model.spec, model.choosers, None, []
+        sp = model.spec
+        detail = [f"{chooser} choose {', '.join(sp.member_alternatives)} together by {sp.group} (joint)"]
+        refs = set(model.member.requires()) | (set(model.overflow.requires()) if model.overflow else set())
+        if chooser in decl.entities:
+            known = _known(decl, chooser) | made.get(chooser, set()) | made.get("*", set())
+            if sp.group not in known:
+                g.problems.append(f"{where} {sp.name}: group {sp.group!r} is not a link or column of {chooser}")
+            if sp.member != decl.entities[chooser].key:
+                g.problems.append(f"{where} {sp.name}: member {sp.member!r} should be {chooser}'s key "
+                                  f"{decl.entities[chooser].key!r}")
+            for col in (sp.order, sp.member_type):
+                if col and col not in known:
+                    g.problems.append(f"{where} {sp.name}: reads {chooser}.{col}, which {chooser} does not declare")
+        for part in [model.member] + ([model.overflow] if model.overflow else []):
+            _check_named_refs(g, decl, where, part, part.requires(), made, aliases)
+    elif isinstance(model, EntityChoice):
         spec = model.spec
         chooser, alts = model.chooser, model.alternatives
         detail = [f"{chooser}{f'[{model.chooser_filter}]' if model.chooser_filter else ''} choose "
@@ -307,6 +328,11 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         if seq is not None:                            # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
             detail.append(f"in rounds by {seq.rounds}, filling {seq.timetable} windows")
+            if seq.inside:
+                detail.append(f"inside the {seq.timetable}'s {seq.inside[0]}..{seq.inside[1]}")
+            if seq.keep:                               # later steps read the kept times
+                made.setdefault(chooser, set()).update(seq.keep)
+                detail.append("keeps " + ", ".join(seq.keep))
             known = _known(decl, chooser) | made[chooser] | made.get("*", set()) if chooser in decl.entities else None
             for col in {seq.rounds, seq.previous_by} - {seq.timetable}:
                 if known is not None and col not in known:
@@ -326,6 +352,12 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         detail.append(f"link: {opts['link']}")
     if "then" in opts:
         detail.append(f"then: {opts['then']}")
+    if "kind" in opts:
+        detail.insert(1, f"kind: {opts['kind']}")
+        try:
+            find_kind(opts["kind"])
+        except SpecError as exc:
+            g.problems.append(f"{where} {spec.name}: {exc}")
     g.add(Node(sid, "model", spec.name, pkg.name, i + 1, detail))
 
     g.edge(_eid(chooser), sid, "chooser", "chooses")

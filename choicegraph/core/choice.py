@@ -38,6 +38,7 @@ import yaml
 
 from ..data import DataError
 from ..engine import CompiledModel, compile_model
+from ..joint import JointSpec, compile_joint, load_joint_spec
 from ..rng import RandomStreams
 from ..spec import (FUNCTIONS, PARAM, Alternative, ChoiceModel, Expr, SpecError, Term, _is_one, _linearise,
                     _param_key, _parse_expr, load_spec)
@@ -201,10 +202,46 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
     return model
 
 
+@dataclass
+class JointModel:
+    """A `type: joint` spec on the core (CDAP): one alternative for every member of a
+    group at once. Its member and overflow models are spec files beside it."""
+    spec: JointSpec
+    member: ChoiceModel
+    overflow: ChoiceModel | None = None
+
+    @property
+    def name(self) -> str:
+        return self.spec.name
+
+    @property
+    def choosers(self) -> str:
+        return self.member.choosers
+
+
+def _load_joint(path: Path) -> JointModel:
+    spec = load_joint_spec(path)
+
+    def part(ref, key):
+        file = path.parent / ref
+        if file.suffix not in (".yaml", ".yml") or not file.exists():
+            raise SpecError(f"{spec.name}: {key} names a spec file beside {path.name}, "
+                            f"e.g. {key}: cdap_indiv.yaml; {ref!r} is not one")
+        return load_spec(file)
+
+    member = part(spec.member_model, "member_model")
+    overflow = part(spec.overflow_model, "overflow_model") if spec.overflow_model else None
+    if overflow is not None and overflow.choosers != member.choosers:
+        raise SpecError(f"{spec.name}: overflow_model chooses for {overflow.choosers}, member_model for {member.choosers}")
+    return JointModel(spec, member, overflow)
+
+
 def load_model(path: str | Path):
-    """An EntityChoice (plan grammar) or a ChoiceModel (named alternatives)."""
+    """An EntityChoice (plan grammar), a JointModel (type: joint) or a ChoiceModel (named alternatives)."""
     path = Path(path)
     raw = yaml.safe_load(path.read_text())
+    if isinstance(raw, dict) and raw.get("type") == "joint":
+        return _load_joint(path)
     if "chooser" in raw and "utility" in raw:
         model = parse_entity_choice(raw, str(path))
         if model.spec.coefficients:
@@ -214,6 +251,9 @@ def load_model(path: str | Path):
 
 
 def compile_any(model) -> CompiledModel:
+    if isinstance(model, JointModel):
+        return compile_joint(model.spec, compile_model(model.member),
+                             overflow=compile_model(model.overflow) if model.overflow else None)
     if isinstance(model, EntityChoice):
         return compile_model(model.spec, getattr(model, "inline_parameters", None))
     return compile_model(model)
@@ -394,3 +434,33 @@ def _price_coef(model: EntityChoice, compiled: CompiledModel, bound, price: str)
     if b0 >= 0:
         raise SpecError(f"{model.name}: the price coefficient {key} must be negative for balance: price")
     return b0
+
+
+def run_joint(model: JointModel, compiled, ctx, members: pl.DataFrame, *, year: int, streams: RandomStreams,
+              kind: str = "micro") -> ChoiceResult:
+    """Every group's members choose together; one logged row per member, keyed by member,
+    with the member's marginal probability of its alternative and the group's logsum."""
+    sp = model.spec
+    if kind != "micro":
+        raise SpecError(f"{sp.name}: type: joint draws one combination per group, so it runs in micro mode only")
+    for col in (sp.group, sp.member):
+        if col not in members.columns:
+            raise SpecError(f"{sp.name}: joint choice reads {model.choosers}.{col}, which is missing")
+    members = members.filter(pl.col(sp.group).is_not_null())
+    labels = list(sp.member_alternatives)
+    if not members.height:
+        none = np.array([], dtype=np.int64)
+        return ChoiceResult(sp.name, model.choosers, none, none, none.astype(float), none.astype(float),
+                            none.astype(float), kind, labels=labels)
+    bound = compiled.bind(ctx, members)
+    chosen, _ = bound.choose(streams.step(f"{sp.name}@{year}"))
+    P = bound.member_probabilities()
+    t = (chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"))
+         .join(P, on=[sp.group, sp.member]).join(bound.logsums(), on=sp.group, how="left")
+         .join(members.select(sp.member, *(["weight"] if "weight" in members.columns else [])), on=sp.member))
+    option = t["_member_alt"].replace_strict({a: i for i, a in enumerate(labels)}, return_dtype=pl.Int64).to_numpy()
+    prob = t.select(pl.coalesce([pl.when(pl.col("_member_alt") == a).then(pl.col(a)) for a in labels]))
+    w = t["weight"].to_numpy().astype(float) if "weight" in t.columns else np.ones(t.height)
+    return ChoiceResult(sp.name, model.choosers, t[sp.member].to_numpy().astype(np.int64), option,
+                        prob.to_series().to_numpy().astype(float), t["logsum"].fill_null(0.0).to_numpy(), w, kind,
+                        labels=labels)

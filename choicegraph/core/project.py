@@ -43,11 +43,12 @@ import yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..spec import ChoiceModel, SpecError
-from .rounds import owner_entity, run_rounds, timetable_for
-from .choice import ChoiceResult, EntityChoice, compile_any, load_model, run_entity, run_named
+from .rounds import inside_timetable, owner_link, run_rounds, timetable_for
+from .choice import (ChoiceResult, EntityChoice, JointModel, compile_any, load_model, run_entity, run_joint,
+                     run_named)
 from . import expr as cexpr
 from .decl import Declarations, PackageDecl, StepDecl, load_package
-from .extensions import package_roots
+from .extensions import find_kind, package_roots
 from .log import ChoiceLog
 from .store import World
 
@@ -115,13 +116,18 @@ def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
 def _overlay_coefficients(model, pkg: PackageDecl, spec_path: str) -> None:
     """A project may replace only an extension's coefficients: the file with the
     same relative path in an earlier folder of the package wins."""
-    spec = model.spec if isinstance(model, EntityChoice) else model
-    if not spec.coefficients or len(pkg.roots) < 2:
+    if len(pkg.roots) < 2:
         return
-    rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
-    found = pkg.find(rel)
-    if found is not None:
-        object.__setattr__(spec, "coefficients", str(found.resolve()))
+    if isinstance(model, JointModel):
+        specs = [model.spec, model.member] + ([model.overflow] if model.overflow else [])
+    else:
+        specs = [model.spec if isinstance(model, EntityChoice) else model]
+    for spec in specs:
+        if not spec.coefficients:
+            continue
+        found = pkg.find(pkg.relative(spec_path).parent / Path(spec.coefficients).name)
+        if found is not None:
+            object.__setattr__(spec, "coefficients", str(found.resolve()))
 
 
 def _load_function(root: Path, ref: str):
@@ -145,8 +151,8 @@ class Project:
         self.run_id = run_id
         self._models: dict[str, tuple] = {}
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
-        self._extra: dict[tuple[int, str], pl.DataFrame] = {}
-        self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)         # columns python steps attached for a year
+        self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
+        self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self.options = {**decl.options, **data_options}
         if build and decl.data:
@@ -210,7 +216,13 @@ class Project:
         model, compiled = self.model(step)
         explain = step.options.get("explain", True)
         snap = self.world.snapshot(year)
-        if isinstance(model, EntityChoice):
+        if "kind" in step.options:                     # an extension's model kind runs the project's spec
+            result = find_kind(step.options["kind"])(ctx, model, compiled)
+        elif isinstance(model, JointModel):            # CDAP: a group's members choose together
+            members = ctx.table(model.choosers)
+            data = snap.context(model.choosers, choosers=members, table=ctx.table)
+            result = run_joint(model, compiled, data, members, year=year, streams=self.streams, kind=ctx.mode)
+        elif isinstance(model, EntityChoice):
             result = run_entity(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
                                 self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain,
                                 table=ctx.table)
@@ -282,7 +294,7 @@ class Project:
                 for path in sorted(cexpr.paths(tree)):
                     df = df.with_columns(snap.path_values(model.choosers, df, path).alias(path))
                     tmp.append(path)
-                df = df.with_columns(cexpr.to_polars(tree, ctx.year).alias(n)).drop(tmp)
+                df = df.with_columns(cexpr.to_polars(tree, ctx.year, self.world._skims).alias(n)).drop(tmp)
         if p.python and not set(p.adds) & set(df.columns):
             df = self._prepare_python(model, ctx, df)
         return df
@@ -300,14 +312,32 @@ class Project:
         if ctx.mode != "micro":
             raise SpecError(f"{model.name}: sequence: chooses round by round, each round seeing the "
                             f"windows the one before filled, so it runs in micro mode only")
-        owner = owner_entity(model, self.declarations)
+        seq = model.sequence
+        link = owner_link(model, self.declarations)
+        owner = link.target
+        own_key = self.declarations.entities[owner].key
         alts = model.alternatives_table if model.alternatives_table is not None else data.table(model.alternatives_from)
-        owners = snap.table(owner)[self.declarations.entities[owner].key].to_numpy()
-        tt = timetable_for(self._timetables, (ctx.year, owner, model.alternatives_from), alts,
-                           model.alternatives_from if model.alternatives_table is not None
-                           else data.id_column(model.alternatives_from), owners, model.name)
-        return run_rounds(compiled, data, choosers, tt, alts, year=ctx.year,
-                          streams=self.streams, explain=ctx.step.options.get("explain", True))
+        alt_id = (model.alternatives_from if model.alternatives_table is not None
+                  else data.id_column(model.alternatives_from))
+        if seq.inside:                                 # only the owner's own span is free
+            tt = inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
+        else:
+            owners = snap.table(owner)[own_key].to_numpy()
+            tt = timetable_for(self._timetables, (ctx.year, owner, model.alternatives_from), alts, alt_id,
+                               owners, model.name)
+        members = None
+        if link.many:
+            members = snap.links(link.name).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
+        result = run_rounds(compiled, data, choosers, tt, alts, year=ctx.year,
+                            streams=self.streams, explain=ctx.step.options.get("explain", True), members=members)
+        if seq.keep and len(result.keys):              # the chosen times, on the chooser rows for the year
+            key = self.declarations.entities[model.choosers].key
+            new = pl.DataFrame({key: result.keys, **{c: alts[c].to_numpy()[result.options] for c in seq.keep}})
+            have = self._extra.get((ctx.year, model.choosers))
+            if have is not None and all(c in have.columns for c in seq.keep):   # another step kept them for other rows
+                new = have.select(key, *seq.keep).update(new, on=key, how="full")
+            self.attach(model.choosers, ctx.year, new)
+        return result
 
     def view(self, entity: str, year: int) -> pl.DataFrame:
         """The entity as of `year`, with the columns that this year's choices made."""
