@@ -91,8 +91,8 @@ class StepDecl:
 
     @property
     def label(self) -> str:
-        if self.kind == "model":
-            return Path(self.target).stem
+        if self.kind == "model":  # a filtered extension model goes by its own name
+            return step_model(self.options)[1] or Path(self.target).stem
         return self.target.split(".")[-1]
 
 
