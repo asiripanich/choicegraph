@@ -18,7 +18,8 @@ steps:
 ```
 
 When a model's choosers are only some rows of a table, `models.yaml` says which with
-`filter:`, joined to the spec's own filter. That is how ActivitySim's tour mode choice
+`filter:`, joined to the spec's own filter, and the choices are logged under the
+model's own name. That is how ActivitySim's tour mode choice
 and at-work subtour mode choice can share one `tour_mode_choice.yaml`, as they share it
 in ActivitySim.
 

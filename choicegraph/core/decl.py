@@ -304,6 +304,14 @@ def load_package(roots: str | Path | list) -> PackageDecl:
     )
 
 
+def step_model(options: dict) -> tuple[str | None, str | None]:
+    """(filter, name) a model step adds to its spec: an extension model with filter:
+    chooses some of the rows, and is named after itself, since two such models can
+    share one spec (tour mode choice and at-work subtour mode choice)."""
+    f = options.get("filter")
+    return (f, str(options["use"]).partition(".")[2]) if f is not None else (None, None)
+
+
 def _use_step(s: dict, where: str) -> dict:
     """A step that uses an extension's model, as the model step it stands for: the
     project's spec with the extension's choosers, as:, link:, kind: and with:."""
