@@ -114,6 +114,13 @@ models:
       logsum of each zone. Sets the tours' destination link.
     choosers: tours
     link: destination
+  joint_tour_scheduling:
+    description: >
+      Each joint tour's start and end hour (ActivitySim's joint_tour_scheduling), among the
+      tdd_alts table, tour 1 of every household before tour 2. A tour sees the union of its
+      participants' time windows, which mandatory scheduling filled, and its choice fills all
+      of them. The spec's sequence: block keeps start, end and duration on the tours.
+    choosers: tours
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do
