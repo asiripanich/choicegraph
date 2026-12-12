@@ -54,6 +54,11 @@ def pytest_collection_modifyitems(config, items):
                 item.add_marker(skip)
 
 
+def _quick_limit(config) -> float:
+    """The quick-suite limit; coverage tracing (CI's --cov run) roughly doubles run time."""
+    return QUICK_LIMIT * (2 if getattr(config.option, "cov_source", None) else 1)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
@@ -61,12 +66,12 @@ def pytest_runtest_makereport(item, call):
     if (
         call.when == "call"
         and report.passed
-        and call.duration > QUICK_LIMIT
+        and call.duration > _quick_limit(item.config)
         and "slow" not in item.keywords
         and "benchmark" not in item.keywords
     ):
         report.outcome = "failed"
         report.longrepr = (
             f"{item.nodeid} took {call.duration:.1f} s, over the quick-suite limit of "
-            f"{QUICK_LIMIT:g} s: speed it up or mark it @pytest.mark.slow (tests/conftest.py)"
+            f"{_quick_limit(item.config):g} s: speed it up or mark it @pytest.mark.slow (tests/conftest.py)"
         )
