@@ -1,0 +1,17 @@
+# Work destination choice over all 5,000 zones with the mode choice logsum.
+model: stm_work_destination
+choosers: tours
+filter: chooser.purpose == 'work'
+alternatives_from: zones
+od:
+  orig: chooser.home_zone
+  period: chooser.period
+coefficients: ../coefficients/stm_work_destination.csv
+
+alternatives:
+  zone:
+    utility: >
+      dest.log_jobs
+      + theta_logsum * logsum.stm_tour_mode
+      + b_dist * od.CAR_DIST
+      + b_cbd * dest.is_cbd

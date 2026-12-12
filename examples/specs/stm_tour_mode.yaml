@@ -1,0 +1,45 @@
+# Tour mode choice on STM-sized skims (5,000 zones, 5 periods), read from a skim store.
+# Skim names are the OMX names before "__" (CAR_TIME__AM -> od.CAR_TIME at period AM).
+model: stm_tour_mode
+choosers: tours
+od:
+  orig: chooser.home_zone
+  dest: chooser.dest_zone
+  period: chooser.period
+segment_by: chooser.purpose
+coefficients: ../coefficients/stm_tour_mode.csv
+
+alternatives:
+  car_driver:
+    utility: >
+      b_ivt * od.CAR_TIME
+      + b_cost * (od.CAR_DIST * 0.2 + od.CAR_TOLL) / hh.income_k
+      + b_cars * hh.cars
+    available: person.licensed_adult and hh.cars > 0
+  car_passenger:
+    utility: >
+      asc_car_passenger
+      + b_ivt * od.CAR_TIME
+  pt:
+    utility: >
+      asc_pt
+      + b_ivt * od.PT_IVT
+      + b_wait * (od.PT_WAIT + od.PT_ACC + od.PT_EGR)
+      + b_xfer * od.PT_XFERS
+      + b_cost * od.PT_FARE / hh.income_k
+    available: od.PT_IVT > 0
+  walk:
+    utility: >
+      asc_walk
+      + b_walk * od.WALK_TIME
+    available: od.WALK_TIME > 0
+  bike:
+    utility: >
+      asc_bike
+      + b_bike * od.BIKE_TIME
+    available: od.BIKE_TIME > 0
+
+nests:
+  car:
+    scale: mu_car
+    members: [car_driver, car_passenger]
