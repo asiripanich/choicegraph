@@ -46,7 +46,7 @@ from ..engine import SAMPLE_KEY
 from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (ChoiceResult, EntityChoice, JointModel, compile_any, load_model, run_entity, run_joint,
-                     run_named)
+                     run_match, run_named)
 from . import expr as cexpr
 from .decl import Declarations, PackageDecl, StepDecl, load_package
 from .extensions import find_kind, package_roots
@@ -253,6 +253,10 @@ class Project:
             members = ctx.table(model.choosers)
             data = snap.context(model.choosers, choosers=members, table=ctx.table)
             result = run_joint(model, compiled, data, members, year=year, streams=self.streams, kind=ctx.mode)
+        elif isinstance(model, EntityChoice) and model.match is not None:
+            result = run_match(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
+                               self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain,
+                               table=ctx.table)
         elif isinstance(model, EntityChoice):
             result = run_entity(model, compiled, snap, ctx.table(model.chooser), ctx.table(model.alternatives),
                                 self.world, year=year, streams=self.streams, kind=ctx.mode, explain=explain,
