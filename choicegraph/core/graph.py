@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
-from .decl import Declarations, PackageDecl, StepDecl, load_package
+from .decl import Declarations, PackageDecl, StepDecl, load_package, step_model
 from .extensions import find_kind, package_roots
 
 if TYPE_CHECKING:
@@ -305,7 +305,7 @@ def _add_step(
         return
 
     try:
-        model = load_model(step.target)
+        model = load_model(step.target, *step_model(step.options))
     except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
         g.add(Node(sid, "model", step.label, pkg.name, i + 1, [f"cannot load: {exc}"]))
         g.problems.append(f"{where}: {exc}")

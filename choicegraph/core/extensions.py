@@ -66,6 +66,17 @@ A project's step uses one by name and gives the spec, which the project owns::
 The step then runs as a model step with the extension's ``as:``, ``link:``,
 ``kind:`` and ``with:``; the project may add ``with:`` options the extension
 leaves open (a file of its own, say) but not change the extension's.
+
+A model whose choosers are only some rows of the table says which with ``filter:``,
+an expression in the spec grammar, joined to the spec's own filter with ``and``.
+Such a model is logged under its own name, not the spec's, so two models can share
+one spec, as ActivitySim's tour mode choice and at-work subtour mode choice share
+tour_mode_choice.yaml::
+
+      atwork_subtour_mode_choice:
+        choosers: tours
+        filter: chooser.tour_category == 'atwork'
+        as: tour_mode
 """
 
 from __future__ import annotations
@@ -133,7 +144,7 @@ def find_kind(name: str):
     return kinds[kind]
 
 
-_MODEL_KEYS = {"description", "choosers", "as", "link", "kind", "with"}
+_MODEL_KEYS = {"description", "choosers", "filter", "as", "link", "kind", "with"}
 
 
 def extension_model(name: str) -> dict:
@@ -156,6 +167,8 @@ def extension_model(name: str) -> dict:
     unknown = set(body) - _MODEL_KEYS
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use {sorted(_MODEL_KEYS)}")
+    if "filter" in body and not isinstance(body["filter"], str):
+        raise SpecError(f"{where}: filter: is an expression on the choosers, e.g. chooser.tour_category == 'atwork'")
     if "with" in body and ("kind" not in body or not isinstance(body["with"], dict)):
         raise SpecError(f"{where}: with: is a mapping of the kind's options, so it needs kind:")
     out = dict(body)

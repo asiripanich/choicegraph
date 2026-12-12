@@ -276,9 +276,12 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             "with",
             "use",
             "choosers",
+            "filter",
         }
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
+        if "filter" in s and "use" not in s:
+            raise SpecError(f"{name}.steps[{i}]: filter: belongs in the model's spec")
         if ("kind" in s or "with" in s) and kind != "model":
             raise SpecError(f"{name}.steps[{i}]: kind: and with: are for model steps")
         if "with" in s and "kind" not in s:
@@ -301,6 +304,14 @@ def load_package(roots: str | Path | list) -> PackageDecl:
     )
 
 
+def step_model(options: dict) -> tuple[str | None, str | None]:
+    """(filter, name) a model step adds to its spec: an extension model with filter:
+    chooses some of the rows, and is named after itself, since two such models can
+    share one spec (tour mode choice and at-work subtour mode choice)."""
+    f = options.get("filter")
+    return (f, str(options["use"]).partition(".")[2]) if f is not None else (None, None)
+
+
 def _use_step(s: dict, where: str) -> dict:
     """A step that uses an extension's model, as the model step it stands for: the
     project's spec with the extension's choosers, as:, link:, kind: and with:."""
@@ -316,7 +327,7 @@ def _use_step(s: dict, where: str) -> dict:
         raise SpecError(f"{where}: use: {s['use']} needs spec:, the project's spec file for it")
     model = extension_model(s["use"])
     step = {"model": s["spec"], "use": str(s["use"]), "choosers": model["choosers"]}
-    step.update({k: model[k] for k in ("as", "link", "kind") if k in model})
+    step.update({k: model[k] for k in ("as", "link", "kind", "filter") if k in model})
     step["description"] = s.get("description") or model.get("description", "")
     if "explain" in s:
         step["explain"] = s["explain"]

@@ -322,11 +322,20 @@ class ChoiceModel:
 
 
 # ---------------------------------------------------------------- entry points
-def load_spec(path: str | Path) -> ChoiceModel:
+def load_spec(path: str | Path, filter: str | None = None, name: str | None = None) -> ChoiceModel:
+    """The spec at path. filter: an extra chooser filter (an extension model's, which
+    says which of its choosers choose), joined to the spec's own filter with and.
+    name: the model's name in place of the spec's (the extension model's, so two
+    models sharing one spec are logged apart)."""
     import yaml
 
     path = Path(path)
     raw = yaml.safe_load(path.read_text())
+    if filter is not None:
+        own = raw.get("filter")
+        raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
+    if name is not None:
+        raw = {**raw, "model": name}
     model = parse_spec(raw)
     if model.coefficients:
         object.__setattr__(model, "coefficients", str((path.parent / model.coefficients).resolve()))

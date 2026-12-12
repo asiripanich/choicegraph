@@ -133,3 +133,29 @@ def test_use_step_names_a_model_the_extension_has(ext_project):
     (ext / "models.yaml").write_text("models:\n  tour_mode: {choosers: tours, kind: travel.location}\n")
     with pytest.raises(SpecError, match="without travel."):
         extensions.extension_model("travel.tour_mode")
+
+
+def test_an_extension_model_filters_its_choosers(ext_project):
+    """filter: in models.yaml joins the spec's filter, so two models can share one spec;
+    each is logged under its own name."""
+    proj, ext = ext_project
+    _use_tour_mode(
+        proj,
+        ext,
+        "models:\n  tour_mode: {choosers: tours, filter: \"chooser.period == 'AM'\"}\n"
+        "  ip_mode: {choosers: tours, filter: \"chooser.period == 'IP'\", as: ip_mode}\n",
+        "  - use: travel.ip_mode\n    spec: models/tour_mode.yaml\n",
+    )
+    assert not describe(proj).problems
+    cg = choicegraph.open(proj, households=300)
+    cg.run("travel", 2025)
+    periods = dict(cg.view("tours", 2025).select("tour_id", "period").iter_rows())
+    for model, period in (("tour_mode", "AM"), ("ip_mode", "IP")):
+        chosen = cg.log.frame.filter(pl.col("model") == model)["key"]
+        assert len(chosen) and {periods[t] for t in chosen} == {period}
+    shutil.rmtree(proj / "packages")
+    _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: tours, filter: chooser.no_such_column > 0}\n")
+    assert any("no_such_column" in p for p in describe(proj).problems)
+    (ext / "models.yaml").write_text("models:\n  tour_mode: {choosers: tours, filter: [1]}\n")
+    with pytest.raises(SpecError, match="filter: is an expression"):
+        extensions.extension_model("travel.tour_mode")

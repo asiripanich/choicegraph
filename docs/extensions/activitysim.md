@@ -17,6 +17,12 @@ steps:
     spec: models/auto_ownership.yaml       # the project's spec; coefficients beside it
 ```
 
+When a model's choosers are only some rows of a table, `models.yaml` says which with
+`filter:`, joined to the spec's own filter, and the choices are logged under the
+model's own name. That is how ActivitySim's tour mode choice
+and at-work subtour mode choice can share one `tour_mode_choice.yaml`, as they share it
+in ActivitySim.
+
 `projects/mtc` in the extension is a starter project to copy, on ActivitySim's
 prototype_mtc data, and `projects/mwcog` does the same on prototype_mwcog for the
 models MTC doesn't run (work from home, transit passes, free parking, telecommute

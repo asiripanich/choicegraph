@@ -59,7 +59,7 @@ from .choice import (
     run_named,
 )
 from . import expr as cexpr
-from .decl import Declarations, PackageDecl, StepDecl, load_package
+from .decl import Declarations, PackageDecl, StepDecl, load_package, step_model
 from .extensions import find_kind, package_roots
 from .log import ChoiceLog
 from .store import World
@@ -211,7 +211,7 @@ class Project:
         self.world = World(self.declarations, streams=self.streams)
         self.log = ChoiceLog(world=self.world)
         self.run_id = run_id
-        self._models: dict[str, tuple] = {}
+        self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
@@ -224,12 +224,13 @@ class Project:
 
     # ---------------------------------------------------------------- models
     def model(self, step: StepDecl):
-        if step.target not in self._models:
+        key = (step.target, *step_model(step.options))  # one spec may serve two models
+        if key not in self._models:
             pkg = self.declarations.packages[step.package]
-            m = load_model(step.target)
+            m = load_model(*key)
             _overlay_coefficients(m, pkg, step.target)
-            self._models[step.target] = (m, compile_any(m, _logsum_models(m, pkg)))
-        return self._models[step.target]
+            self._models[key] = (m, compile_any(m, _logsum_models(m, pkg)))
+        return self._models[key]
 
     def models(self):
         """(package, step, model) for every model step, in run order."""
