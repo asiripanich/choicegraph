@@ -250,13 +250,13 @@ def load_model(path: str | Path):
     return load_spec(path)
 
 
-def compile_any(model) -> CompiledModel:
+def compile_any(model, submodels: dict | None = None) -> CompiledModel:
     if isinstance(model, JointModel):
         return compile_joint(model.spec, compile_model(model.member),
                              overflow=compile_model(model.overflow) if model.overflow else None)
     if isinstance(model, EntityChoice):
         return compile_model(model.spec, getattr(model, "inline_parameters", None))
-    return compile_model(model)
+    return compile_model(model, submodels=submodels or None)
 
 
 # ================================================================ results

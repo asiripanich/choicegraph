@@ -217,6 +217,7 @@ class ChoiceModel:
     # registered under the name in alternatives_from, with one id column of that name
     alternatives_table: object = field(default=None, compare=False, repr=False)
     sequence: Sequence | None = None              # round-by-round choice (scheduling)
+    logsums: dict = field(default_factory=dict)   # logsum.<name> -> spec file of that model
     prepare: Prepare | None = None                # columns this model makes on its choosers
 
     # ---- introspection used by the engine and by tooling -----------------
@@ -273,6 +274,8 @@ def load_spec(path: str | Path) -> ChoiceModel:
     model = parse_spec(raw)
     if model.coefficients:
         object.__setattr__(model, "coefficients", str((path.parent / model.coefficients).resolve()))
+    if model.logsums:
+        object.__setattr__(model, "logsums", {n: str((path.parent / f).resolve()) for n, f in model.logsums.items()})
     return model
 
 
@@ -436,8 +439,23 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         logsum_inputs=logsum_inputs,
         alternatives_table=alt_table,
         sequence=_parse_sequence(raw.get("sequence"), alt_from, alt_table, f"{where}.sequence"),
+        logsums=_parse_logsums(raw.get("logsums"), f"{where}.logsums"),
         prepare=_parse_prepare(raw.get("prepare"), f"{where}.prepare"),
     )
+
+
+def _parse_logsums(raw, where: str) -> dict:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: expected model name: spec file, e.g. tour_mode: tour_mode.yaml")
+    out = {}
+    for name, file in raw.items():
+        if not str(name).isidentifier() or not str(file).endswith(".yaml"):
+            raise SpecError(f"{where}: expected model name: spec file, e.g. tour_mode: tour_mode.yaml; "
+                            f"got {name}: {file}")
+        out[str(name)] = str(file)
+    return out
 
 
 def _parse_prepare(raw, where: str) -> Prepare | None:
