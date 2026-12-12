@@ -45,6 +45,7 @@ from ..rng import RandomStreams
 from ..spec import ChoiceModel, SpecError
 from .choice import ChoiceResult, EntityChoice, compile_any, load_model, run_entity, run_named
 from .decl import Declarations, PackageDecl, StepDecl, load_package
+from .extensions import package_roots
 from .log import ChoiceLog
 from .store import World
 
@@ -87,7 +88,7 @@ class ProjectDecl:
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations()
         for name in packages or self.packages:
-            decl.add(load_package(self.root / "packages" / name))
+            decl.add(load_package(package_roots(self.root, name)))
         return decl
 
 
@@ -107,6 +108,18 @@ def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
     if base_year and first < base_year:
         raise SpecError(f"years {text!r}: the base year is {base_year}, so years cannot start before it")
     return first, last
+
+
+def _overlay_coefficients(model, pkg: PackageDecl, spec_path: str) -> None:
+    """A project may replace only an extension's coefficients: the file with the
+    same relative path in an earlier folder of the package wins."""
+    spec = model.spec if isinstance(model, EntityChoice) else model
+    if not spec.coefficients or len(pkg.roots) < 2:
+        return
+    rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
+    found = pkg.find(rel)
+    if found is not None:
+        object.__setattr__(spec, "coefficients", str(found.resolve()))
 
 
 def _load_function(root: Path, ref: str):
@@ -141,6 +154,7 @@ class Project:
     def model(self, step: StepDecl):
         if step.target not in self._models:
             m = load_model(step.target)
+            _overlay_coefficients(m, self.declarations.packages[step.package], step.target)
             self._models[step.target] = (m, compile_any(m))
         return self._models[step.target]
 
