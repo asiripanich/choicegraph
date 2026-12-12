@@ -1,7 +1,8 @@
 # ActivitySim's trip mode choice (prototype_mtc trip_mode_choice.csv and its annotate
-# preprocessor), one nested logit segmented by the tour's primary purpose. Trip
-# destination uses it for its two mode choice logsums (origin to stop, stop to the half
-# tour's end), with trip_period from its own prepare: block. The taxi and TNC wait
+# preprocessor), one nested logit segmented by the tour's primary purpose. The
+# trip_mode_choice step runs it with the prepare: block below; trip destination uses it
+# for its two mode choice logsums (origin to stop, stop to the half tour's end), with
+# trip_period from its own prepare: block. The taxi and TNC wait
 # times are the clipped means of ActivitySim's lognormal draws.
 model: trip_mode_choice
 type: nested_logit
@@ -12,6 +13,10 @@ od:
   period: chooser.trip_period
   back_period: chooser.trip_period
 coefficients: trip_mode_choice.csv
+prepare:
+  derived:
+    # the skim period of the hour the trip leaves (network_los.yaml periods)
+    trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
 derived:
   is_joint: chooser.number_of_participants > 1
   is_indiv: chooser.number_of_participants == 1

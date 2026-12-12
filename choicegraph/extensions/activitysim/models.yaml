@@ -262,6 +262,13 @@ models:
            or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
     kind: departures
     as: depart
+  trip_mode_choice:
+    description: >
+      Each trip's mode (ActivitySim's trip_mode_choice), a nested logit over the auto, walk
+      and bike, transit and ride-hail modes, knowing the tour's mode and leaving at the
+      hour trip scheduling gave it.
+    choosers: trips
+    as: trip_mode
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do

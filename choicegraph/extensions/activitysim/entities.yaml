@@ -39,7 +39,7 @@ entities:
       person: {to: persons, back: joint_tours}
   trips:                                      # each leg of a tour, one per stop and one more (stop_frequency)
     key: trip_id
-    attrs: [direction, trip_num, trip_count, purpose, failed, depart]  # direction: out or in; failed: trip_destination found no zone; depart: hour
+    attrs: [direction, trip_num, trip_count, purpose, failed, depart, trip_mode]  # direction: out or in; failed: trip_destination found no zone; depart: hour
     links:
       tour:        {to: tours, back: trips}
       person:      {to: persons, back: trips}
