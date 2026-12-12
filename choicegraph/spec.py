@@ -3,7 +3,9 @@
 Pure description: no data, no numpy, no I/O beyond reading the spec file.
 A spec is parsed into an immutable intermediate representation (IR) that the
 engine compiles. A spec is a YAML file with one utility per alternative under
-`utilities:`:
+`utilities:`, plus an optional `all:` entry whose terms are added to every
+alternative (inside it, `alt` names each alternative in turn, so p.asc[alt]
+picks a coefficient per alternative; `base: <alt>` makes those 0 for one):
 
 * p.name, p.name[i, j]   -> parameters, optionally indexed by an alternative
                             or by data (p.asc[alt, person.income_group])
@@ -36,7 +38,7 @@ import functools
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     import polars as pl
@@ -59,6 +61,9 @@ NAMESPACES = {
 # back_period), od_back (orig, dest, back_period), do_out (dest, orig, period), dp (dest, primary, period)
 SKIM_NS = ("od", "do", "od_back", "do_out", "dp")
 PARAM = "p"
+SHARED = "all"  # utilities: all: holds the terms every alternative shares
+ALT = "alt"  # inside all:, the alternative each term is for: p.asc[alt]
+AT = " @ "  # a shared term's coefficient and explain line end in " @ <alternative>"
 # Earlier names for od and do: rejected with an error that names the new one
 OLD_NAMESPACES = {
     "skim": ("od", "origin to destination, outbound period"),
@@ -312,6 +317,7 @@ class ChoiceModel:
     logsums: dict = field(default_factory=dict)  # logsum.<name> -> spec file of that model
     prepare: Prepare | None = None  # columns this model makes on its choosers
     sample: Sample | None = None  # destination models: choose among a sample of zones
+    base: str | None = None  # the alternative whose [alt] coefficients are 0
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -537,6 +543,32 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     alts = [str(a) for a in alts]  # alternatives: [0, 1, 2] are named "0", "1", "2"
     if len(set(alts)) != len(alts):
         raise SpecError(f"{where}: alternatives are listed more than once")
+    if SHARED in alts:
+        raise SpecError(f"{where}: no alternative may be named {SHARED!r}; utilities: {SHARED}: holds the shared terms")
+    base = raw.get("base")
+    if base is not None:
+        base = str(base)
+        if base not in alts:
+            raise SpecError(f"{where}.base: {base!r} is not one of the alternatives {alts}")
+    if not isinstance(raw.get("utilities"), dict):
+        raise SpecError(f"{where}.utilities: write one entry per alternative, and {SHARED}: for terms they share")
+    if isinstance(raw.get("availability"), dict) and SHARED in raw["availability"]:
+        raise SpecError(f"{where}.availability: {SHARED}: is for utilities; write a condition per alternative")
+    shared = raw["utilities"].get(SHARED)
+    raw = {**raw, "utilities": {k: v for k, v in raw["utilities"].items() if k != SHARED}}
+    if shared is not None:
+        shared = [shared] if isinstance(shared, str) else shared
+        if not isinstance(shared, list) or not shared or not all(isinstance(t, (str, int, float)) for t in shared):
+            raise SpecError(f"{where}.utilities.{SHARED}: write a list of terms, e.g. [p.asc[alt], p.b_cost * od.cost]")
+        if raw.get("alternatives_from"):
+            raise SpecError(
+                f"{where}.utilities.{SHARED}: a model with alternatives_from has one utility for every "
+                f"alternative already; write the terms there"
+            )
+    if base is not None and shared is None:
+        raise SpecError(
+            f"{where}.base: sets the {SHARED}: terms' [alt] coefficients to 0, but utilities has no {SHARED}:"
+        )
     raw = {
         **raw,
         **{
@@ -570,30 +602,32 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         local_trees[lname] = tree
     used.clear()  # only count uses from utilities, availability and filter
 
-    utilities = _expand_block(raw["utilities"], alts, sets, f"{where}.utilities", require_all=True)
+    utilities = _expand_block(raw["utilities"], alts, sets, f"{where}.utilities", require_all=shared is None)
     availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability", require_all=False)
 
     effective: dict[str, Expr] = {}
     alternatives = []
     for alt in alts:
-        src, var = utilities[alt]
         w = f"{where}.{alt}"
-        tree = _parse_expr(src, w, local_trees, (var, alt) if var else None, used)
-        grouped: dict[str | None, list[ast.expr]] = {}
-        for p_node, d_node in _linearise(tree):
-            key = None
-            if p_node is not None:
-                key = _param_key(p_node)
-                effective.setdefault(key, Expr(key, p_node))
-            grouped.setdefault(key, []).append(d_node)
-        terms = []
-        for key, parts in grouped.items():
-            data = parts[0]
-            for extra in parts[1:]:
-                data = ast.BinOp(data, ast.Add(), extra)
-            _fix_locations(data)
-            text = _unparse(data) if key is None else (key if _is_one(data) else f"{key} * {_unparse(data)}")
-            terms.append(Term(key, Expr(_unparse(data), data), text))
+        terms: list[Term] = []
+        written: list[ast.AST] = []
+        if alt in utilities:
+            src, var = utilities[alt]
+            tree = _parse_expr(src, w, local_trees, (var, alt) if var else None, used)
+            terms += _terms(tree, effective, None)
+            written.append(tree)
+        for i, term_src in enumerate(shared or []):
+            s_tree = _parse_expr(
+                term_src, f"{where}.utilities.{SHARED}[{i}] @ {alt}", local_trees, (ALT, alt), used, True, alt == base
+            )
+            if _is_zero(s_tree):  # an [alt] coefficient of the base alternative
+                continue
+            terms += _terms(s_tree, effective, alt)
+            written.append(s_tree)
+        tree = written[0] if written else ast.Constant(0.0)
+        for extra_tree in written[1:]:
+            tree = ast.BinOp(cast(ast.expr, tree), ast.Add(), cast(ast.expr, extra_tree))
+        _fix_locations(tree)
         avail = None
         if alt in availability:
             a_src, a_var = availability[alt]
@@ -612,7 +646,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         s_tree = _parse_expr(body["scale"], f"{where}.nests.{nest_name}", {}, None, set())
         if _has_data_outside_params(s_tree) or not _param_names(s_tree):
             raise SpecError(f"{where}.nests.{nest_name}: the scale must be a parameter, e.g. p.mu_{nest_name}")
-        key = _param_key(s_tree)
+        key = _coef_key(s_tree)
         effective.setdefault(key, Expr(key, s_tree))
         nests.append(Nest(nest_name, key, tuple(members)))
 
@@ -671,7 +705,35 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         logsums=_parse_logsums(raw.get("logsums"), f"{where}.logsums"),
         prepare=_parse_prepare(raw.get("prepare"), f"{where}.prepare"),
         sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
+        base=base,
     )
+
+
+def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
+    """The utility in tree as terms, one per effective coefficient. alt: the alternative
+    a shared (all:) term is for; its terms read `p.b[alt] * x @ alt` in explain."""
+    grouped: dict[str | None, list[ast.expr]] = {}
+    for p_node, d_node in _linearise(tree):
+        key = None
+        if p_node is not None:
+            key = _coef_key(p_node)
+            effective.setdefault(key, Expr(key, p_node))
+        grouped.setdefault(key, []).append(d_node)
+    terms = []
+    for key, parts in grouped.items():
+        data = parts[0]
+        for extra in parts[1:]:
+            data = ast.BinOp(data, ast.Add(), extra)
+        _fix_locations(data)
+        shown = None if key is None else key.split(AT)[0]
+        d_text = _unparse(data)
+        if isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
+            d_text = f"({d_text})"  # b * (x + 1), not b * x + 1
+        text = _unparse(data) if shown is None else (shown if _is_one(data) else f"{shown} * {d_text}")
+        if alt is not None:
+            text = f"{text}{AT}{alt}"
+        terms.append(Term(key, Expr(_unparse(data), data), text))
+    return terms
 
 
 def _parse_sample(raw, where: str) -> Sample | None:
@@ -858,13 +920,16 @@ def _expand_block(block: dict, alts: list, sets: dict, where: str, require_all: 
 class _Expand(ast.NodeTransformer):
     """Substitute loop variables and local names; rewrite od[alt].field and do[alt].field."""
 
-    def __init__(self, locals_, loop, used):
-        self.locals, self.loop, self.used = locals_, loop, used
+    def __init__(self, locals_, loop, used, shared=False, base=False):
+        self.locals, self.loop, self.used, self.shared, self.base = locals_, loop, used, shared, base
 
     def visit_Name(self, node):
         if self.loop and node.id == self.loop[0]:
             v = self.loop[1]  # alternatives [5, 6, 7]: the loop variable is a number
-            return ast.Constant(int(v) if isinstance(v, str) and v.lstrip("-").isdigit() else v)
+            out = ast.Constant(int(v) if isinstance(v, str) and v.lstrip("-").isdigit() else v)
+            if self.shared:  # a shared term's alternative: keys read p.asc[alt] @ walk
+                out._alt = str(v)  # tag read by _coef_key and _param_key
+            return out
         if node.id in self.locals:
             self.used.add(node.id)
             # share the local's tree (no deep copy) and tag it, so parsing stays linear
@@ -890,8 +955,21 @@ class _Expand(ast.NodeTransformer):
         node.args = [self.visit(a) for a in node.args]  # keep function names as they are
         return node
 
+    def visit_Subscript(self, node):
+        # base: the base alternative's [alt] coefficients are 0, whatever the CSV says
+        if (
+            self.base
+            and _is_param_leaf(node)
+            and any(isinstance(i, ast.Name) and i.id == self.loop[0] for i in _index_nodes(node))
+        ):
+            return ast.Constant(0.0)
+        return self.generic_visit(node)
 
-def _parse_expr(source, where, locals_, loop, used) -> ast.AST:
+
+def _parse_expr(source, where, locals_, loop, used, shared: bool = False, base: bool = False) -> ast.AST:
+    """source as a checked tree, with loop variables and local names put in. shared: a
+    term of utilities: all:, its loop being (alt, alternative). base: that alternative is
+    the base one, so its [alt] coefficients become 0."""
     text = " ".join(str(source).split())
     try:
         tree = ast.parse(text, mode="eval")
@@ -899,12 +977,42 @@ def _parse_expr(source, where, locals_, loop, used) -> ast.AST:
         raise SpecError(f"{where}: cannot parse {text!r}: {exc.msg}") from None
     _reject_old_names(tree, where)
     try:
-        body = _Expand(locals_, loop, used).visit(tree.body)
+        body = _Expand(locals_, loop, used, shared, base).visit(tree.body)
     except SpecError as exc:
         raise SpecError(f"{where}: {exc}") from None
+    if base:
+        body = _drop_zeros(body)
     _fix_locations(body)
     _check_expr(body, where, text)
     return body
+
+
+def _is_zero(node) -> bool:
+    return isinstance(node, ast.Constant) and not isinstance(node.value, bool) and node.value == 0
+
+
+def _drop_zeros(node):
+    """node with products by 0 and sums with 0 taken out (the base alternative's [alt]
+    coefficients). Builds new nodes; never changes shared local trees."""
+    if getattr(node, "_local_key", None) is not None:
+        return node
+    if isinstance(node, ast.BinOp):
+        left, right = _drop_zeros(node.left), _drop_zeros(node.right)
+        if isinstance(node.op, ast.Mult) and (_is_zero(left) or _is_zero(right)):
+            return ast.Constant(0.0)
+        if isinstance(node.op, ast.Div) and _is_zero(left):
+            return ast.Constant(0.0)
+        if isinstance(node.op, (ast.Add, ast.Sub)) and _is_zero(right):
+            return left
+        if isinstance(node.op, ast.Add) and _is_zero(left):
+            return right
+        if isinstance(node.op, ast.Sub) and _is_zero(left):
+            return ast.UnaryOp(ast.USub(), right)
+        return ast.BinOp(left, node.op, right)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        operand = _drop_zeros(node.operand)
+        return ast.Constant(0.0) if _is_zero(operand) else ast.UnaryOp(node.op, operand)
+    return node
 
 
 def _fix_locations(body: ast.AST) -> ast.AST:
@@ -960,6 +1068,11 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
             if not _is_param_leaf(node):
                 raise SpecError(f"{where}: only parameters can be indexed (p.name[...]): {ast.unparse(node)!r}")
             for idx in _index_nodes(node):
+                if isinstance(idx, ast.Name) and idx.id == ALT:
+                    raise SpecError(
+                        f"{where}: alt names each alternative only inside utilities: all: (or a template "
+                        f"for alt in <set>): {ast.unparse(node)!r}"
+                    )
                 if not (
                     isinstance(idx, ast.Constant)
                     or (isinstance(idx, ast.Attribute) and isinstance(idx.value, ast.Name) and idx.value.id != PARAM)
@@ -1098,13 +1211,24 @@ def _linearise(node) -> list[tuple]:
     return [(None, node)]
 
 
+def _coef_key(node) -> str:
+    """Key of an effective coefficient: b_cost*wtp_ivt[train], or for a shared term's
+    p.asc[chooser.purpose, alt] at walk, asc[chooser.purpose,alt] @ walk."""
+    alts = {i._alt for n in ast.walk(node) for i in _index_nodes(n) if hasattr(i, "_alt")}
+    key = _param_key(node)
+    return f"{key}{AT}{alts.pop()}" if alts else key
+
+
 def _param_key(node) -> str:
     """Readable key for an effective coefficient: b_cost*wtp_ivt[train]."""
     if _is_param_leaf(node):
         idx = _index_nodes(node)
         if not idx:
             return _param_name(node)
-        parts = [str(i.value) if isinstance(i, ast.Constant) else f"{i.value.id}.{i.attr}" for i in idx]
+        parts = [
+            ALT if hasattr(i, "_alt") else str(i.value) if isinstance(i, ast.Constant) else f"{i.value.id}.{i.attr}"
+            for i in idx
+        ]
         return f"{_param_name(node)}[{','.join(parts)}]"
     if isinstance(node, ast.Constant):
         return repr(node.value)
@@ -1126,6 +1250,18 @@ def _param_key(node) -> str:
 
 def _check_structure(model: ChoiceModel) -> None:
     names = set(model.alternative_names)
+    alt_cols = sorted({r.name for r in model.requires() if r.ns == "alt"})
+    if alt_cols and not model.alternatives_from:
+        raise SpecError(
+            f"{model.name}: reads {', '.join(f'alt.{c}' for c in alt_cols)}, but its alternatives are a list of "
+            f"names with no columns; alt. reads the table a model with alternatives_from chooses from"
+        )
+    table = model.alternatives_table
+    if table is not None and set(alt_cols) - set(table.columns):
+        raise SpecError(
+            f"{model.name}: reads {', '.join(f'alt.{c}' for c in sorted(set(alt_cols) - set(table.columns)))}, "
+            f"which the alternatives grid does not make; it has {table.columns}"
+        )
     if model.alternatives_from and len(model.alternatives) != 1:
         raise SpecError(f"{model.name}: alternatives_from needs exactly one template alternative")
     if model.shadow_price and not model.alternatives_from:

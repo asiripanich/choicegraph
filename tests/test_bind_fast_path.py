@@ -57,10 +57,10 @@ def _reference_param(self, node, template):
         if not idx:
             values = np.full(self.n, self.compiled.parameter(name, ()))
         else:
-            joined = idx[0] if len(idx) == 1 else np.array(["|".join(t) for t in zip(*idx)], dtype=object)
+            joined = idx[0] if len(idx) == 1 else np.array(["/".join(t) for t in zip(*idx)], dtype=object)
             uniq, inverse = np.unique(joined.astype(str), return_inverse=True)
             lookup = np.array(
-                [self.compiled.parameter(name, tuple(u.split("|")) if len(idx) > 1 else (u,)) for u in uniq]
+                [self.compiled.parameter(name, tuple(u.split("/")) if len(idx) > 1 else (u,)) for u in uniq]
             )
             values = lookup[inverse.ravel()] if self.n else np.empty(0)
         self._cache[cache_key] = values

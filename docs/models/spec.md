@@ -11,22 +11,22 @@ od: {orig: chooser.home_zone, dest: chooser.dest_zone, period: chooser.period}
 coefficients: tour_mode.csv
 
 alternatives: [drive_alone, shared_ride, train, bus, ferry, walk, bike]
+base: drive_alone
 sets:
   pt: [train, bus, ferry]
   auto: [drive_alone, shared_ride]
 
 utilities:
+  all:
+    - p.asc[hh.income_group, alt]
   drive_alone: >
-    p.asc_da[hh.income_group]
-    + p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
+    p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
     + p.b_one_car * (hh.cars == 1)
   for alt in pt: >
-    p.asc[alt, hh.income_group]
-    + p.b_cost * (od[alt].fare + p.wtp_ivt[alt] * od[alt].ivt + p.wtp_wait * od[alt].wait) / income_scale
+    p.b_cost * (od[alt].fare + p.wtp_ivt[alt] * od[alt].ivt + p.wtp_wait * od[alt].wait) / income_scale
     + p.b_pass * person.has_transit_pass
   walk: >
-    p.asc_walk[hh.income_group]
-    + p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
+    p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
 
 availability:
   drive_alone: person.licensed_adult and hh.cars > 0
@@ -46,6 +46,7 @@ nests:
 | `type` | `mnl`, `nested_logit` or `joint` (see [group choices](group-and-scheduling.md)) |
 | `unit` | the entity that chooses |
 | `coefficients` | the CSV of parameter values, beside the spec |
+| `base` | the alternative whose `[alt]` coefficients in `utilities: all:` are 0 (see below) |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
 | `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}`; one spec may serve under two names (`logsums: {mode_out: trip_mode.yaml, mode_back: trip_mode.yaml}`) |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
@@ -111,7 +112,7 @@ stream, so they depend only on the chooser.
 
 | name | reads |
 |---|---|
-| `p.name`, `p.name[alt, hh.income_group]` | a parameter from the coefficients CSV, indexed by alternative or data |
+| `p.name`, `p.name[hh.income_group, alt]` | a parameter from the coefficients CSV, indexed by alternative or data; the CSV gives one value per key, `low/bus` |
 | `chooser.x` | a column of the chooser |
 | `hh.x`, `person.x` | a column of a linked entity, by the short name its entity declares with `as:` |
 | `dest.x` | a column of the destination zone |
@@ -124,6 +125,48 @@ stream, so they depend only on the chooser.
 Functions: `log`, `exp`, `min`, `max`, `where`, `clip`, `clamp`, `abs`, `sqrt` and
 `boxcox`. Use `and`, `or` and `not` for conditions; a comparison such as
 `hh.cars == 1` counts as 1 or 0 in a utility.
+
+## Shared terms: `all:`
+
+Many models give every alternative the same variables with its own coefficients:
+a constant, household size, income. Write those once under `all:`, a list of terms
+added to every alternative's utility. Inside it, `alt` names each alternative in
+turn, so `p.asc[alt]` reads the row `asc,walk` for walk and `asc,bus` for bus:
+
+```yaml
+alternatives: [zero, one, two, three]
+base: zero
+utilities:
+  all:
+    - p.asc[alt]
+    - p.b_workers[alt] * hh.workers
+    - p.b_income[hh.income_band, alt]
+    - p.b_density * dest.density      # one coefficient, the same for every alternative
+  three: p.b_large_home * hh.rooms    # added to three's shared terms
+```
+
+- An alternative with no entry of its own gets the shared terms only.
+- `base: zero` makes every `[alt]` coefficient 0 for `zero`, even where a `*` row
+  in the CSV would match it, so the CSV needs no rows for it. Terms without `[alt]`
+  still count for the base.
+- Each shared variable is worked out once and multiplied by each alternative's
+  coefficient.
+- Explain output names a shared term at each alternative as `term @ alternative`:
+  the choice log's reasons, which `choicegraph explain` lists, by coefficient
+  (`b_workers[alt] @ two`), and `BoundModel.explain` by whole term
+  (`b_workers[alt] * hh.workers @ two`). Each line traces to its CSV row.
+- `alt` means the alternative only inside `all:` (and in a template's
+  `for alt in ...`). `alt.x` is a column of an alternatives table, which a list of
+  named alternatives does not have.
+- Write `all:` as a block list (`- term` lines): in YAML's `[...]` form, the
+  brackets of `p.asc[alt]` break the list.
+- No alternative may be named `all`. A model with `alternatives_from:` has one
+  utility for every alternative already, so it takes no `all:`.
+
+Several keys go in the order the spec writes them, so `p.asc[chooser.purpose, alt]`
+reads rows like `asc,work/walk`, `asc,*/bike` and `asc,school|shop/*`; see
+[coefficients](coefficients.md) for how rows match. `choicegraph coefficients
+SPEC asc` prints such a parameter as a table of keys by alternatives.
 
 ## Templates
 

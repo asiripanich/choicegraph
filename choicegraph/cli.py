@@ -8,6 +8,7 @@ choicegraph run     examples/urban --out runs/base  # the run order in project.y
 choicegraph run     examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
 choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
 choicegraph explain runs/base tour_mode --year 2031 --shares
+choicegraph coefficients examples/urban/packages/travel/models/auto_ownership.yaml asc
 """
 
 from __future__ import annotations
@@ -135,6 +136,21 @@ def cmd_explain(args) -> int:
     return 0
 
 
+def cmd_coefficients(args) -> int:
+    import polars as pl
+
+    from .engine import compile_model
+    from .spec import load_spec
+
+    compiled = compile_model(load_spec(args.spec))
+    names = args.names or sorted({n for n in compiled.coefficients["name"].to_list()})
+    with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_hide_dataframe_shape=True, tbl_hide_column_data_types=True):
+        for name in names:
+            print(f"{name}:")
+            print(compiled.coefficient_table(name))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     ap = argparse.ArgumentParser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
@@ -182,6 +198,13 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--top", type=int, default=2)
     e.add_argument("--shares", action="store_true", help="print shares by option instead")
     e.set_defaults(fn=cmd_explain)
+
+    c = sub.add_parser(
+        "coefficients", help="print a spec's coefficients: by key and alternative for p.name[..., alt] in all:"
+    )
+    c.add_argument("spec", help="a model's spec file; its coefficients: CSV is read")
+    c.add_argument("names", nargs="*", help="parameters to show (default: all)")
+    c.set_defaults(fn=cmd_coefficients)
     return ap
 
 
