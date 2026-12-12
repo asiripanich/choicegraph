@@ -45,7 +45,7 @@ def test_mixed_shape_and_or(ctx):
 def test_alt_reads_the_alternatives_table(ctx):
     col = [c for c in ctx.table("zones").columns if c != "zone_id"][0]
     def dest_model(expr):
-        spec = parse_spec({"model": "d", "choosers": "tours", "alternatives_from": "zones",
+        spec = parse_spec({"model": "d", "unit": "tours", "alternatives_from": "zones",
                            "od": {"orig": "chooser.home_zone"}, "alternatives": ["zone"],
                            "utilities": {"zone": expr}})
         return compile_model(spec, {"b": 1.0}).bind(ctx).utilities()

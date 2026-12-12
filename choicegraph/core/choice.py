@@ -3,7 +3,7 @@
 Two kinds of model run here:
 
 * named alternatives (tour mode, car ownership, survive or die): any spec the
-  engine already reads, in either format;
+  engine already reads;
 * choices among entities (firms choosing buildings, households choosing
   zones), written in the plan's grammar:
 
@@ -40,7 +40,7 @@ from ..data import DataError
 from ..engine import CompiledModel, compile_model
 from ..rng import RandomStreams
 from ..spec import (FUNCTIONS, PARAM, Alternative, ChoiceModel, Expr, SpecError, Term, _is_one, _linearise,
-                    _param_key, _parse_v2_expr, load_spec)
+                    _param_key, _parse_expr, load_spec)
 from . import expr as cexpr
 from .capacity import Capacity, CapacityResult, balance
 
@@ -172,7 +172,7 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
         raise SpecError(f"{name}.utility: cannot parse: {exc.msg}") from None
     rw = _Rewrite(f"{name}.utility")
     tree = ast.fix_missing_locations(rw.visit(tree))
-    body = _parse_v2_expr(ast.unparse(tree), f"{name}.utility", {}, None, set())
+    body = _parse_expr(ast.unparse(tree), f"{name}.utility", {}, None, set())
     effective, grouped = {}, {}
     for p_node, d_node in _linearise(body):
         key = None
@@ -194,7 +194,7 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
     spec = ChoiceModel(name=name, choosers=chooser,
                        alternatives=(Alternative(ALT, tuple(terms), None, Expr(ast.unparse(body), body)),),
                        alternatives_from=alts, coefficients=coefficients if isinstance(coefficients, str) else None,
-                       effective=effective, format=2)
+                       effective=effective)
     cap = Capacity.parse(raw["capacity"], name) if raw.get("capacity") else None
     model = EntityChoice(spec, chooser, cfilter, alts, afilter, rw.measures, cap, source)
     model.inline_parameters = coefficients if isinstance(coefficients, dict) else None

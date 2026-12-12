@@ -67,12 +67,12 @@ def project(ctx: DataContext) -> DataContext:
 # ---------------------------------------------------------------- spec
 BASE_YAML = """
 model: d
-choosers: tours
+unit: tours
 alternatives_from: zones
 od: {orig: chooser.home_zone}
-alternatives:
-  zone:
-    utility: b * od.dist
+alternatives: [zone]
+utilities:
+  zone: p.b * od.dist
 """
 
 
@@ -98,11 +98,12 @@ def test_spec_rejects_bad_shadow_price(block, message):
 def test_shadow_price_needs_destination_model():
     yaml = """
 model: m
-choosers: tours
+unit: tours
 shadow_price: {target: dest.jobs}
-alternatives:
-  a: {utility: '0'}
-  b: {utility: '1'}
+alternatives: [a, b]
+utilities:
+  a: '0'
+  b: '1'
 """
     with pytest.raises(SpecError, match="alternatives_from"):
         parse_spec(safe_load(yaml))

@@ -92,10 +92,10 @@ def test_missing_return_skim_is_reported(ctx):
 
 
 def test_return_leg_is_refused_for_destination_choice(ctx):
-    spec = parse_spec({"model": "dest_back", "choosers": "tours", "alternatives_from": "zones",
+    spec = parse_spec({"model": "dest_back", "unit": "tours", "alternatives_from": "zones",
                        "od": {"orig": "chooser.home_zone", "period": "chooser.period",
                               "back_period": "chooser.back_period"},
-                       "alternatives": {"zone": {"utility": "b * do.asym"}}})
+                       "alternatives": ["zone"], "utilities": {"zone": "p.b * do.asym"}})
     with pytest.raises(SpecError, match=r"do\. \(return leg\) is not supported with alternatives_from"):
         compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
 
@@ -122,17 +122,14 @@ def test_old_names_are_errors_that_name_the_new_one(utility, old, new):
                     "utilities": {"a": utility, "z": "0 * p.b"}})
 
 
-def test_old_names_are_errors_in_templates_format_1_and_refs():
+def test_old_names_are_errors_in_templates_and_refs():
     with pytest.raises(SpecError, match=r"'skim_back\.' was renamed; write 'do\.'"):
         parse_spec({"model": "rt", "unit": "tours", "od": OD,
                     "alternatives": ["train", "bus"], "sets": {"pt": ["train", "bus"]},
                     "utilities": {"for alt in pt": "p.b * (od[alt].asym + skim_back[alt].asym)"}})
-    with pytest.raises(SpecError, match=r"'skim\.' was renamed; write 'od\.'"):
-        parse_spec({"model": "v1", "choosers": "tours", "od": OD,
-                    "alternatives": {"a": {"utility": "b * skim.asym"}, "z": {"utility": "0"}}})
     with pytest.raises(SpecError, match=r"'skim\.' was renamed"):
-        parse_spec({"model": "v1", "choosers": "tours", "od": OD, "segment_by": "skim.asym",
-                    "alternatives": {"a": {"utility": "b * od.asym"}, "z": {"utility": "0"}}})
+        parse_spec({"model": "rt", "unit": "tours", "od": {**OD, "dest": "skim.asym"},
+                    "alternatives": ["a", "z"], "utilities": {"a": "p.b * od.asym", "z": "0 * p.b"}})
 
 
 def test_local_names_cannot_shadow_namespaces():

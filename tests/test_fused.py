@@ -32,35 +32,37 @@ def test_terms_are_sorted_by_what_they_vary_with():
     assert f.summary() == {"od": 8, "segment": 5, "mixed": 2, "od_factors": 8}
 
 
-def _mode_variant(**alts):
-    raw = {"model": "tour_mode", "choosers": "tours",
+def _mode_variant(availability=None, **alts):
+    utilities = {"car": "p.b_ivt * od.car_time", "walk": "p.asc_walk + p.b_walk * od.dist", **alts}
+    raw = {"model": "tour_mode", "unit": "tours",
            "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
-           "alternatives": {"car": "b_ivt * od.car_time", "walk": "asc_walk + b_walk * od.dist", **alts}}
+           "alternatives": list(utilities), "utilities": utilities, "availability": availability or {}}
     return parse_spec(raw)
 
 
 def _compile(spec):
-    names = spec.coefficient_names()
+    names = spec.parameter_names()
     return compile_model(spec, {n: (0.5 if n.startswith("mu") else -0.1) for n in names})
 
 
 def test_non_separable_mixed_term_is_refused():
-    m = _compile(_mode_variant(pt="asc_pt + b_x * min(od.dist, hh.income_k)"))
+    m = _compile(_mode_variant(pt="p.asc_pt + p.b_x * min(od.dist, hh.income_k)"))
     with pytest.raises(FusedSpecError, match="not a simple product"):
         compile_fused(dest, m)
 
 
 def test_mixed_availability_is_refused():
-    m = _compile(_mode_variant(pt={"utility": "asc_pt", "available": "od.dist < hh.income_k"}))
+    m = _compile(_mode_variant(pt="p.asc_pt", availability={"pt": "od.dist < hh.income_k"}))
     with pytest.raises(FusedSpecError, match="availability"):
         compile_fused(dest, m)
 
 
 def test_deep_nests_are_refused():
-    raw = {"model": "tour_mode", "choosers": "tours",
+    raw = {"model": "tour_mode", "unit": "tours",
            "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
-           "alternatives": {"a": "k_a * od.dist", "b": "k_b * od.dist", "c": "k_c * od.dist"},
-           "nests": {"inner": {"scale": "mu_i", "members": ["a", "b"]},
-                     "outer": {"scale": "mu_o", "members": ["inner", "c"]}}}
+           "alternatives": ["a", "b", "c"],
+           "utilities": {"a": "p.k_a * od.dist", "b": "p.k_b * od.dist", "c": "p.k_c * od.dist"},
+           "nests": {"inner": {"scale": "p.mu_i", "members": ["a", "b"]},
+                     "outer": {"scale": "p.mu_o", "members": ["inner", "c"]}}}
     with pytest.raises(FusedSpecError, match="deeper than one level"):
         compile_fused(dest, _compile(parse_spec(raw)))

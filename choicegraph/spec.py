@@ -2,9 +2,8 @@
 
 Pure description: no data, no numpy, no I/O beyond reading the spec file.
 A spec is parsed into an immutable intermediate representation (IR) that the
-engine compiles. Two file formats produce the same IR.
-
-Format 2 (recommended), recognised by a `utilities:` block:
+engine compiles. A spec is a YAML file with one utility per alternative under
+`utilities:`:
 
 * p.name, p.name[i, j]   -> parameters, optionally indexed by an alternative
                             or by data (p.asc[alt, person.income_group])
@@ -18,9 +17,7 @@ Format 2 (recommended), recognised by a `utilities:` block:
 * functions              -> log, exp, min, max, where, clip, clamp, abs,
                             sqrt, boxcox
 
-Format 1 (original): bare names are coefficients, one per additive term.
-
-Both are reduced to the same form: every utility is a sum of terms
+Every utility is reduced to a sum of terms
     effective coefficient x data expression
 where an effective coefficient is an expression of parameters (b_cost, or
 b_cost * wtp_ivt[train] in willingness-to-pay space) and a data expression
@@ -64,11 +61,10 @@ FUNCTIONS = {"log", "exp", "min", "max", "where", "clip", "clamp", "abs", "sqrt"
 
 _ALLOWED_NODES = (
     ast.Expression, ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.Call,
-    ast.Name, ast.Attribute, ast.Constant, ast.Load,
+    ast.Name, ast.Attribute, ast.Constant, ast.Load, ast.Subscript, ast.Tuple,
     ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.USub, ast.UAdd, ast.Not,
     ast.And, ast.Or, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE,
 )
-_ALLOWED_NODES_V2 = _ALLOWED_NODES + (ast.Subscript, ast.Tuple)
 _TEMPLATE = re.compile(r"for\s+([A-Za-z_]\w*)\s+in\s+([A-Za-z_]\w*)")
 
 
@@ -127,7 +123,7 @@ class Alternative:
     name: str
     terms: tuple[Term, ...]
     available: Expr | None = None
-    utility: Expr | None = None   # the expanded utility as written (format 2)
+    utility: Expr | None = None   # the expanded utility as written
 
 
 @dataclass(frozen=True)
@@ -162,11 +158,9 @@ class ChoiceModel:
     filter: Expr | None = None
     od: dict = field(default_factory=dict)        # {"orig": Ref, "dest": Ref, "period": Ref | str}
     alternatives_from: str | None = None          # e.g. "zones" for destination choice
-    segment_by: Ref | None = None                 # format 1 only
     coefficients: str | None = None               # path, resolved relative to the spec file
     effective: dict = field(default_factory=dict)  # key -> Expr over parameters
     notes: tuple[str, ...] = ()                   # parse-time warnings
-    format: int = 1
     shadow_price: ShadowPrice | None = None       # destination models only
     # sub-model logsums evaluated per alternative (alternatives_from models):
     # sub-model name -> {sub-model chooser column: Ref to an alternatives-table column (alt.x)}
@@ -194,8 +188,6 @@ class ChoiceModel:
                 names |= t.expr.params
         return names
 
-    coefficient_names = parameter_names     # format 1 name, kept for callers
-
     def requires(self) -> set[Ref]:
         """Every data reference the model needs, derived from the expressions."""
         refs: set[Ref] = set()
@@ -212,8 +204,6 @@ class ChoiceModel:
             value = self.od.get(key)
             if isinstance(value, Ref):
                 refs.add(value)
-        if self.segment_by:
-            refs.add(self.segment_by)
         if self.shadow_price:
             refs.add(self.shadow_price.target)
             if self.shadow_price.segment:
@@ -234,44 +224,14 @@ def load_spec(path: str | Path) -> ChoiceModel:
 
 
 def parse_spec(raw: dict) -> ChoiceModel:
-    model = _parse_v2(raw) if "utilities" in raw else _parse_v1(raw)
+    if "utilities" not in raw:
+        raise SpecError(f"{raw.get('model', 'spec')}: needs a utilities: block with one utility per alternative")
+    model = _parse_spec(raw)
     _check_structure(model)
     return model
 
 
-# ================================================================ format 1
-def _parse_v1(raw: dict) -> ChoiceModel:
-    name = raw["model"]
-    alts = []
-    for alt_name, body in raw["alternatives"].items():
-        body = body if isinstance(body, dict) else {"utility": body}
-        terms = parse_utility(body["utility"], where=f"{name}.{alt_name}")
-        avail = parse_expr(body["available"], where=f"{name}.{alt_name}.available") if "available" in body else None
-        alts.append(Alternative(alt_name, terms, avail))
-
-    nests = tuple(Nest(n, b["scale"], tuple(b["members"])) for n, b in (raw.get("nests") or {}).items())
-    od = {}
-    for key, value in (raw.get("od") or {}).items():
-        od[key] = _parse_ref(value, where=f"{name}.od.{key}") if "." in str(value) else value
-
-    coefs = {t.coef for a in alts for t in a.terms if t.coef} | {n.scale for n in nests}
-    effective = {c: Expr(c, _param_leaf(c)) for c in coefs}
-    return ChoiceModel(
-        name=name,
-        choosers=raw["choosers"],
-        alternatives=tuple(alts),
-        nests=nests,
-        filter=parse_expr(raw["filter"], where=f"{name}.filter") if raw.get("filter") else None,
-        od=od,
-        alternatives_from=raw.get("alternatives_from"),
-        segment_by=_parse_ref(raw["segment_by"], where=f"{name}.segment_by") if raw.get("segment_by") else None,
-        coefficients=raw.get("coefficients"),
-        effective=effective,
-        format=1,
-        shadow_price=_parse_shadow_price(raw.get("shadow_price"), name),
-    )
-
-
+# ================================================================ parsing
 def _parse_shadow_price(raw, where: str) -> ShadowPrice | None:
     if raw is None:
         return None
@@ -291,49 +251,6 @@ def _parse_shadow_price(raw, where: str) -> ShadowPrice | None:
     return ShadowPrice(target, segment)
 
 
-def parse_expr(source: str, where: str = "") -> Expr:
-    """Parse a format-1 data-only expression (no coefficients allowed)."""
-    tree = _parse(source, where)
-    coefs = _coef_names(tree.body)
-    if coefs:
-        raise SpecError(f"{where}: coefficients {sorted(coefs)} not allowed here: {source!r}")
-    return Expr(source, tree.body)
-
-
-def parse_utility(source: str, where: str = "") -> tuple[Term, ...]:
-    """Format 1: split a utility into additive terms, each linear in one coefficient."""
-    tree = _parse(" ".join(str(source).split()), where)
-    terms = []
-    for sign, node in _additive_terms(tree.body):
-        coef, data = _split_coefficient(node, where, source)
-        if sign < 0:
-            data = ast.UnaryOp(op=ast.USub(), operand=data)
-        data = ast.fix_missing_locations(data)
-        text = ("-" if sign < 0 else "") + ast.unparse(node)
-        terms.append(Term(coef, Expr(ast.unparse(data), data), text))
-    return tuple(terms)
-
-
-def _parse(source: str, where: str) -> ast.Expression:
-    try:
-        tree = ast.parse(str(source), mode="eval")
-    except SyntaxError as exc:
-        raise SpecError(f"{where}: cannot parse {source!r}: {exc.msg}") from None
-    _reject_old_names(tree, where)
-    for node in ast.walk(tree):
-        if not isinstance(node, _ALLOWED_NODES):
-            raise SpecError(f"{where}: '{type(node).__name__}' is not allowed in specs: {source!r}")
-        if isinstance(node, ast.Call):
-            if not isinstance(node.func, ast.Name) or node.func.id not in FUNCTIONS:
-                raise SpecError(f"{where}: unknown function in {source!r}; allowed: {sorted(FUNCTIONS)}")
-            if node.keywords:
-                raise SpecError(f"{where}: keyword arguments are not allowed: {source!r}")
-        if isinstance(node, ast.Attribute):
-            if not isinstance(node.value, ast.Name) or node.value.id not in NAMESPACES:
-                raise SpecError(f"{where}: unknown namespace in {ast.unparse(node)!r}; allowed: {sorted(NAMESPACES)}")
-    return tree
-
-
 def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:
     ns, _, name = str(text).partition(".")
     if ns in OLD_NAMESPACES:
@@ -343,66 +260,11 @@ def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:
     return Ref(ns, name)
 
 
-def _coef_names(node: ast.AST) -> set[str]:
-    """Format 1: bare names that are not function names and not namespace prefixes."""
-    namespace_ids = {id(n.value) for n in ast.walk(node) if isinstance(n, ast.Attribute)}
-    func_ids = {id(n.func) for n in ast.walk(node) if isinstance(n, ast.Call)}
-    return {
-        n.id for n in ast.walk(node)
-        if isinstance(n, ast.Name) and id(n) not in namespace_ids and id(n) not in func_ids
-    }
-
-
-def _additive_terms(node: ast.AST, sign: int = 1):
-    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
-        yield from _additive_terms(node.left, sign)
-        yield from _additive_terms(node.right, sign if isinstance(node.op, ast.Add) else -sign)
-    else:
-        yield sign, node
-
-
-def _split_coefficient(node: ast.AST, where: str, source: str):
-    """Format 1: return (coefficient, data_expr) for a term linear in one coefficient."""
-    coefs = _coef_names(node)
-    if not coefs:
-        return None, node
-    if len(coefs) > 1 or _count_coef_uses(node) > 1:
-        raise SpecError(f"{where}: term {ast.unparse(node)!r} must contain exactly one coefficient")
-
-    def split(n):
-        if isinstance(n, ast.Name) and n.id in coefs:
-            return n.id, ast.Constant(1.0)
-        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Mult):
-            if _coef_names(n.left):
-                c, d = split(n.left)
-                return c, ast.BinOp(d, ast.Mult(), n.right)
-            c, d = split(n.right)
-            return c, ast.BinOp(n.left, ast.Mult(), d)
-        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div) and not _coef_names(n.right):
-            c, d = split(n.left)
-            return c, ast.BinOp(d, ast.Div(), n.right)
-        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
-            c, d = split(n.operand)
-            return c, ast.UnaryOp(ast.USub(), d)
-        raise SpecError(
-            f"{where}: term {ast.unparse(node)!r} is not linear in its coefficient "
-            f"(coefficients may only be multiplied, or divided by data)"
-        )
-
-    return split(node)
-
-
-def _count_coef_uses(node: ast.AST) -> int:
-    names = _coef_names(node)
-    return sum(1 for n in ast.walk(node) if isinstance(n, ast.Name) and n.id in names)
-
-
-# ================================================================ format 2
-def _parse_v2(raw: dict) -> ChoiceModel:
+def _parse_spec(raw: dict) -> ChoiceModel:
     name = raw["model"]
     where = name
-    if raw.get("shadow_price"):
-        raise SpecError(f"{where}: shadow_price is only available in format 1 destination models for now")
+    if not raw.get("unit"):
+        raise SpecError(f"{where}: needs unit: (the table of choosers, e.g. tours)")
     alts = raw.get("alternatives")
     if not isinstance(alts, list) or not alts:
         raise SpecError(f"{where}: alternatives must be a list of names")
@@ -422,7 +284,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         if (not str(lname).isidentifier() or lname in FUNCTIONS or lname == PARAM
                 or lname in NAMESPACES or lname in OLD_NAMESPACES):
             raise SpecError(f"{where}.derived: {lname!r} is not a valid local name")
-        tree = _parse_v2_expr(src, f"{where}.derived.{lname}", local_trees, None, used)
+        tree = _parse_expr(src, f"{where}.derived.{lname}", local_trees, None, used)
         if _param_names(tree):
             raise SpecError(f"{where}.derived.{lname}: derived variables are data only; "
                             f"put parameters in the utility")
@@ -438,7 +300,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
     for alt in alts:
         src, var = utilities[alt]
         w = f"{where}.{alt}"
-        tree = _parse_v2_expr(src, w, local_trees, (var, alt) if var else None, used)
+        tree = _parse_expr(src, w, local_trees, (var, alt) if var else None, used)
         grouped: dict[str | None, list[ast.AST]] = {}
         for p_node, d_node in _linearise(tree):
             key = None
@@ -458,7 +320,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         avail = None
         if alt in availability:
             a_src, a_var = availability[alt]
-            a_tree = _parse_v2_expr(a_src, f"{w}.available", local_trees, (a_var, alt) if a_var else None, used)
+            a_tree = _parse_expr(a_src, f"{w}.available", local_trees, (a_var, alt) if a_var else None, used)
             if _param_names(a_tree):
                 raise SpecError(f"{w}.available: availability conditions are data only")
             avail = Expr(_unparse(a_tree), a_tree)
@@ -470,7 +332,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
             body = {"scale": body, "members": nest_name}
         members = body["members"]
         members = sets[members] if isinstance(members, str) else list(members)
-        s_tree = _parse_v2_expr(body["scale"], f"{where}.nests.{nest_name}", {}, None, set())
+        s_tree = _parse_expr(body["scale"], f"{where}.nests.{nest_name}", {}, None, set())
         if _has_data_outside_params(s_tree) or not _param_names(s_tree):
             raise SpecError(f"{where}.nests.{nest_name}: the scale must be a parameter, e.g. p.mu_{nest_name}")
         key = _param_key(s_tree)
@@ -485,7 +347,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
 
     filt = None
     if raw.get("filter"):
-        f_tree = _parse_v2_expr(raw["filter"], f"{where}.filter", local_trees, None, used)
+        f_tree = _parse_expr(raw["filter"], f"{where}.filter", local_trees, None, used)
         filt = Expr(_unparse(f_tree), f_tree)
 
     od = {}
@@ -504,7 +366,7 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         logsum_inputs[str(sub)] = refs
     return ChoiceModel(
         name=name,
-        choosers=raw.get("unit") or raw.get("choosers"),
+        choosers=raw["unit"],
         alternatives=tuple(alternatives),
         nests=tuple(nests),
         filter=filt,
@@ -512,8 +374,8 @@ def _parse_v2(raw: dict) -> ChoiceModel:
         coefficients=raw.get("coefficients"),
         effective=effective,
         notes=notes,
-        format=2,
-        alternatives_from=raw.get("alternatives_from"),   # format 2 destination and other table-based models
+        alternatives_from=raw.get("alternatives_from"),   # destination and other table-based models
+        shadow_price=_parse_shadow_price(raw.get("shadow_price"), name),
         logsum_inputs=logsum_inputs,
     )
 
@@ -578,7 +440,7 @@ class _Expand(ast.NodeTransformer):
         return node
 
 
-def _parse_v2_expr(source, where, locals_, loop, used) -> ast.AST:
+def _parse_expr(source, where, locals_, loop, used) -> ast.AST:
     text = " ".join(str(source).split())
     try:
         tree = ast.parse(text, mode="eval")
@@ -590,7 +452,7 @@ def _parse_v2_expr(source, where, locals_, loop, used) -> ast.AST:
     except SpecError as exc:
         raise SpecError(f"{where}: {exc}") from None
     _fix_locations(body)
-    _check_v2(body, where, text)
+    _check_expr(body, where, text)
     return body
 
 
@@ -627,10 +489,10 @@ def _walk_own(body: ast.AST):
         stack.extend(ast.iter_child_nodes(n))
 
 
-def _check_v2(body: ast.AST, where: str, text: str) -> None:
+def _check_expr(body: ast.AST, where: str, text: str) -> None:
     allowed_names = set()
     for node in _walk_own(body):
-        if not isinstance(node, _ALLOWED_NODES_V2):
+        if not isinstance(node, _ALLOWED_NODES):
             raise SpecError(f"{where}: '{type(node).__name__}' is not allowed in specs: {text!r}")
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in FUNCTIONS:

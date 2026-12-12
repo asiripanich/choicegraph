@@ -1,4 +1,4 @@
-# MTC-lite tour mode choice in stmchoice format 2.
+# MTC-lite tour mode choice as a choicegraph spec.
 # Same model as the ActivitySim config in asim/configs_lite: 7 modes, 3 nests,
 # purpose-specific coefficients, round-trip skims (out leg at the outbound period,
 # return leg at the inbound period). Numbers written inline are ActivitySim's

@@ -9,8 +9,8 @@ No pandas.
 
 ```
 choicegraph/
-  spec.py      model specification layer: two file formats -> one immutable IR
-               (format 2: p. parameters, indexes, templates, derived locals)
+  spec.py      model specification layer: YAML spec -> one immutable IR
+               (p. parameters, indexes, templates, derived locals)
   data.py      data layer (Polars): schemas with dtype checks, derived variables
                as Polars expressions, ID-column lookups, memory-mapped skims
   engine.py    NumPy reference engine: compile, bind, utilities, probabilities,
@@ -28,10 +28,9 @@ examples/
   specs/*.yaml, coefficients/*.csv   tour mode, work destination, car ownership,
                                      tour frequency; work_destination_sp.yaml adds
                                      a shadow_price block (jobs by income group)
-  specs_v2/tour_mode.yaml            7 modes in format 2: WTP space, constants by
-                                     income group, a PT template, Box-Cox walk
-  specs_v2/tour_mode_compat.yaml     the format-1 tour mode model in format 2
-  specs_v2/user_draft*.yaml          the draft as received, and with the fixes
+  specs/tour_mode_wtp.yaml           7 modes: WTP space, constants by income
+                                     group, a PT template, Box-Cox walk
+  specs/user_draft*.yaml             the draft as received, and with the fixes
                                      that make it load
   toy_data.py                        synthetic data: individuals (build_context)
                                      or weighted segments (build_fractional_context)
@@ -42,7 +41,7 @@ examples/
   bench_fused.py                     NumPy path vs Numba kernel at growing zone counts
   inspect_spec.py                    what the parser made of a spec
 tests/                               tests: api, data, fractional, fused,
-                                     shadow, spec_v2
+                                     shadow, spec
 ```
 
 Run:
@@ -55,15 +54,16 @@ PYTHONPATH=.. python run_example.py
 PYTHONPATH=.. python run_fractional.py
 PYTHONPATH=.. python run_shadow_pricing.py
 PYTHONPATH=.. python bench_fused.py 8 50 100 150 400 1000
-NUMPY_MAX_ZONES=100 PYTHONPATH=.. python bench_fused.py v2 8 50 100 400 1000
-PYTHONPATH=.. python inspect_spec.py specs_v2/user_draft.yaml
+NUMPY_MAX_ZONES=100 PYTHONPATH=.. python bench_fused.py wtp 8 50 100 400 1000
+PYTHONPATH=.. python inspect_spec.py specs/user_draft.yaml
 ```
 
 The first kernel call compiles it (a few seconds); the result is cached on disk.
 
-## Spec format 2
+## Specs
 
-Recognised by a `utilities:` block. Parameters carry a `p.` prefix and can be
+A spec lists its alternatives and gives one utility per alternative under
+`utilities:`. Parameters carry a `p.` prefix and can be
 indexed by alternatives and by data: `p.asc[alt, person.income_group]`.
 `for alt in pt:` writes one utility for every alternative in the set `pt`;
 `od[alt].fare` means the skim `<alt>_fare`. Local names go under `derived:`
@@ -79,8 +79,7 @@ tracing, the design matrix and the compiled kernel all keep working.
 
 The coefficients file has columns `name, index, value`. index joins index
 values with `|` (`train|low`); `*` matches anything in its position, a lone `*`
-matches any index, and the most specific row wins. Format-1 files call the
-column `segment`.
+matches any index, and the most specific row wins.
 
 ## Data layer
 
@@ -156,7 +155,7 @@ a fractional run. Specs do not change.
 
 ## Shadow pricing
 
-A destination spec (format 1) can carry a `shadow_price` block:
+A destination spec (`alternatives_from`) can carry a `shadow_price` block:
 
 ```yaml
 shadow_price:
@@ -219,11 +218,15 @@ than `coef * logsum.<mode model>`. Those models use the NumPy path.
 ## Specs are YAML only
 
 Specs are written in YAML only (decided 2026-12-12). The Python spec builder was
-removed: on ActivitySim's full MTC tour mode model a format-2 Python front end gave
+removed: on ActivitySim's full MTC tour mode model a Python front end gave
 the same compiled model as the YAML, but the YAML read more directly for people who
 don't write Python. Python stays for steps, not for specs.
 
-Not in the prototype: shadow pricing in format 2 specs, format 2 for destination models (alternatives_from) and
+There is one YAML layout (decided 2026-12-12). The original layout, with bare
+coefficient names, a mapping of alternatives with `utility:` and `segment_by:`,
+was retired; a parameter that varies by segment is written `p.b_ivt[chooser.purpose]`.
+
+Not in the prototype:
 estimation export for models with parameters inside data
 transforms, JAX backend, sampling of alternatives, explicit error
 terms for nested logit, logsums by car level, OMX/Zarr readers, multiprocess runs.

@@ -1,6 +1,6 @@
-# Tour mode choice in format 2, on the toy data: willingness-to-pay space,
+# Tour mode choice on the toy data: willingness-to-pay space,
 # constants indexed by income group, one template for the PT sub-modes,
-# Box-Cox walk distance. Same name as the format-1 model, so the work
+# Box-Cox walk distance. Same name as examples/specs/tour_mode.yaml, so the work
 # destination model can use its logsum.
 model: tour_mode
 type: nested_logit

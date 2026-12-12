@@ -9,7 +9,7 @@ Generic and stateless: contains no model-specific code. The flow is
     bound.branch(...) / expected(...) / aggregate(...)         # fractional runs
 
 Utilities are linear in parameters: U[n, j] = X[n, j, :] @ beta[n, :] + fixed[n, j].
-beta varies by chooser only when the spec is segmented.
+beta varies by chooser only when a parameter is indexed by data.
 
 Tables come in and go out as Polars DataFrames; all maths is NumPy. The
 compiled production path for destination x mode lives in fused.py (Numba).
@@ -60,16 +60,15 @@ def load_coefficients(path: str | Path) -> pl.DataFrame:
 
     index holds the values a parameter is indexed by, joined with "|", for
     example "train|low" for p.asc[train, person.income_group]. "*" matches any
-    value in that position, and a lone "*" matches any index. Format-1 files
-    call the column segment; it is read as a one-position index.
+    value in that position, and a lone "*" matches any index.
     """
-    df = pl.read_csv(path, comment_prefix="#", schema_overrides={"index": pl.String, "segment": pl.String})
+    df = pl.read_csv(path, comment_prefix="#", schema_overrides={"index": pl.String})
     return _normalise_coefs(df, str(path))
 
 
 def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFrame:
     if "index" not in df.columns:
-        df = df.rename({"segment": "index"}) if "segment" in df.columns else df.with_columns(index=pl.lit(""))
+        df = df.with_columns(index=pl.lit(""))
     df = df.with_columns(pl.col("index").cast(pl.String).fill_null("").str.strip_chars(),
                          pl.col("value").cast(pl.Float64)).select("name", "index", "value")
     dupes = df.filter(df.select("name", "index").is_duplicated())
@@ -211,9 +210,6 @@ def compile_model(spec: ChoiceModel, coefficients=None,
     missing = sorted(needed - have)
     if missing:
         raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
-    if spec.format == 1 and not spec.segment_by and table.filter(
-            (pl.col("index") != "") & (pl.col("index") != "*")).height:
-        raise SpecError(f"{spec.name}: coefficient file is segmented but the spec has no segment_by")
     warnings = list(spec.notes)
     warnings += [f"{spec.name}: coefficient {c!r} is in the file but unused" for c in sorted(have - needed)]
     return CompiledModel(spec, table, dict(submodels or {}), warnings)
@@ -441,8 +437,6 @@ class BoundModel:
                     idx.append((np.array([str(e.value)]), np.zeros(self.n, dtype=np.int64)))
                 else:
                     idx.append(self._factor(Ref(e.value.id, e.attr)))
-        elif self.spec.segment_by is not None:          # format 1: every parameter by segment
-            idx.append(self._factor(self.spec.segment_by))
         cache_key = ("param", ast.unparse(node))
         if cache_key not in self._cache:
             if not idx:

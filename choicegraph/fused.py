@@ -482,7 +482,7 @@ def compile_fused(dest: CompiledModel, mode: CompiledModel) -> FusedDestinationM
     for t in dspec.alternatives[0].terms:
         refs = _refs(t.expr.tree)
         if any(r.ns == "logsum" for r in refs):
-            if refs != {Ref("logsum", mspec.name)} or ast.unparse(t.expr.tree) != f"1.0 * logsum.{mspec.name}":
+            if refs != {Ref("logsum", mspec.name)} or ast.unparse(t.expr.tree) != f"logsum.{mspec.name}":
                 raise FusedSpecError(f"{dspec.name}: the logsum term must be 'coef * logsum.{mspec.name}'")
             logsum_coef = t.coef
             continue
@@ -504,7 +504,7 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
         sub = node if isinstance(node, ast.Subscript) else None
         name = (sub.value if sub else node).attr
         elts = [] if sub is None else (sub.slice.elts if isinstance(sub.slice, ast.Tuple) else [sub.slice])
-        if any(not isinstance(e, ast.Constant) for e in elts) or (sub is None and model.spec.segment_by):
+        if any(not isinstance(e, ast.Constant) for e in elts):
             raise FusedSpecError(f"parameter {ast.unparse(node)!r} varies by chooser inside a zone-level term")
         return model.parameter(name, tuple(str(e.value) for e in elts))
     if isinstance(node, ast.Attribute):
