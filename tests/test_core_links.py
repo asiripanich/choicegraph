@@ -79,3 +79,10 @@ def test_two_links_into_one_table_need_their_own_back_names(tmp_path):
 def test_a_link_to_an_undeclared_entity_is_a_problem(tmp_path):
     decl = _decl(tmp_path, "entities:\n  firms: {key: firm_id, links: {building: {to: buildings}}}\n")
     assert any("firms.building" in p and "buildings" in p for p in decl.check())
+
+
+def test_counting_a_table_that_has_no_rows_yet(tmp_path):
+    """Vehicles come later in the year; until then households count none, whatever the column's type."""
+    w = World(_decl(tmp_path, ENTITIES))
+    w.add("households", pl.DataFrame({"household_id": [1, 2], "income": [10.0, 20.0]}), 2025)
+    assert w.snapshot(2025).table("households")["n_vans"].to_list() == [0, 0]
