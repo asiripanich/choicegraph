@@ -90,6 +90,13 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: joint}
       lasts: year
+  joint_tour_composition:
+    description: >
+      Whether each joint tour's party is adults, children or mixed (ActivitySim's
+      joint_tour_composition). The spec's prepare: can ask windows.tour_overlaps for the
+      household's time-window overlaps.
+    choosers: tours
+    as: composition
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do

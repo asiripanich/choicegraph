@@ -22,7 +22,7 @@ entities:
   tdd_alts:        {key: tdd, attrs: [start, end]}     # tour scheduling's start-end alternatives
   tours:
     key: tour_id
-    attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration]
+    attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition]
     links:
       person:       {to: persons, back: tours} # a joint tour's point person
       participants: {to: persons, many: true}  # joint tours

@@ -34,3 +34,5 @@ steps:
   - use: activitysim.joint_tour_frequency
     spec: models/joint_tour_frequency.yaml
     with: {counts: joint_tour_frequency_alternatives.csv}
+  - use: activitysim.joint_tour_composition
+    spec: models/joint_tour_composition.yaml
