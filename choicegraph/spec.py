@@ -176,18 +176,24 @@ class Sequence:
     previous_by  chooser column whose last choice fills `<carry>_previous`;
                  defaults to `timetable`
     carry        alternatives columns that the next round sees as `<col>_previous`
-    keep         alternatives columns written onto the chooser rows for the year
-                 (start, end, duration), so later steps read the chosen times
+    keep         alternatives columns written onto the chooser rows: those the
+                 chooser entity declares are stored in the world from this year,
+                 others are kept for the year (start, end, duration)
     inside       [start, end] columns of the timetable owner: only the owner's own
                  span is free (at-work subtours inside their parent tour)
 
     `timetable` may be a link to many rows (a joint tour's participants): each
     round reads the union of their windows and the choice fills every one; then
     `previous_by` must name a chooser column.
+
+    Without `timetable` (a household's vehicles, one at a time), each round makes
+    the choosers' prepare: columns afresh and stores its `keep:` columns before the
+    next round, so the next round's formulas and aggregates (count(vehicles, ...))
+    see the choices before it.
     """
     rounds: str
-    timetable: str
-    previous_by: str
+    timetable: str | None = None
+    previous_by: str | None = None
     carry: tuple[str, ...] = ()
     keep: tuple[str, ...] = ()
     inside: tuple[str, ...] = ()
@@ -540,11 +546,17 @@ def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use rounds, timetable, previous_by, "
                         f"carry, keep, inside")
     for key in ("rounds", "timetable"):
-        if not isinstance(raw.get(key), str) or not raw[key].isidentifier():
+        if (key == "rounds" or key in raw) and (not isinstance(raw.get(key), str) or not raw[key].isidentifier()):
             raise SpecError(f"{where}.{key}: name one chooser column")
-    if not alt_from:
-        raise SpecError(f"{where}: needs an alternatives table (alternatives_from), as time windows "
-                        f"are read per alternative")
+    timetable = raw.get("timetable")
+    if timetable is None:
+        given = sorted({"previous_by", "carry", "inside"} & set(raw))
+        if given:
+            raise SpecError(f"{where}: {given} read time windows, which need timetable:; without it each "
+                            f"round sees the earlier rounds through the kept columns")
+    if not alt_from and (timetable is not None or raw.get("keep")):
+        raise SpecError(f"{where}: needs an alternatives table (alternatives_from), as "
+                        + ("time windows are read per alternative" if timetable else "keep: copies its columns"))
     lists = {}
     for key in ("carry", "keep", "inside"):
         v = raw.get(key) or []
@@ -555,7 +567,7 @@ def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
                 raise SpecError(f"{where}.{key}: {missing} are not columns of the alternatives table")
     if lists["inside"] and len(lists["inside"]) != 2:
         raise SpecError(f"{where}.inside: name the owner's start and end columns, e.g. [start, end]")
-    return Sequence(raw["rounds"], raw["timetable"], raw.get("previous_by") or raw["timetable"],
+    return Sequence(raw["rounds"], timetable, raw.get("previous_by") or timetable,
                     tuple(lists["carry"]), tuple(lists["keep"]), tuple(lists["inside"]))
 
 

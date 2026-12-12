@@ -342,17 +342,18 @@ def _add_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step
         seq = model.sequence
         if seq is not None:                            # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
-            detail.append(f"in rounds by {seq.rounds}, filling {seq.timetable} windows")
+            detail.append(f"in rounds by {seq.rounds}, filling {seq.timetable} windows" if seq.timetable
+                          else f"in rounds by {seq.rounds}, each seeing the rounds before")
             if seq.inside:
                 detail.append(f"inside the {seq.timetable}'s {seq.inside[0]}..{seq.inside[1]}")
             if seq.keep:                               # later steps read the kept times
                 made.setdefault(chooser, set()).update(seq.keep)
                 detail.append("keeps " + ", ".join(seq.keep))
             known = _known(decl, chooser) | made[chooser] | made.get("*", set()) if chooser in decl.entities else None
-            for col in {seq.rounds, seq.previous_by} - {seq.timetable}:
+            for col in {seq.rounds, seq.previous_by} - {seq.timetable, None}:
                 if known is not None and col not in known:
                     g.problems.append(f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare")
-            link = decl.link(chooser, seq.timetable)
+            link = decl.link(chooser, seq.timetable) if seq.timetable else True
             if link is None:
                 g.problems.append(f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}")
         _check_named_refs(g, decl, where, model, refs, made, aliases)

@@ -9,6 +9,10 @@ before it chose in two ways:
 * `<col>_previous` columns on the chooser rows, filled from the last choice in
   the same chain (`previous_by`), for example `end_previous`.
 
+A sequence without a timetable (a household's vehicles, one at a time) is run by
+the project instead: each round makes the choosers' prepare: columns again after
+the round before stored its kept columns, so no windows are involved.
+
 The windows belong to the project for the year, one timetable per owner entity
 and alternatives table, so later scheduling steps in the same year (joint, then
 non-mandatory tours) see the windows earlier steps filled, as in ActivitySim.
@@ -119,14 +123,19 @@ def run_rounds(compiled, data, choosers: pl.DataFrame, tt: Timetable, alts: pl.D
             tt.assign(fill["member"].to_numpy(), fill["_pos"].to_numpy())
         last.update(zip(chosen[seq.previous_by].to_list(), chosen["_pos"].to_list()))
         parts.append(res)
+    return combine(parts, spec, labels=[str(a) for a in tt.alt_ids])
+
+
+def combine(parts: list[ChoiceResult], spec, labels=None) -> ChoiceResult:
+    """The rounds' results as one record of the model (no rounds: an empty one)."""
     if not parts:
         none = np.array([], dtype=np.int64)
         return ChoiceResult(spec.name, spec.choosers, none, none, none.astype(float), none.astype(float),
-                            none.astype(float), "micro", labels=[str(a) for a in tt.alt_ids])
+                            none.astype(float), "micro", labels=labels)
     first = parts[0]
     cat = lambda name: np.concatenate([getattr(p, name) for p in parts])
     reasons = None
-    if explain and all(p.reasons is not None for p in parts):
+    if all(p.reasons is not None for p in parts):
         reasons = pl.concat([p.reasons for p in parts])
     return ChoiceResult(first.model, first.chooser, cat("keys"), cat("options"), cat("prob"), cat("logsum"),
                         cat("weight"), "micro", labels=first.labels, alternatives=first.alternatives,

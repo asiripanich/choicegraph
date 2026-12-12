@@ -97,7 +97,7 @@ def test_sequence_is_micro_only(tmp_path):
 
 
 @pytest.mark.parametrize("seq, msg", [
-    ({"rounds": "tour_num"}, "timetable"),
+    ({"rounds": "tour_num", "previous_by": "person"}, "need timetable"),
     ({"rounds": "tour_num", "timetable": "person", "carry": ["begin"]}, "not columns"),
     ({"rounds": "tour_num", "timetable": "person", "order": 1}, "unknown keys"),
 ])
@@ -225,3 +225,92 @@ def test_group_sequences_lint_clean(tmp_path):
     assert not g.problems, g.problems
     details = [d for n in g.nodes.values() for d in n.detail]
     assert "keeps start, end" in details and "inside the parent_tour's start..end" in details
+
+
+# ---------------------------------------------------------------- rounds without a timetable
+VEHICLE_ENTITIES = """
+entities:
+  households:
+    key: household_id
+    derived:
+      n_vans: count(vehicles, kind == 1)
+  vehicles:
+    key: vehicle_id
+    attrs: [vehicle_num, kind]
+    links: {household: {to: households, back: vehicles}}
+    derived: {hh_vans: household.n_vans}
+"""
+
+VEHICLE_SPEC = """
+model: vehicle_kind
+unit: vehicles
+alternatives: [vk]
+alternatives_from:
+  grid: {{kind: 0..1}}
+prepare:
+  derived: {{has_van: hh_vans > 0}}
+utilities:
+  vk: p.b_van * alt.kind - p.b_second_van * alt.kind * chooser.has_van
+sequence: {seq}
+coefficients: coef.csv
+"""
+
+VEHICLE_DATA = '''
+import polars as pl
+
+def build(world, year, **_):
+    world.add("households", pl.DataFrame({"household_id": [1, 2, 3]}), year)
+    world.add("vehicles", pl.DataFrame({"vehicle_id": [10, 11, 20, 30, 31, 32],
+                                        "vehicle_num": [1, 2, 1, 1, 2, 3],
+                                        "kind": pl.Series([None] * 6, dtype=pl.Int64)}), year)
+    world.link("vehicles.household", [10, 11, 20, 30, 31, 32], [1, 1, 2, 3, 3, 3], year)
+'''
+
+
+KIND_TABLE = """
+  kinds: {key: kind_id, attrs: [kind]}
+"""
+
+
+def make_vehicles(tmp_path, seq="{rounds: vehicle_num, keep: [kind]}", table=False):
+    pkg = tmp_path / "packages" / "cars"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("packages: [cars]\nbase_year: 2025\nseed: 2\ndata: data.py:build\n"
+                                           "run: {base: [cars]}\n")
+    (tmp_path / "data.py").write_text(VEHICLE_DATA)
+    spec = VEHICLE_SPEC.format(seq=seq)
+    if table:                                  # the alternatives are a declared table, not a grid
+        (tmp_path / "data.py").write_text(VEHICLE_DATA + '    world.add("kinds", pl.DataFrame({"kind_id": [7, 8], "kind": [0, 1]}), year)\n')
+        spec = spec.replace("alternatives_from:\n  grid: {kind: 0..1}", "alternatives_from: kinds")
+    (pkg / "entities.yaml").write_text(VEHICLE_ENTITIES + (KIND_TABLE if table else ""))
+    (pkg / "package.yaml").write_text("package: cars\nsteps:\n  - model: models/vehicle_kind.yaml\n")
+    (pkg / "models" / "vehicle_kind.yaml").write_text(spec)
+    (pkg / "models" / "coef.csv").write_text("name,index,value,note\nb_van,*,30,\nb_second_van,*,60,\n")
+    return tmp_path
+
+
+@pytest.mark.parametrize("table", [False, True])
+def test_each_round_sees_the_vehicles_chosen_before(tmp_path, table):
+    cg = choicegraph.open(make_vehicles(tmp_path, table=table))
+    cg.simulate()
+    v = cg.view("vehicles", 2025).sort("vehicle_id")
+    # the first vehicle of each household is a van; later ones see it through count(vehicles, ...)
+    assert v["kind"].to_list() == [1, 0, 1, 1, 0, 0]
+    hh = cg.view("households", 2025).sort("household_id")
+    assert hh["n_vans"].to_list() == [1, 1, 1]                 # stored in the world, not only for the step
+    rec = cg.log.frame.filter(pl.col("model") == "vehicle_kind")
+    assert sorted(rec["key"].to_list()) == [10, 11, 20, 30, 31, 32]   # the rounds are one record
+
+
+def test_rounds_without_a_timetable_take_no_window_keys():
+    with pytest.raises(SpecError, match="need timetable"):
+        parse_spec({"model": "s", "unit": "vehicles", "alternatives": ["vk"], "utilities": {"vk": "p.b * alt.kind"},
+                    "alternatives_from": {"grid": {"kind": "0..1"}},
+                    "sequence": {"rounds": "vehicle_num", "carry": ["kind"]}})
+
+
+def test_rounds_without_a_timetable_lint_clean(tmp_path):
+    g = describe(make_vehicles(tmp_path))
+    assert not g.problems, g.problems
+    details = [d for n in g.nodes.values() for d in n.detail]
+    assert "in rounds by vehicle_num, each seeing the rounds before" in details and "keeps kind" in details
