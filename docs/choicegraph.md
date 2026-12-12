@@ -141,6 +141,23 @@ same as `dest.X`; it also works for non-zone tables, such as tour frequency
 or time-of-day alternatives. Format-2 specs (`utilities:` with `p.`) now accept
 `alternatives_from` too.
 
+A spec can also build its own alternatives table, so time-of-day and similar
+choices need no Python to make one:
+
+```yaml
+alternatives: [tdd]
+alternatives_from:
+  grid: {start: 5..23, end: start..23}   # every (start, end) with end >= start
+  columns: {duration: end - start}
+```
+
+Each grid entry is a list of values or a range `a..b` (both ends included) whose
+ends are numbers or earlier grid columns. Rows come in grid order, first column
+slowest, numbered from 0 in an id column named after the template alternative
+(`tdd` here). The example gives ActivitySim's 190 MTC departure-duration
+alternatives in the same order. `columns:` adds columns as expressions over the
+grid columns.
+
 ## Fractional runs
 
 - `branch(weight, into, values)` splits each row into one row per alternative,
