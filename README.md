@@ -16,6 +16,11 @@ What it has today:
 - **Runs:** micro-simulation with keyed random streams, and fractional runs that
   apply choice probabilities to weighted population segments.
 - **Shadow pricing** for destination choice, with appraisal switches.
+- **A general core** (`choicegraph.core`): declared, weighted entities with dated
+  links and time as a column, a choice log that every model writes to (outputs
+  are views of it, `explain()` says why), capacity balancing for any chooser
+  (shadow, price or target), and packages that run on one world year by year.
+  See `examples/urban`.
 
 See [`docs/choicegraph.md`](docs/choicegraph.md) for the full design notes, and
 [`benchmarks/activitysim`](benchmarks/activitysim/README.md) for a tour mode choice
@@ -25,6 +30,7 @@ comparison against ActivitySim.
 
 ```
 choicegraph/          the package (spec, dsl, data, engine, fused, rng, pipeline, shadow)
+choicegraph/core/     the general core (decl, store, log, capacity, choice, project)
 tests/                pytest suite
 examples/             example specs, coefficients, toy data and runnable scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results

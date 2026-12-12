@@ -1,0 +1,395 @@
+"""Running choice models on a dated snapshot, and the entity choice grammar.
+
+Two kinds of model run here:
+
+* named alternatives (tour mode, car ownership, survive or die): any spec the
+  engine already reads, in either format;
+* choices among entities (firms choosing buildings, households choosing
+  zones), written in the plan's grammar:
+
+      model: firm_location
+      chooser: firms[relocating]
+      alternatives: buildings[vacant_floorspace > 0]
+      utility:
+        - p.access * travel.logsum(zone, purpose=work)
+        - p.rent   * price
+      capacity: {supply: vacant_floorspace, demand: space_need, balance: price}
+
+  Bare names are attributes of the alternative (price is the building's
+  price), chooser.x is the chooser's, and package.measure(attr, by=value)
+  looks up a measure another package published, at the alternative's attr.
+  This compiles to the same IR as a destination model (one template
+  alternative over the entity table), so the engine, explain and estimation
+  export are shared.
+
+Both log every choice; micro runs draw with keyed random streams, fractional
+runs log probabilities.
+"""
+from __future__ import annotations
+
+import ast
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import yaml
+
+from ..data import DataError
+from ..engine import CompiledModel, compile_model
+from ..rng import RandomStreams
+from ..spec import (FUNCTIONS, PARAM, Alternative, ChoiceModel, Expr, SpecError, Term, _is_one, _linearise,
+                    _param_key, _parse_v2_expr, load_spec)
+from . import expr as cexpr
+from .capacity import Capacity, CapacityResult, balance
+
+_TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
+ALT = "_alt"
+
+
+@dataclass(frozen=True)
+class MeasureRef:
+    column: str              # column added to the alternatives table
+    measure: str             # travel.logsum
+    at: str                  # attribute of the alternative holding the measure key (zone)
+    by: tuple                # (("purpose", "work"),)
+
+    def __str__(self) -> str:
+        extra = "".join(f", {k}={v}" for k, v in self.by)
+        return f"{self.measure}({self.at}{extra})"
+
+
+@dataclass
+class EntityChoice:
+    spec: ChoiceModel
+    chooser: str
+    chooser_filter: str | None
+    alternatives: str
+    alt_filter: str | None
+    measures: list[MeasureRef] = field(default_factory=list)
+    capacity: Capacity | None = None
+    source: str = ""
+
+    @property
+    def name(self) -> str:
+        return self.spec.name
+
+    def reads(self) -> dict[str, set[str]]:
+        """What the model reads, for lint and the graph: chooser and alternative
+        attributes, namespaces and measures."""
+        alt, chooser, other = set(), set(), set()
+        for r in self.spec.requires():
+            if r.ns == "dest":
+                if not r.name.startswith("_m"):
+                    alt.add(r.name)
+            elif r.ns == "chooser":
+                chooser.add(r.name)
+            else:
+                other.add(str(r))
+        for f in (self.chooser_filter,):
+            if f:
+                chooser |= cexpr.names(cexpr.parse(f))
+        if self.alt_filter:
+            alt |= cexpr.names(cexpr.parse(self.alt_filter))
+        if self.capacity:
+            alt.add(self.capacity.supply)
+            if self.capacity.demand:
+                chooser.add(self.capacity.demand)
+        alt |= {m.at for m in self.measures}
+        return {"alternatives": alt, "chooser": chooser, "other": other,
+                "measures": {m.measure for m in self.measures}}
+
+
+def _split_target(text: str, where: str) -> tuple[str, str | None]:
+    m = _TARGET.match(str(text))
+    if not m:
+        raise SpecError(f"{where}: expected entity or entity[filter], got {text!r}")
+    f = m.group(2)
+    if f is not None:
+        cexpr.parse(f, where)
+    return m.group(1), f
+
+
+class _Rewrite(ast.NodeTransformer):
+    """Bare names -> dest.name; package.measure(...) -> dest._mN."""
+
+    def __init__(self, where: str):
+        self.where = where
+        self.measures: list[MeasureRef] = []
+        self.bare: set[str] = set()
+
+    def visit_Call(self, node):
+        f = node.func
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+            if len(node.args) != 1 or not isinstance(node.args[0], ast.Name):
+                raise SpecError(f"{self.where}: {ast.unparse(node)!r}: a measure takes the attribute that "
+                                f"holds its key, e.g. travel.logsum(zone, purpose=work)")
+            by = []
+            for kw in node.keywords:
+                v = kw.value
+                if isinstance(v, ast.Name):
+                    val = v.id
+                elif isinstance(v, ast.Constant):
+                    val = str(v.value)
+                else:
+                    raise SpecError(f"{self.where}: {ast.unparse(node)!r}: keyword values must be plain words")
+                by.append((kw.arg, val))
+            ref = MeasureRef(f"_m{len(self.measures)}", f"{f.value.id}.{f.attr}", node.args[0].id, tuple(by))
+            for have in self.measures:
+                if (have.measure, have.at, have.by) == (ref.measure, ref.at, ref.by):
+                    ref = have
+                    break
+            else:
+                self.measures.append(ref)
+            self.bare.add(ref.at)
+            return ast.copy_location(ast.Attribute(ast.Name("dest", ast.Load()), ref.column, ast.Load()), node)
+        return self.generic_visit(node)
+
+    def visit_Attribute(self, node):
+        return node                         # p.x, chooser.x, made_by.x stay as they are
+
+    def visit_Name(self, node):
+        if node.id in FUNCTIONS or node.id == PARAM:
+            return node
+        self.bare.add(node.id)
+        return ast.copy_location(ast.Attribute(ast.Name("dest", ast.Load()), node.id, ast.Load()), node)
+
+
+def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
+    name = raw["model"]
+    unknown = set(raw) - {"model", "chooser", "alternatives", "utility", "capacity", "coefficients",
+                          "parameters", "description"}
+    if unknown:
+        raise SpecError(f"{name}: unknown keys {sorted(unknown)}")
+    chooser, cfilter = _split_target(raw["chooser"], f"{name}.chooser")
+    alts, afilter = _split_target(raw["alternatives"], f"{name}.alternatives")
+    utility = raw["utility"]
+    text = " + ".join(f"({u})" for u in utility) if isinstance(utility, list) else str(utility)
+    try:
+        tree = ast.parse(" ".join(text.split()), mode="eval").body
+    except SyntaxError as exc:
+        raise SpecError(f"{name}.utility: cannot parse: {exc.msg}") from None
+    rw = _Rewrite(f"{name}.utility")
+    tree = ast.fix_missing_locations(rw.visit(tree))
+    body = _parse_v2_expr(ast.unparse(tree), f"{name}.utility", {}, None, set())
+    effective, grouped = {}, {}
+    for p_node, d_node in _linearise(body):
+        key = None
+        if p_node is not None:
+            key = _param_key(p_node)
+            effective.setdefault(key, Expr(key, p_node))
+        grouped.setdefault(key, []).append(d_node)
+    terms = []
+    for key, parts in grouped.items():
+        data = parts[0]
+        for extra in parts[1:]:
+            data = ast.BinOp(data, ast.Add(), extra)
+        data = ast.fix_missing_locations(data)
+        shown = ast.unparse(data) if key is None else (key if _is_one(data) else f"{key} * {ast.unparse(data)}")
+        terms.append(Term(key, Expr(ast.unparse(data), data), shown))
+    coefficients = raw.get("coefficients")
+    if raw.get("parameters"):
+        coefficients = {str(k): float(v) for k, v in raw["parameters"].items()}
+    spec = ChoiceModel(name=name, choosers=chooser,
+                       alternatives=(Alternative(ALT, tuple(terms), None, Expr(ast.unparse(body), body)),),
+                       alternatives_from=alts, coefficients=coefficients if isinstance(coefficients, str) else None,
+                       effective=effective, format=2)
+    cap = Capacity.parse(raw["capacity"], name) if raw.get("capacity") else None
+    model = EntityChoice(spec, chooser, cfilter, alts, afilter, rw.measures, cap, source)
+    model.inline_parameters = coefficients if isinstance(coefficients, dict) else None
+    return model
+
+
+def load_model(path: str | Path):
+    """An EntityChoice (plan grammar) or a ChoiceModel (named alternatives)."""
+    path = Path(path)
+    raw = yaml.safe_load(path.read_text())
+    if "chooser" in raw and "utility" in raw:
+        model = parse_entity_choice(raw, str(path))
+        if model.spec.coefficients:
+            object.__setattr__(model.spec, "coefficients", str((path.parent / model.spec.coefficients).resolve()))
+        return model
+    return load_spec(path)
+
+
+def compile_any(model) -> CompiledModel:
+    if isinstance(model, EntityChoice):
+        return compile_model(model.spec, getattr(model, "inline_parameters", None))
+    return compile_model(model)
+
+
+# ================================================================ results
+@dataclass
+class ChoiceResult:
+    model: str
+    chooser: str
+    keys: np.ndarray              # one per logged row
+    options: np.ndarray           # option index (named) or alternative entity key
+    prob: np.ndarray
+    logsum: np.ndarray
+    weight: np.ndarray            # micro: chooser weight; fractional: weight x prob
+    kind: str
+    labels: list | None = None
+    alternatives: str | None = None
+    reasons: pl.DataFrame | None = None
+    capacity: CapacityResult | None = None
+    alt_ids: np.ndarray | None = None
+
+    def frame(self) -> pl.DataFrame:
+        opt = (pl.Series(self.labels, dtype=pl.String).gather(self.options) if self.labels is not None
+               else pl.Series(self.options))
+        return pl.DataFrame({"key": self.keys, "option": opt, "prob": self.prob, "logsum": self.logsum,
+                             "weight": self.weight})
+
+
+def _reasons(X, beta, fixed, P, rows, cols, names, extra: dict | None = None) -> pl.DataFrame:
+    """Per logged row, each term's value at the option minus its expected value."""
+    EX = np.einsum("njk,nj->nk", X, P)                       # expected data per chooser
+    at = X[rows, cols, :]
+    r = (at - EX[rows]) * beta[rows]
+    cols_out = {n: r[:, k] for k, n in enumerate(names)}
+    if fixed is not None and np.any(fixed):
+        cols_out["fixed"] = fixed[rows, cols] - np.einsum("nj,nj->n", fixed, P)[rows]
+    for n, (vals, by_alt) in (extra or {}).items():          # e.g. the capacity constant
+        v = vals[cols] - P[rows] @ vals if by_alt else vals
+        cols_out[n] = cols_out.get(n, 0) + v
+    keep = {n: v for n, v in cols_out.items() if np.any(np.abs(v) > 0)}
+    n = len(rows)
+    if not keep:
+        return pl.DataFrame(schema={"row": pl.Int64, "term": pl.String, "value": pl.Float64})
+    return pl.DataFrame({"row": np.tile(np.arange(n), len(keep)),
+                         "term": np.repeat(np.asarray(list(keep), dtype=object), n).astype(str),
+                         "value": np.concatenate(list(keep.values()))})
+
+
+def _term_names(compiled: CompiledModel) -> list[str]:
+    return [k[len(PARAM) + 1:] if k.startswith(PARAM + ".") else k for k in compiled.coef_names]
+
+
+def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str, year: int) -> np.ndarray:
+    stream = streams.step(f"{model}@{year}")
+    cum = np.cumsum(P, axis=1)
+    cum /= cum[:, -1:]
+    return np.argmax(cum > stream.uniform(keys)[:, :1], axis=1)
+
+
+def _finish(model, chooser, bound_ids, P, LS, w, kind, streams, year, X, beta, fixed, names, explain,
+            option_values, extra=None, **kw) -> ChoiceResult:
+    if kind == "micro":
+        j = _draw(P, bound_ids, streams, model, year)
+        rows = np.arange(len(bound_ids))
+        weight = w
+    elif kind == "fractional":
+        rows, j = np.nonzero(P > 0)
+        weight = w[rows] * P[rows, j]
+    else:
+        raise ValueError("mode must be 'micro' or 'fractional'")
+    reasons = None
+    if explain:
+        r = _reasons(X, beta, fixed, P, rows, j, names, extra)
+        reasons = r.with_columns(key=pl.Series(bound_ids[rows]).gather(r["row"]),
+                                 option=pl.Series(option_values[j]).gather(r["row"])).drop("row")
+    return ChoiceResult(model, chooser, bound_ids[rows], option_values[j], P[rows, j], LS[rows], weight, kind,
+                        reasons=reasons, **kw)
+
+
+def run_named(compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, year: int, streams: RandomStreams,
+              kind: str = "micro", explain: bool = True, weight: str = "weight") -> ChoiceResult:
+    """A model with named alternatives (any spec the engine reads)."""
+    bound = compiled.bind(ctx, choosers)
+    P, LS = bound.probabilities(), bound.logsums()
+    w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
+    labels = [str(a) for a in bound.alt_names]
+    return _finish(compiled.spec.name, compiled.spec.choosers, bound.ids.astype(np.int64), P, LS, w, kind,
+                   streams, year, bound.X, bound.beta, bound.fixed, _term_names(compiled), explain,
+                   np.arange(len(labels)), labels=labels)
+
+
+def run_entity(model: EntityChoice, compiled: CompiledModel, snap, choosers: pl.DataFrame, alternatives: pl.DataFrame,
+               world, *, year: int, streams: RandomStreams, kind: str = "micro",
+               explain: bool = True) -> ChoiceResult:
+    """A choice among entities, with capacity balancing when the spec asks for it."""
+    decl = world.decl
+    akey = decl.entities[model.alternatives].key
+    if model.chooser_filter:
+        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), year))
+    if model.alt_filter:
+        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), year))
+    if not alternatives.height:
+        raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r} in {year}")
+    for m in model.measures:
+        values = world.measure(m.measure, year)
+        if values is None:
+            raise DataError(f"{model.name}: no package has published {m.measure} by {year}; run the package "
+                            f"that publishes it first")
+        for k, v in m.by:
+            if k not in values.columns:
+                raise DataError(f"{model.name}: {m.measure} has no index {k!r}")
+            values = values.filter(pl.col(k).cast(pl.String) == v)
+        if not values.height:
+            raise DataError(f"{model.name}: {m} has no values in {year}")
+        if m.at not in alternatives.columns:
+            raise DataError(f"{model.name}: {model.alternatives} has no attribute {m.at!r} for {m}")
+        looked = alternatives.select(pl.col(m.at).cast(pl.Int64).alias("key")).join(
+            values.select("key", "value"), on="key", how="left", maintain_order="left")["value"]
+        if looked.null_count():
+            raise DataError(f"{model.name}: {m} is missing for {looked.null_count()} {model.alternatives}")
+        alternatives = alternatives.with_columns(looked.alias(m.column))
+    if not choosers.height:
+        return ChoiceResult(model.name, model.chooser, np.empty(0, np.int64), np.empty(0, np.int64),
+                            np.empty(0), np.empty(0), np.empty(0), kind, alternatives=model.alternatives,
+                            alt_ids=alternatives[akey].to_numpy())
+    ctx = snap.context(model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives)
+    bound = compiled.bind(ctx)
+    U0 = bound.utilities()
+    alt_ids = bound.alt_ids.astype(np.int64)
+    w = bound.choosers["weight"].to_numpy().astype(float)
+    cap_result, extra = None, None
+    names = _term_names(compiled)
+    if model.capacity is not None:
+        cap = model.capacity
+        size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else np.ones(bound.n)
+        supply = alternatives[cap.supply].to_numpy().astype(float)
+        cap_result = balance(U0, size * w, supply, cap.balance, damping=cap.damping, tol=cap.tol,
+                             max_iter=cap.max_iter)
+        c = np.where(np.isfinite(cap_result.constants), cap_result.constants, 0.0)
+        if cap.balance == "price":
+            cap_result.price_coef = _price_coef(model, compiled, bound, cap.price)
+            k = names.index(_strip(_price_key(model, cap.price)))
+            extra = {names[k]: (c, True)}           # the premium counts as part of the price term
+        else:
+            extra = {"capacity": (c, True)}
+        U = U0 + cap_result.constants[None, :]
+    else:
+        U = U0
+    m = U.max(axis=1, keepdims=True)
+    e = np.exp(U - m)
+    s = e.sum(axis=1, keepdims=True)
+    P, LS = e / s, (m + np.log(s))[:, 0]
+    return _finish(model.name, model.chooser, bound.ids.astype(np.int64), P, LS, w, kind, streams, year,
+                   bound.X, bound.beta, bound.fixed, names, explain, alt_ids, extra,
+                   alternatives=model.alternatives, capacity=cap_result, alt_ids=alt_ids)
+
+
+def _strip(k: str) -> str:
+    return k[len(PARAM) + 1:] if k.startswith(PARAM + ".") else k
+
+
+def _price_key(model: EntityChoice, price: str) -> str:
+    for t in model.spec.alternatives[0].terms:
+        if t.coef is not None and t.expr.source == f"dest.{price}":
+            return t.coef
+    raise SpecError(f"{model.name}: balance: price needs a term p.<name> * {price} in the utility")
+
+
+def _price_coef(model: EntityChoice, compiled: CompiledModel, bound, price: str) -> float:
+    key = _price_key(model, price)
+    b = bound.beta[:, compiled.coef_names.index(key)]
+    if b.size and not np.allclose(b, b[0]):
+        raise SpecError(f"{model.name}: the price coefficient varies by chooser, so one market price per "
+                        f"alternative cannot be found; use balance: shadow")
+    b0 = float(b[0]) if b.size else -1.0
+    if b0 >= 0:
+        raise SpecError(f"{model.name}: the price coefficient {key} must be negative for balance: price")
+    return b0
