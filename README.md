@@ -29,8 +29,9 @@ comparison against ActivitySim.
 
 ## Documentation
 
-The documentation site is built from `docs/` with Sphinx and published to GitHub
-Pages by `.github/workflows/docs.yml` on every push to main. Build it locally:
+The documentation site is built from `docs/` with Sphinx. `.github/workflows/docs.yml`
+can publish it to GitHub Pages; it runs only when started by hand for now, because
+Pages isn't available for this private repository. Build it locally:
 
 ```
 python -m pip install -e ".[docs]"

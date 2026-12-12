@@ -26,6 +26,7 @@ from pathlib import Path
 from ..spec import ChoiceModel, SpecError
 from .choice import EntityChoice, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package
+from . import expr as cexpr
 from .extensions import find_kind, package_roots
 
 SKIM_NS = {"od", "do"}
@@ -180,6 +181,10 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
         if e.alias:
             detail.append(f"in specs: {e.alias}")
         g.add(Node(_eid(e.name), "entity", e.name, detail=detail))
+        used = sorted({f"{n}@{p}" for src in e.derived.values() for n, p in cexpr.skims_used(cexpr.parse(src))})
+        if used:                                       # derived columns that read skims (skim(...))
+            g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
+            g.edge("skims", _eid(e.name), "skims", ", ".join(used))
     for link in decl.links.values():
         g.edge(_eid(link.source), _eid(link.target), "link", link.name + (" (many)" if link.many else ""),
                dashed=link.dated)

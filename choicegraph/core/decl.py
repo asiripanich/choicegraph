@@ -65,6 +65,7 @@ class LinkDecl:
     dated: bool = False           # can change over time (a move, a new job)
     many: bool = False            # a source can hold several targets at once
     packages: list[str] = field(default_factory=list)
+    back: str | None = None       # name of the reverse rows, seen from the target (members)
 
 
 @dataclass
@@ -177,11 +178,14 @@ def _link(name: str, body: dict, pkg: str) -> LinkDecl:
     where = f"{pkg}.links.{name}"
     if not isinstance(body, dict) or "from" not in body or "to" not in body:
         raise SpecError(f"{where}: needs 'from' and 'to'")
-    unknown = set(body) - {"from", "to", "dated", "many"}
+    unknown = set(body) - {"from", "to", "dated", "many", "back"}
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+    back = body.get("back")
+    if back is not None and (not str(back).isidentifier() or body.get("many")):
+        raise SpecError(f"{where}: back: names the rows that point here, as one word, on a link to one row")
     return LinkDecl(name, body["from"], body["to"], bool(body.get("dated", False)),
-                    bool(body.get("many", False)), [pkg])
+                    bool(body.get("many", False)), [pkg], str(back) if back is not None else None)
 
 
 def load_package(roots: str | Path | list) -> PackageDecl:
@@ -277,10 +281,13 @@ class Declarations:
             have = self.links.get(link.name)
             if have is None:
                 self.links[link.name] = LinkDecl(link.name, link.source, link.target, link.dated,
-                                                 link.many, list(link.packages))
+                                                 link.many, list(link.packages), link.back)
             elif (have.source, have.target, have.many) != (link.source, link.target, link.many):
                 raise SpecError(f"link {link.name!r} is declared differently in {pkg.name} and {have.packages}")
+            elif link.back and have.back and link.back != have.back:
+                raise SpecError(f"link {link.name!r}: back: is {link.back!r} in {pkg.name} but {have.back!r} elsewhere")
             else:
+                have.back = have.back or link.back
                 have.dated = have.dated or link.dated
                 have.packages.append(pkg.name)
         for m in pkg.publishes.values():
@@ -306,6 +313,21 @@ class Declarations:
             known = set(e.columns) | set(e.derived) | {link.name for link in self.one_links(e.name)}
             for d, src in e.derived.items():
                 tree = cexpr.parse(src)
+                for agg in cexpr.aggregates(tree):
+                    try:
+                        _, related = self.rows_of(e.name, agg.args[0].id)
+                    except SpecError as exc:
+                        problems.append(f"{e.name}.{d}: {exc}")
+                        continue
+                    r = self.entities.get(related)
+                    if r is None:
+                        continue
+                    r_known = set(r.columns) | set(r.derived) | {link.name for link in self.one_links(related)}
+                    for arg in agg.args[1:]:
+                        for n in cexpr.names(arg):
+                            if n not in r_known:
+                                problems.append(f"{e.name}.{d}: {agg.args[0].id} rows read {n!r}, "
+                                                f"which {related} does not declare")
                 for n in cexpr.names(tree):
                     if n not in known:
                         problems.append(f"{e.name}.{d}: reads {n!r}, which {e.name} does not declare")
@@ -317,6 +339,18 @@ class Declarations:
                 if r not in self.measures:
                     problems.append(f"package {pkg.name} reads {r!r}, which no loaded package publishes")
         return problems
+
+    def rows_of(self, entity: str, name: str) -> tuple[LinkDecl, str]:
+        """The link behind `name` used as related rows of `entity`, and the related entity:
+        a link to many rows from `entity`, or the back: name of a link that points at it."""
+        link = self.links.get(name)
+        if link is not None and link.source == entity and link.many:
+            return link, link.target
+        for link in self.links.values():
+            if link.back == name and link.target == entity:
+                return link, link.source
+        raise SpecError(f"{name!r} is neither a link to many rows from {entity} nor the back: name "
+                        f"of a link to {entity}")
 
     def one_links(self, entity: str) -> list[LinkDecl]:
         return [link for link in self.links.values() if link.source == entity and not link.many]
