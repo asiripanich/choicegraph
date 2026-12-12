@@ -21,9 +21,9 @@ entities:
   vehicle_types:   {key: vehicle_type_id, attrs: []}   # vehicle_type_choice's alternatives
   tours:
     key: tour_id
-    attrs: []
+    attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count]
     links:
-      person:       {to: persons}              # a joint tour's point person
+      person:       {to: persons, back: tours} # a joint tour's point person
       participants: {to: persons, many: true}  # joint tours
       parent_tour:  {to: tours}                # at-work subtours
       destination:  {to: zones}

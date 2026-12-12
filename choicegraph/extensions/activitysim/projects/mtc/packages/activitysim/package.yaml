@@ -20,3 +20,6 @@ steps:
   - use: activitysim.cdap
     spec: models/cdap.yaml
     with: {workers: [1, 2], children: [6, 7, 8]}   # cdap.yaml PERSON_TYPE_MAP
+  - use: activitysim.mandatory_tour_frequency
+    spec: models/mandatory_tour_frequency.yaml
+    with: {counts: mandatory_tour_frequency_alternatives.csv}

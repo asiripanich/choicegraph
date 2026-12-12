@@ -76,7 +76,7 @@ entities:
       num_hh_EV: num_hh_BEV + num_hh_PEV
   persons:
     key: person_id
-    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, cdap_activity]   # cdap_activity: activitysim.cdap's choice
+    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, cdap_activity, mandatory_tour_frequency]   # the last two: models' choices
     derived:                                    # annotate_persons.csv
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
@@ -124,6 +124,14 @@ entities:
       under16_not_at_school: ((ptype == 7) or (ptype == 8)) and ((cdap_activity == 'N') or (cdap_activity == 'H'))
       has_preschool_kid_at_home: household.n_preschool_at_home - ((ptype == 8) and (cdap_activity == 'H')) > 0
       has_school_kid_at_home: household.n_school_kid_at_home - ((ptype == 7) and (cdap_activity == 'H')) > 0
+      # ActivitySim's zone ids: -1 with no work or school place
+      workplace_zone_id: where(work_zone >= 0, work_zone, -1)
+      school_zone_id: where(school_zone >= 0, school_zone, -1)
+      # annotate_persons_mtf.csv
+      work_and_school_and_worker: (mandatory_tour_frequency == 'work_and_school') and is_worker
+      work_and_school_and_student: (mandatory_tour_frequency == 'work_and_school') and is_student
+      num_mand: count(tours, tour_category == 'mandatory')
+      num_work_tours: count(tours, tour_type == 'work')
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]
