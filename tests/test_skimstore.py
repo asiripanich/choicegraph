@@ -204,6 +204,21 @@ def test_float32_store_changes_probabilities_negligibly(tmp_path):
     assert np.abs(mode.bind(ctx).probabilities() - mode.bind(ctx2).probabilities()).max() < 1e-6
 
 
+@pytest.mark.slow
+def test_parallel_gather_matches_numpy():
+    from choicegraph.data import PARALLEL_GATHER_MIN, gather_od
+    rng = np.random.default_rng(3)
+    m = rng.random((50, 50)).astype(np.float32)
+    n = PARALLEL_GATHER_MIN + 7
+    o, d = rng.integers(0, 50, n), rng.integers(0, 50, n)
+    rows = np.flatnonzero(rng.random(n) < 0.6)
+    out = np.full(n, -1.0)
+    gather_od(m, o, d, rows, out)
+    expect = np.full(n, -1.0)
+    expect[rows] = m[o[rows], d[rows]]
+    assert np.array_equal(out, expect)
+
+
 def _store_ctx(tmp_path, **kw):
     ctx = build_context(n_tours=200)
     with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:

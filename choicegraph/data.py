@@ -109,6 +109,33 @@ class DerivedRegistry:
 
 
 # ---------------------------------------------------------------- skims
+PARALLEL_GATHER_MIN = 200_000   # rows; below this numpy's single-threaded gather is quicker than starting threads
+_gather_kernel = None
+
+
+def gather_od(m: np.ndarray, o: np.ndarray, d: np.ndarray, rows: np.ndarray, out: np.ndarray) -> None:
+    """out[rows] = m[o[rows], d[rows]], on all cores for large row sets.
+
+    A large OD lookup is one random read per row from a matrix far bigger than
+    the CPU cache, so it waits on memory, and several cores wait in parallel.
+    12M lookups at 5,000 zones: 1.5 s with numpy on one core."""
+    global _gather_kernel
+    if rows.size < PARALLEL_GATHER_MIN:
+        out[rows] = m[o[rows], d[rows]]
+        return
+    if _gather_kernel is None:
+        import numba
+
+        @numba.njit(parallel=True, cache=True, nogil=True)
+        def kernel(m, o, d, rows, out):
+            for i in numba.prange(rows.size):
+                r = rows[i]
+                out[r] = m[o[r], d[r]]
+        _gather_kernel = kernel
+    _gather_kernel(np.asarray(m), np.ascontiguousarray(o, dtype=np.int64), np.ascontiguousarray(d, dtype=np.int64),
+                   np.ascontiguousarray(rows, dtype=np.int64), out)
+
+
 class PeriodGroups:
     """Time periods factorised once (tuned): labels plus an integer code per row."""
 
@@ -163,7 +190,7 @@ class Skims:
             out = np.empty(o.shape, dtype=float)
             for label, rows in period.rows():
                 if len(rows):
-                    out[rows] = self.matrix(name, label)[o[rows], d[rows]]
+                    gather_od(self.matrix(name, label), o, d, rows, out)
             return out.reshape(np.shape(orig))
         o, d = self.positions(orig), self.positions(dest)
         period = np.broadcast_to(np.asarray(period, dtype=object), o.shape)
