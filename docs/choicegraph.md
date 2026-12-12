@@ -49,15 +49,15 @@ tests/                               tests: api, data, fractional, fused,
 Run:
 
 ```
-pip install numpy polars numba pyarrow pyyaml pytest
-python -m pytest tests
+uv sync
+uv run pytest
 cd examples
-PYTHONPATH=.. python run_example.py
-PYTHONPATH=.. python run_fractional.py
-PYTHONPATH=.. python run_shadow_pricing.py
-PYTHONPATH=.. python bench_fused.py 8 50 100 150 400 1000
-NUMPY_MAX_ZONES=100 PYTHONPATH=.. python bench_fused.py wtp 8 50 100 400 1000
-PYTHONPATH=.. python inspect_spec.py specs/user_draft.yaml
+uv run python run_example.py
+uv run python run_fractional.py
+uv run python run_shadow_pricing.py
+uv run python bench_fused.py 8 50 100 150 400 1000
+NUMPY_MAX_ZONES=100 uv run python bench_fused.py wtp 8 50 100 400 1000
+uv run python inspect_spec.py specs/user_draft.yaml
 ```
 
 The first kernel call compiles it (a few seconds); the result is cached on disk.

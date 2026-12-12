@@ -9,23 +9,25 @@ are stale) and edit the rest by hand.
 
 <!-- BEGIN GENERATED: commands -->
 ```
-python -m pip install -e ".[test]"                              # setup, Python >=3.11; extras: omx, test, docs
-python -m pytest                                                # quick suite; run this while developing (tiers in tests/conftest.py)
-python -m pytest --runslow                                      # also run tests marked slow (Numba compilation, large examples)
-python -m pytest --runbenchmark                                 # also run tests marked benchmark (need external data)
-python -m pytest -q --runslow                                   # what CI runs on every PR
-ruff check .                                                    # lint (bug rules only); CI fails on any finding
-python -m choicegraph graph PROJECT                             # draw the model system: entities, links, models, inputs and run order
-python -m choicegraph lint PROJECT                              # check declarations, models, links and measures without loading data
-python -m choicegraph run PROJECT                               # run the project in its run order
-python -m choicegraph explain RUN MODEL                         # why choosers chose what they chose, from a saved run
-python -m sphinx -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
+uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (omx) or --group (docs)
+uv run pytest                                                      # quick suite; run this while developing (tiers in tests/conftest.py)
+uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
+uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
+uv run pytest -q --runslow                                         # what CI runs on every PR
+uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
+uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
+uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
+uv run choicegraph run PROJECT                                     # run the project in its run order
+uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
+uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
 ```
 <!-- END GENERATED: commands -->
 
-Run the checks listed above before pushing; CI runs the same commands. Ruff checks bug rules
-only (config in `pyproject.toml`); for style, match the surrounding code. Fix a finding
-rather than silencing it; a `# noqa` needs a reason after it.
+uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
+`pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
+before pushing; CI runs the same commands. Ruff checks bug rules only (config in
+`pyproject.toml`); for style, match the surrounding code. Fix a finding rather than
+silencing it; a `# noqa` needs a reason after it.
 
 Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV, and
