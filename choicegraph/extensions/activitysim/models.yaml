@@ -249,9 +249,12 @@ models:
     description: >
       Each tour's main mode (ActivitySim's tour_mode_choice_simulate), a nested logit over
       the auto, walk and bike, transit and ride-hail modes with the tour's scheduled out
-      and in periods. At-work subtours get theirs from atwork_subtour_mode_choice.
+      and in periods. At-work subtours get theirs from atwork_subtour_mode_choice. With
+      with: {pnr: ...} the park and ride lots have capacity: tours at full lots choose a
+      lot and a mode again (ActivitySim's ITERATE_WITH_TOUR_MODE_CHOICE; see pnr.py).
     choosers: tours
     filter: chooser.tour_category != 'atwork'   # ActivitySim runs it before subtours exist
+    kind: mode
     as: tour_mode
   atwork_subtour_frequency:
     description: >
