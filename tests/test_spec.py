@@ -141,9 +141,14 @@ def test_most_specific_index_wins(ctx, mode7):
 
 
 def test_missing_index_value_is_reported(ctx, mode7):
-    coefs = mode7.coefficients.filter(~((pl.col("name") == "asc") & pl.col("index").str.starts_with("ferry")))
-    with pytest.raises(SpecError, match=r"no value for asc\[ferry, "):
-        mode7.with_coefficients(coefs).bind(ctx)
+    is_ferry = (pl.col("name") == "asc") & pl.col("index").str.starts_with("ferry")
+    with pytest.raises(SpecError, match=r"no row in the coefficients file for asc\[ferry, \?\]"):
+        mode7.with_coefficients(mode7.coefficients.filter(~is_ferry))  # caught before data is read
+    low_only = mode7.coefficients.with_columns(
+        index=pl.when(is_ferry).then(pl.lit("ferry/low")).otherwise(pl.col("index"))
+    )
+    with pytest.raises(SpecError, match=r"no value for asc\[ferry, "):  # other incomes: when bound
+        mode7.with_coefficients(low_only).bind(ctx)
 
 
 def test_boxcox_parameter_is_applied_when_bound(ctx, mode7):

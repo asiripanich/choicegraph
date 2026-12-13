@@ -65,8 +65,10 @@ The first kernel call compiles it (a few seconds); the result is cached on disk.
 ## Specs
 
 A spec lists its alternatives and gives one utility per alternative under
-`utilities:`. Parameters carry a `p.` prefix and can be
-indexed by alternatives and by data: `p.asc[alt, person.income_group]`.
+`utilities:`, plus an `all:` entry for terms every alternative shares; inside it
+`alt` names each alternative, and `base:` sets that alternative's `[alt]`
+coefficients to 0. Parameters carry a `p.` prefix and can be
+indexed by alternatives and by data: `p.asc[person.income_group, alt]`.
 `for alt in pt:` writes one utility for every alternative in the set `pt`;
 `od[alt].fare` means the skim `<alt>_fare`. Local names go under `derived:`
 (data only). Functions include `clamp` and `boxcox`.
@@ -79,9 +81,9 @@ Parameters inside a data transform (`boxcox(od.dist, p.lambda_walk)`) are fixed
 when the model is bound. Utilities stay linear in effective coefficients, so
 tracing, the design matrix and the compiled kernel all keep working.
 
-The coefficients file has columns `name, index, value`. index joins index
-values with `|` (`train|low`); `*` matches anything in its position, a lone `*`
-matches any index, and the most specific row wins.
+The coefficients file has columns `name, index, value`. index joins one value
+per key with `/` (`low/train`); `*` matches anything in its position, `a|b`
+lists values, a lone `*` matches any index, and the most specific row wins.
 
 ## Data layer
 

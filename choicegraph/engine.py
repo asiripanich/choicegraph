@@ -31,7 +31,7 @@ import polars as pl
 from .data import PeriodGroups, DataContext, DataError, Skims
 from .rng import RandomStreams, StepStream, pick, pick_counts
 from .shadow import ALL, ShadowPrices
-from .spec import SKIM_NS, ChoiceModel, Nest, Ref, SpecError
+from .spec import SKIM_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -89,12 +89,18 @@ _CMPOPS = {
 
 
 # ---------------------------------------------------------------- coefficients
-def load_coefficients(path: str | Path) -> pl.DataFrame:
-    """CSV with columns name, value and optionally index.
+KEY_SEP = "/"  # between the keys of p.asc[chooser.purpose, alt]: work/walk
+ONE_OF = "|"  # a list of values for one key: walk|bike
+ANY = "*"  # any value of one key; alone, any index
 
-    index holds the values a parameter is indexed by, joined with "|", for
-    example "train|low" for p.asc[train, person.income_group]. "*" matches any
-    value in that position, and a lone "*" matches any index.
+
+def load_coefficients(path: str | Path) -> pl.DataFrame:
+    """CSV with columns name, value and optionally index and note.
+
+    index holds the values a parameter is indexed by, one per key in the order the
+    spec writes them, joined with "/": "work/walk" for p.asc[chooser.purpose, alt].
+    "*" matches any value of its key, a lone "*" matches any index, and "walk|bike"
+    matches either value. The most specific row (fewest "*") wins.
     """
     df = pl.read_csv(path, comment_prefix="#", schema_overrides={"index": pl.String})
     return _normalise_coefs(df, str(path))
@@ -122,6 +128,64 @@ def _as_coef_table(coefficients) -> pl.DataFrame:
     return load_coefficients(coefficients)
 
 
+def index_patterns(index: str, where: str = "coefficients") -> list[tuple[str, ...]]:
+    """The keys one CSV index matches, with lists spread out: "work|school/*" gives
+    ("work", "*") and ("school", "*"); "" gives (); a lone "*" gives ("*",)."""
+    if not index:
+        return [()]
+    options = []
+    for part in index.split(KEY_SEP):
+        values = [v.strip() for v in part.split(ONE_OF)]
+        if any(not v for v in values):
+            raise SpecError(f"{where}: index {index!r} has an empty value; write a value, a list a|b or *")
+        if ANY in values and len(values) > 1:
+            raise SpecError(f"{where}: index {index!r} lists * with other values; * already matches them")
+        options.append(values)
+    out: list[tuple[str, ...]] = [()]
+    for values in options:
+        out = [p + (v,) for p in out for v in values]
+    return out
+
+
+def _wildness(pattern: tuple, key_len: int) -> int | None:
+    """How many keys pattern leaves open when it matches a key of key_len values, or
+    None when it can't match that many. A lone "*" is the least specific of all."""
+    if pattern == (ANY,):
+        return key_len + 1
+    if len(pattern) != key_len:
+        return None
+    return sum(p == ANY for p in pattern)
+
+
+def _covers(general: tuple, specific: tuple) -> bool:
+    """Every key specific matches, general matches too."""
+    if general == (ANY,):
+        return True
+    return len(general) == len(specific) and all(g in (ANY, s) for g, s in zip(general, specific))
+
+
+def _ties(name: str, rows: list[tuple[tuple, str]], where: str) -> list[str]:
+    """Pairs of rows of one parameter that match the same key equally well, with no
+    more specific row to settle it: each is a lint error."""
+    out = []
+    wild = [(p, idx) for p, idx in rows if ANY in p]
+    for i, (a, ia) in enumerate(wild):
+        for b, ib in wild[i + 1 :]:
+            if ia == ib or len(a) != len(b) or a.count(ANY) != b.count(ANY):
+                continue
+            if not all(x == y or ANY in (x, y) for x, y in zip(a, b)):
+                continue  # no key matches both
+            both = tuple(y if x == ANY else x for x, y in zip(a, b))
+            if any(_covers(c, both) and c.count(ANY) < a.count(ANY) for c, _ in rows):
+                continue
+            shown = KEY_SEP.join(both)
+            out.append(
+                f"{where}: rows {name},{ia} and {name},{ib} both match {name}[{shown}] equally well; "
+                f"add a row {name},{shown} or make one of them more specific"
+            )
+    return out
+
+
 # ---------------------------------------------------------------- compile
 @dataclass
 class CompiledModel:
@@ -132,10 +196,22 @@ class CompiledModel:
     allow_stranded: bool = False  # rows with no available alternative are kept
 
     def __post_init__(self):
+        where = self.spec.coefficients or f"{self.spec.name} coefficients"
         self._patterns: dict[str, list] = {}
+        self._rows: dict[str, list] = {}
+        seen: dict[tuple, str] = {}
         for n, idx, v in self.coefficients.iter_rows():
-            pattern = tuple(idx.split("|")) if idx else ()
-            self._patterns.setdefault(n, []).append((pattern, v))
+            for pattern in index_patterns(idx, f"{where}: {n}"):
+                if (n, pattern) in seen:
+                    raise SpecError(
+                        f"{where}: rows {n},{seen[(n, pattern)]} and {n},{idx} both give {n}[{KEY_SEP.join(pattern)}]"
+                    )
+                seen[(n, pattern)] = idx
+                self._patterns.setdefault(n, []).append((pattern, v))
+                self._rows.setdefault(n, []).append((pattern, idx))
+        ties = [t for n, rows in self._rows.items() for t in _ties(n, rows, where)]
+        if ties:
+            raise SpecError("\n".join(ties))
         # lookup tables (thousands of indexed rows, e.g. probability tables) -
         # exact matches by dict, wildcard scan narrowed by the first index position, memoised
         self._exact = {(n, p): v for n, ps in self._patterns.items() for p, v in ps}
@@ -144,6 +220,7 @@ class CompiledModel:
             for p, v in ps:
                 self._by_first.setdefault((n, p[0] if p else None), []).append((p, v))
         self._memo: dict[tuple, float] = {}
+        self._check_resolves()
 
     @property
     def coef_names(self) -> list[str]:
@@ -161,24 +238,102 @@ class CompiledModel:
         first = key[0] if key else None
         candidates = (
             self._by_first.get((name, first), [])
-            + self._by_first.get((name, "*"), [])
+            + self._by_first.get((name, ANY), [])
             + ([] if first is None else self._by_first.get((name, None), []))
         )
         best, best_wild = None, None
         for pattern, value in candidates:
-            if pattern == ("*",) and key != ("*",):
-                wild = len(key) + 1  # matches anything, least specific
-            elif len(pattern) == len(key) and all(p in ("*", k) for p, k in zip(pattern, key)):
-                wild = sum(p == "*" for p in pattern)
-            else:
+            wild = _wildness(pattern, len(key))
+            if wild is None or not _covers(pattern, tuple(map(str, key))):
                 continue
             if best_wild is None or wild < best_wild:
                 best, best_wild = value, wild
         if best is None:
-            shown = f"{name}[{', '.join(key)}]" if key else name
-            raise SpecError(f"{self.spec.name}: no value for {shown} in the coefficients file")
+            shown = f"{name}[{', '.join(map(str, key))}]" if key else name
+            row = f"{name},{KEY_SEP.join(map(str, key))}" if key else name
+            raise SpecError(
+                f"{self.spec.name}: no value for {shown} in the coefficients file; add a row {row},<value> "
+                f"(or a row with * to cover it, such as {name},*,0)"
+            )
         self._memo[memo_key] = best
         return best
+
+    def _check_resolves(self) -> None:
+        """Every parameter the spec indexes by alternatives only has a row for each
+        alternative it is used at, and one indexed by data has rows that can match
+        those alternatives; the rest is checked when data is bound."""
+        missing: list[str] = []
+        for node in _param_nodes(self.spec):
+            name = _param_name(node)
+            if name not in self._patterns:
+                continue  # reported by compile_model
+            elts = []
+            if isinstance(node, ast.Subscript):
+                elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
+            fixed = [str(e.value) if isinstance(e, ast.Constant) else None for e in elts]
+            if all(f is not None for f in fixed):
+                try:
+                    self.parameter(name, tuple(fixed))
+                except SpecError:
+                    missing.append(f"{name}[{', '.join(map(str, fixed))}]")
+                continue
+            ok = any(
+                p == (ANY,) or (len(p) == len(fixed) and all(f is None or x in (ANY, f) for x, f in zip(p, fixed)))
+                for p, _ in self._patterns[name]
+            )
+            if not ok:
+                missing.append(f"{name}[{', '.join(f if f is not None else '?' for f in fixed)}]")
+        if missing:
+            raise SpecError(
+                f"{self.spec.name}: no row in the coefficients file for {', '.join(sorted(set(missing)))}; "
+                f"add one (a row with * covers many, such as asc,*,0)"
+            )
+
+    def coefficient_table(self, name: str) -> pl.DataFrame:
+        """Parameter `name` as the spec reads it: for a shared term's p.name[..., alt],
+        one row per value of its other keys (a value the CSV names, or * for any
+        other) and one column per alternative; otherwise its CSV rows."""
+        if name not in self._patterns:
+            raise SpecError(f"{self.spec.name}: no parameter {name!r} in the coefficients file")
+        layout = None
+        for node in _param_nodes(self.spec):
+            if isinstance(node, ast.Subscript) and _param_name(node) == name:
+                elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
+                if any(hasattr(e, "_alt") for e in elts):
+                    layout = [None if hasattr(e, "_alt") else ast.unparse(e) for e in elts]
+                    break
+        if layout is None:
+            rows = self.coefficients.filter(pl.col("name") == name)
+            return rows.select("index", "value")
+        keys = [i for i, k in enumerate(layout) if k is not None]
+        values = {
+            i: sorted({p[i] for p, _ in self._patterns[name] if len(p) == len(layout) and p[i] != ANY}) + [ANY]
+            for i in keys
+        }
+        combos: list[tuple] = [()]
+        for i in keys:
+            combos = [c + (v,) for c in combos for v in values[i]]
+        out: dict[str, list] = {str(layout[i]): [c[n] for c in combos] for n, i in enumerate(keys)}
+        for alt in self.spec.alternative_names:
+            col: list[float | None] = []
+            for combo in combos:
+                if alt == self.spec.base:
+                    col.append(0.0)
+                    continue
+                given = iter(combo)
+                key = tuple(alt if k is None else next(given) for k in layout)
+                try:
+                    col.append(self.parameter(name, key))
+                except SpecError:
+                    col.append(None)
+            out[alt] = col
+        return pl.DataFrame(
+            out,
+            schema={
+                **{k: pl.String for k in out if k not in self.spec.alternative_names},
+                **{a: pl.Float64 for a in self.spec.alternative_names},
+            },
+        )
 
     def with_coefficients(self, coefficients) -> "CompiledModel":
         """Same spec, new coefficients: used by calibration loops."""
@@ -290,6 +445,27 @@ def compile_model(
     warnings = list(spec.notes)
     warnings += [f"{spec.name}: coefficient {c!r} is in the file but unused" for c in sorted(have - needed)]
     return CompiledModel(spec, table, dict(submodels or {}), warnings)
+
+
+def _param_nodes(spec: ChoiceModel):
+    """Every p.name and p.name[...] the spec reads: in its coefficients and inside data
+    transforms (a Box-Cox lambda)."""
+    trees = [e.tree for e in spec.effective.values()]
+    trees += [t.expr.tree for a in spec.alternatives for t in a.terms]
+    seen = set()
+    for tree in trees:
+        nodes = list(_walk_own(tree))  # locals hold no parameters
+        indexed = {id(n.value) for n in nodes if isinstance(n, ast.Subscript)}
+        for node in nodes:
+            leaf = node.value if isinstance(node, ast.Subscript) else node
+            if id(node) in indexed or not (
+                isinstance(leaf, ast.Attribute) and isinstance(leaf.value, ast.Name) and leaf.value.id == "p"
+            ):
+                continue
+            key = ast.unparse(node)
+            if key not in seen:
+                seen.add(key)
+                yield node
 
 
 # ---------------------------------------------------------------- bound model
@@ -587,10 +763,15 @@ class BoundModel:
         avail = np.ones((self.n, self.J), dtype=bool)
         template = bool(self.spec.alternatives_from)
         shape = (self.n, self.J) if template else (self.n,)
+        shared: dict[str, np.ndarray] = {}  # a term all alternatives share is worked out once
         for j, alt in enumerate(self.spec.alternatives):
             cols = slice(None) if template else j
             for term in alt.terms:
-                value = np.broadcast_to(np.asarray(self._eval(term.expr.tree, template), dtype=float), shape)
+                value = shared.get(term.expr.source)
+                if value is None:
+                    value = np.broadcast_to(np.asarray(self._eval(term.expr.tree, template), dtype=float), shape)
+                    if not template:  # the same text is the same value for every alternative
+                        shared[term.expr.source] = value
                 if term.coef is None:
                     fixed[:, cols] += value
                 else:

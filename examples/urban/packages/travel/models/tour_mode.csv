@@ -1,15 +1,14 @@
 name,index,value,note
-asc_da,*,0.0,reference alternative
-asc_sr,low,-1.5,
-asc_sr,*,-1.9,mid and high income
-asc,train|low,0.1,
-asc,train|*,-0.2,
-asc,bus|low,0.3,
-asc,bus|*,-0.1,
-asc,ferry|*,0.2,
-asc_walk,*,0.9,
-asc_bike,high,-3.0,
-asc_bike,*,-2.5,
+asc,low/shared_ride,-1.5,
+asc,*/shared_ride,-1.9,mid and high income
+asc,low/train,0.1,
+asc,*/train,-0.2,
+asc,low/bus,0.3,
+asc,*/bus,-0.1,
+asc,*/ferry,0.2,
+asc,*/walk,0.9,
+asc,high/bike,-3.0,
+asc,*/bike,-2.5,
 b_cost,,-0.35,per dollar of generalised cost over the income scale
 wtp_auto_time,,0.30,dollars per minute
 wtp_ivt,train,0.20,dollars per minute

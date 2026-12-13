@@ -577,6 +577,8 @@ def _check_named_refs(g, decl, where, model: ChoiceModel, refs, made, aliases) -
             entity = aliases[r.ns]
         elif r.ns in ZONE_NS:
             entity = "zones"
+        elif r.ns == "alt" and model.alternatives_from:
+            entity = model.alternatives_from
         else:
             continue
         if entity not in decl.entities:

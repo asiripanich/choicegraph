@@ -12,6 +12,7 @@ $ choicegraph --help
 | [`graph`](#graph) | YAML only | draws the model system |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
+| [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 
 ## lint
 
@@ -108,6 +109,26 @@ $ choicegraph explain runs/base tour_mode --year 2031 --shares
 | `--where name=value` | a filter on the log or the chosen option's attributes, repeatable |
 | `--top` | how many reasons to list (default 2) |
 | `--shares` | weighted shares by option instead of reasons |
+
+## coefficients
+
+```console
+$ choicegraph coefficients examples/urban/packages/travel/models/tour_mode.yaml asc
+asc:
+┌─────────────────┬─────────────┬─────────────┬───────┬──────┬───────┬──────┬──────┐
+│ hh.income_group ┆ drive_alone ┆ shared_ride ┆ train ┆ bus  ┆ ferry ┆ walk ┆ bike │
+╞═════════════════╪═════════════╪═════════════╪═══════╪══════╪═══════╪══════╪══════╡
+│ high            ┆ 0.0         ┆ -1.9        ┆ -0.2  ┆ -0.1 ┆ 0.2   ┆ 0.9  ┆ -3.0 │
+│ low             ┆ 0.0         ┆ -1.5        ┆ 0.1   ┆ 0.3  ┆ 0.2   ┆ 0.9  ┆ -2.5 │
+│ *               ┆ 0.0         ┆ -1.9        ┆ -0.2  ┆ -0.1 ┆ 0.2   ┆ 0.9  ┆ -2.5 │
+└─────────────────┴─────────────┴─────────────┴───────┴──────┴───────┴──────┴──────┘
+```
+
+For a parameter that a shared term reads as `p.name[..., alt]`, one row per value
+of its other keys that the CSV names (`*` is any other value) and one column per
+alternative, each cell the value the model uses; the base alternative reads 0 and
+an empty cell has no row. Other parameters print their CSV rows. Give no names to
+print every parameter.
 
 ## Planned commands
 

@@ -2,11 +2,11 @@ name,index,value,note
 asc_da,*,0.0,reference alternative
 asc_sr,low,-1.5,
 asc_sr,*,-1.9,mid and high income
-asc,train|low,0.1,
-asc,train|*,-0.2,
-asc,bus|low,0.3,
-asc,bus|*,-0.1,
-asc,ferry|*,0.2,
+asc,train/low,0.1,
+asc,train/*,-0.2,
+asc,bus/low,0.3,
+asc,bus/*,-0.1,
+asc,ferry/*,0.2,
 asc_walk,*,0.9,
 asc_bike,high,-3.0,
 asc_bike,*,-2.5,

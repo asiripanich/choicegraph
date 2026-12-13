@@ -38,10 +38,10 @@ def test_parameter_lookup_most_specific_wins_and_is_memoised():
     m = _table_model(
         [
             ("share", "*", 0.5),
-            ("share", "a|x|*", 0.2),
-            ("share", "a|x|1", 0.9),
-            ("share", "b|*|*", 0.3),
-            ("share", "b|y|2", 0.1),
+            ("share", "a/x/*", 0.2),
+            ("share", "a/x/1", 0.9),
+            ("share", "b/*/*", 0.3),
+            ("share", "b/y/2", 0.1),
             ("other", "", 7.0),
         ]
     )
@@ -60,7 +60,7 @@ def test_parameter_lookup_most_specific_wins_and_is_memoised():
 
 def test_probability_table_as_log_share_mnl():
     m = _table_model(
-        [("share", "a|x|1", 0.25), ("share", "b|x|1", 0.75), ("share", "a|*|*", 1.0), ("share", "b|*|*", 0.0)]
+        [("share", "a/x/1", 0.25), ("share", "b/x/1", 0.75), ("share", "a/*/*", 1.0), ("share", "b/*/*", 0.0)]
     )
     trips = pl.DataFrame({"trip_id": [1, 2], "k1": ["x", "y"], "k2": [1, 1]})
     b = m.bind(DataContext(tables={"trips": trips}, ids={"trips": "trip_id"}, relations={}), trips)
