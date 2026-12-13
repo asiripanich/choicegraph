@@ -29,6 +29,31 @@ models MTC doesn't run (work from home, transit passes, free parking, telecommut
 frequency, and SANDAG ABM3's telecommute status). They are demonstrations and parity checks, not the scope: the extension
 covers every model ActivitySim 1.6.0 registers.
 
+## Specs from ActivitySim's
+
+ActivitySim writes most choice models as a sheet: one row per variable, one column per
+alternative, and in each cell the name of that alternative's coefficient.
+`benchmarks/activitysim/scripts/asim_spec.py` turns such a sheet and its coefficients
+into a choicegraph spec and CSV. A row that gives several alternatives coefficients of
+their own becomes one `utilities: all:` term, so the sheet's rows stay rows:
+
+```yaml
+base: cars0                              # an alternative whose utility was 0
+utilities:
+  all:
+    - p.coef_drivers_2[alt] * (chooser.num_drivers == 2)
+    - p.coef_asc[alt]                    # coef_cars1_asc, coef_cars2_asc ... in one parameter
+```
+
+The CSV then holds one row per alternative, or per key and alternative
+(`coef_asc,cars1`, `ASC_no_auto,eatout/SHARED3FREE|SHARED3PAY`). A row keeps its alternatives' own
+coefficients when one of them is used anywhere else in the spec (a nest scale, another
+row, a CDAP interaction), because merging it would copy its value. The rest of a row
+stays in each alternative's utility, as before. `share_terms.py` makes the same change
+to specs already written, keeping the rest of the file as it is; the MTC and MWCOG
+specs went through it, and every choice and probability of both projects stayed the
+same (to within 1e-14) on seed 1.
+
 ## Alternatives tables
 
 Every ActivitySim alternatives file a project uses becomes a table of the same name,

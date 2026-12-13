@@ -38,10 +38,13 @@ alternatives:
 - participate
 - not_participate
 utilities:
+  all:
+  - p.coef_full_time_worker_mixed_party[alt] * (chooser.person_is_full and chooser.tour_composition_is_mixed)
+  - p.coef_part_time_worker_adults_only_party[alt] * (chooser.person_is_part and chooser.tour_composition_is_adults)
+  - p.coef_full_time_worker_specific_to_eating_out_joint_tours[alt] * (chooser.person_is_full and chooser.tour_type_is_eat)
+  - p.coef_full_time_worker_specific_to_discretionary_joint_tours[alt] * (chooser.person_is_full and chooser.tour_type_is_disc)
   participate: |-
-    p.coef_full_time_worker_mixed_party * (chooser.person_is_full and chooser.tour_composition_is_mixed)
-    + p.coef_part_time_worker_adults_only_party * (chooser.person_is_part and chooser.tour_composition_is_adults)
-    + p.coef_part_time_worker_mixed_party * (chooser.person_is_part and chooser.tour_composition_is_mixed)
+    p.coef_part_time_worker_mixed_party * (chooser.person_is_part and chooser.tour_composition_is_mixed)
     + p.coef_university_student_mixed_party * (chooser.person_is_univ and chooser.tour_composition_is_mixed)
     + p.coef_non_worker_adults_only_party * (chooser.person_is_nonwork and chooser.tour_composition_is_adults)
     + p.coef_non_worker_mixed_party * (chooser.person_is_nonwork and chooser.tour_composition_is_mixed)
@@ -51,8 +54,6 @@ utilities:
     + p.coef_pre_driving_age_student_mixed_party * (chooser.person_is_school and chooser.tour_composition_is_mixed)
     + p.coef_driving_age_student_children_only_party * (chooser.person_is_driving and chooser.tour_composition_is_children)
     + p.coef_driving_age_student_mixed_party * (chooser.person_is_driving and chooser.tour_composition_is_mixed)
-    + p.coef_full_time_worker_specific_to_eating_out_joint_tours * (chooser.person_is_full and chooser.tour_type_is_eat)
-    + p.coef_full_time_worker_specific_to_discretionary_joint_tours * (chooser.person_is_full and chooser.tour_type_is_disc)
     + p.coef_part_time_worker_specific_to_eating_out_joint_tours * (chooser.person_is_part and chooser.tour_type_is_eat)
     + p.coef_part_time_worker_specific_to_discretionary_joint_tours * (chooser.person_is_part and chooser.tour_type_is_disc)
     + p.coef_university_student_specific_to_eating_out_joint_tours * (chooser.person_is_univ and chooser.tour_type_is_eat)
@@ -93,11 +94,7 @@ utilities:
     + p.coef_adult_log_of_max_window_overlap_with_a_child_mixed * ((chooser.adult and chooser.tour_composition_is_mixed) * chooser.log_time_window_overlap_adult)
     + p.coef_child_log_of_max_window_overlap_with_an_adult_mixed * ((not chooser.adult and chooser.tour_composition_is_mixed) * chooser.log_time_window_overlap_adult)
     + p.coef_child_log_of_max_window_overlap_with_a_child_child * ((not chooser.adult and chooser.tour_composition_is_children) * chooser.log_time_window_overlap_adult)
-  not_participate: |-
-    p.coef_full_time_worker_mixed_party_not * (chooser.person_is_full and chooser.tour_composition_is_mixed)
-    + p.coef_part_time_worker_adults_only_party_not * (chooser.person_is_part and chooser.tour_composition_is_adults)
-    + p.coef_full_time_worker_specific_to_eating_out_joint_tours_not * (chooser.person_is_full and chooser.tour_type_is_eat)
-    + p.coef_full_time_worker_specific_to_discretionary_joint_tours_not * (chooser.person_is_full and chooser.tour_type_is_disc)
+  not_participate: '0'
 availability:
   participate: |-
     not (chooser.adult and chooser.tour_composition_is_children) and not (not chooser.adult and chooser.tour_composition_is_adults) and not (not chooser.travel_active)

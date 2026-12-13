@@ -470,6 +470,7 @@ def import_spec(
     header: str = "",
     derived: dict | None = None,
     flags: dict | None = None,
+    share: bool = False,
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
@@ -478,6 +479,8 @@ def import_spec(
     segment:   chooser column that indexes templated coefficients (e.g. chooser.tour_purpose)
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
+    share:     move rows that give alternatives coefficients of their own into
+               `utilities: all:` terms (see share_terms)
     """
     constants, names = dict(constants or {}), dict(names or {})
     df = _read_spec(spec_csv)
@@ -664,6 +667,18 @@ def import_spec(
     coef_df = pl.DataFrame(rows_out, schema=["name", "index", "value"], orient="row").unique(
         subset=["name", "index"], keep="first", maintain_order=True
     )
+    if share and not interaction and len(alts) > 1:
+        shared = share_terms(out["utilities"], coef_df, dump_yaml(out))
+        if shared.all:
+            utilities = {"all": shared.all, **shared.utilities}
+            head = {k: v for k, v in out.items() if k != "utilities"}
+            out = {}
+            for k, v in head.items():
+                out[k] = v
+                if k == "coefficients" and shared.base is not None:
+                    out["base"] = shared.base
+            out["utilities"] = utilities
+            coef_df = shared.coefficients
     return Imported(out, coef_df, skipped, rows)
 
 
@@ -693,4 +708,184 @@ def read_template(path) -> dict:
                 out[name][s] = float(target)
             except ValueError:
                 out[name][s] = target
+    return out
+
+
+# ---------------------------------------------------------------- shared terms
+
+
+@dataclass
+class Shared:
+    """A spec's utilities with the terms that alternatives repeat moved under `all:`."""
+
+    all: list[str]
+    utilities: dict[str, str]
+    coefficients: pl.DataFrame
+    base: str | None
+
+
+def _p_ref(node) -> tuple[str, str] | None:
+    """(name, key source) of p.name or p.name[keys], else None."""
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "p":
+        return node.attr, ""
+    if isinstance(node, ast.Subscript):
+        ref = _p_ref(node.value)
+        if ref and not ref[1]:
+            return ref[0], ast.unparse(node.slice)
+    return None
+
+
+def _terms(src: str) -> list[tuple[int, ast.AST]]:
+    """The signed terms of a sum, in order."""
+    node = ast.parse(src.strip(), mode="eval").body
+
+    def walk(n, sign):
+        if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub)):
+            return walk(n.left, sign) + walk(n.right, sign if isinstance(n.op, ast.Add) else -sign)
+        return [(sign, n)]
+
+    return walk(node, 1)
+
+
+def share_terms(utilities: dict[str, str], coefficients: pl.DataFrame, text: str = "") -> Shared:
+    """Move each term that two or more alternatives write the same way, each with a
+    coefficient of its own, into one `all:` term with an `[alt]` coefficient.
+
+    A term qualifies when its expression and coefficient keys are the same in every
+    alternative that has it and its coefficients are used nowhere else (`text` is the
+    whole spec, and any other spec that reads the same coefficients, so nests,
+    availability and the like count). Their rows become one
+    parameter indexed `key/alt` (or `alt`), 0 for the alternatives without the term. A
+    term that every alternative has with one coefficient moves as it is. An
+    alternative whose utility is 0 becomes `base:`. Nothing else changes, so the
+    utilities are the same sums.
+    """
+    text = text or "\n".join(utilities.values())
+    alts = list(utilities)
+    src = {a: f"({utilities[a].strip()})" for a in alts}  # parenthesised: lines may start with an operator
+    parsed = {a: ([] if src[a] in ("()", "(0)") else _terms(src[a])) for a in alts}
+    base = next((a for a in alts if not parsed[a]), None)
+    rows: dict[str, dict[str, float]] = {}
+    for r in coefficients.iter_rows(named=True):
+        rows.setdefault(r["name"], {})[r["index"] or ""] = r["value"]
+
+    # (keys, expression) -> {alt: (term position, coefficient name)}
+    groups: dict[tuple[str, str], dict[str, tuple[int, str]]] = {}
+    expr_src: dict[tuple[str, str], str] = {}
+    for a in alts:
+        for i, (sign, node) in enumerate(parsed[a]):
+            if sign < 0:
+                continue
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult) and _p_ref(node.left):
+                (name, keys), expr = _p_ref(node.left), node.right
+            elif _p_ref(node):
+                (name, keys), expr = _p_ref(node), None
+            else:
+                continue
+            if "alt" in re.findall(r"\w+", keys):
+                continue
+            g = (keys, ast.dump(expr) if expr is not None else "")
+            if a not in groups.setdefault(g, {}):
+                groups[g][a] = (i, name)
+                if g not in expr_src and expr is not None:
+                    seg = ast.get_source_segment(src[a], expr)
+                    expr_src[g] = seg if isinstance(expr, (ast.Name, ast.Attribute, ast.Call)) else f"({seg})"
+    words: dict[str, int] = {}  # a coefficient may be named without p. too (cdap's coef: lists)
+    for w in re.findall(r"\w+", text):
+        words[w] = words.get(w, 0) + 1
+    uses = {n: words.get(n, 0) for n in rows}
+
+    shared: list[str] = []
+    moved: dict[str, set[int]] = {a: set() for a in alts}
+    new_rows: list[tuple[str, str, float]] = []
+    taken, retired = set(rows), set()
+    for (keys, expr_key), members in groups.items():
+        names = [n for _, n in members.values()]
+        g_expr = expr_src.get((keys, expr_key))
+        times = f" * {g_expr}" if g_expr else ""
+        if len(set(names)) == 1 and len(members) == len(alts):
+            ref = f"p.{names[0]}[{keys}]" if keys else f"p.{names[0]}"
+            shared.append(ref + times)
+            for a, (i, _n) in members.items():
+                moved[a].add(i)
+            continue
+        if len(members) < 2 or any(uses.get(n, 0) != names.count(n) for n in set(names)):
+            continue  # one alternative only, or a coefficient used elsewhere too
+        index_sets = {frozenset(rows.get(n, {})) for n in names}
+        idx = next(iter(index_sets))
+        if len(index_sets) != 1 or any(("*" in k or "|" in k) for k in idx) or (bool(keys) != (idx != {""})):
+            continue
+        retired |= set(names)
+        name = _shared_name(names, taken - set(names))
+        taken.add(name)
+        ks = sorted(idx)
+        vec = {a: tuple(rows[members[a][1]][k] if a in members else 0.0 for k in ks) for a in alts if a != base}
+        new_rows += _alt_rows(name, ks, vec, keyed=bool(keys))
+        ref = f"p.{name}[{keys}, alt]" if keys else f"p.{name}[alt]"
+        shared.append(ref + times)
+        for a, (i, _n) in members.items():
+            moved[a].add(i)
+
+    out: dict[str, str] = {}
+    for a in alts:
+        parts = []
+        for i, (sign, node) in enumerate(parsed[a]):
+            if i in moved[a]:
+                continue
+            seg = ast.get_source_segment(src[a], node)
+            parts.append(("- " if sign < 0 else ("" if not parts else "+ ")) + seg)
+        out[a] = "\n".join(parts) if parts else "0"
+    kept = coefficients.filter(~pl.col("name").is_in(sorted(retired)))  # unused rows stay: a comment may name them
+    extra = pl.DataFrame(new_rows, schema=coefficients.schema, orient="row")
+    return Shared(shared, out, pl.concat([kept, extra]), base if shared else None)
+
+
+def _shared_name(names: list[str], taken: set[str]) -> str:
+    """The words the coefficients' names share at the start and the end
+    (`joint_walk_ASC_no_auto` and `joint_sr2_ASC_no_auto` give `joint_ASC_no_auto`), or
+    the first name when they share none."""
+    if len(set(names)) == 1:
+        return names[0] if names[0] not in taken else _numbered(names[0], taken)
+    coef = all(n.startswith("coef_") for n in names)
+    words = [n.removeprefix("coef_").split("_") for n in names]
+
+    def common(lists):
+        out = []
+        for t in zip(*lists, strict=False):
+            if len(set(t)) > 1:
+                break
+            out.append(t[0])
+        return out
+
+    pre = "_".join(common(words)).strip("_")
+    suf = "_".join(reversed(common([w[::-1] for w in words]))).strip("_")
+    shared = "_".join(w for w in (pre, suf) if w)  # joint_sr2_ASC_no_auto, joint_walk_ASC_no_auto: joint_ASC_no_auto
+    if not shared:
+        return _numbered(names[0], taken)
+    return _numbered(("coef_" if coef else "") + shared, taken)
+
+
+def _numbered(common: str, taken: set[str]) -> str:
+    name, n = common, 2
+    while name in taken:
+        name, n = f"{common}_{n}", n + 1
+    return name
+
+
+def _alt_rows(name: str, keys: list[str], vec: dict, keyed: bool) -> list[tuple[str, str, float]]:
+    """Rows for an [alt] parameter: one `*/a|b` (or `a|b`) row per value that is the
+    same across the keys, then `key/a|b` rows for the alternatives that vary."""
+    out = []
+    flat: dict[float, list[str]] = {}
+    varying: dict[tuple, list[str]] = {}
+    for a, v in vec.items():
+        if len(set(v)) == 1:
+            flat.setdefault(v[0], []).append(a)
+        else:
+            varying.setdefault(v, []).append(a)
+    for value, alts in flat.items():
+        out.append((name, ("*/" if keyed else "") + "|".join(alts), value))
+    for v, alts in varying.items():
+        for k, value in zip(keys, v, strict=True):
+            out.append((name, f"{k}/{'|'.join(alts)}", value))
     return out
