@@ -413,7 +413,9 @@ def _reasons(X, beta, fixed, P, rows, cols, names, extra: dict | None = None) ->
     return pl.DataFrame(
         {
             "row": np.tile(np.arange(n), len(keep)),
-            "term": np.repeat(np.asarray(list(keep), dtype=object), n).astype(str),
+            # gathered from the few names: string views share one buffer, where a numpy
+            # string array would hold n copies at the longest name's width
+            "term": pl.Series(list(keep), dtype=pl.String).gather(np.repeat(np.arange(len(keep)), n)),
             "value": np.concatenate(list(keep.values())),
         }
     )

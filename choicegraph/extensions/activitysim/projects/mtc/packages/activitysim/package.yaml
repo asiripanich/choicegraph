@@ -24,10 +24,13 @@ steps:
         othdiscr_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr}}
       merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
       nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
+  # prototype_mtc_extended's shadow_pricing.yaml
   - use: activitysim.school_location
     spec: models/school_location.yaml
+    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.workplace_location
     spec: models/workplace_location.yaml
+    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.auto_ownership
     spec: models/auto_ownership.yaml
   - use: activitysim.free_parking

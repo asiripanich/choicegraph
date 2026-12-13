@@ -11,6 +11,9 @@ od: {orig: chooser.home_zone_id, period: MD}
 coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: workplace_location_sample.yaml}   # SAMPLE_SIZE
+shadow_price:         # prototype_mtc_extended's TOTEMP_scaled: employment less 10% external workers
+  segment: chooser.income_segment
+  target: dest.TOTEMP * 0.9
 
 prepare:
   derived:

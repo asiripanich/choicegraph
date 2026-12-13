@@ -23,20 +23,58 @@ choicegraph run choicegraph/extensions/activitysim/projects/mtc --option data_di
 
 The first run makes a float32 skim store from `skims.omx` in `skims/`.
 
-## Models so far
+## Checked against ActivitySim 1.6.0
 
-| ActivitySim step | Here | Checked against ActivitySim 1.6.0 |
-|---|---|---|
-| initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/mtc/entities.yaml` | Every annotated column matches on all 25 zones, 5,000 households and 8,212 persons; the value of time is a random draw, as in ActivitySim |
-| compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 10 columns match on all 25 zones |
-| school_location | `models/school_location.yaml`, drawing 30 zones from `models/school_location_sample.yaml`, with `models/tour_mode_choice.yaml` for the mode logsums | Students by zone and segment within noise over 10 seeds; mean distance to school 0.746 miles against 0.741 (1.8 standard errors) |
-| workplace_location | `models/workplace_location.yaml`, drawing 30 zones from `models/workplace_location_sample.yaml`, with the same mode logsums | Workers by zone within noise over 10 seeds; mean distance to work 0.961 miles against 0.963 |
-| auto_ownership_simulate | `models/auto_ownership.yaml` | Shares by car count within noise over 10 seeds, on the project's own work zones |
+Every model, from accessibility to trip mode choice, was run 10 times with
+independent seeds and compared with 10 ActivitySim runs on the same 5,000
+households: 373 summaries (zone shares, shares by alternative, means and counts per
+household), each compared as the difference of the two means in standard errors.
+35 cells land over 2 standard errors and 3 over 3, against about 22 and 3 expected
+by chance. The full list is in `benchmarks/activitysim/results/mtc_full_parity.json`.
 
-Both location models draw 30 zones per chooser from a simpler model (the same
-utility without the mode logsum) and choose among the ones drawn, with the
-correction for sampling, as ActivitySim does. With 25 zones the 30 draws become 25,
-as in ActivitySim. Using every zone instead made school trips 1.3% longer than
-ActivitySim's; with sampling the gap is within noise.
+| Models | Cells | Over 2 se | Over 3 se |
+|---|---|---|---|
+| school and workplace location, with shadow pricing | 64 | 3 | 1 |
+| auto ownership, vehicle type, free parking | 19 | 0 | 0 |
+| coordinated daily activity pattern | 22 | 4 | 1 |
+| mandatory tour frequency and scheduling | 21 | 3 | 0 |
+| school escorting | 4 | 0 | 0 |
+| joint tours (frequency, composition, participation, destination, scheduling) | 13 | 0 | 0 |
+| non-mandatory tour frequency and scheduling | 24 | 8 | 1 |
+| tour mode choice | 33 | 2 | 0 |
+| at-work subtours | 20 | 0 | 0 |
+| stop frequency | 64 | 4 | 0 |
+| trip purpose, destination and scheduling | 77 | 9 | 0 |
+| trip mode choice | 12 | 2 | 0 |
 
-`benchmarks/activitysim/scripts/mtc_extension_parity.py` reruns the checks.
+The three cells over 3 standard errors:
+
+- mean distance to school for high school students, 0.959 miles against 0.935 (3.2 se);
+- the share of part-time workers with a mandatory pattern, 0.654 against 0.675 (3.8 se);
+- escort tours per household, 0.165 against 0.156 (3.6 se). The number of
+  households that escort children matches; more of the chauffeurs make a separate
+  escort tour (0.072 against 0.068 outbound) and fewer escort on their way to work
+  (0.035 against 0.039), which fits fewer part-time workers going to work.
+
+The reference is not prototype_mtc_extended as it ships. This project runs
+prototype_mtc's specs with the models only prototype_mtc_extended has, and
+`benchmarks/activitysim/scripts/mtc_reference_configs.py` writes the ActivitySim
+configs that match it. It leaves out prototype_mtc_extended's demonstration rows and
+re-estimated terms, and fixes its trip mode preprocessor, which counts every trip as
+escorting a child (`len(''.split('_'))` is 1), so that no trip there drives alone.
+
+To rerun:
+
+```
+python benchmarks/activitysim/scripts/mtc_reference_configs.py EXAMPLE /tmp/refcfg
+python benchmarks/activitysim/scripts/asim_reference.py EXAMPLE /tmp/asim --upto trip_mode_choice \
+    --seeds 1 2 3 4 5 6 7 8 9 10 --configs /tmp/refcfg configs configs_extended/configs \
+    --tables households persons tours trips vehicles joint_tour_participants
+python benchmarks/activitysim/scripts/mtc_full_parity.py run 1 /tmp/ours DATA SKIMS   # seeds 1 to 10
+python benchmarks/activitysim/scripts/mtc_full_parity.py compare /tmp/asim /tmp/ours --json out.json
+```
+
+EXAMPLE is ActivitySim's prototype_mtc_extended folder and DATA prototype_mtc's data
+folder. A run of this project takes about a minute and 3.7 GB of memory.
+`benchmarks/activitysim/scripts/mtc_extension_parity.py` reruns the earlier checks of
+the location and auto ownership models alone.
