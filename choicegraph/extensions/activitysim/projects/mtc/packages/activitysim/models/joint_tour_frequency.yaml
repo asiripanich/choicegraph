@@ -41,17 +41,17 @@ alternatives:
 - 2_VD
 - 2_DD
 utilities:
+  all:
+  - p.coef_asc[alt]
   0_tours: |-
-    p.coef_asc_0_tours
-    + p.coef_fullTimeHomeMaxThree_zero_tours * chooser.cdap_home_full_max3
+    p.coef_fullTimeHomeMaxThree_zero_tours * chooser.cdap_home_full_max3
     + p.coef_partTimeHomeMaxThree_zero_tours * chooser.cdap_home_part_max3
     + p.coef_nonWorkerHomeMaxThree_zero_tours * chooser.cdap_home_nonwork_max3
     + p.coef_retireeHomeMaxThree_zero_tours * chooser.cdap_home_retired_max3
     + p.coef_universityHomeMaxThree_univ_and_driving_zero_tours * chooser.cdap_home_univ_driving_max3
     + p.coef_preDrivingHomeMaxThree_preschool_and_school_zero_tours * chooser.cdap_home_nondriving_child_max3
   1_Shop: |-
-    p.coef_asc_1_Shop
-    + p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_shopping * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_shopping * chooser.cdap_nonmand_retired_max3
@@ -64,8 +64,7 @@ utilities:
     + p.coef_fewerCarsThanDrivers_shopping * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_drivers)
     + p.coef_moreCarsThanWorkers_shopping * (chooser.auto_ownership > chooser.num_workers)
   1_Main: |-
-    p.coef_asc_1_Main
-    + p.coef_fullTimeNonMandMaxThree_maint * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_maint * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_maint * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_maint * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_maint * chooser.cdap_nonmand_retired_max3
@@ -79,8 +78,7 @@ utilities:
     + p.coef_logTimeWindowOverlapAdultChild_maint * chooser.log_time_window_overlap_adult_child
     + p.coef_fewerCarsThanDrivers_maint * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_drivers)
   1_Eat: |-
-    p.coef_asc_1_Eat
-    + p.coef_fullTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_eatout * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_eatout * chooser.cdap_nonmand_retired_max3
@@ -94,8 +92,7 @@ utilities:
     + p.coef_moreCarsThanWorkers_eatout * (chooser.auto_ownership > chooser.num_workers)
     + p.coef_walkRetailAccessibility_eatout * orig.nmRetail
   1_Visit: |-
-    p.coef_asc_1_Visit
-    + p.coef_fullTimeNonMandMaxThree_visiting * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_visiting * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_visiting * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_visiting * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_visiting * chooser.cdap_nonmand_retired_max3
@@ -106,8 +103,7 @@ utilities:
     + p.coef_timeWindowOverlapAdultChild_visiting * chooser.time_window_overlap_adult_child
     + p.coef_zeroAutomobiles_visiting * (chooser.auto_ownership == 0)
   1_Disc: |-
-    p.coef_asc_1_Disc
-    + p.coef_fullTimeNonMandMaxThree_disc * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_disc * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_disc * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_disc * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_disc * chooser.cdap_nonmand_retired_max3
@@ -123,8 +119,7 @@ utilities:
     + p.coef_incomeMissing_dummy_always_zero_disc * chooser.income_missing
     + p.coef_zeroAutomobiles_disc * (chooser.auto_ownership == 0)
   2_SS: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_shopping * (2 * chooser.cdap_nonmand_full_max3)
+    p.coef_fullTimeNonMandMaxThree_shopping * (2 * chooser.cdap_nonmand_full_max3)
     + p.coef_partTimeNonMandMaxThree_shopping * (2 * chooser.cdap_nonmand_part_max3)
     + p.coef_nonWorkerNonMandMaxThree_shopping * (2 * chooser.cdap_nonmand_nonwork_max3)
     + p.coef_retireeNonMandMaxThree_shopping * (2 * chooser.cdap_nonmand_retired_max3)
@@ -137,8 +132,7 @@ utilities:
     + p.coef_fewerCarsThanDrivers_shopping * (2 * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_drivers))
     + p.coef_moreCarsThanWorkers_shopping * (2 * (chooser.auto_ownership > chooser.num_workers))
   2_SM: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_shopping * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_shopping * chooser.cdap_nonmand_retired_max3
@@ -164,8 +158,7 @@ utilities:
     + p.coef_logTimeWindowOverlapAdultChild_maint * chooser.log_time_window_overlap_adult_child
     + p.coef_fewerCarsThanDrivers_maint * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_drivers)
   2_SE: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_shopping * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_shopping * chooser.cdap_nonmand_retired_max3
@@ -191,8 +184,7 @@ utilities:
     + p.coef_moreCarsThanWorkers_eatout * (chooser.auto_ownership > chooser.num_workers)
     + p.coef_walkRetailAccessibility_eatout * orig.nmRetail
   2_SV: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_shopping * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_shopping * chooser.cdap_nonmand_retired_max3
@@ -215,8 +207,7 @@ utilities:
     + p.coef_timeWindowOverlapAdultChild_visiting * chooser.time_window_overlap_adult_child
     + p.coef_zeroAutomobiles_visiting * (chooser.auto_ownership == 0)
   2_SD: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_shopping * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_shopping * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_shopping * chooser.cdap_nonmand_retired_max3
@@ -244,8 +235,7 @@ utilities:
     + p.coef_incomeMissing_dummy_always_zero_disc * chooser.income_missing
     + p.coef_zeroAutomobiles_disc * (chooser.auto_ownership == 0)
   2_MM: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_maint * (2 * chooser.cdap_nonmand_full_max3)
+    p.coef_fullTimeNonMandMaxThree_maint * (2 * chooser.cdap_nonmand_full_max3)
     + p.coef_partTimeNonMandMaxThree_maint * (2 * chooser.cdap_nonmand_part_max3)
     + p.coef_nonWorkerNonMandMaxThree_maint * (2 * chooser.cdap_nonmand_nonwork_max3)
     + p.coef_retireeNonMandMaxThree_maint * (2 * chooser.cdap_nonmand_retired_max3)
@@ -259,8 +249,7 @@ utilities:
     + p.coef_logTimeWindowOverlapAdultChild_maint * (2 * chooser.log_time_window_overlap_adult_child)
     + p.coef_fewerCarsThanDrivers_maint * (2 * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_drivers))
   2_ME: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_maint * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_maint * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_maint * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_maint * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_maint * chooser.cdap_nonmand_retired_max3
@@ -287,8 +276,7 @@ utilities:
     + p.coef_moreCarsThanWorkers_eatout * (chooser.auto_ownership > chooser.num_workers)
     + p.coef_walkRetailAccessibility_eatout * orig.nmRetail
   2_MV: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_maint * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_maint * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_maint * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_maint * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_maint * chooser.cdap_nonmand_retired_max3
@@ -312,8 +300,7 @@ utilities:
     + p.coef_timeWindowOverlapAdultChild_visiting * chooser.time_window_overlap_adult_child
     + p.coef_zeroAutomobiles_visiting * (chooser.auto_ownership == 0)
   2_MD: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_maint * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_maint * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_maint * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_maint * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_maint * chooser.cdap_nonmand_retired_max3
@@ -342,8 +329,7 @@ utilities:
     + p.coef_incomeMissing_dummy_always_zero_disc * chooser.income_missing
     + p.coef_zeroAutomobiles_disc * (chooser.auto_ownership == 0)
   2_EE: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_eatout * (2 * chooser.cdap_nonmand_full_max3)
+    p.coef_fullTimeNonMandMaxThree_eatout * (2 * chooser.cdap_nonmand_full_max3)
     + p.coef_partTimeNonMandMaxThree_eatout * (2 * chooser.cdap_nonmand_part_max3)
     + p.coef_nonWorkerNonMandMaxThree_eatout * (2 * chooser.cdap_nonmand_nonwork_max3)
     + p.coef_retireeNonMandMaxThree_eatout * (2 * chooser.cdap_nonmand_retired_max3)
@@ -357,8 +343,7 @@ utilities:
     + p.coef_moreCarsThanWorkers_eatout * (2 * (chooser.auto_ownership > chooser.num_workers))
     + p.coef_walkRetailAccessibility_eatout * (2 * orig.nmRetail)
   2_EV: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_eatout * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_eatout * chooser.cdap_nonmand_retired_max3
@@ -382,8 +367,7 @@ utilities:
     + p.coef_timeWindowOverlapAdultChild_visiting * chooser.time_window_overlap_adult_child
     + p.coef_zeroAutomobiles_visiting * (chooser.auto_ownership == 0)
   2_ED: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_eatout * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_eatout * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_eatout * chooser.cdap_nonmand_retired_max3
@@ -412,8 +396,7 @@ utilities:
     + p.coef_incomeMissing_dummy_always_zero_disc * chooser.income_missing
     + p.coef_zeroAutomobiles_disc * (chooser.auto_ownership == 0)
   2_VV: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_visiting * (2 * chooser.cdap_nonmand_full_max3)
+    p.coef_fullTimeNonMandMaxThree_visiting * (2 * chooser.cdap_nonmand_full_max3)
     + p.coef_partTimeNonMandMaxThree_visiting * (2 * chooser.cdap_nonmand_part_max3)
     + p.coef_nonWorkerNonMandMaxThree_visiting * (2 * chooser.cdap_nonmand_nonwork_max3)
     + p.coef_retireeNonMandMaxThree_visiting * (2 * chooser.cdap_nonmand_retired_max3)
@@ -424,8 +407,7 @@ utilities:
     + p.coef_timeWindowOverlapAdultChild_visiting * (2 * chooser.time_window_overlap_adult_child)
     + p.coef_zeroAutomobiles_visiting * (2 * (chooser.auto_ownership == 0))
   2_VD: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_visiting * chooser.cdap_nonmand_full_max3
+    p.coef_fullTimeNonMandMaxThree_visiting * chooser.cdap_nonmand_full_max3
     + p.coef_partTimeNonMandMaxThree_visiting * chooser.cdap_nonmand_part_max3
     + p.coef_nonWorkerNonMandMaxThree_visiting * chooser.cdap_nonmand_nonwork_max3
     + p.coef_retireeNonMandMaxThree_visiting * chooser.cdap_nonmand_retired_max3
@@ -451,8 +433,7 @@ utilities:
     + p.coef_incomeMissing_dummy_always_zero_disc * chooser.income_missing
     + p.coef_zeroAutomobiles_disc * (chooser.auto_ownership == 0)
   2_DD: |-
-    p.coef_asc_2_tours
-    + p.coef_fullTimeNonMandMaxThree_disc * (2 * chooser.cdap_nonmand_full_max3)
+    p.coef_fullTimeNonMandMaxThree_disc * (2 * chooser.cdap_nonmand_full_max3)
     + p.coef_partTimeNonMandMaxThree_disc * (2 * chooser.cdap_nonmand_part_max3)
     + p.coef_nonWorkerNonMandMaxThree_disc * (2 * chooser.cdap_nonmand_nonwork_max3)
     + p.coef_retireeNonMandMaxThree_disc * (2 * chooser.cdap_nonmand_retired_max3)

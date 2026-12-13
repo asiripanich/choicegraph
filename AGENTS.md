@@ -36,7 +36,9 @@ Type new functions' parameters and returns; narrow `X | None` with a check inste
 ignoring it.
 
 Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
-CSV and its coefficients into a choicegraph spec and CSV, and
+CSV and its coefficients into a choicegraph spec and CSV (rows that give alternatives
+coefficients of their own become `utilities: all:` terms; `share_terms.py` does the same
+to specs already written), and
 `benchmarks/activitysim/scripts/asim_reference.py` makes ActivitySim reference runs up
 to a given model (kept, so each seed runs once).
 Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.

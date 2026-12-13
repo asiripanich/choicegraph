@@ -6,7 +6,9 @@
         --od orig=chooser.home_zone_id --constants MODEL.yaml
 
 Plain column names become chooser.<column> unless --name maps them (to household.,
-orig., alt. ...). --constants reads CONSTANTS from an ActivitySim model yaml. Rows the
+orig., alt. ...). --constants reads CONSTANTS from an ActivitySim model yaml. A row
+that gives several alternatives coefficients of their own becomes one `utilities: all:`
+term with an `[alt]` coefficient (--no-share keeps it in each alternative). Rows the
 importer cannot convert are printed, so they can be written by hand. The importer
 itself is examples/activitysim_mtc/asim_mtc/importer.py (expression translation,
 unavailable cells, templates, nests).
@@ -35,6 +37,12 @@ def main(argv=None):
     a.add_argument("--od", action="append", default=[], help="orig=chooser.home_zone_id, period=MD ...")
     a.add_argument("--constants", help="ActivitySim model yaml whose CONSTANTS to inline")
     a.add_argument("--header", default="")
+    a.add_argument(
+        "--no-share",
+        action="store_true",
+        help="keep every row in each alternative's utility (default: rows that give alternatives "
+        "coefficients of their own become utilities: all: terms)",
+    )
     o = a.parse_args(argv)
     consts = (yaml.safe_load(Path(o.constants).read_text()) or {}).get("CONSTANTS", {}) if o.constants else {}
     names = dict(n.split("=", 1) for n in o.name)
@@ -48,6 +56,7 @@ def main(argv=None):
         names=names,
         od=od,
         header=o.header or f"from ActivitySim's {Path(o.spec).name}",
+        share=not o.no_share,
     )
     path = got.write(o.out)
     text = path.read_text()

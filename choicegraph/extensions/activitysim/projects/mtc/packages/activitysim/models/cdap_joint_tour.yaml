@@ -14,6 +14,9 @@ alternatives:
 - N
 - H
 utilities:
+  all:
+  - p.coef_joint_tour_adult[alt] * (chooser.ptype < 7)
+  - p.coef_joint_tour_child[alt] * (chooser.ptype > 6)
   M: |-
     (chooser.cdap_rank == 1) * (p.coef_joint_tour_constant
       + p.coef_joint_tour_hhsize_2 * (household.hhsize == 2)
@@ -26,8 +29,6 @@ utilities:
       + p.coef_joint_tour_no_cars * (household.auto_ownership == 0)
       + p.coef_joint_tour_fewer_cars_than_workers * (household.auto_ownership < household.num_workers)
       + p.coef_joint_tour_more_cars_than_workers * (household.auto_ownership > household.num_workers))
-    + p.coef_joint_tour_adult_M * (chooser.ptype < 7)
-    + p.coef_joint_tour_child_M * (chooser.ptype > 6)
   N: |-
     (chooser.cdap_rank == 1) * (p.coef_joint_tour_constant
       + p.coef_joint_tour_hhsize_2 * (household.hhsize == 2)
@@ -40,8 +41,6 @@ utilities:
       + p.coef_joint_tour_no_cars * (household.auto_ownership == 0)
       + p.coef_joint_tour_fewer_cars_than_workers * (household.auto_ownership < household.num_workers)
       + p.coef_joint_tour_more_cars_than_workers * (household.auto_ownership > household.num_workers))
-    + p.coef_joint_tour_adult_N * (chooser.ptype < 7)
-    + p.coef_joint_tour_child_N * (chooser.ptype > 6)
   H: |-
     (chooser.cdap_rank == 1) * (p.coef_joint_tour_constant
       + p.coef_joint_tour_hhsize_2 * (household.hhsize == 2)
