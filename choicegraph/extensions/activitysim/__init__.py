@@ -19,6 +19,7 @@ from .generation import generation
 from .leg_departures import leg_departures
 from .od import od
 from .participation import participation
+from .pnr import mode
 from .start_end import start_end
 from .stops import stops
 
@@ -29,6 +30,7 @@ KINDS = {
     "departures": departures,
     "generation": generation,
     "leg_departures": leg_departures,
+    "mode": mode,
     "od": od,
     "participation": participation,
     "start_end": start_end,

@@ -511,6 +511,7 @@ def run_named(
             names,
             explain,
             alt_ids,
+            redraw=redraw,
             alternatives=entity,
             alt_ids=alt_ids,
         )
