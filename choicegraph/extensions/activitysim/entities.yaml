@@ -88,6 +88,7 @@ entities:
       origin:      {to: zones}
       destination: {to: zones}
       bundle:      {to: escort_bundles}         # a school escort trip's bundle
+      parking_zone: {to: zones}                # parking_location_choice: where a drive trip parks
   # school escorting's bundles (escorting.tours, ActivitySim's escort_bundles): children
   # a chauffeur takes to school (outbound) or home (inbound) together, for the year. The
   # lists are in drop-off or pick-up order, joined with _: escortees (person ids),

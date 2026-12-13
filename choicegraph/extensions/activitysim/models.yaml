@@ -391,6 +391,17 @@ models:
       hour trip scheduling gave it.
     choosers: trips
     as: trip_mode
+  parking_location_choice:
+    description: >
+      Where each drive trip parks (ActivitySim's parking_location), among the parking
+      zones. The project's spec makes each zone the via zone (od: via: alt), scores the
+      legs to it from the trip's origin and on to its destination (ov. vd.), keeps the
+      parking zones in its availability (ALTERNATIVE_FILTER_COLUMN_NAME), says which
+      trips choose in its filter (CHOOSER_FILTER_COLUMN_NAME) and gives each segment its
+      coefficients (p.name[chooser.segment], CHOOSER_SEGMENT_COLUMN_NAME). Sets the
+      trips' parking_zone link; the other trips have none, ActivitySim's -1.
+    choosers: trips
+    link: parking_zone
   work_from_home:
     description: >
       Whether each worker works from home (ActivitySim's work_from_home). Those who do

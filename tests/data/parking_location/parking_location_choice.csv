@@ -1,0 +1,24 @@
+name,index,value
+# prototype_arc's parking_location_choice.csv: one column of values per segment, a blank cell is 0
+dist_to_park,mandatory_free,-0.4048
+dist_to_park,mandatory_pay,0
+dist_to_park,nonmandatory,-0.2572
+dist_from_park,mandatory_free,-4.12
+dist_from_park,mandatory_pay,-4.366
+dist_from_park,nonmandatory,-3.181
+park_at_destination,*,5
+mostly_free,*,0
+mostly_free,mandatory_free,0.4225
+share_free,mandatory_free,0
+share_free,mandatory_pay,-0.6498
+share_free,nonmandatory,-1.025
+long_term,mandatory_free,0.1246
+long_term,mandatory_pay,0.164
+long_term,nonmandatory,0.1441
+cost,mandatory_free,0
+cost,mandatory_pay,-1.232
+cost,nonmandatory,-2.291
+in_cbd,mandatory_free,0.6619
+in_cbd,mandatory_pay,0.1673
+in_cbd,nonmandatory,0.4377
+far_from_destination,*,-9999
