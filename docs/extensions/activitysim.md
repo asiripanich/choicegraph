@@ -93,7 +93,7 @@ the tour frequency alternatives. Specs choose among a table with
 | group | models | status |
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); telecommute status done on MWCOG (SANDAG ABM3's spec, its 2-3 days a week counted as 2.5; over 3 seeds the share telecommuting by days a week is within 1.8 standard errors of days / 5); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project); park and ride lot done (a plain location model through the lot: `od: via: alt` with the `ov.` `vd.` `dv.` `vo.` legs; no example uses it, so it is checked against ActivitySim's own test data; lot capacity done (the mode kind's `pnr:` option reruns lot and tour mode choice for tours at full lots, checked on a small project), and transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives) |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project); park and ride lot done (a plain location model through the lot: `od: via: alt` with the `ov.` `vd.` `dv.` `vo.` legs; no example uses it, so it is checked against ActivitySim's own test data; lot capacity done (the mode kind's `pnr:` option reruns lot and tour mode choice for tours at full lots, checked on a small project), and transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives); parking location done (a plain location model through the parking zone, `od: via: alt`; prototype_arc's spec, which its example leaves switched off, is in tests/data/parking_location and matches ActivitySim's probabilities on that example with parking switched on and made-up parking zones: 3,705 trips, largest difference 8.6e-8, `benchmarks/activitysim/results/arc_parking_parity.json`) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices and its escort tours and trips done on MTC (from prototype_mtc_extended) |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind); trip scheduling choice and trip departure done (ARC's specs, run on MTC in place of trip scheduling; leg_departures kind); probabilistic tour scheduling done (start_end kind, from SANDAG's cross-border model, tested on a small project) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
@@ -184,6 +184,37 @@ lot is full they get no lot. The lot reruns are logged as
 
 The project gives `full` as a zones column that is 0 (a formula, `pnr_lot_full: 0`),
 and the lot spec makes a full lot unavailable (`alt.pnr_lot_full == 0`) or costly.
+
+Parking location choice is another location model through a via zone: each drive trip
+picks the zone it parks in, between its origin and its destination. ActivitySim's
+segments become coefficients keyed by the segment column, and its `op_skims` and
+`pd_skims` become the `ov.` and `vd.` legs (prototype_arc's spec, in full, is
+tests/data/parking_location):
+
+```yaml
+model: parking_location_choice
+unit: trips
+filter: chooser.is_park_eligible            # CHOOSER_FILTER_COLUMN_NAME
+alternatives_from: zones
+od: {orig: chooser.origin, dest: chooser.destination, via: alt, period: MD}
+prepare:
+  derived:
+    is_park_eligible: destination.areatype == 1 and destination.PARKTOT > 0 and is_drive
+    parking_segment: >
+      where(tour.tour_category == 'mandatory',
+        where(person.free_parking_at_work, 'mandatory_free', 'mandatory_pay'), 'nonmandatory')
+utilities:
+  zone: >
+    p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
+    + p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
+    + p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
+availability:
+  zone: alt.PARKING_ZONE == 1               # ALTERNATIVE_FILTER_COLUMN_NAME
+```
+
+The choice sets the trip's `parking_zone` link; other trips have none (ActivitySim's
+-1). A trip with no parking zone open to it stops the run with an error, where
+ActivitySim would give it -1.
 
 ## Disaggregate accessibility
 

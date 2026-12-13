@@ -1,0 +1,43 @@
+# ActivitySim's parking_location_choice as prototype_arc configures it: each drive trip
+# to a CBD zone with parking spaces chooses where to park, among the parking zones, by
+# segment (mandatory with free parking at work, mandatory paying, non-mandatory).
+model: parking_location_choice
+unit: trips
+filter: chooser.is_park_eligible            # CHOOSER_FILTER_COLUMN_NAME
+alternatives_from: zones
+# ov.: the trip's origin to the parking zone (op_skims); vd.: on to the destination
+# (pd_skims); prototype_arc reads them all in the midday period
+od: {orig: chooser.origin, dest: chooser.destination, via: alt, period: MD}
+coefficients: parking_location_choice.csv
+
+prepare:
+  derived:   # parking_location_choice_annotate_trips_preprocessor.csv
+    is_drive: >
+      trip_mode == 'DRIVEALONEFREE' or trip_mode == 'DRIVEALONEPAY' or trip_mode == 'SHARED2FREE'
+      or trip_mode == 'SHARED2PAY' or trip_mode == 'SHARED3FREE' or trip_mode == 'SHARED3PAY'
+    is_park_eligible: destination.areatype == 1 and destination.PARKTOT > 0 and is_drive
+    parking_segment: >
+      where(tour.tour_category == 'mandatory',
+        where(person.free_parking_at_work, 'mandatory_free', 'mandatory_pay'), 'nonmandatory')
+    # the spec's Parking Cost rows: hours parked by tour type, times the zone's rate
+    parking_hours: >
+      where(tour.tour_type == 'work' or tour.tour_type == 'school', 7.9,
+        where(tour.tour_type == 'univ', 6.2, where(tour.tour_type == 'eatout', 2.2,
+          where(tour.tour_type == 'othmaint', 2.8, where(tour.tour_type == 'shopping', 1.7,
+            where(tour.tour_type == 'social', 3.0, where(tour.tour_type == 'othdiscr', 2.7,
+              where(tour.tour_type == 'escort', 1.1, where(tour.tour_type == 'atwork', 0.6, 0)))))))))
+
+alternatives: [zone]
+utilities:
+  zone: >
+    p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
+    + p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
+    + p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
+    + p.mostly_free[chooser.parking_segment] * (alt.PROPFREE > 0.749)
+    + p.share_free[chooser.parking_segment] * alt.PROPFREE
+    + p.long_term[chooser.parking_segment] * log(alt.PARKLNG + 1)
+    + p.cost[chooser.parking_segment] * (chooser.parking_hours * alt.PARKRATE)
+    + p.in_cbd[chooser.parking_segment] * (alt.areatype == 1)
+    + p.far_from_destination[chooser.parking_segment] * ((vd.SOV_FREE_DISTANCE > 0.5) * (alt.zone_id != chooser.destination))
+availability:
+  zone: alt.PARKING_ZONE == 1               # ALTERNATIVE_FILTER_COLUMN_NAME (is_parking_zone)
