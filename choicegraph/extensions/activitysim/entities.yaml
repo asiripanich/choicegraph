@@ -46,6 +46,9 @@ entities:
   escort_alts:
     key: Alt                                  # the file's own numbers (1 is no escorting)
     attrs: [bundle1, bundle2, bundle3, chauf1, chauf2, chauf3, nbund1, nbund2, nbundles, nrs1, npe1, nrs2, npe2]
+  # trip_scheduling_choice's alternatives: the hours a tour spends on its stops out and back
+  # (its main leg, between the last stop out and the first stop back, takes the rest)
+  schedule_alts: {key: alt, attrs: [outbound_duration, inbound_duration]}
   # the generation steps' counts, by each alternative's label (alt) in file order
   mtf_alts:     {key: row, attrs: [alt, work, school]}                                # mandatory tour frequency
   jtf_alts:     {key: row, attrs: [alt, shopping, othmaint, eatout, social, othdiscr]}  # joint tour frequency
@@ -53,12 +56,18 @@ entities:
   stop_alts:    {key: row, attrs: [alt, out, in]}                                     # stop frequency
   tours:
     key: tour_id
-    attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency, stop_frequency]
+    # the last five are school escorting's (escorting.tours): how each half tour escorts
+    # children (ride_share or pure_escort, null for none), how many ride in the chauffeur's
+    # car, and a pure escort tour's direction (outbound or inbound) and the start of the
+    # chauffeur's next pure escort tour (0 for none)
+    attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency, stop_frequency,
+            school_esc_outbound, school_esc_inbound, num_escortees, school_escort_direction, next_pure_escort_start]
     links:
       person:       {to: persons, back: tours} # a joint tour's point person
       participants: {to: persons, many: true}  # joint tours
       parent_tour:  {to: tours}                # at-work subtours
       destination:  {to: zones}
+      leg_schedule: {to: schedule_alts, dated: true}  # trip_scheduling_choice: the hours out and back with stops
   tour_participants:                          # who goes on each joint tour (joint_tour_participation)
     key: participant_id
     attrs: [participant_num]
@@ -67,9 +76,26 @@ entities:
       person: {to: persons, back: joint_tours}
   trips:                                      # each leg of a tour, one per stop and one more (stop_frequency)
     key: trip_id
-    attrs: [direction, trip_num, trip_count, purpose, failed, depart, trip_mode]  # direction: out or in; failed: trip_destination found no zone; depart: hour
+    # direction: out or in; failed: trip_destination found no zone; depart: hour;
+    # school_escort: made by escorting.trips, which gives its purpose, zones and hour;
+    # escort_participants: the children in the car on it, by person id joined with _
+    # ('' for none); num_escortees: how many
+    attrs: [direction, trip_num, trip_count, purpose, failed, depart, trip_mode, school_escort, escort_participants, num_escortees]
     links:
       tour:        {to: tours, back: trips}
       person:      {to: persons, back: trips}
       origin:      {to: zones}
       destination: {to: zones}
+      bundle:      {to: escort_bundles}         # a school escort trip's bundle
+  # school escorting's bundles (escorting.tours, ActivitySim's escort_bundles): children
+  # a chauffeur takes to school (outbound) or home (inbound) together, for the year. The
+  # lists are in drop-off or pick-up order, joined with _: escortees (person ids),
+  # school_destinations (zones), school_starts and school_ends (hours, as chosen by
+  # mandatory tour scheduling) and school_tour_ids (each child's first school tour).
+  escort_bundles:
+    key: bundle_id
+    attrs: [direction, bundle_num, escort_type, num_escortees, escortees, school_destinations, school_starts, school_ends, school_tour_ids]
+    links:
+      household:      {to: households}
+      chauffeur:      {to: persons}
+      chauffeur_tour: {to: tours}            # the chauffeur's first mandatory tour (ride share) or the pure escort tour

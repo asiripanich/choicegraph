@@ -16,7 +16,10 @@ from .allocation import allocation
 from .cdap import cdap
 from .departures import departures
 from .generation import generation
+from .leg_departures import leg_departures
+from .od import od
 from .participation import participation
+from .start_end import start_end
 from .stops import stops
 
 KINDS = {
@@ -25,6 +28,9 @@ KINDS = {
     "cdap": cdap,
     "departures": departures,
     "generation": generation,
+    "leg_departures": leg_departures,
+    "od": od,
     "participation": participation,
+    "start_end": start_end,
     "stops": stops,
 }

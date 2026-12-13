@@ -25,6 +25,7 @@ def test_starter_project_runs_activitysim_models_in_order():
     assert [s.label for s in steps] == [
         "accessibility_peak",
         "accessibility_offpeak",
+        "accessibility",
         "school_location",
         "workplace_location",
         "auto_ownership",
@@ -39,25 +40,31 @@ def test_starter_project_runs_activitysim_models_in_order():
         "school_escorting_outbound",
         "school_escorting_inbound",
         "school_escorting_outbound_cond",
+        "tours",
         "joint_tour_frequency",
         "joint_tour_composition",
         "joint_tour_participation",
         "joint_tour_destination",
         "joint_tour_scheduling",
         "non_mandatory_tour_frequency",
+        "number_tours",
         "non_mandatory_tour_destination",
         "non_mandatory_tour_scheduling",
         "vehicle_allocation",
         "tour_mode_choice",
+        "tour_modes",
         "atwork_subtour_frequency",
         "atwork_subtour_destination",
         "atwork_subtour_scheduling",
         "atwork_subtour_mode_choice",
         "stop_frequency",
+        "trips",
         "trip_purpose",
         "trip_destination",
+        "trip_purpose_and_destination",
         "trip_scheduling",
         "trip_mode_choice",
+        "trip_modes",
     ]
 
 
@@ -65,12 +72,12 @@ def test_use_step_takes_the_extensions_definition():
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
-    steps = decl.declarations(decl.packages).packages["activitysim"].steps
-    step = steps[4]
+    steps = {s.label: s for s in decl.declarations(decl.packages).packages["activitysim"].steps}
+    step = steps["auto_ownership"]
     assert step.kind == "model" and step.target.endswith("auto_ownership.yaml")
     assert step.options["use"] == "activitysim.auto_ownership"
     assert step.options["as"] == "auto_ownership" and step.options["choosers"] == "households"
-    work = steps[3]
+    work = steps["workplace_location"]
     assert work.options["link"] == "work_zone" and work.target.endswith("workplace_location.yaml")
 
 
@@ -78,7 +85,9 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
-    step = decl.declarations(decl.packages).packages["activitysim"].steps[7]
+    step = next(
+        s for s in decl.declarations(decl.packages).packages["activitysim"].steps if s.label == "vehicle_type_choice"
+    )
     assert step.options["use"] == "activitysim.vehicle_type_choice" and step.options["choosers"] == "vehicles"
 
 
@@ -86,7 +95,8 @@ def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
-    step = decl.declarations(decl.packages).packages["activitysim"].steps[9]
+    steps = decl.declarations(decl.packages).packages["activitysim"].steps
+    step = next(s for s in steps if s.label == "mandatory_tour_frequency")
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
     assert w["counts"] == "mtf_alts"
@@ -167,4 +177,45 @@ def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
     assert block is not None
     spec.write_text(text.replace(block[0], re.sub(r"^# ", "", block[0], flags=re.M)))
     d = describe(root)
+    assert not d.problems, d.problems
+
+
+def test_disaggregate_accessibility_templates_fit_the_projects_tables():
+    import polars as pl
+
+    from choicegraph.core.project import ProjectDecl
+
+    decl = ProjectDecl.load(MTC)
+    d = decl.declarations(decl.packages)
+    step = next(s for s in d.packages["activitysim"].steps if s.target == "disaggregate.accessibility")
+    opts = step.options["with"]
+    labels = {s.label for s in d.packages["activitysim"].steps}
+    assert {c["step"] for c in opts["columns"].values()} <= labels
+    assert set(opts["columns"]) <= set(d.entities["households"].attrs)
+    for name, rel in opts["templates"].items():
+        t = pl.read_csv(d.packages["activitysim"].find(rel), comment_prefix="#")
+        e = d.entities[name]
+        links = {lk.name for lk in d.links.values() if lk.source == name}
+        assert set(t.columns) <= {e.key, *e.attrs, *links}, name
+    assert pl.read_csv(d.packages["activitysim"].find(opts["templates"]["households"]), comment_prefix="#").height == 24
+
+
+@pytest.mark.slow  # copies and lints every MTC model, about 7 s
+def test_arcs_trip_timing_lints_clean_in_place_of_trip_scheduling(tmp_path):
+    import shutil
+
+    shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
+    steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
+    text = steps.read_text()
+    old = "  - use: activitysim.trip_scheduling\n    spec: models/trip_scheduling.yaml\n    with:"
+    assert old in text
+    old = old + text.split(old)[1].split("\n")[0] + "\n"
+    steps.write_text(
+        text.replace(
+            old,
+            "  - use: activitysim.trip_scheduling_choice\n    spec: models/trip_scheduling_choice.yaml\n"
+            "  - use: activitysim.trip_departure_choice\n    spec: models/trip_departure_choice.yaml\n",
+        )
+    )
+    d = describe(tmp_path / "mtc")
     assert not d.problems, d.problems

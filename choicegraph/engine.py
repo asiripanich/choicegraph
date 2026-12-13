@@ -347,18 +347,22 @@ class CompiledModel:
         shadow: ShadowPrices | None = None,
         unit: str | None = None,
         draws: StepStream | None = None,
+        picks: tuple[np.ndarray, np.ndarray] | None = None,
     ) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
         zone, as the logsum of a location model, binds to persons. draws is the random
-        stream a model with sample: draws its alternatives from."""
+        stream a model with sample: draws its alternatives from; picks is instead a
+        sample drawn outside the model, (times each alternative was drawn, its
+        probability in the sample), both (choosers, alternatives), for a model kind
+        that samples over more than one model run, such as origin-destination pairs."""
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
         if problems:
             raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
         if self.spec.filter is not None and apply_filter:
             df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
-        bound = BoundModel(self, ctx, df, unit=unit, draws=draws)
+        bound = BoundModel(self, ctx, df, unit=unit, draws=draws, picks=picks)
         return bound.with_shadow(shadow) if shadow is not None else bound
 
     def keeps(self, ctx: DataContext, df: pl.DataFrame, unit: str | None = None) -> np.ndarray:
@@ -474,6 +478,7 @@ class BoundModel:
         build: bool = True,
         unit: str | None = None,
         draws: StepStream | None = None,
+        picks: tuple[np.ndarray, np.ndarray] | None = None,
     ):
         if compiled.spec.alternatives_table is not None:  # the spec's own alternatives (grid:)
             name = compiled.spec.alternatives_from
@@ -498,7 +503,14 @@ class BoundModel:
         self.picks: np.ndarray | None = None  # times each alternative was drawn (sample:)
         self.pick_prob: np.ndarray | None = None  # its probability in the sample model
         if build:
-            if self.spec.sample:
+            if picks is not None:
+                if not self.spec.sample:
+                    raise SpecError(f"{self.spec.name}: picks are a sample, so the spec needs sample:")
+                counts, prob = (np.asarray(a) for a in picks)
+                if counts.shape != (self.n, self.J) or prob.shape != (self.n, self.J):
+                    raise DataError(f"{self.spec.name}: picks must be (choosers, alternatives), {(self.n, self.J)}")
+                self.picks, self.pick_prob = counts, prob
+            elif self.spec.sample:
                 self._draw_sample(draws, unit)
             self._warm_skims()
             self.X, self.fixed, self.avail = self._design()

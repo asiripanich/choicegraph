@@ -1,0 +1,173 @@
+"""od and start_end: SANDAG's cross-border models, tour_od_choice (each tour's origin and
+destination chosen together) and tour_scheduling_probabilistic (start and end drawn
+from a table)."""
+
+import numpy as np
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.spec import SpecError
+
+ENTITIES = """
+entities:
+  zones: {key: zone_id, attrs: [poe, bonus, x, size]}
+  households:
+    key: household_id
+    links: {home_zone: {to: zones}}
+  persons:
+    key: person_id
+    links: {household: {to: households}}
+  tours:
+    key: tour_id
+    attrs: [tour_type, purpose_id, start, end, duration]
+    links: {person: {to: persons}, origin: {to: zones}, destination: {to: zones}}
+"""
+
+ZONES = {
+    "zone_id": [1, 2, 3, 4, 5, 6],
+    "poe": [1, 1, 0, 0, 0, 0],
+    "bonus": [0.0, 0.7, 0, 0, 0, 0],
+    "x": [0.0, 4.0, 1.0, 2.0, 3.0, 5.0],
+    "size": [0.0, 2.0, 5.0, 1.0, 3.0, 0.0],
+}
+
+# the origin's own pull, distance and the destination's size; a zone with no size is closed
+OD = """
+model: tour_od_choice
+type: mnl
+unit: tours
+alternatives_from: zones
+od: {orig: chooser.origin}
+alternatives: [zone]
+utilities:
+  zone: orig.bonus - 0.6 * abs(orig.x - dest.x) + log(1 + dest.size)
+availability:
+  zone: dest.size > 0
+"""
+
+DATA = """
+import polars as pl
+
+def build(world, year, **_):
+    world.add("zones", pl.DataFrame(ZONES), year)
+    n = 3000
+    world.add("households", pl.DataFrame({"household_id": list(range(1, n + 1))}), year)
+    world.add("persons", pl.DataFrame({"person_id": list(range(1, n + 1))}), year)
+    world.link("persons.household", list(range(1, n + 1)), list(range(1, n + 1)), year)
+    # one tour per household, and household 1 has a second
+    tours = list(range(1, n + 2))
+    world.add("tours", pl.DataFrame({"tour_id": tours, "tour_type": ["work"] * (n + 1),
+        "purpose_id": [t % 2 for t in tours], "start": [0] * (n + 1), "end": [0] * (n + 1),
+        "duration": [0] * (n + 1)}), year)
+    world.link("tours.person", tours, list(range(1, n + 1)) + [1], year)
+"""
+
+PROBS = "purpose_id,1_1,1_3,2_5,4_4\n0,0.5,0.5,0,0\n1,0.1,0,0.6,0.3\n"
+
+SCHEDULE = """
+model: tour_scheduling_probabilistic
+unit: tours
+probabilities: {table: probs.csv, match: [purpose_id]}
+"""
+
+STEPS = """
+  - model: models/schedule.yaml
+    kind: activitysim.start_end
+  - model: models/od.yaml
+    kind: activitysim.od
+    with: {with_}
+"""
+
+
+def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, seed=1, sample=None):
+    pkg = tmp_path / "packages" / "activitysim"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text(
+        f"packages: [activitysim]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: {{base: [activitysim]}}\n"
+    )
+    (tmp_path / "data.py").write_text(f"ZONES = {ZONES!r}\n" + DATA)
+    (pkg / "entities.yaml").write_text(ENTITIES)
+    if sample:
+        od += f"sample: {{size: {sample}, spec: od_sample.yaml}}\n"
+        (pkg / "models" / "od_sample.yaml").write_text(OD.replace("tour_od_choice", "tour_od_choice_sample"))
+    (pkg / "models" / "od.yaml").write_text(od)
+    (pkg / "models" / "probs.csv").write_text(probs)
+    (pkg / "models" / "schedule.yaml").write_text(SCHEDULE)
+    (pkg / "package.yaml").write_text("package: activitysim\nsteps:" + STEPS.format(with_=with_))
+    return tmp_path
+
+
+def run(proj):
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    return cg, cg.view("tours", 2025).sort("tour_id")
+
+
+def expected() -> dict[tuple[int, int], float]:
+    z = ZONES
+    U = {}
+    for i, o in enumerate(z["zone_id"]):
+        if not z["poe"][i]:
+            continue
+        for j, d in enumerate(z["zone_id"]):
+            if z["size"][j] > 0:
+                U[(o, d)] = z["bonus"][i] - 0.6 * abs(z["x"][i] - z["x"][j]) + np.log1p(z["size"][j])
+    total = sum(np.exp(u) for u in U.values())
+    return {k: float(np.exp(u) / total) for k, u in U.items()}
+
+
+def shares(tours: pl.DataFrame) -> dict[tuple[int, int], float]:
+    n = tours.height
+    counts = tours.group_by("origin", "destination").len()
+    return {(o, d): c / n for o, d, c in counts.iter_rows()}
+
+
+def test_each_tour_chooses_among_all_origin_destination_pairs(tmp_path):
+    cg, tours = run(make(tmp_path))
+    exp, got = expected(), shares(tours)
+    assert set(got) <= set(exp)  # only the ports of entry, only open zones
+    n = tours.height
+    chi2 = sum((got.get(k, 0) - p) ** 2 / p for k, p in exp.items()) * n
+    assert chi2 < 30  # 7 degrees of freedom
+    # logged as ActivitySim's od_id
+    log = cg.log.view("tour_od_choice", year=2025, name="od").sort("key")
+    first = tours.row(0, named=True)
+    assert log["od"][0] == f"{first['origin']}_{first['destination']}"
+    # each household moves to its tour's origin; household 1's first tour decides
+    hh = cg.view("households", 2025).sort("household_id")
+    tour_of = dict(zip(tours["tour_id"].to_list(), tours["origin"].to_list()))
+    assert hh["home_zone"][0] == tour_of[1]
+    assert hh["home_zone"][1:].to_list() == [tour_of[t] for t in range(2, tours.height)]
+
+
+def test_a_sample_of_pairs_is_drawn_from_every_origin_at_once(tmp_path):
+    _, tours = run(make(tmp_path, sample=4))
+    exp, got = expected(), shares(tours)
+    assert set(got) <= set(exp)
+    # sampled with the same utilities and corrected, the shares stay near the full logit
+    assert sum(abs(got.get(k, 0) - p) for k, p in exp.items()) / 2 < 0.05
+
+
+def test_start_and_end_are_drawn_from_the_tours_row_of_the_table(tmp_path):
+    _, tours = run(make(tmp_path))
+    assert (tours["duration"] == tours["end"] - tours["start"]).all()
+    zero = tours.filter(pl.col("purpose_id") == 0)
+    one = tours.filter(pl.col("purpose_id") == 1)
+    assert set(zip(zero["start"], zero["end"])) <= {(1, 1), (1, 3)}
+    assert set(zip(one["start"], one["end"])) <= {(1, 1), (2, 5), (4, 4)}
+    share = (one["start"] == 2).mean()
+    assert abs(share - 0.6) < 0.04  # 1500 tours
+
+
+def test_errors_name_what_is_wrong(tmp_path):
+    with pytest.raises(SpecError, match="with: takes origins"):
+        run(make(tmp_path / "a", with_="{home: home_zone}"))
+    with pytest.raises(SpecError, match="'nope' is not a zones column"):
+        run(make(tmp_path / "b", with_="{origins: nope}"))
+    with pytest.raises(SpecError, match="must name a households link"):
+        run(make(tmp_path / "c", with_="{origins: poe, home: nope}"))
+    with pytest.raises(SpecError, match="from od: {orig: chooser.x}"):
+        run(make(tmp_path / "d", od=OD.replace("od: {orig: chooser.origin}", "od: {orig: 1}")))
+    with pytest.raises(SpecError, match="named <start>_<end>"):
+        run(make(tmp_path / "e", probs=PROBS.replace("1_3", "late")))

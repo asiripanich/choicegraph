@@ -61,17 +61,18 @@ the tour frequency alternatives. Specs choose among a table with
 | stop_alts | stop_frequency_alternatives.csv |
 | escort_alts | school_escorting_alts.csv |
 | jtfc_alts | joint_tour_frequency_composition_alternatives.csv |
+| schedule_alts | trip_scheduling_choice_alternatives.csv (every pair of hours out and back within 23; ActivitySim makes these in code) |
 
 ## Models
 
 | group | models | status |
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); telecommute status done on MWCOG (SANDAG ABM3's spec, its 2-3 days a week counted as 2.5; over 3 seeds the share telecommuting by days a week is within 1.8 standard errors of days / 5); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind) |
-| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices done on MTC (from prototype_mtc_extended), its escort tours and trips not yet |
-| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind) |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project) |
+| generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices and its escort tours and trips done on MTC (from prototype_mtc_extended) |
+| scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind); trip scheduling choice and trip departure done (ARC's specs, run on MTC in place of trip scheduling; leg_departures kind); probabilistic tour scheduling done (start_end kind, from SANDAG's cross-border model, tested on a small project) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
-| accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind) |
+| accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind); disaggregate accessibility done on MTC (from prototype_mtc_extended, python step `disaggregate.accessibility`) |
 
 ## Location models
 
@@ -109,6 +110,56 @@ sample spec (the same utility without the logsum, ActivitySim's `SAMPLE_SPEC`) a
 chooses among them, with ActivitySim's correction for sampling (see
 [sampling alternatives](../models/spec.md#sampling-alternatives)). Shadow pricing in
 project runs is still to come (both prototype examples run without it).
+
+## Disaggregate accessibility
+
+ActivitySim's disaggregate accessibility (initialize_proto_population,
+compute_disaggregate_accessibility and the merge onto the population) is the python step
+`disaggregate.accessibility`. It copies a made-up population into each origin zone, runs
+the project's own location steps on it for their logsums, with nothing chosen, and
+averages them onto the households. Its settings, ActivitySim's
+`disaggregate_accessibility.yaml`, go under `with:`:
+
+```yaml
+  - python: disaggregate.accessibility
+    skims: [DIST]
+    with:
+      templates:                       # FROM_TEMPLATES: one row per made-up household, person and tour
+        households: models/proto_households.csv
+        persons: models/proto_persons.csv
+        tours: models/proto_tours.csv
+      origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+      destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
+      columns:                         # households column: the step whose logsums it averages
+        workplace_location_accessibility: {step: workplace_location}
+        shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
+      merge_on: [auto_ownership_input, income_segment]                   # MERGE_ON by, besides the zone
+      nearest: {skim: DIST, period: MD}                                  # NEAREST_METHOD skims
+```
+
+- **Templates:** written in the project's own columns. A column named after a link
+  (a person's `household`, a tour's `person`) holds the template key it points to.
+  Columns a template leaves out start empty, and entities.yaml works out the derived
+  ones, as ActivitySim's annotate steps do. ActivitySim's other way, `CREATE_TABLES`
+  with `VARIABLES` and `mapped_fields`, is written out as templates instead.
+- **Origins:** every zone with weight above 0, or a weighted draw of `size` of them.
+  ActivitySim's other origin methods (uniform per TAZ, k-means) are not ported.
+- **Destinations:** the location steps' sample size for this run: 0 for every zone,
+  a share below 1 of the zones, or a number. Shadow pricing is off, as in ActivitySim.
+- **Merge:** each made-up household's value is the mean over its choosers. Each
+  household of the project then takes the mean over the made-up persons in its nearest
+  origin zone whose households match it on `merge_on`, or stays empty with no match.
+  The households must declare the columns.
+
+The MTC project runs it after zone accessibility with prototype_mtc_extended's templates
+(24 households, every origin zone). Its made-up households take the middle draw of the
+value of time (`vot_draw` 0), where ActivitySim draws one each. With ActivitySim's
+draws put in, and every destination scored, the logsums of all 600 made-up households
+matched ActivitySim 1.6.0's to 1e-7 for work, shopping and other discretionary tours,
+after taking prototype_mtc_extended's 10% off employment for external workers (the MTC
+project keeps prototype_mtc's full employment). Given the same made-up logsums, the
+values merged onto all 5,000 households matched ActivitySim's to 1e-14, the 164 left
+empty included. No MTC model reads the columns yet; SANDAG ABM3's specs do.
 
 ## Vehicles
 
@@ -162,8 +213,36 @@ prepare column matches ActivitySim's preprocessor and every probability matches
 ActivitySim's utilities to within 1e-7. In our own runs about 212 of 437 households
 choose to escort on seed 1, against ActivitySim's 201 of 429.
 
-The escort tours and trips that ActivitySim builds from these choices, and the way later
-models use them, are not ported yet.
+Five python steps in `escorting` then build what ActivitySim builds from these choices
+(its school_escort_tours_trips.py):
+
+- `escorting.tours` (after `school_escorting_outbound_cond`, `with: {order: ...}` names the
+  persons column that orders the children in a bundle, `time_home_to_school` on MTC) makes
+  an `escort_bundles` row per bundle, adds a pure escort tour for each pure escort bundle,
+  tags the chauffeur's and children's tours (`school_esc_outbound`, `school_esc_inbound`,
+  `num_escortees`), moves their start or end to the school times and marks the persons'
+  time windows.
+- `escorting.number_tours` (after `non_mandatory_tour_frequency`) numbers every person's
+  tours again in creation order, as ActivitySim's recompute_tour_count_statistics does.
+- `escorting.trips` (after `stop_frequency`) replaces the generated trips on each escorted
+  half tour with the bundle's drop-off or pick-up trips (`trips.school_escort`,
+  `escort_participants`, `num_escortees`, linked to the bundle) and sets the tours'
+  `stop_frequency` again.
+- `escorting.tour_modes` (after `tour_mode_choice`) and `escorting.trip_modes` (after
+  `trip_mode_choice`) give escorted children their chauffeur's tour and trip mode.
+
+`stop_frequency` sets `school_escort` false on the trips it makes, and trip purpose,
+destination and scheduling skip escort trips. The MTC specs take prototype_mtc_extended's
+escort terms: pure escort tours skip non-mandatory destination choice and keep their
+fixed time in scheduling, escorted half tours get no stops, and drive alone (and shared
+ride 2) are not available with one (two) or more children in the car.
+
+As in ActivitySim, a pure escort pick-up tour's way out goes from home to the last school
+while its pick-ups start at the first school, so the chauffeur's trips do not join up
+there. Three things differ on purpose: an escorted tour's duration is worked out again
+from its new start and end, a child escorted only home starts that trip at school (not
+at the chauffeur's last stop), and a trip's `num_escortees` counts the children in the
+car (ActivitySim gives every trip 1, so drive alone is never available on its trips).
 
 ## Scheduling
 
@@ -178,6 +257,57 @@ logsum reads; `logsum_inputs` evaluates that logsum once per pair of periods.
 `tdd_alts` holds the periods and the logsum's durations by purpose as derived columns.
 Over 4 seeds on the full MTC sample, start, end and duration shares by purpose were
 within noise of ActivitySim 1.6.0 (77 cells, 4 over 2 se, none over 3).
+
+## Cross-border tours
+
+SANDAG's cross-border model (ActivitySim's prototype_sandag_xborder, last shipped with
+ActivitySim 1.2) starts from tours, not households: each tour gets its start and end,
+then its origin, a port of entry, together with its destination. Two models do this.
+
+`activitysim.tour_scheduling_probabilistic` draws each tour's start and end from a table
+of observed shares (ActivitySim's tour_scheduling_probs.csv, one row per purpose_id and
+one column per `<start>_<end>`). The project's spec is that file, unchanged, as a
+`probabilities:` spec; the [start_end kind](#start_end) sets the tours' start, end and
+duration.
+
+```yaml
+model: tour_scheduling_probabilistic
+unit: tours
+probabilities: {table: tour_scheduling_probs.csv, match: [purpose_id]}   # PROBS_JOIN_COLS
+```
+
+`activitysim.tour_od_choice` chooses each tour's origin and destination together. The
+project's spec is a destination model from the origin in a chooser column, written as
+any other location model (`orig.x` reads the origin zone, such as its port of entry
+number or the population it reaches in Mexico); the [od kind](#od) runs it from every
+origin and the tour chooses among all the pairs. The project marks the origins with a
+zones column, its version of `ORIG_FILTER: original_MAZ > 0`, and its own package
+declares the tours link `origin` (`tours: {links: {origin: {to: zones}}}`), which the
+household models leave out because they start every tour from home:
+
+```yaml
+model: tour_od_choice
+unit: tours
+alternatives_from: zones
+od: {orig: chooser.origin, period: AM}
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: tour_od_choice_sample.yaml}   # SAMPLE_SIZE, SAMPLE_SPEC
+utilities:
+  zone: >
+    log(1 + dest.size_term) + orig.colonia_pop_accessibility
+    + p.otay_mesa[chooser.is_mandatory] * (orig.poe_id == 1) + ...
+    + p.mode_logsum * logsum.tour_mode_choice
+```
+
+```yaml
+- use: activitysim.tour_od_choice          # the project's step list
+  spec: models/tour_od_choice.yaml
+  with: {origins: is_port_of_entry, home: home_zone}
+```
+
+Neither has run against ActivitySim's own cross-border example, which needs SANDAG's
+extension code; both are checked on a small project (the pairs' shares against the
+logit worked out by hand, the start and end shares against the table).
 
 ## Joint tours
 
@@ -219,7 +349,8 @@ since SANDAG's households choose only when CDAP gave them a joint tour
 (`has_joint_tour`, from CDAP's joint tour option, see cdap below); the MTC step, which
 runs CDAP without that option, uses `participates_in_jtf_model` instead.
 `shopping_accessibility` and `othdiscr_accessibility` come from disaggregate
-accessibility, which isn't built either, so the spec sets them to 0. A few of SANDAG's
+accessibility. The MTC households now carry them (see Disaggregate accessibility), but
+the spec still sets them to 0, as it was when checked against ActivitySim. A few of SANDAG's
 terms read a column other than their name says (the spec's header lists them); they are
 kept as written. On 2,000 MTC households over 3 seeds, the utilities matched those
 ActivitySim 1.6.0 works out from SANDAG's files to 1e-12, and the tours made from the
@@ -383,8 +514,21 @@ logsums and the sample probabilities match ActivitySim's saved sample within flo
 rounding, and given ActivitySim's drawn zones the spec predicts its choices within noise
 (chi-square 15.1 on 24 degrees of freedom, seed 1). The stops of our own runs land in the
 same zones as ActivitySim's (chi-square 7.7 on 12 degrees of freedom by zone, 49.8 on 58
-by purpose and zone). Neither run has a failed stop on MTC, so ActivitySim's
-trip_purpose_and_destination step, which retries failed stops, isn't ported yet.
+by purpose and zone). Neither run has a failed stop on MTC, so the next step,
+`trips.trip_purpose_and_destination`, has nothing to do there. Where a stop does fail, it
+gives the stop's leg (the trips of the same tour and direction) another try, as
+ActivitySim's trip_purpose_and_destination does: the purposes again with the project's
+`trip_purpose` step, then the zones with its `trip_destination` step, up to
+`max_iterations` times (5 on MTC), each try with random numbers of its own and logged
+as `trip_purpose.retry1`, `trip_destination.retry1` and so on. What still fails after the
+last try is dropped as ActivitySim's cleanup_failed_trips drops it: the rest of the leg is
+numbered again, and each trip but the first out starts where the trip before it in the
+tour ended.
+
+```yaml
+- python: trips.trip_purpose_and_destination
+  with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
+```
 
 `activitysim.trip_scheduling` picks the hour each trip leaves with the
 [departures kind](#departures). The first trip out leaves when the tour starts, the last
@@ -407,6 +551,26 @@ degrees of freedom). By primary purpose the hours differ beyond noise, but so do
 hours the trips start from (chi-square 248 on 162), so the gap comes from the tours
 before this step. Only ActivitySim's departure mode with `choose_most_initial` is ported;
 `drop_and_cleanup`, the stop duration and relative modes and logic version 2 are not.
+
+ARC times trips in two stages instead, and the MTC project carries both specs, converted
+from ARC's files, to put in place of `trip_scheduling` (the step list shows how).
+`activitysim.trip_scheduling_choice` picks how many hours each tour with stops spends on
+its stops out and back, among `schedule_alts`, and links the choice as
+`tours.leg_schedule`; ARC's rows of -999 that rule out impossible splits are the spec's
+`availability:`. `activitysim.trip_departure_choice` then gives each trip its hour with the
+[leg_departures kind](#leg_departures). The tour counts of stops by purpose, the zones
+where the main leg starts and ends, and the sine and cosine of the start hour are formulas
+in the MTC tours' `entities.yaml` and the spec's `prepare:` block. Two quirks of ARC's
+files are kept: the cosine and sine terms divide the start hour by 48, ARC's half hours,
+and the departure spec rules out more hours at a stop than the hours out, for trips back
+as well.
+
+On ActivitySim's own tours over 4 seeds (about 2,400 a seed with stops, 700 legs with
+trips in between), both specs give ActivitySim's utilities for every alternative within
+3e-14, and given ActivitySim's chosen splits every trip leaves at ActivitySim's hour. In
+our own runs over 4 seeds the hours out and back match ActivitySim's within each tour
+duration (chi-square 162.5 on 164 degrees of freedom), and the trips in between leave
+at the same hours into their legs (45.3 on 35).
 
 `activitysim.trip_mode_choice` then picks each trip's mode with `trip_mode_choice.yaml`,
 the spec trip destination reads for its logsums. For the step itself the spec's
@@ -492,8 +656,8 @@ prototype_mtc runs without it; uncomment it to run it. Its member spec
 `cdap_joint_tour_coefficients.csv`. On 2,000 MTC households over 3 seeds, every joint
 utility matches ActivitySim's for households of 2 to 5 members (largest difference 7e-15),
 with the two inputs below at 0 on both sides.
-Two terms are left at 0 until disaggregate accessibility and the workplace logsum feed
-CDAP: shopping accessibility and the work tour logsum.
+Two terms are left at 0: shopping accessibility, which the MTC households now carry from
+disaggregate accessibility, and the work tour logsum, which nothing feeds CDAP yet.
 
 ### departures
 
@@ -612,6 +776,51 @@ chooser gets the rows of its chosen alternative. In a fractional run a segment g
 the rows of every alternative, each weighted by the segment's weight times the
 alternative's probability.
 
+### leg_departures
+
+The hour each trip leaves, from the hours its tour gave each leg (ARC's
+trip_departure_choice). The first trip out leaves at the tour's start and the last trip
+out `leg_duration` hours later; the first trip back leaves `leg_duration` hours before
+the tour's end and the last at its end. The spec scores each trip in between for every
+number of hours at the stop before it, among a grid of `stop_time_duration` values; its
+filter picks those trips and its `prepare:` block gives every trip its leg's hours as
+`leg_duration`. Each leg then draws one way to split its hours among its stops, scored by
+the sum of its trips' utilities, and each trip leaves when the stops before it on the leg
+are done. As in ActivitySim the splits are ordered by name (0_10_2 before 0_1_11). It runs
+in micro mode only and takes no `with:` options.
+
+```yaml
+trip_departure_choice:               # the extension's models.yaml
+  choosers: trips
+  kind: leg_departures
+  as: depart
+```
+
+```yaml
+- use: activitysim.trip_departure_choice   # the project's step list
+  spec: models/trip_departure_choice.yaml  # alternatives_from: {grid: {stop_time_duration: 0..23}}
+```
+
+### od
+
+Each tour's origin and destination together (ActivitySim's tour_od_choice). The spec
+chooses among zones from the origin in the chooser column its `od` block names
+(`od: {orig: chooser.origin}`); the kind runs it once for every zone where the zones
+column `origins` is true or above 0, with that zone in the column, and each tour draws
+one of all the (origin, destination) pairs from a single logit. With `sample:` the
+sample spec is run from every origin, each tour draws sample.size pairs from all of
+them at once, and the spec scores the drawn pairs with the correction for sampling, as
+ActivitySim samples its od pairs. The choice sets the tours links `origin` and
+`destination` (with: can name others) and is logged as `<origin>_<destination>`; with
+`home`, each household moves to its first tour's origin. Micro mode only; the spec has
+no nests.
+
+```yaml
+- use: activitysim.tour_od_choice
+  spec: models/tour_od_choice.yaml
+  with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone}
+```
+
 ### participation
 
 Who goes on each joint tour. The kind makes the candidates itself (each member of the
@@ -625,6 +834,13 @@ reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM
   kind: activitysim.participation
   with: {participate: participate, max_iterations: 5000}   # the alternative that means going
 ```
+
+### start_end
+
+Each tour's start and end, from a spec whose alternatives are named `<start>_<end>`
+(ActivitySim's tour_scheduling_probabilistic, whose table names its columns that way).
+The kind runs the spec as any other, sets the tours' start, end and duration, and logs
+the chosen name. Micro mode only; no `with:` options.
 
 ### stops
 

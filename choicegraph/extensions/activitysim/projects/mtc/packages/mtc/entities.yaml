@@ -17,7 +17,8 @@ entities:
       is_cbd: area_type == 1
   households:
     key: household_id
-    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership, joint_tour_frequency, joint_tour_frequency_composition]   # the last three: models' choices
+    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership, joint_tour_frequency, joint_tour_frequency_composition,   # the last three: models' choices
+            workplace_location_accessibility, school_location_accessibility, shopping_accessibility, othdiscr_accessibility]   # disaggregate.accessibility
     derived:                                    # annotate_households.csv
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
@@ -198,6 +199,9 @@ entities:
       # ActivitySim's zone ids: -1 with no work or school place
       workplace_zone_id: where(work_zone >= 0, work_zone, -1)
       school_zone_id: where(school_zone >= 0, school_zone, -1)
+      # school escorting's order of the children in a car (escorting.tours, with: order), as
+      # school_escorting_preprocessor's time_home_to_school
+      time_home_to_school: where(school_zone >= 0, skim('SOV_TIME', 'AM', home_zone_id, school_zone), 0)
       # annotate_persons_mtf.csv
       work_and_school_and_worker: (mandatory_tour_frequency == 'work_and_school') and is_worker
       work_and_school_and_student: (mandatory_tour_frequency == 'work_and_school') and is_student
@@ -254,6 +258,40 @@ entities:
       # stop_frequency_annotate_tours_preprocessor.csv: the purpose that picks the trip
       # models' coefficients (university students' school tours: univ; subtours: atwork)
       primary_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
+      # trip_scheduling_choice (ARC's model, an alternative to trip_scheduling): the stops out
+      # and back, by purpose, and the ends of the main leg, from the last stop out (or the
+      # tour's origin) to the first stop back (or the tour's origin)
+      num_outbound_stops: count(trips, direction == 'out') - 1
+      num_inbound_stops: count(trips, direction == 'in') - 1
+      num_work_stops_ob: max(count(trips, direction == 'out' and purpose == 'work') - 1, 0)
+      num_school_stops_ob: max(count(trips, direction == 'out' and purpose == 'school') - 1, 0)
+      num_escort_stops_ob: max(count(trips, direction == 'out' and purpose == 'escort') - 1, 0)
+      num_shopping_stops_ob: max(count(trips, direction == 'out' and purpose == 'shopping') - 1, 0)
+      num_maint_stops_ob: max(count(trips, direction == 'out' and purpose == 'othmaint') - 1, 0)
+      num_eat_out_stops_ob: max(count(trips, direction == 'out' and purpose == 'eatout') - 1, 0)
+      num_social_visit_stops_ob: max(count(trips, direction == 'out' and purpose == 'social') - 1, 0)
+      num_discr_stops_ob: max(count(trips, direction == 'out' and purpose == 'othdiscr') - 1, 0)
+      num_work_stops_ib: max(count(trips, direction == 'in' and purpose == 'work') - 1, 0)
+      num_school_stops_ib: max(count(trips, direction == 'in' and purpose == 'school') - 1, 0)
+      num_escort_stops_ib: max(count(trips, direction == 'in' and purpose == 'escort') - 1, 0)
+      num_shopping_stops_ib: max(count(trips, direction == 'in' and purpose == 'shopping') - 1, 0)
+      num_maint_stops_ib: max(count(trips, direction == 'in' and purpose == 'othmaint') - 1, 0)
+      num_eat_out_stops_ib: max(count(trips, direction == 'in' and purpose == 'eatout') - 1, 0)
+      num_social_visit_stops_ib: max(count(trips, direction == 'in' and purpose == 'social') - 1, 0)
+      num_discr_stops_ib: max(count(trips, direction == 'in' and purpose == 'othdiscr') - 1, 0)
+      last_outbound_stop: sum(trips, where(direction == 'out' and trip_num == trip_count, origin, 0))
+      first_inbound_stop: sum(trips, where(direction == 'in' and trip_num == 1, destination, 0))
+      # the hours out and back that trip_scheduling_choice chose (0 for a tour with no stops)
+      outbound_duration: max(leg_schedule.outbound_duration, 0)
+      inbound_duration: max(leg_schedule.inbound_duration, 0)
+      # school escorting (escorting.tours): the escorted half tours and the pure escort tours,
+      # false (not empty) on the other tours
+      is_outbound_school_escort: where(school_esc_outbound == 'ride_share' or school_esc_outbound == 'pure_escort', True, False)
+      is_inbound_school_escort: where(school_esc_inbound == 'ride_share' or school_esc_inbound == 'pure_escort', True, False)
+      is_outbound_pure_escort: where(school_escort_direction == 'outbound', True, False)
+      is_inbound_pure_escort: where(school_escort_direction == 'inbound', True, False)
+      is_pure_escort: is_outbound_pure_escort or is_inbound_pure_escort
+      escortees_in_car: where(num_escortees > 0, num_escortees, 0)   # tour mode choice's school escort lines
   trips:
     key: trip_id
     attrs: []

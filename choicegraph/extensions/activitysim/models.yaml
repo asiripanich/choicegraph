@@ -204,6 +204,26 @@ models:
       participants' time windows, which mandatory scheduling filled, and its choice fills all
       of them. The spec's sequence: block keeps start, end and duration on the tours.
     choosers: tours
+  tour_scheduling_probabilistic:
+    description: >
+      Each tour's start and end hour drawn from a table of observed shares (ActivitySim's
+      tour_scheduling_probabilistic, from SANDAG's cross-border model): the project's spec
+      is that table, a probabilities: spec whose columns are named <start>_<end>, matched
+      on the tour's purpose. Sets the tours' start, end and duration.
+    choosers: tours
+    kind: start_end
+  tour_od_choice:
+    description: >
+      Each tour's origin and destination, chosen together (ActivitySim's tour_od_choice,
+      from SANDAG's cross-border model): the project's spec is a destination choice from
+      the origin in a chooser column, run once for every origin zone, and the tour
+      chooses among all the (origin, destination) pairs, sampled as ActivitySim samples
+      them. The step's with: names the zones column that marks the origins (SANDAG's
+      ports of entry). Sets the tours' origin and destination links (the project's package
+      declares tours.origin, a link to zones; the MTC-style models read the origin from
+      home instead) and, with: home, the household's home zone.
+    choosers: tours
+    kind: od
   vehicle_allocation:
     description: >
       Which of the household's vehicles each tour would use, or one from outside the
@@ -284,6 +304,7 @@ models:
         origin: {out: origin, in: destination}
         destination: {out: destination, in: origin}
       last: {purpose: {out: primary_purpose, in: return_purpose}}
+      set: {school_escort: false, num_escortees: 0}   # escorting.trips makes the school escort trips
       lasts: year
   trip_purpose:
     description: >
@@ -291,8 +312,9 @@ models:
       trip but the last of its direction, which stop_frequency gave. ActivitySim draws it from
       a table of observed shares, so the project's spec is a probabilities: table, matched
       on the tour's primary purpose, the direction, the person type and the tour's start.
+      School escort trips (escorting.trips) keep the purpose escorting gave them.
     choosers: trips
-    filter: chooser.trip_num < chooser.trip_count
+    filter: chooser.trip_num < chooser.trip_count and not chooser.school_escort
     as: purpose
   trip_destination:
     description: >
@@ -302,8 +324,9 @@ models:
       trip_num order, so each starts where the one before it ended: the trip's destination
       link is set, and the next trip's origin. A stop with no zone available keeps its
       destination and is marked failed (trips.failed); the next trip starts where it started.
+      School escort trips (escorting.trips) keep the zones escorting gave them.
     choosers: trips
-    filter: chooser.trip_num < chooser.trip_count
+    filter: chooser.trip_num < chooser.trip_count and not chooser.school_escort
     kind: stops
     link: destination
     with: {round: trip_num, leg: [tour, direction], next: origin}
@@ -315,12 +338,36 @@ models:
       spec with one column per hour), out in trip order and back in reverse, each within
       the hours the trips before it and the tour's at-work subtours leave free. A trip
       whose window has no share fails, and its direction draws again (with: max_iterations).
+      School escort trips (escorting.trips) keep the hour escorting gave them, and the
+      tour's other direction is scheduled without them.
     choosers: trips
     filter: >
-      tour.tour_category != 'atwork'
+      tour.tour_category != 'atwork' and not chooser.school_escort
       and ((chooser.direction == 'out' and chooser.trip_num > 1)
            or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
     kind: departures
+    as: depart
+  trip_scheduling_choice:
+    description: >
+      How many hours each tour with a stop spends on its stops out and on its stops back
+      (ARC's trip_scheduling_choice, the first stage of the alternative to
+      trip_scheduling); the main leg between them takes the rest of the tour. Tours choose
+      among schedule_alts and the choice is linked as tours.leg_schedule; a tour with no
+      stops spends its whole duration on the main leg.
+    choosers: tours
+    link: leg_schedule
+  trip_departure_choice:
+    description: >
+      The hour each trip leaves, from the hours its tour gave each leg (ARC's
+      trip_departure_choice, the second stage after trip_scheduling_choice). The first
+      trip out leaves at the tour's start and the last trip out when the hours out are
+      spent; the first trip back leaves when the hours back begin and the last at the
+      tour's end. The spec scores each trip in between for every number of hours at the
+      stop before it; each leg chooses how to split its hours among its stops, a pattern
+      scored by the sum of its trips' utilities, and each trip leaves when the stops
+      before it on the leg are done.
+    choosers: trips
+    kind: leg_departures
     as: depart
   trip_mode_choice:
     description: >

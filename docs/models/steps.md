@@ -69,6 +69,26 @@ def make_tours(step):
 choicegraph tells the two forms apart by the first argument's name: `step`, or a
 table name.
 
+## Options
+
+A step's settings go under `with:` in package.yaml, and the function reads them from
+`step.step.options["with"]`. Names of skims, columns and other steps belong there,
+not in the Python:
+
+```yaml
+  - python: disaggregate.accessibility
+    skims: [DIST]
+    with:
+      nearest: {skim: DIST, period: MD}
+```
+
+Two more calls on the project serve steps that score made-up rows:
+
+| on `step.project` | what it does |
+|---|---|
+| `sandbox()` | a project with the same packages, seed and skims and an empty world, to add made-up rows to and run steps on, leaving this world and its log alone |
+| `logsums(model_step, year, sample=None)` | each chooser's logsum over a model step's alternatives (`key`, `logsum`), with nothing chosen or logged; `sample` sets a destination model's sample size for the call (0 for every zone) |
+
 :::{note}
 **Planned:** `reads:` and `writes:`, their checks, and table steps. Today every
 Python step is a step-object step, and `lint` reads its source to see what it uses.

@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -45,7 +45,8 @@ import yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
-from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
+from ..spec import ChoiceModel, Lookup, Sample, SpecError, load_sample_spec, load_spec
+from ..timetable import Timetable
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     ChoiceResult,
@@ -274,6 +275,41 @@ class Project:
             if result is not None:
                 out.append(result)
         return out
+
+    def sandbox(self) -> "Project":
+        """A project with the same packages, seed and skims and an empty world: a place to
+        run this project's steps on made-up rows (ActivitySim's proto population) without
+        touching this world or its log."""
+        p = Project(self.decl, self.packages, run_id=f"{self.run_id}.sandbox", build=False, **self.options)
+        p.world.use_skims(self.world._skims, self.world.zones)
+        return p
+
+    def logsums(self, step: StepDecl, year: int, sample: int | None = None) -> pl.DataFrame:
+        """Each chooser's logsum over a model step's alternatives (key, logsum), with
+        nothing chosen, logged or kept: what an accessibility measure reads.
+
+        sample sets a destination model's sample size for this call: 0 scores every
+        alternative, n draws n with the spec's sample model; None keeps the spec's."""
+        model, compiled = self.model(step)
+        if not isinstance(model, ChoiceModel) or model.sequence is not None or "kind" in step.options:
+            raise SpecError(f"{step.label}: logsums are for a plain choice model, one choice per chooser")
+        if sample is not None:
+            if not model.alternatives_from:
+                raise SpecError(f"{model.name}: sample: is for a destination model (alternatives_from)")
+            drawn = None
+            if sample:
+                if model.sample is None:
+                    raise SpecError(f"{model.name}: a sample of {sample} needs the spec's sample: model to draw from")
+                drawn = Sample(int(sample), model.sample.spec)
+            model = replace(model, sample=drawn)
+            compiled = compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
+        ctx = StepContext(self, self.declarations.packages[step.package], step, year, "micro")
+        snap = self.world.snapshot(year)
+        choosers = self._prepare(model, ctx, snap)
+        data = snap.context(model.choosers, choosers=choosers, table=ctx.table)
+        draws = self.streams.step(f"{model.name}.sample@{year}") if model.sample else None
+        bound = compiled.bind(data, choosers, draws=draws)
+        return pl.DataFrame({"key": bound.ids.astype(np.int64), "logsum": bound.logsums()})
 
     def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:
         step, year = ctx.step, ctx.year
@@ -681,6 +717,26 @@ class StepContext:
 
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         self.project.attach(entity, self.year, df)
+
+    def timetable(self, owner: str, alternatives: str) -> Timetable:
+        """The year's time windows of `owner` (e.g. persons) over the start-end table
+        `alternatives` (e.g. tdd_alts): the windows scheduling models fill and read. A
+        python step that adds or moves scheduled tours writes their footprints here
+        (Timetable.assign), so later scheduling steps see them."""
+        decl = self.project.declarations
+        for name in (owner, alternatives):
+            if name not in decl.entities:
+                raise SpecError(f"{self.step.label}: timetable names {name!r}, which is not a table")
+        alts = self.table(alternatives)
+        owners = self.table(owner)[decl.entities[owner].key].to_numpy()
+        return timetable_for(
+            self.project._timetables,
+            (self.year, owner, alternatives),
+            alts,
+            decl.entities[alternatives].key,
+            owners,
+            self.step.label,
+        )
 
     def publish(self, measure: str, df: pl.DataFrame) -> None:
         if measure.split(".")[0] != self.package.name:
