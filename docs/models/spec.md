@@ -200,9 +200,17 @@ od: {orig: chooser.origin, dest: chooser.destination,
 | `od_back.X` | orig | dest | back_period |
 | `do_out.X` | dest | orig | period |
 | `dp.X` | each candidate destination | the `primary` destination in the `od` block | period |
+| `ov.X` | orig | via | period |
+| `vd.X` | via | dest | period |
+| `dv.X` | dest | via | back_period |
+| `vo.X` | via | orig | back_period |
 
 `od_back` and `do_out` cover tolls charged in one direction only. `dp` scores the
-second leg of a detour in stop location choice. A matrix stored without a period
+second leg of a detour in stop location choice. The four via legs go through a zone
+on the way, such as a park and ride lot: `via:` in the `od` block is a chooser column
+(the tour's lot, in tour mode choice), or `alt` when each alternative zone is the via
+zone (choosing the lot). With `via: alt`, `od.`, `do.`, `dp.` and `dest.` have no
+alternative to read, so lint stops them; the lot's own columns are `alt.X`. A matrix stored without a period
 serves every period. See [the skim store](../skims.md) for how skims are stored.
 
 ## Choosing among entities

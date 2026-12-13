@@ -131,6 +131,11 @@ ActivitySim's MTC bridge tolls:
 scores each candidate stop by the trip origin -> stop (`od.`) plus stop ->
 primary destination of the tour leg (`dp.`); set `primary:` in the `od` block.
 
+`ov.` `vd.` `dv.` `vo.` are the legs through `via:` in the `od` block (orig -> via
+and via -> dest at the period, dest -> via and via -> orig at back_period), for a
+park and ride lot. `via: alt` makes each alternative zone the via zone; see
+[the spec reference](models/spec.md).
+
 `allow_stranded: true` on a compiled model keeps choosers with no available
 alternative (logsum -inf, all probabilities 0) instead of raising, for models
 where ActivitySim lets such rows fail and handles them afterwards (trip

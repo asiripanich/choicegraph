@@ -67,6 +67,7 @@ entities:
       participants: {to: persons, many: true}  # joint tours
       parent_tour:  {to: tours}                # at-work subtours
       destination:  {to: zones}
+      pnr_zone:     {to: zones}                # park_and_ride_lot_choice: the tour's lot
       leg_schedule: {to: schedule_alts, dated: true}  # trip_scheduling_choice: the hours out and back with stops
   tour_participants:                          # who goes on each joint tour (joint_tour_participation)
     key: participant_id
