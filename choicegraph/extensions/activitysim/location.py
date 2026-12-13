@@ -1,0 +1,279 @@
+"""The location kind: school and workplace location, with ActivitySim's shadow pricing
+when the step asks for it (shadow_pricing.yaml, abm/tables/shadow_pricing.py).
+
+Without with: the kind is a plain destination choice, run as any model step runs.
+With `with: {shadow_pricing: {method: ...}}` the choosers choose, then, up to
+max_iterations - 1 times, the prices are updated from how many chose each zone and
+the choosers choose again, until the fit is good enough. The spec's shadow_price
+block says what each zone should attract (target:, per segment and zone) and which
+chooser column holds the segment (segment:):
+
+    shadow_price:
+      segment: chooser.school_segment
+      target: where(chooser.school_segment == 3, dest.TOTENR_univ, dest.AGE0519)
+
+The three methods of ActivitySim:
+
+- ctramp: each zone's size term is multiplied by a factor, starting at 1, which
+  becomes factor * (1 + (target / modelled - 1) * damping) each iteration (kept where
+  no one chose the zone). The target is the size term, and the spec's size term must
+  read log(1 + target) with coefficient 1, as ActivitySim's specs do: the factor
+  then adds log(1 + factor * target) - log(1 + target) to the utility.
+- daysim: a utility adjustment, starting at 0, moved by log(goal / modelled), where
+  the goal is the target held within daysim_percent_tolerance and
+  daysim_absolute_tolerance of what was modelled.
+- simulation: zones whose share of the choices is above their share of the target
+  close (an adjustment of -999, never reopened), and some of the choosers there
+  choose again: each with chance 1 - target share / modelled share. Only they run
+  again; segments with the same target count together. Micro mode only.
+
+The adjustments go in the utilities of the model and of its sample model, and are
+explained as the term shadow_price. Each iteration draws from its own streams. The
+step's result carries the prices and the fit by segment and zone (result.shadow).
+ActivitySim compares targets with counts as they are (SCALE_SIZE_TABLE false), so
+ctramp and daysim fit only full samples; the simulation method compares shares.
+LOAD_SAVED_SHADOW_PRICES is not read: every run starts cold.
+
+    - use: activitysim.workplace_location
+      spec: models/workplace_location.yaml
+      with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import numpy as np
+import polars as pl
+
+from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.engine import BoundModel
+from choicegraph.shadow import ShadowPrices
+from choicegraph.spec import SpecError
+
+CLOSED = -999.0  # the simulation method's adjustment for a closed zone
+METHODS = ("ctramp", "daysim", "simulation")
+_SP = {
+    "method": "ctramp",
+    "max_iterations": 5,
+    "size_threshold": 10,
+    "target_threshold": 20,
+    "percent_tolerance": 5,
+    "fail_threshold": 10,
+    "damping": 1.0,
+    "daysim_absolute_tolerance": 50,
+    "daysim_percent_tolerance": 10,
+}
+
+
+def location(step, model, compiled):
+    where = f"{model.name} (kind activitysim.location)"
+    opts = step.step.options.get("with") or {}
+    if set(opts) - {"shadow_pricing"}:
+        raise SpecError(f"{where}: with: takes shadow_pricing: only")
+    choosers = step.choosers(model)
+    zones = model.alternatives_from
+    if "shadow_pricing" not in opts:
+        return _choose(step, compiled, choosers, zones)
+    sp = {**_SP, **(opts["shadow_pricing"] or {})}
+    unknown = sorted(set(sp) - set(_SP))
+    if unknown:
+        raise SpecError(f"{where}: shadow_pricing: takes {sorted(_SP)}; unknown: {unknown}")
+    if sp["method"] not in METHODS:
+        raise SpecError(f"{where}: shadow_pricing.method is one of {METHODS}, not {sp['method']!r}")
+    if not 0 < float(sp["damping"]) <= 1:
+        raise SpecError(f"{where}: shadow_pricing.damping must be above 0 and at most 1")
+    if compiled.spec.shadow_price is None:
+        raise SpecError(f"{where}: shadow_pricing: needs a shadow_price block (target:, segment:) in the spec")
+    if sp["method"] == "simulation" and step.mode != "micro":
+        raise SpecError(f"{where}: the simulation method chooses again for some choosers, so it runs in micro mode")
+    return _ShadowPricing(step, compiled, choosers, zones, sp).run()
+
+
+location.plain = True  # type: ignore[attr-defined]  # one zone per chooser: Project.logsums may score it
+
+
+def _choose(step, compiled, choosers, zones, *, shadow=None, stream=None) -> ChoiceResult:
+    """run_named as a plain destination step runs it."""
+    data = step.snapshot.context(compiled.spec.choosers, choosers=choosers, table=step.table)
+    return run_named(
+        compiled,
+        data,
+        choosers,
+        year=step.year,
+        streams=step.project.streams,
+        kind=step.mode,
+        explain=step.step.options.get("explain", True),
+        entity=zones,
+        shadow=shadow,
+        stream=stream,
+    )
+
+
+class _ShadowPricing:
+    def __init__(self, step, compiled, choosers, zones, sp):
+        self.step, self.compiled, self.choosers, self.zones, self.sp = step, compiled, choosers, zones, sp
+        self.method = sp["method"]
+        data = step.snapshot.context(compiled.spec.choosers, choosers=choosers, table=step.table)
+        kept = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
+        bound = BoundModel(compiled, data, kept, build=False)
+        self.key = bound.id_col
+        labels = bound.shadow_segments().astype(str)
+        self.segment_of = dict(zip(bound.ids.tolist(), labels.tolist(), strict=True))
+        self.segments = tuple(sorted(set(labels.tolist())))
+        self.zone_ids = np.asarray(bound.alt_ids)
+        self.target = bound.shadow_target_rows(self.segments)  # (segments, zones), as given
+        # ctramp: size factors, else utility adjustments
+        self.values = np.full(self.target.shape, 1.0 if self.method == "ctramp" else 0.0)
+        self.history: list[dict] = []
+
+    # ---- the loop --------------------------------------------------------
+    def run(self) -> ChoiceResult:
+        name = self.compiled.spec.name
+        final = _choose(self.step, self.compiled, self.choosers, self.zones, shadow=self._prices())
+        for i in range(2, int(self.sp["max_iterations"]) + 1):
+            modelled = self._modelled(final)
+            if self._converged(modelled, i - 1):
+                break
+            again = self._update(final, modelled, i)
+            if again is None:  # everyone chooses again
+                final = _choose(
+                    self.step, self.compiled, self.choosers, self.zones, shadow=self._prices(), stream=f"{name}_{i}"
+                )
+            elif again:
+                some = self.choosers.filter(pl.col(self.key).is_in(pl.Series(again).implode()))
+                res = _choose(self.step, self.compiled, some, self.zones, shadow=self._prices(), stream=f"{name}_{i}")
+                final = _merge(final, res)
+            else:  # the simulation method has no one left to move
+                break
+        else:
+            self._converged(self._modelled(final), int(self.sp["max_iterations"]))
+        return dataclasses.replace(final, shadow=self._frame(self._modelled(final)))
+
+    def _prices(self) -> ShadowPrices:
+        """The adjustments as utility terms, for the engine."""
+        if self.method == "ctramp":
+            T = self.target
+            term = np.log1p(self.values * T) - np.log1p(T)
+        else:
+            term = self.values
+        return ShadowPrices(self.zone_ids, self.segments, term)
+
+    def _modelled(self, result: ChoiceResult) -> np.ndarray:
+        """Choices by segment and zone (weights in fractional mode)."""
+        seg = {s: i for i, s in enumerate(self.segments)}
+        pos = {int(z): j for j, z in enumerate(self.zone_ids.tolist())}
+        out = np.zeros(self.target.shape)
+        rows = np.array([seg[self.segment_of[k]] for k in result.keys.tolist()], np.int64)
+        cols = np.array([pos[int(z)] for z in result.options.tolist()], np.int64)
+        np.add.at(out, (rows, cols), np.asarray(result.weight, float))
+        return out
+
+    # ---- convergence (check_fit) -------------------------------------------
+    def _converged(self, modelled: np.ndarray, iteration: int) -> bool:
+        D, M = self.target, modelled
+        tol = float(self.sp["percent_tolerance"]) / 100.0
+        S, Z = D.shape
+        if self.method != "simulation":
+            with np.errstate(divide="ignore", invalid="ignore"):
+                rel = np.abs(D - M) / M
+            rel = np.where(D >= float(self.sp["size_threshold"]), rel, 0.0)
+            rel = np.where(rel > tol, rel, 0.0)  # nan (0 / 0) passes, as in ActivitySim
+            fails = int((rel > 0).sum())
+            max_fail = float(self.sp["fail_threshold"]) / 100.0 * S * Z
+            ok = fails <= max_fail
+        else:
+            rel = np.full((S, Z), np.nan)
+            for s in range(S):
+                d, m = D[s], self._together(M, s)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    r = (d / d.sum()) / (m / m.sum())
+                    r = np.where((d <= float(self.sp["target_threshold"])) | (np.abs(1 - r) < tol), 0.0, r)
+                rel[s] = r
+            worst = np.nan_to_num(rel).max(axis=0)  # the worst segment of each zone
+            fails = int((worst > 0).sum())
+            ok = fails <= np.ceil(float(self.sp["fail_threshold"]) / 100.0 * Z)
+        self.history.append({"iteration": iteration, "zones_failing": fails, "converged": bool(ok)})
+        return bool(ok)
+
+    def _together(self, M: np.ndarray, s: int) -> np.ndarray:
+        """Segment s's choices, with those of the segments that share its target."""
+        same = [t for t in range(len(self.segments)) if np.array_equal(self.target[t], self.target[s])]
+        return M[same].sum(axis=0)
+
+    # ---- the update (update_shadow_prices) ---------------------------------
+    def _update(self, final: ChoiceResult, modelled: np.ndarray, i: int):
+        """New prices; the keys of the choosers who choose again (None: all of them)."""
+        D, M = self.target, modelled
+        if self.method == "ctramp":
+            d = float(self.sp["damping"])
+            with np.errstate(divide="ignore", invalid="ignore"):
+                new = self.values * (1 + (D / M - 1) * d)
+            self.values = np.where(M > 0, new, self.values)
+            return None
+        if self.method == "daysim":
+            pct = float(self.sp["daysim_percent_tolerance"]) / 100.0
+            ab = float(self.sp["daysim_absolute_tolerance"])
+            goal = np.where(
+                M > D,
+                np.minimum(M, np.minimum(D * (1 + pct), D + ab)),
+                np.maximum(M, np.maximum(D * (1 - pct), D - ab)),
+            )
+            self.values = self.values + np.log(np.maximum(goal, 0.01) / np.maximum(M, 1))
+            return None
+        return self._resample(final, M, i)
+
+    def _resample(self, final: ChoiceResult, M: np.ndarray, i: int) -> list:
+        tol = float(self.sp["percent_tolerance"]) / 100.0
+        zone_of = dict(zip(final.keys.tolist(), final.options.tolist(), strict=True))
+        pos = {int(z): j for j, z in enumerate(self.zone_ids.tolist())}
+        again: list = []
+        stream = self.step.project.streams.step(f"{self.compiled.spec.name}.shadow_{i}@{self.step.year}")
+        for s, seg in enumerate(self.segments):
+            d, m = self.target[s], self._together(M, s)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ratio = (d / d.sum()) / (m / m.sum())
+            ratio = np.where(np.isfinite(ratio), ratio, 0.0)
+            new = np.where(ratio <= 1 + tol, CLOSED, 0.0)
+            self.values[s] = np.where(self.values[s] == CLOSED, CLOSED, new)
+            if (self.values[s] == CLOSED).all():  # no open zone left for the segment
+                continue
+            rate = 1 - ratio
+            movable = (self.values[s] == CLOSED) & (rate > tol) & ~(d <= float(self.sp["target_threshold"]))
+            keys = [k for k, z in zone_of.items() if self.segment_of[k] == seg and movable[pos[int(z)]]]
+            if not keys:
+                continue
+            ids = np.asarray(keys, np.int64)
+            u = stream.uniform(ids)[:, 0]
+            r = rate[[pos[int(zone_of[k])] for k in keys]]
+            again += ids[u >= 1 - r].tolist()
+        return again
+
+    def _frame(self, modelled: np.ndarray) -> pl.DataFrame:
+        """The prices and the fit, by segment and zone."""
+        S, Z = self.values.shape
+        last = self.history[-1] if self.history else {"iteration": 1, "converged": False}
+        return pl.DataFrame(
+            {
+                "segment": np.repeat(np.asarray(self.segments, dtype=object), Z).astype(str),
+                "zone": np.tile(self.zone_ids, S),
+                "target": self.target.ravel(),
+                "modelled": modelled.ravel(),
+                "value": self.values.ravel(),
+                "iterations": np.full(S * Z, last["iteration"]),
+                "converged": np.full(S * Z, last["converged"]),
+            }
+        )
+
+
+def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
+    """final with the rows of the choosers who chose again taken from again."""
+    pos = {int(k): r for r, k in enumerate(final.keys)}
+    rows = np.array([pos[int(k)] for k in again.keys], np.int64)
+    options, prob, logsum = final.options.copy(), final.prob.copy(), final.logsum.copy()
+    options[rows], prob[rows], logsum[rows] = again.options, again.prob, again.logsum
+    reasons = final.reasons
+    if reasons is not None and again.reasons is not None:
+        kept = reasons.filter(~pl.col("key").is_in(pl.Series(again.keys).implode()))
+        reasons = pl.concat([kept, again.reasons], how="vertical_relaxed")
+    return dataclasses.replace(final, options=options, prob=prob, logsum=logsum, reasons=reasons)

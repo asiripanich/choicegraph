@@ -30,7 +30,7 @@ import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
 from .rng import RandomStreams, StepStream, pick, pick_counts
-from .shadow import ALL, ShadowPrices
+from .shadow import ALL, ShadowPrices, scale_targets
 from .spec import ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
@@ -383,7 +383,7 @@ class CompiledModel:
             raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
         if self.spec.filter is not None and apply_filter:
             df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
-        bound = BoundModel(self, ctx, df, unit=unit, draws=draws, picks=picks)
+        bound = BoundModel(self, ctx, df, unit=unit, draws=draws, picks=picks, shadow=shadow)
         return bound.with_shadow(shadow) if shadow is not None else bound
 
     def keeps(self, ctx: DataContext, df: pl.DataFrame, unit: str | None = None) -> np.ndarray:
@@ -500,13 +500,18 @@ class BoundModel:
         unit: str | None = None,
         draws: StepStream | None = None,
         picks: tuple[np.ndarray, np.ndarray] | None = None,
+        shadow: ShadowPrices | None = None,
     ):
+        """shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
+        whose sample spec carries the same shadow price terms; with_shadow adds them
+        to this model's own utilities."""
         if compiled.spec.alternatives_table is not None:  # the spec's own alternatives (grid:)
             name = compiled.spec.alternatives_from
             assert name is not None
             ctx = ctx.with_table(name, compiled.spec.alternatives_table, name)
         self.compiled, self.spec, self.ctx = compiled, compiled.spec, ctx
         self.choosers = choosers
+        self.unit = unit
         self.id_col = ctx.id_column(unit or self.spec.choosers)
         self.ids = choosers[self.id_col].to_numpy()
         self.n = choosers.height
@@ -532,7 +537,7 @@ class BoundModel:
                     raise DataError(f"{self.spec.name}: picks must be (choosers, alternatives), {(self.n, self.J)}")
                 self.picks, self.pick_prob = counts, prob
             elif self.spec.sample:
-                self._draw_sample(draws, unit)
+                self._draw_sample(draws, unit, shadow)
             self._warm_skims()
             self.X, self.fixed, self.avail = self._design()
             self.beta = self._coefficient_matrix()
@@ -544,7 +549,7 @@ class BoundModel:
                     f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}"
                 )
 
-    def _draw_sample(self, draws: StepStream | None, unit: str | None) -> None:
+    def _draw_sample(self, draws: StepStream | None, unit: str | None, shadow: ShadowPrices | None = None) -> None:
         """Each chooser draws sample.size alternatives, with replacement, from the
         sample model's probabilities (never more draws than alternatives, as in
         ActivitySim). Alternatives not drawn become unavailable."""
@@ -559,6 +564,9 @@ class BoundModel:
         sb = sampler.bind(self.ctx, self.choosers, apply_filter=False, unit=unit)
         if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
             raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
+        if shadow is not None:  # the model's prices, by its own segments
+            sb.utilities()
+            sb._sp_term = self._shadow_term(shadow)
         Q = sb.probabilities()
         assert self.spec.sample is not None
         k = min(self.spec.sample.size, self.J)
@@ -924,13 +932,38 @@ class BoundModel:
         return {s: float(w[labels == s].sum()) for s in segs}
 
     def shadow_targets(self, weight: str | None = None, segments=None) -> tuple[tuple, np.ndarray]:
-        """(segments, targets) from the spec's target column, scaled per segment."""
+        """(segments, targets) from the spec's target, scaled to each segment's modelled demand."""
         totals = self.shadow_totals(weight)
         if segments is not None:
             totals = {str(s): totals.get(str(s), 0.0) for s in segments}
-        if self.spec.shadow_price is None:
+        raw = self.shadow_target_rows(tuple(totals))
+        return tuple(totals), scale_targets(raw, totals, self.spec.shadow_price.target.source)  # type: ignore[union-attr]
+
+    def shadow_target_rows(self, segments) -> np.ndarray:
+        """The spec's shadow_price.target per segment and zone, shape (segments, zones),
+        unscaled. The target is evaluated for one chooser of each segment, since it may
+        differ only by segment and zone; a segment with no chooser gets zeros."""
+        sp = self.spec.shadow_price
+        if sp is None:
             raise SpecError(f"{self.spec.name}: the spec has no shadow_price block")
-        return tuple(totals), self.ctx.shadow_targets(self.spec.shadow_price.target.name, self.alt_ids, totals)
+        labels = self.shadow_segments().astype(str)
+        out = np.zeros((len(segments), self.J))
+        first: dict[str, int] = {}
+        for i, lab in enumerate(labels.tolist()):
+            first.setdefault(lab, i)
+        rows = [first[str(s)] for s in segments if str(s) in first]
+        if rows:
+            one = BoundModel(self.compiled, self.ctx, self.choosers[rows], build=False, unit=self.unit)
+            T = np.broadcast_to(np.asarray(one._eval(sp.target.tree, True), float), (len(rows), self.J))
+            at = [i for i, s in enumerate(segments) if str(s) in first]
+            out[at] = T
+        if not np.isfinite(out).all() or (out < 0).any():
+            raise DataError(f"{self.spec.name}: shadow price target {sp.target.source!r} must be finite and >= 0")
+        return out
+
+    def _shadow_term(self, prices: ShadowPrices) -> np.ndarray:
+        """Each chooser's shadow price per alternative, by the chooser's segment."""
+        return prices.aligned(self.alt_ids)[prices.segment_codes(self.shadow_segments())]
 
     def with_shadow(self, prices: ShadowPrices | None) -> "BoundModel":
         """The same bound model with other shadow prices. The design matrix and
@@ -946,8 +979,7 @@ class BoundModel:
         if prices is None:
             out._sp_term = None
         else:
-            codes = prices.segment_codes(self.shadow_segments())
-            out._sp_term = prices.aligned(self.alt_ids)[codes]
+            out._sp_term = self._shadow_term(prices)
         return out
 
     def attraction_matrix(self, weight: str | None = None, segments=None) -> np.ndarray:

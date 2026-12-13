@@ -16,7 +16,7 @@ import polars as pl
 from .data import DataContext
 from .engine import CompiledModel
 from .rng import RandomStreams
-from .shadow import ShadowPrices
+from .shadow import ShadowPrices, scale_targets
 from .spec import SpecError
 
 
@@ -109,7 +109,9 @@ class _NumpyEvaluator:
         totals = {s: self.totals.get(s, 0.0) for s in segments}
         if self.bound.spec.shadow_price is None:
             raise SpecError(f"{self.bound.spec.name}: the spec has no shadow_price block")
-        return ctx.shadow_targets(self.bound.spec.shadow_price.target.name, self.zone_ids, totals)
+        return scale_targets(
+            self.bound.shadow_target_rows(segments), totals, self.bound.spec.shadow_price.target.source
+        )
 
     def attractions(self, prices: ShadowPrices) -> np.ndarray:
         return self.bound.with_shadow(prices).attraction_matrix(self.weight, prices.segments)
@@ -129,7 +131,9 @@ class _KernelEvaluator:
 
     def targets(self, ctx: DataContext, segments) -> np.ndarray:
         totals = {s: self.totals.get(s, 0.0) for s in segments}
-        return ctx.shadow_targets(self.kernel.dest.spec.shadow_price.target.name, self.zone_ids, totals)
+        return scale_targets(
+            self.du.bound.shadow_target_rows(segments), totals, str(self.kernel.dest.spec.shadow_price)
+        )
 
     def attractions(self, prices: ShadowPrices) -> np.ndarray:
         return self.du.attraction_matrix(prices)

@@ -17,14 +17,19 @@ models:
   school_location:
     description: >
       Each student's school zone (ActivitySim's school_location), using the tour mode
-      choice logsum of each zone. Sets the school_zone link.
+      choice logsum of each zone. Sets the school_zone link. The step's
+      with: {shadow_pricing: {method: ctramp | daysim | simulation, ...}} runs ActivitySim's
+      shadow pricing against the spec's shadow_price block (see location.py).
     choosers: persons
+    kind: location
     link: school_zone
   workplace_location:
     description: >
       Each worker's work zone (ActivitySim's workplace_location), using the tour mode
-      choice logsum of each zone. Sets the work_zone link.
+      choice logsum of each zone. Sets the work_zone link. Shadow pricing as for
+      school_location.
     choosers: persons
+    kind: location
     link: work_zone
   auto_ownership:
     description: Number of cars each household owns (ActivitySim's auto_ownership_simulate).

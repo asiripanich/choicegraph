@@ -93,7 +93,7 @@ the tour frequency alternatives. Specs choose among a table with
 | group | models | status |
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); telecommute status done on MWCOG (SANDAG ABM3's spec, its 2-3 days a week counted as 2.5; over 3 seeds the share telecommuting by days a week is within 1.8 standard errors of days / 5); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project); park and ride lot done (a plain location model through the lot: `od: via: alt` with the `ov.` `vd.` `dv.` `vo.` legs; no example uses it, so it is checked against ActivitySim's own test data; lot capacity done (the mode kind's `pnr:` option reruns lot and tour mode choice for tours at full lots, checked on a small project), and transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives); parking location done (a plain location model through the parking zone, `od: via: alt`; prototype_arc's spec, which its example leaves switched off, is in tests/data/parking_location and matches ActivitySim's probabilities on that example with parking switched on and made-up parking zones: 3,705 trips, largest difference 8.6e-8, `benchmarks/activitysim/results/arc_parking_parity.json`) |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project); park and ride lot done (a plain location model through the lot: `od: via: alt` with the `ov.` `vd.` `dv.` `vo.` legs; no example uses it, so it is checked against ActivitySim's own test data; lot capacity done (the mode kind's `pnr:` option reruns lot and tour mode choice for tours at full lots, checked on a small project), and transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives); parking location done (a plain location model through the parking zone, `od: via: alt`; prototype_arc's spec, which its example leaves switched off, is in tests/data/parking_location and matches ActivitySim's probabilities on that example with parking switched on and made-up parking zones: 3,705 trips, largest difference 8.6e-8, `benchmarks/activitysim/results/arc_parking_parity.json`); shadow pricing done for school and workplace location (`location` kind: ctramp, daysim and simulation methods, checked on a small project) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices and its escort tours and trips done on MTC (from prototype_mtc_extended) |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind); trip scheduling choice and trip departure done (ARC's specs, run on MTC in place of trip scheduling; leg_departures kind); probabilistic tour scheduling done (start_end kind, from SANDAG's cross-border model, tested on a small project) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
@@ -133,8 +133,22 @@ chooser and zone; the `prepare:` block supplies the tour columns it reads, as
 ActivitySim's nontour preprocessor does. Each chooser draws 30 zones from the
 sample spec (the same utility without the logsum, ActivitySim's `SAMPLE_SPEC`) and
 chooses among them, with ActivitySim's correction for sampling (see
-[sampling alternatives](../models/spec.md#sampling-alternatives)). Shadow pricing in
-project runs is still to come (both prototype examples run without it).
+[sampling alternatives](../models/spec.md#sampling-alternatives)).
+
+School and workplace location use the `location` kind, which adds ActivitySim's
+shadow pricing when the step asks for it (see [location](#location) under Kinds).
+The spec says what each zone should attract, per segment:
+
+```yaml
+shadow_price:
+  segment: chooser.school_segment
+  target: >
+    where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
+          where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))
+```
+
+and the step turns it on: `with: {shadow_pricing: {method: simulation}}`. Without
+`with:` the step is a plain destination choice, as in both prototype examples.
 
 Park and ride lot choice is a location model too, with the lot as the zone the tour
 passes through. `via: alt` makes each zone the via zone, and the `ov.` `vd.` `dv.`
@@ -905,6 +919,33 @@ trip_departure_choice:               # the extension's models.yaml
 - use: activitysim.trip_departure_choice   # the project's step list
   spec: models/trip_departure_choice.yaml  # alternatives_from: {grid: {stop_time_duration: 0..23}}
 ```
+
+### location
+
+School and workplace location, with ActivitySim's shadow pricing
+(`shadow_pricing.yaml`) when the step sets `with: {shadow_pricing: {...}}`. The
+options and their defaults are ActivitySim's names in lower case: `method`
+(ctramp, daysim or simulation; ctramp), `max_iterations` (5), `size_threshold` (10),
+`target_threshold` (20), `percent_tolerance` (5), `fail_threshold` (10), `damping`
+(1), `daysim_absolute_tolerance` (50) and `daysim_percent_tolerance` (10).
+
+- ctramp multiplies each zone's size term by a factor that starts at 1 and becomes
+  factor × (1 + (target / modelled − 1) × damping). The spec's size term must be
+  log(1 + target) with coefficient 1, as in ActivitySim's specs; the factor then
+  adds log(1 + factor × target) − log(1 + target) to the utility.
+- daysim adds an adjustment that starts at 0 and moves by log(goal / modelled), the
+  goal being the target held within the two daysim tolerances.
+- simulation closes zones whose share of the choices is above their share of the
+  target (adjustment −999, never reopened), and the choosers there choose again,
+  each with chance 1 − target share / modelled share. Segments with the same target
+  count together. It needs micro mode.
+
+The adjustment applies to the sample model too, is explained as the term
+`shadow_price`, and each iteration draws from its own streams. The step's result
+carries the prices and the fit by segment and zone (`result.shadow`). As in
+ActivitySim with `SCALE_SIZE_TABLE` false, ctramp and daysim compare targets with
+counts as they are, so they fit only full samples; simulation compares shares.
+`LOAD_SAVED_SHADOW_PRICES` is not read: every run starts from no prices.
 
 ### od
 

@@ -379,6 +379,7 @@ class ChoiceResult:
     capacity: CapacityResult | None = None
     alt_ids: np.ndarray | None = None
     groups: pl.DataFrame | None = None  # joint: each group's combination and whether it took the group option
+    shadow: pl.DataFrame | None = None  # shadow pricing: segment, zone, target, modelled, value, iterations, converged
 
     def frame(self) -> pl.DataFrame:
         opt = (
@@ -399,8 +400,11 @@ def _reasons(X, beta, fixed, P, rows, cols, names, extra: dict | None = None) ->
     cols_out = {n: r[:, k] for k, n in enumerate(names)}
     if fixed is not None and np.any(fixed):
         cols_out["fixed"] = fixed[rows, cols] - np.einsum("nj,nj->n", fixed, P)[rows]
-    for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant
-        v = vals[cols] - P[rows] @ vals if by_alt else vals
+    for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant, or shadow prices
+        if by_alt and np.ndim(vals) == 2:  # per chooser and alternative
+            v = vals[rows, cols] - np.einsum("nj,nj->n", P[rows], vals[rows])
+        else:
+            v = vals[cols] - P[rows] @ vals if by_alt else vals
         cols_out[n] = cols_out.get(n, 0) + v
     keep = {n: v for n, v in cols_out.items() if np.any(np.abs(v) > 0)}
     n = len(rows)
@@ -441,10 +445,11 @@ def _finish(
     option_values,
     extra=None,
     redraw=None,
+    stream: str | None = None,
     **kw,
 ) -> ChoiceResult:
     if kind == "micro":
-        j = _draw(P, bound_ids, streams, model, year)
+        j = _draw(P, bound_ids, streams, stream or model, year)
         if redraw is not None:  # a kind draws some choices again (participation retries)
             j = redraw(P, j, bound_ids)
         rows = np.arange(len(bound_ids))
@@ -477,6 +482,8 @@ def run_named(
     weight: str = "weight",
     entity: str | None = None,
     redraw=None,
+    shadow=None,
+    stream: str | None = None,
 ) -> ChoiceResult:
     """A model with named alternatives (any spec the engine reads).
 
@@ -486,11 +493,20 @@ def run_named(
 
     redraw(P, choices, ids) -> choices lets a model kind draw some micro choices
     again, from the same probabilities, before they are logged and explained.
+
+    shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
+    shadow_price block, added to the utilities of the model and its sample model
+    and explained as the term shadow_price. stream: the name the draws come from,
+    when a kind runs the model more than once (each shadow price iteration).
     """
+    sname = stream or compiled.spec.name
     sampled = getattr(compiled.spec, "sample", None)
-    draws = streams.step(f"{compiled.spec.name}.sample@{year}") if sampled else None
-    bound = compiled.bind(ctx, choosers, draws=draws)
+    draws = streams.step(f"{sname}.sample@{year}") if sampled else None
+    bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow)
     P, LS = bound.probabilities(), bound.logsums()
+    extra = None
+    if shadow is not None:
+        extra = {"shadow_price": (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)}
     w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
     names, ids = _term_names(compiled), bound.ids.astype(np.int64)
     if entity is not None:
@@ -511,7 +527,9 @@ def run_named(
             names,
             explain,
             alt_ids,
+            extra,
             redraw=redraw,
+            stream=sname,
             alternatives=entity,
             alt_ids=alt_ids,
         )
@@ -532,8 +550,10 @@ def run_named(
         names,
         explain,
         np.arange(len(labels)),
+        extra,
         labels=labels,
         redraw=redraw,
+        stream=sname,
     )
 
 
