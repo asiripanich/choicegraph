@@ -99,6 +99,76 @@ the tour frequency alternatives. Specs choose among a table with
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
 | accessibility | zone accessibility, disaggregate accessibility | zone accessibility done (accessibility kind); disaggregate accessibility done on MTC (from prototype_mtc_extended, python step `disaggregate.accessibility`) |
 
+## Coverage of ActivitySim 1.6.0
+
+Every step ActivitySim 1.6.0 registers, and where it is here. "Full parity" means the
+10-seed comparison of the starter MTC project with ActivitySim on every model (see the
+project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
+
+| ActivitySim step | Here | Checked against ActivitySim |
+| --- | --- | --- |
+| input_checker | the project's `inputs.py` and entity checks | not compared |
+| initialize_landuse, initialize_households | `inputs.py` and derived columns in the project's entities | every column on MTC and MWCOG |
+| compute_accessibility | `accessibility` (accessibility kind) | all 10 columns on MTC |
+| initialize_proto_population, compute_disaggregate_accessibility | python step `disaggregate.accessibility` | MTC (prototype_mtc_extended) |
+| school_location, workplace_location | `school_location`, `workplace_location` (location kind, shadow pricing) | full parity |
+| work_from_home, transit_pass_subsidy, transit_pass_ownership, telecommute_frequency | plain models | MWCOG, 5 seeds |
+| telecommute_status | plain model | MWCOG with SANDAG ABM3's spec, 3 seeds |
+| auto_ownership_simulate, free_parking | `auto_ownership`, `free_parking` | full parity; also MWCOG |
+| vehicle_type_choice, vehicle_allocation | plain and allocation kind | full parity (allocation through tour mode) |
+| cdap_simulate | `cdap` (cdap kind) | full parity |
+| mandatory_tour_frequency, mandatory_tour_scheduling | generation kind, round runner | full parity |
+| school_escorting | three plain models and `escorting.*` python steps | full parity |
+| joint_tour_frequency, joint_tour_composition, joint_tour_participation | generation, plain, participation kind | full parity |
+| joint_tour_frequency_composition | generation kind with `slots:` | utilities to 1e-12 and same tours on MTC with SANDAG ABM3's spec, 3 seeds |
+| joint_tour_destination, joint_tour_scheduling | plain models | full parity |
+| non_mandatory_tour_frequency, non_mandatory_tour_destination, non_mandatory_tour_scheduling | generation kind, plain models | full parity |
+| tour_mode_choice_simulate | `tour_mode_choice` (mode kind) | full parity |
+| park_and_ride_lot_choice | plain model through the lot; lot capacity in the mode kind | ActivitySim's unit test data only |
+| atwork_subtour_frequency, _destination, _scheduling, _mode_choice | generation kind, plain models | full parity |
+| stop_frequency | generation kind | full parity |
+| trip_purpose, trip_destination, trip_purpose_and_destination | plain, stops kind, python step `trips.trip_purpose_and_destination` | full parity (no trip fails on MTC, so the retries ran only in tests) |
+| trip_scheduling | departures kind | full parity |
+| trip_scheduling_choice, trip_departure_choice | plain, leg_departures kind | same utilities to 3e-14 on MTC with ARC's specs |
+| trip_mode_choice | plain model | full parity |
+| parking_location | plain model through the parking zone | probabilities on prototype_arc to 8.6e-8 |
+| tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
+| summarize | not ported; `summaries.yaml` is planned in the core | |
+| write_trip_matrices | not ported | |
+
+### Gaps
+
+- write_trip_matrices and summarize are not ported (the core's `summaries.yaml` is
+  planned).
+- The cross-border models have not run against ActivitySim's cross-border example,
+  which needs SANDAG's own extension code, and no cross-border project ships here.
+- Park and ride is checked only on ActivitySim's unit test data; no example uses it.
+- Parking location: no example ships parking data. A trip with no parking zone
+  available stops the run, where ActivitySim gives it -1.
+- Shadow pricing: saved prices (LOAD_SAVED_SHADOW_PRICES) and SCALE_SIZE_TABLE are
+  not supported. The ctramp method assumes the size term is log(1 + target) with a
+  coefficient of 1.
+- Value of time is drawn by a template, not ActivitySim's random draw.
+- Disaggregate accessibility has no uniform-zone or k-means sampling of origins.
+- ActivitySim's CREATE_TABLES settings are replaced by templates.
+- SANDAG's joint tour frequency with composition spec and the CDAP joint term read a
+  shopping accessibility that is 0 here.
+- ARC's trip timing ignores escort trips.
+- School escorting differs on purpose: tour duration is recomputed, an escortee
+  dropped off only on the way back starts at school, and a trip's num_escortees is a
+  true count (ActivitySim gives 1 to every trip).
+- Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the
+  project gives.
+- The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile
+  (costPerMile) rather than the allocated vehicle's operating cost, and it leaves out
+  prototype_mtc_extended's re-estimated non-mandatory scheduling and size terms.
+- Full parity left three cells over 3 standard errors: high school distance, the
+  share of part-time workers with a mandatory pattern, and escort tours per
+  household. The CDAP specs are the same files, so the part-time worker gap is not
+  explained yet.
+- Trip scheduling ports only the `choose_most_initial` departure mode, not
+  `drop_and_cleanup`, the stop duration and relative modes or logic version 2.
+
 ## Location models
 
 A location model needs no kind of its own: it is a destination model in the
