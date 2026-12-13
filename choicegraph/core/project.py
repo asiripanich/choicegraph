@@ -291,7 +291,9 @@ class Project:
         sample sets a destination model's sample size for this call: 0 scores every
         alternative, n draws n with the spec's sample model; None keeps the spec's."""
         model, compiled = self.model(step)
-        if not isinstance(model, ChoiceModel) or model.sequence is not None or "kind" in step.options:
+        kind = step.options.get("kind")
+        plain_kind = kind is None or getattr(find_kind(kind), "plain", False)  # a kind may say it is one
+        if not isinstance(model, ChoiceModel) or model.sequence is not None or not plain_kind:
             raise SpecError(f"{step.label}: logsums are for a plain choice model, one choice per chooser")
         if sample is not None:
             if not model.alternatives_from:

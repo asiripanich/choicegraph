@@ -191,17 +191,19 @@ class Nest:
 class ShadowPrice:
     """A destination model constrained to match zone targets.
 
-    The spec names what to match, not the values: the target column on the
-    zones table and, optionally, a chooser attribute that gets its own prices.
-    The engine adds shadow_price[zone, segment] to each destination's utility
-    as a separate named term.
+    The spec names what to match, not the values: the target, a formula over
+    the zone's columns (dest.<name>) that may read the segment and parameters
+    (p.size[chooser.segment]), and optionally a chooser attribute that gets
+    its own prices. The target may differ only by segment and zone. The engine
+    adds shadow_price[zone, segment] to each destination's utility as a
+    separate named term.
     """
 
-    target: Ref  # dest.<column>
+    target: Expr  # dest.jobs, or e.g. p.size_jobs[chooser.segment] * dest.jobs
     segment: Ref | None = None  # chooser.<column>, hh.<column>, ...
 
     def __str__(self) -> str:
-        return f"target={self.target}" + (f", segment={self.segment}" if self.segment else "")
+        return f"target={self.target.source}" + (f", segment={self.segment}" if self.segment else "")
 
 
 @dataclass(frozen=True)
@@ -353,6 +355,8 @@ class ChoiceModel:
         for a in self.alternatives:
             for t in a.terms:
                 names |= t.expr.params
+        if self.shadow_price:
+            names |= self.shadow_price.target.params
         return names
 
     def requires(self) -> set[Ref]:
@@ -372,7 +376,7 @@ class ChoiceModel:
             if isinstance(value, Ref):
                 refs.add(value)
         if self.shadow_price:
-            refs.add(self.shadow_price.target)
+            refs |= self.shadow_price.target.refs
             if self.shadow_price.segment:
                 refs.add(self.shadow_price.segment)
         return refs
@@ -516,7 +520,7 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
 
 
 # ================================================================ parsing
-def _parse_shadow_price(raw, where: str) -> ShadowPrice | None:
+def _parse_shadow_price(raw, where: str, locals_: dict) -> ShadowPrice | None:
     if raw is None:
         return None
     if not isinstance(raw, dict) or "target" not in raw:
@@ -524,9 +528,14 @@ def _parse_shadow_price(raw, where: str) -> ShadowPrice | None:
     unknown = set(raw) - {"target", "segment"}
     if unknown:
         raise SpecError(f"{where}.shadow_price: unknown keys {sorted(unknown)}")
-    target = _parse_ref(raw["target"], f"{where}.shadow_price.target")
-    if target.ns != "dest":
-        raise SpecError(f"{where}.shadow_price.target must be a zone column (dest.<name>), got {target}")
+    tree = _parse_expr(raw["target"], f"{where}.shadow_price.target", locals_, None, set())
+    if not any(r.ns == "dest" for r in _refs(tree)):
+        raise SpecError(f"{where}.shadow_price.target must read the zone's columns (dest.<name>), e.g. dest.jobs")
+    if any(r.ns in SKIM_NS or r.ns in ("orig", "logsum", "alt") for r in _refs(tree)):
+        raise SpecError(
+            f"{where}.shadow_price.target may read only the zone (dest.) and the chooser's segment, not skims or logsums"
+        )
+    target = Expr(_unparse(tree), tree)
     segment = None
     if raw.get("segment"):
         segment = _parse_ref(raw["segment"], f"{where}.shadow_price.segment")
@@ -710,7 +719,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         effective=effective,
         notes=notes,
         alternatives_from=alt_from,  # destination and other table-based models
-        shadow_price=_parse_shadow_price(raw.get("shadow_price"), name),
+        shadow_price=_parse_shadow_price(raw.get("shadow_price"), name, local_trees),
         logsum_inputs=logsum_inputs,
         alternatives_table=alt_table,
         sequence=_parse_sequence(raw.get("sequence"), alt_from, alt_table, f"{where}.sequence"),

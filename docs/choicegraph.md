@@ -186,7 +186,8 @@ A destination spec (`alternatives_from`) can carry a `shadow_price` block:
 
 ```yaml
 shadow_price:
-  target: dest.jobs          # any zone column
+  target: dest.jobs          # a formula over the zone's columns (dest.), which may
+                             # read the chooser's segment and p. coefficients
   segment: hh.income_group   # optional; one price per zone and segment
 ```
 

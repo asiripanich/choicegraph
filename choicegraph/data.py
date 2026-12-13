@@ -344,21 +344,5 @@ class DataContext:
             keys = choosers[key].to_numpy()
         return self.table(table)[column].to_numpy()[self.positions(table, keys)]
 
-    def shadow_targets(self, column: str, zone_ids, totals: dict) -> np.ndarray:
-        """Attraction targets by segment and zone, shape (segments, zones).
-
-        The zone column (jobs, school places, ...) is scaled to the modelled
-        demand of each segment, so targets and model agree on totals: without
-        that the shadow price loop cannot converge. Segments come in the order
-        of `totals`. Zones with a zero target are made unavailable by the
-        shadow prices, not here.
-        """
-        v = np.asarray(self.zone_values(column, zone_ids), dtype=float)
-        if not np.isfinite(v).all() or (v < 0).any():
-            raise DataError(f"shadow price target {column!r} must be finite and >= 0 in every zone")
-        if v.sum() <= 0:
-            raise DataError(f"shadow price target {column!r} is zero in every zone")
-        return np.vstack([v / v.sum() * float(t) for t in totals.values()])
-
     def zone_values(self, column: str, zone_ids) -> np.ndarray:
         return self.table(self.zones)[column].to_numpy()[self.positions(self.zones, zone_ids)]

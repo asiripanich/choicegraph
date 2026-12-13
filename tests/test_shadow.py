@@ -88,7 +88,7 @@ utilities:
 
 def test_spec_parses_shadow_price_block():
     spec = load_spec(SPECS / "work_destination_sp.yaml")
-    assert str(spec.shadow_price.target) == "dest.jobs"
+    assert spec.shadow_price.target.source == "dest.jobs"
     assert str(spec.shadow_price.segment) == "hh.income_group"
     names = {str(r) for r in spec.requires()}
     assert {"dest.jobs", "hh.income_group"} <= names

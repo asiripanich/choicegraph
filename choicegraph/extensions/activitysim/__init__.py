@@ -17,6 +17,7 @@ from .cdap import cdap
 from .departures import departures
 from .generation import generation
 from .leg_departures import leg_departures
+from .location import location
 from .od import od
 from .participation import participation
 from .pnr import mode
@@ -30,6 +31,7 @@ KINDS = {
     "departures": departures,
     "generation": generation,
     "leg_departures": leg_departures,
+    "location": location,
     "mode": mode,
     "od": od,
     "participation": participation,
