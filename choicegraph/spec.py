@@ -56,10 +56,22 @@ NAMESPACES = {
     "logsum",  # logsum of another compiled model
     "alt",  # columns of the alternatives table (alternatives_from)
     "dp",  # second leg of a detour: dest (or each alternative) to od.primary at the period
+    "ov",  # origin to the via zone (od.via: a park and ride lot) at the period
+    "vd",  # via zone to destination at the period
+    "dv",  # destination to the via zone at back_period
+    "vo",  # via zone to origin at back_period
 }
 # namespaces read from the skims: (from, to, period) = od (orig, dest, period), do (dest, orig,
-# back_period), od_back (orig, dest, back_period), do_out (dest, orig, period), dp (dest, primary, period)
-SKIM_NS = ("od", "do", "od_back", "do_out", "dp")
+# back_period), od_back (orig, dest, back_period), do_out (dest, orig, period), dp (dest, primary, period),
+# and the via legs below
+SKIM_NS = ("od", "do", "od_back", "do_out", "dp", "ov", "vd", "dv", "vo")
+# the four legs through od.via: namespace -> (from, to, period key)
+VIA_NS = {
+    "ov": ("orig", "via", "period"),
+    "vd": ("via", "dest", "period"),
+    "dv": ("dest", "via", "back_period"),
+    "vo": ("via", "orig", "back_period"),
+}
 PARAM = "p"
 SHARED = "all"  # utilities: all: holds the terms every alternative shares
 ALT = "alt"  # inside all:, the alternative each term is for: p.asc[alt]
@@ -355,7 +367,7 @@ class ChoiceModel:
             refs |= e.refs
         if self.filter:
             refs |= self.filter.refs
-        for key in ("orig", "dest", "period", "back_period", "primary"):  # primary: detour models (dp.)
+        for key in ("orig", "dest", "period", "back_period", "primary", "via"):  # primary: dp.; via: ov. vd. dv. vo.
             value = self.od.get(key)
             if isinstance(value, Ref):
                 refs.add(value)
@@ -687,7 +699,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     if isinstance(alt_from, dict):  # the spec builds its own alternatives table
         alt_from = alts[0]
         alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
-    return ChoiceModel(
+    model = ChoiceModel(
         name=name,
         choosers=raw["unit"],
         alternatives=tuple(alternatives),
@@ -707,6 +719,33 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
         base=base,
     )
+    _check_via(model, where)
+    return model
+
+
+def _check_via(model: "ChoiceModel", where: str) -> None:
+    """od.via is a chooser column (a tour's park and ride lot), or alt: each alternative
+    zone is the via zone (choosing the lot). ov. vd. dv. vo. need it."""
+    via = model.od.get("via")
+    used = {r.ns for r in model.requires()}
+    legs = sorted(used & set(VIA_NS))
+    if legs and via is None:
+        raise SpecError(
+            f"{where}: {legs[0]}. reads a skim through the via zone; give od.via "
+            f"(a chooser column, or alt for each alternative zone)"
+        )
+    if via is None or isinstance(via, Ref):
+        return
+    if via != ALT:
+        raise SpecError(f"{where}.od.via: give a chooser column (chooser.<name>) or alt, got {via!r}")
+    if not model.alternatives_from:
+        raise SpecError(f"{where}.od.via: alt needs alternatives_from (the zones to choose among)")
+    clash = sorted(used & {"od", "do", "od_back", "do_out", "dp", "dest"})
+    if clash:
+        raise SpecError(
+            f"{where}: with od.via: alt each alternative is the via zone, so {clash[0]}. has no "
+            f"alternative to read; use ov. vd. dv. vo. for the legs and alt. for the zone's columns"
+        )
 
 
 def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:

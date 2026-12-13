@@ -31,7 +31,7 @@ import polars as pl
 from .data import PeriodGroups, DataContext, DataError, Skims
 from .rng import RandomStreams, StepStream, pick, pick_counts
 from .shadow import ALL, ShadowPrices
-from .spec import SKIM_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own
+from .spec import ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -187,6 +187,27 @@ def _ties(name: str, rows: list[tuple[tuple, str]], where: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- compile
+def _has_zone(a: np.ndarray) -> np.ndarray:
+    if a.dtype.kind in "iu":
+        return np.ones(a.shape, dtype=bool)
+    if a.dtype.kind == "f":
+        return ~np.isnan(a)
+    return np.vectorize(lambda z: z is not None and z == z, otypes=[bool])(a)
+
+
+def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
+    """A skim between two ends, NaN where an end has no zone (a tour without a lot)."""
+    ok = _has_zone(np.asarray(o)) & _has_zone(np.asarray(d))
+    if ok.all():
+        return skims.lookup(name, o, d, period)
+    out = np.full(np.shape(o), np.nan)
+    if ok.any():
+        per = period.labels[period.codes] if isinstance(period, PeriodGroups) else np.broadcast_to(period, ok.shape)
+        o_ok, d_ok = np.asarray(o)[ok].astype(np.int64), np.asarray(d)[ok].astype(np.int64)
+        out[ok] = skims.lookup(name, o_ok, d_ok, np.broadcast_to(per, ok.shape)[ok])
+    return out
+
+
 @dataclass
 class CompiledModel:
     spec: ChoiceModel
@@ -578,6 +599,14 @@ class BoundModel:
             return self._resolve(value, template=False)
         return np.full(self.n, value, dtype=object)
 
+    def _end(self, key: str, template: bool) -> tuple[np.ndarray, bool]:
+        """A leg's end: the chooser's zones, or each alternative zone (od.via: alt, or the
+        destination of a destination model without od.dest)."""
+        alt_via = key == "via" and self.spec.od.get("via") == ALT
+        if alt_via or (template and key == "dest" and self.spec.od.get("dest") is None):
+            return self.alt_ids, True
+        return self._od(key), False
+
     def _resolve(self, ref: Ref, template: bool) -> np.ndarray:
         key = (ref, template)
         if key in self._cache:
@@ -636,6 +665,15 @@ class BoundModel:
                 )
             else:
                 out = self._skims(ref).lookup(ref.name, self._od("dest"), primary, period)
+        elif ref.ns in VIA_NS:  # a leg through od.via (a park and ride lot), or each alternative zone
+            frm, to, per_key = VIA_NS[ref.ns]
+            per = self._od(per_key)
+            leg_shape: tuple[int, ...] = (self.n, self.J) if template else (self.n,)
+            o, d = (
+                np.broadcast_to(e[None, :] if is_alt else (e[:, None] if template else e), leg_shape)
+                for e, is_alt in (self._end(frm, template), self._end(to, template))
+            )
+            out = _leg_lookup(self._skims(ref), ref.name, o, d, per.broadcast(leg_shape) if template else per)
         elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
             tt, owner = ctx.timetables[ref.ns]
             if not template:

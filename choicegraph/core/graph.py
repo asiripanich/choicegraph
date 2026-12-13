@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
 from .decl import Declarations, PackageDecl, StepDecl, load_package, step_model
@@ -34,7 +34,6 @@ from .extensions import find_kind, package_roots
 if TYPE_CHECKING:
     from ..joint import JointSpec
 
-SKIM_NS = {"od", "do"}
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove"}
 _LINKS = {"link": "link", "unlink": "unlink"}

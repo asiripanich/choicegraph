@@ -93,7 +93,7 @@ the tour frequency alternatives. Specs choose among a table with
 | group | models | status |
 | --- | --- | --- |
 | plain choices | auto ownership, work from home, telecommute status, telecommute frequency, transit pass subsidy, transit pass ownership, free parking, vehicle type, vehicle allocation, joint tour composition (done on MTC), trip purpose, tour mode, subtour mode, trip mode | auto ownership, work from home, transit pass subsidy and ownership, free parking, telecommute frequency done (free parking also on MTC); telecommute status done on MWCOG (SANDAG ABM3's spec, its 2-3 days a week counted as 2.5; over 3 seeds the share telecommuting by days a week is within 1.8 standard errors of days / 5); vehicle type choice done on MTC (from prototype_mtc_extended, one vehicle at a time by rounds without a timetable); vehicle allocation done on MTC (from prototype_mtc_extended, kind `allocation`); tour mode and at-work subtour mode done on MTC; trip purpose done on MTC (a `probabilities:` table); trip mode done on MTC |
-| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project) |
+| location | workplace, school, non-mandatory destination, joint destination, subtour destination, trip destination, parking location, park and ride lot, tour origin and destination | workplace and school done (destination models with a sample of 30 zones and the tour mode logsum); joint tour destination, non-mandatory tour destination and subtour destination done on MTC; trip destination done on MTC (stops kind), with trip purpose and destination's further tries (python step `trips.trip_purpose_and_destination`); tour origin and destination done (od kind, from SANDAG's cross-border model, tested on a small project); park and ride lot done (a plain location model through the lot: `od: via: alt` with the `ov.` `vd.` `dv.` `vo.` legs; no example uses it, so it is checked against ActivitySim's own test data; lot capacity, which reruns tour mode choice, comes next, and transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the project gives) |
 | generation | mandatory, non-mandatory, joint and subtour frequency, joint frequency with composition, stop frequency, school escorting | generation kind done; mandatory, joint, non-mandatory and at-work subtour frequency and stop frequency done on MTC; joint frequency with composition done (SANDAG ABM3's spec, runs on MTC in place of joint frequency and composition); school escorting's three choices and its escort tours and trips done on MTC (from prototype_mtc_extended) |
 | scheduling | mandatory, non-mandatory, joint and subtour scheduling, probabilistic tour scheduling, trip scheduling, trip scheduling choice, trip departure | round runner done; mandatory tour scheduling done on MTC (work then school step); joint, non-mandatory and subtour scheduling done on MTC; trip scheduling done on MTC (departures kind); trip scheduling choice and trip departure done (ARC's specs, run on MTC in place of trip scheduling; leg_departures kind); probabilistic tour scheduling done (start_end kind, from SANDAG's cross-border model, tested on a small project) |
 | group choices | daily activity pattern (CDAP), joint tour participation | CDAP done on MTC (cdap kind); joint tour participation done on MTC (participation kind) |
@@ -135,6 +135,32 @@ sample spec (the same utility without the logsum, ActivitySim's `SAMPLE_SPEC`) a
 chooses among them, with ActivitySim's correction for sampling (see
 [sampling alternatives](../models/spec.md#sampling-alternatives)). Shadow pricing in
 project runs is still to come (both prototype examples run without it).
+
+Park and ride lot choice is a location model too, with the lot as the zone the tour
+passes through. `via: alt` makes each zone the via zone, and the `ov.` `vd.` `dv.`
+`vo.` legs go from the origin to the lot and on to the destination, and back
+(ActivitySim's `olt_skims`, `ldt_skims`, `dlt_skims` and `lot_skims`):
+
+```yaml
+model: park_and_ride_lot_choice
+unit: tours
+filter: chooser.pnr_eligible            # CHOOSER_FILTER_EXPR, or as here the destination's
+prepare:                                # LANDUSE_COL_FOR_PNR_ELIGIBLE_DEST column
+  derived:
+    pnr_eligible: destination.pnr_eligible
+alternatives_from: zones
+od: {orig: chooser.origin, dest: chooser.destination, via: alt,
+     period: chooser.out_period, back_period: chooser.in_period}
+utilities:
+  zone: >
+    p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
+    + p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
+availability:
+  zone: alt.pnr_spaces > 0              # LANDUSE_PNR_SPACES_COLUMN
+```
+
+The choice sets the tour's `pnr_zone` link. A tour mode spec reads the same legs
+through the chosen lot with `via: chooser.pnr_zone` in its `od` block.
 
 ## Disaggregate accessibility
 

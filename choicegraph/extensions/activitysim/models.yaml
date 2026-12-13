@@ -233,6 +233,18 @@ models:
     choosers: tours
     kind: allocation
     with: {prefix: vehicle_occup}
+  park_and_ride_lot_choice:
+    description: >
+      Each tour's park and ride lot (ActivitySim's park_and_ride_lot_choice), among the
+      zones with park and ride spaces. The project's spec makes each zone the via zone
+      (od: via: alt), scores the legs through it (ov. vd. dv. vo.), keeps the zones with
+      spaces in its availability (LANDUSE_PNR_SPACES_COLUMN) and says which tours choose
+      in its filter (CHOOSER_FILTER_EXPR, or the destination's
+      LANDUSE_COL_FOR_PNR_ELIGIBLE_DEST column through prepare:). Sets the tours'
+      pnr_zone link; the other tours have none, ActivitySim's -1. A spec for tour mode
+      choice reads the lot with od: via: chooser.pnr_zone.
+    choosers: tours
+    link: pnr_zone
   tour_mode_choice:
     description: >
       Each tour's main mode (ActivitySim's tour_mode_choice_simulate), a nested logit over
