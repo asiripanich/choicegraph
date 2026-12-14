@@ -18,28 +18,29 @@ derived:
 
 utilities:
   # money in dollars, time valued in dollars per minute, all scaled by income
-  drive_alone: >
-    p.asc_da[hh.income_group]
-    + p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
-    + p.b_one_car * (hh.cars == 1)
-  shared_ride: >
-    p.asc_sr[hh.income_group]
-    + p.b_cost * (0.5 * od.car_cost + p.wtp_auto_time * od.car_time) / income_scale
-  for alt in pt: >
-    p.asc[alt, hh.income_group]
-    + p.b_cost * (
-        od[alt].fare
-        + p.wtp_ivt[alt] * od[alt].ivt
-        + p.wtp_wait * od[alt].wait
-        + p.wtp_xfer * od[alt].transfers
-      ) / income_scale
-    + p.b_pass * person.has_transit_pass
-  walk: >
-    p.asc_walk[hh.income_group]
-    + p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
-  bike: >
-    p.asc_bike[hh.income_group]
-    + p.b_bike_dist * od.dist
+  drive_alone:
+    - p.asc_da[hh.income_group]
+    - p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
+    - p.b_one_car * (hh.cars == 1)
+  shared_ride:
+    - p.asc_sr[hh.income_group]
+    - p.b_cost * (0.5 * od.car_cost + p.wtp_auto_time * od.car_time) / income_scale
+  for alt in pt:
+    - p.asc[alt, hh.income_group]
+    - >-
+      p.b_cost * (
+          od[alt].fare
+          + p.wtp_ivt[alt] * od[alt].ivt
+          + p.wtp_wait * od[alt].wait
+          + p.wtp_xfer * od[alt].transfers
+        ) / income_scale
+    - p.b_pass * person.has_transit_pass
+  walk:
+    - p.asc_walk[hh.income_group]
+    - p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
+  bike:
+    - p.asc_bike[hh.income_group]
+    - p.b_bike_dist * od.dist
 
 availability:
   drive_alone: person.licensed_adult and hh.cars > 0

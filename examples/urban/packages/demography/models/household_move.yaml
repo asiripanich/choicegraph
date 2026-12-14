@@ -3,5 +3,7 @@ unit: households
 alternatives: [stay, move]
 coefficients: demography.csv
 utilities:
-  stay: "0"
-  move: p.asc_move_home
+  stay:
+    - 0
+  move:
+    - p.asc_move_home

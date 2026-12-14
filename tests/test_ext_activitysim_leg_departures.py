@@ -43,7 +43,8 @@ availability:
     and (alt.outbound_duration == 0 or chooser.num_outbound_stops > 0)
     and (alt.inbound_duration == 0 or chooser.num_inbound_stops > 0)
 utilities:
-  alt: -0.3 * (alt.outbound_duration + alt.inbound_duration)
+  alt:
+    - -0.3 * (alt.outbound_duration + alt.inbound_duration)
 """
 
 # stage two: every number of hours at a stop is as good as any other
@@ -61,7 +62,8 @@ alternatives: [stop]
 availability:
   stop: alt.stop_time_duration <= chooser.leg_duration
 utilities:
-  stop: 0 * alt.stop_time_duration
+  stop:
+    - 0 * alt.stop_time_duration
 """
 
 DATA = """

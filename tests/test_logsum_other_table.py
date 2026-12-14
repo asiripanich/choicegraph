@@ -22,7 +22,9 @@ prepare:
     destination: 0            # each zone in turn, for the mode logsum
 alternatives: [zone]
 utilities:
-  zone: log(dest.jobs) + p.theta * logsum.mode
+  zone:
+    - log(dest.jobs)
+    - p.theta * logsum.mode
 coefficients: coef.csv
 """
 
@@ -32,8 +34,10 @@ unit: tours
 od: {dest: chooser.destination}
 alternatives: [walk, bus]
 utilities:
-  walk: 0
-  bus: p.b_fare * dest.fare
+  walk:
+    - 0
+  bus:
+    - p.b_fare * dest.fare
 coefficients: mode.csv
 """
 

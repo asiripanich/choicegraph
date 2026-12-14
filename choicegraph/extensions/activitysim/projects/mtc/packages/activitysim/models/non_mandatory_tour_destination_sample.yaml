@@ -9,18 +9,19 @@ coefficients: non_mandatory_tour_destination.csv
 
 alternatives: [zone]
 utilities:
-  zone: >
-    p.dist_0_2[chooser.tour_type] * clip(od.DIST, 0, 1)
-    + p.dist_0_2[chooser.tour_type] * clip(od.DIST - 1, 0, 1)
-    + p.dist_2_5[chooser.tour_type] * clip(od.DIST - 2, 0, 3)
-    + p.dist_5_plus[chooser.tour_type] * clip(od.DIST - 5, 0, 10)
-    + p.dist_5_plus[chooser.tour_type] * max(od.DIST - 15, 0)
-    + log(1 + p.size_TOTHH[chooser.tour_type] * dest.TOTHH
-             + p.size_RETEMPN[chooser.tour_type] * dest.RETEMPN
-             + p.size_HEREMPN[chooser.tour_type] * dest.HEREMPN
-             + p.size_OTHEMPN[chooser.tour_type] * dest.OTHEMPN
-             + p.size_AGE0519[chooser.tour_type] * dest.AGE0519
-             + p.size_HSENROLL[chooser.tour_type] * dest.HSENROLL)
+  zone:
+    - p.dist_0_2[chooser.tour_type] * clip(od.DIST, 0, 1)
+    - p.dist_0_2[chooser.tour_type] * clip(od.DIST - 1, 0, 1)
+    - p.dist_2_5[chooser.tour_type] * clip(od.DIST - 2, 0, 3)
+    - p.dist_5_plus[chooser.tour_type] * clip(od.DIST - 5, 0, 10)
+    - p.dist_5_plus[chooser.tour_type] * max(od.DIST - 15, 0)
+    - >-
+      log(1 + p.size_TOTHH[chooser.tour_type] * dest.TOTHH
+        + p.size_RETEMPN[chooser.tour_type] * dest.RETEMPN
+        + p.size_HEREMPN[chooser.tour_type] * dest.HEREMPN
+        + p.size_OTHEMPN[chooser.tour_type] * dest.OTHEMPN
+        + p.size_AGE0519[chooser.tour_type] * dest.AGE0519
+        + p.size_HSENROLL[chooser.tour_type] * dest.HSENROLL)
 # "No attractions" (-999 where the size term is 0): the zone has none of the tour
 # type's size columns (the ones with a non-zero weight)
 availability:

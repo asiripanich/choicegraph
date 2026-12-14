@@ -565,9 +565,10 @@ def import_spec(
                 )
             utilities[a].append(ast.BinOp(par, ast.Mult(), tree_a))
 
-    def fmt(terms):
+    def fmt(terms) -> list:
+        """The utility as written: one term per item."""
         if not terms:
-            return "0"
+            return [0]
         parts = []
         for t in terms:
             if isinstance(t, ast.BinOp) and isinstance(t.right, ast.Constant) and t.right.value in (1, True):
@@ -575,7 +576,7 @@ def import_spec(
             else:
                 s = ast.unparse(t)
                 parts.append(s)
-        return "\n+ ".join(parts)
+        return parts
 
     out: dict = {"model": model, "type": "mnl", "unit": unit}
     if header:
@@ -586,7 +587,9 @@ def import_spec(
         out["od"] = od
     out["coefficients"] = f"{model}.csv"
     if derived:  # keep only what the utilities reach
-        text = " ".join(fmt(utilities[a]) + " " + " ".join(ast.unparse(t) for t in unavail[a]) for a in alts)
+        text = " ".join(
+            " ".join(map(str, fmt(utilities[a]))) + " " + " ".join(ast.unparse(t) for t in unavail[a]) for a in alts
+        )
         keep: set[str] = set()
         frontier = set(re.findall(r"[A-Za-z_]\w*", text)) & set(derived)
         while frontier:
@@ -719,7 +722,7 @@ class Shared:
     """A spec's utilities with the terms that alternatives repeat moved under `all:`."""
 
     all: list[str]
-    utilities: dict[str, str]
+    utilities: dict[str, list]  # one term per item
     coefficients: pl.DataFrame
     base: str | None
 
@@ -747,7 +750,7 @@ def _terms(src: str) -> list[tuple[int, ast.AST]]:
     return walk(node, 1)
 
 
-def share_terms(utilities: dict[str, str], coefficients: pl.DataFrame, text: str = "") -> Shared:
+def share_terms(utilities: dict[str, list], coefficients: pl.DataFrame, text: str = "") -> Shared:
     """Move each term that two or more alternatives write the same way, each with a
     coefficient of its own, into one `all:` term with an `[alt]` coefficient.
 
@@ -760,10 +763,11 @@ def share_terms(utilities: dict[str, str], coefficients: pl.DataFrame, text: str
     alternative whose utility is 0 becomes `base:`. Nothing else changes, so the
     utilities are the same sums.
     """
-    text = text or "\n".join(utilities.values())
+    own = {a: [str(t).strip() for t in terms if str(t).strip() != "0"] for a, terms in utilities.items()}
+    text = text or "\n".join(t for terms in own.values() for t in terms)
     alts = list(utilities)
-    src = {a: f"({utilities[a].strip()})" for a in alts}  # parenthesised: lines may start with an operator
-    parsed = {a: ([] if src[a] in ("()", "(0)") else _terms(src[a])) for a in alts}
+    src = {a: " + ".join(f"({t})" for t in own[a]) for a in alts}  # bracketed: a term may span lines
+    parsed = {a: (_terms(src[a]) if own[a] else []) for a in alts}
     base = next((a for a in alts if not parsed[a]), None)
     rows: dict[str, dict[str, float]] = {}
     for r in coefficients.iter_rows(named=True):
@@ -826,15 +830,15 @@ def share_terms(utilities: dict[str, str], coefficients: pl.DataFrame, text: str
         for a, (i, _n) in members.items():
             moved[a].add(i)
 
-    out: dict[str, str] = {}
+    out: dict[str, list] = {}
     for a in alts:
-        parts = []
+        parts: list = []
         for i, (sign, node) in enumerate(parsed[a]):
             if i in moved[a]:
                 continue
             seg = ast.get_source_segment(src[a], node)
-            parts.append(("- " if sign < 0 else ("" if not parts else "+ ")) + seg)
-        out[a] = "\n".join(parts) if parts else "0"
+            parts.append(f"-({seg})" if sign < 0 else seg)
+        out[a] = parts or [0]
     kept = coefficients.filter(~pl.col("name").is_in(sorted(retired)))  # unused rows stay: a comment may name them
     extra = pl.DataFrame(new_rows, schema=coefficients.schema, orient="row")
     return Shared(shared, out, pl.concat([kept, extra]), base if shared else None)

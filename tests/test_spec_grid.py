@@ -19,7 +19,7 @@ def spec(alts_from, utility="p.b_dur * alt.duration"):
         "unit": "tours",
         "alternatives": ["tdd"],
         "alternatives_from": alts_from,
-        "utilities": {"tdd": utility},
+        "utilities": {"tdd": [utility]},
     }
 
 

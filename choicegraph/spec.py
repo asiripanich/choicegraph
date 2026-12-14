@@ -3,8 +3,8 @@
 Pure description: no data, no numpy, no I/O beyond reading the spec file.
 A spec is parsed into an immutable intermediate representation (IR) that the
 engine compiles. A spec is a YAML file with one utility per alternative under
-`utilities:`, plus an optional `all:` entry whose terms are added to every
-alternative (inside it, `alt` names each alternative in turn, so p.asc[alt]
+`utilities:`, each a list with one term per item, plus an optional `all:` list whose
+terms are added to every alternative (inside it, `alt` names each alternative in turn, so p.asc[alt]
 picks a coefficient per alternative; `base: <alt>` makes those 0 for one):
 
 * p.name, p.name[i, j]   -> parameters, optionally indexed by an alternative
@@ -524,7 +524,7 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
     out = {k: v for k, v in raw.items() if k != "probabilities"}
     out["alternatives"] = alts
     # log(0) never runs: those alternatives are unavailable
-    out["utilities"] = {a: f"log(max(chooser.probability_{a}, 1e-300))" for a in alts}
+    out["utilities"] = {a: [f"log(max(chooser.probability_{a}, 1e-300))"] for a in alts}
     out["availability"] = {a: f"chooser.probability_{a} > 0" for a in alts}
     return out, lookup
 
@@ -585,12 +585,11 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         raise SpecError(f"{where}.utilities: write one entry per alternative, and {SHARED}: for terms they share")
     if isinstance(raw.get("availability"), dict) and SHARED in raw["availability"]:
         raise SpecError(f"{where}.availability: {SHARED}: is for utilities; write a condition per alternative")
+    for key, value in raw["utilities"].items():
+        utility_terms(value, f"{where}.utilities.{key}")
     shared = raw["utilities"].get(SHARED)
     raw = {**raw, "utilities": {k: v for k, v in raw["utilities"].items() if k != SHARED}}
     if shared is not None:
-        shared = [shared] if isinstance(shared, str) else shared
-        if not isinstance(shared, list) or not shared or not all(isinstance(t, (str, int, float)) for t in shared):
-            raise SpecError(f"{where}.utilities.{SHARED}: write a list of terms, e.g. [p.asc[alt], p.b_cost * od.cost]")
         if raw.get("alternatives_from"):
             raise SpecError(
                 f"{where}.utilities.{SHARED}: a model with alternatives_from has one utility for every "
@@ -643,8 +642,14 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         terms: list[Term] = []
         written: list[ast.AST] = []
         if alt in utilities:
-            src, var = utilities[alt]
-            tree = _parse_expr(src, w, local_trees, (var, alt) if var else None, used)
+            items, var, key = utilities[alt]
+            own = [
+                _parse_expr(t, f"{where}.utilities.{key}[{i}]", local_trees, (var, alt) if var else None, used)
+                for i, t in enumerate(items)
+            ]
+            tree = own[0]
+            for extra_tree in own[1:]:  # the alternative's own terms as one sum, grouped by coefficient
+                tree = ast.BinOp(cast(ast.expr, tree), ast.Add(), cast(ast.expr, extra_tree))
             terms += _terms(tree, effective, None)
             written.append(tree)
         for i, term_src in enumerate(shared or []):
@@ -661,7 +666,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         _fix_locations(tree)
         avail = None
         if alt in availability:
-            a_src, a_var = availability[alt]
+            a_src, a_var, _ = availability[alt]
             a_tree = _parse_expr(a_src, f"{w}.available", local_trees, (a_var, alt) if a_var else None, used)
             if _param_names(a_tree):
                 raise SpecError(f"{w}.available: availability conditions are data only")
@@ -960,9 +965,58 @@ def build_grid(raw: dict, id_name: str, where: str):
     return table
 
 
+_EXAMPLE = "e.g. [p.asc, p.b_time * od.time]"
+
+
+def utility_terms(value, where: str) -> list:
+    """A utility as written: a list with one term per item, each an expression or a
+    number. A term may hold sums inside brackets or a function, p.b_cost * (od.fare +
+    od.parking), but not at its top: p.asc + p.b_time * od.time is two items."""
+    if not isinstance(value, list) or not value:
+        raise SpecError(f"{where}: write the utility as a list with one term per item, {_EXAMPLE}")
+    for i, item in enumerate(value):
+        if isinstance(item, bool) or not isinstance(item, (str, int, float)):
+            raise SpecError(f"{where}[{i}]: each item is one term, an expression or a number, {_EXAMPLE}")
+        parts = split_terms(item) if isinstance(item, str) else [str(item)]
+        if len(parts) > 1:
+            listed = "; ".join(parts)
+            raise SpecError(f"{where}[{i}]: write one term per item; this item holds {len(parts)}: {listed}")
+    return value
+
+
+def split_terms(text: str) -> list[str]:
+    """text split at its top-level + and -, each part as its own term (a part after a
+    - gets the minus). Text that does not parse comes back whole."""
+    flat = " ".join(text.split())
+    try:
+        node = ast.parse(flat, mode="eval").body
+    except SyntaxError:
+        return [text]
+
+    def walk(n, sign: int) -> list[tuple[int, ast.expr]]:
+        if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub)):
+            return walk(n.left, sign) + walk(n.right, sign if isinstance(n.op, ast.Add) else -sign)
+        return [(sign, n)]
+
+    parts = walk(node, 1)
+    if len(parts) == 1:
+        return [text]
+    out = []
+    for sign, n in parts:
+        seg = ast.get_source_segment(flat, n) or ast.unparse(n)
+        if sign < 0:  # a product binds the minus as written; anything looser needs brackets
+            tight = isinstance(n, (ast.Name, ast.Attribute, ast.Call, ast.Subscript, ast.Constant)) or (
+                isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Mult, ast.Div, ast.Pow))
+            )
+            seg = f"-{seg}" if tight else f"-({seg})"
+        out.append(seg)
+    return out
+
+
 def _expand_block(block: dict, alts: list, sets: dict, where: str, require_all: bool) -> dict:
-    """Map each alternative to (source, loop variable or None), expanding templates."""
-    out: dict[str, tuple[str, str | None]] = {}
+    """Map each alternative to (source, loop variable or None, key it is written under),
+    expanding templates."""
+    out: dict[str, tuple] = {}
     for key, src in block.items():
         m = _TEMPLATE.fullmatch(str(key).strip())
         if m:
@@ -977,7 +1031,7 @@ def _expand_block(block: dict, alts: list, sets: dict, where: str, require_all: 
         for alt, var in targets:
             if alt in out:
                 raise SpecError(f"{where}: {alt!r} is defined more than once")
-            out[alt] = (src, var)
+            out[alt] = (src, var, key)
     if require_all:
         missing = [a for a in alts if a not in out]
         if missing:

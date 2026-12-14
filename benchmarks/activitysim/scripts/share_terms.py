@@ -34,7 +34,7 @@ def utilities_block(shared: imp.Shared) -> str:
     body: dict = {}
     if shared.all:
         body["all"] = [lit(t, 10_000) for t in shared.all]  # one term per line, however long
-    body.update({a: lit(u) for a, u in shared.utilities.items()})
+    body.update({a: [lit(t) if isinstance(t, str) else t for t in u] for a, u in shared.utilities.items()})
     return yaml.dump({"utilities": body}, sort_keys=False, width=1000, allow_unicode=True)
 
 
@@ -60,7 +60,7 @@ def rewrite(path: Path) -> str:
         for q in sorted(path.parent.glob("*.yaml"))
         if q != path and re.search(rf"(?m)^coefficients: {re.escape(spec['coefficients'])}\s*$", q.read_text())
     ]
-    shared = imp.share_terms({str(a): str(u) for a, u in utils.items()}, coefs, "\n".join([text, *others]))
+    shared = imp.share_terms({str(a): list(u) for a, u in utils.items()}, coefs, "\n".join([text, *others]))
     shared.utilities = {keys[a]: u for a, u in shared.utilities.items()}
     if not shared.all:
         return "nothing to share"

@@ -23,7 +23,10 @@ alternatives_from:
   grid: {{start: 8..14, end: start..14}}
   columns: {{duration: end - start}}
 utilities:
-  tdd: p.b_dur * alt.duration + p.b_late * (alt.start < chooser.end_previous) + p.b_free * tt.adjacent_before
+  tdd:
+    - p.b_dur * alt.duration
+    - p.b_late * (alt.start < chooser.end_previous)
+    - p.b_free * tt.adjacent_before
 availability:
   tdd: tt.fits
 sequence: {{rounds: tour_num, timetable: person, carry: [start, end]}}
@@ -161,7 +164,7 @@ def test_sequence_errors(seq, msg):
         "model": "s",
         "unit": "tours",
         "alternatives": ["tdd"],
-        "utilities": {"tdd": "p.b * alt.start"},
+        "utilities": {"tdd": ["p.b * alt.start"]},
         "alternatives_from": {"grid": {"start": "8..9", "end": "start..9"}},
         "sequence": seq,
     }
@@ -176,7 +179,7 @@ def test_sequence_needs_alternatives_table():
                 "model": "s",
                 "unit": "tours",
                 "alternatives": ["a", "b"],
-                "utilities": {"a": "p.b * chooser.x", "b": "0"},
+                "utilities": {"a": ["p.b * chooser.x"], "b": ["0"]},
                 "sequence": {"rounds": "tour_num", "timetable": "person"},
             }
         )
@@ -206,7 +209,9 @@ alternatives_from:
   grid: {{start: 8..14, end: start..14}}
   columns: {{duration: end - start}}
 utilities:
-  tdd: p.b_dur * alt.duration + p.b_free * tt.adjacent_before
+  tdd:
+    - p.b_dur * alt.duration
+    - p.b_free * tt.adjacent_before
 availability:
   tdd: tt.fits
 sequence: {seq}
@@ -290,7 +295,7 @@ def test_inside_needs_two_columns():
                 "model": "s",
                 "unit": "tours",
                 "alternatives": ["tdd"],
-                "utilities": {"tdd": "p.b * alt.start"},
+                "utilities": {"tdd": ["p.b * alt.start"]},
                 "alternatives_from": {"grid": {"start": "8..9", "end": "start..9"}},
                 "sequence": {"rounds": "r", "timetable": "parent_tour", "inside": ["start"]},
             }
@@ -327,7 +332,9 @@ alternatives_from:
 prepare:
   derived: {{has_van: hh_vans > 0}}
 utilities:
-  vk: p.b_van * alt.kind - p.b_second_van * alt.kind * chooser.has_van
+  vk:
+    - p.b_van * alt.kind
+    - -p.b_second_van * alt.kind * chooser.has_van
 sequence: {seq}
 coefficients: coef.csv
 """
@@ -389,7 +396,7 @@ def test_rounds_without_a_timetable_take_no_window_keys():
                 "model": "s",
                 "unit": "vehicles",
                 "alternatives": ["vk"],
-                "utilities": {"vk": "p.b * alt.kind"},
+                "utilities": {"vk": ["p.b * alt.kind"]},
                 "alternatives_from": {"grid": {"kind": "0..1"}},
                 "sequence": {"rounds": "vehicle_num", "carry": ["kind"]},
             }

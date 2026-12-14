@@ -127,288 +127,289 @@ utilities:
   - p.coef_subtour_duration_in_hours_integer_[chooser.primary_purpose, alt] * (chooser.end - chooser.start)
   - p.coef_dummy_for_subtour_origin_tour_destination_at_exurban_or_rual_areatypes_6_or_7_[chooser.primary_purpose, alt] * (chooser.destination_area_type > 5)
   - p.coef_primary_destination_accessibility_log_of_it_[chooser.primary_purpose, alt] * chooser.pracc
-  0out_0in: '0'
-  0out_1in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_1in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_return_stops_0out_1in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  0out_2in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_return_stops_0out_2in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  0out_3in: |-
-    p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_return_stops_0out_3in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_return_stops_0out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  1out_0in: |-
-    p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_1[chooser.primary_purpose]
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  1out_1in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_1in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_return_stops_0out_1in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  1out_2in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_return_stops_0out_2in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  1out_3in: |-
-    p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_return_stops_0out_3in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_1[chooser.primary_purpose]
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_return_stops_0out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
-  2out_0in: |-
-    p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  2out_1in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_1in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_return_stops_0out_1in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  2out_2in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_1[chooser.primary_purpose]
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_return_stops_0out_2in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
-  2out_3in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_3in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_1[chooser.primary_purpose]
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_return_stops_0out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
-  3out_0in: |-
-    p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-  3out_1in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_1in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_return_stops_0out_1in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
-  3out_2in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_2in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_1[chooser.primary_purpose]
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_return_stops_0out_2in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
-  3out_3in: |-
-    p.coef_alternative_specific_constant_for_return_stops_0out_3in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_1[chooser.primary_purpose]
-    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_1[chooser.primary_purpose]
-    + p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_return_stops_0out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
-    + p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
-    + p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in[chooser.primary_purpose] * chooser.is_joint
-    + p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
-    + p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
-    + p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
-    + p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
-    + p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
-    + p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
-    + p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
+  0out_0in:
+    - 0
+  0out_1in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_1in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_return_stops_0out_1in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  0out_2in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_return_stops_0out_2in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  0out_3in:
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_return_stops_0out_3in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_return_stops_0out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  1out_0in:
+    - p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_1[chooser.primary_purpose]
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  1out_1in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_1in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_return_stops_0out_1in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  1out_2in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_return_stops_0out_2in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  1out_3in:
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_return_stops_0out_3in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_1[chooser.primary_purpose]
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_return_stops_0out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_alternative_specific_constant_for_outbound_stops_1out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_1out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
+  2out_0in:
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  2out_1in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_1in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_return_stops_0out_1in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  2out_2in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_1[chooser.primary_purpose]
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_return_stops_0out_2in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
+  2out_3in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_3in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_1[chooser.primary_purpose]
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_return_stops_0out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_outbound_stops_2out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_2out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
+  3out_0in:
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_2[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_3[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+  3out_1in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_1in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_return_stops_0out_1in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_1in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_1out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_0out_2in_4[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
+  3out_2in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_2in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_1[chooser.primary_purpose]
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_return_stops_0out_2in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_2in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
+  3out_3in:
+    - p.coef_alternative_specific_constant_for_return_stops_0out_3in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_1[chooser.primary_purpose]
+    - p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_1[chooser.primary_purpose]
+    - p.coef_dummy_for_a_return_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_return_stops_0out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_return_stops_on_joint_tours_0out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_an_outbound_visiting_tour[chooser.primary_purpose] * chooser.is_social
+    - p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[chooser.primary_purpose] * chooser.is_social
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_2out_3in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours_2out_3in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_alternative_specific_constant_for_outbound_stops_3out_0in_2[chooser.primary_purpose] * (not chooser.is_joint)
+    - p.coef_alternative_specific_constant_for_outbound_stops_on_joint_tours_3out_0in[chooser.primary_purpose] * chooser.is_joint
+    - p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour_2[chooser.primary_purpose] * chooser.is_mixed
+    - p.coef_middle_to_low_income_hh__1[chooser.primary_purpose] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+    - p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[chooser.primary_purpose] * (chooser.is_joint * chooser.number_of_participants)
+    - p.coef_dummy_for_distance_less_than_20_miles_[chooser.primary_purpose] * (chooser.distance_in_miles < 20)
+    - p.coef_subtour_return_time_greater_or_equal_to_2pm[chooser.primary_purpose] * (chooser.end > 16)
+    - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[chooser.primary_purpose] * chooser.distance_in_miles
+    - p.coef_alternative_specific_constant_for_the_total_number_of_stops_1out_3in_3[chooser.primary_purpose]
 availability:
   # prototype_mtc_extended's school escort lines: no stops on an escorted half tour (escorting.trips makes its trips)
   0out_1in: (chooser.primary_purpose == 'atwork' or (not (chooser.tour_mode_is_drive_transit))) and not chooser.is_inbound_school_escort

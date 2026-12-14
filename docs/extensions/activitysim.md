@@ -191,10 +191,11 @@ prepare:
     out_period: "'AM'"
     # ...
 utilities:
-  zone: >
-    p.dist_0_1 * clip(od.DIST, 0, 1) + ...
-    + log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RETEMPN + ...)
-    + p.mode_logsum * logsum.tour_mode_choice
+  zone:
+    - p.dist_0_1 * clip(od.DIST, 0, 1)
+    # ... the other distance terms
+    - log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RETEMPN + ...)
+    - p.mode_logsum * logsum.tour_mode_choice
 ```
 
 The size term's weights by segment (ActivitySim's
@@ -237,9 +238,9 @@ alternatives_from: zones
 od: {orig: chooser.origin, dest: chooser.destination, via: alt,
      period: chooser.out_period, back_period: chooser.in_period}
 utilities:
-  zone: >
-    p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
-    + p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
+  zone:
+    - p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
+    - p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
 availability:
   zone: alt.pnr_spaces > 0              # LANDUSE_PNR_SPACES_COLUMN
 ```
@@ -289,10 +290,10 @@ prepare:
       where(tour.tour_category == 'mandatory',
         where(person.free_parking_at_work, 'mandatory_free', 'mandatory_pay'), 'nonmandatory')
 utilities:
-  zone: >
-    p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
-    + p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
-    + p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
+  zone:
+    - p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
+    - p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
+    - p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
 availability:
   zone: alt.PARKING_ZONE == 1               # ALTERNATIVE_FILTER_COLUMN_NAME
 ```
@@ -485,10 +486,12 @@ od: {orig: chooser.origin, period: AM}
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: tour_od_choice_sample.yaml}   # SAMPLE_SIZE, SAMPLE_SPEC
 utilities:
-  zone: >
-    log(1 + dest.size_term) + orig.colonia_pop_accessibility
-    + p.otay_mesa[chooser.is_mandatory] * (orig.poe_id == 1) + ...
-    + p.mode_logsum * logsum.tour_mode_choice
+  zone:
+    - log(1 + dest.size_term)
+    - orig.colonia_pop_accessibility
+    - p.otay_mesa[chooser.is_mandatory] * (orig.poe_id == 1)
+    # ...
+    - p.mode_logsum * logsum.tour_mode_choice
 ```
 
 ```yaml
@@ -794,8 +797,10 @@ od: {orig: chooser.zone_id, period: AM, back_period: PM}
 coefficients: accessibility.csv          # the constants: dispersion_auto, ...
 alternatives: [auPkRetail, auPkTotal]
 utilities:
-  auPkRetail: dest.RETEMPN * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
-  auPkTotal: dest.TOTEMP * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
+  auPkRetail:
+    - dest.RETEMPN * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
+  auPkTotal:
+    - dest.TOTEMP * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
 ```
 
 ```yaml

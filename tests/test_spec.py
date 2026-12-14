@@ -74,7 +74,7 @@ def test_draft_with_fixes_loads_and_expands():
 )
 def test_grammar_errors(utility, message):
     with pytest.raises(SpecError, match=message):
-        make_spec({"a": utility, "b": "p.k"})
+        make_spec({"a": [utility], "b": ["p.k"]})
 
 
 @pytest.mark.parametrize(
@@ -88,29 +88,29 @@ def test_grammar_errors(utility, message):
 )
 def test_structure_errors(extra, message):
     with pytest.raises(SpecError, match=message):
-        make_spec({"a": "p.ka + p.b * od.dist", "b": "p.kb"}, **extra)
+        make_spec({"a": ["p.ka", "p.b * od.dist"], "b": ["p.kb"]}, **extra)
 
 
 def test_template_errors():
     with pytest.raises(SpecError, match="unknown set 'rail'"):
-        make_spec({"for m in rail": "p.k[m]"}, alternatives=["a"])
+        make_spec({"for m in rail": ["p.k[m]"]}, alternatives=["a"])
     with pytest.raises(SpecError, match="'a' is defined more than once"):
-        make_spec({"a": "p.k", "for m in s": "p.k[m]"}, alternatives=["a", "b"], sets={"s": ["a", "b"]})
+        make_spec({"a": ["p.k"], "for m in s": ["p.k[m]"]}, alternatives=["a", "b"], sets={"s": ["a", "b"]})
 
 
 # ---------------------------------------------------------------- same model, different spellings
 def test_wtp_space_equals_preference_space(ctx):
     wtp = make_spec(
         {
-            "car": "p.b_cost * (od.car_cost + p.wtp_time * od.car_time)",
-            "pt": "p.asc_pt + p.b_cost * (od.pt_fare + p.wtp_time * od.pt_ivt)",
+            "car": ["p.b_cost * (od.car_cost + p.wtp_time * od.car_time)"],
+            "pt": ["p.asc_pt", "p.b_cost * (od.pt_fare + p.wtp_time * od.pt_ivt)"],
         },
         availability={"pt": "od.pt_ivt < 999"},
     )
     pref = make_spec(
         {
-            "car": "p.b_cost * od.car_cost + p.b_time * od.car_time",
-            "pt": "p.asc_pt + p.b_cost * od.pt_fare + p.b_time * od.pt_ivt",
+            "car": ["p.b_cost * od.car_cost", "p.b_time * od.car_time"],
+            "pt": ["p.asc_pt", "p.b_cost * od.pt_fare", "p.b_time * od.pt_ivt"],
         },
         availability={"pt": "od.pt_ivt < 999"},
     )

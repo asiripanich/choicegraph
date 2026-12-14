@@ -65,7 +65,8 @@ The first kernel call compiles it (a few seconds); the result is cached on disk.
 ## Specs
 
 A spec lists its alternatives and gives one utility per alternative under
-`utilities:`, plus an `all:` entry for terms every alternative shares; inside it
+`utilities:`, each a list with one term per item, plus an `all:` list for terms
+every alternative shares; inside it
 `alt` names each alternative, and `base:` sets that alternative's `[alt]`
 coefficients to 0. Parameters carry a `p.` prefix and can be
 indexed by alternatives and by data: `p.asc[person.income_group, alt]`.

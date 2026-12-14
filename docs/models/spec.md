@@ -19,14 +19,14 @@ sets:
 utilities:
   all:
     - p.asc[hh.income_group, alt]
-  drive_alone: >
-    p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
-    + p.b_one_car * (hh.cars == 1)
-  for alt in pt: >
-    p.b_cost * (od[alt].fare + p.wtp_ivt[alt] * od[alt].ivt + p.wtp_wait * od[alt].wait) / income_scale
-    + p.b_pass * person.has_transit_pass
-  walk: >
-    p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
+  drive_alone:
+    - p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
+    - p.b_one_car * (hh.cars == 1)
+  for alt in pt:
+    - p.b_cost * (od[alt].fare + p.wtp_ivt[alt] * od[alt].ivt + p.wtp_wait * od[alt].wait) / income_scale
+    - p.b_pass * person.has_transit_pass
+  walk:
+    - p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
 
 availability:
   drive_alone: person.licensed_adult and hh.cars > 0
@@ -52,6 +52,39 @@ nests:
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
 | `reasons` | whose reasons this model's choice log keeps, over `log: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](../concepts/choice-log.md#whose-reasons-are-kept)) |
+
+## Utilities
+
+Each alternative's utility under `utilities:`, and the shared terms under `all:`, is
+a list with one term per item. The utility is the sum of the items:
+
+```yaml
+utilities:
+  walk:
+    - p.asc_walk
+    - p.b_walk_dist * od.dist
+  for alt in pt:
+    - >-
+      p.b_cost * (od[alt].fare + p.wtp_ivt[alt] * od[alt].ivt
+                  + p.wtp_wait * od[alt].wait)
+    - p.b_pass * person.has_transit_pass
+  car:
+    - 0
+```
+
+- A term may hold a sum inside brackets or a function, as the fare term above does,
+  but not at its top: `p.asc + p.b * x` is two terms, so two items. A spec that puts
+  two in one item stops with the file and line of that item.
+- A long term stays one item. YAML's `>-` lets it run over several lines.
+- To subtract, put the minus on the term: `- -p.b_cost * od.toll`.
+- A utility of 0 is `- 0`.
+- Write the lists as block lists (`- term` lines): in YAML's `[...]` form, the
+  brackets of `p.asc[alt]` break the list.
+- `utility:` in a choice among entities, and `match: reply:`, take the same list.
+- Shadow pricing is not a term in the list. A destination model with a
+  `shadow_price:` block gets each zone's price added to its utility when it runs.
+- `availability:` conditions, `derived:` names and `prepare:` formulas are single
+  expressions, not lists.
 
 ## Nests
 
@@ -161,7 +194,7 @@ Functions: `log`, `exp`, `min`, `max`, `where`, `clip`, `clamp`, `abs`, `sqrt` a
 
 Many models give every alternative the same variables with its own coefficients:
 a constant, household size, income. Write those once under `all:`, a list of terms
-added to every alternative's utility. Inside it, `alt` names each alternative in
+added to every alternative's own list. Inside it, `alt` names each alternative in
 turn, so `p.asc[alt]` reads the row `asc,walk` for walk and `asc,bus` for bus:
 
 ```yaml
@@ -173,7 +206,8 @@ utilities:
     - p.b_workers[alt] * hh.workers
     - p.b_income[hh.income_band, alt]
     - p.b_density * dest.density      # one coefficient, the same for every alternative
-  three: p.b_large_home * hh.rooms    # added to three's shared terms
+  three:
+    - p.b_large_home * hh.rooms    # added to three's shared terms
 ```
 
 - An alternative with no entry of its own gets the shared terms only.
@@ -189,8 +223,6 @@ utilities:
 - `alt` means the alternative only inside `all:` (and in a template's
   `for alt in ...`). `alt.x` is a column of an alternatives table, which a list of
   named alternatives does not have.
-- Write `all:` as a block list (`- term` lines): in YAML's `[...]` form, the
-  brackets of `p.asc[alt]` break the list.
 - No alternative may be named `all`. A model with `alternatives_from:` has one
   utility for every alternative already, so it takes no `all:`.
 
@@ -284,7 +316,7 @@ alternatives: persons[seeking and not female]
 utility:
   - p.age_gap * abs(chooser.age - age)
 available: household != chooser.household
-match: {reply: p.reply_age_gap * abs(chooser.age - age), by: [region]}
+match: {reply: [p.reply_age_gap * abs(chooser.age - age)], by: [region]}
 coefficients: partner_match.csv
 ```
 

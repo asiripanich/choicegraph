@@ -25,12 +25,13 @@ import yaml
 TERM = re.compile(r"^p\.(\w+)(?: \* (.+))?$", re.S)
 
 
-def terms(utility: str) -> list[tuple[str, str | None]]:
-    if utility.strip() == "0":
-        return []
+def terms(utility: list) -> list[tuple[str, str | None]]:
+    """(NAME, EXPR) of each p.NAME * EXPR term; a 0 adds nothing."""
     out = []
-    for t in re.split(r"\n\+ ", utility.strip()):
-        m = TERM.match(t.strip())
+    for t in utility:
+        if str(t).strip() == "0":
+            continue
+        m = TERM.match(str(t).strip())
         if not m:
             raise SystemExit(f"cannot read term {t!r}")
         out.append((m.group(1), m.group(2)))
@@ -88,7 +89,7 @@ def main(argv=None):
     utilities = {}
     for alt in alts:
         ts = sorted(per_alt[alt], key=rank.__getitem__)
-        utilities[alt] = "\n+ ".join(f"p.{m}[{o.by}]" + (f" * {e}" if e else "") for m, e in ts) if ts else "0"
+        utilities[alt] = [f"p.{m}[{o.by}]" + (f" * {e}" if e else "") for m, e in ts] or [0]
     availability = {}
     for alt in alts:
         by_expr: dict[str | None, list[str]] = {}

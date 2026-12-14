@@ -3,5 +3,9 @@ unit: persons
 alternatives: [live, die]
 coefficients: demography.csv
 utilities:
-  live: "0"
-  die: p.asc_die + p.b_age_die * chooser.age + p.b_old_die * (chooser.age >= 80) * (chooser.age - 80)
+  live:
+    - 0
+  die:
+    - p.asc_die
+    - p.b_age_die * chooser.age
+    - p.b_old_die * (chooser.age >= 80) * (chooser.age - 80)

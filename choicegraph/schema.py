@@ -211,7 +211,12 @@ PACKAGE = obj(
 ENTITIES_FILE = obj({"entities": ENTITIES})
 
 # ---------------------------------------------------------------- model specs
-_UTILITY = {"anyOf": [EXPR, {"type": "array", "items": EXPR}]}
+_UTILITY = {
+    "type": "array",
+    "items": {"type": ["string", "number"], "description": "one term"},
+    "minItems": 1,
+    "description": "a list with one term per item",
+}
 CHOICE_SPEC = obj(
     {
         "model": described(STR, "the model's name"),
@@ -278,7 +283,7 @@ ENTITY_SPEC = obj(
             {"supply": STR, "demand": STR, "balance": STR, "price": {}, "damping": NUM, "tol": NUM, "max_iter": INT},
             ("supply",),
         ),
-        "match": obj({"reply": EXPR, "by": NAMES}),
+        "match": obj({"reply": _UTILITY, "by": NAMES}),
         "coefficients": STR,
         "parameters": {"type": "object", "additionalProperties": NUM},
         "description": STR,
@@ -431,7 +436,8 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
         types = [types] if isinstance(types, str) else types
         if not any(_is(value, t) for t in types):
             names = " or ".join({"object": "a mapping", "array": "a list"}.get(t, f"a {t}") for t in types)
-            return [(path, f"expected {names}, got {_kind_of(value)}")]
+            hint = f": {s['description']}" if "description" in s else ""
+            return [(path, f"expected {names}, got {_kind_of(value)}{hint}")]
     if _is(value, "number"):
         if "minimum" in s and value < s["minimum"]:
             out.append((path, f"must be {s['minimum']} or more"))
@@ -457,6 +463,8 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
                 out.append(((*path, k), f"unknown key {k!r}; {_path(path) or 'the file'} takes {allowed}"))
             elif isinstance(extra, dict):
                 out += _problems(v, extra, (*path, k))
+    if isinstance(value, list) and len(value) < s.get("minItems", 0):
+        out.append((path, f"needs at least {s['minItems']} item{'s' if s['minItems'] > 1 else ''}"))
     if isinstance(value, list) and isinstance(s.get("items"), dict):
         for i, v in enumerate(value):
             out += _problems(v, s["items"], (*path, i))

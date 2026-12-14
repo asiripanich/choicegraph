@@ -35,9 +35,9 @@ def mnl_spec(pt_asc_name="asc_pt"):
             "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
             "alternatives": ["car", "pt", "walk"],
             "utilities": {
-                "car": "p.b_ivt * od.car_time + p.b_cost * od.car_cost / hh.income_k",
-                "pt": f"p.{pt_asc_name} + p.b_ivt * od.pt_ivt + p.b_cost * od.pt_fare / hh.income_k",
-                "walk": "p.asc_walk + p.b_walk * od.dist",
+                "car": ["p.b_ivt * od.car_time", "p.b_cost * od.car_cost / hh.income_k"],
+                "pt": [f"p.{pt_asc_name}", "p.b_ivt * od.pt_ivt", "p.b_cost * od.pt_fare / hh.income_k"],
+                "walk": ["p.asc_walk", "p.b_walk * od.dist"],
             },
             "availability": {"car": "hh.cars > 0", "pt": "od.pt_ivt < 999"},
         }
@@ -58,7 +58,7 @@ MNL_COEFS = {"b_ivt": -0.03, "b_cost": -15.0, "asc_pt": -0.3, "asc_walk": 0.5, "
 )
 def test_grammar_rejects_unsafe_expressions(bad, message):
     with pytest.raises(SpecError, match=message):
-        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": {"a": bad, "b": "0"}})
+        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": {"a": [bad], "b": [0]}})
 
 
 def test_spec_without_utilities_is_rejected():
@@ -172,7 +172,7 @@ def test_choosers_with_no_alternative_are_reported(ctx):
             "model": "m",
             "unit": "tours",
             "alternatives": ["a"],
-            "utilities": {"a": "p.k * 1"},
+            "utilities": {"a": ["p.k * 1"]},
             "availability": {"a": "hh.cars > 99"},
         }
     )
@@ -219,7 +219,10 @@ def test_conditions_added_together_count_each_one():
             "model": "m",
             "unit": "tours",
             "alternatives": ["a", "b"],
-            "utilities": {"a": "p.c * (chooser.x > 0) + p.c * (chooser.y > 0) - p.c * (chooser.x > 5)", "b": "0"},
+            "utilities": {
+                "a": ["p.c * (chooser.x > 0)", "p.c * (chooser.y > 0)", "-p.c * (chooser.x > 5)"],
+                "b": ["0"],
+            },
         }
     )
     df = pl.DataFrame({"tour_id": [1, 2, 3], "x": [1, 1, 9], "y": [1, 0, 1]})

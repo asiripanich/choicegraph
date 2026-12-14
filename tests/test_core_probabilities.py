@@ -133,7 +133,7 @@ def test_every_chooser_matches_one_row(tmp_path, table, message):
 @pytest.mark.parametrize(
     "model, table, message",
     [
-        (MODEL + "utilities: {work: 0}\n", TABLE, "takes no \\['utilities'\\]"),
+        (MODEL + "utilities: {work: [0]}\n", TABLE, "takes no \\['utilities'\\]"),
         (MODEL.replace("  match: [adult, worker]\n", ""), TABLE, "expected table:, match:"),
         (MODEL.replace("purpose.csv", "nope.csv"), TABLE, "nope.csv not found"),
         (MODEL.replace("age_to", "age_upto"), TABLE, "\\['age_upto'\\] are not columns"),

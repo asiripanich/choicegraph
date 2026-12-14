@@ -11,22 +11,22 @@ coefficients: ../coefficients/tour_mode.csv
 alternatives: [car_driver, car_passenger, pt, walk]
 
 utilities:
-  car_driver: >
-    p.asc_car_driver
-    + p.b_ivt[chooser.purpose] * od.car_time
-    + p.b_cost * (od.car_cost + dest.parking_cost) / hh.income_k
-    + p.b_cars * hh.cars
-  car_passenger: >
-    p.asc_car_passenger[chooser.purpose]
-    + p.b_ivt[chooser.purpose] * od.car_time
-  pt: >
-    p.asc_pt[chooser.purpose]
-    + p.b_ivt[chooser.purpose] * od.pt_ivt
-    + p.b_wait * od.pt_wait
-    + p.b_cost * od.pt_fare / hh.income_k
-  walk: >
-    p.asc_walk
-    + p.b_walk_dist * od.dist
+  car_driver:
+    - p.asc_car_driver
+    - p.b_ivt[chooser.purpose] * od.car_time
+    - p.b_cost * (od.car_cost + dest.parking_cost) / hh.income_k
+    - p.b_cars * hh.cars
+  car_passenger:
+    - p.asc_car_passenger[chooser.purpose]
+    - p.b_ivt[chooser.purpose] * od.car_time
+  pt:
+    - p.asc_pt[chooser.purpose]
+    - p.b_ivt[chooser.purpose] * od.pt_ivt
+    - p.b_wait * od.pt_wait
+    - p.b_cost * od.pt_fare / hh.income_k
+  walk:
+    - p.asc_walk
+    - p.b_walk_dist * od.dist
 
 availability:
   car_driver: person.licensed_adult and hh.cars > 0

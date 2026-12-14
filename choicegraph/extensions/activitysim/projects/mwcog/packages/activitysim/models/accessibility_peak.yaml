@@ -17,17 +17,19 @@ derived:
   transit_ovt_do: od_back.WK_TRN_WK_IWAIT + od_back.WK_TRN_WK_XWAIT + od_back.WK_TRN_WK_WACC_EGR + od_back.WK_TRN_WK_WAUX
 alternatives: [auPkRetail, auPkTotal, trPkRetail, trPkTotal]
 utilities:
-  auPkRetail: |-
-    dest.RETEMP * exp(auto_time * p.dispersion_auto)
-  auPkTotal: |-
-    dest.TOTEMP * exp(auto_time * p.dispersion_auto)
-  trPkRetail: |-
-    dest.RETEMP * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
-    * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
-    * exp((transit_ivt_od + p.ovt_weight * transit_ovt_od
-           + transit_ivt_do + p.ovt_weight * transit_ovt_do) * p.dispersion_transit)
-  trPkTotal: |-
-    dest.TOTEMP * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
-    * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
-    * exp((transit_ivt_od + p.ovt_weight * transit_ovt_od
-           + transit_ivt_do + p.ovt_weight * transit_ovt_do) * p.dispersion_transit)
+  auPkRetail:
+    - dest.RETEMP * exp(auto_time * p.dispersion_auto)
+  auPkTotal:
+    - dest.TOTEMP * exp(auto_time * p.dispersion_auto)
+  trPkRetail:
+    - >-
+      dest.RETEMP * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
+        * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
+        * exp((transit_ivt_od + p.ovt_weight * transit_ovt_od
+               + transit_ivt_do + p.ovt_weight * transit_ovt_do) * p.dispersion_transit)
+  trPkTotal:
+    - >-
+      dest.TOTEMP * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
+        * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
+        * exp((transit_ivt_od + p.ovt_weight * transit_ovt_od
+               + transit_ivt_do + p.ovt_weight * transit_ovt_do) * p.dispersion_transit)

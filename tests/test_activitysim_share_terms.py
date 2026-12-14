@@ -17,9 +17,9 @@ COEFS = pl.DataFrame(
     }
 )
 UTILITIES = {
-    "car": "0",
-    "walk": "p.walk_asc\n+ p.walk_age[chooser.purpose] * chooser.age",
-    "bus": "p.bus_asc + p.bus_age[chooser.purpose] * chooser.age\n- p.b_cost * od.fare",
+    "car": [0],
+    "walk": ["p.walk_asc", "p.walk_age[chooser.purpose] * chooser.age"],
+    "bus": ["p.bus_asc", "p.bus_age[chooser.purpose] * chooser.age", "-p.b_cost * od.fare"],
 }
 
 
@@ -32,7 +32,7 @@ def test_alternative_coefficients_become_one_alt_indexed_parameter():
     assert s.all == ["p.asc[alt]", "p.age[chooser.purpose, alt] * chooser.age"]
     assert s.base == "car"
     # the negative term stays where it was; walk has nothing else
-    assert s.utilities == {"car": "0", "walk": "0", "bus": "- p.b_cost * od.fare"}
+    assert s.utilities == {"car": [0], "walk": [0], "bus": ["-p.b_cost * od.fare"]}
     assert rows(s.coefficients) == {
         ("b_cost", ""): -0.4,
         ("asc", "walk"): 0.5,
@@ -45,14 +45,16 @@ def test_alternative_coefficients_become_one_alt_indexed_parameter():
 
 def test_a_coefficient_used_elsewhere_stays_put():
     # walk_asc is also a nest scale here, so the constants are left in each alternative
-    s = share_terms(UTILITIES, COEFS, "\n".join(UTILITIES.values()) + "\nnests: {x: p.walk_asc}")
+    s = share_terms(
+        UTILITIES, COEFS, "\n".join(str(t) for u in UTILITIES.values() for t in u) + "\nnests: {x: p.walk_asc}"
+    )
     assert s.all == ["p.age[chooser.purpose, alt] * chooser.age"]
-    assert s.utilities["walk"] == "p.walk_asc" and s.utilities["bus"].startswith("p.bus_asc")
+    assert s.utilities["walk"] == ["p.walk_asc"] and s.utilities["bus"][0] == "p.bus_asc"
 
 
 def test_a_term_every_alternative_writes_alike_moves_as_it_is():
     s = share_terms(
-        {"a": "p.b * x + p.ka", "b": "p.b * x"},
+        {"a": ["p.b * x", "p.ka"], "b": ["p.b * x"]},
         pl.DataFrame({"name": ["b", "ka"], "index": ["", ""], "value": [1.0, 2.0]}),
     )
-    assert s.all == ["p.b * x"] and s.utilities == {"a": "p.ka", "b": "0"} and s.base is None
+    assert s.all == ["p.b * x"] and s.utilities == {"a": ["p.ka"], "b": [0]} and s.base is None

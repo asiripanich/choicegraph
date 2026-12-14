@@ -54,9 +54,12 @@ filter: chooser.female and chooser.partnered == 1
 alternatives: [together, she_leaves, he_leaves]
 coefficients: coef.csv
 utilities:
-  together: "0"
-  she_leaves: "{SHE}"
-  he_leaves: "{HE}"
+  together:
+    - 0
+  she_leaves:
+    - '{SHE}'
+  he_leaves:
+    - '{HE}'
 """
 
 LEAVE = """
@@ -66,8 +69,10 @@ filter: chooser.with_parent == 1 and chooser.age >= 18
 alternatives: [stay, leave]
 coefficients: coef.csv
 utilities:
-  stay: "0"
-  leave: p.asc
+  stay:
+    - 0
+  leave:
+    - p.asc
 """
 
 

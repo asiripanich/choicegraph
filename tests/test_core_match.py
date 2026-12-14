@@ -128,7 +128,7 @@ def test_by_splits_the_market(tmp_path):
 
 def test_reply_is_the_other_sides_utility(tmp_path):
     # the women want the man nearest their age; the men, written as reply:, want the youngest woman
-    cg = choicegraph.open(make(tmp_path, match="{reply: p.younger * age}", coef="age_gap,-5.0\nyounger,-5.0\n"))
+    cg = choicegraph.open(make(tmp_path, match="{reply: [p.younger * age]}", coef="age_gap,-5.0\nyounger,-5.0\n"))
     cg.run("demo", 2025)
     log = cg.log.frame.filter(pl.col("model") == "partner_match")
     # man 15 (30) is first choice of women 10 (25) and 14 (30), and keeps the younger one

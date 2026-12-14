@@ -16,7 +16,8 @@ unit: persons
 alternatives_from: zones
 alternatives: [zone]
 utilities:
-  zone: p.b_jobs * dest.jobs
+  zone:
+    - p.b_jobs * dest.jobs
 coefficients: coef.csv
 """
 

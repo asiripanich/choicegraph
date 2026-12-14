@@ -197,7 +197,8 @@ def stage_spec(cfg: Path, stage: str, settings: dict, out: Path) -> None:
     if got.skipped:
         raise SystemExit(f"{model}: rows not converted: {got.skipped}")
     spec = got.yaml
-    texts = list(spec["utilities"].values()) + list((spec.get("availability") or {}).values())
+    texts = [str(t) for terms in spec["utilities"].values() for t in terms]
+    texts += list((spec.get("availability") or {}).values())
     formulas = derived | prev
     keep = _reached(texts, formulas)
     missing = (

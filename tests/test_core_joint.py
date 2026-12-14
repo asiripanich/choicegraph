@@ -34,9 +34,12 @@ model: cdap_indiv
 unit: persons
 alternatives: [M, N, H]
 utilities:
-  M: p.b_m * chooser.x
-  N: p.asc_n
-  H: 0
+  M:
+    - p.b_m * chooser.x
+  N:
+    - p.asc_n
+  H:
+    - 0
 coefficients: cdap.csv
 """
 

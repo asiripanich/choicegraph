@@ -82,7 +82,8 @@ alternatives_from: zones
 od: {orig: chooser.home_zone}
 alternatives: [zone]
 utilities:
-  zone: p.b * od.dist
+  zone:
+    - p.b * od.dist
 """
 
 
@@ -115,8 +116,10 @@ unit: tours
 shadow_price: {target: dest.jobs}
 alternatives: [a, b]
 utilities:
-  a: '0'
-  b: '1'
+  a:
+    - 0
+  b:
+    - 1
 """
     with pytest.raises(SpecError, match="alternatives_from"):
         parse_spec(safe_load(yaml))

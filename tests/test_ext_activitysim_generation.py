@@ -23,9 +23,12 @@ model: mandatory_tour_frequency
 unit: persons
 alternatives: [none, work1, work_and_school]
 utilities:
-  none: 0
-  work1: p.b_work * chooser.worker
-  work_and_school: p.b_both * chooser.worker
+  none:
+    - 0
+  work1:
+    - p.b_work * chooser.worker
+  work_and_school:
+    - p.b_both * chooser.worker
 coefficients: coef.csv
 """
 
@@ -229,7 +232,7 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
     (pkg / "models" / "mtf.yaml").write_text(
         "model: non_mandatory_tour_frequency\nunit: persons\nalternatives_from: freq_alts\n"
         "coefficients: coef.csv\nalternatives: [alt]\n"
-        "utilities:\n  alt: p.b_work * 10 * (alt.escort == chooser.worker) * (alt.shopping == 0)\n"
+        "utilities:\n  alt:\n    - p.b_work * 10 * (alt.escort == chooser.worker) * (alt.shopping == 0)\n"
     )
     (pkg / "probs.csv").write_text(
         "worker,nonmandatory_tour_type,0_tours,1_tours,2_tours\n1,1,0,0,1\n1,2,0,0,1\n0,1,1,1,1\n0,2,1,1,1\n"
@@ -277,7 +280,7 @@ def make_slots(tmp_path, with_=SLOTS):
     (pkg / "models" / "mtf.yaml").write_text(
         "model: joint_tour_frequency_composition\nunit: persons\nalternatives_from: jtfc_alts\n"
         "coefficients: coef.csv\nalternatives: [alt]\n"
-        "utilities:\n  alt: p.b_work * 10 * (alt.code == chooser.worker)\n"
+        "utilities:\n  alt:\n    - p.b_work * 10 * (alt.code == chooser.worker)\n"
     )
     (root / "data.py").write_text(
         DATA.replace('"worker": [1, 1, 1, 0]', '"worker": [1, 2, 3, 3]')

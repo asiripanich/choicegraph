@@ -59,6 +59,7 @@ from ..spec import (
     _param_key,
     _parse_expr,
     load_spec,
+    utility_terms,
 )
 from . import expr as cexpr
 from .capacity import Capacity, CapacityResult, balance
@@ -198,7 +199,7 @@ def _entity_spec(
 ) -> tuple[ChoiceModel, list[MeasureRef]]:
     """One template alternative over the alternatives' rows: bare names read the
     alternative, chooser.x the chooser, package.measure(attr) a published measure."""
-    text = " + ".join(f"({u})" for u in utility) if isinstance(utility, list) else str(utility)
+    text = " + ".join(f"({u})" for u in utility_terms(utility, where))
     try:
         tree = ast.parse(" ".join(text.split()), mode="eval").body
     except SyntaxError as exc:

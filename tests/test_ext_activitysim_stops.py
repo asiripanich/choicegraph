@@ -23,7 +23,8 @@ alternatives_from: zones
 filter: chooser.trip_num < chooser.trip_count
 alternatives: [zone]
 utilities:
-  zone: p.b * (alt.zone_id == chooser.origin + 1)
+  zone:
+    - p.b * (alt.zone_id == chooser.origin + 1)
 availability:
   zone: alt.zone_id == chooser.origin + 1 and dest.open
 coefficients: coef.csv

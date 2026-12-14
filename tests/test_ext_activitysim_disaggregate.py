@@ -41,7 +41,10 @@ alternatives_from: zones
 od: {orig: chooser.home, period: MD}
 alternatives: [zone]
 utilities:
-  zone: log(dest.jobs) + p.b_dist * od.DIST + p.b_inc * chooser.income * od.DIST
+  zone:
+    - log(dest.jobs)
+    - p.b_dist * od.DIST
+    - p.b_inc * chooser.income * od.DIST
 coefficients: coef.csv
 sample: {size: 2, spec: work_sample.yaml}
 """
@@ -53,7 +56,9 @@ alternatives_from: zones
 od: {orig: chooser.home, period: MD}
 alternatives: [zone]
 utilities:
-  zone: log(dest.jobs) + p.b_dist * od.DIST
+  zone:
+    - log(dest.jobs)
+    - p.b_dist * od.DIST
 coefficients: coef.csv
 """
 
@@ -64,7 +69,9 @@ alternatives_from: zones
 od: {orig: chooser.home, period: MD}
 alternatives: [zone]
 utilities:
-  zone: log(dest.shops) + p.b_dist * od.DIST
+  zone:
+    - log(dest.shops)
+    - p.b_dist * od.DIST
 coefficients: coef.csv
 """
 

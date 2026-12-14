@@ -12,7 +12,14 @@ from test_return_leg import OD, _expected, ctx  # noqa: F401  (fixture)
 
 def _model(utilities, **extra):
     spec = parse_spec(
-        {"model": "legs", "unit": "tours", "od": OD, "alternatives": list(utilities), "utilities": utilities, **extra}
+        {
+            "model": "legs",
+            "unit": "tours",
+            "od": OD,
+            "alternatives": list(utilities),
+            "utilities": {a: [u] for a, u in utilities.items()},  # one term each
+            **extra,
+        }
     )
     return compile_model(spec, {"b": 1.0})
 
@@ -60,7 +67,7 @@ def test_alt_reads_the_alternatives_table(ctx):
                 "alternatives_from": "zones",
                 "od": {"orig": "chooser.home_zone"},
                 "alternatives": ["zone"],
-                "utilities": {"zone": expr},
+                "utilities": {"zone": [expr]},
             }
         )
         return compile_model(spec, {"b": 1.0}).bind(ctx).utilities()

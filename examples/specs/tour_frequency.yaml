@@ -7,6 +7,12 @@ coefficients: ../coefficients/tour_frequency.csv
 alternatives: [none, one, two]
 
 utilities:
-  none: "0"
-  one: p.asc_one + p.b_age_one * person.age + p.b_cars_one * hh.cars
-  two: p.asc_two + p.b_age_two * person.age
+  none:
+    - 0
+  one:
+    - p.asc_one
+    - p.b_age_one * person.age
+    - p.b_cars_one * hh.cars
+  two:
+    - p.asc_two
+    - p.b_age_two * person.age
