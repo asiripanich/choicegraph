@@ -103,7 +103,6 @@ def _choose(step, compiled, choosers, zones, *, shadow=None, stream=None) -> Cho
         year=step.year,
         streams=step.project.streams,
         kind=step.mode,
-        explain=step.step.options.get("explain", True),
         entity=zones,
         shadow=shadow,
         stream=stream,

@@ -85,7 +85,6 @@ def _choose(step, compiled, choosers, *, table=None, entity=None, name=None) -> 
         year=step.year,
         streams=step.project.streams,
         kind=step.mode,
-        explain=step.step.options.get("explain", True),
         entity=entity,
         redraw=redraw,
     )

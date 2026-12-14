@@ -307,7 +307,6 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             "as",
             "link",
             "then",
-            "explain",
             "description",
             "skims",
             "kind",
@@ -512,11 +511,11 @@ def _use_step(s: dict, where: str) -> dict:
     project's spec with the extension's choosers, as:, link:, kind: and with:."""
     from .extensions import extension_model  # here to avoid an import cycle
 
-    unknown = set(s) - {"use", "spec", "description", "explain", "with", "chunk_mb"}
+    unknown = set(s) - {"use", "spec", "description", "with", "chunk_mb"}
     if unknown:
         raise SpecError(
             f"{where}: unknown keys {sorted(unknown)}; a use: step takes spec:, with:, "
-            f"description:, explain: and chunk_mb:, and the extension's model says the rest"
+            f"description: and chunk_mb:, and the extension's model says the rest"
         )
     if "spec" not in s:
         raise SpecError(f"{where}: use: {s['use']} needs spec:, the project's spec file for it")
@@ -524,9 +523,8 @@ def _use_step(s: dict, where: str) -> dict:
     step = {"model": s["spec"], "use": str(s["use"]), "choosers": model["choosers"]}
     step.update({k: model[k] for k in ("as", "link", "kind", "filter") if k in model})
     step["description"] = s.get("description") or model.get("description", "")
-    for k in ("explain", "chunk_mb"):
-        if k in s:
-            step[k] = s[k]
+    if "chunk_mb" in s:
+        step["chunk_mb"] = s["chunk_mb"]
     extra = s.get("with") or {}
     if not isinstance(extra, dict):
         raise SpecError(f"{where}: with: must be a mapping of the kind's options")

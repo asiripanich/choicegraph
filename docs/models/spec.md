@@ -51,6 +51,7 @@ nests:
 | `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}`; one spec may serve under two names (`logsums: {mode_out: trip_mode.yaml, mode_back: trip_mode.yaml}`) |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
+| `reasons` | whose reasons this model's choice log keeps, over `log: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](../concepts/choice-log.md#whose-reasons-are-kept)) |
 
 ## Nests
 
