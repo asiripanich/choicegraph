@@ -178,6 +178,9 @@ steps:
     reads: [trips, log]
     writes: [trips, log]
     with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 2}
+  - use: activitysim.trip_scheduling
+    spec: models/trip_scheduling.yaml
+    with: {first_hour: 0, relative: true}   # DEPART_ALT_BASE, scheduling_mode: relative (logic_version 2)
   - use: activitysim.trip_mode_choice
     spec: models/trip_mode_choice.yaml
   - python: escorting.trip_modes

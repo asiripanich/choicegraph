@@ -1,0 +1,20 @@
+# SANDAG ABM3's trip_scheduling, in relative mode: how many half hours after the trip before
+# it each stop's trip leaves, drawn from the observed shares in
+# trip_scheduling_probs_purpose_stops.csv (ABM3's file, unchanged; its All column is left out)
+# for the direction, whether the tour is mandatory, whether more stops follow on the half tour
+# and the half hours left in its window (trip_scheduling_preprocessor.csv). The kind gives
+# each trip its window, earliest to latest, round by round.
+model: trip_scheduling
+unit: trips
+prepare:
+  derived:
+    periods_left: latest - earliest
+    periods_left_min: where(outbound, min(periods_left, 25), min(periods_left, 34))
+    periods_left_max: >-
+      where((outbound and periods_left >= 25) or (not outbound and periods_left >= 34), 47, periods_left)
+    tour_purpose_grouped: where(tour_type == 'work' or tour_type == 'school' or tour_type == 'univ', 'mand', 'non_mand')
+    half_tour_stops_remaining_grouped: min(trip_count - trip_num, 1)
+alternatives: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34"]
+probabilities:
+  table: trip_scheduling_probs_purpose_stops.csv
+  match: [periods_left_min, periods_left_max, outbound, tour_purpose_grouped, half_tour_stops_remaining_grouped]

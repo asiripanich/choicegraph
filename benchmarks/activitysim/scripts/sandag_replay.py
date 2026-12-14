@@ -192,7 +192,11 @@ class Replay:
                     rows = self._tours(df, step)
                 rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
                 rows = rows.select([e.key, *e.attrs])
-                have = pl.col(e.key).is_in(world.snapshot(YEAR).raw(name)[e.key].implode())
+                ours = world.snapshot(YEAR).raw(name)[e.key]
+                extra = ours.filter(~ours.is_in(rows[e.key].implode()))
+                if extra.len():  # rows an earlier check made that ActivitySim doesn't have
+                    world.remove(name, extra.to_numpy(), YEAR)
+                have = pl.col(e.key).is_in(ours.implode())
                 for put, some in ((world.update, rows.filter(have)), (world.add, rows.filter(~have))):
                     if some.height:
                         put(name, some, YEAR)
@@ -1093,6 +1097,28 @@ def trip_destination(run: Replay, model: str) -> tuple[int, int]:
     return got.height, got.filter((pl.col("like") != pl.col("destination")) | (off > 1e-3)).height
 
 
+def trip_scheduling(run: Replay, model: str) -> tuple[int, int]:
+    """Trip scheduling in relative mode: the half hour each trip leaves, one draw a trip."""
+    step = "trip_scheduling"
+    run.before(step)
+    run.run(model, lambda name, ids, k: uniform("trips", step, ids)[:, None])
+    ours = run.cg.view("trips", YEAR).select("trip_id", "school_escort", ours="depart")
+    theirs = run.ref.table("trips", step)
+    inside = (pl.col("outbound") & (pl.col("trip_num") > 1)) | (
+        ~pl.col("outbound") & (pl.col("trip_num") < pl.col("trip_count"))
+    )
+    drawn = theirs.filter(inside & (pl.col("primary_purpose").cast(pl.String) != "atwork"))["trip_id"]
+    got = theirs.select("trip_id", "depart").join(ours, on="trip_id", how="left")
+    # school escort trips keep the half hour escorting gave them (stop_frequency checks those)
+    escort = got["school_escort"].fill_null(False)
+    got = got.filter(~escort)
+    n = got.filter(pl.col("trip_id").is_in(drawn.implode())).height
+    print(
+        f"  {n} trips draw when they leave, the rest leave with their tour; {int(escort.sum())} school escort trips left out"
+    )
+    return got.height, got.filter(pl.col("depart").ne_missing(pl.col("ours"))).height
+
+
 def trip_mode(run: Replay, model: str) -> tuple[int, int]:
     """Trip mode choice: the logsums and the choices."""
     step = "trip_mode_choice"
@@ -1171,6 +1197,7 @@ CHECKS = {
     "stop_frequency": stops,
     "trip_purpose": purpose,
     "trip_destination": trip_destination,
+    "trip_scheduling": trip_scheduling,
     "trip_mode_choice": trip_mode,
 }
 
