@@ -1,0 +1,113 @@
+# SANDAG ABM3's non_mandatory_tour_destination.csv, for joint and then for non-mandatory tours
+# within the region (package.yaml runs it twice; the extension's models say which tours). Each tour chooses among
+# 30 zones drawn from the simpler sample model, by distance (at most 20 miles counts), the size
+# of the zone for the tour's purpose (destination_choice_size_terms.csv) and the tour mode
+# logsum. ABM3 has several rounds of calibration terms for the same distances; here each is one
+# coefficient, with its parts in the note column.
+model: non_mandatory_tour_destination
+unit: tours
+filter: not chooser.is_pure_escort and not chooser.is_external_tour == True   # school escorting placed the first, external_tour_destination.yaml the second
+alternatives_from: zones
+od: {orig: chooser.origin, period: MD}
+coefficients: non_mandatory_tour_destination.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: non_mandatory_tour_destination_sample.yaml, cap_at_available: true}   # SAMPLE_SIZE
+
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:
+    tour_purpose: tour_type
+    party: where(tour_category == 'joint', 'joint', 'indiv')
+    income_segment: person.household.income_segment
+    # what the tour mode logsum reads. ABM3 works it out from the tour's person alone, so it
+    # is for one person, not going with others (tour_type: logsum_inputs below)
+    origin: person.home_zone_id
+    out_period: "'MD'"               # OUT_PERIOD and IN_PERIOD 14, in half hours
+    in_period: "'MD'"
+    age: person.age
+    female: person.female
+    ptype: person.ptype
+    income: person.household.income
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_adults: person.household.num_adults
+    ebike_owner: person.household.ebike_owner
+    district27: person.household.home_zone.district27
+    owns_transponder: where(person.household.transponder_ownership == True, True, False)
+    has_transit_pass: where(person.transit_pass_subsidy == True or person.transit_pass_ownership == True, True, False)
+    free_parking_available: "False"
+    op_cost_1: 32.5                  # costPerMile, in cents
+    op_cost_2: 32.5
+    op_cost_3: 32.5
+    time_factor: person.time_factor_work
+    num_participants: 1
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    parent_tour_mode: "''"
+    escortees: 0
+
+alternatives: [zone]
+keys:
+  tour_type: {from: chooser.tour_purpose, values: [escort, shopping, eatout, othmaint, social, othdiscr]}
+  party: {from: chooser.party, values: [indiv, joint]}
+attributes:
+  miles: min(od.DIST, 20)
+  # calibration: the first 10 miles (8 for maintenance tours) have terms of their own
+  near: where(chooser.tour_purpose == 'othmaint', 8, 10)
+utilities:
+  - p.dist[tour_type] * miles
+  - p.dist_sqrd[tour_type] * miles ** 2
+  - p.dist_cubed[tour_type] * miles ** 3
+  - p.dist_log[tour_type] * log(miles + 0.001)
+  - p.dist_escort_low_income * (chooser.tour_purpose == 'escort' and chooser.income < 30000) * miles
+  - p.dist_escort_age_56_to_64 * (chooser.tour_purpose == 'escort' and 56 <= chooser.age <= 64) * miles
+  - p.dist_escort_age_65_up * (chooser.tour_purpose == 'escort' and chooser.age >= 65) * miles
+  - p.dist_social_low_income * (chooser.tour_purpose == 'social' and chooser.income_segment <= 2) * miles
+  - p.dist_othmaint_age_16_to_24 * (chooser.tour_purpose == 'othmaint' and chooser.party == 'indiv' and 16 <= chooser.age <= 24) * miles
+  - >-
+    log(1 + p.size_hh[tour_type] * dest.hh
+      + p.size_emp_accm[tour_type] * dest.emp_accm
+      + p.size_emp_bus_svcs[tour_type] * dest.emp_bus_svcs
+      + p.size_emp_ent[tour_type] * dest.emp_ent
+      + p.size_emp_fin_res_mgm[tour_type] * dest.emp_fin_res_mgm
+      + p.size_emp_food[tour_type] * dest.emp_food
+      + p.size_emp_gov[tour_type] * dest.emp_gov
+      + p.size_emp_hlth[tour_type] * dest.emp_hlth
+      + p.size_emp_oth[tour_type] * dest.emp_oth
+      + p.size_emp_ret[tour_type] * dest.emp_ret
+      + p.size_emp_total[tour_type] * dest.emp_total
+      + p.size_enrollgradekto8[tour_type] * dest.enrollgradekto8
+      + p.size_enrollgrade9to12[tour_type] * dest.enrollgrade9to12
+      + p.size_collegeenroll[tour_type] * dest.collegeenroll
+      + p.size_parkactive[tour_type] * dest.parkactive
+      + p.size_beachactive[tour_type] * dest.beachactive)
+  - p.mode_logsum[tour_type] * logsum.tour_mode_choice
+  # calibration
+  - p.calib_dist[tour_type, party] * miles
+  - p.calib_dist_sqrd[tour_type] * miles ** 2
+  - p.calib_dist_cubed[tour_type] * miles ** 3
+  - p.calib_dist_log[tour_type] * log(miles + 0.001)
+  - p.calib_escort_past_20_miles * (chooser.tour_purpose == 'escort' and od.DIST >= 20)
+  - p.near_dist[tour_type] * min(miles, near)
+  - p.near_dist_sqrd[tour_type] * min(miles, near) ** 2
+  - p.near_dist_cubed[tour_type] * min(miles, near) ** 3
+  - p.near_dist_log[tour_type, party] * min(log(miles + 0.001), log(near))
+  - p.dist_within_5[tour_type] * (od.DIST < 5) * miles
+  - p.miles_0_1[tour_type, party] * (od.DIST < 1)
+  - p.miles_1_2[tour_type, party] * (1 <= od.DIST < 2)
+  - p.miles_2_3[tour_type, party] * (2 <= od.DIST < 3)
+  - p.miles_3_4[tour_type, party] * (3 <= od.DIST < 4)
+  - p.miles_4_5[tour_type, party] * (4 <= od.DIST < 5)
+  - p.miles_5_10[tour_type, party] * (5 <= od.DIST < 10)
+  - p.miles_10_up[tour_type, party] * (od.DIST >= 10)
+availability:         # a place of a kind the tour's purpose counts
+  zone: >-
+    where(chooser.tour_purpose == 'escort', dest.hh + dest.emp_total,
+    where(chooser.tour_purpose == 'shopping', dest.emp_ret,
+    where(chooser.tour_purpose == 'eatout', dest.hh + dest.emp_food,
+    where(chooser.tour_purpose == 'othmaint', dest.emp_bus_svcs + dest.emp_gov + dest.emp_hlth + dest.emp_ret,
+    where(chooser.tour_purpose == 'social', dest.hh + dest.emp_food,
+    dest.hh + dest.emp_accm + dest.emp_bus_svcs + dest.emp_ent + dest.emp_fin_res_mgm + dest.emp_food + dest.emp_gov + dest.emp_oth + dest.emp_ret + dest.enrollgradekto8 + dest.enrollgrade9to12 + dest.collegeenroll + dest.parkactive + dest.beachactive))))) > 0
+logsum_inputs:
+  tour_mode_choice: {tour_type: work, duration: 0}   # ABM3's default type; IN_PERIOD - OUT_PERIOD

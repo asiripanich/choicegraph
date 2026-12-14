@@ -64,6 +64,7 @@ FEATURES = {
     "adjacent_after": "free periods just after the end",
     "ends_at_start": "an earlier tour ends in the alternative's start period",
     "begins_at_end": "an earlier tour begins in the alternative's end period",
+    "longest_free": "periods in the owner's longest stretch with no middle of a tour, before this alternative",
     "remaining": "periods not in the middle of a tour once this alternative is scheduled",
 }
 
@@ -206,6 +207,14 @@ class Timetable:
         avail = (W != I_MIDDLE).sum(axis=1) - 2
         block = np.maximum(self.ends - self.starts - 1, 0)
         return avail[:, None] - block[None, :]
+
+    def _longest_free(self, W):
+        free = self._free(W)
+        run, best = np.zeros(len(W), dtype=int), np.zeros(len(W), dtype=int)
+        for c in range(W.shape[1]):
+            run = np.where(free[:, c], run + 1, 0)
+            best = np.maximum(best, run)
+        return np.broadcast_to(best[:, None], (len(W), len(self.alt_ids)))
 
 
 # ---------------------------------------------------------------- rounds

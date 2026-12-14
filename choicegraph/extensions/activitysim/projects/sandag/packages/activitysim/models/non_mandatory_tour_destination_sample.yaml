@@ -1,0 +1,51 @@
+# The simpler model each joint and non-mandatory tour draws 30 zones from: the destination model
+# without the tour mode logsum and the calibration terms, with the same coefficients file; it
+# reads the columns the destination model prepares. ABM3's leaves the zone's size out for escort
+# tours; with it the draws go to the zones a tour is likelier to choose, and the choice corrects
+# for how each zone was drawn either way.
+model: non_mandatory_tour_destination_sample
+unit: tours
+alternatives_from: zones
+od: {orig: chooser.origin, period: MD}
+coefficients: non_mandatory_tour_destination.csv
+
+alternatives: [zone]
+keys:
+  tour_type: {from: chooser.tour_purpose, values: [escort, shopping, eatout, othmaint, social, othdiscr]}
+attributes:
+  miles: min(od.DIST, 20)
+utilities:
+  - p.dist[tour_type] * miles
+  - p.dist_sqrd[tour_type] * miles ** 2
+  - p.dist_cubed[tour_type] * miles ** 3
+  - p.dist_log[tour_type] * log(miles + 0.001)
+  - p.dist_escort_low_income * (chooser.tour_purpose == 'escort' and chooser.income < 30000) * miles
+  - p.dist_escort_age_56_to_64 * (chooser.tour_purpose == 'escort' and 56 <= chooser.age <= 64) * miles
+  - p.dist_escort_age_65_up * (chooser.tour_purpose == 'escort' and chooser.age >= 65) * miles
+  - p.dist_social_low_income * (chooser.tour_purpose == 'social' and chooser.income_segment <= 2) * miles
+  - p.dist_othmaint_age_16_to_24 * (chooser.tour_purpose == 'othmaint' and chooser.party == 'indiv' and 16 <= chooser.age <= 24) * miles
+  - >-
+    log(1 + p.size_hh[tour_type] * dest.hh
+      + p.size_emp_accm[tour_type] * dest.emp_accm
+      + p.size_emp_bus_svcs[tour_type] * dest.emp_bus_svcs
+      + p.size_emp_ent[tour_type] * dest.emp_ent
+      + p.size_emp_fin_res_mgm[tour_type] * dest.emp_fin_res_mgm
+      + p.size_emp_food[tour_type] * dest.emp_food
+      + p.size_emp_gov[tour_type] * dest.emp_gov
+      + p.size_emp_hlth[tour_type] * dest.emp_hlth
+      + p.size_emp_oth[tour_type] * dest.emp_oth
+      + p.size_emp_ret[tour_type] * dest.emp_ret
+      + p.size_emp_total[tour_type] * dest.emp_total
+      + p.size_enrollgradekto8[tour_type] * dest.enrollgradekto8
+      + p.size_enrollgrade9to12[tour_type] * dest.enrollgrade9to12
+      + p.size_collegeenroll[tour_type] * dest.collegeenroll
+      + p.size_parkactive[tour_type] * dest.parkactive
+      + p.size_beachactive[tour_type] * dest.beachactive)
+availability:         # a place of a kind the tour's purpose counts
+  zone: >-
+    where(chooser.tour_purpose == 'escort', dest.hh + dest.emp_total,
+    where(chooser.tour_purpose == 'shopping', dest.emp_ret,
+    where(chooser.tour_purpose == 'eatout', dest.hh + dest.emp_food,
+    where(chooser.tour_purpose == 'othmaint', dest.emp_bus_svcs + dest.emp_gov + dest.emp_hlth + dest.emp_ret,
+    where(chooser.tour_purpose == 'social', dest.hh + dest.emp_food,
+    dest.hh + dest.emp_accm + dest.emp_bus_svcs + dest.emp_ent + dest.emp_fin_res_mgm + dest.emp_food + dest.emp_gov + dest.emp_oth + dest.emp_ret + dest.enrollgradekto8 + dest.enrollgrade9to12 + dest.collegeenroll + dest.parkactive + dest.beachactive))))) > 0

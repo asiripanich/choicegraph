@@ -1,0 +1,30 @@
+# SANDAG ABM3's external_non_mandatory_identification.csv: which joint and non-mandatory tours
+# leave the region. ABM3 runs it on joint tours, then on non-mandatory tours, with one set of
+# coefficients, and so does package.yaml. Later models read the answer from is_external_tour.
+# ABM3's second run also sets the joint tours back to internal, after their destinations are
+# chosen; here they stay external. Nothing in ABM3 reads the column after that.
+model: external_tour_identification
+unit: tours
+coefficients: external_tour_identification.csv
+prepare:
+  derived:
+    income: person.household.income
+    auto_ownership: person.household.auto_ownership
+    dist_to_external_zone: person.household.home_zone.dist_to_external_zone
+    nearest_external_nonwork: person.household.home_zone.closest_external_zone.external_nonwork
+alternatives: [external, internal]
+keys:
+  tour_type: {from: chooser.tour_type, values: [escort, shopping, othmaint, eatout, social, othdiscr]}
+utilities:
+  - p.constant[tour_type, alt]
+  - p.calib[alt]
+  - p.dist[alt] * chooser.dist_to_external_zone
+  - p.dist_under_2p5[alt] * (chooser.dist_to_external_zone < 2.5)
+  - p.size[alt] * log(1 + chooser.nearest_external_nonwork)
+  - p.income_under_15k[alt] * (chooser.income < 15000)
+  - p.income_15k_to_50k[alt] * (15000 <= chooser.income <= 49999)
+  - p.income_100k_to_250k[alt] * (100000 <= chooser.income <= 249999)
+  - p.income_over_250k[alt] * (chooser.income >= 250000)
+  - p.no_car[alt] * (chooser.auto_ownership == 0)
+availability:         # a tour that only takes children to or from school stays in the region
+  external: not chooser.is_pure_escort

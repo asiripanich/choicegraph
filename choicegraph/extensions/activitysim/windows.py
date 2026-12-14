@@ -76,6 +76,12 @@ def person_windows(ctx, persons: pl.DataFrame) -> pl.DataFrame:
     return pl.DataFrame({key: ids, "max_window": longest_run(free)})
 
 
+def person_free_periods(ctx, person_ids: np.ndarray, first: int, last: int) -> np.ndarray:
+    """(persons x periods) booleans: True where a person is free, from period first to last. For a
+    project's own prepare functions, on the periods of its tdd_alts table."""
+    return free_hours(person_ids, _person_tours(ctx), np.arange(first, last + 1))
+
+
 def _person_tours(ctx) -> pl.DataFrame:
     """person, start, end of every tour a person leads or goes on."""
     tkey = ctx.project.declarations.entities["tours"].key

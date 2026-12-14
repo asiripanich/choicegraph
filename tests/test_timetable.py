@@ -42,9 +42,21 @@ def test_features_equal_activitysim_timetable():
     owners = np.arange(100, 100 + ref["windows"].shape[0])
     tt = Timetable.from_alternatives(alts, owners)
     tt.windows[:] = ref["windows"]
-    for name in FEATURES:
+    for name in FEATURES.keys() - {"longest_free"}:  # added later: the next test
         got = tt.feature(name, owners).astype(np.int64)
         assert (got == ref[name].astype(np.int64)).all(), name
+
+
+def test_longest_free_stretch():
+    """Over 5 to 23, what ActivitySim's max_time_block_available counts: every period but the
+    middles of tours, and not the padding at either end of the day."""
+    alts = tdd_alts()
+    tt = Timetable.from_alternatives(alts, [1, 2, 3])
+    pos = lambda s, e: int(alts.filter((pl.col("start") == s) & (pl.col("end") == e))["tdd"][0])
+    tt.assign([2, 3], [pos(8, 17), pos(12, 22)])  # person 2 is free 5-8 and 17-23, person 3 5-12 and 22-23
+    assert tt.feature("longest_free", [2, 1, 3])[:, [0, -1]].tolist() == [[7, 7], [19, 19], [8, 8]]
+    tt.assign([2], [pos(19, 22)])  # then 17-19 and 22-23
+    assert (tt.feature("longest_free", [2]) == 4).all()
 
 
 def test_assign_and_fits():

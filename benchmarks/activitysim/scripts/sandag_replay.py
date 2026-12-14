@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -32,6 +33,7 @@ from choicegraph.core.project import StepContext
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 from choicegraph.extensions.activitysim.generation import make_rows
+from choicegraph.extensions.activitysim.participation import candidates, fits
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
@@ -107,6 +109,7 @@ class Replay:
     def __init__(self, repo: Path, store: Path):
         self.paths = repo, store
         self.ref = Reference(repo)
+        self._participants_set = False  # ActivitySim's joint tour participants are in the world
         ids = self.ref.root / "households" / "initialize_households.parquet"
         self.cg = choicegraph.open(
             PROJECT, data_dir=str((repo / "data").resolve()), skim_store=str(store), households=str(ids.resolve())
@@ -170,6 +173,34 @@ class Replay:
                 if column in df.columns:
                     to = df.filter(pl.col(column) > 0)
                     world.link(f"{name}.{link}", to[e.key].to_numpy(), to[column].to_numpy(), YEAR)
+        self._participants(step)
+
+    def _participants(self, step: str) -> None:
+        """Who goes on each joint tour, once ActivitySim has chosen them."""
+        df, world = self.ref.table("joint_tour_participants", step, before=True), self.cg.world
+        if df is None or self._participants_set:  # they don't change after participation
+            return
+        self._participants_set = True
+        # the participation check adds every candidate: ActivitySim's are the only ones from here
+        have = world.snapshot(YEAR).raw("tour_participants")["participant_id"]
+        if have.len():
+            world.remove("tour_participants", have.to_numpy(), YEAR)
+        world.add("tour_participants", df.select("participant_id", "participant_num"), YEAR)
+        for source, column, target in (
+            ("tour_participants.tour", "participant_id", "tour_id"),
+            ("tour_participants.person", "participant_id", "person_id"),
+            ("tours.participants", "tour_id", "person_id"),
+        ):
+            world.link(source, df[column].to_numpy(), df[target].to_numpy(), YEAR)
+
+    def windows(self, step: str) -> None:
+        """Set the persons' time windows to what they were just before a step, and forget the tours
+        that earlier checks scheduled."""
+        cg, df = self.cg, self.ref.table("person_windows", step, before=True)
+        cg._timetables.clear()
+        cg._chains.clear()
+        ctx = StepContext(cg, self.packages["activitysim"], self.packages["activitysim"].steps[0], YEAR, "micro")
+        ctx.timetable("persons", "tdd_alts").set_windows(df["person_id"], df.drop("person_id").to_numpy())
 
     @staticmethod
     def _vehicles(df: pl.DataFrame) -> pl.DataFrame:
@@ -182,6 +213,11 @@ class Replay:
         """What a mile costs in each tour's vehicles: the mean of its type, as in ABM3."""
         vehicles = self.ref.table("vehicles", step, before=True)
         df = df.with_columns(pl.col(pl.Categorical).cast(pl.String))
+        escort = self.ref.table("school_escort_tours", step, before=True)  # what it knows of pure escort tours
+        if escort is not None:
+            more = ["school_escort_direction", "next_pure_escort_start"]
+            escort = escort.select("tour_id", *[pl.col(c) for c in more if c not in df.columns])
+            df = df.join(escort, on="tour_id", how="left", maintain_order="left")
         if vehicles is None or "vehicle_occup_1" not in df.columns:
             return df
         kinds = vehicles.group_by(pl.col("vehicle_type").cast(pl.String)).agg(pl.col("auto_operating_cost").mean())
@@ -241,11 +277,14 @@ def plain(step_name: str, column: str, label: str | None = None, table: str = "p
     return check
 
 
-def two_zone_picks(zones: pl.DataFrame, sample, size: np.ndarray, closed: np.ndarray, rand, draws: int = 30):
+def two_zone_picks(
+    zones: pl.DataFrame, sample, size: np.ndarray, closed: np.ndarray, rand, draws: int = 30, unsized=()
+):
     """ActivitySim's sample for a destination model with two zone levels, from the sample model
     bound by choicegraph: draw large zones by their summed size, then in each a small zone by its
     size. size and closed (by shadow pricing) are (choosers, small zones); rand(i, n) gives n
-    uniform draws of chooser i. Returns the times each small zone was drawn, the probability
+    uniform draws of chooser i. unsized: choosers whose large zones ActivitySim draws by distance
+    alone. Returns the times each small zone was drawn, the probability
     ActivitySim corrects for, and how many draws each chooser used."""
     taz, at = np.unique(zones["TAZ"].to_numpy(), return_inverse=True)
     order = np.lexsort((zones["zone_id"].to_numpy(), at))  # small zones by large zone, then number
@@ -258,7 +297,7 @@ def two_zone_picks(zones: pl.DataFrame, sample, size: np.ndarray, closed: np.nda
         kept = np.flatnonzero(total > 0)
         dist = np.full(len(taz), -np.inf)
         dist[at[size[i] > 0]] = U[i, size[i] > 0]
-        u = np.where(left[kept] > 0, dist[kept] + np.log1p(total[kept]), -np.inf)
+        u = np.where(left[kept] > 0, dist[kept] + (0 if i in unsized else np.log1p(total[kept])), -np.inf)
         p = np.exp(u - u.max())
         p /= p.sum()
         n = min(draws, len(kept))
@@ -506,6 +545,21 @@ class ActivitySimStreams:
         return self.draw(np.asarray(ids))[:, None]
 
 
+class EachOnesNextDraw:
+    """ActivitySim's draws for a step that draws more than once: each row's first, then its next."""
+
+    def __init__(self, channel: str, step_name: str):
+        self.name, self.done = (channel, step_name), Counter()
+
+    def step(self, name: str):
+        return self
+
+    def uniform(self, ids, k: int = 1) -> np.ndarray:
+        u = [uniform(*self.name, [i], skip=self.done[i])[0] for i in np.asarray(ids).tolist()]
+        self.done.update(np.asarray(ids).tolist())
+        return np.array(u)[:, None]
+
+
 def schedule(step_name: str, skips: dict[str, int]):
     """A check of a tour scheduling step, whose specs run one after the other on the same time
     windows. skips: each spec's name, with how many draws a tour has used before its choice: six
@@ -515,8 +569,7 @@ def schedule(step_name: str, skips: dict[str, int]):
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
         cg, pkg = run.cg, run.packages["activitysim"]
-        cg._timetables.clear()
-        cg._chains.clear()
+        run.windows(step_name)
         theirs, streams = run.ref.table("tours", step_name).select("tour_id", "start", "end"), cg.streams
         n, differ = 0, 0
         for name, skip in skips.items():
@@ -605,6 +658,135 @@ def _plain(value):
     return int(value) if isinstance(value, float) else value
 
 
+# ---------------------------------------------------------------- joint and non-mandatory tours
+def numbered(step_name: str, column: str, table: str):
+    """A check of a model that chooses a row of an alternatives table. The rows must be in the
+    order ActivitySim had them, and the same people must choose."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        _, ids, bound = run.bind(model)
+        if (np.diff(bound.alt_ids) <= 0).any():
+            raise SystemExit(f"{model}: the alternatives are not in file order")
+        ours = bound.alt_ids[choose(bound.probabilities(), uniform(table, step_name, ids))]
+        key = run.cg.declarations.entities[table].key
+        theirs = run.ref.table(table, step_name).select(key, pl.col(column).fill_null(0))
+        got = theirs.join(pl.DataFrame({key: ids, "ours": ours}), on=key, how="left")
+        return len(ids), got.filter(pl.col("ours").fill_null(0) != pl.col(column)).height
+
+    return check
+
+
+def non_mandatory_frequency(run: Replay, model: str) -> tuple[int, int]:
+    """Everybody's non-mandatory tours: the combination each person chooses, the extra tours they
+    draw next, and how all their tours are numbered then. It adds tours, so it runs on tables of its own."""
+    run = Replay(*run.paths)
+    # a person's tours are numbered in the order they were made, which is the order of choicegraph's
+    # ids but not of ActivitySim's: the earlier tours get ids in the order of ActivitySim's table
+    earlier, table = run.ref.table("tours", model, before=True)["tour_id"].to_list(), run.ref.table
+    number = {t: i + 1 for i, t in enumerate(earlier)}
+
+    def in_order(name: str, step: str, before: bool = False) -> pl.DataFrame | None:
+        df = table(name, step, before)
+        if before and df is not None and "tour_id" in df.columns:
+            df = df.with_columns(pl.col("tour_id").replace_strict(number))
+        return df
+
+    run.ref.table = in_order
+    run.before(model)
+    cg, pkg = run.cg, run.packages["activitysim"]
+    at = next(i for i, s in enumerate(pkg.steps) if s.label == model)
+    _, ids, bound = run.bind(model)
+    if (np.diff(bound.alt_ids) <= 0).any():
+        raise SystemExit(f"{model}: the alternatives are not in file order")
+    ours = bound.alt_ids[choose(bound.probabilities(), uniform("persons", model, ids))]
+    got = run.ref.table("persons", model).select("person_id", pl.col(model).alias("theirs"))
+    got = got.join(pl.DataFrame({"person_id": ids, "ours": ours}), on="person_id", how="left")
+    off = got.filter(pl.col("ours").fill_null(0) != pl.col("theirs")).height
+    cg.streams = EachOnesNextDraw("persons", model)
+    for step in pkg.steps[at : at + 2]:
+        cg._run_step(pkg, step, YEAR, "micro")
+    columns = ["tour_category", "tour_type", "tour_num", "tour_count", "tour_type_num", "tour_type_count"]
+    made = cg.world.snapshot(YEAR).table("tours").select("person", *columns)
+    ref = run.ref.table("tours", model).select("person_id", *columns)
+    a, b = ({tuple(map(str, r)) for r in t.iter_rows()} for t in (made, ref))
+    print(f"  {len(ids)} persons choose, {off} differ; {made.height} and {ref.height} tours, {len(a ^ b)} not the same")
+    return len(ids) + ref.height, off + len(a ^ b) + abs(made.height - ref.height)
+
+
+def participation(run: Replay, model: str) -> tuple[int, int]:
+    """Who goes on each joint tour: every candidate draws, and those of the tours whose party does
+    not fit draw again, each time with ActivitySim's next draw."""
+    step_name = "joint_tour_participation"
+    run.before(step_name)
+    world = run.cg.world
+    cand = candidates(SimpleNamespace(project=run.cg, table=world.snapshot(YEAR).table))
+    ids = cand["participant_id"].to_numpy()
+    world.add("tour_participants", cand.select("participant_id", pl.lit(None).alias("participant_num")), YEAR)
+    world.link("tour_participants.tour", ids, cand["tour_id"].to_numpy(), YEAR)
+    world.link("tour_participants.person", ids, cand["person_id"].to_numpy(), YEAR)
+    _, bound_ids, bound = run.bind(model)
+    cand = pl.DataFrame({"participant_id": bound_ids}).join(cand, on="participant_id", maintain_order="left")
+    tour, adult, party = (cand[c].to_numpy() for c in ("tour_id", "adult", "composition"))
+    p = bound.probabilities()
+    going, todo, rounds = np.zeros(len(tour), dtype=bool), np.unique(tour), 0
+    while todo.size:
+        again = np.isin(tour, todo)
+        u = uniform("joint_tour_participants", step_name, bound_ids[again], skip=rounds)
+        going[again] = choose(p[again], u) == 0
+        todo, rounds = todo[~fits(tour, adult, party, going, todo)], rounds + 1
+    theirs = run.ref.table("joint_tour_participants", step_name)["participant_id"].to_numpy()
+    free = ((p > 0) & (p < 1)).all(axis=1)
+    print(f"  {free.sum()} candidates were free to go or stay; {rounds} rounds of draws")
+    return len(tour), int((going != np.isin(bound_ids, theirs)).sum())
+
+
+def tour_destination(step_name: str, external: bool = False):
+    """A check of a tour destination model with ActivitySim's two-zone sampling: the zone each tour
+    chooses and the logsum over its sampled zones, which moves with any of their utilities.
+    external: a choice of station, where ABM3's spec has no correction for how often each
+    alternative was drawn, so the check takes ours out."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        zones = run.cg.world.snapshot(YEAR).table("zones")
+        prng, base, done = np.random.RandomState(), _hash32("tours") + _hash32(step_name), {}
+
+        def picks(sample):
+            table = sample.compiled.coefficients.filter(pl.col("name").str.starts_with("size_"))
+            w = {(n[5:], str(i)): float(v) for n, i, v in table.select("name", "index", "value").iter_rows()}
+            names = sorted({n for n, _ in w})
+            attr = zones.select(names).to_numpy().astype(float)
+            types = sample.choosers["tour_purpose"].cast(pl.String).to_list()
+            size = np.array([attr @ np.array([w.get((n, t), w.get((n, "*"), 0.0)) for n in names]) for t in types])
+            if external:
+                size = np.tile(zones["external_nonwork"].to_numpy().astype(float), (len(types), 1))
+
+            def rand(i: int, n: int) -> np.ndarray:
+                prng.seed((base + int(sample.ids[i])) % (1 << 32))
+                return prng.rand(n)
+
+            unsized = {i for i, t in enumerate(types) if t == "escort" and not external}
+            counts, prob, used = two_zone_picks(zones, sample, size, np.zeros(size.shape, bool), rand, unsized=unsized)
+            done.update(zip(sample.ids.tolist(), used.tolist(), strict=True))
+            prob = np.maximum(counts, 1).astype(float) if external else prob  # log(counts / prob) is 0
+            return counts, prob, wait_draws("tours", step_name, sample.ids, used)
+
+        _, ids, bound = run.bind(model, picks=picks)
+        u = np.array([uniform("tours", step_name, [i], skip=done[i] + 6)[0] for i in ids.tolist()])
+        ours = pl.DataFrame(
+            {"tour_id": ids, "ours": bound.alt_ids[choose(bound.probabilities(), u)], "logsum": bound.logsums()}
+        )
+        theirs = run.ref.table("tours", step_name).select("tour_id", "destination", "destination_logsum")
+        got = ours.join(theirs, on="tour_id")
+        off = (got["logsum"] - got["destination_logsum"]).abs()
+        print(f"  logsums differ by at most {off.max():.2g}, by over 0.001 for {(off > 1e-3).sum()}")
+        run.got = got
+        return len(ids), got.filter((pl.col("ours") != pl.col("destination")) | (off > 1e-3)).height
+
+    return check
+
+
 CHECKS = {
     "vehicle_type_choice": vehicle_type,
     "scale_operating_cost": operating_cost,
@@ -633,6 +815,23 @@ CHECKS = {
         },
     ),
     "school_escorting": school_escorting,
+    "joint_tour_frequency_composition": numbered(
+        "joint_tour_frequency_composition", "joint_tour_frequency_composition", "households"
+    ),
+    "external_joint_tour_identification": plain(
+        "external_joint_tour_identification", "is_external_tour", "external", "tours"
+    ),
+    "joint_tour_participation": participation,
+    "joint_tour_destination": tour_destination("joint_tour_destination"),
+    "external_joint_tour_destination": tour_destination("external_joint_tour_destination", external=True),
+    "joint_tour_scheduling": schedule("joint_tour_scheduling", {"joint_tour_scheduling": 0}),
+    "non_mandatory_tour_frequency": non_mandatory_frequency,
+    "external_non_mandatory_identification": plain(
+        "external_non_mandatory_identification", "is_external_tour", "external", "tours"
+    ),
+    "non_mandatory_tour_destination": tour_destination("non_mandatory_tour_destination"),
+    "external_non_mandatory_destination": tour_destination("external_non_mandatory_destination", external=True),
+    "non_mandatory_tour_scheduling": schedule("non_mandatory_tour_scheduling", {"non_mandatory_tour_scheduling": 6}),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

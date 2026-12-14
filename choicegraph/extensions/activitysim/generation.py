@@ -19,6 +19,7 @@ The step's `with:` names everything the rows get, so nothing is hidden:
                                       # alternatives_from: a table whose columns are the
                                       # counts (96 non-mandatory alternatives)
     types:   [work, school]           # count columns, in the order rows are numbered
+    order:   [school, work]           # optional: another order of the types, where the model fixes types:
     columns:                          # where the row's type and numbers go
       type: tour_type                 #   required
       num: tour_num                   #   1.. across a chooser's new rows (optional)
@@ -65,7 +66,21 @@ from ...core.store import KEY_ROWS
 from ...data import DataError
 from ...spec import SpecError
 
-_KEYS = {"makes", "link", "counts", "types", "slots", "columns", "set", "lasts", "links", "extend", "add", "last"}
+_KEYS = {
+    "makes",
+    "link",
+    "counts",
+    "types",
+    "slots",
+    "columns",
+    "set",
+    "lasts",
+    "links",
+    "extend",
+    "add",
+    "last",
+    "order",
+}
 _EXTEND = ["0_tours", "1_tours", "2_tours"]
 _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
@@ -324,7 +339,15 @@ def _options(step, model) -> dict:
         raise SpecError(f"{where}: add: is a whole number of rows each type gets more than its count")
     if not opts["types"] or not all(isinstance(t, str) for t in opts["types"]):
         raise SpecError(f"{where}: types: lists the count columns, e.g. [work, school]")
+    if "order" in opts:
+        if "slots" in opts or sorted(map(str, _listed(opts["order"]))) != sorted(opts["types"]):
+            raise SpecError(f"{where}: order: lists every one of types: once, {opts['types']}")
+        opts = {**opts, "types": list(opts["order"])}
     return opts
+
+
+def _listed(v) -> list:
+    return v if isinstance(v, list) else [v]
 
 
 def _slot_types(where, opts) -> list[str]:

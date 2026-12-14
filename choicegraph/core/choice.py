@@ -507,9 +507,9 @@ def _finish(
 ) -> ChoiceResult:
     """errors: (stream, rows) -> (columns, margins), the model's pick with explicit error
     terms for those rows (all of them when rows is None). It is used for a micro choice
-    under method: eet. redraw(again, choices, ids) -> choices lets a kind draw some
+    under method: eet. redraw(again, choices, ids, P) -> choices lets a kind draw some
     choices again: again(name, rows) gives those rows' choices from the stream `name`,
-    by the method in use."""
+    by the method in use; P is the choice probabilities, for what is available."""
     margin = None
     if kind == "micro":
         eet = errors is not None and METHOD.get() == "eet"
@@ -527,7 +527,7 @@ def _finish(
                 picked, margin[rows] = errors(draws, rows)
                 return picked
 
-            j = redraw(again, j, bound_ids)
+            j = redraw(again, j, bound_ids, P)
         rows = np.arange(len(bound_ids))
         weight = w
     elif kind == "fractional":
@@ -646,7 +646,7 @@ def run_named(
     (alternatives_from: zones). The choice is then logged as that entity's key,
     like a choice among entities, so a step can move each chooser with link:.
 
-    redraw(again, choices, ids) -> choices lets a model kind draw some micro choices
+    redraw(again, choices, ids, P) -> choices lets a model kind draw some micro choices
     again before they are logged and explained: again(name, rows) gives those rows'
     choices from the stream `name`, by Monte Carlo or with error terms as the run does.
     A redraw that looks at several choosers at once needs them in one chunk: together

@@ -174,7 +174,9 @@ largest count across the alternatives may get up to two more rows, drawn from a
 probabilities file in the package (its path from `package.yaml`'s folder; it holds
 probabilities, like a coefficients file, not alternatives) with the `by:` chooser columns,
 `nonmandatory_tour_type` (the type's place in `types:`, from 1) and the cumulative
-`0_tours`, `1_tours` and `2_tours`. It runs in micro mode only:
+`0_tours`, `1_tours` and `2_tours`. A model whose `types:` the extension sets takes another
+order of them from `order:` in the package step, for a project whose file counts the types
+in another order. It runs in micro mode only:
 
 ```yaml
 - use: activitysim.non_mandatory_tour_frequency
@@ -302,6 +304,9 @@ reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM
   kind: activitysim.participation
   with: {participate: participate, max_iterations: 5000}   # the alternative that means going
 ```
+
+With `force: true`, a tour whose party still doesn't fit after `max_iterations` draws takes
+every candidate who could go (a probability above 0), in place of an error.
 
 ## start_end
 
