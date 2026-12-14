@@ -169,6 +169,15 @@ class PackageDecl:
             raise SpecError(f"package {self.name}: {mod}.py has no function {fn!r}") from None
 
 
+def chunk_mb(value, where: str) -> float | None:
+    """A memory budget in megabytes: a number above 0, or null for no chunking."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        raise SpecError(f"{where}: chunk_mb: is a memory budget in megabytes, a number above 0 (or null)")
+    return float(value)
+
+
 def _as_list(v) -> list:
     if v is None:
         return []
@@ -279,6 +288,7 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             "filter",
             "reads",
             "writes",
+            "chunk_mb",
         }
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
@@ -286,6 +296,10 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             raise SpecError(f"{name}.steps[{i}]: filter: belongs in the model's spec")
         if "kind" in s and kind != "model":
             raise SpecError(f"{name}.steps[{i}]: kind: is for model steps")
+        if "chunk_mb" in s:
+            if kind != "model":
+                raise SpecError(f"{name}.steps[{i}]: chunk_mb: is for model steps")
+            s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], f"{name}.steps[{i}]")}
         if "with" in s and kind == "model" and "kind" not in s:
             raise SpecError(f"{name}.steps[{i}]: with: gives a kind's options; name the kind with kind:")
         if "with" in s and not isinstance(s["with"], dict):
@@ -333,11 +347,11 @@ def _use_step(s: dict, where: str) -> dict:
     project's spec with the extension's choosers, as:, link:, kind: and with:."""
     from .extensions import extension_model  # here to avoid an import cycle
 
-    unknown = set(s) - {"use", "spec", "description", "explain", "with"}
+    unknown = set(s) - {"use", "spec", "description", "explain", "with", "chunk_mb"}
     if unknown:
         raise SpecError(
             f"{where}: unknown keys {sorted(unknown)}; a use: step takes spec:, with:, "
-            f"description: and explain:, and the extension's model says the rest"
+            f"description:, explain: and chunk_mb:, and the extension's model says the rest"
         )
     if "spec" not in s:
         raise SpecError(f"{where}: use: {s['use']} needs spec:, the project's spec file for it")
@@ -345,8 +359,9 @@ def _use_step(s: dict, where: str) -> dict:
     step = {"model": s["spec"], "use": str(s["use"]), "choosers": model["choosers"]}
     step.update({k: model[k] for k in ("as", "link", "kind", "filter") if k in model})
     step["description"] = s.get("description") or model.get("description", "")
-    if "explain" in s:
-        step["explain"] = s["explain"]
+    for k in ("explain", "chunk_mb"):
+        if k in s:
+            step[k] = s[k]
     extra = s.get("with") or {}
     if not isinstance(extra, dict):
         raise SpecError(f"{where}: with: must be a mapping of the kind's options")

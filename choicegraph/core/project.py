@@ -54,6 +54,7 @@ from .choice import (
     ChoiceResult,
     EntityChoice,
     JointModel,
+    chunked,
     compile_any,
     load_model,
     run_entity,
@@ -63,7 +64,7 @@ from .choice import (
 )
 from . import expr as cexpr
 from .contract import LOG, Contract, contract
-from .decl import Declarations, PackageDecl, StepDecl, load_package, step_model
+from .decl import Declarations, PackageDecl, StepDecl, chunk_mb, load_package, step_model
 from .extensions import find_kind, package_roots
 from .log import ChoiceLog
 from .store import World
@@ -86,6 +87,7 @@ class ProjectDecl:
     base: list[str] = field(default_factory=list)  # packages run in the base year
     each_year: list[str] = field(default_factory=list)  # packages run every year, in order
     years: tuple[int, int] | None = None  # first and last simulated year
+    chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -115,6 +117,7 @@ class ProjectDecl:
             base,
             each,
             parse_years(run.get("years"), base_year),
+            chunk_mb(raw.get("chunk_mb"), str(path)),
         )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -274,7 +277,8 @@ class Project:
             if step.kind == "python":
                 self._run_python(replace(ctx, contract=self.contract(step)))
                 continue
-            result = self._run_model(ctx)
+            with chunked(step.options.get("chunk_mb", self.decl.chunk_mb)):  # a step's own budget wins
+                result = self._run_model(ctx)
             if result is not None:
                 out.append(result)
         return out
