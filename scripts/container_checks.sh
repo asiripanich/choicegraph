@@ -9,8 +9,9 @@
 #
 # Each job runs on a copy of the checkout (tracked and new files, not ignored ones),
 # so it sees what CI would see and writes nothing back. Extra pytest options go in
-# PYTEST_ARGS. Both ways need git and use this machine's architecture; CI's runners
-# are x86_64 (DOCKER_DEFAULT_PLATFORM=linux/amd64 emulates them, much more slowly).
+# PYTEST_ARGS (a narrowed run measures no coverage). Both ways need git and use this
+# machine's architecture; CI's runners are x86_64
+# (DOCKER_DEFAULT_PLATFORM=linux/amd64 emulates them, much more slowly).
 # Without Docker the script needs uv, which fetches a missing Python version.
 set -euo pipefail
 
@@ -22,7 +23,7 @@ jobs=("$@")
 steps_for() {
   case "$1" in
     3.11) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
-    3.12) printf '%s\n' "pytest -q -rs --runslow --cov ${PYTEST_ARGS:-}" ;;
+    3.12) printf '%s\n' "pytest -q -rs --runslow ${PYTEST_ARGS:---cov}" ;;
     *) echo "choose Python 3.11 or 3.12, not $1" >&2; return 1 ;;
   esac
 }
@@ -46,7 +47,7 @@ exit $failed
 files() {
   git ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' f; do [ ! -e "$f" ] || printf '%s\0' "$f"; done |
-    COPYFILE_DISABLE=1 tar --null -T - -cf -
+    COPYFILE_DISABLE=1 tar --no-xattrs --null -T - -cf -
 }
 
 build_image() {
