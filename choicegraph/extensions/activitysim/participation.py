@@ -31,7 +31,6 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import run_named
-from choicegraph.rng import pick
 from choicegraph.spec import SpecError
 
 TABLE = "tour_participants"
@@ -64,14 +63,7 @@ def participation(step, model, compiled):
         raise SpecError(f"{where}: participate: {opts['participate']!r} is not an alternative of the spec")
     yes = labels.index(str(opts["participate"]))
     redraw = _until_parties_fit(
-        cand,
-        yes,
-        int(opts["max_iterations"]),
-        step.project.streams,
-        model.name,
-        step.year,
-        where,
-        force=bool(opts.get("force", False)),
+        cand, yes, int(opts["max_iterations"]), model.name, where, force=bool(opts.get("force", False))
     )
     result = run_named(
         compiled,
@@ -142,12 +134,12 @@ def fits(tour: np.ndarray, adult: np.ndarray, composition: np.ndarray, going: np
     return ok.to_numpy()
 
 
-def _until_parties_fit(cand, yes, max_iterations, streams, name, year, where, force=False):
+def _until_parties_fit(cand, yes: int, max_iterations: int, name: str, where: str, force: bool = False):
     by_id = {k: i for i, k in enumerate(cand["participant_id"].to_numpy())}
     tour_all, adult_all = cand["tour_id"].to_numpy(), cand["adult"].to_numpy().astype(bool)
     comp_all = cand["composition"].to_numpy()
 
-    def redraw(P, j, ids):
+    def redraw(again, j, ids, P):
         rows = np.array([by_id[k] for k in ids])
         tour, adult, comp = tour_all[rows], adult_all[rows], comp_all[rows]
         j = j.copy()
@@ -157,12 +149,11 @@ def _until_parties_fit(cand, yes, max_iterations, streams, name, year, where, fo
             todo = todo[~ok]
             if not todo.size:
                 return j
-            again = np.isin(tour, todo)
-            u = streams.step(f"{name}.retry{it}@{year}").uniform(ids[again])[:, 0]
-            j[again] = pick(P[again], u)
-        if force:
-            again = np.isin(tour, todo)
-            j[again] = np.where(P[again, yes] > 0, yes, 1 - yes)
+            rows = np.flatnonzero(np.isin(tour, todo))
+            j[rows] = again(f"{name}.retry{it}", rows)  # a retry needs new draws: a stream of its own
+        if force:  # each candidate still left joins, where taking part is open to them
+            rows = np.flatnonzero(np.isin(tour, todo))
+            j[rows] = np.where(P[rows, yes] > 0, yes, 1 - yes)
             todo = todo[~fits(tour, adult, comp, j == yes, todo)]
             if not todo.size:
                 return j

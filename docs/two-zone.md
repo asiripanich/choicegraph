@@ -120,6 +120,8 @@ all of them (`attractions()`, `branch()`, `design_matrix()`).
 
 - Destination models without `sample:`, and fractional runs, still score every small zone.
   The compiled kernel's output matrices are between small zones too.
+- A Poisson sample (`sample: {method: poisson}`, the default with explicit error terms)
+  draws each zone on its own, so it scores every small zone, and says so in a warning.
 - The park and ride origin-destination kind (`activitysim.od`) draws its own sample and
   scores every small zone.
 - Blending pair values with large-zone values by distance.

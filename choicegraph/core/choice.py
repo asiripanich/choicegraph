@@ -43,7 +43,7 @@ from .._yaml import load_yaml
 from ..data import DataError
 from ..engine import CompiledModel, compile_model
 from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
-from ..rng import RandomStreams, pick
+from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
 from ..spec import (
     AT,
@@ -505,17 +505,29 @@ def _finish(
     errors=None,
     **kw,
 ) -> ChoiceResult:
-    """errors: stream -> (columns, margins), the model's pick with explicit error terms.
-    It is used for a micro choice under method: eet, unless the kind draws again (redraw),
-    which works on probabilities."""
+    """errors: (stream, rows) -> (columns, margins), the model's pick with explicit error
+    terms for those rows (all of them when rows is None). It is used for a micro choice
+    under method: eet. redraw(again, choices, ids, P) -> choices lets a kind draw some
+    choices again: again(name, rows) gives those rows' choices from the stream `name`,
+    by the method in use; P is the choice probabilities, for what is available."""
     margin = None
     if kind == "micro":
-        if errors is not None and redraw is None and METHOD.get() == "eet":
-            j, margin = errors(streams.step(f"{model}@{year}"))  # one stream, whatever the iteration
+        eet = errors is not None and METHOD.get() == "eet"
+        if eet:
+            j, margin = errors(streams.step(f"{model}@{year}"), None)  # one stream, whatever the iteration
         else:
             j = _draw(P, bound_ids, streams, stream or model, year)
         if redraw is not None:  # a kind draws some choices again (participation retries)
-            j = redraw(P, j, bound_ids)
+
+            def again(name: str, rows: np.ndarray) -> np.ndarray:
+                draws = streams.step(f"{name}@{year}")
+                if not eet:
+                    return pick(P[rows], draws.uniform(bound_ids[rows])[:, 0])
+                assert margin is not None
+                picked, margin[rows] = errors(draws, rows)
+                return picked
+
+            j = redraw(again, j, bound_ids, P)
         rows = np.arange(len(bound_ids))
         weight = w
     elif kind == "fractional":
@@ -634,11 +646,12 @@ def run_named(
     (alternatives_from: zones). The choice is then logged as that entity's key,
     like a choice among entities, so a step can move each chooser with link:.
 
-    redraw(P, choices, ids) -> choices lets a model kind draw some micro choices
-    again, from the same probabilities, before they are logged and explained. A redraw
-    that looks at several choosers at once needs them in one chunk: together names the
-    chooser column they share (a joint tour's candidates: tour), with their rows next to
-    each other.
+    redraw(again, choices, ids, P) -> choices lets a model kind draw some micro choices
+    again before they are logged and explained: again(name, rows) gives those rows'
+    choices from the stream `name`, by Monte Carlo or with error terms as the run does.
+    A redraw that looks at several choosers at once needs them in one chunk: together
+    names the chooser column they share (a joint tour's candidates: tour), with their
+    rows next to each other.
 
     shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
     shadow_price block, added to the utilities of the model and its sample model
@@ -650,7 +663,7 @@ def run_named(
     """
     # with error terms every run of the model in a year draws from one stream, so a chooser
     # keeps their sample and their errors from one shadow price iteration to the next
-    eet = METHOD.get() == "eet" and kind == "micro" and redraw is None
+    eet = METHOD.get() == "eet" and kind == "micro"
     sname = compiled.spec.name if eet else stream or compiled.spec.name
     sampled = getattr(compiled.spec, "sample", None)
     draws = streams.step(f"{sname}.sample@{year}") if sampled else None
@@ -676,7 +689,9 @@ def run_named(
                     for part in _chunks(choosers, rows, together)
                 ]
             return _concat_results(parts)
-    bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow)
+    # with error terms a sample that names no method is a Poisson sample: a zone stays in
+    # or out of a chooser's sample whatever happens to the other zones
+    bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow, sample_method="poisson" if eet else None)
     P, LS = bound.probabilities(), bound.logsums()
     fixed, extra = bound.fixed, {}
     if bound.corrected:  # a reason of its own, apart from the utility's own fixed terms
@@ -822,10 +837,11 @@ def run_entity(
     e = np.exp(U - m)
     s = e.sum(axis=1, keepdims=True)
     P, LS = e / s, (m + np.log(s))[:, 0]
+    ids = bound.ids.astype(np.int64)
     return _finish(
         model.name,
         model.chooser,
-        bound.ids.astype(np.int64),
+        ids,
         P,
         LS,
         w,
@@ -840,6 +856,9 @@ def run_entity(
         alternatives=model.alternatives,
         capacity=cap_result,
         alt_ids=alt_ids,
+        errors=lambda draws, rows: pick_with_errors(  # an error per chooser and entity, by their keys
+            U if rows is None else U[rows], ids if rows is None else ids[rows], alt_keys(alt_ids), draws
+        ),
     )
 
 
@@ -1034,10 +1053,11 @@ def run_joint(
             labels=labels,
         )
     bound = compiled.bind(ctx, members)
-    chosen, groups = bound.choose(streams.step(f"{sp.name}@{year}"))
+    eet = METHOD.get() == "eet"
+    chosen, groups = bound.choose(streams.step(f"{sp.name}@{year}"), METHOD.get())
     P = bound.member_probabilities()
     t = (
-        chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"))
+        chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"), *(["margin"] if eet else []))
         .join(P, on=[sp.group, sp.member])
         .join(bound.logsums(), on=sp.group, how="left")
         .join(members.select(sp.member, *(["weight"] if "weight" in members.columns else [])), on=sp.member)
@@ -1056,4 +1076,5 @@ def run_joint(
         kind,
         labels=labels,
         groups=groups,
+        margin=t["margin"].to_numpy() if eet else None,
     )

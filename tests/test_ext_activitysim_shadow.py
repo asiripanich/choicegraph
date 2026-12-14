@@ -10,6 +10,7 @@ import choicegraph
 from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.graph import describe
 from choicegraph.extensions.activitysim.location import _merge
+from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
 ENTITIES = """
@@ -158,6 +159,7 @@ def test_ctramp_term_is_the_size_factor():
         ("{other: 1}", "shadow_pricing: and keep: only"),
         ("{keep: {reach: mode}}", "not one of the spec's logsums"),
         ("{shadow_pricing: {damping: 2}}", "damping"),
+        ("{shadow_pricing: {scale_targets: 2}}", "scale_targets"),
     ],
 )
 def test_option_errors(tmp_path, with_, msg):
@@ -234,6 +236,110 @@ def test_target_formula_reads_parameters_by_segment():
     )
     bound = compile_model(spec, coefs).bind(ctx)
     np.testing.assert_allclose(bound.shadow_target_rows(("1", "2", "3")), [[10, 20, 30], [5, 10, 15], [0, 0, 0]])
+
+
+# ---------------------------------------------------------------- saved prices, samples
+def shadow(cg):
+    return cg.results[2025, "workplace_location"].shadow
+
+
+def in_a_loop(proj, n):
+    """The location step alone in a loop: nothing it reads changes between iterations."""
+    path = proj / "packages" / "work" / "package.yaml"
+    head, step = path.read_text().split("steps:\n")
+    inner = "".join(f"      {line}\n" for line in step.splitlines())
+    loop = f"  - loop:\n      name: again\n      max_iterations: {n}\n      steps:\n"
+    path.write_text(f"{head}steps:\n{loop}{inner}")
+    return proj
+
+
+def more_jobs(proj, times):
+    """The same workers, with every target multiplied: the workers are a sample."""
+    text = (proj / "data.py").read_text()
+    text = text.replace(
+        '"pull": [0, 0, 0, 0, 1]}), year)',
+        f'"pull": [0, 0, 0, 0, 1]}}).with_columns(pl.col("jobs1", "jobs2") * {times}), year)',
+    )
+    (proj / "data.py").write_text(text)
+    return proj
+
+
+# daysim's own tolerance is 10% by default, looser than the fit's 5%, so it can stop short of it
+WITH = "{{shadow_pricing: {{method: {}, max_iterations: 15, daysim_percent_tolerance: 1{}}}}}"
+
+
+@pytest.mark.parametrize("method", ["ctramp", "daysim"])
+def test_a_loop_starts_from_the_iteration_before(tmp_path, method):
+    once, cold = counts(make(tmp_path / "once", WITH.format(method, "")))
+    assert shadow(cold)["converged"].all() and shadow(cold)["iterations"][0] > 1
+    again, warm = counts(in_a_loop(make(tmp_path / "loop", WITH.format(method, "")), 3))
+    assert shadow(warm)["iterations"].unique().to_list() == [1]  # the prices fit from the start
+    assert shadow(warm)["value"].equals(shadow(cold)["value"])
+    assert (again == once).all()
+
+
+def test_the_simulation_method_gives_the_same_choices_in_every_loop_iteration(tmp_path):
+    with_ = "{shadow_pricing: {method: simulation, max_iterations: 10, target_threshold: 0}}"
+    once, _ = counts(make(tmp_path / "once", with_))
+    again, _ = counts(in_a_loop(make(tmp_path / "loop", with_), 2))
+    assert (again == once).all()
+
+
+@pytest.mark.parametrize("method", ["ctramp", "daysim"])
+def test_a_run_starts_from_a_saved_run(tmp_path, method):
+    proj = make(tmp_path, WITH.format(method, ""))
+    _, base = counts(proj)
+    base.save(tmp_path / "runs" / "base")
+    cg = choicegraph.open(proj, shadow_prices="runs/base")  # relative to the project
+    cg.simulate()
+    assert shadow(cg)["iterations"][0] == 1 < shadow(base)["iterations"][0]
+    assert cg.view("persons", 2025).equals(base.view("persons", 2025))
+
+
+def test_a_run_without_its_world_still_keeps_its_prices(tmp_path):
+    proj = make(tmp_path, WITH.format("ctramp", ""))
+    base = choicegraph.open(proj, **{"outputs.saved_run": False})
+    base.simulate()
+    folder = base.save(tmp_path / "runs" / "base")
+    assert not (folder / "world").exists()
+    assert (folder / "shadow_prices" / "workplace_location_2025.parquet").exists()
+
+
+def test_saved_prices_for_some_zones_and_segments(tmp_path):
+    proj = make(tmp_path, WITH.format("ctramp", ", max_iterations_saved: 1"))
+    _, base = counts(proj)
+    folder = base.save(tmp_path / "runs" / "base")
+    path = folder / "shadow_prices" / "workplace_location_2025.parquet"
+    pl.read_parquet(path).filter((pl.col("segment") == "1") & (pl.col("zone") != 5)).write_parquet(path)
+    cg = choicegraph.open(proj, shadow_prices=str(folder))
+    cg.simulate()
+    value, saved = shadow(cg)["value"].to_numpy().reshape(2, 5), shadow(base)["value"].to_numpy().reshape(2, 5)
+    assert np.allclose(value[0, :4], saved[0, :4]) and value[0, 4] == 1 and (value[1] == 1).all()
+    assert shadow(cg)["iterations"][0] == 1  # max_iterations_saved
+
+
+def test_prices_that_cannot_be_used_are_refused(tmp_path):
+    proj = make(tmp_path, WITH.format("ctramp", ""))
+    with pytest.raises(DataError, match="names runs/none"):
+        choicegraph.open(proj, shadow_prices="runs/none").simulate()
+    counts(proj)[1].save(tmp_path / "runs" / "base")
+    package = proj / "packages" / "work" / "package.yaml"
+    package.write_text(package.read_text().replace("ctramp", "daysim"))
+    with pytest.raises(DataError, match="holds prices of the method ctramp"):
+        choicegraph.open(proj, shadow_prices="runs/base").simulate()
+    package.write_text(package.read_text().replace("method: daysim", "method: simulation"))
+    with pytest.warns(UserWarning, match="starts afresh"):
+        choicegraph.open(proj, shadow_prices="runs/base").simulate()
+
+
+@pytest.mark.parametrize("method", ["ctramp", "daysim"])
+def test_a_sample_of_the_workers_fits_the_scaled_targets(tmp_path, method):
+    got, cg = counts(more_jobs(make(tmp_path / "a", WITH.format(method, "")), 20))
+    assert np.all(np.abs(got - TARGETS) <= 4 * np.sqrt(TARGETS) + 5), got
+    assert np.allclose(shadow(cg)["target"].to_numpy().reshape(2, 5).sum(axis=1), [600, 400])
+    # as ActivitySim without SCALE_SIZE_TABLE: a sample never reaches the full targets
+    _, plain = counts(more_jobs(make(tmp_path / "b", WITH.format(method, ", scale_targets: false")), 20))
+    assert not shadow(plain)["converged"].any()
 
 
 # ---------------------------------------------------------------- method: eet
