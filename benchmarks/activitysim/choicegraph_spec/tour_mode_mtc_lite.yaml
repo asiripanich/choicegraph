@@ -16,7 +16,7 @@ sets:
   nonmotorized: [WALK, BIKE]
   transit: [WALK_LOC, WALK_HVY]
 
-derived:
+attributes:
   purpose: chooser.tour_purpose   # school tours by university students are 'univ' (set in the data layer)
   joint: chooser.tour_category == 'joint'
   indiv: chooser.tour_category != 'joint'

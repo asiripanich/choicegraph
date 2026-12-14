@@ -243,7 +243,11 @@ CHOICE_SPEC = obj(
             "description": "one utility per alternative or set, and all: for terms they share",
         },
         "availability": EXPRS,
-        "derived": EXPRS,
+        "attributes": {
+            "type": "object",
+            "additionalProperties": {"anyOf": [EXPR, EXPRS]},
+            "description": "data names: for every alternative, or under an alternative or for x in set",
+        },
         "coefficients": described(STR, "the coefficients CSV"),
         "filter": EXPR,
         "nests": {

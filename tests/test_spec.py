@@ -1,4 +1,4 @@
-"""Spec grammar: p. parameters, indexes, templates, derived locals, WTP space, Box-Cox."""
+"""Spec grammar: p. parameters, indexes, templates, attributes, WTP space, Box-Cox."""
 
 import sys
 from pathlib import Path
@@ -80,7 +80,7 @@ def test_grammar_errors(utility, message):
 @pytest.mark.parametrize(
     "extra, message",
     [
-        ({"derived": {"x": "p.b * od.dist"}}, "derived variables are data only"),
+        ({"attributes": {"x": "p.b * od.dist"}}, "attributes are data only"),
         ({"availability": {"a": "od.dist < p.limit"}}, "availability conditions are data only"),
         ({"type": "nested_logit"}, "no nests are given"),
         ({"nests": {"n": {"scale": "od.dist", "members": ["a", "b"]}}}, "the scale must be a parameter"),

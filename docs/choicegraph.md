@@ -10,7 +10,7 @@ No pandas.
 ```
 choicegraph/
   spec.py      model specification layer: YAML spec -> one immutable IR
-               (p. parameters, indexes, templates, derived locals)
+               (p. parameters, indexes, templates, attributes)
   data.py      data layer (Polars): schemas with dtype checks, derived variables
                as Polars expressions, ID-column lookups, memory-mapped skims
   engine.py    NumPy reference engine: compile, bind, utilities, probabilities,
@@ -71,7 +71,7 @@ every alternative shares; inside it
 coefficients to 0. Parameters carry a `p.` prefix and can be
 indexed by alternatives and by data: `p.asc[person.income_group, alt]`.
 `for alt in pt:` writes one utility for every alternative in the set `pt`;
-`od[alt].fare` means the skim `<alt>_fare`. Local names go under `derived:`
+`od[alt].fare` means the skim `<alt>_fare`. Data names go under `attributes:`
 (data only). Functions include `clamp` and `boxcox`.
 
 The parser rewrites every utility as a sum of

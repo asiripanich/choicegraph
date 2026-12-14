@@ -1,6 +1,6 @@
-"""Derived locals that build on each other are shared, not copied, and evaluated once per bind.
+"""Attributes that build on each other are shared, not copied, and evaluated once per bind.
 
-ActivitySim preprocessors chain many derived columns; copying each local into every use made
+ActivitySim preprocessors chain many derived columns; copying each name into every use made
 spec loading grow with the size of the expanded tree (seconds per model in the port)."""
 
 import time
@@ -22,7 +22,7 @@ def _chain_spec():
             "model": "chain",
             "unit": "tours",
             "od": OD,
-            "derived": derived,
+            "attributes": derived,
             "alternatives": ["a", "b"],
             "utilities": {"a": [f"p.b * x{DEPTH} / {2**DEPTH}"], "b": ["0 * p.b"]},
         }
@@ -43,7 +43,7 @@ def test_local_used_twice_matches_writing_it_out(ctx):
             "model": "s",
             "unit": "tours",
             "od": OD,
-            "derived": {"d": "od.asym * 2", "e": "d + chooser.home_zone"},
+            "attributes": {"d": "od.asym * 2", "e": "d + chooser.home_zone"},
             "alternatives": ["a", "b"],
             "utilities": {"a": ["p.b * (d + e)"], "b": ["p.b * e"]},
         }

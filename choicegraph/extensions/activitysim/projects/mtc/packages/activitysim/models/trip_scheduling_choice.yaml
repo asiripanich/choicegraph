@@ -25,7 +25,7 @@ prepare:
     cos_2pi_start: cos(2 * 3.141592653589793 * start / 48)
     sin_4pi_start: sin(4 * 3.141592653589793 * start / 48)
     cos_4pi_start: cos(4 * 3.141592653589793 * start / 48)
-derived:
+attributes:
   main_leg: chooser.duration - alt.outbound_duration - alt.inbound_duration
   # the hours per stop on each leg (a leg with no stops has no hours)
   avg_stop_ob: alt.outbound_duration / max(chooser.num_outbound_stops, 1)
