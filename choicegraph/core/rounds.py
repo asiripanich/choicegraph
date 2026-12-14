@@ -191,4 +191,5 @@ def combine(parts: list[ChoiceResult], spec, labels=None, alternatives=None) -> 
         labels=first.labels,
         alternatives=first.alternatives,
         reasons=reasons,
+        margin=cat("margin") if all(p.margin is not None for p in parts) else None,
     )

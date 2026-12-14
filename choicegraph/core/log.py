@@ -183,7 +183,10 @@ class ChoiceLog:
                 "prob": np.asarray(prob, float),
                 "logsum": np.asarray(logsum, float),
                 "weight": np.asarray(weight, float),
-                "margin": pl.Series(np.asarray(margin, float) if margin is not None else [None] * n, dtype=pl.Float64),
+                # a choice with no margin (nothing available, or drawn another way) is null
+                "margin": pl.Series(
+                    np.asarray(margin, float) if margin is not None else [None] * n, dtype=pl.Float64
+                ).fill_nan(None),
             },
             schema=SCHEMA,
         )

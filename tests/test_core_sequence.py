@@ -406,3 +406,12 @@ def test_rounds_without_a_timetable_lint_clean(tmp_path):
     assert not g.problems, g.problems
     details = [d for n in g.nodes.values() for d in n.detail]
     assert "in rounds by vehicle_num, each seeing the rounds before" in details and "keeps kind" in details
+
+
+def test_rounds_keep_the_margin_of_error_term_choices(tmp_path):
+    root = make(tmp_path)
+    (root / "project.yaml").write_text((root / "project.yaml").read_text().rstrip("\n") + "\nmethod: eet\n")
+    cg = choicegraph.open(root)
+    cg.simulate()
+    log = cg.log.frame
+    assert log.height and log["margin"].null_count() == 0

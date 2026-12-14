@@ -19,7 +19,7 @@ fractional run:
 | `prob` | probability of that option |
 | `logsum` | the chooser's logsum over all options |
 | `weight` | the chooser's weight |
-| `margin` | with `method: eet`, the chosen option's utility plus error less the runner-up's; empty otherwise |
+| `margin` | with `method: eet`, the chosen option's utility plus error less the runner-up's (`inf` when the chooser had one option); empty for a choice drawn another way |
 
 A second table, the **reasons**, holds for each chosen option and utility term the
 term's value at the chosen option minus its probability-weighted mean over all

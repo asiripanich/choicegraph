@@ -107,3 +107,12 @@ def test_failed_stops_need_a_failed_column(tmp_path):
 def test_with_names_round_leg_and_next(tmp_path):
     with pytest.raises(SpecError, match="with: takes round"):
         choicegraph.open(make(tmp_path, with_="{round: trip_num}")).simulate()
+
+
+def test_stops_keep_the_margin_of_error_term_choices(tmp_path):
+    root = make(tmp_path)
+    (root / "project.yaml").write_text((root / "project.yaml").read_text().rstrip("\n") + "\nmethod: eet\n")
+    cg = choicegraph.open(root)
+    cg.simulate()
+    log = cg.log.frame.filter(pl.col("model") == "trip_destination")
+    assert log.height and log["margin"].null_count() == 0

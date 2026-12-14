@@ -36,6 +36,9 @@ def test_eet_draws_model_steps_with_error_terms_and_logs_the_margin(tmp_path):
     assert mc["key"].equals(eet["key"]) and not mc["option"].equals(eet["option"])
     # both follow the same probabilities: a chosen option's mean probability is alike
     assert abs(eet["prob"].mean() - mc["prob"].mean()) < 0.05
+    for option in eet["option"].unique():  # each mode's count against the sum of its probabilities
+        n = (eet["option"] == option).sum()
+        assert abs(n - (mc["option"] == option).sum()) < 5 * (n**0.5 + 1), option
 
 
 def test_a_fractional_run_has_no_draws_so_no_margin(tmp_path):
