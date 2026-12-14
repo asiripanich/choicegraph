@@ -253,8 +253,8 @@ CHOICE_SPEC = obj(
         },
         "skim_sets": {
             "type": "object",
-            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR})]},
-            "description": "the skim prefix od[alt] and do[alt] read, by alternative or for x in set",
+            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR, "od_back": STR, "do_out": STR})]},
+            "description": "the skim prefix od[alt], do[alt], od_back[alt] and do_out[alt] read, by alternative or for x in set",
         },
         "utilities": {
             **_UTILITY,
@@ -287,7 +287,7 @@ CHOICE_SPEC = obj(
             },
             ("rounds",),
         ),
-        "sample": obj({"size": INT, "spec": STR, "cap_at_available": BOOL}, ("size", "spec")),
+        "sample": obj({"size": INT, "spec": STR, "cap_at_available": BOOL, "correction": BOOL}, ("size", "spec")),
         "shadow_price": obj({"target": STR, "segment": STR}, ("target",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(

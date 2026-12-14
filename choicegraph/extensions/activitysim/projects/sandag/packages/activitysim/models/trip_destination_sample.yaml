@@ -1,0 +1,51 @@
+# SANDAG ABM3's trip_destination_sample.csv: the simpler model each stop draws 30 zones from,
+# by size and the miles to the zone and on to the half tour's end.
+model: trip_destination_sample
+unit: trips
+alternatives_from: zones
+od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
+coefficients: trip_destination.csv
+
+keys:
+  tour_purpose: chooser.primary_purpose
+  purpose: chooser.purpose
+attributes:
+  miles: od.DIST + dp.DIST
+  by_foot: chooser.tour_mode == 'WALK'
+  by_bike: chooser.tour_mode == 'BIKE'
+  reach: where(by_foot, 3, 12)                 # miles a leg by foot or bike can be
+  # a shared e-bike or scooter the zone has none of nearby
+  no_micromobility: dest.MicroAccessTime > 100 and (chooser.tour_mode == 'ESCOOTER' or chooser.tour_mode == 'EBIKE' and not chooser.ebike_owner)
+  # zero where the zone has nothing for the stop's purpose: the columns with a size_ below
+  attractions: >-
+    where(chooser.purpose == 'work', dest.emp_total,
+    where(chooser.purpose == 'escort', dest.hh + dest.emp_total,
+    where(chooser.purpose == 'shopping', dest.hh + dest.emp_food + dest.emp_ret + dest.emp_total,
+    where(chooser.purpose == 'othmaint', dest.hh + dest.emp_bus_svcs + dest.emp_gov + dest.emp_hlth + dest.emp_ret + dest.emp_total,
+    where(chooser.purpose == 'eatout', dest.hh + dest.emp_food + dest.emp_ret,
+    where(chooser.purpose == 'social', dest.hh + dest.emp_food,
+    where(chooser.purpose == 'othdiscr', dest.hh + dest.emp_accm + dest.emp_ent + dest.emp_food + dest.emp_oth + dest.emp_ret + dest.parkactive + dest.beachactive + dest.external_work,
+    dest.collegeenroll)))))))
+
+alternatives: [zone]
+utilities:
+  - log(1 + p.size_hh[purpose] * dest.hh
+      + p.size_emp_accm[purpose] * dest.emp_accm
+      + p.size_emp_bus_svcs[purpose] * dest.emp_bus_svcs
+      + p.size_emp_ent[purpose] * dest.emp_ent
+      + p.size_emp_food[purpose] * dest.emp_food
+      + p.size_emp_gov[purpose] * dest.emp_gov
+      + p.size_emp_hlth[purpose] * dest.emp_hlth
+      + p.size_emp_oth[purpose] * dest.emp_oth
+      + p.size_emp_ret[purpose] * dest.emp_ret
+      + p.size_emp_total[purpose] * dest.emp_total
+      + p.size_collegeenroll[purpose] * dest.collegeenroll
+      + p.size_parkactive[purpose] * dest.parkactive
+      + p.size_beachactive[purpose] * dest.beachactive
+      + p.size_external_work[purpose] * dest.external_work)
+  - p.sample_detour_walk * by_foot * miles
+  - p.sample_detour * (not by_foot) * miles
+  - p.sample_too_far * (by_foot or by_bike) * ((od.DIST > reach) + (dp.DIST > reach))
+  - p.sample_too_far * no_micromobility
+availability:
+  zone: attractions > 0 and not (by_bike and (od.BIKE_LOGSUM < -300 or dp.BIKE_LOGSUM < -300))

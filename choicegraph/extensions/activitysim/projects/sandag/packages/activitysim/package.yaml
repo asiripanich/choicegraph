@@ -142,9 +142,45 @@ steps:
   - use: activitysim.non_mandatory_tour_scheduling
     spec: models/non_mandatory_tour_scheduling.yaml
   - stage: Tour mode
-    use: activitysim.tour_mode_choice
+    use: activitysim.vehicle_allocation
+    spec: models/vehicle_allocation.yaml
+    with: {levels: [1, 2, 3.5], keep: [auto_operating_cost]}   # what a mile costs, for mode choice
+  - use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml
   - python: escorting.tour_modes
     description: escorted children's school tours take their chauffeur's tour mode
     reads: [escort_bundles, tours]
     writes: [tours.tour_mode]
+  - stage: At-work subtours
+    use: activitysim.atwork_subtour_frequency
+    spec: models/atwork_subtour_frequency.yaml
+    with: {counts: subtour_alts}
+  - use: activitysim.atwork_subtour_destination
+    spec: models/atwork_subtour_destination.yaml
+  - use: activitysim.atwork_subtour_scheduling
+    spec: models/atwork_subtour_scheduling.yaml
+  - use: activitysim.atwork_subtour_mode_choice
+    spec: models/tour_mode_choice.yaml
+  - stage: Trips
+    use: activitysim.stop_frequency
+    spec: models/stop_frequency.yaml
+    with: {counts: stop_alts}
+  - python: escorting.trips
+    description: the school escort trips in place of the escorted half tours' trips
+    reads: [escort_bundles, households, tours, trips]
+    writes: [trips, tours.stop_frequency]
+  - use: activitysim.trip_purpose
+    spec: models/trip_purpose.yaml
+  - use: activitysim.trip_destination
+    spec: models/trip_destination.yaml
+  - python: trips.trip_purpose_and_destination
+    description: another try for the half tours whose stops found no zone; what still fails is dropped
+    reads: [trips, log]
+    writes: [trips, log]
+    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 2}
+  - use: activitysim.trip_mode_choice
+    spec: models/trip_mode_choice.yaml
+  - python: escorting.trip_modes
+    description: escorted children's school escort trips take their chauffeur's trip mode
+    reads: [escort_bundles, trips]
+    writes: [trips.trip_mode]

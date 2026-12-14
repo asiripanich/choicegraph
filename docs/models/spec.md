@@ -217,7 +217,9 @@ So few draws can give a result that differs from a choice among every alternativ
 use it to match ActivitySim. Each drawn alternative's utility gains `min(log(pick_count / prob), 60)`,
 the correction for sampling (`pick_count` is how often it was drawn, `prob` its
 probability in the sample model); alternatives not drawn are unavailable, and logsums
-are worked out for drawn pairs only. The draws come from the model's own random
+are worked out for drawn pairs only. `correction: false` leaves the correction out. The
+sample model's own preferences then count twice, so the choices no longer match a choice among
+every alternative: use it only to match an ActivitySim model whose spec has no such row. The draws come from the model's own random
 stream, so they depend only on the chooser.
 
 ## Names in expressions
@@ -265,7 +267,10 @@ attributes:
 
 For `WALK_LOC`, `od[alt].TOTIVT` reads the skim `WLK_LOC_WLK_TOTIVT`. A skim set
 is one prefix, or `od:` and `do:` prefixes for the two legs, given by alternative or
-for every alternative of a set (`for alt in ridehail: HOV2TOLL`). A leg with no
+for every alternative of a set (`for alt in ridehail: HOV2TOLL`). `od_back:` and `do_out:`
+name the prefixes of `od_back[alt]` and `do_out[alt]`. A trip model reads both halves of a
+tour from the trip's origin to its destination, so it gives `{od: DRV_LOC_WLK, od_back:
+WLK_LOC_DRV}` and picks one with `where(chooser.outbound, od[alt].TOTIVT, od_back[alt].TOTIVT)`. A leg with no
 prefix, and an alternative with no skim set, use the alternative's name.
 [`choicegraph lint`](../cli.md) checks the names against the skim stores.
 

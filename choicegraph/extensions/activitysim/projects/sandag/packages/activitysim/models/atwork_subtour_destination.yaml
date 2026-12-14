@@ -1,0 +1,72 @@
+# SANDAG ABM3's atwork_subtour_destination.csv: each at-work subtour chooses a zone, seen from the
+# workplace, among 30 zones drawn from the simpler sample model. Every term named calib_ comes
+# from ABM3's two rounds of calibration; where both corrected the same term, the CSV holds their
+# sum. The sample model has the estimated terms only, as in ABM3.
+#
+# Kept as ABM3 calibrated it: its spec has no correction for sampling, so distance and size count
+# twice, once in the draws and once in the choice (correction: false).
+# Not kept: in this logsum ABM3 takes the walk to a stop, the terminal time and the land use where
+# the trip starts from the home zone, though the subtour starts at work. The logsums differ by at
+# most 0.0003 for it.
+model: atwork_subtour_destination
+unit: tours
+filter: chooser.tour_category == 'atwork'
+alternatives_from: zones
+od: {orig: chooser.origin, period: MD}
+coefficients: atwork_subtour_destination.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: atwork_subtour_destination_sample.yaml, cap_at_available: true, correction: false}
+
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:            # what the tour mode logsum reads (ABM3's nontour_preprocessor)
+    tour_purpose: "'atwork'"
+    origin: person.workplace_zone_id
+    out_period: "'MD'"               # OUT_PERIOD 14, in half hours
+    in_period: "'MD'"                # IN_PERIOD 14
+    ptype: person.ptype
+    age: person.age
+    female: person.female
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_adults: person.household.num_adults
+    income: person.household.income
+    ebike_owner: person.household.ebike_owner
+    district27: person.household.home_zone.district27
+    owns_transponder: where(person.household.transponder_ownership == True, True, False)
+    has_transit_pass: where(person.transit_pass_subsidy == True or person.transit_pass_ownership == True, True, False)
+    free_parking_available: "False"
+    op_cost_1: 32.5                  # costPerMile, in cents: the mode, and so the car, is not chosen yet
+    op_cost_2: 32.5
+    op_cost_3: 32.5
+    time_factor: person.time_factor_work
+    num_participants: 1
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    parent_tour_mode: "''"
+    escortees: 0
+
+alternatives: [zone]
+attributes:
+  miles: min(od.DIST, 20)
+utilities:
+  - p.dist * miles
+  - p.dist_sqrd * miles ** 2
+  - p.dist_fulltime_worker * (chooser.ptype == 1) * miles
+  - log(1 + p.size_emp_bus_svcs * dest.emp_bus_svcs + p.size_emp_food * dest.emp_food + p.size_emp_ret * dest.emp_ret)
+  - p.mode_logsum * logsum.tour_mode_choice
+  - p.calib_dist * miles
+  - p.calib_dist_sqrd * miles ** 2
+  - p.calib_dist_cubed * miles ** 3
+  - p.calib_log_dist * log(miles + 0.001)
+  - p.calib_0_1_miles * (miles < 1)
+  - p.calib_1_2_miles * (miles >= 1 and miles < 2)
+  - p.calib_2_3_miles * (miles >= 2 and miles < 3)
+  - p.calib_3_4_miles * (miles >= 3 and miles < 4)
+  - p.calib_4_5_miles * (miles >= 4 and miles < 5)
+  - p.calib_dist_to_8 * miles * (miles < 8)
+availability:
+  zone: dest.emp_bus_svcs + dest.emp_food + dest.emp_ret > 0
+logsum_inputs:
+  tour_mode_choice: {tour_type: work, duration: 0}   # ABM3's default type, IN_PERIOD - OUT_PERIOD

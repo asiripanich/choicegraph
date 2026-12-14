@@ -1,0 +1,367 @@
+# SANDAG ABM3's trip mode choice (trip_mode_choice.csv and its annotate preprocessor): a
+# nested logit over the 23 modes of tour_mode_choice.yaml, for a trip one way, from its origin
+# to its destination in the period it leaves. The tour's mode decides which modes are open.
+# trip_destination uses it for its logsums.
+#
+# The attributes have tour mode choice's names: ivt, wait, xwait, xwalk and access are minutes
+# as the person feels them (minutes x time factor), transfers is the transfer penalty and cost
+# is in cents.
+#
+# The calibration constants of trip_mode_choice.csv are by the tour's mode and purpose, summed
+# up from ABM3's tables: calib_individual and calib_joint, and calib_first and calib_last for
+# the first trip out and the last trip back when there are stops. Where ABM3 closes a mode with
+# a constant of -999, availability: says so instead.
+#
+# Kept from ABM3 because its coefficients were calibrated with them:
+# - Parking costs only what the tour's main destination charges, split over the trips; the
+#   prices at stops were meant to count too, but their terms are overwritten.
+# - Tours that used no car have no vehicle, which ABM3 reads as a self-driving one, so a trip by
+#   car on a walk to transit or bicycle tour is 25% faster and 30% cheaper, parks for half and
+#   is open to drivers from 13 years old.
+# - Three terms lack the time factor: PNR_LOC's transfer wait and KNR_MIX's transfer walk, both
+#   on the way back, and PNR_LOC's density term.
+# - KNR_MIX adds the time on board of the way back to trips on the way out.
+# - TNC_PRM's transfer walk is the way out's on both ways.
+# - The express bus constant looks for express bus on WALK_PRM, for every mode, and on the way
+#   back PNR_PRM, KNR_PRM and TNC_PRM look for a transfer in the opposite direction.
+# - Shuttles to the stop are measured by the way back's access leg, not its egress leg.
+# - Zone pairs beyond the walk skims have a walk time of 0, so WALK takes no time there.
+# - ABM3 counts a trip's own half tour as the stops of the tour, so "no stops" never applies.
+#
+# Left out, because they do nothing in ABM3's 2022 base year: terms whose coefficients are 0
+# for every purpose (origin intersections, land use mix and employment density for walking to
+# transit, two-person households, ages 6 to 12 for school bus), the limited stop and rapid bus
+# multipliers of 1, self-driving cars where somebody has one (nobody does) and TNC_SHARED as an ordinary shared
+# ride-hail, as in tour mode choice.
+model: trip_mode_choice
+type: nested_logit
+unit: trips
+coefficients: trip_mode_choice.csv
+od:
+  orig: chooser.origin
+  dest: chooser.destination
+  period: chooser.trip_period
+  back_period: chooser.trip_period
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:
+    # network_los.yaml's periods, from the half hour (1 to 48) the trip leaves in
+    trip_period: where(depart <= 6, 'EA', where(depart <= 12, 'AM', where(depart <= 25, 'MD', where(depart <= 32, 'PM', 'EV'))))
+keys:
+  purpose: chooser.primary_purpose
+  tour_by: chooser.tour_by
+sets:
+  autos: [DRIVEALONE, SHARED2, SHARED3]
+  walk_transit: [WALK_LOC, WALK_PRM, WALK_MIX]
+  pnr: [PNR_LOC, PNR_PRM, PNR_MIX]
+  knr: [KNR_LOC, KNR_PRM, KNR_MIX]
+  tnc_transit: [TNC_LOC, TNC_PRM, TNC_MIX]
+  drive_transit: [PNR_LOC, PNR_PRM, PNR_MIX, KNR_LOC, KNR_PRM, KNR_MIX, TNC_LOC, TNC_PRM, TNC_MIX]
+  kiss_ride: [KNR_LOC, KNR_PRM, KNR_MIX, TNC_LOC, TNC_PRM, TNC_MIX]
+  transit: [WALK_LOC, WALK_PRM, WALK_MIX, PNR_LOC, PNR_PRM, PNR_MIX, KNR_LOC, KNR_PRM, KNR_MIX, TNC_LOC, TNC_PRM, TNC_MIX]
+  local: [WALK_LOC, PNR_LOC, KNR_LOC, TNC_LOC]
+  premium: [WALK_PRM, PNR_PRM, KNR_PRM, TNC_PRM]
+  mixed: [WALK_MIX, PNR_MIX, KNR_MIX, TNC_MIX]
+  rail: [WALK_PRM, WALK_MIX, PNR_PRM, PNR_MIX, KNR_PRM, KNR_MIX, TNC_PRM, TNC_MIX]
+  walk_rail: [WALK_PRM, WALK_MIX]
+  drive_rail: [PNR_PRM, PNR_MIX, KNR_PRM, KNR_MIX, TNC_PRM, TNC_MIX]
+skim_sets:                                     # od: on the way out, od_back: on the way back
+  PNR_LOC: {od: PNROUT_LOC, od_back: PNRIN_LOC, do: PNRIN_LOC}
+  PNR_PRM: {od: PNROUT_PRM, od_back: PNRIN_PRM, do: PNRIN_PRM}
+  PNR_MIX: {od: PNROUT_MIX, od_back: PNRIN_MIX, do: PNRIN_MIX}
+  KNR_LOC: {od: KNROUT_LOC, od_back: KNRIN_LOC, do: KNRIN_LOC}
+  KNR_PRM: {od: KNROUT_PRM, od_back: KNRIN_PRM, do: KNRIN_PRM}
+  KNR_MIX: {od: KNROUT_MIX, od_back: KNRIN_MIX, do: KNRIN_MIX}
+  TNC_LOC: {od: KNROUT_LOC, od_back: KNRIN_LOC, do: KNRIN_LOC}
+  TNC_PRM: {od: KNROUT_PRM, od_back: KNRIN_PRM, do: KNRIN_PRM}
+  TNC_MIX: {od: KNROUT_MIX, od_back: KNRIN_MIX, do: KNRIN_MIX}
+attributes:
+  out: chooser.outbound
+  tf: chooser.time_factor
+  cost_sensitivity: max(chooser.income, 1000) ** where(chooser.tour_type == 'work', 0.6, 0.5)
+  # value of time in dollars an hour. The ratio is coef_ivt / coef_income of the tour's purpose:
+  # change it here when those coefficients change (a test checks that they agree)
+  _ivt_per_cost: where(chooser.primary_purpose == 'work', 0.0256, where(chooser.primary_purpose == 'univ', 0.032 / 0.524, where(chooser.primary_purpose == 'school', 0.020 / 0.524, where(chooser.primary_purpose == 'atwork', 0.064 / 0.524, where(chooser.primary_purpose in ['shopping', 'escort', 'othmaint'], 0.034 / 0.524, 0.030 / 0.524)))))
+  value_of_time: 0.6 * _ivt_per_cost * chooser.time_factor * cost_sensitivity
+  vot_bin_da: where(value_of_time < 8.81, 1, where(value_of_time < 18, 2, 3))
+  vot_bin_s2: where(value_of_time / 0.57 < 8.81, 1, where(value_of_time / 0.57 < 18, 2, 3))
+  vot_bin_s3: where(value_of_time / 0.37 < 8.81, 1, where(value_of_time / 0.37 < 18, 2, 3))
+  # skims by the person's value of time (low, medium, high), and for driving alone by transponder
+  da_dist: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_DIST, where(vot_bin_da == 2, od.SOV_TR_M_DIST, od.SOV_TR_H_DIST)), where(vot_bin_da == 1, od.SOV_NT_L_DIST, where(vot_bin_da == 2, od.SOV_NT_M_DIST, od.SOV_NT_H_DIST)))
+  da_time: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_TIME, where(vot_bin_da == 2, od.SOV_TR_M_TIME, od.SOV_TR_H_TIME)), where(vot_bin_da == 1, od.SOV_NT_L_TIME, where(vot_bin_da == 2, od.SOV_NT_M_TIME, od.SOV_NT_H_TIME)))
+  da_toll: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_TOLLCOST, where(vot_bin_da == 2, od.SOV_TR_M_TOLLCOST, od.SOV_TR_H_TOLLCOST)), where(vot_bin_da == 1, od.SOV_NT_L_TOLLCOST, where(vot_bin_da == 2, od.SOV_NT_M_TOLLCOST, od.SOV_NT_H_TOLLCOST)))
+  da_rel: where(vot_bin_da == 1, od.SOV_NT_L_REL, where(vot_bin_da == 2, od.SOV_NT_M_REL, od.SOV_NT_H_REL))
+  s2_dist: where(vot_bin_s2 == 1, od.HOV2_L_DIST, where(vot_bin_s2 == 2, od.HOV2_M_DIST, od.HOV2_H_DIST))
+  s2_time: where(vot_bin_s2 == 1, od.HOV2_L_TIME, where(vot_bin_s2 == 2, od.HOV2_M_TIME, od.HOV2_H_TIME))
+  s2_toll: where(vot_bin_s2 == 1, od.HOV2_L_TOLLCOST, where(vot_bin_s2 == 2, od.HOV2_M_TOLLCOST, od.HOV2_H_TOLLCOST))
+  s2_rel: where(vot_bin_s2 == 1, od.HOV2_L_REL, where(vot_bin_s2 == 2, od.HOV2_M_REL, od.HOV2_H_REL))
+  s3_dist: where(vot_bin_s3 == 1, od.HOV3_L_DIST, where(vot_bin_s3 == 2, od.HOV3_M_DIST, od.HOV3_H_DIST))
+  s3_time: where(vot_bin_s3 == 1, od.HOV3_L_TIME, where(vot_bin_s3 == 2, od.HOV3_M_TIME, od.HOV3_H_TIME))
+  s3_toll: where(vot_bin_s3 == 1, od.HOV3_L_TOLLCOST, where(vot_bin_s3 == 2, od.HOV3_M_TOLLCOST, od.HOV3_H_TOLLCOST))
+  s3_rel: where(vot_bin_s3 == 1, od.HOV3_L_REL, where(vot_bin_s3 == 2, od.HOV3_M_REL, od.HOV3_H_REL))
+  # the factors of self-driving cars, for trips by car on tours that used none (chooser.no_car)
+  time_share: where(chooser.no_car, 0.75, 1)
+  mile_cost: chooser.op_cost * where(chooser.no_car, 0.7, 1)
+  parking: chooser.parking * where(chooser.no_car, 0.5, 1)
+  terminal: (orig.terminal_time + dest.terminal_time) * where(chooser.no_car, 0.65, 1)
+  share2: where(chooser.num_participants > 1, 1, 0.57)
+  share3: where(chooser.num_participants > 1, 1, 0.37)
+  land_use_mix: orig.duden * orig.empden / max(orig.duden + orig.empden, 1e-9)
+  walks_too_far: od.walkTime >= 60
+  # ride-hail waits: one lognormal draw at each end of the trip, at most 50 minutes
+  _orig_tnc_wait: min(exp(orig.tnc_wait_mu + orig.tnc_wait_sigma * chooser.orig_tnc_draw), 50)
+  _dest_tnc_wait: min(exp(dest.tnc_wait_mu + dest.tnc_wait_sigma * chooser.dest_tnc_draw), 50)
+  _taxi_wait: min(exp(orig.taxi_wait_mu + orig.taxi_wait_sigma * chooser.orig_taxi_draw), 50)
+  # shuttles door to door: NEVs up to 3 miles, microtransit up to 4.5
+  nev_available: orig.nev > 0 and orig.nev == dest.nev and s3_dist < 3
+  microtransit_available: orig.microtransit > 0 and orig.microtransit == dest.microtransit and s3_dist < 4.5
+  has_shuttle: nev_available or microtransit_available
+  _nev_time: max(s3_dist / 17 * 60, s3_time)
+  _microtransit_time: max(s3_dist / 30 * 60, s3_time)
+  # shuttles between the home end and the stop in place of ride-hail, for TNC_LOC, TNC_PRM and TNC_MIX
+  _shuttle_dist_LOC: 25 / 60 * where(chooser.outbound, od.KNROUT_LOC_ACC, od.KNRIN_LOC_ACC)
+  _nev_LOC: where(chooser.outbound, orig.nev, dest.nev) > 0 and _shuttle_dist_LOC < 3
+  _microtransit_LOC: where(chooser.outbound, orig.microtransit, dest.microtransit) > 0 and _shuttle_dist_LOC < 4.5
+  _shuttle_dist_PRM: 25 / 60 * where(chooser.outbound, od.KNROUT_PRM_ACC, od.KNRIN_PRM_ACC)
+  _nev_PRM: where(chooser.outbound, orig.nev, dest.nev) > 0 and _shuttle_dist_PRM < 3
+  _microtransit_PRM: where(chooser.outbound, orig.microtransit, dest.microtransit) > 0 and _shuttle_dist_PRM < 4.5
+  _shuttle_dist_MIX: 25 / 60 * where(chooser.outbound, od.KNROUT_MIX_ACC, od.KNRIN_MIX_ACC)
+  _nev_MIX: where(chooser.outbound, orig.nev, dest.nev) > 0 and _shuttle_dist_MIX < 3
+  _microtransit_MIX: where(chooser.outbound, orig.microtransit, dest.microtransit) > 0 and _shuttle_dist_MIX < 4.5
+  shuttle_access_transfer: _nev_LOC or _microtransit_LOC or _nev_PRM or _microtransit_PRM or _nev_MIX or _microtransit_MIX
+  stop_transfer: where(chooser.outbound, dest.egress_transfer, orig.egress_transfer)
+  express: od.WALK_PRM_EXPIVTT
+  DRIVEALONE:
+    ivt: tf * time_share * da_time
+    rel: tf * da_rel / max(da_dist, 0.1)
+    access: tf * terminal
+    cost: mile_cost * da_dist + da_toll + parking
+  SHARED2:
+    ivt: tf * time_share * s2_time
+    rel: tf * s2_rel / max(s2_dist, 0.1)
+    access: tf * terminal
+    cost: mile_cost * s2_dist + s2_toll + parking * share2
+  SHARED3:
+    ivt: tf * time_share * s3_time
+    rel: tf * s3_rel / max(s3_dist, 0.1)
+    access: tf * terminal
+    cost: mile_cost * s3_dist + s3_toll + parking * share3
+  WALK:
+    on_foot: 1
+    walk_time: min(tf * od.walkTime, 1000)
+    walk_mix: land_use_mix
+    walk_employment: dest.empden
+  BIKE:
+    bike_logsum: max(od.BIKE_LOGSUM, -100)
+  for alt in transit:
+    total_ivt: where(out, od[alt].TOTALIVTT, od_back[alt].TOTALIVTT)
+    xfers: where(out, od[alt].XFERS, od_back[alt].XFERS)
+    xwait: tf * where(out, od[alt].XFERWAIT, od_back[alt].XFERWAIT)
+    xwalk: tf * where(out, od[alt].XFERWALK, od_back[alt].XFERWALK)
+    wait: tf * (where(out, od[alt].FIRSTWAIT, od_back[alt].FIRSTWAIT) + stop_wait + access_wait)
+    fare: where(chooser.has_transit_pass, 0, 100 * chooser.num_participants * where(out, od[alt].FARE, od_back[alt].FARE))
+    _penalty: tf * 23 * (exp(0.414 * min(xfers + stop_transfer + extra_transfer, 4)) - 1)
+  # minutes on board: rail and rapid bus minutes feel shorter, and each line-haul mode has a
+  # constant worth some minutes (commuter rail's grows with the time on it). stop_time is at the
+  # destination's end, on foot or by shuttle (stop_time_LOC on zones); walk_to_stop at the other
+  for alt in local:
+    ivt: tf * total_ivt
+    runs: total_ivt > 0
+    stop_time: where(out, dest.stop_time_LOC, orig.stop_time_LOC)
+    stop_wait: where(out, dest.stop_wait_LOC, orig.stop_wait_LOC)
+    walk_to_stop: where(out, orig.walk_time_LOC, dest.walk_time_LOC)
+  for alt in premium:
+    runs: total_ivt > 0
+    express_bonus: 10 * where(where(out, od[alt].XFERS, do[alt].XFERS) > 0, 0.5, 1)
+    stop_time: where(out, dest.stop_time_PRM, orig.stop_time_PRM)
+    stop_wait: where(out, dest.stop_wait_PRM, orig.stop_wait_PRM)
+    walk_to_stop: where(out, orig.walk_time_PRM, dest.walk_time_PRM)
+  for alt in mixed:                            # local and premium: needs a transfer
+    runs: total_ivt > 0 and xfers > 0
+    express_bonus: 10 * where(where(out, od[alt].BUSIVTT, od_back[alt].BUSIVTT) > 0, 0.5, 1)
+    stop_time: where(out, dest.stop_time_MIX, orig.stop_time_MIX)
+    stop_wait: where(out, dest.stop_wait_MIX, orig.stop_wait_MIX)
+    walk_to_stop: where(out, orig.walk_time_MIX, dest.walk_time_MIX)
+  for alt in rail:
+    cmr: where(out, od[alt].CMRIVTT, od_back[alt].CMRIVTT)
+    lrt: where(out, od[alt].LRTIVTT, od_back[alt].LRTIVTT)
+    brt: where(out, od[alt].BRTIVTT, od_back[alt].BRTIVTT)
+    _limited: where(out, od[alt].LTDEXPIVTT, od_back[alt].LTDEXPIVTT)
+    _constant: where(cmr > 10, -cmr_minutes, where(lrt > 0, lrt_constant, where(brt > 0, -5, where(express + _limited > 0, express_bonus, 0))))
+    ivt: tf * (total_ivt - 0.15 * (lrt + cmr) - 0.05 * brt + _constant + extra_ivt)
+    lrt_constant: -30
+  for alt in walk_rail:
+    cmr_minutes: min(cmr, 60) + 0.6 * max(min(cmr, 60) - 40, 0)
+  for alt in drive_rail:
+    cmr_minutes: min(45 + max(cmr - 20, 0) + 1.5 * max(cmr - 40, 0), 65)
+  WALK_PRM: {express_bonus: "10 * where(xfers > 0, 0.5, 1)"}
+  PNR_PRM: {lrt_constant: "where(out, -30, -20)"}
+  PNR_MIX: {lrt_constant: -20}
+  KNR_MIX:
+    extra_ivt: where(out, od_back.KNRIN_MIX_TOTALIVTT, 0)
+    xwalk: where(out, tf * od.KNROUT_MIX_XFERWALK, od_back.KNRIN_MIX_XFERWALK)
+  PNR_LOC:
+    xwait: where(out, tf * od.PNROUT_LOC_XFERWAIT, od_back.PNRIN_LOC_XFERWAIT)
+    near: 0.5 * tf * max(45 - 2.5 * da_dist, 0) * (chooser.primary_purpose != 'atwork') - 0.2 * dest.density_index
+  for alt in walk_transit:
+    access: tf * (walk_to_stop + stop_time)
+    walk_transfers: _penalty
+    cost: fare
+    near: 0.5 * tf * max(200 - 133 * da_dist, 0)
+  for alt in drive_transit:
+    drive_access: where(out, od[alt].ACC, od_back[alt].EGR)
+    drive_transfers: _penalty
+    drive_employment: dest.empden
+  for alt in pnr:
+    access: tf * (drive_access + stop_time)
+    cost: chooser.op_cost * drive_access * 25 / 60 + fare
+    near: 0.5 * tf * max(45 - 2.5 * da_dist, 0) * (chooser.primary_purpose != 'atwork')
+  for alt in knr:
+    access: tf * (drive_access + stop_time)
+    cost: chooser.op_cost * drive_access * 25 / 60 + fare
+  for alt in kiss_ride:
+    near: 2.5 * tf * max(10 - da_dist, 0) * (chooser.primary_purpose != 'atwork')
+  for alt in tnc_transit:
+    access_wait: where(shuttle_access, 12, where(out, _orig_tnc_wait, _dest_tnc_wait))
+    extra_transfer: shuttle_access_transfer
+    access: tf * (where(shuttle_access, max(shuttle_minutes + 6, 1.25 * shuttle_minutes), drive_access) + stop_time)
+    cost: where(shuttle_access, 0, 100 * max(3.31 + drive_access * 25 / 60 * 0.96 + drive_access * 0.33, 9.19)) + fare
+  TNC_LOC:
+    shuttle_access: _nev_LOC or _microtransit_LOC
+    shuttle_minutes: _shuttle_dist_LOC * 60 / where(_nev_LOC, 17, 30)
+  TNC_PRM:
+    shuttle_access: _nev_PRM or _microtransit_PRM
+    shuttle_minutes: _shuttle_dist_PRM * 60 / where(_nev_PRM, 17, 30)
+    xwalk: tf * od.KNROUT_PRM_XFERWALK
+  TNC_MIX:
+    shuttle_access: _nev_MIX or _microtransit_MIX
+    shuttle_minutes: _shuttle_dist_MIX * 60 / where(_nev_MIX, 17, 30)
+  TAXI:
+    ivt: tf * s2_time
+    wait: tf * _taxi_wait
+    cost: 100 * (3 + 3.3 * s2_dist + 0.46 * s2_time) + s2_toll
+  TNC_SINGLE:
+    ivt: tf * s2_time
+    wait: tf * _orig_tnc_wait
+    cost: 100 * max(3.31 + 0.96 * s2_dist + 0.33 * s2_time, 9.19) + s2_toll
+  TNC_SHARED:                                  # a NEV or microtransit shuttle
+    ivt: tf * where(nev_available, max(_nev_time + 6, 1.25 * _nev_time), max(_microtransit_time + 6, 1.25 * _microtransit_time))
+    wait: tf * 12
+    cost: 125
+    by_shuttle: 1
+  SCH_BUS:
+    ivt: 3 * tf * da_dist
+    wait: 10 * tf
+    access: 10 * tf
+  EBIKE:                                       # at 10 miles an hour, against 7.8 by bike
+    _minutes: 7.8 / 10 * od.BIKE_TIME
+    ivt: tf * _minutes
+    access: tf * where(chooser.ebike_owner, 0, 1 + orig.MicroAccessTime)
+    cost: where(chooser.ebike_owner, 0, 100 + 39 * _minutes)
+    too_far: not chooser.ebike_owner and orig.MicroAccessTime > 100
+  ESCOOTER:                                    # at 6.7 miles an hour
+    _minutes: 7.8 / 6.7 * od.BIKE_TIME
+    ivt: tf * _minutes
+    access: tf * (1 + orig.MicroAccessTime)
+    cost: 100 + 39 * _minutes
+    too_far: orig.MicroAccessTime > 100
+alternatives:
+  - DRIVEALONE
+  - SHARED2
+  - SHARED3
+  - WALK
+  - BIKE
+  - WALK_LOC
+  - WALK_PRM
+  - WALK_MIX
+  - PNR_LOC
+  - PNR_PRM
+  - PNR_MIX
+  - KNR_LOC
+  - KNR_PRM
+  - KNR_MIX
+  - TNC_LOC
+  - TNC_PRM
+  - TNC_MIX
+  - TAXI
+  - TNC_SINGLE
+  - TNC_SHARED
+  - SCH_BUS
+  - EBIKE
+  - ESCOOTER
+utilities:
+  - p.coef_ivt[purpose] * (ivt + near)         # near: ABM3 favours transit for short trips
+  - p.coef_rel[purpose] * rel
+  - p.coef_wait[purpose] * wait
+  - p.coef_xwait[purpose] * xwait
+  - p.coef_xwalk[purpose] * xwalk
+  - p.coef_acctime[purpose] * access
+  - p.coef_xfer[purpose] * walk_transfers
+  - p.coef_xferdrive[purpose] * drive_transfers
+  - p.coef_income[purpose] * cost / cost_sensitivity
+  # walking and cycling
+  - p.coef_walkTime[purpose] * walk_time
+  - p.coef_oMix_nmot[purpose] * walk_mix
+  - p.coef_dEmpDen_nmot[purpose] * walk_employment
+  - p.coef_age1to5_nmot[purpose] * on_foot * (chooser.age >= 1 and chooser.age <= 5)
+  - p.coef_age6to12_nmot[purpose] * on_foot * (chooser.age >= 6 and chooser.age <= 12)
+  - p.coef_age13to15_nmot[purpose] * on_foot * (chooser.age >= 13 and chooser.age <= 15)
+  - p.walk_tour_too_far * on_foot * walks_too_far
+  - p.coef_bikeLogsum * bike_logsum
+  - p.micro_access_too_far * too_far
+  # the person and the household
+  - p.coef_dEmpDen_dTran[purpose] * drive_employment
+  - p.coef_female[purpose, alt] * chooser.female
+  - p.coef_hhsize3[purpose, alt] * (chooser.hhsize == 3)
+  - p.coef_hhsize4p[purpose, alt] * (chooser.hhsize > 3)
+  # calibration constants
+  - p.calib_individual[tour_by, purpose, alt] * (not chooser.joint_tour)
+  - p.calib_joint[tour_by, purpose, alt] * chooser.joint_tour
+  - p.calib_first[tour_by, purpose, alt] * (chooser.outbound and chooser.trip_num == 1 and chooser.trip_count > 1)
+  - p.calib_last[tour_by, purpose, alt] * (not chooser.outbound and chooser.trip_num == chooser.trip_count and chooser.trip_count > 1)
+  - p.calib_no_auto[tour_by, purpose, alt] * (chooser.auto_ownership == 0)
+  - p.calib_few_autos[tour_by, purpose, alt] * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_adults)
+  - p.calib_shuttle * by_shuttle
+# the modes open to a trip, by the tour's mode (tour_by)
+availability:
+  DRIVEALONE: >-
+    (chooser.age >= 16 or chooser.no_car and chooser.age >= 13) and chooser.num_participants == 1
+    and (chooser.tour_by == 'drive_alone'
+      or (chooser.tour_by == 'shared2' or chooser.tour_by == 'shared3') and chooser.primary_purpose != 'school'
+      or chooser.tour_by == 'walk_transit' and (chooser.primary_purpose == 'atwork'
+        or chooser.primary_purpose in ['work', 'univ', 'school'] and not chooser.has_stops_at_end))
+  SHARED2: >-
+    chooser.num_participants <= 2
+    and (chooser.tour_by in ['shared2', 'shared3', 'walk_transit']
+      or chooser.tour_by == 'bike' and (chooser.joint_tour or chooser.primary_purpose not in ['social', 'eatout', 'othdiscr']))
+  SHARED3: >-
+    chooser.num_participants != 2
+    and (chooser.tour_by in ['shared3', 'walk_transit']
+      or chooser.tour_by == 'bike' and (chooser.joint_tour or chooser.primary_purpose not in ['social', 'eatout', 'othdiscr']))
+  WALK: >-
+    chooser.tour_by == 'walk'
+    or not walks_too_far and (chooser.tour_by in ['shared2', 'shared3', 'walk_transit']
+      or chooser.tour_by == 'bike' and (chooser.joint_tour or chooser.primary_purpose in ['work', 'univ', 'school', 'atwork']))
+  BIKE: chooser.tour_by == 'bike' and od.BIKE_TIME > 0
+  for alt in walk_transit: chooser.tour_by == 'walk_transit' and runs
+  for alt in pnr: chooser.tour_by == 'pnr' and runs and chooser.auto_ownership > 0 and chooser.age >= 16
+  for alt in knr: chooser.tour_by == 'knr' and runs
+  for alt in tnc_transit: chooser.tour_by == 'tnc_transit' and runs and chooser.age >= 12
+  TAXI: chooser.tour_by == 'ride_hail'
+  TNC_SINGLE: chooser.tour_by == 'ride_hail'
+  TNC_SHARED: chooser.tour_by == 'ride_hail' and has_shuttle
+  SCH_BUS: chooser.tour_by == 'school_bus' and chooser.tour_type == 'school' and chooser.ptype != 3
+  EBIKE: chooser.tour_by == 'ebike' and od.BIKE_TIME > 0
+  ESCOOTER: chooser.tour_by == 'escooter' and od.BIKE_TIME > 0
+nests:
+  root: [AUTO, NONMOTORIZED, MICROMOBILITY, TRANSIT, RIDEHAIL, SCH_BUS]
+  AUTO: autos
+  NONMOTORIZED: [WALK, BIKE]
+  MICROMOBILITY: [EBIKE, ESCOOTER]
+  TRANSIT: [WALKACCESS, PNRACCESS, KNRACCESS, TNCACCESS]
+  WALKACCESS: walk_transit
+  PNRACCESS: pnr
+  KNRACCESS: knr
+  TNCACCESS: tnc_transit
+  RIDEHAIL: [TAXI, TNC_SINGLE, TNC_SHARED]

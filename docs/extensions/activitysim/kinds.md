@@ -46,6 +46,10 @@ the tours column `<prefix>_<level>` (prefix `vehicle_occup` by default; 3.5 beco
   with: {levels: [1, 2, 3.5]}
 ```
 
+`keep: [auto_operating_cost]` also writes those columns of the chosen vehicle, such as
+`vehicle_occup_1_auto_operating_cost`, for later models to read; they are null for
+`non_hh_veh`.
+
 ## cdap
 
 ActivitySim's daily activity pattern. The project's spec is a `type: joint` model

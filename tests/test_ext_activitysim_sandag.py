@@ -1,7 +1,9 @@
 """The activitysim extension's SANDAG ABM3 project: it lints clean without its data, and
 its input adapter stores skims between large zones and between pairs of small zones apart."""
 
+import csv
 import importlib.util
+import re
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +30,31 @@ def inputs():
 def test_project_lints_clean():
     d = describe(SANDAG)
     assert not d.problems, d.problems
+
+
+@pytest.mark.parametrize(
+    ("model", "column"), [("tour_mode_choice", "tour_purpose"), ("trip_mode_choice", "primary_purpose")]
+)
+def test_value_of_time_uses_the_coefficients_own_ratio(model, column):
+    """The specs write coef_ivt / coef_income of each purpose as numbers: they must agree with the file."""
+    models = SANDAG / "packages" / "activitysim" / "models"
+    rows = list(csv.DictReader((models / f"{model}.csv").open()))
+    coefs = {
+        (r["name"], purpose): float(r["value"])
+        for r in rows
+        if r["name"] in ("coef_ivt", "coef_income")
+        for purpose in r["index"].split("|")
+    }
+    line = re.search(r"_ivt_per_cost: (.*)", (models / f"{model}.yaml").read_text()).group(1)
+
+    def where(condition, yes, no):
+        return yes if condition else no
+
+    for purpose in {p for _, p in coefs}:
+        chooser = type("Chooser", (), {column: purpose})
+        ratio = eval(line, {"chooser": chooser, "where": where})
+        want = coefs["coef_ivt", purpose] / coefs.get(("coef_income", purpose), coefs.get(("coef_income", "*"), 0))
+        assert ratio == pytest.approx(want, rel=1e-6), purpose
 
 
 @pytest.fixture

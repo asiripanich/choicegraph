@@ -1,0 +1,107 @@
+# SANDAG ABM3's stop frequency (stop_frequency_<purpose>.csv): how many stops each tour makes on
+# the way out and on the way back, up to three each. Coefficients depend on the tour's primary
+# purpose, and are 0 where a purpose's file leaves a term out.
+#
+# Kept as ABM3 runs it: only work, university and escort tours lose their stops on a half tour
+# with school children in the car. A child's own school tour still draws stops, which
+# escorting.trips then replaces.
+#
+# Left out, because they never apply: the terms for driving alone, shared rides and transit,
+# which look for mode names ABM3 does not have (SOV, HOV2, WALK_TRANSIT), and the terms for 2016.
+model: stop_frequency
+type: mnl
+unit: tours
+coefficients: stop_frequency.csv
+prepare:
+  derived:
+    origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
+    return_purpose: where(tour_category == 'atwork', 'work', 'home')   # the last trip back's purpose
+    miles: skim('DIST', 'MD', origin, destination)
+    is_joint: tour_category == 'joint'
+    age: person.age
+    ptype: person.ptype
+    is_student: person.is_student
+    is_worker: person.is_worker
+    has_preschool_kid: person.has_preschool_kid
+    has_school_kid: person.has_school_kid
+    has_non_worker: person.has_non_worker
+    has_retiree: person.has_retiree
+    telecommute_frequency: person.telecommute_frequency
+    income: person.household.income
+    hhsize: person.household.hhsize
+    num_children: person.household.num_children
+    num_children_5_to_15: person.household.num_children_5_to_15
+    num_nonwork_tours: person.num_tours - person.num_work_tours
+    non_mandatory_accessibility: (person.household.othdiscr_accessibility + person.household.shopping_accessibility) / 2
+    # no stops on the way to and from park and ride, kiss and ride and ride-hail to transit, nor on the school bus
+    can_stop: >-
+      not (used_transit_by_car or primary_purpose == 'school' and tour_mode == 'SCH_BUS')
+    loses_stops: primary_purpose == 'work' or primary_purpose == 'univ' or primary_purpose == 'escort'
+    can_stop_out: can_stop and not (escorts_out and loses_stops)
+    can_stop_back: can_stop and not (escorts_back and loses_stops)
+alternatives:
+  - 0out_0in
+  - 0out_1in
+  - 0out_2in
+  - 0out_3in
+  - 1out_0in
+  - 1out_1in
+  - 1out_2in
+  - 1out_3in
+  - 2out_0in
+  - 2out_1in
+  - 2out_2in
+  - 2out_3in
+  - 3out_0in
+  - 3out_1in
+  - 3out_2in
+  - 3out_3in
+keys:
+  purpose: {from: chooser.primary_purpose, values: [work, school, univ, social, shopping, eatout, escort, othmaint, othdiscr, atwork]}
+sets:
+  out_only: [1out_0in, 2out_0in, 3out_0in]
+  back_only: [0out_1in, 0out_2in, 0out_3in]
+  both: [1out_1in, 1out_2in, 1out_3in, 2out_1in, 2out_2in, 2out_3in, 3out_1in, 3out_2in, 3out_3in]
+attributes:
+  for alt in out_only: {one_way: 1}
+  for alt in back_only: {one_way: 1}
+utilities:
+  - p.constant[purpose, alt]
+  - p.calib[purpose, alt] * (not chooser.is_joint)
+  - p.calib_joint[purpose, alt] * chooser.is_joint
+  - p.joint[purpose, alt] * chooser.is_joint
+  - p.part_time[purpose, alt] * (chooser.ptype == 2)
+  - p.student[purpose, alt] * chooser.is_student
+  - p.worker[purpose, alt] * chooser.is_worker
+  - p.age_5_18[purpose, alt] * (chooser.age >= 5 and chooser.age < 19)
+  - p.age_19_34[purpose, alt] * (chooser.age >= 19 and chooser.age < 35)
+  - p.age_35_44[purpose, alt] * (chooser.age >= 35 and chooser.age < 45)
+  - p.age_45_54[purpose, alt] * (chooser.age >= 45 and chooser.age < 55)
+  - p.age_55_64[purpose, alt] * (chooser.age >= 55 and chooser.age < 65)
+  - p.age_65_79[purpose, alt] * (chooser.age >= 65 and chooser.age < 80)
+  - p.age_80_plus[purpose, alt] * (chooser.age >= 80)
+  - p.preschool_kid[purpose, alt] * chooser.has_preschool_kid
+  - p.school_kid[purpose, alt] * chooser.has_school_kid
+  - p.non_worker[purpose, alt] * chooser.has_non_worker
+  - p.retiree[purpose, alt] * chooser.has_retiree
+  - p.income_under_15k[purpose, alt] * (chooser.income < 15000)
+  - p.hhsize_3[purpose, alt] * (chooser.hhsize == 3)
+  - p.hhsize_4_plus[purpose, alt] * (chooser.hhsize >= 4)
+  - p.kids_5_to_15[purpose, alt] * chooser.num_children_5_to_15
+  - p.children[purpose, alt] * chooser.num_children
+  - p.nonwork_tours[purpose, alt] * chooser.num_nonwork_tours
+  - p.accessibility[purpose, alt] * chooser.non_mandatory_accessibility
+  - p.telecommute_2_4_days[purpose, alt] * (chooser.telecommute_frequency == '2_4_days_week')
+  - p.eat[purpose, alt] * (chooser.tour_type == 'eat')
+  - p.start_morning[purpose, alt] * (chooser.start < 19)
+  - p.start_afternoon[purpose, alt] * (chooser.start >= 19 and chooser.start < 29)
+  - p.hours[purpose, alt] * chooser.duration / 2
+  - p.miles[purpose, alt] * chooser.miles
+  - p.walk_or_bike[purpose, alt] * (chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE')
+  - p.school_bus[purpose, alt] * (chooser.tour_mode == 'SCH_BUS')
+  # stops on the half tour without the children, when the other half takes them to or from school
+  - p.escorting_free_leg * one_way * (chooser.primary_purpose == 'escort' and (chooser.escorts_out or chooser.escorts_back))
+availability:
+  for alt in out_only: chooser.can_stop_out
+  for alt in back_only: chooser.can_stop_back
+  for alt in both: chooser.can_stop_out and chooser.can_stop_back
