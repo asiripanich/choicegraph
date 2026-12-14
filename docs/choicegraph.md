@@ -395,7 +395,7 @@ window per owner (person, joint tour, parent tour) with ActivitySim's period
 states and exposes chooser x alternative features to specs under a namespace
 registered in `DataContext.timetables`, for example `tt.fits` (use it as the
 availability), `tt.adjacent_before`, `tt.adjacent_after`, `tt.ends_at_start`,
-`tt.begins_at_end` and `tt.remaining`. `schedule_rounds(...)` chooses round by
+`tt.begins_at_end`, `tt.remaining` and `tt.longest_free`. `schedule_rounds(...)` chooses round by
 round (first tours, then second tours), writes each choice into the windows,
 and fills `<col>_previous` for the next round. Joint tours read the union of
 their members' windows and write to all of them.
