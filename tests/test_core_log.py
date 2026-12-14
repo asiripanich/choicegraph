@@ -209,7 +209,11 @@ def family(tmp_path):
     (root / "package.yaml").write_text("""package: f
 entities:
   households: {key: hh_id}
-  persons: {key: person_id, links: {household: {to: households, dated: true}}}
+  persons:
+    key: person_id
+    links: {household: {to: households, dated: true}}
+    # no skims are loaded, as in a saved run: following links must not work this out
+    derived: {km: "skim('dist', 'AM', person_id, person_id)"}
   tours: {key: tour_id, links: {person: {to: persons}}}
   firms: {key: firm_id}
 """)

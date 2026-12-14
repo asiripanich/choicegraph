@@ -156,3 +156,11 @@ def _departs(trips, stops) -> np.ndarray:
         .otherwise(pl.col("first") + pl.col("before"))
     ).sort("trip_id")
     return t["depart"].to_numpy().astype(np.int64)
+
+
+def reads(model, options) -> dict[str, list[str]]:
+    """The tours' hours and the trips' order, for the graph."""
+    return {"tours": ["start", "end"], "trips": ["tour", "direction", "trip_num", "trip_count"]}
+
+
+leg_departures.reads = reads  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr

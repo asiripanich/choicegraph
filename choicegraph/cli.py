@@ -1,7 +1,7 @@
 """The choicegraph command.
 
 choicegraph graph   examples/urban                  # Mermaid text to stdout
-choicegraph graph   examples/urban -o urban.html    # drawing, lint and Mermaid in one page
+choicegraph graph   examples/urban -o urban.html    # an interactive page, with lint and Mermaid
 choicegraph graph   examples/urban -o urban.svg     # also .dot, .json, .mmd, .md
 choicegraph lint    examples/urban
 choicegraph run     examples/urban --out runs/base  # the run order in project.yaml
@@ -48,13 +48,13 @@ def _pairs(items: list[str] | None, flag: str) -> dict:
 
 
 def cmd_graph(args) -> int:
-    from .core.graph import FORMATS, SUFFIX, describe, to_html, to_svg
+    from .core.graph import FORMATS, SUFFIX, describe, to_svg
 
     g = describe(args.project, _packages(args.packages))
     fmt = args.format or (SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
     if fmt is None:
         raise SystemExit(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(FORMATS)})")
-    text = {"svg": to_svg, "html": to_html}[fmt](g, io=True) if args.io and fmt in ("svg", "html") else FORMATS[fmt](g)
+    text = to_svg(g, io=True) if args.io and fmt == "svg" else FORMATS[fmt](g)
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
     if args.out:
@@ -253,7 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument(
         "--io",
         action="store_true",
-        help="in .svg and .html, also draw a line from each step to the entities it chooses, chooses from and writes",
+        help="in .svg, also draw a line from each step to the entities it chooses, chooses from and writes",
     )
     g.set_defaults(fn=cmd_graph)
 

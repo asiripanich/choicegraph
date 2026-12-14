@@ -126,6 +126,24 @@ def move_out(step, model, compiled):
     return result
 
 
+def _moves(model, options) -> dict[str, list[str]]:
+    """Who lives where, and households that start or end, for lint and the graph."""
+    return {hh.PERSONS: ["household"], hh.HOUSEHOLDS: ["*"]}
+
+
+def _pairs(model, options) -> dict[str, list[str]]:
+    return {**_moves(model, options), hh.PERSONS: ["household", "partner"]}
+
+
+def _family(model, options) -> dict[str, list[str]]:
+    return {hh.PERSONS: ["household", "partner", "mother", "father", "age"]}
+
+
+couple.writes, couple.reads = _pairs, _family  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+separate.writes, separate.reads = _pairs, _family  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+move_out.writes = _moves  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr
+
+
 def _named(step, model, compiled, choosers):
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     return run_named(

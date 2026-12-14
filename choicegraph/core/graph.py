@@ -14,7 +14,8 @@ step.table("firms") or world.update("buildings", ...) that touch something it do
 not name are problems.
 
 The SVG is laid out here (lanes per package in run order, entities on the
-right, inputs on the left), so drawing needs no Graphviz and no network.
+right, inputs on the left), so drawing needs no Graphviz and no network. The HTML page
+(graph_page/) draws `g.depends` instead: which steps feed which, stage by stage.
 """
 
 from __future__ import annotations
@@ -31,8 +32,9 @@ from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec
 from ..yaml_lines import at_file
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
-from .contract import LOG, contract
+from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
+from .depends import ALL, Dependency, Touched, dependencies, label, read_by
 from .extensions import find_kind, package_roots
 
 if TYPE_CHECKING:
@@ -51,6 +53,8 @@ class Node:
     package: str | None = None
     order: int | None = None  # step number inside its package
     detail: list[str] = field(default_factory=list)
+    stage: str | None = None  # the stage a step belongs to (stage: in package.yaml)
+    writes: list[str] = field(default_factory=list)  # what a step writes, column by column
 
 
 @dataclass
@@ -73,6 +77,7 @@ class SystemGraph:
     descriptions: dict[str, str] = field(default_factory=dict)
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: list[Edge] = field(default_factory=list)
+    depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in depends.py
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
 
@@ -84,6 +89,13 @@ class SystemGraph:
         e = Edge(*args, **kw)
         if e.src in self.nodes and e.dst in self.nodes and e not in self.edges:
             self.edges.append(e)
+
+    @property
+    def packages_in_order(self) -> list[str]:
+        """The packages as a year runs them; those that run in the base year only come first."""
+        return list(
+            dict.fromkeys([*(p for p in self.base if p not in self.each_year), *self.each_year, *self.packages])
+        )
 
     @property
     def run_order(self) -> str:
@@ -124,14 +136,24 @@ class _Scan:
     log_records: bool = False  # step.log.record
 
 
-def _kind_writes(step: StepDecl) -> dict[str, list[str]]:
-    """Columns a model kind writes instead of a choice (entity -> names), when the
-    kind says: its function's `writes(model)`. Problems are reported elsewhere."""
+def _kind(step: StepDecl, side: str) -> dict[str, list[str]]:
+    """What a model kind reads or writes besides its spec and its choice (entity -> columns
+    and links, or ALL for new rows), when the kind says: its function's `reads(model,
+    options)` and `writes(model, options)`, given the step's with: options. Options it
+    cannot use are the kind's to refuse when it runs, so here they say nothing."""
     try:
-        writes = getattr(find_kind(step.options["kind"]), "writes", None)
-        return writes(load_model(step.target)) if writes else {}
-    except (SpecError, OSError):
+        says = getattr(find_kind(step.options["kind"]), side, None)
+        return says(load_model(step.target), step.options.get("with") or {}) if says else {}
+    except (SpecError, OSError, KeyError, TypeError, AttributeError):
         return {}
+
+
+def _chooses(step: StepDecl) -> bool:
+    """False for a kind that works out columns and makes no choice (`chooses = False` on it)."""
+    try:
+        return getattr(find_kind(step.options["kind"]), "chooses", True)
+    except SpecError:
+        return True
 
 
 def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
@@ -258,8 +280,10 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
             detail.append("weighted rows")
         if e.alias:
             detail.append(f"in specs: {e.alias}")
-        g.add(Node(_eid(e.name), "entity", e.name, detail=detail))
         used = sorted({f"{n}@{p}" for src in e.derived.values() for n, p in cexpr.skims_used(cexpr.parse(src))})
+        if used:
+            detail.append("derived from skims: " + ", ".join(used))
+        g.add(Node(_eid(e.name), "entity", e.name, detail=detail))
         if used:  # derived columns that read skims (skim(...))
             g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
             g.edge("skims", _eid(e.name), "skims", ", ".join(used))
@@ -309,15 +333,17 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
                 column = spec if isinstance(spec, str) else next(iter(spec))
                 made.setdefault("*", set()).add(column)
             if step.kind == "model" and "kind" in step.options:  # columns a kind writes
-                for ent, cols in _kind_writes(step).items():
-                    made.setdefault(ent, set()).update(cols)
+                for ent, cols in _kind(step, "writes").items():
+                    made.setdefault(ent, set()).update(c for c in cols if c != ALL)
 
+    touched: dict[str, Touched] = {}
     for name in names:
         pkg = decl.packages.get(name)
         if pkg is None:
             continue
         for i, step in enumerate(pkg.steps):
-            _add_step(g, decl, pkg, i, step, scans, made, aliases)
+            t = touched[_sid(name, i)] = Touched(_sid(name, i), name, step.options.get("loop"))
+            _add_step(g, decl, t, pkg, i, step, scans, made, aliases)
             if i:
                 g.edge(_sid(name, i - 1), _sid(name, i), "next")
             loop = next((lp for lp in pkg.loops if lp.first <= i <= lp.last), None)
@@ -336,6 +362,11 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
     g.problems = [_at_step(p, decl, names) for p in g.problems]
+    ran = [t for p in g.packages_in_order for t in touched.values() if t.package == p and t.step in g.nodes]
+    for t in ran:
+        g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
+        g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
+    g.depends = dependencies(decl, ran, yearly=g.years is not None)
     return g
 
 
@@ -361,21 +392,30 @@ def _at_step(problem: str, decl: Declarations, names) -> str:
 
 
 def _add_step(
-    g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step: StepDecl, scans: dict, made: dict, aliases: dict
+    g: SystemGraph,
+    decl: Declarations,
+    t: Touched,
+    pkg: PackageDecl,
+    i: int,
+    step: StepDecl,
+    scans: dict,
+    made: dict,
+    aliases: dict,
 ) -> None:
     where = f"{pkg.name}.steps[{i}]"
     sid = _sid(pkg.name, i)
     if step.kind == OD_MATRICES:
-        _add_od_step(g, decl, pkg, i, step, made)
+        _add_od_step(g, decl, t, pkg, i, step, made)
         return
     if step.kind == "python":
         s = scans[(pkg.name, step.target)]
         detail = [step.options.get("description") or s.doc or "python step"]
         node = g.add(Node(sid, "python", step.label, pkg.name, i + 1, detail))
-        named = _python_edges(g, decl, sid, step, s, where)
+        named = _python_edges(g, decl, t, sid, step, s, where, made)
         if named:
             node.detail.append("reads " + ", ".join(named))
         declared = step.options.get("skims") or []
+        t.read("skims", declared)
         if s.world_skims:
             g.problems.append(
                 f"{where} {step.label}: reads skims through the world; name them under skims: "
@@ -411,6 +451,8 @@ def _add_step(
     g.notes += [n for p in parts for n in getattr(p, "notes", ()) if n not in g.notes]
 
     spec: JointSpec | ChoiceModel
+    own: set[str] = set()  # columns the model's prepare: makes for itself
+    prepared = Touched(sid, pkg.name)
     if isinstance(model, JointModel):  # CDAP: members of a group choose together
         spec, chooser, alts, measures = model.spec, model.choosers, None, []
         sp = model.spec
@@ -425,12 +467,13 @@ def _add_step(
                     f"{where} {sp.name}: member {sp.member!r} should be {chooser}'s key {decl.entities[chooser].key!r}"
                 )
             filled = {sp.order} if "kind" in step.options else set()  # a kind may rank the members itself
+            t.read(chooser, {c for c in (sp.group, sp.member_type, sp.order) if c and c not in filled})
             for col in (sp.order, sp.member_type):
                 if col and col not in known | filled:
                     g.problems.append(f"{where} {sp.name}: reads {chooser}.{col}, which {chooser} does not declare")
         ranked = {**made, chooser: made.get(chooser, set()) | {sp.order}} if "kind" in step.options else made
         for part in model.parts():  # a member model may read the rank the kind fills
-            _check_named_refs(g, decl, where, part, part.requires(), ranked, aliases)
+            _check_named_refs(g, decl, t, where, part, part.requires(), ranked, aliases)
     elif isinstance(model, EntityChoice):
         spec = model.spec
         chooser, alts = model.chooser, model.alternatives
@@ -447,16 +490,18 @@ def _add_step(
         if alts not in decl.entities:
             g.problems.append(f"{where} {spec.name}: alternatives {alts!r} is not a declared entity")
         else:
-            _check_attrs(g, decl, where, spec.name, alts, reads["alternatives"], made, "alternatives")
+            _check_attrs(g, decl, t, where, spec.name, alts, reads["alternatives"], made, "alternatives")
         if chooser in decl.entities:
-            _check_attrs(g, decl, where, spec.name, chooser, reads["chooser"], made, "chooser")
+            _check_attrs(g, decl, t, where, spec.name, chooser, reads["chooser"], made, "chooser")
         for m in model.measures + list(model.match.measures if model.match else ()):
             if m.measure not in decl.measures:
                 g.problems.append(f"{where} {spec.name}: reads {m.measure}, which no loaded package publishes")
             elif m.measure not in pkg.reads:
                 g.problems.append(f"{where} {spec.name}: reads {m.measure}; list it under reads: in package.yaml")
         measures = [m.measure for m in model.measures]
+        t.read("measures", [m.measure for m in model.measures + list(model.match.measures if model.match else ())])
         refs = spec.requires()
+        t.read("skims", [r.name for r in refs if r.ns in SKIM_NS])
     else:
         spec = model
         chooser, alts = model.choosers, model.alternatives_from
@@ -470,15 +515,16 @@ def _add_step(
             detail.append("reads " + ", ".join(uses))
         prep = model.prepare
         if prep is not None:  # columns this model makes, for itself only
-            made = {**made, chooser: made.get(chooser, set()) | set(prep.columns)}
-            own = [c for c in prep.columns if not prep.lookup or c not in prep.lookup.columns]
-            if own:
-                detail.append("prepares " + ", ".join(own))
+            own = set(prep.columns)
+            made = {**made, chooser: made.get(chooser, set()) | own}
+            shown_own = [c for c in prep.columns if not prep.lookup or c not in prep.lookup.columns]
+            if shown_own:
+                detail.append("prepares " + ", ".join(shown_own))
             if prep.lookup:
                 detail.append(f"draws from {Path(prep.lookup.table).name} by " + ", ".join(prep.lookup.keys))
-            _check_prepare(g, decl, pkg, where, model, made)
-        _check_logsums(g, decl, where, model, made, aliases, detail)
-        _check_sample(g, decl, where, model, made, aliases, detail)
+            _check_prepare(g, decl, prepared, pkg, where, model, made)
+        _check_logsums(g, decl, t, where, model, made, aliases, detail)
+        _check_sample(g, decl, t, where, model, made, aliases, detail)
         seq = model.sequence
         if seq is not None:  # rounds fill <carry>_previous on the choosers
             made = {**made, chooser: made.get(chooser, set()) | set(seq.previous_columns)}
@@ -492,18 +538,29 @@ def _add_step(
             if seq.keep:  # later steps read the kept times
                 made.setdefault(chooser, set()).update(seq.keep)
                 detail.append("keeps " + ", ".join(seq.keep))
+                t.write(chooser, seq.keep)
             known = _known(decl, chooser) | made[chooser] | made.get("*", set()) if chooser in decl.entities else None
             for col in {seq.rounds, seq.previous_by} - {seq.timetable, None}:
                 if known is not None and col not in known:
                     g.problems.append(
                         f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare"
                     )
-            link = decl.link(chooser, seq.timetable) if seq.timetable else True
-            if link is None:
-                g.problems.append(
-                    f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}"
-                )
-        _check_named_refs(g, decl, where, model, refs, made, aliases)
+            t.read(chooser, {seq.rounds, seq.previous_by, seq.timetable} - {None})
+            if seq.timetable:
+                link = decl.link(chooser, seq.timetable)
+                if link is None:
+                    g.problems.append(
+                        f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}"
+                    )
+                elif not seq.inside:  # the year's windows, which every such model reads and fills
+                    t.read("timetable", [link.target])
+                    t.write("timetable", [link.target])
+        _check_named_refs(g, decl, t, where, model, refs, made, aliases)
+    t.reads = {r for r in t.reads if r[0] != chooser or r[1] not in own} | prepared.reads
+    t.write("log", [spec.name])
+    for used in (chooser, alts):
+        if used in decl.entities:  # reading a table's rows
+            t.read(used, [decl.entities[used].key])
     if chooser not in decl.entities:
         g.problems.append(f"{where} {spec.name}: chooser {chooser!r} is not a declared entity")
 
@@ -517,6 +574,7 @@ def _add_step(
             )
     if "as" in opts:
         a = opts["as"]
+        t.write(chooser, [a] if isinstance(a, str) else a)
         detail.append(f"as: {a}" if isinstance(a, str) else "as: " + ", ".join(f"{k} = {v}" for k, v in a.items()))
     if "link" in opts:
         detail.append(f"link: {opts['link']}")
@@ -542,11 +600,15 @@ def _add_step(
         a = opts["as"]
         g.edge(sid, _eid(chooser), "writes", a if isinstance(a, str) else next(iter(a)), dashed=True)
     if "kind" in opts:
-        if _kind_writes(step) and "as" not in opts:  # a kind that works out columns chooses nothing
+        if not _chooses(step):
             detail[0] = f"works out {chooser} columns; nothing is chosen"
-        for ent, cols in _kind_writes(step).items():
-            detail.append("writes " + ", ".join(f"{ent}.{c}" for c in cols))
-            g.edge(sid, _eid(ent), "writes", ", ".join(cols), dashed=True)
+            t.writes.discard(("log", spec.name))
+        for ent, cols in _kind(step, "reads").items():
+            t.read(ent, cols)
+        for ent, cols in _kind(step, "writes").items():
+            t.write(ent, cols)
+            detail.append("writes " + ", ".join(label(ent, c) for c in cols))
+            g.edge(sid, _eid(ent), "writes", ", ".join("rows" if c == ALL else c for c in cols), dashed=True)
     if "link" in opts:
         link = decl.link(chooser, opts["link"])
         if link is None:
@@ -558,8 +620,9 @@ def _add_step(
                     f"but the model has {chooser} choosing {alts}"
                 )
             g.edge(sid, _eid(link.source), "writes", link.name, dashed=True)
+            t.write(link.source, [link.name])
     if "then" in opts:
-        named = _python_edges(g, decl, sid, step, scans[(pkg.name, opts["then"])], where)
+        named = _python_edges(g, decl, t, sid, step, scans[(pkg.name, opts["then"])], where, made)
         if named:
             detail.append(f"then {opts['then']} reads " + ", ".join(named))
 
@@ -567,7 +630,9 @@ def _add_step(
 MODELS = "@models"  # made[MODELS]: names of the models that run before a step
 
 
-def _add_od_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step: StepDecl, made: dict) -> None:
+def _add_od_step(
+    g: SystemGraph, decl: Declarations, t: Touched, pkg: PackageDecl, i: int, step: StepDecl, made: dict
+) -> None:
     """An od_matrices step: a box like a python step's, its table's edge, and checks on its columns."""
     where, sid, o = f"{pkg.name}.steps[{i}] {step.label}", _sid(pkg.name, i), step.options
     table = o["from"]
@@ -579,25 +644,36 @@ def _add_od_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, s
     ]
     if o.get("mode"):
         detail.append(f"modes from {o['mode']}")
+    elif o.get("mode_column"):
+        detail.append(f"modes from {table}.{o['mode_column']}")
     g.add(Node(sid, "python", step.label, pkg.name, i + 1, detail))
+    t.write(OD_MATRICES, [step.target])
+    if o.get("mode"):
+        t.read("log", [o["mode"]])
     if table not in decl.entities:
         g.problems.append(f"{where}: from: {table!r} is not a declared table")
         return
     g.edge(_eid(table), sid, "uses", "reads")
     known = _known(decl, table) | made.get(table, set()) | made.get("*", set())
-    for col in dict.fromkeys([legs[0][0], legs[0][1], *periods]):
+    named = [o.get("mode_column"), o.get("weight"), *(c.get("where") for c in o["classes"].values())]
+    cols = list(dict.fromkeys([legs[0][0], legs[0][1], *periods, *filter(None, named)]))
+    t.read(table, [decl.entities[table].key, *cols])
+    for col in cols:
         if col not in known:
             g.problems.append(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
     if o.get("mode") and o["mode"] not in made.get(MODELS, set()):
         g.problems.append(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
 
 
-def _python_edges(g: SystemGraph, decl: Declarations, sid: str, step: StepDecl, s: _Scan, where: str) -> list[str]:
+def _python_edges(
+    g: SystemGraph, decl: Declarations, t: Touched, sid: str, step: StepDecl, s: _Scan, where: str, made: dict
+) -> list[str]:
     """Edges for what a python step or a then: hook names under reads: and writes:, and
     problems where its names don't fit the declarations or its code touches more. The
     names it reads, for the step's box."""
     c, problems = contract(decl, step, where)
     g.problems.extend(problems)
+    _python_touches(t, decl, step, c, s, made)
     for name in sorted(c.reads):
         if name in decl.entities:
             g.edge(_eid(name), sid, "uses", "reads")
@@ -653,7 +729,40 @@ def _python_edges(g: SystemGraph, decl: Declarations, sid: str, step: StepDecl, 
     return sorted(c.reads)
 
 
-def _check_logsums(g, decl, where, model: ChoiceModel, made, aliases, detail, seen=()) -> None:
+def _python_touches(t: Touched, decl: Declarations, step: StepDecl, c: Contract, s: _Scan, made: dict) -> None:
+    """What a contract says the step reads and writes. A step that reads the choice log
+    reads the models its code or its with: options name, or every one when they name none."""
+    for name in c.reads:
+        head, _, rest = name.partition(".")
+        if name in decl.entities:
+            t.read(name, [ALL])
+        elif name in decl.measures:
+            t.read("measures", [name])
+        elif head == OD_MATRICES:
+            t.read(OD_MATRICES, [rest])
+        elif name == LOG:
+            named = {str(v) for v in _leaves(step.options.get("with"))} | s.strings
+            t.read("log", named & made.get(MODELS, set()) or [ALL])
+    for ent in c.rows:
+        t.write(ent, [ALL])
+    for ent, cols in c.columns.items():
+        t.write(ent, cols)
+    for link_id in c.links:
+        t.write(decl.links[link_id].source, [decl.links[link_id].name])
+    t.write("measures", c.measures)
+    t.write("skims", c.skims)
+    if c.log:
+        t.write("log", [ALL])
+
+
+def _leaves(value) -> list:
+    """Every plain value in nested lists and mappings."""
+    if isinstance(value, dict):
+        return [x for v in value.values() for x in _leaves(v)]
+    return [x for v in value for x in _leaves(v)] if isinstance(value, list) else [value]
+
+
+def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases, detail, seen=()) -> None:
     """Each logsum.<name> a spec reads names its spec under logsums:; that model scores
     the same choosers, so its chooser columns are checked on them too."""
     wanted = {r.name for r in model.requires() if r.ns == "logsum"}
@@ -677,13 +786,13 @@ def _check_logsums(g, decl, where, model: ChoiceModel, made, aliases, detail, se
             for r in sub.requires()
             if not (model.alternatives_from and r == dest) and not (r.ns == "chooser" and r.name in given)
         }
-        _check_named_refs(g, decl, f"{where} {model.name} logsum", as_chooser, refs, made, aliases)
+        _check_named_refs(g, decl, t, f"{where} {model.name} logsum", as_chooser, refs, made, aliases)
         if name not in wanted:
             g.problems.append(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
-        _check_logsums(g, decl, where, sub, made, aliases, [], (*seen, model.name))
+        _check_logsums(g, decl, t, where, sub, made, aliases, [], (*seen, model.name))
 
 
-def _check_sample(g, decl, where, model: ChoiceModel, made, aliases, detail) -> None:
+def _check_sample(g, decl, t: Touched, where, model: ChoiceModel, made, aliases, detail) -> None:
     """A sample model scores the same choosers, so its columns are checked on them too."""
     if not model.sample:
         return
@@ -693,11 +802,11 @@ def _check_sample(g, decl, where, model: ChoiceModel, made, aliases, detail) -> 
         g.problems.append(f"{where} {model.name}: sample: {exc}")
         return
     detail.append(f"draws {model.sample.size} {model.alternatives_from} from {sub.name}")
-    _check_named_refs(g, decl, f"{where} {model.name} sample", sub, set(sub.requires()), made, aliases)
-    _check_logsums(g, decl, where, sub, made, aliases, [], (model.name,))
+    _check_named_refs(g, decl, t, f"{where} {model.name} sample", sub, set(sub.requires()), made, aliases)
+    _check_logsums(g, decl, t, where, sub, made, aliases, [], (model.name,))
 
 
-def _check_prepare(g, decl, pkg: PackageDecl, where, model: ChoiceModel, made) -> None:
+def _check_prepare(g, decl, t: Touched, pkg: PackageDecl, where, model: ChoiceModel, made) -> None:
     """A prepare: block reads the chooser's columns, link paths and its own columns."""
     chooser, prep = model.choosers, model.prepare
     assert prep is not None
@@ -706,11 +815,15 @@ def _check_prepare(g, decl, pkg: PackageDecl, where, model: ChoiceModel, made) -
     known = _known(decl, chooser) | made.get(chooser, set()) | made.get("*", set())
     for n, src in prep.derived.items():
         tree = cexpr.parse(src)
+        mine = {(chooser, c) for c in prep.columns if c != n}  # n may redefine a column it reads
+        t.reads |= read_by(decl, chooser, tree) - mine
+        t.read("skims", [name for name, _ in cexpr.skims_used(tree)])
         for name in sorted(cexpr.names(tree) - known):
             g.problems.append(f"{where} {model.name}: prepare {n} reads {name!r}, which {chooser} does not declare")
         for path in sorted(cexpr.paths(tree)):
             if decl.resolve_path(chooser, path, made) is None:
                 g.problems.append(f"{where} {model.name}: prepare {n}: link path {path!r} does not resolve")
+    t.read(chooser, set(prep.lookup.keys if prep.lookup else ()) - set(prep.columns))
     for col in prep.lookup.keys if prep.lookup else ():
         if col not in known:
             g.problems.append(f"{where} {model.name}: probabilities match on {col!r}, which {chooser} does not declare")
@@ -725,7 +838,8 @@ def _known(decl: Declarations, entity: str) -> set[str]:
     return set(e.columns) | set(e.derived) | {link.name for link in decl.one_links(entity)}
 
 
-def _check_attrs(g, decl, where, model, entity, names, made, role) -> None:
+def _check_attrs(g, decl, t: Touched, where, model, entity, names, made, role) -> None:
+    t.read(entity, names)
     known = _known(decl, entity) | made.get(entity, set()) | made.get("*", set())
     for n in sorted(names - known):
         g.problems.append(
@@ -733,7 +847,7 @@ def _check_attrs(g, decl, where, model, entity, names, made, role) -> None:
         )
 
 
-def _check_named_refs(g, decl, where, model: ChoiceModel, refs, made, aliases) -> None:
+def _check_named_refs(g, decl, t: Touched, where, model: ChoiceModel, refs, made, aliases) -> None:
     for r in sorted(refs, key=lambda r: (r.ns, r.name)):
         if r.ns == "chooser":
             entity = model.choosers
@@ -744,9 +858,12 @@ def _check_named_refs(g, decl, where, model: ChoiceModel, refs, made, aliases) -
         elif r.ns == "alt" and model.alternatives_from:
             entity = model.alternatives_from
         else:
+            if r.ns in SKIM_NS:
+                t.read("skims", [r.name])
             continue
         if entity not in decl.entities:
             continue
+        t.read(entity, [r.name])
         if r.name not in _known(decl, entity) | made.get(entity, set()) | made.get("*", set()):
             g.problems.append(f"{where} {model.name}: reads {r.ns}.{r.name}, which {entity} does not declare")
 
@@ -757,9 +874,10 @@ def to_json(g: SystemGraph) -> str:
         {
             "name": g.name,
             "run_order": g.run_order,
-            "packages": g.packages,
+            "packages": g.packages_in_order,
             "nodes": [asdict(n) for n in g.nodes.values()],
             "edges": [asdict(e) for e in g.edges],
+            "depends": [asdict(d) for d in g.depends],
             "problems": g.problems,
         },
         indent=1,
@@ -942,7 +1060,9 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     LANE_H = LANE_HEAD + 8 + SH + PAD
     TOP = 70
     IN_X, IN_W, IN_H = 20, 200, 70  # inputs column
-    feeds = [e for e in g.edges if e.kind in ("reads", "skims", "publishes")]
+    in_lane = {n.id for n in g.nodes.values() if n.kind in ("model", "python")}
+    # a skims line can also end at an entity (derived columns that read skims); its box says so instead
+    feeds = [e for e in g.edges if e.kind in ("reads", "skims", "publishes") and in_lane & {e.src, e.dst}]
     LANE_X = IN_X + IN_W + 40 + 9 * max(len(feeds), 1)
     steps = {p: [n for n in g.nodes.values() if n.package == p and n.kind in ("model", "python")] for p in g.packages}
     n_max = max([len(v) for v in steps.values()] + [1])
@@ -1200,29 +1320,28 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     return "\n".join(out) + "\n"
 
 
-def to_html(g: SystemGraph, io: bool = False) -> str:
-    """One self-contained page: the drawing, the problems lint found and the
-    Mermaid text (GitHub renders it in a ```mermaid block)."""
-    n = {k: sum(1 for x in g.nodes.values() if x.kind == k) for k in ("entity", "model", "python", "measure")}
-    problems = "".join(f"<li>{html.escape(p)}</li>" for p in g.problems) if g.problems else "<li>none</li>"
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>{html.escape(g.name)}: model system</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-body{{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:24px;color:#1a1a1a;background:#fff}}
-@media (prefers-color-scheme: dark){{body{{color:#eee;background:#141414}} pre{{background:#1f1f1f!important}}}}
-.wrap{{overflow:auto;border:1px solid #8884;border-radius:8px;padding:8px}}
-pre{{background:#f6f6f6;padding:12px;border-radius:6px;overflow:auto;font-size:12px}}
-p.meta{{color:#888}}
-</style></head><body>
-<h1>{html.escape(g.name)}</h1>
-<p class="meta">{n["entity"]} entities, {n["model"]} models, {n["python"]} python steps, {n["measure"]} published
-measures. Run order {html.escape(g.run_order)}. Hover a box for its full description.</p>
-<div class="wrap">{to_svg(g, io)}</div>
-<h2>Lint</h2><ul>{problems}</ul>
-<details><summary>Mermaid text</summary><pre>{html.escape(to_mermaid(g))}</pre></details>
-</body></html>
-"""
+_PAGE = Path(__file__).parent / "graph_page"
+
+
+def to_html(g: SystemGraph) -> str:
+    """One self-contained page to explore: stages that open into steps, what each step
+    reads from and feeds, the problems lint found and the Mermaid text (GitHub renders
+    it in a ```mermaid block)."""
+    kinds = [("entity", "table"), ("model", "model"), ("python", "python step"), ("measure", "published measure")]
+    found = [(sum(n.kind == kind for n in g.nodes.values()), name) for kind, name in kinds]
+    read = {name: (_PAGE / name).read_text(encoding="utf-8") for name in ("page.html", "page.js", "vis-network.min.js")}
+    slots = {
+        "name": html.escape(g.name),
+        "counts": ", ".join(f"{n} {name}{'' if n == 1 else 's'}" for n, name in found if n),
+        "run_order": html.escape(g.run_order),
+        "lint_count": f"{len(g.problems) or 'No'} lint problem{'' if len(g.problems) == 1 else 's'}",
+        "problems": "".join(f"<li>{html.escape(p)}</li>" for p in g.problems) or "<li>none</li>",
+        "mermaid": html.escape(to_mermaid(g)),
+        "data": to_json(g).replace("<", "\\u003c"),  # so no text in it can end the script
+        "vis": read["vis-network.min.js"].replace("//# sourceMappingURL=vis-network.min.js.map", ""),
+        "page": read["page.js"],
+    }
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: slots[m[1]], read["page.html"])
 
 
 FORMATS = {"mermaid": to_mermaid, "dot": to_dot, "json": to_json, "svg": to_svg, "html": to_html}

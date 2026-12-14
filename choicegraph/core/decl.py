@@ -91,6 +91,7 @@ class StepDecl:
     options: dict = field(default_factory=dict)
     file: str | None = None  # the package.yaml that lists it
     line: int | None = None  # its line there
+    stage: str = ""  # the stage it belongs to: the last stage: at or before it
 
     @property
     def at(self) -> str:
@@ -370,22 +371,43 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
 
     steps: list[StepDecl] = []
     loops: list[LoopDecl] = []
+    stage = name  # steps before the first stage: go by the package's name
+    stages: set[str] = set()
+
+    def start(new: str, where: str) -> str:
+        if new in stages:
+            raise SpecError(f"{where}: two stages are named {new!r}; a stage's steps follow one another")
+        stages.add(new)
+        return new
+
     for i, s in enumerate(raw.get("steps") or []):
         if isinstance(s, dict) and "loop" in s:
             loop = _loop(s, f"{name}.steps[{i}]", len(steps), loops)
+            start(loop.name, f"{name}.steps[{i}]")  # a loop is a stage of its own
+            stage = f"after {loop.name}"
             for j, inner in enumerate(s["loop"]["steps"]):
                 where = f"{name}.steps[{i}].loop.steps[{j}]"
                 if isinstance(inner, dict) and "loop" in inner:
                     raise SpecError(f"{where}: a loop cannot hold another loop")
+                if isinstance(inner, dict) and "stage" in inner:
+                    raise SpecError(f"{where}: a loop is one stage, named after the loop; take stage: out")
                 st = parse(inner, where)
-                st.options["loop"] = loop.name
+                st.options["loop"] = st.stage = loop.name
                 st.file, st.line = str(path), lines.get(("steps", i, "loop", "steps", j))
                 steps.append(st)
             loop.last = len(steps) - 1
             loops.append(loop)
         else:
+            if isinstance(s, dict) and "stage" in s:
+                where = f"{name}.steps[{i}]"
+                if not isinstance(s["stage"], str) or not s["stage"].strip():
+                    raise SpecError(f"{where}: stage: is a name, such as Long-term choices")
+                stage = start(s["stage"].strip(), where)
+                s = {k: v for k, v in s.items() if k != "stage"}
+            elif stage not in stages:
+                start(stage, f"{name}.steps[{i}]")
             st = parse(s, f"{name}.steps[{i}]")
-            st.file, st.line = str(path), lines.get(("steps", i))
+            st.file, st.line, st.stage = str(path), lines.get(("steps", i)), stage
             steps.append(st)
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
@@ -396,7 +418,7 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
 
 
 LOOP_KEYS = {"name", "max_iterations", "average", "until", "keep_versions", "steps", "description"}
-OD_KEYS = {"name", "from", "mode", "origin", "destination", "period", "classes", "description"}
+OD_KEYS = {"name", "from", "mode", "mode_column", "origin", "destination", "period", "weight", "classes", "description"}
 
 
 def _loop(s: dict, where: str, first: int, loops: list[LoopDecl]) -> LoopDecl:
@@ -457,9 +479,11 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
     for k in ("from", "origin", "destination", "classes"):
         if k not in body:
             raise SpecError(f"{where}: od_matrices needs {k}:")
-    for k in ("from", "origin", "destination", "mode"):
+    for k in ("from", "origin", "destination", "mode", "mode_column", "weight"):
         if k in body and not isinstance(body[k], str):
             raise SpecError(f"{where}: od_matrices {k}: names one table, column or model")
+    if "mode" in body and "mode_column" in body:
+        raise SpecError(f"{where}: od_matrices takes mode: (a model) or mode_column: (a column), not both")
     name = str(body.get("name", "demand"))
     if not name.isidentifier():
         raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
@@ -493,8 +517,10 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
         if c.get("from", table) != table:  # summed by the od_matrices step that reads its own table
             continue
         modes = [str(m) for m in _as_list(c.get("modes"))]
-        if modes and "mode" not in body:
-            raise SpecError(f"{where}: od_matrices class {cls} lists modes; name the mode model with mode:")
+        if modes and "mode" not in body and "mode_column" not in body:
+            raise SpecError(
+                f"{where}: od_matrices class {cls} lists modes; name the mode model with mode:, or the column with mode_column:"
+            )
         occupancy = c.get("occupancy") or {}
         if not isinstance(occupancy, dict) or not all(
             str(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
@@ -503,12 +529,19 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
             raise SpecError(
                 f"{where}: od_matrices class {cls}: occupancy: maps some of its modes to people per vehicle above 0"
             )
+        only = c.get("where")
+        if only is not None and not isinstance(only, str):
+            raise SpecError(f"{where}: od_matrices class {cls}: where: names a true or false column of {table}")
         mine[str(cls)] = {"modes": modes, "occupancy": {str(m): float(v) for m, v in occupancy.items()}}
+        if only is not None:
+            mine[str(cls)]["where"] = only
     if not mine:
         raise SpecError(f"{where}: od_matrices: no class is summed from {table}")
     options = {
         "from": table,
         "mode": body.get("mode"),
+        "mode_column": body.get("mode_column"),
+        "weight": body.get("weight"),
         "legs": legs,
         "classes": mine,
         "description": body.get("description", s.get("description", "")),

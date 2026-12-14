@@ -52,6 +52,7 @@ Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DAT
 benchmarks/                                         # activitysim, skims and dest_memory comparisons with results
 choicegraph/                                        # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
 choicegraph/core/                                   # general core: declarations, store, choice log, capacity, project, graph, rounds
+choicegraph/core/graph_page/                        # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                             # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                 # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
 choicegraph/extensions/activitysim/projects/mtc/    # starter project on prototype_mtc data: a demo and parity check

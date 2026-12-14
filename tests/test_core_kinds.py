@@ -32,7 +32,8 @@ def flag(step, model, compiled):
     return None
 
 
-flag.writes = lambda model: {model.choosers: ["even"]}
+flag.chooses = False
+flag.writes = lambda model, options: {model.choosers: ["even"]}
 
 KINDS = {"plain": plain, "flag": flag}
 """
