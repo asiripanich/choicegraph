@@ -42,6 +42,42 @@ as rough. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every
   `od_matrices` steps sum. With all 24,000 trips in it, walking hid the car trips, so the
   loop sums the drivers' trips and the full matrices are summed once after it.
 
+## The whole region
+
+`region.py` draws a sample of households from ActivitySim's full MTC example (1,454 zones,
+2.8 million households) as a data folder for `run_loop.py`, which scales its trips to
+every household:
+
+```bash
+python benchmarks/aequilibrae/region.py CACHE_DIR REGION --households 30000   # downloads 1.0 GB once
+python benchmarks/aequilibrae/run_loop.py REGION WORK --iterations 2
+```
+
+On a sample, school and workplace location run without shadow pricing. ActivitySim's
+simulation method closes a zone for good once its share of the choosers passes its share
+of the target, and a sample has only a few choosers in each zone. Most zones close, and
+the last open ones fill: with 30,000 households, two zones near Gilroy drew 10 to 15 times
+their share of the region's jobs, their one-lane roads ran at over 1,000 times their
+empty-road time, and the AM and PM assignments stopped at the 500-iteration cap above the
+1e-4 gap.
+
+2026-12-14, 30,000 households, two rounds of the loop, in a Linux container with 4 cores
+and 15 GB (`results/mtc_region_30k.json`):
+
+| | round 1 | round 2 |
+| --- | --- | --- |
+| assignment iterations (EA, AM, MD, PM, EV) | 2, 47, 18, 42, 7 | 2, 37, 18, 38, 7 |
+| worst final gap (the target is 1e-4) | 1.0e-4 | 9.9e-5 |
+| road assignment and its skims | 3.3 minutes | 3.0 minutes |
+| car trips that moved since the round before | | 9.5% |
+
+- The whole run took 15 minutes. Peak memory read 10.5 GB, most of it the skims, which
+  are mapped from disk; the memory in use never passed 4.4 GB.
+- Two rounds don't settle the trips: 9.5% moved, against the 1% the loop stops at.
+- AM driving times between zones average 51 minutes, against 59 in the example's own
+  skims (14 and 15 by trip). Trucks and trips from outside the region are left out.
+- The 25-zone results above were run before this change, with shadow pricing.
+
 ## Where this differs from MTC's assignment
 
 - MTC uses Akcelik's delay curve on roads other than freeways. AequilibraE takes one kind
