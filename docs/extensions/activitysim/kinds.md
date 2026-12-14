@@ -74,8 +74,8 @@ prototype_mtc runs without it; uncomment it to run it. Its member spec
 `cdap_joint_tour_coefficients.csv`. On 2,000 MTC households over 3 seeds, every joint
 utility matches ActivitySim's for households of 2 to 5 members (largest difference 7e-15),
 with the two inputs below at 0 on both sides.
-Two terms are left at 0: shopping accessibility, which the MTC households now carry from
-disaggregate accessibility, and the work tour logsum, which nothing feeds CDAP yet.
+Two terms are left at 0: shopping accessibility, which comes from disaggregate
+accessibility (off in the MTC project), and the work tour logsum, which nothing feeds CDAP yet.
 
 ## departures
 
