@@ -10,13 +10,14 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 from choicegraph import compile_model, load_spec  # noqa: E402
-from choicegraph.data import PeriodGroups  # noqa: E402
+from choicegraph.data import DataContext, PeriodGroups  # noqa: E402
 from choicegraph.engine import BoundModel  # noqa: E402
 from choicegraph.spec import Ref  # noqa: E402
 from toy_data import build_context, build_fractional_context  # noqa: E402
@@ -111,6 +112,26 @@ def test_destination_model_with_logsums_matches_the_reference(ctx, monkeypatch):
 @pytest.mark.parametrize("spec", ["specs/car_ownership.yaml"])
 def test_fractional_segments_match_the_reference(spec, monkeypatch):
     _check_same(compile_model(load_spec(EX / spec)), build_fractional_context(), monkeypatch)
+
+
+@pytest.mark.parametrize("ages", [90, 3000], ids=["few keys", "more keys than choosers"])
+def test_indexed_coefficients_match_the_reference(tmp_path, monkeypatch, ages):
+    rng = np.random.default_rng(5)
+    n = 1500
+    age, band = rng.integers(0, ages, n), rng.choice(["low", "high"], n)
+    (tmp_path / "c.csv").write_text(
+        "name,index,value\n" + "".join(f"b,{a}/{g},{rng.normal()}\n" for a in range(ages) for g in ("low", "high"))
+    )
+    (tmp_path / "mode.yaml").write_text(
+        "model: mode\nunit: persons\nalternatives: [walk, car]\nattributes: {walk: {walks: 1}}\n"
+        'utilities: ["walks * p.b[chooser.age, chooser.band]"]\ncoefficients: c.csv\n'
+    )
+    persons = pl.DataFrame({"person_id": np.arange(n), "age": age, "band": band})
+    _check_same(
+        compile_model(load_spec(tmp_path / "mode.yaml")),
+        DataContext({"persons": persons}, {"persons": "person_id"}),
+        monkeypatch,
+    )
 
 
 # ---------------------------------------------------------------- skim lookups
