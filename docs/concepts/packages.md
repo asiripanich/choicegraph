@@ -113,11 +113,13 @@ with functions of the step's model and `with:` options:
 
 | on a kind | is |
 |---|---|
-| `writes` | `(model, options)` to a list of `[table, name]`: a column, a link or `rows` |
+| `writes` | `(model, options)` to `{table: [names]}`: columns and links, or `"*"` for new rows |
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing |
 
 ```python
 def run(project, step, year): ...
-run.writes = lambda model, options: [["tours", "rows"]]
+
+
+run.writes = lambda model, options: {"tours": ["*"]}
 ```
