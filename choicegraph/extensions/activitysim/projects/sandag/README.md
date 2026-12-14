@@ -48,6 +48,7 @@ zones, and a store between all of them would be thousands of gigabytes.
 | stop_frequency | `models/stop_frequency.yaml`, then `escorting.trips` | Every choice and all 641 trips are the same. ActivitySim starts 2 trips home from school at home (children who went alone and are picked up); here they start at school |
 | trip_purpose | `models/trip_purpose.yaml` | Every choice is the same |
 | trip_mode_choice | `models/trip_mode_choice.yaml`, then `escorting.trip_modes` | Every choice is the same, and the logsums to 1e-6. ActivitySim then gives 5 chauffeurs the mode of the child they take; here the child takes the chauffeur's |
+| trip_destination | `models/trip_destination.yaml` (and `_sample`), then `trips.trip_purpose_and_destination` | Every choice is the same, and the logsums to 3e-5, once the trip mode logsums read the zones ABM3 reads: for the legs to and from a stop it takes terminal times, walks to transit and densities from where the trip starts and the half tour ends, not from the stop. Here each leg reads its own two ends (and both share one ride-hail draw), which moves 40 of 165 stops |
 
 The whole project does not run end to end yet: the models above read work places and
 destination choice logsums, whose models come next (tour mode choice, then school, workplace

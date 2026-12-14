@@ -276,6 +276,10 @@ entities:
     derived:
       outbound: direction == 'out'
       primary_purpose: tour.primary_purpose
+      # where the half tour starts and ends: home (work, for an at-work subtour) and the tour's destination
+      tour_origin: where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
+      tour_leg_origin: where(outbound, tour_origin, tour.destination)
+      tour_leg_dest: where(outbound, tour.destination, tour_origin)
       tour_type: tour.tour_type
       tour_mode: tour.tour_mode
       joint_tour: tour.tour_category == 'joint'

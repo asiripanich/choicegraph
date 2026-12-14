@@ -23,12 +23,14 @@ import hashlib
 import sys
 from pathlib import Path
 
+import h5py
 import numpy as np
 import polars as pl
 
 import choicegraph
 from choicegraph.core.project import StepContext
 from choicegraph.engine import SAMPLE_KEY
+from choicegraph.spec import Ref
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
@@ -79,8 +81,15 @@ def choose(probabilities: np.ndarray, u: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------- the reference run
 class Reference:
     def __init__(self, repo: Path):
-        self.root = repo / REFERENCE
+        self.root, self.data = repo / REFERENCE, repo / "data"
         self.steps = pl.read_parquet(self.root / "checkpoints.parquet")["checkpoint_name"].to_list()
+
+    def skim(self, file: str, name: str, zones: np.ndarray) -> np.ndarray:
+        """A skim between large zones, as the repository has it."""
+        with h5py.File(self.data / file, "r") as f:
+            ids = {int(z): i for i, z in enumerate(next(iter(f["lookup"].values())))}
+            at = [ids[int(z)] for z in zones]
+            return f["data"][name][:][np.ix_(at, at)]
 
     def table(self, name: str, step: str, before: bool = False) -> pl.DataFrame | None:
         """A table as it was after a step, or just before it."""
@@ -313,12 +322,21 @@ def plain(step_name: str, column: str, label: str | None = None, table: str = "p
     return check
 
 
-def two_zone_picks(zones: pl.DataFrame, sample, size: np.ndarray, closed: np.ndarray, rand, draws: int = 30):
+def two_zone_picks(
+    zones: pl.DataFrame,
+    sample,
+    size: np.ndarray,
+    closed: np.ndarray,
+    rand,
+    draws: int = 30,
+    shut: np.ndarray | None = None,
+):
     """ActivitySim's sample for a destination model with two zone levels, from the sample model
     bound by choicegraph: draw large zones by their summed size, then in each a small zone by its
     size. size and closed (by shadow pricing) are (choosers, small zones); rand(i, n) gives n
     uniform draws of chooser i. Returns the times each small zone was drawn, the probability
-    ActivitySim corrects for, and how many draws each chooser used."""
+    ActivitySim corrects for, and how many draws each chooser used. shut: the large
+    zones closed to each chooser; ActivitySim then draws among all of them, also those of no size."""
     taz, at = np.unique(zones["TAZ"].to_numpy(), return_inverse=True)
     order = np.lexsort((zones["zone_id"].to_numpy(), at))  # small zones by large zone, then number
     U = sample.utilities() - np.log1p(size)  # what distance adds is the same across a large zone
@@ -329,11 +347,13 @@ def two_zone_picks(zones: pl.DataFrame, sample, size: np.ndarray, closed: np.nda
         left = np.bincount(at, weights=open_size, minlength=len(taz))
         kept = np.flatnonzero(total > 0)
         dist = np.full(len(taz), -np.inf)
-        dist[at[size[i] > 0]] = U[i, size[i] > 0]
+        np.maximum.at(dist, at[size[i] > 0], U[i, size[i] > 0])
+        if shut is not None:
+            dist[shut[i]] = -np.inf
         u = np.where(left[kept] > 0, dist[kept] + np.log1p(total[kept]), -np.inf)
         p = np.exp(u - u.max())
         p /= p.sum()
-        n = min(draws, len(kept))
+        n = min(draws, len(kept)) if shut is None else draws
         used[i] = 2 * n
         r = rand(i, 2 * n)
         drawn = np.sort(np.searchsorted(np.cumsum(p), r[:n], side="right").clip(max=len(kept) - 1))
@@ -490,6 +510,96 @@ def purpose(run: Replay, model: str) -> tuple[int, int]:
     return len(ids), got.filter(pl.col("ours") != pl.col("purpose")).height
 
 
+def _redo(bound, values: dict) -> None:
+    """Work out a bound model's utilities again with these values in place of what it read."""
+    bound._cache = dict(values)
+    bound.X, bound.fixed, bound.avail = bound._design()
+
+
+def mode_logsums_of_abm3(bound, on: dict[str, np.ndarray]) -> None:
+    """Make a bound trip destination model take its mode logsums as ABM3 does: what it reads of the
+    zones is where the trip starts and the half tour ends, also where the stop is one of the two,
+    and the leg on from the stop has ride-hail draws of its own (on)."""
+    rows, cols = np.nonzero(bound.picks)
+    logsums = {}
+    choosers = bound.choosers[rows]
+    ends = {"orig": choosers["origin"].to_numpy(), "dest": choosers["tour_leg_dest"].to_numpy()}
+    stop = pl.Series(bound.alt_ids[cols])
+    for name, columns in (
+        ("trip_mode_out", {"destination": stop}),
+        ("trip_mode_on", {"origin": stop, **{k: pl.Series(v[rows]) for k, v in on.items()}}),
+    ):
+        sub = bound.compiled.submodels[name]
+        pairs = choosers.with_columns(v.alias(k) for k, v in columns.items())
+        leg = sub.bind(bound.ctx, pairs, apply_filter=False, unit="trips")
+        refs = [ref for ref in sub.spec.requires() if ref.ns in ends]
+        _redo(leg, {(ref, False): bound.ctx.zone_values(ref.name, ends[ref.ns]) for ref in refs})
+        logsum = np.zeros((bound.n, bound.J))
+        logsum[rows, cols] = leg.logsums()
+        logsums[Ref("logsum", name), True] = logsum
+    _redo(bound, logsums)
+
+
+def trip_destination(run: Replay, model: str) -> tuple[int, int]:
+    """Trip destination, stop by stop from where ActivitySim's stop before was, with its own
+    two-zone sample: the logsum over the zones drawn and the zone chosen, once the mode logsums
+    read the zones ABM3's do."""
+    step = "trip_destination"
+    run.before(step)
+    theirs = run.ref.table("trips", step)
+    zones = run.cg.world.snapshot(YEAR).table("zones")
+    taz, at = np.unique(zones["TAZ"].to_numpy(), return_inverse=True)
+    large = np.zeros(zones["zone_id"].max() + 1, dtype=int)  # the large zone of each small one
+    large[zones["zone_id"].to_numpy()] = at
+    bike = run.ref.skim("traffic_skims_AM.omx", "BIKE_LOGSUM", taz)
+    used = {}
+
+    def picks(sample):
+        ids = np.asarray(sample.ids)
+        table = sample.compiled.coefficients.filter(pl.col("name").str.starts_with("size_"))
+        size = np.zeros((len(ids), zones.height))
+        for name in table["name"].unique():
+            weights = dict(table.filter(pl.col("name") == name).select("index", "value").iter_rows())
+            weight = np.array([weights.get(p, weights.get("*")) for p in sample.choosers["purpose"]], dtype=float)
+            size += weight[:, None] * zones[name.removeprefix("size_")].to_numpy()[None, :]
+        prng, base = np.random.RandomState(), _hash32("trips") + _hash32(step)
+
+        def rand(i: int, k: int) -> np.ndarray:
+            prng.seed((base + int(ids[i])) % (1 << 32))
+            return prng.rand(k)
+
+        # ABM3 closes large zones to bicycle tours by its skims between large zones
+        c = sample.choosers
+        start, end = (large[c[k].to_numpy()] for k in ("origin", "tour_leg_dest"))
+        shut = (bike[start] < -300) | (bike.T[end] < -300)
+        shut &= (c["tour_mode"] == "BIKE").to_numpy()[:, None]
+        counts, prob, done = two_zone_picks(zones, sample, size, np.zeros(size.shape, bool), rand, shut=shut)
+        used.update(zip(ids.tolist(), done.tolist(), strict=True))
+        return counts, prob, wait_draws("trips", step, ids, done)
+
+    parts = []
+    for n in sorted(theirs.filter(pl.col("trip_num") < pl.col("trip_count"))["trip_num"].unique().to_list()):
+        now = theirs.filter(pl.col("trip_num") == n)
+        run.cg.world.link("trips.origin", now["trip_id"].to_numpy(), now["origin"].to_numpy(), YEAR)
+        _, ids, bound = run.bind(model, picks=picks, only=now["trip_id"].to_list())
+        skip = np.array([used[int(i)] for i in ids])
+        u = np.array([uniform("trips", step, [i], skip=k + 12)[0] for i, k in zip(ids, skip, strict=True)])
+        zone = zones["zone_id"].to_numpy()
+        ours, logsum = zone[choose(bound.probabilities(), u)], bound.logsums()
+        _, _, bound = run.bind(model, picks=picks, only=now["trip_id"].to_list())
+        mode_logsums_of_abm3(bound, wait_draws("trips", step, ids, skip + 6))
+        like, theirs_like = zone[choose(bound.probabilities(), u)], bound.logsums()
+        parts.append(
+            pl.DataFrame({"trip_id": ids, "ours": ours, "logsum": logsum, "like": like, "like_logsum": theirs_like})
+        )
+    got = pl.concat(parts).join(theirs.select("trip_id", "destination", at="destination_logsum"), on="trip_id")
+    off = (got["like_logsum"] - got["at"]).abs()
+    print(f"  logsums differ by at most {off.max():.2g}, by over 0.001 for {(off > 1e-3).sum()}")
+    own, far = got.filter(pl.col("ours") != pl.col("destination")).height, (got["logsum"] - got["at"]).abs()
+    print(f"  with each logsum's own two zones {own} stops move and logsums differ by at most {far.max():.2g}")
+    return got.height, got.filter((pl.col("like") != pl.col("destination")) | (off > 1e-3)).height
+
+
 def trip_mode(run: Replay, model: str) -> tuple[int, int]:
     """Trip mode choice: the logsums and the choices."""
     step = "trip_mode_choice"
@@ -533,6 +643,7 @@ CHECKS = {
     "atwork_subtour_mode_choice": mode("atwork_subtour_mode_choice"),
     "stop_frequency": stops,
     "trip_purpose": purpose,
+    "trip_destination": trip_destination,
     "trip_mode_choice": trip_mode,
 }
 
