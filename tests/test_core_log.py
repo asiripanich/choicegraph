@@ -29,7 +29,7 @@ entities:
     return w
 
 
-def _modes(log, year=2026, run="run", options=(0, 2, 2, 1), kind="micro"):
+def _modes(log, year=2026, run="run", options=(0, 2, 2, 1), kind="micro", margin=None):
     n = len(options)
     reasons = pl.DataFrame(
         {
@@ -52,6 +52,7 @@ def _modes(log, year=2026, run="run", options=(0, 2, 2, 1), kind="micro"):
         labels=["car", "bus", "walk"],
         kind=kind,
         reasons=reasons,
+        margin=margin,
     )
 
 
@@ -107,6 +108,15 @@ def test_where_and_explain(world):
     one = log.where(model="tour_mode", year=2026, key=4).explain()
     assert one.text == "tour_id 4 chose bus (p 0.3); top reasons: time -1.0, cost +0.5"
     assert str(log.where(model="tour_mode").explain()).startswith("4 tours made the tour_mode choice")
+
+
+def test_explain_says_how_far_ahead_an_error_term_choice_came(world):
+    log = ChoiceLog(world)
+    _modes(log, margin=[0.25, np.inf, np.nan, 1.5])  # one option only, then no margin
+    assert log.frame["margin"].to_list() == [0.25, np.inf, None, 1.5]
+    assert log.where(model="tour_mode", key=4).explain().text.startswith("tour_id 4 chose bus (p 0.3, ahead by 1.5);")
+    lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
+    assert lines == ["  tour_id 2 chose walk (p 0.4)", "  tour_id 3 chose walk (p 0.6)"]
 
 
 def _tours(log, model, year=2026, reasons=None):

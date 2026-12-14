@@ -602,19 +602,22 @@ class LogQuery:
         return Explanation(text, terms, n)
 
     def _each(self, df: pl.DataFrame) -> list[str]:
-        """One line per choice: tour_id 584 chose shared_ride (p 0.489)."""
+        """One line per choice: tour_id 584 chose shared_ride (p 0.489). A choice made with
+        error terms adds the margin it won by: (p 0.489, ahead by 0.31)."""
         df = self.log.labelled(df).sort("model", "year", "key")
         world = self.log.world
         many_models, many_years = df["model"].n_unique() > 1, df["year"].n_unique() > 1
         lines = []
-        for model, year, key, label, prob in df.select("model", "year", "key", "label", "prob").iter_rows():
+        cols = ("model", "year", "key", "label", "prob", "margin")
+        for model, year, key, label, prob, margin in df.select(cols).iter_rows():
             chooser = self.log.models[model].chooser
             name = world.decl.entities[chooser].key if world is not None and chooser in world.decl.entities else "key"
             alts = self.log.models[model].alternatives
             if alts is not None and world is not None and alts in world.decl.entities:
                 label = f"{world.decl.entities[alts].key} {label}"  # chose zone_id 423
             where = " ".join(str(x) for x, show in ((model, many_models), (year, many_years)) if show)
-            lines.append(f"{where + ': ' if where else ''}{name} {key} chose {label} (p {prob:.3g})")
+            ahead = "" if margin is None or not np.isfinite(margin) else f", ahead by {margin:.3g}"
+            lines.append(f"{where + ': ' if where else ''}{name} {key} chose {label} (p {prob:.3g}{ahead})")
         return lines
 
     def _describe(self) -> str:

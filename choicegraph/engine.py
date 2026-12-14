@@ -30,7 +30,17 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .rng import NestKeys, RandomStreams, StepStream, alt_keys, nest_keys, pick, pick_counts, pick_with_errors
+from .rng import (
+    NestKeys,
+    RandomStreams,
+    StepStream,
+    alt_keys,
+    error_terms,
+    nest_keys,
+    pick,
+    pick_counts,
+    pick_with_errors,
+)
 from .shadow import ALL, ShadowPrices, scale_targets
 from .spec import SCALE, ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
 
@@ -1397,14 +1407,22 @@ class BoundModel:
         long = pl.DataFrame({**cols, "weight": W}).filter(pl.col("weight") > 0)
         return long.group_by(by).agg(pl.col("weight").sum()).sort(by)
 
-    def explain(self, chooser_id) -> pl.DataFrame:
-        """Term-by-term utility breakdown for one chooser."""
+    def explain(self, chooser_id, errors: StepStream | None = None) -> pl.DataFrame:
+        """Term-by-term utility breakdown for one chooser.
+
+        errors: the stream a choice with explicit error terms drew from (pick_with_errors).
+        Each available alternative then gets two more rows: its error term, and
+        "= utility + error", which is highest for the alternative the chooser took."""
         one = self.compiled.bind(
             self.ctx, self.choosers.filter(pl.col(self.id_col) == chooser_id), apply_filter=False, shadow=self.shadow
         )
         rows = []
         template = bool(self.spec.alternatives_from)
         U, P = one.utilities()[0], one.probabilities()[0]
+        E = None
+        if errors is not None:
+            keys = alt_keys(one.alt_ids if self.spec.alternatives_from else one.alt_names)
+            E = error_terms(one.ids, keys, errors, one._nest_keys())[0]
         for j, alt_name in enumerate(one.alt_names):
             alt = self.spec.alternatives[0 if template else j]
             for term in alt.terms:
@@ -1451,6 +1469,20 @@ class BoundModel:
                     "probability": float(P[j]),
                 }
             )
+            if E is not None and np.isfinite(U[j]):
+                for label, amount in (("error term", float(E[j])), ("= utility + error", float(U[j] + E[j]))):
+                    rows.append(
+                        {
+                            "alternative": str(alt_name),
+                            "term": label,
+                            "coefficient": None,
+                            "beta": None,
+                            "x": None,
+                            "contribution": amount,
+                            "available": None,
+                            "probability": None,
+                        }
+                    )
         return pl.DataFrame(rows)
 
     def design_matrix(self, choices: pl.DataFrame | None = None) -> pl.DataFrame:

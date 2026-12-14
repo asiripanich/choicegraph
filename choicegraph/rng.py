@@ -158,6 +158,26 @@ def _log_stable(alpha: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.where(one, 0.0, out)
 
 
+def error_terms(ids, keys: np.ndarray, stream: StepStream, nests: NestKeys | None = None) -> np.ndarray:
+    """The error term of every row and column, (n, J): what pick_with_errors adds to the
+    utilities. For looking at a few choosers (explain); a pick of many never builds it."""
+    ids = np.asarray(ids).astype(np.uint64)
+    keys = np.asarray(keys, dtype=np.uint64)
+    G = stream.gumbel(ids, keys)
+    if nests is not None and len(nests.parent):
+        with np.errstate(over="ignore"):
+            a, b = stream.uniform(ids, nests.keys), stream.uniform(ids, nests.keys + np.uint64(1))
+        shared = np.empty((len(ids), len(nests.parent)))
+        for k, p in enumerate(nests.parent):
+            mu = nests.mu[:, k]
+            up = 0.0 if p < 0 else shared[:, p]
+            shared[:, k] = up + mu * _log_stable(mu if p < 0 else mu / nests.mu[:, p], a[:, k], b[:, k])
+        inside = nests.leaf >= 0
+        at = nests.leaf[inside]
+        G[:, inside] = shared[:, at] + nests.mu[:, at] * G[:, inside]
+    return G
+
+
 def pick_with_errors(
     U: np.ndarray, ids, keys: np.ndarray, stream: StepStream, nests: NestKeys | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -179,19 +199,7 @@ def pick_with_errors(
     if U.size < PARALLEL_PICK_MIN:
         if not U.size:
             return np.zeros(n, dtype=np.int64), np.full(n, np.inf)
-        G = stream.gumbel(ids, keys)
-        if nests is not None:
-            with np.errstate(over="ignore"):
-                a, b = stream.uniform(ids, nests.keys), stream.uniform(ids, nests.keys + np.uint64(1))
-            shared = np.empty((n, len(nests.parent)))
-            for k, p in enumerate(nests.parent):
-                mu = nests.mu[:, k]
-                up = 0.0 if p < 0 else shared[:, p]
-                shared[:, k] = up + mu * _log_stable(mu if p < 0 else mu / nests.mu[:, p], a[:, k], b[:, k])
-            inside = nests.leaf >= 0
-            at = nests.leaf[inside]
-            G[:, inside] = shared[:, at] + nests.mu[:, at] * G[:, inside]
-        T = U + G
+        T = U + error_terms(ids, keys, stream, nests)
         idx = np.argmax(T, axis=1)
         if J == 1:
             return idx, np.full(n, np.inf)
