@@ -96,10 +96,13 @@ def sum_trips(
     options: dict,
     modes: pl.DataFrame | None,
     zone_ids: np.ndarray,
+    whole: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> OdMatrices:
     """Sum `rows` (the step's table) into matrices. `modes` holds the mode model's
     choices (key, mode, weight); without a mode model each row counts its own
-    weight column, or 1, and takes its mode from options["mode_column"] if given."""
+    weight column, or 1, and takes its mode from options["mode_column"] if given. zone_ids are the zones trips go
+    between. whole, with two zone levels: the large zones the matrices are between, and
+    the position among them of each zone in zone_ids."""
     zone_ids = np.asarray(zone_ids)
     n = len(zone_ids)
     order = np.argsort(zone_ids, kind="stable")
@@ -116,7 +119,7 @@ def sum_trips(
                 f"{where}: {options['from']}.{column} holds zones that are not in the skims: "
                 f"{sorted(set(v[bad].tolist()))[:5]}"
             )
-        return order[i]
+        return order[i] if whole is None else whole[1][order[i]]
 
     if modes is not None:
         rows = rows.drop("weight", "mode", strict=False).join(modes, left_on=key, right_on="key", how="inner")
@@ -134,7 +137,8 @@ def sum_trips(
         if rows[times].null_count():
             raise DataError(f"{where}: {rows[times].null_count()} rows of {options['from']} have no {times}")
         rows = rows.with_columns((pl.col("weight") * pl.col(times).cast(pl.Float64)).alias("weight"))
-    out = OdMatrices(name, zone_ids)
+    out = OdMatrices(name, zone_ids if whole is None else whole[0])
+    size = len(out.zone_ids)
     for cls, c in options["classes"].items():
         picked = rows.filter(pl.col("mode").is_in(c["modes"])) if c["modes"] else rows
         only = c.get("where")
@@ -165,7 +169,7 @@ def sum_trips(
                 periods = p.cast(pl.String).to_numpy()
             for period in sorted(set(periods.tolist())) if picked.height else []:
                 sel = periods == period
-                m = np.bincount(oi[sel] * n + di[sel], weights=w[sel], minlength=n * n).reshape(n, n)
+                m = np.bincount(oi[sel] * size + di[sel], weights=w[sel], minlength=size * size).reshape(size, size)
                 have = out.cells.get((cls, str(period)))
                 out.cells[(cls, str(period))] = m if have is None else have + m
     return out

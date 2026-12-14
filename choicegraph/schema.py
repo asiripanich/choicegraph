@@ -78,6 +78,7 @@ _SKIM_ENTRY = {
             {
                 "store": described(STR, "the skim store folder"),
                 "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
+                "small_zones": described(STR, "two zone levels: the folder of small zones and their pair skims"),
             },
             ("store",),
         ),
