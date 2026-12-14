@@ -215,6 +215,7 @@ class CompiledModel:
     submodels: dict[str, "CompiledModel"] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     allow_stranded: bool = False  # rows with no available alternative are kept
+    sample_all: bool = False  # sample: counts every alternative, available or not, in its size
 
     def __post_init__(self):
         where = self.spec.coefficients or f"{self.spec.name} coefficients"
@@ -583,8 +584,12 @@ class BoundModel:
 
     def _draw_sample(self, draws: StepStream | None, unit: str | None, shadow: ShadowPrices | None = None) -> None:
         """Each chooser draws sample.size alternatives, with replacement, from the
-        sample model's probabilities (never more draws than alternatives, as in
-        ActivitySim). Alternatives not drawn become unavailable."""
+        sample model's probabilities, but never more draws than the alternatives
+        available to them in the sample model: ActivitySim drops zones with no size
+        before it sets the sample size, so a student with two high schools to choose
+        from draws twice. A kind that keeps every alternative in that count sets
+        compiled.sample_all (trip destination). Alternatives not drawn become
+        unavailable."""
         if draws is None:
             raise DataError(
                 f"{self.spec.name}: samples its alternatives, so it needs random draws "
@@ -601,8 +606,16 @@ class BoundModel:
             sb._sp_term = self._shadow_term(shadow)
         Q = sb.probabilities()
         assert self.spec.sample is not None
-        k = min(self.spec.sample.size, self.J)
-        self.picks, self.pick_prob = pick_counts(Q, draws.uniform(self.ids, k)), Q
+        if getattr(self.compiled, "sample_all", False):
+            count = np.full(self.n, self.J)
+        else:
+            count = sb.avail.sum(axis=1)
+        k = np.clip(count, 1, self.spec.sample.size)  # a row with nothing available draws once, of nothing
+        picks = np.zeros((self.n, self.J), dtype=np.int64)
+        for size in np.unique(k):
+            rows = np.flatnonzero(k == size)
+            picks[rows] = pick_counts(Q[rows], draws.uniform(self.ids[rows], int(size)))
+        self.picks, self.pick_prob = picks, Q
 
     def _warm_skims(self) -> None:
         """Ask a lazy skim store to read, up front, the skims this step declares

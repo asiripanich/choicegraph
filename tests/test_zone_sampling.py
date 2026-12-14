@@ -175,3 +175,29 @@ def test_a_project_step_draws_its_sample(tmp_path):
     assert set(option) <= {1, 2, 3, 4, 5}
     # same model drawn from: each zone is chosen in proportion to jobs, in expectation
     assert abs((option == 5).mean() - 5 / 15) < 0.03
+
+
+def test_no_more_draws_than_the_zones_a_chooser_can_choose(ctx):
+    # as ActivitySim, which drops zones with no size before it sets the sample size
+    raw = {
+        "model": "place",
+        "unit": "tours",
+        "od": OD,
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "utilities": {"zone": PLACE},
+    }
+    column = ctx.id_column("zones")
+    a, b = ctx.table("zones")[column].to_list()[:2]
+    two = {"zone": f"dest.{column} == {a} or dest.{column} == {b}"}
+    sampler = compile_model(parse_spec({**raw, "model": "place_sample", "availability": two}), {"b_dist": -0.3})
+    model = compile_model(
+        parse_spec({**raw, "availability": two, "sample": {"size": 30, "spec": "place_sample.yaml"}}),
+        {"b_dist": -0.3},
+        {SAMPLE_KEY: sampler},
+    )
+    bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
+    assert (bound.picks.sum(axis=1) == 2).all()
+    model.sample_all = True  # a kind that counts every zone, as ActivitySim's trip destination does
+    bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
+    assert (bound.picks.sum(axis=1) == min(30, bound.J)).all()

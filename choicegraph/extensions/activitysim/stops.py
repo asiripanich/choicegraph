@@ -53,6 +53,7 @@ def stops(step, model, compiled):
     leg = [str(c) for c in (opts["leg"] if isinstance(opts["leg"], list) else [opts["leg"]])]
     rnd = str(opts["round"])
     compiled.allow_stranded = True  # a stop with no zone available fails
+    compiled.sample_all = True  # ActivitySim's trip destination samples from every zone, with size or not
     for sub in compiled.submodels.values():
         sub.allow_stranded = True  # a leg with no mode available: logsum -inf
 
