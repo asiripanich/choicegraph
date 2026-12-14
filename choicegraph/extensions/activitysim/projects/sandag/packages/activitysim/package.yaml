@@ -44,12 +44,15 @@ steps:
   - model: models/external_workplace_location.yaml
     kind: activitysim.location
     link: work_zone
+    with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}   # cdap reads it
   - use: activitysim.school_location
     spec: models/school_location.yaml
     with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.workplace_location
     spec: models/workplace_location.yaml
-    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
+    with:
+      shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}
+      keep: {workplace_modechoice_logsum: tour_mode_choice}   # cdap reads it
   - use: activitysim.transit_pass_subsidy
     spec: models/transit_pass_subsidy.yaml
   - use: activitysim.transit_pass_ownership

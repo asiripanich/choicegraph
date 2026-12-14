@@ -980,7 +980,7 @@ class BoundModel:
         fixed = {col: v for col, v in given.items() if not isinstance(v, Ref)}
         choosers = self.choosers.with_columns(pl.lit(v).alias(col) for col, v in fixed.items())
         if not template:
-            return sub.bind(self.ctx, choosers, apply_filter=False).logsums()
+            return sub.bind(self.ctx, choosers, apply_filter=False, unit=self.spec.choosers).logsums()
         if inputs:  # logsum per alternative attributes
             return self._submodel_logsum_by_inputs(sub, inputs, choosers)
         dest = sub.spec.od.get("dest")
