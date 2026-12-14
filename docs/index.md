@@ -86,6 +86,7 @@ performance
 
 extensions/activitysim/index
 extensions/demography
+extensions/aequilibrae
 ```
 
 ```{toctree}

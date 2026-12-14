@@ -1,0 +1,6 @@
+# One row per direction of travel. A project declares the other columns its
+# assignment step names (times, capacities, tolls) on links in a package of its own.
+entities:
+  links:
+    key: link_id
+    attrs: [from_node, to_node]
