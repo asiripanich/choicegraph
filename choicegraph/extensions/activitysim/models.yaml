@@ -205,6 +205,14 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: non_mandatory, number_of_participants: 1}
       lasts: year
+  external_non_mandatory_identification:
+    description: >
+      Which non-mandatory tours leave the region (external_non_mandatory_identification, from
+      the SANDAG ABM3 example's extensions), as external_joint_tour_identification does for joint
+      tours. Sets tours.is_external_tour, and can run on the same spec.
+    choosers: tours
+    filter: chooser.tour_category == 'non_mandatory'
+    as: {is_external_tour: external}
   non_mandatory_tour_destination:
     description: >
       Each non-mandatory tour's destination zone (ActivitySim's

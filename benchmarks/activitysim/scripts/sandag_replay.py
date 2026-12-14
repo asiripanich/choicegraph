@@ -815,6 +815,9 @@ CHECKS = {
     "external_joint_tour_destination": tour_destination("external_joint_tour_destination", external=True),
     "joint_tour_scheduling": schedule("joint_tour_scheduling", {"joint_tour_scheduling": 0}),
     "non_mandatory_tour_frequency": non_mandatory_frequency,
+    "external_non_mandatory_identification": plain(
+        "external_non_mandatory_identification", "is_external_tour", "external", "tours"
+    ),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 
