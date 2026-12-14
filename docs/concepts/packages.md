@@ -83,7 +83,7 @@ Packages share entities through the world. Land use and travel can both declare
 ## Extensions
 
 Extensions are packages of ready-made models that ship with choicegraph as
-modules, such as [`choicegraph.extensions.activitysim`](../extensions/activitysim.md)
+modules, such as [`choicegraph.extensions.activitysim`](../extensions/activitysim/index.md)
 for the ActivitySim example model system. They are written against the same core
 and spec format as your own packages, so the code a reviewer reads stays small.
 

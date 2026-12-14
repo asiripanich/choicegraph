@@ -79,7 +79,7 @@ project.log.where(model="firm_location", year=2031, chosen_zone=412).explain()
 
 A filter on an attribute of the chosen option, such as `chosen_zone`, is read from
 the world as of that year. The same works from the command line, here on the
-[MTC starter project](../extensions/activitysim.md):
+[MTC starter project](../extensions/activitysim/index.md):
 
 ```console
 $ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13

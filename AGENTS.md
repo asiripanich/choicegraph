@@ -104,5 +104,5 @@ These were decided by the project owner. Don't change them without being asked.
 ## Where to read more
 
 `docs/models/` (spec, prepare, steps, summaries, coefficients), `docs/concepts/`
-(entities, choice log, micro vs fractional), `docs/extensions/activitysim.md`.
+(entities, choice log, micro vs fractional), `docs/extensions/activitysim/`.
 Point to these rather than copying them here.

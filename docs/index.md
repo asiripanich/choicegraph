@@ -82,7 +82,7 @@ cli
 :hidden:
 :caption: Extensions
 
-extensions/activitysim
+extensions/activitysim/index
 extensions/demography
 ```
 
