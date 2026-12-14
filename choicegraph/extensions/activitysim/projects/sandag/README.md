@@ -58,8 +58,8 @@ ActivitySim's rule.
 | external_non_mandatory_identification | `models/external_tour_identification.yaml` | Every choice is the same (127 non-mandatory tours, 1 of them external) |
 | non_mandatory_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sample of zones and draws, every tour goes to the same zone (117 tours, escorting children to school apart) and its logsum is within 4e-7 |
 | external_non_mandatory_destination | `models/external_tour_destination.yaml` | The one external tour leaves by the same station, with the sample correction taken out as for external_joint_tour_destination |
+| non_mandatory_tour_scheduling | `models/non_mandatory_tour_scheduling.yaml` | Every tour starts and ends at the same time with ActivitySim's draws (127 tours, 9 of them to take children to or from school); apart from the mode choice logsum, which only the replay checks, the utilities equal those of ABM3's own specs for 1,200 made-up tours at every time |
 
 The whole project does not run end to end yet: the shopping and other discretionary part of
-the disaggregate accessibilities, the joint and non-mandatory tours and the models after them
-are still to come. The check sets each
+the disaggregate accessibilities, and the at-work subtours, stops and trips are still to come. The check sets each
 model's inputs from ActivitySim's saved tables, so it doesn't need them.

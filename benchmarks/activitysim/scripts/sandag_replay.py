@@ -207,6 +207,11 @@ class Replay:
         """What a mile costs in each tour's vehicles: the mean of its type, as in ABM3."""
         vehicles = self.ref.table("vehicles", step, before=True)
         df = df.with_columns(pl.col(pl.Categorical).cast(pl.String))
+        escort = self.ref.table("school_escort_tours", step, before=True)  # what it knows of pure escort tours
+        if escort is not None:
+            more = ["school_escort_direction", "next_pure_escort_start"]
+            escort = escort.select("tour_id", *[pl.col(c) for c in more if c not in df.columns])
+            df = df.join(escort, on="tour_id", how="left", maintain_order="left")
         if vehicles is None or "vehicle_occup_1" not in df.columns:
             return df
         kinds = vehicles.group_by(pl.col("vehicle_type").cast(pl.String)).agg(pl.col("auto_operating_cost").mean())
@@ -820,6 +825,9 @@ CHECKS = {
     ),
     "non_mandatory_tour_destination": tour_destination("non_mandatory_tour_destination"),
     "external_non_mandatory_destination": tour_destination("external_non_mandatory_destination", external=True),
+    "non_mandatory_tour_scheduling": schedule(
+        "non_mandatory_tour_scheduling", {"non_mandatory_tour_scheduling": 6}
+    ),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

@@ -291,6 +291,8 @@ entities:
       # joint and non-mandatory tours: a tour only to take children to or from school, not one
       # that takes them on the way
       is_pure_escort: where(tour_category == 'non_mandatory' and (school_esc_outbound == 'pure_escort' or school_esc_inbound == 'pure_escort'), True, False)
+      is_outbound_pure_escort: is_pure_escort and school_escort_direction == 'outbound'
+      is_inbound_pure_escort: is_pure_escort and school_escort_direction == 'inbound'
   jtfc_alts:                                    # joint_tour_frequency_composition_alternatives.csv
     key: alt
     attrs: []

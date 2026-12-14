@@ -136,6 +136,8 @@ steps:
     spec: models/non_mandatory_tour_destination.yaml
   - use: activitysim.external_non_mandatory_destination
     spec: models/external_tour_destination.yaml
+  - use: activitysim.non_mandatory_tour_scheduling
+    spec: models/non_mandatory_tour_scheduling.yaml
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml
