@@ -37,6 +37,7 @@ import ast
 import copy
 import functools
 import operator
+import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -461,7 +462,33 @@ def load_spec(path: str | Path, filter: str | None = None, name: str | None = No
 
     path = Path(path)
     with at_file(path):
-        return reused("spec", path, filter, name, lambda: _load_spec(path, filter, name))
+        return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name))
+
+
+def _kept_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
+    """The spec, parsed once while the file and the probabilities table it reads stay the same."""
+    key = (str(path.resolve()), filter, name)
+    found = _PARSED.get(key)
+    if found is None or any(_version(f) != v for f, v in found[1]):
+        model = _load_spec(path, filter, name)
+        files = [path]
+        if model.prepare is not None and model.prepare.lookup is not None:
+            files.append(Path(model.prepare.lookup.table))
+        found = _PARSED[key] = (model, [(f, _version(f)) for f in files])
+    model = copy.copy(found[0])  # callers may point their copy at other coefficients
+    object.__setattr__(model, "_parsed", (key, tuple(found[1])))
+    return model
+
+
+_PARSED: dict[tuple, tuple] = {}  # (path, filter, name) -> the model and the files it came from
+
+
+def _version(path: str | Path) -> tuple[int, int] | None:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
@@ -1540,7 +1567,8 @@ def _unparse(body: ast.AST) -> str:
         fields = {f: ([collapse(x) for x in v] if isinstance(v, list) else collapse(v)) for f, v in ast.iter_fields(n)}
         return type(n)(**fields, **{a: getattr(n, a) for a in n._attributes if hasattr(n, a)})
 
-    return ast.unparse(collapse(body))
+    shared = any(n is not body and getattr(n, "_local_key", None) is not None for n in _walk_own(body))
+    return ast.unparse(collapse(body) if shared else body)
 
 
 def _walk_own(body: ast.AST):

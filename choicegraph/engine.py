@@ -42,7 +42,20 @@ from .rng import (
     pick_with_errors,
 )
 from .shadow import ALL, ShadowPrices, scale_targets
-from .spec import SCALE, ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
+from .spec import (
+    SCALE,
+    ALT,
+    SKIM_NS,
+    VIA_NS,
+    ChoiceModel,
+    Nest,
+    Ref,
+    SpecError,
+    _param_name,
+    _version,
+    _walk_own,
+    prune,
+)
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -569,7 +582,28 @@ class CompiledModel:
         return self._fused
 
 
+_COMPILED: dict[tuple, tuple] = {}  # (spec, coefficients file) -> their versions and the compiled model
+
+
 def compile_model(
+    spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
+) -> CompiledModel:
+    """The spec with its coefficients. A spec read from a file is compiled once for each
+    version of its files; every call gets its own copy, with its own sub-models."""
+    parsed = getattr(spec, "_parsed", None)
+    if parsed is None or coefficients is not None or not spec.coefficients:
+        return _compile_model(spec, coefficients, submodels)
+    source, files = parsed
+    key, version = (source, spec.coefficients), (files, _version(spec.coefficients))
+    found = _COMPILED.get(key)
+    if found is None or found[0] != version:
+        found = _COMPILED[key] = (version, _compile_model(spec))
+    model = copy.copy(found[1])
+    model.submodels, model.warnings = dict(submodels or {}), list(model.warnings)
+    return model
+
+
+def _compile_model(
     spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
 ) -> CompiledModel:
     if coefficients is None and not spec.coefficients and not spec.parameter_names():
@@ -1185,9 +1219,16 @@ class BoundModel:
                 code = np.zeros(self.n, dtype=np.int64)
                 for labels, inv in idx:
                     code = code * len(labels) + inv
-                uniq, inverse = np.unique(code, return_inverse=True)
-                lookup = np.empty(len(uniq))
-                for i, c in enumerate(uniq):
+                size = int(np.prod([len(labels) for labels, _ in idx], dtype=float))
+                if size <= max(self.n, 1024):  # few possible keys: index a table of them, no sort
+                    uniq, inverse = np.flatnonzero(np.bincount(code, minlength=size)), code
+                    lookup = np.empty(size)
+                    at = uniq
+                else:
+                    uniq, inverse = np.unique(code, return_inverse=True)
+                    lookup = np.empty(len(uniq))
+                    at = np.arange(len(uniq))
+                for i, c in zip(at.tolist(), uniq.tolist()):
                     key = []
                     for labels, _ in reversed(idx):
                         c, r = divmod(int(c), len(labels))
@@ -1202,8 +1243,12 @@ class BoundModel:
         """(labels, codes) for a data reference, computed once per bind (tuned)."""
         key = ("factor", ref)
         if key not in self._cache:
-            values = self._resolve(ref, template=False)
-            labels, codes = np.unique(np.asarray(values).astype(str), return_inverse=True)
+            values = np.asarray(self._resolve(ref, template=False))
+            if values.dtype.kind in "iub":  # sort the numbers, then write out only the distinct ones
+                labels, codes = np.unique(values, return_inverse=True)
+                labels = labels.astype(str)
+            else:
+                labels, codes = np.unique(values.astype(str), return_inverse=True)
             self._cache[key] = (labels, codes.ravel())
         return self._cache[key]
 
