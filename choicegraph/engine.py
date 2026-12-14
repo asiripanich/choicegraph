@@ -463,9 +463,41 @@ def compile_model(
     missing = sorted(needed - have)
     if missing:
         raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
+    plain = table.filter(pl.col("index") == "")
+    fixed = dict(zip(plain["name"].to_list(), plain["value"].to_list()))
+    check_nest_scales(spec, {n.scale: np.array([fixed[n.scale]]) for n in spec.nests if n.scale in fixed})
     warnings = list(spec.notes)
     warnings += [f"{spec.name}: coefficient {c!r} is in the file but unused" for c in sorted(have - needed)]
     return CompiledModel(spec, table, dict(submodels or {}), warnings)
+
+
+def check_nest_scales(spec: ChoiceModel, scales: dict[str, np.ndarray]) -> None:
+    """Nest scales are absolute, each relative to the root (the Daly form): every scale
+    is in (0, 1], and a nest inside another nest has a scale no larger than its parent's.
+    `scales` holds the values of the scales known so far, per chooser or as one value;
+    a scale not given (one that varies by segment, at compile time) is not checked."""
+    for nest in spec.nests:
+        mu = scales.get(nest.scale)
+        if mu is not None and ((mu <= 0) | (mu > 1)).any():
+            raise SpecError(f"{spec.name}: nest {nest.name}'s scale p.{nest.scale} must be in (0, 1], got {_span(mu)}")
+    parent = {m: n for n in spec.nests for m in n.members}
+    for nest in spec.nests:
+        mu, up = scales.get(nest.scale), parent.get(nest.name)
+        if up is None or mu is None:
+            continue
+        mu_up = scales.get(up.scale)
+        if mu_up is not None and (mu > mu_up).any():
+            raise SpecError(
+                f"{spec.name}: nest {nest.name} sits inside nest {up.name}, so its scale p.{nest.scale} "
+                f"({_span(mu)}) must be no larger than p.{up.scale} ({_span(mu_up)}). Scales are "
+                f"absolute, relative to the root: an ActivitySim nest coefficient is relative to its "
+                f"parent, so its scale here is the product of the coefficients down its path"
+            )
+
+
+def _span(values: np.ndarray) -> str:
+    lo, hi = float(np.min(values)), float(np.max(values))
+    return f"{lo:g}" if lo == hi else f"{lo:g} to {hi:g}"
 
 
 def _param_nodes(spec: ChoiceModel):
@@ -888,13 +920,7 @@ class BoundModel:
         beta = np.empty((self.n, len(keys)))
         for k, key in enumerate(keys):
             beta[:, k] = np.broadcast_to(np.asarray(self._eval(self.spec.effective[key].tree, False), float), (self.n,))
-        for nest in self.spec.nests:
-            mu = beta[:, keys.index(nest.scale)]
-            if ((mu <= 0) | (mu > 1)).any():
-                raise SpecError(
-                    f"{self.spec.name}: nest scale {nest.scale} must be in (0, 1], "
-                    f"got values from {mu.min():g} to {mu.max():g}"  # type: ignore[call-overload]  # numpy stubs: no-argument min/max
-                )
+        check_nest_scales(self.spec, {n.scale: beta[:, keys.index(n.scale)] for n in self.spec.nests})
         return beta
 
     def _coef(self, name: str) -> np.ndarray:
