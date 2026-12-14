@@ -75,3 +75,7 @@ steps:
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml
+  - python: escorting.tour_modes
+    description: escorted children's school tours take their chauffeur's tour mode
+    reads: [escort_bundles, tours]
+    writes: [tours.tour_mode]

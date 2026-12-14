@@ -327,7 +327,8 @@ class ActivitySimStreams:
 def schedule(step_name: str, skips: dict[str, int]):
     """A check of a tour scheduling step, whose specs run one after the other on the same time
     windows. skips: each spec's name, with how many draws a tour has used before its choice: six
-    for the ride-hail waits where the spec has a mode choice logsum."""
+    for the ride-hail waits of the mode choice logsum. ActivitySim works that logsum out for school
+    tours too, though its coefficient there is 0 and choicegraph's spec leaves it out."""
 
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
