@@ -1,9 +1,10 @@
 """Convert ActivitySim's school escorting configs into the three choicegraph specs.
 
-    python benchmarks/activitysim/scripts/asim_school_escorting.py CONFIGS_DIR OUT_DIR
+    python benchmarks/activitysim/scripts/asim_school_escorting.py CONFIGS_DIR OUT_DIR [--source NAME]
 
 CONFIGS_DIR holds school_escorting.yaml, its three specs and coefficient files and its
-two preprocessors (prototype_mtc_extended's configs_extended/configs). OUT_DIR gets
+two preprocessors (prototype_mtc_extended's configs_extended/configs, or SANDAG ABM3's
+configs/resident with --source "SANDAG ABM3"). OUT_DIR gets
 school_escorting_{outbound,inbound,outbound_cond}.yaml and .csv.
 
 Each stage's preprocessor becomes the spec's prepare: derived block (the outbound one
@@ -18,8 +19,8 @@ twice, since ActivitySim runs it for the outbound and outbound_cond stages):
   every lookup sits inside np.where(location > 0, ..., 0);
 - an earlier stage's choice is the households link escort_outbound / escort_inbound, so
   df.chauf1_outbound is escort_outbound.chauf1;
-- child 1's school tour hour times 60 wraps around as an int8, as in ActivitySim (see
-  _int8);
+- child 1's school tour period times the minutes in it wraps around as an int8, as in
+  ActivitySim (see _int8);
 - a target assigned more than once gets one column per assignment (name_1, name_2, ...,
   the last keeps the name), and a leading underscore is dropped where no other target
   has that name.
@@ -144,19 +145,20 @@ def preprocessor(csv: Path, constants: dict) -> dict[str, str]:
         tree = _Nulls().visit(tree)
         derived[out] = ast.unparse(ast.fix_missing_locations(tree))
         temps[target] = ast.Name(out, ast.Load())
-    return _int8(derived)
+    return _int8(derived, constants["mins_per_time_bin"])
 
 
-def _int8(derived: dict[str, str]) -> dict[str, str]:
-    """ActivitySim keeps tour start and end hours as int8. reindex() onto the choosers turns
-    them into floats only where a chooser has no such tour, and every chooser has a first
-    child with a school tour, so child 1's hour stays int8 and hour * 60 wraps around
-    (8 * 60 = 480 reads -32). Reproduced as ((hour * 60 + 128) % 256) - 128."""
+def _int8(derived: dict[str, str], minutes: int) -> dict[str, str]:
+    """ActivitySim keeps tour starts and ends (hours, or ABM3's half hours) as int8.
+    reindex() onto the choosers turns them into floats only where a chooser has no such
+    tour, and every chooser has a first child with a school tour, so child 1's period stays
+    int8 and period * minutes wraps around (8 * 60 = 480 reads -32). Reproduced as
+    ((period * minutes + 128) % 256) - 128."""
     hours = [n for n, f in derived.items() if f in ("child1.school_tour_start", "child1.school_tour_end")]
     out = {}
     for n, f in derived.items():
         for h in hours:
-            f = re.sub(rf"\b{h} \* 60\b", f"(({h} * 60 + 128) % 256 - 128)", f)
+            f = re.sub(rf"\b{h} \* {minutes}\b", f"(({h} * {minutes} + 128) % 256 - 128)", f)
         out[n] = f
     return out
 
@@ -171,7 +173,7 @@ def _reached(texts, formulas: dict[str, str]) -> set[str]:
     return keep
 
 
-def stage_spec(cfg: Path, stage: str, settings: dict, out: Path) -> None:
+def stage_spec(cfg: Path, stage: str, settings: dict, out: Path, source: str) -> None:
     constants = settings.get("CONSTANTS", {})
     pre = settings[f"preprocessor_{stage}"]["SPEC"]
     derived = preprocessor(cfg / f"{pre}.csv", constants)
@@ -210,7 +212,7 @@ def stage_spec(cfg: Path, stage: str, settings: dict, out: Path) -> None:
     if missing:
         raise SystemExit(f"{model}: spec reads columns no preprocessor row makes: {sorted(missing)}")
     head = [
-        f"ActivitySim's school escorting, {stage} stage: prototype_mtc_extended's {spec_csv.name}, with",
+        f"ActivitySim's school escorting, {stage} stage: {source}'s {spec_csv.name}, with",
         f"{pre}.csv as the prepare: block. Made by benchmarks/activitysim/scripts/asim_school_escorting.py,",
         "whose docstring says how the preprocessor is translated. A household with children to escort",
         "picks one of escort_alts' bundles: which children go together, and whether a chauffeur takes",
@@ -222,7 +224,7 @@ def stage_spec(cfg: Path, stage: str, settings: dict, out: Path) -> None:
     body["prepare"] = {"derived": {k: v for k, v in formulas.items() if k in keep}}
     body |= {k: v for k, v in spec.items() if k not in body}
     (out / f"{model}.yaml").write_text("".join(f"# {h}\n" for h in head) + imp.dump_yaml(body))
-    got.coefficients.write_csv(out / f"{model}.csv")
+    got.coefficients.sort("name").write_csv(out / f"{model}.csv")
     print(f"{model}: {got.rows} rows, {len(keep)} prepare columns")
 
 
@@ -238,11 +240,12 @@ def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("configs")
     a.add_argument("out")
+    a.add_argument("--source", default="prototype_mtc_extended", help="the example the configs are from")
     o = a.parse_args(argv)
     cfg, out = Path(o.configs), Path(o.out)
     settings = yaml.safe_load((cfg / "school_escorting.yaml").read_text())
     for stage in STAGES:
-        stage_spec(cfg, stage, settings, out)
+        stage_spec(cfg, stage, settings, out, o.source)
 
 
 if __name__ == "__main__":

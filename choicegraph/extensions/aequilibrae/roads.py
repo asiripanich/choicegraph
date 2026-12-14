@@ -222,7 +222,7 @@ def assign_roads(step: StepContext) -> None:
     skims = step.project.world.skims_for(step.year)
     if skims is None:
         raise DataError(f"{where}: the year has no skims to take the zones from")
-    zones = np.asarray(skims.zone_ids)
+    zones = np.asarray(skims.whole.zone_ids)
     with step.write_skims() as w:
         ends = np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy()])
         missing = sorted(set(zones.tolist()) - set(ends.tolist()))

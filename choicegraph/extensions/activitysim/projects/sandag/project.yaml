@@ -6,11 +6,11 @@ packages: [sandag, activitysim]
 base_year: 2022
 seed: 0
 data: inputs.py:build
-skims:                             # inputs.py makes the store on first run, from the files below
-  2022: {store: "{skim_store}"}
+skims:                             # inputs.py makes both on first run, from the files below
+  2022: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}   # docs/two-zone.md
 options:
   data_dir: sandag-abm3-example/data   # land_use.csv, households.csv, persons.csv and the skim files
-  skim_store: skims                # float32 skim store between small zones (MAZs)
+  skim_store: skims                # folder of the skims, between large zones (TAZs) and pairs of small ones (MAZs)
   households: null                 # null: all; a number: the first n households; a CSV or parquet
                                    # file with a household_id column: those households
   # The skims are between 385 large zones (TAZs), with walk and bike values between pairs of
@@ -22,7 +22,9 @@ options:
     maz_maz_bike.csv: [BIKE_LOGSUM, BIKE_TIME]
   alternatives:                    # table: file, kept with the specs
     vehicle_types: packages/activitysim/models/vehicle_type_data.csv
+    mtf_alts: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv
     tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
+    escort_alts: packages/activitysim/models/school_escorting_alts.csv
     jtfc_alts: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv
 run:
   base: [sandag, activitysim]

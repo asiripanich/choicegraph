@@ -30,6 +30,8 @@ import polars as pl
 import choicegraph
 from choicegraph.core.project import StepContext
 from choicegraph.engine import SAMPLE_KEY
+from choicegraph.extensions.activitysim.cdap import cdap_rank
+from choicegraph.extensions.activitysim.generation import make_rows
 from choicegraph.extensions.activitysim.participation import candidates, fits
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
@@ -104,6 +106,7 @@ LINKS = {  # table: {reference column: link}
 
 class Replay:
     def __init__(self, repo: Path, store: Path):
+        self.paths = repo, store
         self.ref = Reference(repo)
         ids = self.ref.root / "households" / "initialize_households.parquet"
         self.cg = choicegraph.open(
@@ -158,7 +161,10 @@ class Replay:
                 rows = self._vehicles(df) if name == "vehicles" else self._tours(df, step)
                 rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
                 rows = rows.select([e.key, *e.attrs])
-                world.add(name, rows, YEAR)  # in place of those an earlier check made
+                have = pl.col(e.key).is_in(world.snapshot(YEAR).raw(name)[e.key].implode())
+                for put, some in ((world.update, rows.filter(have)), (world.add, rows.filter(~have))):
+                    if some.height:
+                        put(name, some, YEAR)
             else:
                 world.update(name, rows, YEAR)
             for column, link in LINKS[name].items():
@@ -294,15 +300,327 @@ def mode(step_name: str):
         spec, ids, bound = run.bind(model, draws=lambda ids: wait_draws("tours", step_name, ids))
         names = np.array([str(a.name) for a in spec.alternatives])
         ours = names[choose(bound.probabilities(), uniform("tours", step_name, ids, skip=6))]
-        theirs = run.ref.table("tours", step_name).select(
-            "tour_id", pl.col("tour_mode").cast(pl.String), "mode_choice_logsum"
-        )
+        theirs = run.ref.table("tours", step_name).with_columns(pl.col(pl.Categorical).cast(pl.String))
         got = pl.DataFrame({"tour_id": ids, "ours": ours, "logsum": bound.logsums()}).join(theirs, on="tour_id")
         off = (got["logsum"] - got["mode_choice_logsum"]).abs()
         print(f"  logsums differ by at most {off.max():.2g}, by over 0.001 for {(off > 1e-3).sum()}")
-        return len(ids), got.filter((pl.col("ours") != pl.col("tour_mode")) | (off > 1e-3)).height
+        # after its tour mode choice ABM3 gives escorted children's school tours their chauffeur's mode
+        esc = [c for c in ("school_esc_outbound", "school_esc_inbound") if c in got.columns]
+        forced = pl.any_horizontal(pl.col(c).cast(pl.String).is_not_null() for c in esc) if esc else pl.lit(False)
+        differ = got.filter((pl.col("ours") != pl.col("tour_mode")) | (off > 1e-3))
+        escorted = differ.filter((pl.col("tour_type") == "school") & forced).height
+        if escorted:
+            print(f"  {escorted} escorted children's school tours take their chauffeur's mode instead, not counted")
+        return len(ids), differ.height - escorted
 
     return check
+
+
+def location(step_name: str, column: str, logsum: str, segment: str):
+    """A check of a work or school location model with ActivitySim's two-zone sampling and its
+    "simulation" shadow pricing: after each pass, zones with more than their share close and some
+    of the people in them choose again, all with ActivitySim's draws."""
+    passes, tolerance, target_threshold, fail = 10, 0.05, 20, 0.01  # shadow_pricing.yaml
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        zones = run.cg.world.snapshot(YEAR).table("zones")
+        prng, base = np.random.RandomState(), _hash32("persons") + _hash32(step_name)
+
+        def rand(person: int, n: int) -> np.ndarray:  # the person's next draws in this step
+            prng.seed((base + person) % (1 << 32))
+            out = prng.rand(done[person] + n)[done[person] :]
+            done[person] += n
+            return out
+
+        done, zone, mode_logsum, of, targets, closed = {}, {}, {}, {}, {}, {}
+
+        def one_pass(only):
+            def picks(sample):
+                people = [int(i) for i in sample.ids]
+                table = sample.compiled.coefficients.filter(pl.col("name").str.starts_with("size_"))
+                w = {(n[5:], str(i)): float(v) for n, i, v in table.select("name", "index", "value").iter_rows()}
+                names = sorted({n for n, _ in w})
+                attr = zones.select(names).to_numpy().astype(float)
+                groups = sample.choosers[segment].cast(pl.String).to_list()
+                of.update(zip(people, groups, strict=True))
+                for i in people:
+                    done.setdefault(i, 0)
+                size = np.array([attr @ np.array([w[(n, g)] for n in names]) for g in groups])
+                shut = np.array([closed.get(g, np.zeros(zones.height, dtype=bool)) for g in groups])
+                counts, prob, _ = two_zone_picks(zones, sample, size, shut, lambda k, n: rand(people[k], n))
+                skip = np.array([done[i] for i in people])
+                for i in people:
+                    done[i] += 6
+                return counts, prob, wait_draws("persons", step_name, people, skip)
+
+            _, ids, bound = run.bind(model, picks=picks, only=only)
+            if not targets:
+                labels = sorted(set(bound.shadow_segments().astype(str).tolist()))
+                rows = dict(zip(labels, bound.shadow_target_rows(tuple(labels)), strict=True))
+                targets.update({g: rows.get(g, next(iter(rows.values()))) for g in set(of.values())})
+            u = np.array([rand(int(i), 1)[0] for i in ids])
+            got = choose(bound.probabilities(), u)
+            tour = bound._submodel_logsum("tour_mode_choice", True)
+            for k, i in enumerate(ids.tolist()):
+                zone[i], mode_logsum[i] = int(got[k]), float(tour[k, got[k]])
+
+        one_pass(None)
+        for _ in range(passes - 1):
+            again, off = [], np.zeros(zones.height)
+            share = {}
+            for g, target in targets.items():
+                same = [h for h in targets if np.array_equal(targets[h], target)]
+                n = np.bincount([zone[i] for i in zone if of[i] in same], minlength=zones.height)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    share[g] = np.nan_to_num((target / target.sum()) / (n / n.sum()), nan=0, posinf=np.inf)
+                    ok = (target <= target_threshold) | (np.abs(1 - share[g]) < tolerance)
+                off = np.maximum(off, np.where(ok, 0, share[g]))
+            if (off > 0).sum() <= np.ceil(fail * zones.height * len(targets)):
+                break
+            for g, target in targets.items():
+                ratio = np.where(np.isinf(share[g]), 0, share[g])
+                closed[g] = closed.get(g, np.zeros(zones.height, dtype=bool)) | (ratio <= 1 + tolerance)
+                if closed[g].all():
+                    continue
+                for i in sorted(zone):
+                    j = zone[i]
+                    if of[i] == g and closed[g][j] and 1 - ratio[j] > tolerance and target[j] > target_threshold:
+                        if rand(i, 1)[0] >= ratio[j]:
+                            again.append(i)
+            if not again:
+                break
+            one_pass(again)
+
+        ids = sorted(zone)
+        numbers = zones["zone_id"].to_numpy()
+        ours = pl.DataFrame(
+            {"person_id": ids, "ours": numbers[[zone[i] for i in ids]], "logsum": [mode_logsum[i] for i in ids]}
+        )
+        got = ours.join(run.ref.table("persons", step_name).select("person_id", column, logsum), on="person_id")
+        moved = got.filter(pl.col("ours") != pl.col(column)).height
+        off = (got["logsum"] - got[logsum]).abs()
+        print(f"  mode choice logsums differ by at most {off.max():.2g}")
+        return len(ids), moved
+
+    return check
+
+
+def vehicle_type(run: Replay, model: str) -> tuple[int, int]:
+    """Vehicle types are chosen one vehicle number at a time, each seeing the household's earlier
+    ones, so the tables hold only the types ActivitySim gave to earlier vehicles."""
+    step_name = "vehicle_type_choice"
+    run.before(step_name)
+    theirs = run.ref.table("vehicles", step_name)
+    world, e = run.cg.world, run.cg.declarations.entities["vehicles"]
+    rows = run._vehicles(theirs)
+    stored = [c for c in e.attrs if c in rows.columns and c != "vehicle_num"]
+    total = wrong = 0
+    for num in range(1, rows["vehicle_num"].max() + 1):
+        now = rows.with_columns(pl.when(pl.col("vehicle_num") < num).then(pl.col(c)).alias(c) for c in stored)
+        now = now.select([e.key, *(c for c in e.attrs if c in rows.columns)])
+        if world.snapshot(YEAR).raw("vehicles").height:
+            world.update("vehicles", now, YEAR)
+        else:
+            world.add("vehicles", now, YEAR)
+            world.link("vehicles.household", rows[e.key].to_numpy(), rows["household_id"].to_numpy(), YEAR)
+        ids = rows.filter(pl.col("vehicle_num") == num)[e.key].to_list()
+        _, ids, bound = run.bind(model, only=ids)
+        types = bound.ctx.table("vehicle_types")
+        names = (types["body_type"] + "_" + types["age"].cast(pl.String) + "_" + types["fuel_type"]).to_numpy()
+        ours = names[choose(bound.probabilities(), uniform("vehicles", step_name, ids))]
+        got = pl.DataFrame({e.key: ids, "ours": ours}).join(theirs, on=e.key)
+        total += got.height
+        wrong += got.filter(pl.col("ours") != pl.col("vehicle_type").cast(pl.String)).height
+    return total, wrong
+
+
+def operating_cost(run: Replay, name: str) -> tuple[int, int]:
+    """The step that scales vehicles' operating costs: no draws, so it runs as it is."""
+    step_name = "adjust_auto_operating_cost"
+    run.before(step_name)
+    pkg = run.packages["activitysim"]
+    step = next(s for s in pkg.steps if s.kind == "python" and name in str(s.label))
+    run.cg._run_step(pkg, step, YEAR, "micro")
+    ours = run.cg.world.snapshot(YEAR).raw("vehicles").select("vehicle_id", ours="auto_operating_cost")
+    got = ours.join(run.ref.table("vehicles", step_name), on="vehicle_id")
+    return got.height, got.filter((pl.col("ours") - pl.col("auto_operating_cost")).abs() > 1e-6).height
+
+
+def cdap(run: Replay, model: str) -> tuple[int, int]:
+    """A check of the daily patterns and the households' joint tours. ActivitySim ranks the members
+    with a person's first draw, then draws a pattern per household and, with a person's second
+    draw, a pattern for each member beyond the first five."""
+    step_name = "cdap_simulate"
+    run.before(step_name)
+    pkg = run.packages["activitysim"]
+    step = next(s for s in pkg.steps if s.label == model)
+    spec, compiled = run.cg.model(step)
+    ctx, snap = StepContext(run.cg, pkg, step, YEAR, "micro"), run.cg.world.snapshot(YEAR)
+    members, kinds = ctx.table("persons"), step.options["with"]
+    ids = members["person_id"].to_numpy()
+    columns = (members[c].to_numpy() for c in ("household", "ptype", "age"))
+    rank = cdap_rank(*columns, uniform("persons", step_name, ids), kinds["workers"], kinds["children"], 5)
+    members = members.with_columns(cdap_rank=pl.Series(rank))
+    bound = compiled.bind(snap.context("persons", choosers=members, table=ctx.table), members)
+    ours, joint = [], []
+    for s, c in bound.classes.items():
+        names = np.array(bound.alternative_labels(s))
+        # ActivitySim's order: the patterns with a joint tour last, the members' choices as H, M, N
+        # (M, N, H in a household of one)
+        letters = "MNH" if s == 1 else "HMN"
+        order = np.array(
+            sorted(range(len(names)), key=lambda j: ("J" in names[j], [letters.index(a) for a in names[j][:s]]))
+        )
+        pick = names[order][choose(bound.probabilities(s)[:, order], uniform("households", step_name, c["groups"]))]
+        joint += zip(c["groups"].tolist(), ["J" in p for p in pick], strict=True)
+        for i in range(s):
+            who = bound.modelled["person_id"].to_numpy()[c["rows"][:, i]]
+            ours += zip(who.tolist(), [p[i] for p in pick], strict=True)
+    extra = bound._overflow_bound()
+    pick = choose(extra.probabilities(), uniform("persons", step_name, extra.ids, skip=1))
+    ours += zip(np.asarray(extra.ids).tolist(), [spec.spec.member_alternatives[j] for j in pick], strict=True)
+    a = pl.DataFrame(ours, schema=["person_id", "ours"], orient="row")
+    b = pl.DataFrame(joint, schema=["household_id", "ours"], orient="row")
+    a = a.join(run.ref.table("persons", step_name), on="person_id")
+    b = b.join(run.ref.table("households", step_name), on="household_id")
+    differ = a.filter(pl.col("ours") != pl.col("cdap_activity").cast(pl.String)).height
+    return a.height + b.height, differ + b.filter(pl.col("ours") != (pl.col("has_joint_tour") == 1)).height
+
+
+def generated(step_name: str):
+    """A check of a tour frequency model: the choices, and the tours they make."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        n, differ = plain(step_name, step_name)(run, model)
+        step = next(s for s in run.packages["activitysim"].steps if s.label == model)
+        opts = step.options["with"]
+        chosen = run.ref.table("persons", step_name).select("person_id", alt=pl.col(step_name).cast(pl.String))
+        counts = run.cg.world.snapshot(YEAR).table(opts["counts"]).with_columns(pl.col("alt").cast(pl.String))
+        chosen = chosen.join(counts, on="alt")
+        rows = SimpleNamespace(keys=chosen["person_id"].to_numpy(), weight=np.ones(chosen.height))
+        made = make_rows(rows, chosen.select(opts["types"]).to_numpy(), opts)
+        columns = list(opts["columns"].values())
+        theirs = run.ref.table("tours", step_name).with_columns(pl.col("tour_type").cast(pl.String))
+        ours = {(p, *map(str, r)) for p, *r in made.select("_parent", *columns).iter_rows()}
+        theirs = {(p, *map(str, r)) for p, *r in theirs.select("person_id", *columns).iter_rows()}
+        print(f"  {len(theirs)} tours, {len(ours ^ theirs)} made or numbered differently")
+        return n + len(theirs), differ + len(ours ^ theirs)
+
+    return check
+
+
+class ActivitySimStreams:
+    """ActivitySim's draws in place of choicegraph's random streams, so that a whole step of
+    choicegraph's, round after round, makes ActivitySim's choices."""
+
+    def __init__(self, channel: str, step_name: str, skip: int):
+        self.draw = lambda ids: uniform(channel, step_name, ids, skip)
+
+    def step(self, name: str):
+        return self
+
+    def uniform(self, ids, k: int = 1) -> np.ndarray:
+        return self.draw(np.asarray(ids))[:, None]
+
+
+def schedule(step_name: str, skips: dict[str, int]):
+    """A check of a tour scheduling step, whose specs run one after the other on the same time
+    windows. skips: each spec's name, with how many draws a tour has used before its choice: six
+    for the ride-hail waits of the mode choice logsum. ActivitySim works that logsum out for school
+    tours too, though its coefficient there is 0 and choicegraph's spec leaves it out."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        cg, pkg = run.cg, run.packages["activitysim"]
+        cg._timetables.clear()
+        cg._chains.clear()
+        theirs, streams = run.ref.table("tours", step_name).select("tour_id", "start", "end"), cg.streams
+        n, differ = 0, 0
+        for name, skip in skips.items():
+            step = next(s for s in pkg.steps if s.label == name)
+            spec, compiled = cg.model(step)
+            ctx, snap = StepContext(cg, pkg, step, YEAR, "micro"), cg.world.snapshot(YEAR)
+            choosers = cg._prepare(spec, ctx, snap)
+            if skip:
+                draws = wait_draws("tours", step_name, choosers["tour_id"].to_numpy())
+                choosers = choosers.with_columns(pl.Series(c, v) for c, v in draws.items())
+            data = snap.context(spec.choosers, choosers=choosers, table=ctx.table)
+            cg.streams = ActivitySimStreams("tours", step_name, skip)
+            try:
+                result = cg._run_rounds(spec, compiled, snap, data, ctx, choosers)
+            finally:
+                cg.streams = streams
+            times = ctx.table("tdd_alts")[result.options].select(our_start="start", our_end="end")
+            got = times.with_columns(tour_id=pl.Series(result.keys)).join(theirs, on="tour_id")
+            off = got.filter((pl.col("our_start") != pl.col("start")) | (pl.col("our_end") != pl.col("end"))).height
+            print(f"  {name}: {got.height} tours, {off} at other times")
+            n, differ = n + got.height, differ + off
+        return n, differ
+
+    return check
+
+
+def school_escorting(run: Replay, model: str) -> tuple[int, int]:
+    """A check of school escorting: the three choices, each knowing ActivitySim's earlier ones,
+    then the bundles and the tours its choices make. It adds tours, so it runs on tables of its own."""
+    step_name = "school_escorting"
+    run = Replay(*run.paths)
+    run.before(step_name)
+    cg, pkg = run.cg, run.packages["activitysim"]
+    python = {s.target: s for s in pkg.steps if s.kind == "python"}
+    cg._run_step(pkg, python["escorting.participants"], YEAR, "micro")
+    theirs = run.ref.table("households", step_name)
+    n, differ = 0, 0
+    for k, stage in enumerate(("outbound", "inbound", "outbound_cond")):
+        _, ids, bound = run.bind(f"school_escorting_{stage}")
+        column = f"school_escorting_{stage}"
+        ours = bound.alt_ids[choose(bound.probabilities(), uniform("households", step_name, ids, skip=k))]
+        got = theirs.select("household_id", pl.col(column).cast(pl.Int64)).join(
+            pl.DataFrame({"household_id": ids, "ours": ours}), on="household_id", how="left"
+        )
+        off = got.filter(pl.col("ours").fill_null(1) != pl.col(column)).height  # 1: nobody to escort
+        escorted = got.filter(pl.col(column) > 1).height
+        print(
+            f"  {stage}: {len(ids)} households with children to escort, {escorted} escort them, {off} choose differently"
+        )
+        n, differ = n + len(ids), differ + off
+        chosen = got.filter(pl.col("ours").is_not_null())
+        link = f"households.escort_{stage}"
+        cg.world.link(link, chosen["household_id"].to_numpy(), chosen[column].to_numpy(), YEAR)
+    cg._run_step(pkg, python["escorting.tours"], YEAR, "micro")
+
+    snap = cg.world.snapshot(YEAR)
+    bundles = [
+        "direction",
+        "bundle_num",
+        "escort_type",
+        "escortees",
+        "school_destinations",
+        "school_starts",
+        "school_ends",
+    ]
+    ours = snap.table("escort_bundles").select("household", "chauffeur", *bundles)
+    theirs = run.ref.table("escort_bundles", step_name).rename({"school_escort_direction": "direction"})
+    theirs = theirs.select("household_id", "chauf_id", *bundles)
+    # tours by person, type and number, for choicegraph gives new tours ids of its own. The
+    # duration is left out: ActivitySim keeps a moved tour's old one (escorting.py)
+    tours = ["tour_type", "tour_num", "tour_count", "tour_type_num", "tour_type_count", "start", "end"]
+    tours += ["destination", "school_esc_outbound", "school_esc_inbound", "num_escortees"]
+    made = snap.table("tours").select("person", *tours)
+    for name, a, b in (
+        ("bundles", ours, theirs),
+        ("tours", made, run.ref.table("tours", step_name).select("person_id", *tours)),
+    ):
+        a, b = ({tuple(_plain(v) for v in r) for r in t.iter_rows()} for t in (a, b))
+        print(f"  {len(b)} {name}, {len(b - a)} not the same")
+        n, differ = n + len(b), differ + len(b - a) + max(len(a) - len(b), 0)
+    return n, differ
+
+
+def _plain(value):
+    """A value as both tables write it: whole numbers as integers."""
+    return int(value) if isinstance(value, float) else value
 
 
 # ---------------------------------------------------------------- joint and non-mandatory tours
@@ -398,6 +716,8 @@ def tour_destination(step_name: str, external: bool = False):
 
 
 CHECKS = {
+    "vehicle_type_choice": vehicle_type,
+    "scale_operating_cost": operating_cost,
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
     "work_from_home": plain("work_from_home", "work_from_home", "work_at_home"),
@@ -407,7 +727,22 @@ CHECKS = {
     "transponder_ownership": plain("transponder_ownership", "transponder_ownership", "Pass", "households"),
     "free_parking": plain("free_parking", "free_parking_at_work", "free"),
     "telecommute_frequency": plain("telecommute_frequency", "telecommute_frequency"),
+    "school_location": location("school_location", "school_zone_id", "school_modechoice_logsum", "school_segment"),
+    "workplace_location": location(
+        "workplace_location", "workplace_zone_id", "workplace_modechoice_logsum", "occupation"
+    ),
     "telecommute_status": plain("telecommute_status", "is_telecommuting", "telecommuting"),
+    "cdap": cdap,
+    "mandatory_tour_frequency": generated("mandatory_tour_frequency"),
+    "mandatory_tour_scheduling": schedule(
+        "mandatory_tour_scheduling",
+        {
+            "mandatory_tour_scheduling_work": 6,
+            "mandatory_tour_scheduling_school": 6,
+            "mandatory_tour_scheduling_univ": 6,
+        },
+    ),
+    "school_escorting": school_escorting,
     "joint_tour_frequency_composition": numbered(
         "joint_tour_frequency_composition", "joint_tour_frequency_composition", "households"
     ),
@@ -424,7 +759,9 @@ CHECKS = {
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("repo", type=Path, help="a clone of ActivitySim/sandag-abm3-example")
-    ap.add_argument("--store", type=Path, default=Path("skims"), help="the skim store, made when it isn't there")
+    ap.add_argument(
+        "--store", type=Path, default=Path("skims"), help="the folder of the skims, made when it isn't there"
+    )
     ap.add_argument("--model", action="append", choices=list(CHECKS), help="only these models")
     args = ap.parse_args(argv)
     run, bad = Replay(args.repo.resolve(), args.store.resolve()), 0

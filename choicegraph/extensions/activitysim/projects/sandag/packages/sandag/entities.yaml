@@ -148,10 +148,13 @@ entities:
       num_travel_active_pre_driving_age_school_kids: count(members, ptype == 7 and travel_active)
       num_travel_active_pre_school_kids: count(members, ptype == 8 and travel_active)
       num_hh_joint_tours: sum(members, num_joint_tours_led)
+      # members with mandatory tours, for persons' has_*_with_mandatory
+      n_preschool_with_mandatory: count(members, ptype == 8 and num_mand > 0)
+      n_driving_kid_with_mandatory: count(members, ptype == 6 and num_mand > 0)
   persons:
     key: person_id
     attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2, time_factor_work_draw, time_factor_nonwork_draw,
-            work_from_home, is_external_worker, transit_pass_subsidy, transit_pass_ownership, free_parking_at_work, telecommute_frequency, is_telecommuting, cdap_activity,   # models' choices
+            work_from_home, is_external_worker, transit_pass_subsidy, transit_pass_ownership, free_parking_at_work, telecommute_frequency, is_telecommuting, cdap_activity, mandatory_tour_frequency,   # models' choices
             workplace_modechoice_logsum]   # workplace_location: the mode choice logsum to the work zone
     derived:                                    # annotate_persons.csv
       age_16_to_19: 16 <= age <= 19
@@ -220,6 +223,22 @@ entities:
       under16_not_at_school: (ptype == 7 or ptype == 8) and (cdap_activity == 'N' or cdap_activity == 'H')
       has_preschool_kid_at_home: household.n_preschool_at_home - (ptype == 8 and cdap_activity == 'H') > 0
       has_school_kid_at_home: household.n_school_kid_at_home - (ptype == 7 and cdap_activity == 'H') > 0
+      # annotate_persons_mtf.csv
+      school_zone_id: where(school_zone >= 0, school_zone, -1)
+      work_and_school_and_worker: mandatory_tour_frequency == 'work_and_school' and is_worker
+      work_and_school_and_student: mandatory_tour_frequency == 'work_and_school' and is_student
+      num_mand: count(tours, tour_category == 'mandatory')
+      num_work_tours: count(tours, tour_type == 'work')
+      # school escorting's preprocessors: the first school or mandatory tour's times, null with
+      # none, and the time from home to school that orders the children in a car (escorting.tours)
+      time_home_to_school: where(school_zone >= 0, skim('HOV2_M_TIME', 'AM', home_zone_id, school_zone), 0)
+      school_tour_start: where(count(tours, tour_type == 'school' and tour_num == 1) > 0, sum(tours, where(tour_type == 'school' and tour_num == 1, start, 0)), None)
+      school_tour_end: where(count(tours, tour_type == 'school' and tour_num == 1) > 0, sum(tours, where(tour_type == 'school' and tour_num == 1, end, 0)), None)
+      mandatory_tour1_start: where(count(tours, tour_category == 'mandatory' and tour_num == 1) > 0, sum(tours, where(tour_category == 'mandatory' and tour_num == 1, start, 0)), None)
+      mandatory_tour1_end: where(count(tours, tour_category == 'mandatory' and tour_num == 1) > 0, sum(tours, where(tour_category == 'mandatory' and tour_num == 1, end, 0)), None)
+      mandatory_tour2_end: where(count(tours, tour_category == 'mandatory' and tour_num == 2) > 0, sum(tours, where(tour_category == 'mandatory' and tour_num == 2, end, 0)), None)
+      has_pre_school_child_with_mandatory: household.n_preschool_with_mandatory - (ptype == 8 and num_mand > 0) > 0
+      has_driving_age_child_with_mandatory: household.n_driving_kid_with_mandatory - (ptype == 6 and num_mand > 0) > 0
       # transit_pass_subsidy_preprocessor.csv
       transit_to_work_available: where(work_zone > 0, skim('WALK_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) > 0, False)
       # joint and non-mandatory tours
@@ -236,6 +255,19 @@ entities:
       age: 1 + 2022 - vehicle_year              # FLEET_YEAR 2022
       is_av: body_type == 'Car-AV' or body_type == 'Van-AV' or body_type == 'SUV-AV' or body_type == 'Pickup-AV'
       body: where(body_type == 'Car-AV', 'Car', where(body_type == 'Van-AV', 'Van', where(body_type == 'SUV-AV', 'SUV', where(body_type == 'Pickup-AV', 'Pickup', body_type))))
+  tdd_alts:                                     # tour_departure_and_duration_alternatives.csv
+    key: tdd
+    attrs: [start, end]
+    derived:
+      duration: end - start
+      # skim periods of network_los.yaml, from half hours (1 to 48)
+      out_period: where(start <= 6, 'EA', where(start <= 12, 'AM', where(start <= 25, 'MD', where(start <= 32, 'PM', 'EV'))))
+      in_period: where(end <= 6, 'EA', where(end <= 12, 'AM', where(end <= 25, 'MD', where(end <= 32, 'PM', 'EV'))))
+      # the mode choice logsum's duration: from the out period's representative start to the in
+      # period's representative end (tour_departure_and_duration_segments.csv), the same for every purpose
+      logsum_duration: |-
+        where(in_period == 'EA', 6, where(in_period == 'AM', 10, where(in_period == 'MD', 24, where(in_period == 'PM', 27, 35))))
+        - where(out_period == 'EA', 1, where(out_period == 'AM', 9, where(out_period == 'MD', 13, where(out_period == 'PM', 25, 33))))
   tours:
     key: tour_id
     # vehicle_allocation: what a mile costs in the vehicle for driving alone, for two people and for more
@@ -274,8 +306,3 @@ entities:
       mixed_eatout: (purpose1 == 7 and party1 == 3) + (purpose2 == 7 and party2 == 3)
       mixed_social: (purpose1 == 8 and party1 == 3) + (purpose2 == 8 and party2 == 3)
       mixed_othdiscr: (purpose1 == 9 and party1 == 3) + (purpose2 == 9 and party2 == 3)
-  tdd_alts:                                     # tour_departure_and_duration_alternatives.csv
-    key: tdd
-    attrs: [start, end]                         # half hours, 1 (from 3:00) to 48
-    derived:
-      duration: end - start

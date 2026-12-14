@@ -5,11 +5,10 @@ three CSV files and renames and keeps the same columns. A zone here is one of SA
 small zones (MAZs), under its own number; its large zone (TAZ) is a column.
 
 SANDAG's road and transit skims are between large zones, and its walk and bike values
-between pairs of small zones near each other. write_skim_store puts both in one skim
-store between small zones, by ActivitySim's rule for two zone systems: the pair's own
-value where there is one, else the value between the pair's large zones, else 0 when the
-large zones have no skim of that name. The store grows with the square of the number of
-small zones: fine for the sample's 874, not for the region's 24,333.
+between pairs of small zones near each other. write_skim_store writes each at its own
+level, and choicegraph reads them by ActivitySim's rule for two zone systems: the pair's
+own value where there is one, else the value between the pair's large zones, else 0 when
+the large zones have no skim of that name.
 """
 
 from __future__ import annotations
@@ -34,7 +33,9 @@ HOUSEHOLDS = {
 PERSONS = {"hhid": "household_id", "perid": "person_id", "pnum": "PNUM", "pstudent": "pstudent_input"}
 
 
-def build(world, year, *, data_dir, skim_store, zone_skims, ignore_skims, pair_skims, alternatives, households=None, **_):
+def build(
+    world, year, *, data_dir, skim_store, zone_skims, ignore_skims, pair_skims, alternatives, households=None, **_
+):
     root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
@@ -49,7 +50,7 @@ def build(world, year, *, data_dir, skim_store, zone_skims, ignore_skims, pair_s
     world.add("zones", keep("zones", lu), year)
 
     store = root / skim_store
-    if not (store / "manifest.json").exists():
+    if not (store / "small" / "manifest.json").exists():
         write_skim_store(
             store,
             lu["zone_id"].to_numpy(),
@@ -94,46 +95,33 @@ def _normal(world, name: str, keys) -> pl.Series:
 def write_skim_store(
     folder: Path, zones, large_zones, omx: list[Path], pairs: dict[Path, list[str]], ignore=()
 ) -> Path:
-    """A skim store between small zones. large_zones is each small zone's large zone, omx the
-    skims between large zones, and pairs the skims (columns) of each file with a row per pair
-    of small zones (OMAZ, DMAZ). Holds one matrix at a time."""
+    """The skims at two zone levels (docs/two-zone.md): folder/large is a store of the omx
+    files' skims between large zones, and folder/small holds each small zone's large zone and
+    the skims (columns) of each pairs file, with a row per pair of small zones (OMAZ, DMAZ).
+    Holds one matrix at a time."""
     import h5py
 
     from choicegraph.data import DataError
     from choicegraph.skimstore import SkimStoreWriter
+    from choicegraph.twozone import SmallZonesWriter
 
     zones, large_zones = np.asarray(zones), np.asarray(large_zones)
-
-    def positions(ids, wanted, what):  # where each wanted zone is in ids
-        sort = np.argsort(ids)
-        at = sort[np.minimum(np.searchsorted(ids, wanted, sorter=sort), len(ids) - 1)]
-        if (bad := ids[at] != wanted).any():
-            raise DataError(f"{what}: no zone {np.unique(wanted[bad])[:5].tolist()}")
-        return at
-
-    laid_over = {}  # skim -> (origin, destination, value) of its pairs
-    for path, names in pairs.items():
-        df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names])
-        df = df.filter(pl.col("OMAZ").is_in(zones.tolist()) & pl.col("DMAZ").is_in(zones.tolist()))
-        o, d = (positions(zones, df[c].to_numpy(), path.name) for c in ("OMAZ", "DMAZ"))
-        laid_over |= {n: (o, d, df[n].to_numpy()) for n in names}
-
-    with SkimStoreWriter(folder, zones, source={"omx": [p.name for p in omx], "pairs": [p.name for p in pairs]}) as w:
+    ids = np.unique(large_zones)  # the large zones the model has zones in
+    with SkimStoreWriter(folder / "large", ids, source={"omx": [p.name for p in omx]}) as w:
         for path in omx:
             with h5py.File(path, "r") as f:
-                ids = np.asarray(next(iter(f["lookup"].values())))
-                at = positions(ids, large_zones, path.name)
+                there = np.asarray(next(iter(f["lookup"].values())))
+                sort = np.argsort(there)
+                at = sort[np.minimum(np.searchsorted(there, ids, sorter=sort), len(there) - 1)]
+                if (bad := there[at] != ids).any():
+                    raise DataError(f"{path.name}: no zone {ids[bad][:5].tolist()}")
                 for key in f["data"]:
-                    if any(fnmatch(key, pattern) for pattern in ignore):
-                        continue
-                    name, _, period = key.partition("__")
-                    values = f["data"][key][:][np.ix_(at, at)]
-                    if name in laid_over and not period:
-                        o, d, v = laid_over.pop(name)
-                        values[o, d] = v
-                    w.add(name, period or None, values, source=key)
-        for name, (o, d, v) in laid_over.items():  # no such skim between large zones
-            values = np.zeros(w.shape, np.float32)
-            values[o, d] = v
-            w.add(name, None, values)
+                    if not any(fnmatch(key, pattern) for pattern in ignore):
+                        name, _, period = key.partition("__")
+                        w.add(name, period or None, f["data"][key][:][np.ix_(at, at)], source=key)
+    with SmallZonesWriter(folder / "small", zones, large_zones) as w:
+        for path, names in pairs.items():
+            df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names])
+            df = df.filter(pl.col("OMAZ").is_in(zones.tolist()) & pl.col("DMAZ").is_in(zones.tolist()))
+            w.add_pairs(df["OMAZ"], df["DMAZ"], {n: df[n] for n in names})
     return folder

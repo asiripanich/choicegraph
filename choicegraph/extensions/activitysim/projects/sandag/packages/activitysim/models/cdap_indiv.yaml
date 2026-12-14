@@ -1,0 +1,37 @@
+# SANDAG ABM3's cdap_indiv_and_hhsize1.csv: what M, N and H are worth to one member.
+# The constants for years before 2021 (PRE_COVID) are left out, but not works_from_home_2016:
+# ABM3 applies it in every year. age_under_35 uses the full-time workers' N for part-time
+# workers too, as ABM3 does.
+model: cdap_indiv
+type: mnl
+unit: persons
+coefficients: cdap.csv
+alternatives: [M, N, H]
+keys:
+  person_type: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
+attributes:
+  works_from_home: chooser.work_from_home == True
+  fewer_cars_than_adults: 0 < household.auto_ownership < household.num_adults
+  # to shops and other discretionary places, cut near its quartiles
+  accessibility: (household.shopping_accessibility + household.othdiscr_accessibility) / 2
+utilities:
+- p.asc[person_type, alt]
+- p.target_asc[person_type, alt]
+- p.calibration_asc[person_type, alt]
+- p.age_under_35[person_type, alt] * (chooser.age < 35)
+- p.age_80_plus[alt] * (chooser.age >= 80)
+- p.no_cars[alt] * (household.auto_ownership == 0)
+- p.fewer_cars_than_adults[person_type, alt] * fewer_cars_than_adults
+- p.income_under_30k[person_type, alt] * (household.income < 30000)
+- p.preschool_income_60k_to_100k[alt] * (chooser.ptype == 8 and 60000 <= household.income <= 100000)
+- p.works_from_home[alt] * works_from_home
+- p.works_from_home_2016[alt] * works_from_home
+- p.works_from_home_part_time[alt] * (works_from_home and chooser.ptype == 2)
+- p.telecommutes_1_day[alt] * (chooser.telecommute_frequency == '1_day_week')
+- p.telecommutes_2_3_days[alt] * (chooser.telecommute_frequency == '2_days_week' or chooser.telecommute_frequency == '3_days_week')
+- p.telecommutes_4_days[alt] * (chooser.telecommute_frequency == '4_days_week')
+- p.accessibility_med_low[alt] * (12 <= accessibility < 13.5)
+- p.accessibility_med_high[alt] * (13.5 <= accessibility < 15)
+- p.accessibility_high[alt] * (accessibility > 15)
+availability:
+  M: chooser.is_student or (chooser.is_worker and not works_from_home)

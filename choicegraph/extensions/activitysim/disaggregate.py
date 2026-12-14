@@ -35,7 +35,8 @@ skip_choice). destinations sets those models' sample: 0 scores every zone, a sha
 below 1 that share of the zones (rounded), a whole number that many.
 
 Each made-up household's value of a column is the mean of its choosers' logsums (the
-choosers that pass where:). Then each household of the project takes the mean over the
+choosers that pass where:, whose columns are the chooser's or else its household's, so
+where: {auto_ownership: 0} makes a column for the households without a car). Then each household of the project takes the mean over the
 made-up persons in its nearest origin zone (the zone with the smallest skim from home,
 itself when it is an origin) whose households match it on merge_on, as ActivitySim's
 merge does; with no match the column stays empty. The columns are written on the
@@ -81,24 +82,31 @@ def accessibility(ctx) -> None:
     size = _sample_size(opts.get("destinations", 0), n_zones, where)
     steps = {s.label: s for p in ctx.project.packages for s in decl.packages[p].steps if s.kind == "model"}
     per_household = []
+    scored: dict[str, pl.DataFrame] = {}  # step -> its choosers' logsums: several columns can read one step
     for column, how in opts["columns"].items():
         step = steps.get(str(how.get("step")))
         if step is None:
             raise SpecError(f"{where}: columns: {column}: step {how.get('step')!r} is not a model step of the project")
-        ls = sandbox.logsums(step, ctx.year, sample=size)
+        if step.label not in scored:
+            scored[step.label] = sandbox.logsums(step, ctx.year, sample=size)
+        ls = scored[step.label]
         chooser = sandbox.model(step)[0].choosers
         if chooser not in owner:
             raise SpecError(f"{where}: columns: {column}: {step.label} chooses for {chooser}, which has no template")
         ls = ls.join(owner[chooser].select("key", HOUSEHOLD), on="key", how="inner")
         conditions = how.get("where") or {}
         if conditions:
-            rows = sandbox.view(chooser, ctx.year)
-            k = decl.entities[chooser].key
             for col, value in conditions.items():
-                if col not in rows.columns:
-                    raise SpecError(f"{where}: columns: {column}: {chooser} has no column {col!r}")
+                for table, key in ((chooser, "key"), (hh_entity, HOUSEHOLD)):
+                    rows = sandbox.view(table, ctx.year)
+                    if col in rows.columns:
+                        break
+                else:
+                    raise SpecError(
+                        f"{where}: columns: {column}: neither {chooser} nor {hh_entity} has a column {col!r}"
+                    )
                 rows = rows.filter(pl.col(col).cast(pl.String) == str(value))
-            ls = ls.filter(pl.col("key").is_in(rows[k].implode()))
+                ls = ls.filter(pl.col(key).is_in(rows[decl.entities[table].key].implode()))
         per_household.append(ls.group_by(HOUSEHOLD).agg(pl.col("logsum").mean().alias(column)))
 
     _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, where)
@@ -273,8 +281,7 @@ def _nearest(ctx, zones: np.ndarray, origins: np.ndarray, how: dict, where: str)
     if "skim" not in how:
         raise SpecError(f"{where}: nearest: names the skim, e.g. {{skim: DIST, period: MD}}")
     skims = ctx.skims
-    m = skims.matrix(str(how["skim"]), how.get("period"))
-    d = m[np.ix_(skims.positions(zones), skims.positions(origins))]
+    d = skims.block(str(how["skim"]), how.get("period"), skims.positions(zones), skims.positions(origins))
     pick = origins[np.argmin(d, axis=1)] if len(origins) else np.full(len(zones), -1)
     pick = np.where(np.isin(zones, origins), zones, pick)
     return pl.DataFrame({"_home": zones, ORIGIN: pick})

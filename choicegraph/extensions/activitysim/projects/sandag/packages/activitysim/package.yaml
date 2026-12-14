@@ -14,6 +14,24 @@ steps:
     reads: [zones]
     writes: [zones.closest_external_zone, zones.dist_to_external_zone]
     with: {stations: external_MAZ, nearest: {skim: DIST, period: MD}}
+  - python: disaggregate.accessibility
+    description: destination choice logsums of made-up households in each zone, averaged onto the households
+    skims: [DIST]
+    reads: [zones, households]
+    writes:
+      - households.workplace_location_accessibility_0
+      - households.workplace_location_accessibility_1
+      - households.workplace_location_accessibility_2
+    with:                            # disaggregate_accessibility.yaml
+      templates: {households: models/proto_households.csv, persons: models/proto_persons.csv}
+      origins: {link: households.home_zone, size: 5000, weight: pop}
+      destinations: 100
+      columns:                       # one for each number of cars
+        workplace_location_accessibility_0: {step: workplace_location, where: {auto_ownership: 0}}
+        workplace_location_accessibility_1: {step: workplace_location, where: {auto_ownership: 1}}
+        workplace_location_accessibility_2: {step: workplace_location, where: {auto_ownership: 2}}
+      merge_on: [income_segment]
+      nearest: {skim: DIST, period: MD}
   - stage: Long-term choices
     model: models/av_ownership.yaml
     as: {av_ownership: owns_av}
@@ -23,6 +41,15 @@ steps:
     spec: models/work_from_home.yaml
   - model: models/external_worker_identification.yaml
     as: {is_external_worker: work_external}
+  - model: models/external_workplace_location.yaml
+    kind: activitysim.location
+    link: work_zone
+  - use: activitysim.school_location
+    spec: models/school_location.yaml
+    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
+  - use: activitysim.workplace_location
+    spec: models/workplace_location.yaml
+    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.transit_pass_subsidy
     spec: models/transit_pass_subsidy.yaml
   - use: activitysim.transit_pass_ownership
@@ -33,6 +60,11 @@ steps:
     writes: [vehicles]
   - use: activitysim.vehicle_type_choice
     spec: models/vehicle_type_choice.yaml
+  - python: vehicles.scale_operating_cost
+    description: scale what a mile costs in each vehicle to the mean the skims assume, in cents
+    reads: [vehicles]
+    writes: [vehicles.auto_operating_cost]
+    with: {mean: 32.5}
   - model: models/transponder_ownership.yaml
     as: {transponder_ownership: Pass}
   - use: activitysim.free_parking
@@ -41,6 +73,37 @@ steps:
     spec: models/telecommute_frequency.yaml
   - use: activitysim.telecommute_status
     spec: models/telecommute_status.yaml
+  - stage: Daily pattern and mandatory tours
+    use: activitysim.cdap
+    spec: models/cdap.yaml
+    with: {workers: [1, 2], children: [6, 7, 8]}   # cdap.yaml PERSON_TYPE_MAP
+  - use: activitysim.mandatory_tour_frequency
+    spec: models/mandatory_tour_frequency.yaml
+    with: {counts: mtf_alts}
+  # Work first: a person who makes a work and a school tour schedules the work tour first, and
+  # university students' school tours have their own spec
+  - use: activitysim.mandatory_tour_scheduling
+    spec: models/mandatory_tour_scheduling_work.yaml
+  - use: activitysim.mandatory_tour_scheduling
+    spec: models/mandatory_tour_scheduling_school.yaml
+  - use: activitysim.mandatory_tour_scheduling
+    spec: models/mandatory_tour_scheduling_univ.yaml
+  - stage: School escorting
+    python: escorting.participants
+    description: the children to escort to school and the adults who could take them, for the year
+    reads: [persons]
+    writes: [households.child1, households.child2, households.child3, households.chauf1, households.chauf2]
+  - use: activitysim.school_escorting_outbound
+    spec: models/school_escorting_outbound.yaml
+  - use: activitysim.school_escorting_inbound
+    spec: models/school_escorting_inbound.yaml
+  - use: activitysim.school_escorting_outbound_cond
+    spec: models/school_escorting_outbound_cond.yaml
+  - python: escorting.tours
+    description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
+    reads: [persons, households, tours, escort_alts, tdd_alts]
+    writes: [escort_bundles, tours]
+    with: {order: time_home_to_school}   # drop-off order: nearest school first
   - stage: Joint tours
     use: activitysim.joint_tour_frequency_composition
     spec: models/joint_tour_frequency_composition.yaml
@@ -56,3 +119,7 @@ steps:
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml
+  - python: escorting.tour_modes
+    description: escorted children's school tours take their chauffeur's tour mode
+    reads: [escort_bundles, tours]
+    writes: [tours.tour_mode]
