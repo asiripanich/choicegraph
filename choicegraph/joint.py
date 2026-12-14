@@ -221,10 +221,10 @@ def _parse_option(raw, alts, where: str) -> GroupOption | None:
 
 
 def load_joint_spec(path: str | Path) -> JointSpec:
-    import yaml
+    from ._yaml import load_yaml
 
     path = Path(path)
-    spec = parse_joint_spec(yaml.safe_load(path.read_text()))
+    spec = parse_joint_spec(load_yaml(path.read_text()))
     if spec.coefficients:
         object.__setattr__(spec, "coefficients", str((path.parent / spec.coefficients).resolve()))
     return spec

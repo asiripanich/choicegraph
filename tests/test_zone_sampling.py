@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -201,3 +202,16 @@ def test_cap_at_available_draws_no_more_than_the_zones_a_chooser_can_choose(ctx)
     model = compile_model(parse_spec(capped), {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
     assert (bound.picks.sum(axis=1) == 2).all()
+
+
+def test_explain_shows_a_sampled_choosers_own_sample_and_error_terms(ctx):
+    model = compile_model(_dest(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
+    stream = RandomStreams(1).step("place")
+    chosen = bound.choose(stream, "eet")
+    for i in (0, 5, 40):
+        table = bound.explain(bound.ids[i], errors=stream)
+        drawn = {str(a) for a, n in zip(bound.alt_names, bound.picks[i]) if n}
+        total = table.filter(pl.col("term") == "= utility + error").sort("contribution")
+        assert set(total["alternative"]) == drawn  # the zones this chooser drew, and no others
+        assert total["alternative"][-1] == str(chosen[i])
