@@ -218,7 +218,7 @@ def build(world, year, **options):
 @needs_aequilibrae
 @pytest.mark.slow
 def test_a_loop_with_road_assignment_settles(tmp_path):
-    proj = project(tmp_path, capacity=15.0)
+    proj = project(tmp_path, capacity=10.0)
     assert not describe(proj).problems
     cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
     cg.run("travel", 2025)
