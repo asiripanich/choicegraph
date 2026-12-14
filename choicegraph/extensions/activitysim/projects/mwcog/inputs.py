@@ -28,8 +28,7 @@ def build(world, year, *, data_dir, households=None, workplaces=None, **_):
     world.add("zones", keep("zones", lu), year)
 
     hh = pl.read_csv(data / "combined_synthetic_hh_2018.csv").rename(HOUSEHOLDS)
-    if households:
-        hh = hh.sort("household_id").head(int(households))
+    hh = world.sample("households", hh, households)
     world.add("households", keep("households", hh), year)
     world.link("households.home_zone", hh["household_id"], hh["home_zone"], year)
 

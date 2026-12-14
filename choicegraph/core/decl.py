@@ -434,7 +434,19 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
 
 
 LOOP_KEYS = {"name", "max_iterations", "average", "until", "keep_versions", "steps", "description"}
-OD_KEYS = {"name", "from", "mode", "mode_column", "origin", "destination", "period", "weight", "classes", "description"}
+OD_KEYS = {
+    "name",
+    "from",
+    "mode",
+    "mode_column",
+    "origin",
+    "destination",
+    "period",
+    "weight",
+    "expand",
+    "classes",
+    "description",
+}
 
 
 def _loop(s: dict, where: str, first: int, loops: list[LoopDecl]) -> LoopDecl:
@@ -500,6 +512,9 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
             raise SpecError(f"{where}: od_matrices {k}: names one table, column or model")
     if "mode" in body and "mode_column" in body:
         raise SpecError(f"{where}: od_matrices takes mode: (a model) or mode_column: (a column), not both")
+    expand = body.get("expand", True)
+    if not isinstance(expand, bool):
+        raise SpecError(f"{where}: od_matrices expand: is true or false, not {expand!r}")
     name = str(body.get("name", "demand"))
     if not name.isidentifier():
         raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
@@ -558,6 +573,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
         "mode": body.get("mode"),
         "mode_column": body.get("mode_column"),
         "weight": body.get("weight"),
+        "expand": expand,
         "legs": legs,
         "classes": mine,
         "description": body.get("description", s.get("description", "")),

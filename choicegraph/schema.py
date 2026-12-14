@@ -174,6 +174,7 @@ OD_STEP = obj(
                 "mode": STR,
                 "mode_column": STR,
                 "weight": STR,
+                "expand": {"type": "boolean"},
                 "origin": STR,
                 "destination": STR,
                 "period": {"anyOf": [STR, obj({"outbound": STR, "return": STR}, ("outbound", "return"))]},
