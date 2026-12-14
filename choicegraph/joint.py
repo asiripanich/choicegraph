@@ -82,7 +82,7 @@ import polars as pl
 
 from .data import DataContext, DataError
 from .engine import _BINOPS, CompiledModel, _num, _as_coef_table, _logsumexp
-from .rng import RandomStreams, StepStream, pick
+from .rng import RandomStreams, StepStream, alt_keys, pick, pick_with_errors
 from .spec import SpecError
 
 UNAVAILABLE = -999.0
@@ -590,19 +590,37 @@ class BoundJoint:
         )
         return ov.bind(octx, self.overflow_members, apply_filter=False)
 
-    def choose(self, streams: RandomStreams | StepStream) -> tuple[pl.DataFrame, pl.DataFrame]:
-        """Monte Carlo choice. Returns (members: member id, group, alternative, position,
-        modelled) and (groups: group id, joint alternative label). Draws are keyed on the
-        group id (joint choice) and the member id (overflow members)."""
+    def choose(
+        self, streams: RandomStreams | StepStream, method: str = "monte_carlo"
+    ) -> tuple[pl.DataFrame, pl.DataFrame]:
+        """Each group's joint choice. Returns (members: member id, group, alternative,
+        position, modelled) and (groups: group id, joint alternative label). Draws are keyed
+        on the group id (joint choice) and the member id (overflow members).
+
+        method "eet" chooses with explicit error terms: the group takes the combination with
+        the highest utility plus error, the error keyed by the group and the combination's
+        label (its members' alternatives in rank order), an overflow member's by the member
+        and the alternative's name. Both tables then carry `margin`, how far ahead of the
+        runner-up the choice came (a member's is its group's, or its own in the overflow)."""
+        if method not in ("monte_carlo", "eet"):
+            raise ValueError(f"unknown method {method!r}")
         sp = self.spec
         stream = streams.step(sp.name) if isinstance(streams, RandomStreams) else streams
         names = np.asarray(sp.member_alternatives, dtype=object)
         member_choice = np.empty(self.modelled.height, dtype=object)
+        member_margin = np.full(self.modelled.height, np.nan)
         groups: list[np.ndarray] = []
         labels: list[str] = []
         taken: list[np.ndarray] = []
+        margins: list[np.ndarray] = []
         for s, c in self.classes.items():
-            idx = pick(self.probabilities(s), stream.uniform(c["groups"])[:, 0])
+            if method == "eet":
+                keys = alt_keys(np.asarray(self.alternative_labels(s), dtype=object))
+                idx, ahead = pick_with_errors(self.utilities(s), c["groups"], keys, stream)
+                margins.append(ahead)
+                member_margin[c["rows"]] = ahead[:, None]
+            else:
+                idx = pick(self.probabilities(s), stream.uniform(c["groups"])[:, 0])
             chosen = c["alts"][idx]  # (G, s)
             for i in range(s):
                 member_choice[c["rows"][:, i]] = names[chosen[:, i]]
@@ -610,18 +628,23 @@ class BoundJoint:
             taken.append(c["option"][idx])
             lab = self.alternative_labels(s)
             labels.extend(lab[j] for j in idx)
+        eet = [pl.Series("margin", member_margin)] if method == "eet" else []
         out = [
             self.modelled.select(sp.group, sp.member, "_pos").with_columns(
-                pl.Series(sp.name, member_choice.astype(str)), pl.lit(True).alias("modelled")
+                pl.Series(sp.name, member_choice.astype(str)), pl.lit(True).alias("modelled"), *eet
             )
         ]
         if self.overflow_members.height:
             ostream = StepStream(stream.key ^ np.uint64(0x5BD1E995))
-            u = ostream.uniform(self.overflow_members[sp.member].to_numpy())[:, 0]
-            oc = names[pick(self._overflow_bound().probabilities(), u)]
+            if method == "eet":
+                picked, ahead = self._overflow_bound().pick_with_errors(ostream)
+                eet = [pl.Series("margin", ahead)]
+            else:
+                u = ostream.uniform(self.overflow_members[sp.member].to_numpy())[:, 0]
+                picked = pick(self._overflow_bound().probabilities(), u)
             out.append(
                 self.overflow_members.select(sp.group, sp.member, "_pos").with_columns(
-                    pl.Series(sp.name, oc.astype(str)), pl.lit(False).alias("modelled")
+                    pl.Series(sp.name, names[picked].astype(str)), pl.lit(False).alias("modelled"), *eet
                 )
             )
         members = pl.concat(out).rename({"_pos": "position"}).sort(sp.group, "position")
@@ -630,6 +653,7 @@ class BoundJoint:
                 sp.group: np.concatenate(groups) if groups else np.array([]),
                 "pattern": labels,
                 "option": np.concatenate(taken) if taken else np.array([], bool),
+                **({"margin": np.concatenate(margins) if margins else np.array([])} if method == "eet" else {}),
             }
         ).sort(sp.group)
         return members, gtab

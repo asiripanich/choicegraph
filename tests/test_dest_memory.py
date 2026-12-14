@@ -33,8 +33,8 @@ def frac():
     return tours_from_segments(build_fractional_context(zones=30))
 
 
-def _numpy_choices(model, ctx, chunk=None, shadow=None):
-    return model.simulate(ctx, RandomStreams(3), chunk_size=chunk, shadow=shadow, engine="numpy")
+def _numpy_choices(model, ctx, chunk=None, shadow=None, method="monte_carlo"):
+    return model.simulate(ctx, RandomStreams(3), chunk_size=chunk, shadow=shadow, engine="numpy", method=method)
 
 
 @pytest.mark.slow
@@ -44,10 +44,11 @@ def test_auto_engine_uses_the_kernel_for_destination_with_mode_logsum():
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("method", ["monte_carlo", "eet"])
 @pytest.mark.parametrize("block", [None, 1, 3])
-def test_micro_choices_match_numpy_path(micro, block):
-    want = _numpy_choices(dest, micro, chunk=200)
-    got = dest.simulate(micro, RandomStreams(3), engine="fused", block=block)
+def test_micro_choices_match_numpy_path(micro, block, method):
+    want = _numpy_choices(dest, micro, chunk=200, method=method)
+    got = dest.simulate(micro, RandomStreams(3), engine="fused", block=block, method=method)
     assert got.columns == want.columns
     assert np.array_equal(got["tour_id"].to_numpy(), want["tour_id"].to_numpy())
     assert np.array_equal(got["work_destination"].to_numpy(), want["work_destination"].to_numpy())
@@ -104,10 +105,32 @@ def test_micro_with_shadow_prices_matches_numpy_path(micro):
     values = rng.normal(0, 0.5, (len(segments), len(bound.alt_ids)))
     values[:, 2] = -np.inf  # a zone with no target
     prices = ShadowPrices(np.asarray(bound.alt_ids), segments, values)
-    want = _numpy_choices(dsp, micro, shadow=prices)
-    got = dsp.simulate(micro, RandomStreams(3), shadow=prices, engine="fused")
-    assert np.array_equal(got["work_destination"].to_numpy(), want["work_destination"].to_numpy())
-    assert not np.isin(got["work_destination"].to_numpy(), bound.alt_ids[2]).any()
+    for method in ("monte_carlo", "eet"):
+        want = _numpy_choices(dsp, micro, shadow=prices, method=method)
+        got = dsp.simulate(micro, RandomStreams(3), shadow=prices, engine="fused", method=method)
+        assert np.array_equal(got["work_destination"].to_numpy(), want["work_destination"].to_numpy())
+        assert not np.isin(got["work_destination"].to_numpy(), bound.alt_ids[2]).any()
+    # an error term belongs to the zone, not to its place: the zones' order changes no choice
+    zones = micro.table("zones")
+    shuffled = micro.with_table("zones", zones.sample(fraction=1.0, shuffle=True, seed=1), id_column="zone_id")
+    moved = dsp.simulate(shuffled, RandomStreams(3), shadow=prices, engine="fused", method="eet")
+    assert np.array_equal(got["work_destination"].to_numpy(), moved["work_destination"].to_numpy())
+
+
+@pytest.mark.slow
+def test_error_term_choices_have_the_models_shares(micro):
+    """Over many seeds the kernel's error-term choices fill the zones as the probabilities say."""
+    P = dest.bind(micro).probabilities()
+    ids = np.asarray(dest.bind(micro).alt_ids)
+    counts, seeds = np.zeros(len(ids)), 40
+    for seed in range(seeds):
+        got = dest.simulate(micro, RandomStreams(seed), engine="fused", method="eet")["work_destination"].to_numpy()
+        counts += (got[:, None] == ids[None, :]).sum(axis=0)
+    share, want = counts / counts.sum(), P.mean(axis=0)
+    se = np.sqrt((P * (1 - P)).sum(axis=0)) / len(P) / np.sqrt(seeds)
+    assert (np.abs(share - want) < 4 * se + 1e-9).all()
+    with pytest.raises(ValueError, match="unknown method"):
+        dest.fused().simulate(micro, RandomStreams(1), method="gumbel")
 
 
 def test_fused_engine_refuses_a_model_it_cannot_run(micro):
