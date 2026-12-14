@@ -356,6 +356,24 @@ def vehicles(run: Replay, model: str) -> tuple[int, int]:
     return n, differ
 
 
+def schedule(step_name: str):
+    """A check of a tour scheduling model: the half hours each tour starts and ends in, with one
+    draw a tour."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        run.run(model, lambda name, ids, k: uniform("tours", step_name, ids)[:, None])
+        ours = run.cg.view("tours", YEAR).select("tour_id", ours_start="start", ours_end="end")
+        was = run.ref.table("tours", step_name, before=True).select("tour_id", was="start")
+        got = run.ref.table("tours", step_name).select("tour_id", "start", "end")
+        got = got.join(was, on="tour_id", how="left").join(ours, on="tour_id", how="left")
+        got = got.filter(pl.col("was").is_null())  # the tours this step schedules
+        same = pl.col("start").eq_missing(pl.col("ours_start")) & pl.col("end").eq_missing(pl.col("ours_end"))
+        return got.height, got.filter(~same).height
+
+    return check
+
+
 def tour_destination(step_name: str, logsum: str = "destination_logsum", samples: int = 30):
     """A check of a tour destination model with ActivitySim's own two-zone sample: the logsum over
     the zones drawn and the zone chosen."""
@@ -408,6 +426,7 @@ CHECKS = {
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
     "atwork_subtour_frequency": plain("atwork_subtour_frequency", "atwork_subtour_frequency", None, "tours"),
     "atwork_subtour_destination": tour_destination("atwork_subtour_destination"),
+    "atwork_subtour_scheduling": schedule("atwork_subtour_scheduling"),
     "atwork_subtour_mode_choice": mode("atwork_subtour_mode_choice"),
 }
 

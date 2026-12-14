@@ -237,6 +237,11 @@ entities:
       age: 1 + 2022 - vehicle_year              # FLEET_YEAR 2022
       is_av: body_type == 'Car-AV' or body_type == 'Van-AV' or body_type == 'SUV-AV' or body_type == 'Pickup-AV'
       body: where(body_type == 'Car-AV', 'Car', where(body_type == 'Van-AV', 'Van', where(body_type == 'SUV-AV', 'SUV', where(body_type == 'Pickup-AV', 'Pickup', body_type))))
+  tdd_alts:                                     # tour_departure_and_duration_alternatives.csv
+    key: tdd
+    attrs: [start, end]                         # half hours, 1 (from 3:00) to 48
+    derived:
+      duration: end - start
   tours:
     key: tour_id
     # vehicle_allocation: what a mile costs in the vehicle for driving alone, for two people and for more

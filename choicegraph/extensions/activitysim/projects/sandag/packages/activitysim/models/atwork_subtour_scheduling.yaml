@@ -1,0 +1,70 @@
+# SANDAG ABM3's tour_scheduling_atwork.csv: when each at-work subtour starts and ends, in half
+# hours, inside its work tour, the work tour's first subtour before its second. ABM3's separate
+# calibration constants are added to the constants they correct in the CSV.
+model: atwork_subtour_scheduling
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'atwork'
+sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end, duration]}
+alternatives_from: tdd_alts
+coefficients: atwork_subtour_scheduling.csv
+prepare:
+  derived:
+    miles: skim('DIST', 'MD', person.workplace_zone_id, destination)
+    female: person.female
+    ptype: person.ptype
+    income: person.household.income
+
+alternatives: [tdd]
+attributes:
+  # period 19 starts at noon, where the estimated model measures departures from
+  before_noon: max(19 - alt.start, 0)
+  after_noon: max(alt.start - 19, 0)
+  same_period: alt.duration == 0
+  longer: max(alt.duration - 1, 0)           # half hours past the first
+  is_business: chooser.tour_type == 'business'
+  is_eat: chooser.tour_type == 'eat'
+utilities:
+  - p.after_noon_female * chooser.female * after_noon
+  - p.after_noon_part_time * (chooser.ptype == 2) * after_noon
+  - p.longer_part_time * (chooser.ptype == 2) * longer
+  - p.same_period_low_income * (chooser.income < 25000) * same_period
+  - p.same_period_medium_income * (chooser.income >= 25000 and chooser.income < 60000) * same_period
+  - p.longer_medium_income * (chooser.income >= 25000 and chooser.income < 60000) * longer
+  - p.longer_high_income * (chooser.income >= 60000 and chooser.income < 120000) * longer
+  - p.same_period_miles * chooser.miles * same_period
+  - p.longer_miles * chooser.miles * longer
+  - p.before_noon_business * is_business * before_noon
+  - p.after_noon_business * is_business * after_noon
+  - p.longer_business * is_business * longer
+  - p.before_noon_eat * is_eat * before_noon
+  - p.after_noon_eat * is_eat * after_noon
+  - p.same_period_eat * is_eat * same_period
+  # when it starts
+  - p.start_before_16 * clip(16 - alt.start, 0, 9)
+  - p.start_to_16 * (alt.start <= 16)
+  - p.start_17 * (alt.start == 17)
+  - p.start_18 * (alt.start == 18)
+  - p.start_19 * (alt.start == 19)
+  - p.start_20 * (alt.start == 20)
+  - p.start_from_21 * (alt.start >= 21)
+  - p.sqrt_start_after_21 * sqrt(clip(alt.start - 21, 0, 11))
+  # when it ends
+  - p.end_before_14 * clip(14 - alt.end, 0, 9)
+  - p.end_to_18 * (alt.end <= 18)
+  - p.end_19 * (alt.end == 19)
+  - p.end_20 * (alt.end == 20)
+  - p.end_21 * (alt.end == 21)
+  - p.end_22 * (alt.end == 22)
+  - p.end_23 * (alt.end == 23)
+  - p.end_from_24 * (alt.end >= 24)
+  - p.end_after_24 * clip(alt.end - 24, 0, 10)
+  # how long it takes
+  - p.same_period * same_period
+  - p.duration_2 * (alt.duration == 2)
+  - p.duration_3 * (alt.duration == 3)
+  - p.duration_4 * (alt.duration == 4)
+  - p.duration_from_5 * (alt.duration >= 5)
+  - p.sqrt_duration_after_5 * sqrt(clip(alt.duration - 5, 0, 13))
+availability:
+  tdd: tt.fits
