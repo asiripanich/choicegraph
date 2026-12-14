@@ -29,8 +29,8 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 ```
 <!-- END GENERATED: commands -->
 
-`scripts/container_checks.sh` runs CI's lint and test jobs in Linux Docker containers
-(Python 3.11 and 3.12); when GitHub Actions can't run, run it once the PR is ready to
+`scripts/container_checks.sh` runs CI's lint and test jobs on Python 3.11 and 3.12, in
+Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
 merge and record the results in the PR.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit

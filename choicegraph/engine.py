@@ -1041,7 +1041,7 @@ class BoundModel:
     def sample_correction(self) -> np.ndarray:
         """log(times drawn / probability of a draw) of each drawn alternative, which the
         utilities carry so that choosing among a sample matches choosing among them all."""
-        assert self.picks is not None
+        assert self.picks is not None and self.pick_prob is not None
         drawn = self.picks > 0
         with np.errstate(divide="ignore"):
             return np.where(drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0)
