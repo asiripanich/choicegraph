@@ -15,6 +15,8 @@ choicegraph schema  examples/urban --vscode         # JSON Schemas for editors, 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import logging
 import shutil
 import sys
 import tempfile
@@ -92,6 +94,25 @@ def cmd_lint(args) -> int:
     return 1
 
 
+@contextlib.contextmanager
+def _show_steps():
+    """Print the progress lines of core.progress, each as it comes."""
+    from .core.progress import logger
+
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
+    before = logger.level, logger.propagate
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    try:
+        yield
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(before[0])
+        logger.propagate = before[1]
+
+
 def cmd_run(args) -> int:
     from .core.project import Project, ProjectDecl
     from .data import DataError
@@ -114,21 +135,15 @@ def cmd_run(args) -> int:
             **_pairs(args.option, "--option"),
         )
         project.log.stream_to(Path(args.out) / "log" if args.out else Path(str(scratch)))
-        last = [None]
-
-        def progress(year, package):
-            if not args.quiet and year != last[0]:
-                print(f"  {year}", end="", flush=True)
-                last[0] = year
-
-        print(f"running {project.decl.name} ({args.mode})", end="", flush=True)
-        project.simulate(years=args.years, mode=args.mode, base=not args.no_base, progress=progress)
-        print(f"\ndone in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows")
+        print(f"running {project.decl.name} ({args.mode})", flush=True)
+        with contextlib.nullcontext() if args.quiet else _show_steps():
+            project.simulate(years=args.years, mode=args.mode, base=not args.no_base)
+        print(f"done in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows")
         if args.out:
             project.save(args.out)
             print(f"saved the world and the choice log to {args.out}")
     except (SpecError, DataError, KeyError, ValueError) as exc:
-        print(f"\nstopped: {exc}")
+        print(f"stopped: {exc}")
         return 1
     finally:
         if scratch is not None:
@@ -279,7 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
     r.add_argument("--run-id", default="run")
     r.add_argument("--out", help="folder to save the world and the choice log in")
-    r.add_argument("-q", "--quiet", action="store_true")
+    r.add_argument("-q", "--quiet", action="store_true", help="print no line per step")
     r.set_defaults(fn=cmd_run)
 
     e = sub.add_parser("explain", help="why choosers chose what they chose, from a saved run")

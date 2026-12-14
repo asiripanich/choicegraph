@@ -156,13 +156,30 @@ $ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
 | `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
-| `-q` | no progress output |
+| `-q` | no line per step, only the start and the result |
 
 With `--out` the folder holds the world, the choice log and each package's
 [summaries](models/summaries.md) as `summaries/<name>.csv`:
 
 ```{literalinclude} _generated/showcase/run-folder.txt
 :language: text
+```
+
+Each step prints a line when it starts and one when it ends, with:
+
+- its time, and the rows it logged if it makes choices,
+- the memory the process holds now and the most it has held so far (macOS and Linux). Both
+  count the parts of the skim files that are in memory, which runs on one machine share,
+- inside a [loop](models/loops.md), the iteration. Each iteration ends with a line of its
+  own that says how far demand moved.
+
+A Python script that calls `cg.run()` prints nothing by default. To see the same lines, turn
+on Python's logging first:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 ```
 
 `run` lints first and runs nothing if lint finds a problem. It writes each step's

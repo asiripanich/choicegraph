@@ -72,6 +72,7 @@ from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
+from .progress import timed
 from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
 from .store import World
 from .summaries import compute
@@ -294,7 +295,7 @@ class Project:
                     yield name, step, self.model(step)[0]
 
     # ---------------------------------------------------------------- running
-    def simulate(self, years=None, mode: str = "micro", base: bool = True, progress=None) -> None:
+    def simulate(self, years=None, mode: str = "micro", base: bool = True) -> None:
         """The run order in project.yaml: the base packages in the base year,
         then every year's packages in order. Packages that are not loaded are
         skipped, so a travel-only project runs travel alone."""
@@ -303,16 +304,12 @@ class Project:
             for name in self.decl.base:
                 if name in self.packages:
                     self.run(name, self.decl.base_year, mode)
-                    if progress:
-                        progress(self.decl.base_year, name)
         if span is None:
             return
         for year in range(span[0], span[1] + 1):
             for name in self.decl.each_year:
                 if name in self.packages:
                     self.run(name, year, mode)
-                    if progress:
-                        progress(year, name)
 
     def run(self, package: str, year: int, mode: str = "micro") -> list[ChoiceResult]:
         if mode not in KINDS:
@@ -331,7 +328,7 @@ class Project:
                 out += self._run_loop(pkg, loop, year, mode)
                 i = loop.last + 1
                 continue
-            result = self._run_step(pkg, pkg.steps[i], year, mode)
+            result = self._run_logged(pkg, i, year, mode)
             if result is not None:
                 out.append(result)
             i += 1
@@ -357,6 +354,18 @@ class Project:
 
     def reasons_scope(self, step: StepDecl, year: int) -> Scope:
         return Scope(self.reasons_setting(step), self.world, year)
+
+    def _run_logged(self, pkg: PackageDecl, i: int, year: int, mode: str) -> ChoiceResult | None:
+        """Run step i of the package, and log its start and its end (core.progress)."""
+        step = pkg.steps[i]
+        what = f"{year} {pkg.name} step {i + 1}/{len(pkg.steps)} {step.label}"
+        if self._loop is not None:
+            what += f" (iteration {self._loop.iteration})"
+        with timed(what) as notes:
+            result = self._run_step(pkg, step, year, mode)
+            if result is not None:
+                notes.append(f"{len(result.keys):,} choice rows")
+        return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, year: int, mode: str) -> ChoiceResult | None:
         ctx = StepContext(self, pkg, step, year, mode)
@@ -394,16 +403,19 @@ class Project:
                 state.begin(k)
                 self.log.logged.clear()
                 out = []
-                for step in pkg.steps[loop.first : loop.last + 1]:
-                    result = self._run_step(pkg, step, year, mode)
-                    if result is not None:
-                        out.append(result)
+                with timed(f"{year} {pkg.name} {state.where()}") as notes:
+                    for i in range(loop.first, loop.last + 1):
+                        result = self._run_logged(pkg, i, year, mode)
+                        if result is not None:
+                            out.append(result)
+                    change = state.change()
+                    if change is not None:
+                        notes.append(f"demand changed {change:.2%}")
                 # a step with no choosers may log nothing: its earlier choices are not this iteration's
                 for model in sorted(logged - self.log.logged):
                     self.log.forget(self.run_id, year, model)
                     self.results.pop((year, model), None)
                 logged = set(self.log.logged)
-                change = state.change()
                 done = loop.demand_change is not None and change is not None and change < loop.demand_change
                 self.log.record_loop(
                     run=self.run_id,
@@ -1308,6 +1320,10 @@ class _LoopState:
         self.moved = self.base = 0.0
         self.skim_change: float | None = None
         self.reported: dict[str, float] = {}
+
+    def where(self) -> str:
+        """The running iteration, for the progress log."""
+        return f"{self.loop.name} iteration {self.iteration} of at most {self.loop.max_iterations}"
 
     def add(self, raw: OdMatrices) -> OdMatrices:
         msa = self.msa.setdefault(raw.name, Msa())

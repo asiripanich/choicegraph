@@ -75,7 +75,7 @@ def build(docs: Path, root: Path) -> None:
         loops = one_year.log.loops
 
         # three packages, year after year
-        command("run-years", "run", "examples/urban", "--out", "runs/urban")
+        command("run-years", "run", "examples/urban", "--out", "runs/urban", "-q")
         command("explain-zone", "explain", "runs/urban", "firm_location", "--year", str(LATER_YEAR), "--where", "chosen_zone=412")  # fmt: skip
         shares = _mode_shares(cg.load(runs / "urban"), runs / "urban")
 
