@@ -52,6 +52,36 @@ nests:
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
 
+## Nests
+
+`nests:` makes the model a nested logit. Each nest names a scale parameter and its
+members: alternatives or other nests. The short form `pt: p.mu_pt` nests the set of
+the same name; the long form lists members, so nests can sit inside nests:
+
+```yaml
+nests:
+  drive: {scale: p.mu_drive, members: [drive_free, drive_pay]}
+  auto: {scale: p.mu_auto, members: [drive, shared_ride]}
+```
+
+Scales are absolute, each relative to the root (the Daly form):
+
+- every scale is in (0, 1]; 1 makes the nest flat, the same as a multinomial logit;
+- a nest inside another nest has a scale no larger than its parent's.
+
+An alternative's probability within its nest is `exp((U - IV) / mu)`, and a nest's
+inclusive value is `IV = mu * log(sum(exp(child / mu)))` over its members, where a
+member's value is its utility or its own inclusive value. The logsum is the log of
+the sum at the root.
+
+ActivitySim writes each nest's coefficient relative to its parent, so its scale here
+is the product of the coefficients down the path: `coef_nest_AUTO` 0.72 and
+`coef_nest_AUTO_DRIVEALONE` 0.35 make `nest_scale_AUTO` 0.72 and
+`nest_scale_DRIVEALONE` 0.252. The ActivitySim importer does this, and the two
+give the same probabilities. `choicegraph lint` refuses a scale outside (0, 1] or above
+its parent's when the coefficient has one value; a scale that varies by segment
+(`p.mu[chooser.purpose]`) is checked for every chooser when the model runs.
+
 ## Probability tables
 
 Some models are tables of observed shares, not logits: the purpose of a stop by tour
