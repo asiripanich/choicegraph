@@ -342,3 +342,35 @@ def test_a_streamed_loop_keeps_the_final_iteration_on_disk(tmp_path):
     assert pl.read_parquet(tmp_path / "run" / "log" / "loops.parquet").height == 3  # written as the loop goes
     saved = load(cg.save(tmp_path / "run"))
     assert saved.log.demand.height == cg.log.demand.height > 0
+
+
+def test_where_mode_column_and_weight_pick_and_multiply_rows():
+    opts = {
+        "from": "trips",
+        "mode_column": "trip_mode",
+        "weight": "people",
+        "legs": [("o", "d", "period")],
+        "classes": {
+            "car": {"modes": ["share"], "occupancy": {"share": 2.0}},
+            "drive_out": {"modes": ["drive"], "occupancy": {}, "where": "outbound"},
+        },
+    }
+    rows = pl.DataFrame(
+        {
+            "trip_id": [1, 2, 3],
+            "o": [10, 10, 10],
+            "d": [20, 20, 20],
+            "period": ["AM"] * 3,
+            "trip_mode": ["share", "drive", "drive"],
+            "people": [3, 2, 5],
+            "outbound": [True, True, False],
+        }
+    )
+    m = sum_trips("t", "demand", rows, "trip_id", opts, None, np.array([10, 20]))
+    assert m["car", "AM"][0, 1] == 1.5 and m["drive_out", "AM"][0, 1] == 2
+    with pytest.raises(DataError, match="'outbound' is not a true or false column"):
+        sum_trips("t", "demand", rows.drop("outbound"), "trip_id", opts, None, np.array([10, 20]))
+    with pytest.raises(DataError, match="1 rows of trips have no people"):
+        sum_trips(
+            "t", "demand", rows.with_columns(people=pl.Series([1, None, 1])), "trip_id", opts, None, np.array([10, 20])
+        )

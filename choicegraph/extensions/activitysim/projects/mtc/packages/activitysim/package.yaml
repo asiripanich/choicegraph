@@ -156,3 +156,20 @@ steps:
     description: escorted children's school escort trips take their chauffeur's trip mode
     reads: [escort_bundles, trips]
     writes: [trips.trip_mode]
+  # ActivitySim's write_trip_matrices: trips by mode and period, origin to destination
+  - od_matrices:
+      name: trip_matrices
+      from: trips
+      mode_column: trip_mode         # the column: escorted children's modes are set after the choice
+      weight: number_of_participants   # a joint trip is one row
+      origin: origin
+      destination: destination
+      period: depart_period
+      classes: trip_matrices.yaml#classes
+  - python: matrices.write_trip_matrices
+    description: the trip matrices as OMX files in the run folder's matrices/
+    reads: [od_matrices.trip_matrices]
+    writes: []
+    with:
+      matrices: trip_matrices
+      files: {EA: trips_ea.omx, AM: trips_am.omx, MD: trips_md.omx, PM: trips_pm.omx, EV: trips_ev.omx}

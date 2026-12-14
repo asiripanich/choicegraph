@@ -79,6 +79,12 @@ classes:
 - `mode:` names a model run before the step. Its choices give each row's mode: in
   a micro run, the drawn mode with the row's weight; in a fractional run, every
   mode with the row's weight times its probability.
+- `mode_column: trip_mode` reads each row's mode from a column in place of
+  `mode:`, for a table a step has changed since the model chose.
+- `weight: party_size` names a column that multiplies each row's count, such as
+  the people on a joint tour.
+- A class with `where: outbound` counts only the rows whose column `outbound` is
+  true.
 - `period: {outbound: start_period, return: end_period}` adds each row twice:
   origin to destination in the outbound period, and destination to origin in the
   return period. Without `period:`, a class has one period named `all`.

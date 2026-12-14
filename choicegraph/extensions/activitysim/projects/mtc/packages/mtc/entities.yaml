@@ -297,6 +297,9 @@ entities:
     attrs: []
     derived:
       outbound: direction == 'out'
+      inbound: direction == 'in'
+      # write_trip_matrices' periods, the skim periods of network_los.yaml
+      depart_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
       # the tour's columns ActivitySim merges into the trip models' choosers (tours_merged)
       primary_purpose: tour.primary_purpose
       tour_type: tour.tour_type

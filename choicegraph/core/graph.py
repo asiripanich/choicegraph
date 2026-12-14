@@ -574,13 +574,16 @@ def _add_od_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, s
     ]
     if o.get("mode"):
         detail.append(f"modes from {o['mode']}")
+    elif o.get("mode_column"):
+        detail.append(f"modes from {table}.{o['mode_column']}")
     g.add(Node(sid, "python", step.label, pkg.name, i + 1, detail))
     if table not in decl.entities:
         g.problems.append(f"{where}: from: {table!r} is not a declared table")
         return
     g.edge(_eid(table), sid, "uses", "reads")
     known = _known(decl, table) | made.get(table, set()) | made.get("*", set())
-    for col in dict.fromkeys([legs[0][0], legs[0][1], *periods]):
+    named = [o.get("mode_column"), o.get("weight"), *(c.get("where") for c in o["classes"].values())]
+    for col in dict.fromkeys([legs[0][0], legs[0][1], *periods, *filter(None, named)]):
         if col not in known:
             g.problems.append(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
     if o.get("mode") and o["mode"] not in made.get(MODELS, set()):
