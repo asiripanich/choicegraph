@@ -412,6 +412,10 @@ class ChoiceResult:
         )
 
 
+# a reason smaller than this is round-off, not a term at work
+NOTHING = 1e-12
+
+
 def _reasons(bound, fixed, P, rows, cols, fixed_name: str, extra: dict | None = None) -> pl.DataFrame:
     """Per logged row, each term's value at the option minus its expected value.
     Only the choosers in rows are summed over, so a sampled log costs a sample's work.
@@ -429,7 +433,8 @@ def _reasons(bound, fixed, P, rows, cols, fixed_name: str, extra: dict | None = 
         else:
             v = vals[cols] - P[rows] @ vals if by_alt else vals
         cols_out[n] = cols_out.get(n, 0) + v
-    found = [(np.flatnonzero(v), v) for v in cols_out.values()]
+    # round-off (1e-17 where the sum runs in another order) adds nothing either
+    found = [(np.flatnonzero(np.abs(v) > NOTHING), v) for v in cols_out.values()]
     # a chooser with one alternative has zeros only: it keeps one, so it counts as explained
     bare = np.ones(len(rows), dtype=bool)
     for at_, _ in found:
@@ -520,15 +525,17 @@ def _finish(
         raise ValueError("mode must be 'micro' or 'fractional'")
     keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (log: reasons:)
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
+    # (choosers, columns) when each chooser holds alternatives of their own (two zone levels)
+    value = lambda r, c: option_values[c] if option_values.ndim == 1 else option_values[r, c]
     r = _reasons(bound, fixed, P, rr, jr, fixed_name, extra)
     reasons = r.with_columns(
-        key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(option_values[jr]).gather(r["row"])
+        key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(value(rr, jr)).gather(r["row"])
     ).drop("row")
     return ChoiceResult(
         model,
         chooser,
         bound_ids[rows],
-        option_values[j],
+        value(rows, j),
         P[rows, j],
         LS[rows],
         weight,
@@ -701,7 +708,7 @@ def run_named(
             stream=sname,
             errors=bound.pick_with_errors,
             alternatives=entity,
-            alt_ids=alt_ids,
+            alt_ids=bound.every_alt_id.astype(np.int64),
         )
     labels = [str(a) for a in bound.alt_names]
     return _finish(

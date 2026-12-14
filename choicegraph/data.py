@@ -192,15 +192,29 @@ class Skims:
             raise DataError("zone ids not in skim zone system")
         return self._order[pos].reshape(zones.shape)
 
+    @property
+    def whole(self) -> "Skims":
+        """The skims that hold whole matrices: these, or with two zone levels the ones
+        between large zones (twozone.TwoZoneSkims)."""
+        return self
+
+    def block(self, name: str, period: str, orig, dest=None) -> np.ndarray:
+        """Part of a matrix: the origins in orig (positions or a slice) by the
+        destinations in dest (positions; all of them by default)."""
+        m = self.matrix(name, period)
+        return m[orig] if dest is None else m[np.ix_(orig, dest)]
+
     def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        return self.gather(name, self.positions(orig), self.positions(dest), period)
+
+    def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
+        """lookup() for zones given as positions (arrays of one shape)."""
         if isinstance(period, PeriodGroups):  # tuned path: no per-call string sort
-            o, d = self.positions(orig).ravel(), self.positions(dest).ravel()
-            out = np.empty(o.shape, dtype=float)
+            out, of, df = np.empty(o.size, dtype=float), o.ravel(), d.ravel()
             for label, rows in period.rows():
                 if len(rows):
-                    gather_od(self.matrix(name, label), o, d, rows, out)
-            return out.reshape(np.shape(orig))
-        o, d = self.positions(orig), self.positions(dest)
+                    gather_od(self.matrix(name, label), of, df, rows, out)
+            return out.reshape(o.shape)
         period = np.broadcast_to(np.asarray(period, dtype=object), o.shape)
         out = np.empty(o.shape, dtype=float)
         for p in np.unique(period):

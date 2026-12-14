@@ -604,7 +604,7 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
         ns, name = node.value.id, node.attr
         if ns == "od":
             assert ctx.skims is not None
-            return np.asarray(ctx.skims.matrix(name, period)[rows], dtype=float)
+            return np.asarray(ctx.skims.block(name, period, rows), dtype=float)
         if ns == "dest":
             return ctx.zone_values(name, zone_ids)[None, :]
         if ns == "orig":

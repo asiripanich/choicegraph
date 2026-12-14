@@ -1,0 +1,282 @@
+"""Skims for a model whose zones are smaller than the zones most skims are between.
+
+TwoZoneSkims stands where a SkimStore would: it takes small zones everywhere and reads
+each skim at the level it is stored at. The skims between large zones stay in their own
+store; SmallZones holds the large zone of each small zone, and the skims that are known
+only for near pairs of small zones. docs/two-zone.md gives the reasons.
+
+Layout of a small zones folder (format "choicegraph-small-zones/1")
+-------------------------------------------------------------------
+    manifest.json      format, the files, and each pair skim with the pair list it is on
+    zones.npy          small zone ids
+    large_zones.npy    the large zone of each
+    pairs<k>_start.npy where each origin's pairs start in pair list k (zones + 1 values)
+    pairs<k>_dest.npy  the destination of each pair, as a position in zones.npy, int32
+    <NAME>__ALL.npy    one float32 value per pair
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from .data import PARALLEL_GATHER_MIN, DataError, Skims
+from .skimstore import ALL, IndexedSkims, SkimStack, SkimStore, _check_name
+
+FORMAT = "choicegraph-small-zones/1"
+_overlay_kernel = None
+
+
+@dataclass
+class PairSkim:
+    """A skim between listed pairs of zones: origin o's pairs are start[o] to start[o + 1],
+    in order of destination."""
+
+    start: np.ndarray  # int64, zones + 1
+    dest: np.ndarray  # int32 positions
+    values: np.ndarray  # float32; NaN where this skim lacks the pair
+
+    def overlay(self, o: np.ndarray, d: np.ndarray, out: np.ndarray) -> None:
+        """out[i] = the value of pair (o[i], d[i]), for the pairs that have one."""
+        if not len(self.dest):
+            return
+        if o.size >= PARALLEL_GATHER_MIN:
+            _compiled_overlay()(
+                np.asarray(self.start),
+                np.asarray(self.dest),
+                np.asarray(self.values),
+                np.ascontiguousarray(o, dtype=np.int64),
+                np.ascontiguousarray(d, dtype=np.int64),
+                out,
+            )
+            return
+        lo, end = self.start[o], self.start[o + 1]
+        hi = end.copy()
+        last = len(self.dest) - 1
+        while (looking := lo < hi).any():  # a binary search per pair, all at once
+            mid = (lo + hi) >> 1
+            before = self.dest[np.minimum(mid, last)] < d
+            lo, hi = np.where(looking & before, mid + 1, lo), np.where(looking & ~before, mid, hi)
+        at = np.minimum(lo, last)
+        v = self.values[at]
+        found = (lo < end) & (self.dest[at] == d) & ~np.isnan(v)
+        out[found] = v[found]
+
+    def fill(self, origins: np.ndarray, out: np.ndarray) -> None:
+        """out[i, j] = the value of pair (origins[i], j), for the pairs that have one."""
+        first, count = self.start[origins], self.start[origins + 1] - self.start[origins]
+        row = np.repeat(np.arange(len(origins)), count)
+        at = np.arange(len(row)) + np.repeat(first - np.r_[0, np.cumsum(count)[:-1]], count)
+        v = self.values[at]
+        ok = ~np.isnan(v)
+        out[row[ok], self.dest[at][ok]] = v[ok]
+
+
+def _compiled_overlay():
+    global _overlay_kernel
+    if _overlay_kernel is None:
+        import numba
+
+        @numba.njit(parallel=True, cache=True, nogil=True)
+        def kernel(start, dest, values, o, d, out):
+            for i in numba.prange(o.size):
+                lo, end = start[o[i]], start[o[i] + 1]
+                hi = end
+                while lo < hi:
+                    mid = (lo + hi) >> 1
+                    if dest[mid] < d[i]:
+                        lo = mid + 1
+                    else:
+                        hi = mid
+                if lo < end and dest[lo] == d[i] and not np.isnan(values[lo]):
+                    out[i] = values[lo]
+
+        _overlay_kernel = kernel
+    return _overlay_kernel
+
+
+@dataclass
+class SmallZones:
+    """The small zones, the large zone each is in, and the skims between near pairs."""
+
+    zone_ids: np.ndarray
+    large_ids: np.ndarray
+    pairs: dict[str, PairSkim] = field(default_factory=dict)
+
+    @classmethod
+    def open(cls, folder: str | Path) -> "SmallZones":
+        """The folder's arrays, memory mapped: read where touched, shared by processes."""
+        folder = Path(folder)
+        mf = folder / "manifest.json"
+        if not mf.exists():
+            raise DataError(f"{folder} is not a small zones folder (no manifest.json)")
+        manifest = json.loads(mf.read_text())
+        if manifest.get("format") != FORMAT:
+            raise DataError(f"{mf}: expected format {FORMAT!r}, found {manifest.get('format')!r}")
+        lists: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+        pairs = {}
+        for e in manifest["matrices"]:
+            k = e["pairs"]
+            if k not in lists:
+                lists[k] = (
+                    np.load(folder / f"pairs{k}_start.npy"),
+                    np.load(folder / f"pairs{k}_dest.npy", mmap_mode="r"),
+                )
+            pairs[e["name"]] = PairSkim(*lists[k], np.load(folder / e["file"], mmap_mode="r"))
+        return cls(np.load(folder / "zones.npy"), np.load(folder / "large_zones.npy"), pairs)
+
+
+class SmallZonesWriter:
+    """Write a small zones folder; it becomes valid when the `with` block ends.
+
+    with SmallZonesWriter("skims/small", zone_ids, large_zone_ids) as w:
+        w.add_pairs(orig, dest, {"DISTWALK": miles, "walkTime": minutes})
+    """
+
+    def __init__(self, folder: str | Path, zone_ids, large_zone_ids, *, overwrite: bool = False):
+        self.folder = Path(folder)
+        if (self.folder / "manifest.json").exists() and not overwrite:
+            raise FileExistsError(f"{self.folder} already holds small zones (pass overwrite=True)")
+        self.zone_ids, self.large_ids = np.asarray(zone_ids), np.asarray(large_zone_ids)
+        if self.zone_ids.ndim != 1 or self.zone_ids.shape != self.large_ids.shape:
+            raise DataError("small zones: give one large zone for each small zone")
+        if len(np.unique(self.zone_ids)) != len(self.zone_ids):
+            raise DataError("small zone ids are not unique")
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / "manifest.json").unlink(missing_ok=True)
+        self._index = IndexedSkims(self.zone_ids, {})
+        self._entries: list[dict] = []
+        self._files: list[str] = []
+        self._lists = 0
+
+    def _save(self, name: str, array: np.ndarray) -> None:
+        np.save(self.folder / name, array)
+        self._files.append(name)
+
+    def add_pairs(self, orig, dest, skims: dict) -> None:
+        """Skims known for the same pairs of small zones, each pair listed once, in any
+        order. A NaN is a pair that skim lacks."""
+        for name in skims:
+            _check_name(name)
+            if any(e["name"] == name for e in self._entries):
+                raise DataError(f"pair skim {name} added twice")
+        o, d = self._index.positions(orig), self._index.positions(dest)
+        if o.ndim != 1 or any(np.shape(v) != o.shape for v in (d, *skims.values())):
+            raise DataError("pairs: orig, dest and every skim need one value per pair")
+        order = np.lexsort((d, o))
+        o, d = o[order], d[order]
+        if ((o[1:] == o[:-1]) & (d[1:] == d[:-1])).any():
+            raise DataError(f"pairs of {', '.join(skims)}: a pair of zones is listed more than once")
+        k, self._lists = self._lists, self._lists + 1
+        self._save(f"pairs{k}_start.npy", np.searchsorted(o, np.arange(len(self.zone_ids) + 1)).astype(np.int64))
+        self._save(f"pairs{k}_dest.npy", d.astype(np.int32))
+        for name, values in skims.items():
+            file = f"{name}__{ALL}.npy"
+            self._save(file, np.asarray(values, dtype=np.float32)[order])
+            self._entries.append({"name": name, "period": ALL, "file": file, "pairs": k})
+
+    def close(self) -> Path:
+        self._save("zones.npy", self.zone_ids)
+        self._save("large_zones.npy", self.large_ids)
+        manifest = {"format": FORMAT, "files": self._files, "matrices": self._entries}
+        tmp = self.folder / "manifest.json.tmp"
+        tmp.write_text(json.dumps(manifest, indent=1))
+        os.replace(tmp, self.folder / "manifest.json")
+        return self.folder
+
+    def __enter__(self) -> "SmallZonesWriter":
+        return self
+
+    def __exit__(self, exc_type, *_) -> None:
+        if exc_type is None:
+            self.close()
+
+
+class TwoZoneSkims(IndexedSkims):
+    """Skims between small zones, read from skims between large zones and from pairs of
+    small zones. A pair's own value comes first, then the value between the two large
+    zones, then 0 when there is no skim of that name between large zones."""
+
+    def __init__(self, large: Skims, small: SmallZones):
+        super().__init__(small.zone_ids, {})
+        self.large, self.small = large, small
+        self.large_at = large.positions(small.large_ids).astype(np.int64)  # each small zone's row in the large skims
+        names = large.names()
+        by_period = []
+        for name in sorted(names & set(small.pairs)):
+            try:
+                large.matrix(name, "")  # only a skim without a period answers for any label
+            except DataError:
+                by_period.append(name)
+        if by_period:
+            raise DataError(
+                f"skims {by_period} are between pairs of small zones and, by period, between large zones; "
+                f"rename one of them or leave it out of its store"
+            )
+        self._large_names = names
+
+    @property
+    def whole(self) -> Skims:
+        return self.large
+
+    def over(self, version: SkimStore) -> "TwoZoneSkims":
+        """These skims with a version laid over the ones between large zones."""
+        return TwoZoneSkims(SkimStack(self.large, version), self.small)
+
+    def names(self) -> set[str]:
+        return self._large_names | set(self.small.pairs)
+
+    def periods(self) -> list[str]:
+        return self.large.periods()
+
+    def matrix(self, name: str, period: str) -> np.ndarray:
+        raise DataError(
+            f"skim {name!r}: there is no whole matrix between small zones ({len(self.zone_ids)} of them); "
+            f"read pairs with lookup(), part of it with block(), or the large zones' with whole.matrix()"
+        )
+
+    def _check(self, name: str) -> None:
+        if name not in self._large_names and name not in self.small.pairs:
+            raise DataError(f"skim {name!r}: no such skim, between large zones or pairs of small zones")
+
+    def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
+        self._check(name)
+        o, d = np.broadcast_arrays(o, d)
+        if name in self._large_names:
+            out = self.large.gather(name, self.large_at[o], self.large_at[d], period)
+        else:
+            out = np.zeros(o.shape)
+        pairs = self.small.pairs.get(name)
+        if pairs is not None:
+            flat = out.reshape(-1)
+            pairs.overlay(o.ravel(), d.ravel(), flat)
+            out = flat.reshape(o.shape)
+        return out
+
+    def block(self, name: str, period: str, orig, dest=None) -> np.ndarray:
+        self._check(name)
+        origins = np.arange(len(self.zone_ids))[orig]
+        pairs = self.small.pairs.get(name)
+        to = self.large_at if dest is None or pairs is not None else self.large_at[dest]
+        if name in self._large_names:
+            out = self.large.block(name, period, self.large_at[origins])[:, to]
+        else:
+            out = np.zeros((len(origins), len(to)), np.float32)
+        if pairs is not None:
+            pairs.fill(origins, out)
+            if dest is not None:
+                out = out[:, dest]
+        return out
+
+    def warm(self, names, periods=None) -> float:
+        warm = getattr(self.large, "warm", None)
+        return 0.0 if warm is None else warm(set(names) & self._large_names, periods)
+
+    def __repr__(self) -> str:
+        return (
+            f"TwoZoneSkims({len(self.zone_ids)} small zones, {len(self.small.pairs)} pair skims, over {self.large!r})"
+        )

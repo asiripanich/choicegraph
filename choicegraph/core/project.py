@@ -69,6 +69,7 @@ from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, LoopDecl, PackageDecl, StepDecl, chunk_mb, load_package, step_model
 from .extensions import find_kind, package_roots
+from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
@@ -96,7 +97,7 @@ class ProjectDecl:
     each_year: list[str] = field(default_factory=list)  # packages run every year, in order
     years: tuple[int, int] | None = None  # first and last simulated year
     chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
-    skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
+    skims: dict = field(default_factory=dict)  # year (None: every year) -> catalog.Entry
     reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
 
@@ -465,7 +466,17 @@ class Project:
             if not df.height:
                 raise DataError(f"{where}: mode model {model!r} made no choices in {year}")
             modes = self.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
-        raw = sum_trips(where, step.target, ctx.table(table), key, o, modes, np.asarray(skims.zone_ids))
+        large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
+        raw = sum_trips(
+            where,
+            step.target,
+            ctx.table(table),
+            key,
+            o,
+            modes,
+            np.asarray(skims.zone_ids),
+            whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
+        )
         rate = self.sample_rate(table) if o["expand"] else 1.0
         if rate != 1.0:
             raw = raw.scaled(1 / rate)
@@ -1063,7 +1074,7 @@ class StepContext:
         if zone_ids is None:
             if base is None:
                 raise DataError(f"{self.package.name}.{self.step.label}: no skims this year; pass zone_ids")
-            zone_ids = base.zone_ids
+            zone_ids = base.whole.zone_ids
         folder = self.project.run_dir / "skims" / str(self.year) / f"iter_{cat.next_iteration(self.year):02d}"
         return SkimVersionWriter(self, folder, zone_ids)
 
@@ -1245,7 +1256,8 @@ class SkimVersionWriter:
             self._ctx.contract.write_skim(name)
         state = self._ctx.project._loop
         if state is not None and period is not None:  # how far this skim moved, for the loop's summary
-            now = self._ctx.project.world.skims_for(self._ctx.year)
+            skims = self._ctx.project.world.skims_for(self._ctx.year)
+            now = None if skims is None else skims.whole
             if now is not None and name in now.names() and period in now.periods():
                 moved = np.abs(np.asarray(array, np.float64) - now.matrix(name, period))
                 if moved.size:
@@ -1291,8 +1303,17 @@ class DeclaredSkims:
     def zone_ids(self) -> np.ndarray:
         return self._s.zone_ids
 
+    @property
+    def whole(self) -> "DeclaredSkims":
+        """The skims that hold whole matrices: with two zone levels, between large zones."""
+        return DeclaredSkims(None if self._s is None else self._s.whole, self._declared, self._where)
+
     def positions(self, zones) -> np.ndarray:
         return self._s.positions(zones)
+
+    def block(self, name: str, period: str, orig, dest=None) -> np.ndarray:
+        self._check(name)
+        return self._s.block(name, period, orig, dest)
 
     def matrix(self, name: str, period: str) -> np.ndarray:
         self._check(name)
