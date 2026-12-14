@@ -3,7 +3,16 @@
 Each chooser takes the alternative with the highest utility plus error term. The error
 is drawn inside the loop from the chooser's and the alternative's keys (the hash of
 rng.StepStream.uniform, one value at a time), so nothing of size (n, J) is made besides
-the utilities, and an unavailable alternative costs no draw."""
+the utilities, and an unavailable alternative costs no draw.
+
+Nested logit uses error terms on the alternatives that give the nested logit shares
+exactly. An alternative's error is its own Gumbel draw times its nest's scale, plus one
+term for each nest above it that all the nest's alternatives share:
+
+    scale(nest) * log S,   S positive stable with index scale(nest) / scale(parent)
+
+(scales relative to the root, the root's being 1). The shared term is what makes the
+alternatives of a nest alike in what the model does not see."""
 
 import math
 
@@ -41,6 +50,56 @@ def argmax_with_errors(U, ids, keys, step_key, out, margin):
             if u == -np.inf:
                 continue
             t = u - math.log(-math.log(unit(row, keys[j])))
+            if t > best:
+                second, best, arg = best, t, j
+            elif t > second:
+                second = t
+        out[i] = arg
+        margin[i] = best - second
+
+
+@numba.njit(inline="always")
+def log_stable(alpha, a, b):
+    """Log of a positive stable variate of index alpha (Laplace transform exp(-s^alpha))
+    from two uniforms, in Kanter's form. At alpha 1 the variate is 1."""
+    if alpha >= 1.0:
+        return 0.0
+    t = math.pi * a
+    return (
+        math.log(math.sin(alpha * t))
+        - math.log(math.sin(t)) / alpha
+        + ((1.0 - alpha) / alpha) * (math.log(math.sin((1.0 - alpha) * t)) - math.log(-math.log(b)))
+    )
+
+
+@numba.njit(parallel=True, cache=True, nogil=True)
+def argmax_with_nested_errors(U, ids, keys, step_key, nest_parent, nest_mu, nest_keys, leaf_nest, out, margin):
+    """Nests are numbered parents first: nest_parent[k] is -1 for a nest at the root.
+    nest_mu[i, k] is chooser i's scale of nest k, leaf_nest[j] the nest holding column j
+    (-1 at the root). A chooser costs a Gumbel per available column and two uniforms per
+    nest."""
+    n, J = U.shape
+    K = len(nest_parent)
+    for i in numba.prange(n):
+        row = _mix(ids[i] * _GOLDEN ^ step_key)
+        shared = np.empty(K)
+        for k in range(K):
+            p = nest_parent[k]
+            mu = nest_mu[i, k]
+            a = unit(row, nest_keys[k])
+            b = unit(row, nest_keys[k] + np.uint64(1))
+            if p < 0:
+                shared[k] = mu * log_stable(mu, a, b)
+            else:
+                shared[k] = shared[p] + mu * log_stable(mu / nest_mu[i, p], a, b)
+        best, second, arg = -np.inf, -np.inf, 0
+        for j in range(J):
+            u = U[i, j]
+            if u == -np.inf:
+                continue
+            g = -math.log(-math.log(unit(row, keys[j])))
+            k = leaf_nest[j]
+            t = u + g if k < 0 else u + shared[k] + nest_mu[i, k] * g
             if t > best:
                 second, best, arg = best, t, j
             elif t > second:

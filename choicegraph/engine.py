@@ -30,7 +30,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
+from .rng import NestKeys, RandomStreams, StepStream, alt_keys, nest_keys, pick, pick_counts, pick_with_errors
 from .shadow import ALL, ShadowPrices, scale_targets
 from .spec import SCALE, ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
 
@@ -1283,6 +1283,28 @@ class BoundModel:
             for m in nest.members:
                 self._descend(m, p_here, iv[name], self._coef(nest.scale), iv, nests, col, P)
 
+    def _nest_keys(self) -> NestKeys | None:
+        """The nests as the error-term pick reads them: parents before their nests."""
+        if not self.spec.nests:
+            return None
+        nests, roots = self._tree()
+        order: list[str] = []
+        parent: dict[str, int] = {}
+        todo = [(r, -1) for r in roots if r in nests]
+        while todo:
+            name, up = todo.pop()
+            parent[name] = up
+            order.append(name)
+            todo += [(m, len(order) - 1) for m in nests[name].members if m in nests]
+        at = {name: k for k, name in enumerate(order)}
+        holds = {m: at[name] for name in order for m in nests[name].members}
+        return NestKeys(
+            [parent[name] for name in order],
+            np.stack([self._coef(nests[name].scale) for name in order], axis=1),
+            nest_keys(order),
+            [holds.get(a, -1) for a in self.alt_names],
+        )
+
     def probabilities_frame(self) -> pl.DataFrame:
         P = self.probabilities()
         return pl.DataFrame({self.id_col: self.ids, **{str(a): P[:, j] for j, a in enumerate(self.alt_names)}})
@@ -1293,10 +1315,8 @@ class BoundModel:
         if method == "monte_carlo":
             idx = pick(self.probabilities(), stream.uniform(self.ids)[:, 0])
         elif method == "eet":
-            if self.spec.nests:
-                raise NotImplementedError("explicit error terms for nested logit are not built yet")
             keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)
-            idx = pick_with_errors(self.utilities(), self.ids, keys, stream)[0]
+            idx = pick_with_errors(self.utilities(), self.ids, keys, stream, self._nest_keys())[0]
         else:
             raise ValueError(f"unknown method {method!r}")
         return np.asarray(self.alt_names)[idx]

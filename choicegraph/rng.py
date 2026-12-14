@@ -120,30 +120,89 @@ def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
     return out
 
 
-def pick_with_errors(U: np.ndarray, ids, keys: np.ndarray, stream: StepStream) -> tuple[np.ndarray, np.ndarray]:
+class NestKeys:
+    """The nests of a nested logit, as pick_with_errors reads them. Nests are numbered
+    parents first.
+
+    parent: each nest's parent nest, -1 at the root.
+    mu:     (n, nests), each chooser's scale of each nest, relative to the root.
+    keys:   each nest's draw key (nest_keys).
+    leaf:   the nest holding each column of the utilities, -1 at the root."""
+
+    def __init__(self, parent, mu, keys, leaf):
+        self.parent = np.asarray(parent, dtype=np.int64)
+        self.mu = np.ascontiguousarray(mu, dtype=np.float64)
+        self.keys = np.asarray(keys, dtype=np.uint64)
+        self.leaf = np.asarray(leaf, dtype=np.int64)
+
+
+def nest_keys(names) -> np.ndarray:
+    """The draw key of each nest, a hash of its name. The key after it is the nest's too
+    (a nest takes two draws), so nests and alternatives are hashed apart."""
+    return np.array([_key("nest", x) for x in names], dtype=np.uint64)
+
+
+def _log_stable(alpha: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """_eet.log_stable for arrays."""
+    one = alpha >= 1.0
+    al = np.where(one, 0.5, alpha)
+    t = np.pi * a
+    out = (
+        np.log(np.sin(al * t))
+        - np.log(np.sin(t)) / al
+        + ((1.0 - al) / al) * (np.log(np.sin((1.0 - al) * t)) - np.log(-np.log(b)))
+    )
+    return np.where(one, 0.0, out)
+
+
+def pick_with_errors(
+    U: np.ndarray, ids, keys: np.ndarray, stream: StepStream, nests: NestKeys | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """Column with the highest utility plus error in each row of U (n, J), and the margin
     it won by (the runner-up's total below the winner's; inf with one alternative).
 
     The error of row i and column j is a standard Gumbel draw that depends only on the
     stream, ids[i] and keys[j] (alt_keys). A column at -inf is never chosen and costs no
-    draw. Large problems run in a compiled loop on all cores that keeps nothing of size
-    (n, J) besides U; it and the numpy branch below make the same draws, and could differ
-    only where two totals are equal to the last bit of a logarithm."""
+    draw. With nests, a column in a nest scales its draw by the nest's scale and adds a
+    term its nest shares for each nest above it, which gives the nested logit shares
+    exactly (_eet). Large problems run in a compiled loop on all cores that keeps nothing
+    of size (n, J) besides U; it and the numpy branch below make the same draws, and could
+    differ only where two totals are equal to the last bit of a logarithm."""
     n, J = U.shape
     ids = np.asarray(ids).astype(np.uint64)
     keys = np.asarray(keys, dtype=np.uint64)
+    if nests is not None and not len(nests.parent):
+        nests = None
     if U.size < PARALLEL_PICK_MIN:
         if not U.size:
             return np.zeros(n, dtype=np.int64), np.full(n, np.inf)
-        T = U + stream.gumbel(ids, keys)
+        G = stream.gumbel(ids, keys)
+        if nests is not None:
+            with np.errstate(over="ignore"):
+                a, b = stream.uniform(ids, nests.keys), stream.uniform(ids, nests.keys + np.uint64(1))
+            shared = np.empty((n, len(nests.parent)))
+            for k, p in enumerate(nests.parent):
+                mu = nests.mu[:, k]
+                up = 0.0 if p < 0 else shared[:, p]
+                shared[:, k] = up + mu * _log_stable(mu if p < 0 else mu / nests.mu[:, p], a[:, k], b[:, k])
+            inside = nests.leaf >= 0
+            at = nests.leaf[inside]
+            G[:, inside] = shared[:, at] + nests.mu[:, at] * G[:, inside]
+        T = U + G
         idx = np.argmax(T, axis=1)
         if J == 1:
             return idx, np.full(n, np.inf)
         top = np.partition(T, J - 2, axis=1)[:, J - 2 :]
         with np.errstate(invalid="ignore"):  # a row with nothing available has no margin
             return idx, top[:, 1] - top[:, 0]
-    from ._eet import argmax_with_errors  # imported only for large problems
+    from . import _eet  # imported only for large problems
 
     out, margin = np.empty(n, dtype=np.int64), np.empty(n)
-    argmax_with_errors(np.ascontiguousarray(U, dtype=np.float64), ids, keys, stream.key, out, margin)
+    U = np.ascontiguousarray(U, dtype=np.float64)
+    if nests is None:
+        _eet.argmax_with_errors(U, ids, keys, stream.key, out, margin)
+    else:
+        _eet.argmax_with_nested_errors(
+            U, ids, keys, stream.key, nests.parent, nests.mu, nests.keys, nests.leaf, out, margin
+        )
     return out, margin
