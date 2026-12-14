@@ -36,7 +36,7 @@ designed but not built yet.
 ```
 
 *The example city in `examples/urban`, drawn by `choicegraph graph`.
-<a href="graphs/urban.html">Open it full size</a>.*
+<a href="graphs/urban.html">Explore which step feeds which</a>.*
 
 ## Where to start
 
