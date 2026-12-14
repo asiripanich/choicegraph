@@ -7,9 +7,11 @@ packages: [mwcog, activitysim]
 base_year: 2018
 seed: 0
 data: inputs.py:build
+skims:                             # year -> skim store; {option} reads the options below
+  2018: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
   data_dir: prototype_mwcog/data   # LU_taz3722_rnd91a_2018_adj_enrollment.csv, combined_synthetic_*.csv, skims.omx
-  skim_store: skims                # float32 skim store made from skims.omx on first run
+  skim_store: skims                # float32 skim store, made from skims.omx on first run
   households: null                 # null: all; a number: the first n households
   workplaces: null                 # until workplace location is ported: a CSV or parquet file with
                                    # person_id, workplace_zone_id (a TAZ, -1 for none)

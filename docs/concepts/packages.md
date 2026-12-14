@@ -25,6 +25,9 @@ draw is keyed by chooser, so the choices are the same for any chunk size. A mode
 step can set its own `chunk_mb:` (a number, or `null` to run in one chunk). Without
 it a step runs all its choosers at once.
 
+`skims:` maps years to skim stores; each year reads the latest store at or before
+it (see [the skims catalog](../skims.md)).
+
 ## Packages
 
 A package is a part of the model system with its own entities, models and steps:

@@ -46,6 +46,14 @@ SCHEMA = {
     "logsum": pl.Float64,
     "weight": pl.Float64,
 }
+SKIMS_SCHEMA = {
+    "run": pl.String,
+    "year": pl.Int32,
+    "model": pl.String,
+    "skims_year": pl.Int32,  # the catalog entry the year read (null: the entry for every year)
+    "store": pl.String,  # the store folder, or "in memory"
+    "digest": pl.String,  # the store's manifest digest (null in memory)
+}
 REASON_SCHEMA = {
     "run": pl.String,
     "year": pl.Int32,
@@ -75,6 +83,7 @@ class ChoiceLog:
         self._reasons: list[pl.DataFrame] = []
         self._frame: pl.DataFrame | None = None
         self._reason_frame: pl.DataFrame | None = None
+        self._skims: dict[tuple[str, int, str], dict] = {}  # (run, year, model) -> skims read
 
     # ---------------------------------------------------------------- writes
     def record(
@@ -142,9 +151,20 @@ class ChoiceLog:
                 .select(list(REASON_SCHEMA))
                 .cast(REASON_SCHEMA)  # type: ignore[arg-type]  # polars stub: invariant Mapping key union
             )
+        used = self.world.skim_catalog.record(year) if self.world is not None else None
+        self._skims.pop((run, year, model), None)
+        if used is not None:
+            self._skims[(run, year, model)] = used
         self._frame = self._reason_frame = None
 
     # ---------------------------------------------------------------- reads
+    @property
+    def skims(self) -> pl.DataFrame:
+        """The skims each model read in each run and year: the catalog year, the store
+        and its digest, so any result traces back to the exact skims it used."""
+        rows = [{"run": r, "year": y, "model": m, **v} for (r, y, m), v in self._skims.items()]
+        return pl.DataFrame(rows, schema=SKIMS_SCHEMA)
+
     @property
     def frame(self) -> pl.DataFrame:
         if self._frame is None:
@@ -211,6 +231,7 @@ class ChoiceLog:
         self.frame.write_parquet(folder / "choices.parquet")
         self.reasons.write_parquet(folder / "reasons.parquet")
         (folder / "models.json").write_text(json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1))
+        self.skims.write_parquet(folder / "skims.parquet")
 
     @classmethod
     def load(cls, folder: str | Path) -> "ChoiceLog":
@@ -219,6 +240,8 @@ class ChoiceLog:
         log._parts = [pl.read_parquet(folder / "choices.parquet")]
         r = pl.read_parquet(folder / "reasons.parquet")
         log._reasons = [r] if r.height else []
+        for row in pl.read_parquet(folder / "skims.parquet").iter_rows(named=True):
+            log._skims[(row.pop("run"), row.pop("year"), row.pop("model"))] = row
         return log
 
 

@@ -33,6 +33,7 @@ from ..data import DataContext, DataError, Skims
 from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
 from . import expr as cexpr
+from .catalog import EVERY_YEAR, SkimCatalog, SkimSource
 from .decl import WEIGHT, Declarations
 
 FOREVER = 2**31 - 1
@@ -49,7 +50,9 @@ class World:
             raise DataError("declarations do not fit together:\n  " + "\n  ".join(problems))
         self.decl = decl
         self._streams = streams or RandomStreams(0)
-        self._skims = skims
+        self.skim_catalog = SkimCatalog()  # year -> skims; project.yaml's skims: fills it
+        if skims is not None:
+            self.use_skims(skims, zones)
         self.zones = zones
         self._rows: dict[str, pl.DataFrame] = {}
         self._links: dict[str, pl.DataFrame] = {}
@@ -58,9 +61,17 @@ class World:
         self._snapshots: dict[int, Snapshot] = {}
 
     # ---------------------------------------------------------------- skims
-    def use_skims(self, skims: Skims | None, zones: str = "zones") -> None:
-        """Set the skims models read (done once, by the project's data loader)."""
-        self._skims, self.zones = skims, zones
+    def use_skims(self, skims: Skims, zones: str = "zones", year: int | None = EVERY_YEAR) -> None:
+        """Add skims held in memory to the catalog, for `year` and the years after it
+        up to the next entry (no year: every year that has no entry of its own). An
+        input adapter that builds its skims calls this; stores on disk go under
+        skims: in project.yaml instead."""
+        self.skim_catalog.add(year, SkimSource(skims=skims))
+        self.zones = zones
+
+    def skims_for(self, year: int) -> Skims | None:
+        """The skims a model reads in `year`: the catalog's latest entry at or before it."""
+        return self.skim_catalog.for_year(year)
 
     @property
     def skims(self):
@@ -371,9 +382,9 @@ class Snapshot:
             extra = [c for c in got.columns if c not in df.columns]
             if extra:
                 df = df.with_columns(got.select(extra))
-            self._partial[name] = df.with_columns(cexpr.to_polars(tree, self.year, self.world._skims).alias(d)).drop(
-                tmp
-            )
+            self._partial[name] = df.with_columns(
+                cexpr.to_polars(tree, self.year, self.world.skims_for(self.year)).alias(d)
+            ).drop(tmp)
         finally:
             self._building.discard((name, d))
 
@@ -396,7 +407,7 @@ class Snapshot:
             for p in sorted(cexpr.paths(inner)):
                 rows = rows.with_columns(self.path_values(related, rows, p).alias(p))
                 tmp.append(p)
-            rows = rows.select(rkey, cexpr.to_polars(inner, self.year, self.world._skims).alias("_v"))
+            rows = rows.select(rkey, cexpr.to_polars(inner, self.year, self.world.skims_for(self.year)).alias("_v"))
         else:
             rows = rows.select(rkey, pl.lit(True).alias("_v"))
         joined = pairs.join(rows, on=rkey, how="inner")
@@ -503,4 +514,6 @@ class Snapshot:
         if alt_table is not None:
             tables[zones] = alt_table
         ids = {n: decl.entities[n].key for n in tables}
-        return DataContext(tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world._skims, zones)
+        return DataContext(
+            tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world.skims_for(self.year), zones
+        )

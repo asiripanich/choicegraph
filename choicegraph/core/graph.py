@@ -112,7 +112,7 @@ class _Scan:
     publishes: list[str] = field(default_factory=list)
     reads: list[str] = field(default_factory=list)
     skims: list[str] = field(default_factory=list)  # names passed to .matrix / .lookup
-    world_skims: bool = False  # touches world.skims or world._skims
+    world_skims: bool = False  # touches world.skims, skims_for or skim_catalog
     strings: set[str] = field(default_factory=set)
     doc: str = ""
     params: list[str] = field(default_factory=list)  # the function's arguments
@@ -154,7 +154,7 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
             out.strings.add(node.value)
         if (
             isinstance(node, ast.Attribute)
-            and node.attr in ("skims", "_skims")
+            and node.attr in ("skims", "skims_for", "skim_catalog")
             and isinstance(node.value, ast.Attribute)
             and node.value.attr == "world"
         ):
