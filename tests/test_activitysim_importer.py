@@ -1,0 +1,66 @@
+"""benchmarks/activitysim/scripts: an ActivitySim spec CSV becomes one list of terms and
+a coefficient CSV with a column per alternative."""
+
+import sys
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from choicegraph import compile_model, parse_spec
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks" / "activitysim" / "scripts"))
+
+import asim_importer as imp  # noqa: E402
+import asim_segments  # noqa: E402
+
+SPEC = """Label,Description,Expression,car,bus,walk
+util_ivt,time,time,coef_ivt,coef_ivt,coef_ivt
+util_asc,constant,1,,coef_asc_bus,coef_asc_walk
+util_young,young,age < 25,,-0.5,-0.5
+util_cars,cars,cars,coef_ivt,2 * coef_cars,
+util_off,never,age > 90,,,-999
+util_zero,nothing,age,0,0,0
+"""
+COEFS = {"coef_ivt": -0.1, "coef_asc_bus": 0.4, "coef_asc_walk": 0.6, "coef_cars": -0.3}
+
+
+def _import(tmp_path, coefs=COEFS, **extra):
+    (tmp_path / "s.csv").write_text(SPEC)
+    return imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours", **extra)
+
+
+def test_a_row_is_a_term_and_its_cells_a_csv_row(tmp_path):
+    got = _import(tmp_path)
+    assert got.yaml["utilities"] == [
+        "p.coef_ivt * chooser.time",
+        "p.asc[alt]",
+        "p.young[alt] * (chooser.age < 25)",
+        "p.coef_ivt_2[alt] * chooser.cars",  # car's part of util_cars: coef_ivt is also a plain term
+        "p.coef_cars[alt] * (2 * chooser.cars)",  # bus's part, with its factor
+    ]
+    assert got.coefficients.columns == ["name", "index", "value", "car", "bus", "walk"]
+    rows = {r["name"]: [r[c] for c in ("value", "car", "bus", "walk")] for r in got.coefficients.iter_rows(named=True)}
+    assert rows == {
+        "coef_ivt": [-0.1, None, None, None],
+        "asc": [None, None, 0.4, 0.6],
+        "young": [None, None, -0.5, -0.5],
+        "coef_ivt_2": [None, -0.1, None, None],
+        "coef_cars": [None, None, -0.3, None],
+    }
+    assert got.yaml["availability"] == {"walk": "not (chooser.age > 90)"}
+    assert compile_model(parse_spec(got.yaml), got.coefficients)
+
+
+@pytest.mark.parametrize("segments", [("work", "school")])
+def test_segments_share_a_term_and_get_a_row_each(tmp_path, segments):
+    specs, tables = {}, {}
+    for seg, ivt in zip(segments, (-0.1, -0.2), strict=True):
+        got = _import(tmp_path, {**COEFS, "coef_ivt": ivt})
+        specs[seg], tables[seg] = got.yaml, got.coefficients
+    utilities, table = asim_segments.merge(specs, tables, "chooser.purpose")
+    assert utilities[:2] == ["p.coef_ivt[chooser.purpose] * chooser.time", "p.asc[chooser.purpose, alt]"]
+    ivt = table.filter(pl.col("name") == "coef_ivt")
+    assert ivt["index"].to_list() == list(segments) and ivt["value"].to_list() == [-0.1, -0.2]
+    merged = parse_spec({**specs["work"], "utilities": utilities})
+    assert compile_model(merged, table)

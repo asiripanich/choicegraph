@@ -24,10 +24,7 @@ unit: trips
 filter: chooser.trip_num < chooser.trip_count
 alternatives: [work, shopping]
 utilities:
-  work:
-    - 0 * chooser.trip_num
-  shopping:
-    - 0 * chooser.trip_num
+  - 0 * chooser.trip_num
 """
 
 # a work stop goes to any open zone but the one it starts from; a shopping stop finds none
@@ -39,8 +36,7 @@ alternatives_from: zones
 filter: chooser.trip_num < chooser.trip_count
 alternatives: [zone]
 utilities:
-  zone:
-    - 0 * alt.zone_id
+  - 0 * alt.zone_id
 availability:
   zone: chooser.purpose == 'work' and alt.zone_id != chooser.origin and dest.open
 """

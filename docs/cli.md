@@ -13,7 +13,7 @@ $ choicegraph --help
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
-| [`spec show`](#spec-show) | one spec | prints the attribute grid |
+| [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 
 ## lint
@@ -175,22 +175,29 @@ asc:
 ┌─────────────────┬─────────────┬─────────────┬───────┬──────┬───────┬──────┬──────┐
 │ hh.income_group ┆ drive_alone ┆ shared_ride ┆ train ┆ bus  ┆ ferry ┆ walk ┆ bike │
 ╞═════════════════╪═════════════╪═════════════╪═══════╪══════╪═══════╪══════╪══════╡
-│ high            ┆ 0.0         ┆ -1.9        ┆ -0.2  ┆ -0.1 ┆ 0.2   ┆ 0.9  ┆ -3.0 │
-│ low             ┆ 0.0         ┆ -1.5        ┆ 0.1   ┆ 0.3  ┆ 0.2   ┆ 0.9  ┆ -2.5 │
-│ *               ┆ 0.0         ┆ -1.9        ┆ -0.2  ┆ -0.1 ┆ 0.2   ┆ 0.9  ┆ -2.5 │
+│ high            ┆             ┆ -1.9        ┆ -0.2  ┆ -0.1 ┆ 0.2   ┆ 0.9  ┆ -3.0 │
+│ low             ┆             ┆ -1.5        ┆ 0.1   ┆ 0.3  ┆ 0.2   ┆ 0.9  ┆ -2.5 │
+│ *               ┆             ┆ -1.9        ┆ -0.2  ┆ -0.1 ┆ 0.2   ┆ 0.9  ┆ -2.5 │
 └─────────────────┴─────────────┴─────────────┴───────┴──────┴───────┴──────┴──────┘
 ```
 
-For a parameter that a shared term reads as `p.name[..., alt]`, one row per value
-of its other keys that the CSV names (`*` is any other value) and one column per
-alternative, each cell the value the model uses; the base alternative reads 0 and
-an empty cell has no row. Other parameters print their CSV rows. Give no names to
-print every parameter.
+For a parameter that the spec reads as `p.name[..., alt]`, one row per value of its
+other keys that the CSV names (`*` is any other value) and one column per
+alternative, each cell the value the model uses; a blank is a term that does not
+enter. Other parameters print their CSV rows. Give no names to print every
+parameter.
 
 ## spec show
 
 ```console
 $ choicegraph spec show mode.yaml
+mode terms (the coefficient's value; blank: the term does not enter):
+┌─────────────────┬──────┬───────┐
+│ term            ┆ car  ┆ bus   │
+╞═════════════════╪══════╪═══════╡
+│ p.asc[alt]      ┆      ┆ -0.4  │
+│ p.b_time * time ┆ -0.1 ┆ -0.1  │
+└─────────────────┴──────┴───────┘
 mode attributes (a blank reads as 0):
 ┌─────────────┬──────────────┬──────────────┐
 │ alternative ┆ time         ┆ cost         │
@@ -200,9 +207,12 @@ mode attributes (a blank reads as 0):
 └─────────────┴──────────────┴──────────────┘
 ```
 
-One row per alternative and one column per name in the spec's
-[`attributes:`](models/spec.md#attributes), with the loop variable filled in.
-`--width N` sets how many characters of each expression are printed.
+The first grid has one row per term of [`utilities:`](models/spec.md#utilities)
+and one column per alternative: the values of the coefficients the term reads there,
+`by ...` for one that varies with data, `1` for a term with no coefficient, and a
+blank where the term does not enter. The second has one column per name in the
+spec's [`attributes:`](models/spec.md#attributes), with the loop variable filled
+in. `--width N` sets how many characters of each term or expression are printed.
 
 ## schema
 

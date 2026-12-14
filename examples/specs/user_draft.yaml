@@ -12,35 +12,24 @@ sets:
 
 attributes:
   vot: "clamp(person.value_of_time, 5.0, 150.0)"
+  drive_alone: {cost: od.sov_cost, car_time: od.sov_time}
+  shared_ride: {cost: 0.5 * od.sov_cost, car_time: od.sov_time}
+  for alt in pt:
+    cost: od[alt].fare
+    ivt: od[alt].ivt
+    wait: od[alt].wait
+    transfers: od[alt].transfers
+    transit_pass: person.has_transit_pass
 
 utilities:
-  drive_alone:
-    - p.asc_da[person.income_group]
-    - p.b_cost * (od.sov_cost + p.wtp_auto_time * od.sov_time)
-    - p.b_low_auto * (household.autos == 1)
-
-  shared_ride:
-    - p.asc_sr[person.income_group]
-    - p.b_cost * (0.5 * od.sov_cost + p.wtp_auto_time * od.sov_time)
-
-  for alt in pt:
-    - p.asc[alt, person.income_group]
-    - >-
-      p.b_cost * (
-          od[alt].fare
-          + p.wtp_ivt[alt] * od[alt].ivt
-          + p.wtp_wait * od[alt].wait
-          + p.wtp_xfer * od[alt].transfers
-        )
-    - p.b_pass * person.has_transit_pass
-
-  walk:
-    - p.asc_walk[person.income_group]
-    - p.b_walk_dist * boxcox(od.walk_dist, p.lambda_walk)
-
-  bike:
-    - p.asc_bike[person.income_group]
-    - p.b_bike_dist * od.bike_dist
+  - p.asc[person.income_group, alt]
+  - >-
+    p.b_cost * (cost + p.wtp_auto_time * car_time + p.wtp_ivt[alt] * ivt
+      + p.wtp_wait * wait + p.wtp_xfer * transfers)
+  - p.b_low_auto[alt] * (household.autos == 1)
+  - p.b_pass * transit_pass
+  - p.b_walk_dist[alt] * boxcox(od.walk_dist, p.lambda_walk)
+  - p.b_bike_dist[alt] * od.bike_dist
 
 availability:                                      # added
   for alt in pt: od[alt].ivt < 999

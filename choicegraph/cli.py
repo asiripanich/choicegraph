@@ -174,32 +174,39 @@ def cmd_coefficients(args) -> int:
     with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_hide_dataframe_shape=True, tbl_hide_column_data_types=True):
         for name in names:
             print(f"{name}:")
-            print(compiled.coefficient_table(name))
+            print(compiled.coefficient_table(name).with_columns(pl.selectors.float().cast(pl.String).fill_null("")))
     return 0
 
 
 def cmd_spec_show(args) -> int:
     import polars as pl
 
+    from .engine import compile_model
     from .spec import load_spec
 
     spec = load_spec(args.spec)
-    if not spec.attributes:
-        print(f"{spec.name}: no attributes:")
-        return 0
-    rows: dict[str, list] = {"alternative": list(spec.alternative_names)}
-    for name, values in spec.attributes.items():
-        rows[name] = [values.get(a) for a in spec.alternative_names]
-    print(f"{spec.name} attributes (a blank reads as 0):")
-    with pl.Config(
+    compiled = compile_model(spec)
+    alts = list(spec.alternative_names)
+    config = pl.Config(
         tbl_rows=-1,
         tbl_cols=-1,
         tbl_width_chars=10_000,
         fmt_str_lengths=args.width,
         tbl_hide_dataframe_shape=True,
         tbl_hide_column_data_types=True,
-    ):
-        print(pl.DataFrame(rows).fill_null(""))
+    )
+    with config:
+        print(f"{spec.name} terms (the coefficient's value; blank: the term does not enter):")
+        terms: dict[str, list] = {"term": list(spec.written)}
+        for alt in compiled.spec.alternatives:
+            terms[alt.name] = [None if item is None else compiled.cell(item) for item in alt.items]
+        print(pl.DataFrame(terms, schema={k: pl.String for k in terms}).fill_null(""))
+        if spec.attributes:
+            rows: dict[str, list] = {"alternative": alts}
+            for name, values in spec.attributes.items():
+                rows[name] = [values.get(a) for a in alts]
+            print(f"{spec.name} attributes (a blank reads as 0):")
+            print(pl.DataFrame(rows, schema={k: pl.String for k in rows}).fill_null(""))
     return 0
 
 
@@ -283,16 +290,14 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--shares", action="store_true", help="print shares by option instead")
     e.set_defaults(fn=cmd_explain)
 
-    c = sub.add_parser(
-        "coefficients", help="print a spec's coefficients: by key and alternative for p.name[..., alt] in all:"
-    )
+    c = sub.add_parser("coefficients", help="print a spec's coefficients: by key and alternative for p.name[..., alt]")
     c.add_argument("spec", help="a model's spec file; its coefficients: CSV is read")
     c.add_argument("names", nargs="*", help="parameters to show (default: all)")
     c.set_defaults(fn=cmd_coefficients)
 
-    sp = sub.add_parser("spec", help="show how a model spec reads: spec show SPEC prints its attributes")
+    sp = sub.add_parser("spec", help="show how a model spec reads: spec show SPEC prints its terms and attributes")
     show = sp.add_subparsers(dest="what", required=True).add_parser(
-        "show", help="print the attribute grid: one row per alternative, one column per attribute"
+        "show", help="print the terms by alternative, then the attribute grid"
     )
     show.add_argument("spec", help="a model's spec file")
     show.add_argument("--width", type=int, default=40, help="characters of an expression to print (default 40)")

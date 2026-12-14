@@ -31,7 +31,7 @@ import polars as pl
 from .data import PeriodGroups, DataContext, DataError, Skims
 from .rng import RandomStreams, StepStream, pick, pick_counts
 from .shadow import ALL, ShadowPrices, scale_targets
-from .spec import ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own
+from .spec import ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -78,13 +78,15 @@ _BINOPS = {
     ast.Div: _arith(np.divide),
     ast.Pow: _arith(np.power),
 }
-_CMPOPS = {
+_CMPOPS: dict[type, Callable[..., Any]] = {
     ast.Eq: np.equal,
     ast.NotEq: np.not_equal,
     ast.Lt: np.less,
     ast.LtE: np.less_equal,
     ast.Gt: np.greater,
     ast.GtE: np.greater_equal,
+    ast.In: np.isin,
+    ast.NotIn: functools.partial(np.isin, invert=True),
 }
 
 
@@ -94,28 +96,77 @@ ONE_OF = "|"  # a list of values for one key: walk|bike
 ANY = "*"  # any value of one key; alone, any index
 
 
+ALT_COLUMN = "alt"  # in a loaded table, the column a value was written under
+_KEY_COLUMNS = ("name", "index", "value", "note")
+
+
 def load_coefficients(path: str | Path) -> pl.DataFrame:
-    """CSV with columns name, value and optionally index and note.
+    """A coefficients CSV as one value per row: name, index, value, alt.
+
+    The CSV has columns name, index (optional), value, one column per alternative the
+    spec names, and note (optional). A row fills value, for a coefficient read as
+    p.name, or alternative columns, for one read as p.name[alt]; a blank cell means
+    the term does not enter that alternative.
 
     index holds the values a parameter is indexed by, one per key in the order the
-    spec writes them, joined with "/": "work/walk" for p.asc[chooser.purpose, alt].
-    "*" matches any value of its key, a lone "*" matches any index, and "walk|bike"
-    matches either value. The most specific row (fewest "*") wins.
+    spec writes them, joined with "/": "work/peak" for p.asc[chooser.purpose,
+    chooser.period, alt]. "*" matches any value of its key, a lone "*" matches any
+    index, and "walk|bike" matches either value. The most specific row (fewest "*")
+    wins, separately for each alternative.
     """
-    df = pl.read_csv(path, comment_prefix="#", schema_overrides={"index": pl.String})
+    df = pl.read_csv(path, comment_prefix="#", infer_schema_length=0)
     return _normalise_coefs(df, str(path))
 
 
 def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFrame:
+    """df, as written in a CSV or already loaded, as columns name, index, value, alt
+    (alt is "" for a value row)."""
+    missing = [c for c in ("name",) if c not in df.columns]
+    if missing:
+        raise SpecError(f"{where}: needs a name column")
     if "index" not in df.columns:
         df = df.with_columns(index=pl.lit(""))
-    df = df.with_columns(
-        pl.col("index").cast(pl.String).fill_null("").str.strip_chars(), pl.col("value").cast(pl.Float64)
-    ).select("name", "index", "value")
-    dupes = df.filter(df.select("name", "index").is_duplicated())
+    df = df.with_columns(pl.col("index").cast(pl.String).fill_null("").str.strip_chars())
+    if ALT_COLUMN in df.columns:  # loaded already
+        out = df.select("name", "index", pl.col("value").cast(pl.Float64), pl.col(ALT_COLUMN).fill_null(""))
+    else:
+        columns = [c for c in df.columns if c not in _KEY_COLUMNS]
+        cells = [c for c in ("value", *columns) if c in df.columns]
+        if not cells:
+            raise SpecError(f"{where}: needs a value column, or one column per alternative")
+        try:
+            df = df.with_columns(
+                (pl.col(c).str.strip_chars().replace("", None) if df[c].dtype == pl.String else pl.col(c))
+                .cast(pl.Float64)
+                .alias(c)
+                for c in cells
+            )
+        except pl.exceptions.InvalidOperationError as exc:
+            raise SpecError(f"{where}: every value and alternative cell is a number or blank: {exc}") from None
+        dupes = df.filter(df.select("name", "index").is_duplicated())
+        if dupes.height:
+            raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}; one row each")
+        long = []
+        for i, row in enumerate(df.iter_rows(named=True)):
+            shown = f"{row['name']},{row['index']}"
+            filled = [c for c in columns if row[c] is not None]
+            value = row.get("value")
+            if value is not None and filled:
+                raise SpecError(f"{where}: row {shown} fills both value and {filled[0]}; fill one or the other")
+            if value is None and not filled:
+                raise SpecError(f"{where}: row {shown} has no value, under value or under an alternative")
+            if value is not None:
+                long.append((i, row["name"], row["index"], value, ""))
+            long += [(i, row["name"], row["index"], row[c], c) for c in filled]
+        out = pl.DataFrame(
+            [r[1:] for r in long],
+            schema={"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String},
+            orient="row",
+        )
+    dupes = out.filter(out.select("name", "index", ALT_COLUMN).is_duplicated())
     if dupes.height:
         raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}")
-    return df
+    return out
 
 
 def _as_coef_table(coefficients) -> pl.DataFrame:
@@ -215,14 +266,16 @@ class CompiledModel:
     submodels: dict[str, "CompiledModel"] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     allow_stranded: bool = False  # rows with no available alternative are kept
+    declared: ChoiceModel | None = None  # the spec before blank [alt] cells took terms out
 
     def __post_init__(self):
         where = self.spec.coefficients or f"{self.spec.name} coefficients"
         self._patterns: dict[str, list] = {}
         self._rows: dict[str, list] = {}
         seen: dict[tuple, str] = {}
-        for n, idx, v in self.coefficients.iter_rows():
-            for pattern in index_patterns(idx, f"{where}: {n}"):
+        for n, idx, v, column in self.coefficients.iter_rows():
+            for keys in index_patterns(idx, f"{where}: {n}"):
+                pattern = (*keys, column) if column else keys  # the alternative is the last key
                 if (n, pattern) in seen:
                     raise SpecError(
                         f"{where}: rows {n},{seen[(n, pattern)]} and {n},{idx} both give {n}[{KEY_SEP.join(pattern)}]"
@@ -310,8 +363,30 @@ class CompiledModel:
                 f"add one (a row with * covers many, such as asc,*,0)"
             )
 
+    def cell(self, item: ast.AST) -> str:
+        """The values of the coefficients one alternative's term reads, for spec show:
+        "1" for a term with none, "by chooser.purpose" for one that varies by data.
+        A term that reads several names each one."""
+        out = []
+        names = []
+        for node in _param_nodes_in(item):
+            names.append(_param_name(node))
+            idx = []
+            if isinstance(node, ast.Subscript):
+                idx = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+            varies = [ast.unparse(e) for e in idx if not isinstance(e, ast.Constant)]
+            if varies:
+                out.append(f"by {', '.join(varies)}")
+            else:
+                out.append(
+                    f"{self.parameter(_param_name(node), tuple(str(e.value) for e in idx if isinstance(e, ast.Constant))):g}"
+                )
+        if len(out) > 1:
+            out = [f"{n} {v}" for n, v in zip(names, out, strict=True)]
+        return ", ".join(out) or "1"
+
     def coefficient_table(self, name: str) -> pl.DataFrame:
-        """Parameter `name` as the spec reads it: for a shared term's p.name[..., alt],
+        """Parameter `name` as the spec reads it: for p.name[..., alt],
         one row per value of its other keys (a value the CSV names, or * for any
         other) and one column per alternative; otherwise its CSV rows."""
         if name not in self._patterns:
@@ -338,9 +413,6 @@ class CompiledModel:
         for alt in self.spec.alternative_names:
             col: list[float | None] = []
             for combo in combos:
-                if alt == self.spec.base:
-                    col.append(0.0)
-                    continue
                 given = iter(combo)
                 key = tuple(alt if k is None else next(given) for k in layout)
                 try:
@@ -358,7 +430,7 @@ class CompiledModel:
 
     def with_coefficients(self, coefficients) -> "CompiledModel":
         """Same spec, new coefficients: used by calibration loops."""
-        return compile_model(self.spec, coefficients, self.submodels)
+        return compile_model(self.declared or self.spec, coefficients, self.submodels)
 
     def bind(
         self,
@@ -463,12 +535,57 @@ def compile_model(
     missing = sorted(needed - have)
     if missing:
         raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
-    plain = table.filter(pl.col("index") == "")
+    declared = spec
+    spec = prune(spec, _blank_cells(spec, table, needed))
+    plain = table.filter((pl.col("index") == "") & (pl.col(ALT_COLUMN) == ""))
     fixed = dict(zip(plain["name"].to_list(), plain["value"].to_list()))
     check_nest_scales(spec, {n.scale: np.array([fixed[n.scale]]) for n in spec.nests if n.scale in fixed})
     warnings = list(spec.notes)
     warnings += [f"{spec.name}: coefficient {c!r} is in the file but unused" for c in sorted(have - needed)]
-    return CompiledModel(spec, table, dict(submodels or {}), warnings)
+    return CompiledModel(spec, table, dict(submodels or {}), warnings, declared=declared)
+
+
+def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> set[tuple[str, str]]:
+    """The (name, alternative) of every p.name[..., alt] with no cell for that
+    alternative in any row, after checking that each coefficient fills value or
+    alternative columns as the spec reads it."""
+    where = Path(spec.coefficients).name if spec.coefficients else f"{spec.name} coefficients"
+    by_alt: dict[str, bool] = {}
+    for node in _param_nodes(spec):
+        name = _param_name(node)
+        idx = (
+            node.slice.elts
+            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Tuple)
+            else ([node.slice] if isinstance(node, ast.Subscript) else [])
+        )
+        column = any(hasattr(i, "_alt") for i in idx)
+        if by_alt.setdefault(name, column) != column:
+            raise SpecError(f"{spec.name}: p.{name} is read both with [alt] and without; use two names")
+    for name in needed - set(by_alt):
+        by_alt[name] = False  # read by shadow_price or a nest
+    alts = spec.alternative_names
+    filled: dict[str, set[str]] = {}
+    for name, index, _, column in table.iter_rows():
+        if name not in needed:
+            continue
+        if by_alt[name] and not column:
+            raise SpecError(
+                f"{where}: row {name},{index} fills value, but {spec.name} reads p.{name}[..., alt]; "
+                f"put the values under the alternatives' columns"
+            )
+        if column and not by_alt[name]:
+            raise SpecError(
+                f"{where}: row {name},{index} fills the column {column}, but {spec.name} reads p.{name} "
+                f"without [alt]; put the value under value"
+            )
+        if column:
+            if column not in alts:
+                raise SpecError(
+                    f"{where}: row {name},{index} fills the column {column!r}, which is not an alternative "
+                    f"of {spec.name}: {list(alts)}"
+                )
+            filled.setdefault(name, set()).add(column)
+    return {(name, alt) for name, have in filled.items() for alt in alts if alt not in have}
 
 
 def check_nest_scales(spec: ChoiceModel, scales: dict[str, np.ndarray]) -> None:
@@ -500,6 +617,18 @@ def _span(values: np.ndarray) -> str:
     return f"{lo:g}" if lo == hi else f"{lo:g} to {hi:g}"
 
 
+def _param_nodes_in(tree: ast.AST):
+    """Every p.name and p.name[...] in tree (attributes hold no parameters)."""
+    nodes = list(_walk_own(tree))
+    indexed = {id(n.value) for n in nodes if isinstance(n, ast.Subscript)}
+    for node in nodes:
+        leaf = node.value if isinstance(node, ast.Subscript) else node
+        if id(node) not in indexed and (
+            isinstance(leaf, ast.Attribute) and isinstance(leaf.value, ast.Name) and leaf.value.id == "p"
+        ):
+            yield node
+
+
 def _param_nodes(spec: ChoiceModel):
     """Every p.name and p.name[...] the spec reads: in its coefficients and inside data
     transforms (a Box-Cox lambda)."""
@@ -507,14 +636,7 @@ def _param_nodes(spec: ChoiceModel):
     trees += [t.expr.tree for a in spec.alternatives for t in a.terms]
     seen = set()
     for tree in trees:
-        nodes = list(_walk_own(tree))  # locals hold no parameters
-        indexed = {id(n.value) for n in nodes if isinstance(n, ast.Subscript)}
-        for node in nodes:
-            leaf = node.value if isinstance(node, ast.Subscript) else node
-            if id(node) in indexed or not (
-                isinstance(leaf, ast.Attribute) and isinstance(leaf.value, ast.Name) and leaf.value.id == "p"
-            ):
-                continue
+        for node in _param_nodes_in(tree):
             key = ast.unparse(node)
             if key not in seen:
                 seen.add(key)
@@ -808,6 +930,8 @@ class BoundModel:
         ev = lambda n: self._eval(n, template)
         if isinstance(node, ast.Constant):
             return node.value
+        if isinstance(node, ast.List):  # after in and not in
+            return ast.literal_eval(node)
         if isinstance(node, ast.Subscript) or (
             isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "p"
         ):

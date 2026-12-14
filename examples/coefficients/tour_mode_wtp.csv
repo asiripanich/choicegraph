@@ -1,26 +1,16 @@
-name,index,value,note
-asc_da,*,0.0,reference alternative
-asc_sr,low,-1.5,
-asc_sr,*,-1.9,mid and high income
-asc,train/low,0.1,
-asc,train/*,-0.2,
-asc,bus/low,0.3,
-asc,bus/*,-0.1,
-asc,ferry/*,0.2,
-asc_walk,*,0.9,
-asc_bike,high,-3.0,
-asc_bike,*,-2.5,
-b_cost,,-0.35,per dollar of generalised cost over the income scale
-wtp_auto_time,,0.30,dollars per minute
-wtp_ivt,train,0.20,dollars per minute
-wtp_ivt,bus,0.16,
-wtp_ivt,ferry,0.12,
-wtp_wait,,0.45,dollars per minute
-wtp_xfer,,3.0,dollars per transfer
-b_pass,,0.8,
-b_one_car,,-0.4,
-b_walk_dist,,-1.6,
-lambda_walk,,0.5,Box-Cox
-b_bike_dist,,-0.35,per km
-mu_auto,,0.7,nest scale
-mu_pt,,0.6,nest scale
+name,index,value,drive_alone,shared_ride,train,bus,ferry,walk,bike,note
+asc,low,,,-1.5,0.1,0.3,,,,
+asc,*,,,-1.9,-0.2,-0.1,0.2,0.9,-2.5,mid and high income
+asc,high,,,,,,,,-3.0,
+b_cost,,-0.35,,,,,,,,per dollar of generalised cost over the income scale
+wtp_auto_time,,0.30,,,,,,,,dollars per minute
+wtp_ivt,,,,,0.20,0.16,0.12,,,dollars per minute
+wtp_wait,,0.45,,,,,,,,dollars per minute
+wtp_xfer,,3.0,,,,,,,,dollars per transfer
+b_pass,,0.8,,,,,,,,
+b_one_car,,,-0.4,,,,,,,
+b_walk_dist,,,,,,,,-1.6,,
+lambda_walk,,0.5,,,,,,,,Box-Cox
+b_bike_dist,,,,,,,,,-0.35,per km
+mu_auto,,0.7,,,,,,,,nest scale
+mu_pt,,0.6,,,,,,,,nest scale

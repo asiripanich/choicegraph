@@ -1,9 +1,5 @@
-name,value,note
-asc_cars_1,-0.6,
-asc_cars_2,-2.4,
-b_income_1,0.012,per $k
-b_income_2,0.022,per $k
-b_licence_1,1.1,
-b_licence_2,1.6,
-b_cbd_1,-0.8,
-b_cbd_2,-1.5,
+name,index,value,cars_1,cars_2,note
+asc_cars,,,-0.6,-2.4,
+b_income,,,0.012,0.022,per $k
+b_licence,,,1.1,1.6,
+b_cbd,,,-0.8,-1.5,

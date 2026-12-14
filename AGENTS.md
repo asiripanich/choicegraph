@@ -22,8 +22,8 @@ uv run choicegraph graph PROJECT                                   # draw the mo
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph run PROJECT                                     # run the project in its run order
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
-uv run choicegraph coefficients SPEC NAMES                         # print a spec's coefficients: by key and alternative for p.name[..., alt] in all:
-uv run choicegraph spec WHAT                                       # show how a model spec reads: spec show SPEC prints its attributes
+uv run choicegraph coefficients SPEC NAMES                         # print a spec's coefficients: by key and alternative for p.name[..., alt]
+uv run choicegraph spec WHAT                                       # show how a model spec reads: spec show SPEC prints its terms and attributes
 uv run choicegraph schema PROJECT                                  # write JSON Schemas so editors check and complete the project's YAML
 uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
 ```
@@ -38,9 +38,8 @@ Type new functions' parameters and returns; narrow `X | None` with a check inste
 ignoring it.
 
 Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
-CSV and its coefficients into a choicegraph spec and CSV (rows that give alternatives
-coefficients of their own become `utilities: all:` terms; `share_terms.py` does the same
-to specs already written), and
+CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
+column per alternative), and
 `benchmarks/activitysim/scripts/asim_reference.py` makes ActivitySim reference runs up
 to a given model (kept, so each seed runs once).
 Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.

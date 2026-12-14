@@ -4,6 +4,8 @@ import numpy as np
 import polars as pl
 import pytest
 
+from per_alternative import per_alternative
+
 from choicegraph import SpecError, compile_model, parse_spec
 from choicegraph.cli import main
 from test_return_leg import OD, ctx  # noqa: F401  (fixture)
@@ -17,8 +19,11 @@ def _spec(attributes, utilities, **extra):
             "od": OD,
             "alternatives": ["car", "bus", "rail"],
             "sets": {"transit": ["bus", "rail"]},
-            "attributes": attributes,
-            "utilities": utilities,
+            **(
+                per_alternative(utilities, attributes)
+                if isinstance(utilities, dict)
+                else {"attributes": attributes, "utilities": utilities}
+            ),
             **extra,
         }
     )
@@ -48,9 +53,10 @@ def test_one_term_reads_each_alternatives_own_values(ctx):
 def test_an_attribute_an_alternative_lacks_is_zero_and_needs_no_coefficient(ctx):
     spec = _spec(
         {"car": {"parking": "od.asym"}, "bus": {"fare": 2}},
-        {"all": ["p.b[alt] * parking", "p.b_cost * (parking + fare)", "p.b_free[alt] * (fare == 0)"]},
+        ["p.b[alt] * parking", "p.b_cost * (parking + fare)", "p.b_free[alt] * (fare == 0)"],
     )
-    rows = {"name": ["b_cost", "b", "b_free"], "index": ["", "*", "*"], "value": [-1.0, 1.0, 1.0]}
+    rows = {"name": ["b_cost", "b", "b_free"], "value": [-1.0, None, None]}
+    rows |= {a: [None, 1.0, 1.0] for a in ("car", "bus", "rail")}
     model = compile_model(spec, pl.DataFrame(rows))
     by_alt = {a.name: [t.source for t in a.terms] for a in spec.alternatives}
     assert len(by_alt["rail"]) == 1 and "b_free[alt]" in by_alt["rail"][0]  # only the test that fare is 0
@@ -61,7 +67,7 @@ def test_an_attribute_an_alternative_lacks_is_zero_and_needs_no_coefficient(ctx)
 
 
 def test_explain_names_the_attribute_and_a_number_stays_data(ctx):
-    spec = _spec({"car": {"time": "od.asym * 2"}, "bus": {"time": 3}}, {"all": ["p.b * time"]})
+    spec = _spec({"car": {"time": "od.asym * 2"}, "bus": {"time": 3}}, ["p.b * time"])
     car, bus, rail = spec.alternatives
     assert [t.source for t in car.terms] == ["b * time @ car"]
     assert [t.source for t in bus.terms] == ["b * time @ bus"] and set(spec.effective) == {"b"}  # not b*3
@@ -95,7 +101,7 @@ def test_attributes_serve_own_lists_and_availability(ctx):
 )
 def test_attribute_errors(attributes, message):
     with pytest.raises(SpecError, match=message):
-        _spec(attributes, {"all": [0]})
+        _spec(attributes, [0])
 
 
 def test_an_attribute_is_not_a_prepare_column():
@@ -105,7 +111,7 @@ def test_an_attribute_is_not_a_prepare_column():
 
 def test_filter_reads_only_names_every_alternative_shares():
     with pytest.raises(SpecError, match="differs by alternative"):
-        _spec({"car": {"x": 1}}, {"all": [0]}, filter="x > 0")
+        _spec({"car": {"x": 1}}, [0], filter="x > 0")
 
 
 def test_notes_name_overrides_unused_and_lone_attributes():
@@ -120,10 +126,11 @@ def test_notes_name_overrides_unused_and_lone_attributes():
 
 
 def test_spec_show_prints_the_attribute_grid(tmp_path, capsys):
+    (tmp_path / "m.csv").write_text("name,value\nb,1\n")
     (tmp_path / "m.yaml").write_text(
         "model: m\nunit: tours\nalternatives: [car, bus]\ncoefficients: m.csv\n"
         "attributes:\n  car: {time: od.car_time}\n  bus: {time: od.bus_time, fare: 2}\n"
-        "utilities:\n  all:\n    - p.b * (time + fare)\n"
+        "utilities:\n  - p.b * (time + fare)\n"
     )
     assert main(["spec", "show", str(tmp_path / "m.yaml")]) == 0
     out = capsys.readouterr().out

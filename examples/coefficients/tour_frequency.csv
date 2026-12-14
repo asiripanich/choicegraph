@@ -1,6 +1,4 @@
-name,value,note
-asc_one,0.9,
-asc_two,-2.6,
-b_age_one,-0.012,per year
-b_age_two,-0.01,per year
-b_cars_one,0.15,
+name,index,value,one,two,note
+asc,,,0.9,-2.6,
+b_age,,,-0.012,-0.01,per year
+b_cars_one,,,0.15,,

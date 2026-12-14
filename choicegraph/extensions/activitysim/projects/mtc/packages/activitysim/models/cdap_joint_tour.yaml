@@ -13,46 +13,19 @@ alternatives:
 - M
 - N
 - H
+attributes:
+  first_ranked: chooser.cdap_rank == 1
 utilities:
-  all:
-  - p.coef_joint_tour_adult[alt] * (chooser.ptype < 7)
-  - p.coef_joint_tour_child[alt] * (chooser.ptype > 6)
-  M:
-    - >-
-      (chooser.cdap_rank == 1) * (p.coef_joint_tour_constant
-        + p.coef_joint_tour_hhsize_2 * (household.hhsize == 2)
-        + p.coef_joint_tour_hhsize_3 * (household.hhsize == 3)
-        + p.coef_joint_tour_hhsize_4 * (household.hhsize == 4)
-        + p.coef_joint_tour_hhsize_5_plus * (household.hhsize >= 5)
-        + p.coef_joint_tour_income_under_30k * (household.income < 30000)
-        + p.coef_joint_tour_income_60k_to_100k * (household.income >= 60000 and household.income <= 100000)
-        + p.coef_joint_tour_income_over_100k * (household.income > 100000)
-        + p.coef_joint_tour_no_cars * (household.auto_ownership == 0)
-        + p.coef_joint_tour_fewer_cars_than_workers * (household.auto_ownership < household.num_workers)
-        + p.coef_joint_tour_more_cars_than_workers * (household.auto_ownership > household.num_workers))
-  N:
-    - >-
-      (chooser.cdap_rank == 1) * (p.coef_joint_tour_constant
-        + p.coef_joint_tour_hhsize_2 * (household.hhsize == 2)
-        + p.coef_joint_tour_hhsize_3 * (household.hhsize == 3)
-        + p.coef_joint_tour_hhsize_4 * (household.hhsize == 4)
-        + p.coef_joint_tour_hhsize_5_plus * (household.hhsize >= 5)
-        + p.coef_joint_tour_income_under_30k * (household.income < 30000)
-        + p.coef_joint_tour_income_60k_to_100k * (household.income >= 60000 and household.income <= 100000)
-        + p.coef_joint_tour_income_over_100k * (household.income > 100000)
-        + p.coef_joint_tour_no_cars * (household.auto_ownership == 0)
-        + p.coef_joint_tour_fewer_cars_than_workers * (household.auto_ownership < household.num_workers)
-        + p.coef_joint_tour_more_cars_than_workers * (household.auto_ownership > household.num_workers))
-  H:
-    - >-
-      (chooser.cdap_rank == 1) * (p.coef_joint_tour_constant
-        + p.coef_joint_tour_hhsize_2 * (household.hhsize == 2)
-        + p.coef_joint_tour_hhsize_3 * (household.hhsize == 3)
-        + p.coef_joint_tour_hhsize_4 * (household.hhsize == 4)
-        + p.coef_joint_tour_hhsize_5_plus * (household.hhsize >= 5)
-        + p.coef_joint_tour_income_under_30k * (household.income < 30000)
-        + p.coef_joint_tour_income_60k_to_100k * (household.income >= 60000 and household.income <= 100000)
-        + p.coef_joint_tour_income_over_100k * (household.income > 100000)
-        + p.coef_joint_tour_no_cars * (household.auto_ownership == 0)
-        + p.coef_joint_tour_fewer_cars_than_workers * (household.auto_ownership < household.num_workers)
-        + p.coef_joint_tour_more_cars_than_workers * (household.auto_ownership > household.num_workers))
+- p.coef_joint_tour_adult[alt] * (chooser.ptype < 7)
+- p.coef_joint_tour_child[alt] * (chooser.ptype > 6)
+- p.coef_joint_tour_constant * first_ranked
+- p.coef_joint_tour_hhsize_2 * first_ranked * (household.hhsize == 2)
+- p.coef_joint_tour_hhsize_3 * first_ranked * (household.hhsize == 3)
+- p.coef_joint_tour_hhsize_4 * first_ranked * (household.hhsize == 4)
+- p.coef_joint_tour_hhsize_5_plus * first_ranked * (household.hhsize >= 5)
+- p.coef_joint_tour_income_under_30k * first_ranked * (household.income < 30000)
+- p.coef_joint_tour_income_60k_to_100k * first_ranked * (household.income >= 60000 and household.income <= 100000)
+- p.coef_joint_tour_income_over_100k * first_ranked * (household.income > 100000)
+- p.coef_joint_tour_no_cars * first_ranked * (household.auto_ownership == 0)
+- p.coef_joint_tour_fewer_cars_than_workers * first_ranked * (household.auto_ownership < household.num_workers)
+- p.coef_joint_tour_more_cars_than_workers * first_ranked * (household.auto_ownership > household.num_workers)

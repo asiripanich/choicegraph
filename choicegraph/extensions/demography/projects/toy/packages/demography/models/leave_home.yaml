@@ -5,8 +5,5 @@ filter: chooser.age >= 18 and chooser.age <= 34 and chooser.with_parent == 1 and
 alternatives: [stay, leave]
 coefficients: demography.csv
 utilities:
-  stay:
-    - 0
-  leave:
-    - p.asc_leave
-    - p.b_age_leave * (chooser.age - 18)
+- p.asc_leave[alt]
+- p.b_age_leave[alt] * (chooser.age - 18)

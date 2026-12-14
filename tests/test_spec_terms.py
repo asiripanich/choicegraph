@@ -1,4 +1,4 @@
-"""Utilities are lists with one term per item, for every alternative, all:, utility: and reply:."""
+"""utilities:, utility: and reply: are lists with one term per item."""
 
 import pytest
 
@@ -6,6 +6,8 @@ from choicegraph import SpecError, parse_spec
 from choicegraph.core.choice import parse_entity_choice
 from choicegraph.schema import problems
 from choicegraph.spec import load_spec, split_terms
+
+DESCRIBED = "one list of terms for every alternative; p.name[alt] is a CSV column per alternative"
 
 
 @pytest.mark.parametrize(
@@ -32,14 +34,9 @@ def _spec(utilities):
 @pytest.mark.parametrize(
     ("utilities", "message"),
     [
-        ({"a": "p.k", "b": [0]}, r"m.utilities.a: write the utility as a list with one term per item"),
-        (
-            {"a": ["p.k + p.j * x"], "b": [0]},
-            r"m.utilities.a\[0\]: write one term per item; this item holds 2: p.k; p.j",
-        ),
-        ({"a": ["p.k"], "b": [True]}, r"m.utilities.b\[0\]: each item is one term"),
-        ({"all": ["p.asc[alt]"], "a": [], "b": [0]}, r"m.utilities.a: write the utility as a list"),
-        ({"all": ["p.asc[alt] + p.k"]}, r"m.utilities.all\[0\]: write one term per item"),
+        ("p.k", r"m.utilities: write the utility as a list with one term per item"),
+        (["p.k + p.j * x"], r"m.utilities\[0\]: write one term per item; this item holds 2: p.k; p.j"),
+        ([True], r"m.utilities\[0\]: each item is one term"),
     ],
 )
 def test_utility_errors(utilities, message):
@@ -47,19 +44,18 @@ def test_utility_errors(utilities, message):
         parse_spec(_spec(utilities))
 
 
-def test_items_sum_to_the_same_terms_as_one_sum_grouped_by_coefficient():
-    m = parse_spec(_spec({"a": ["p.k * chooser.x", "p.k * chooser.y", "p.j"], "b": [0]}))
-    a, b = m.alternatives
-    assert [t.coef for t in a.terms] == ["k", "j"]  # p.k's two items are one term, k x (x + y)
-    assert a.utility.source == "p.k * chooser.x + p.k * chooser.y + p.j"
-    assert [t.expr.source for t in b.terms] == ["0"]
+def test_each_item_is_a_term_of_every_alternative():
+    m = parse_spec(_spec(["p.k * chooser.x", "p.k * chooser.y", "p.j"]))
+    for a in m.alternatives:
+        assert [t.coef for t in a.terms] == ["k", "k", "j"]
+        assert a.utility.source == "p.k * chooser.x + p.k * chooser.y + p.j"
 
 
 def test_an_item_with_two_terms_names_its_file_and_line(tmp_path):
     (tmp_path / "m.yaml").write_text(
-        "model: m\nunit: tours\nalternatives: [a, b]\nutilities:\n  a:\n    - p.k\n    - p.j * x + p.i\n  b:\n    - 0\n"
+        "model: m\nunit: tours\nalternatives: [a, b]\nutilities:\n  - p.k\n  - p.j * x + p.i\n"
     )
-    with pytest.raises(SpecError, match=r"m.yaml:7: m.utilities.a\[1\]: write one term per item"):
+    with pytest.raises(SpecError, match=r"m.yaml:6: m.utilities\[1\]: write one term per item"):
         load_spec(tmp_path / "m.yaml")
 
 
@@ -74,7 +70,7 @@ def test_choice_among_entities_and_its_reply_take_lists():
 
 
 def test_schema_wants_a_list():
-    spec = {"model": "m", "unit": "tours", "alternatives": ["a"], "utilities": {"a": "p.k"}}
-    assert problems(spec, "model") == ["utilities.a: expected a list, got a string: a list with one term per item"]
-    assert problems({**spec, "utilities": {"a": []}}, "model") == ["utilities.a: needs at least 1 item"]
-    assert problems({**spec, "utilities": {"a": ["p.k", 0]}}, "model") == []
+    spec = {"model": "m", "unit": "tours", "alternatives": ["a"], "utilities": "p.k"}
+    assert problems(spec, "model") == ["utilities: expected a list, got a string: " + DESCRIBED]
+    assert problems({**spec, "utilities": []}, "model") == ["utilities: needs at least 1 item"]
+    assert problems({**spec, "utilities": ["p.k", 0]}, "model") == []

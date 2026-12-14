@@ -584,6 +584,8 @@ def _eval_grid(node, ctx: DataContext, period: str, zone_ids, model: CompiledMod
     """Evaluate an od-only expression on the origin x destination grid, for the
     origins in `rows` (a slice of skim positions; all origins by default).
     Parameters inside it must have constant indices (fixed for the run)."""
+    if isinstance(node, ast.List):  # after in and not in
+        return ast.literal_eval(node)
     if isinstance(node, ast.Constant):
         return node.value
     if isinstance(node, ast.Subscript) or (

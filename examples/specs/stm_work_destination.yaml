@@ -10,8 +10,7 @@ coefficients: ../coefficients/stm_work_destination.csv
 alternatives: [zone]
 
 utilities:
-  zone:
-    - dest.log_jobs
-    - p.theta_logsum * logsum.stm_tour_mode
-    - p.b_dist * od.CAR_DIST
-    - p.b_cbd * dest.is_cbd
+  - dest.log_jobs
+  - p.theta_logsum * logsum.stm_tour_mode
+  - p.b_dist * od.CAR_DIST
+  - p.b_cbd * dest.is_cbd

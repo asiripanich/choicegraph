@@ -10,12 +10,11 @@ alternatives: [telecommuting, commuting]
 availability:
   telecommuting: not (chooser.telecommute_frequency == 'No_Telecommute')
   commuting: not chooser.work_from_home
-utilities:
+attributes:
   telecommuting:
-    - p.coef_one * (chooser.telecommute_frequency == '4_days_week') * log(4)
-    - p.coef_one * (chooser.telecommute_frequency == '2_3_days_week') * log(2.5)
-    - p.coef_one * (chooser.telecommute_frequency == '1_day_week') * log(1)
+    one: (chooser.telecommute_frequency == '4_days_week') * log(4) + (chooser.telecommute_frequency == '2_3_days_week') * log(2.5) + (chooser.telecommute_frequency == '1_day_week') * log(1)
   commuting:
-    - p.coef_one * (chooser.telecommute_frequency == '4_days_week') * log(1)
-    - p.coef_one * (chooser.telecommute_frequency == '2_3_days_week') * log(2.5)
-    - p.coef_one * (chooser.telecommute_frequency == '1_day_week') * log(4)
+    one: (chooser.telecommute_frequency == '4_days_week') * log(1) + (chooser.telecommute_frequency == '2_3_days_week') * log(2.5) + (chooser.telecommute_frequency == '1_day_week') * log(4)
+
+utilities:
+- p.coef_one * one

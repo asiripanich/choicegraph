@@ -10,6 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
+from per_alternative import per_alternative
+
 from choicegraph import DataError, RandomStreams, SpecError, compile_model, load_spec, parse_spec  # noqa: E402
 from toy_data import build_context  # noqa: E402
 
@@ -34,11 +36,13 @@ def mnl_spec(pt_asc_name="asc_pt"):
             "unit": "tours",
             "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
             "alternatives": ["car", "pt", "walk"],
-            "utilities": {
-                "car": ["p.b_ivt * od.car_time", "p.b_cost * od.car_cost / hh.income_k"],
-                "pt": [f"p.{pt_asc_name}", "p.b_ivt * od.pt_ivt", "p.b_cost * od.pt_fare / hh.income_k"],
-                "walk": ["p.asc_walk", "p.b_walk * od.dist"],
-            },
+            **per_alternative(
+                {
+                    "car": ["p.b_ivt * od.car_time", "p.b_cost * od.car_cost / hh.income_k"],
+                    "pt": [f"p.{pt_asc_name}", "p.b_ivt * od.pt_ivt", "p.b_cost * od.pt_fare / hh.income_k"],
+                    "walk": ["p.asc_walk", "p.b_walk * od.dist"],
+                }
+            ),
             "availability": {"car": "hh.cars > 0", "pt": "od.pt_ivt < 999"},
         }
     )
@@ -58,11 +62,11 @@ MNL_COEFS = {"b_ivt": -0.03, "b_cost": -15.0, "asc_pt": -0.3, "asc_walk": 0.5, "
 )
 def test_grammar_rejects_unsafe_expressions(bad, message):
     with pytest.raises(SpecError, match=message):
-        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": {"a": [bad], "b": [0]}})
+        parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": [bad]})
 
 
 def test_spec_without_utilities_is_rejected():
-    with pytest.raises(SpecError, match="needs a utilities: block"):
+    with pytest.raises(SpecError, match="needs a utilities: list"):
         parse_spec({"model": "m", "unit": "tours", "alternatives": {"a": {"utility": "b * od.dist"}}})
 
 
@@ -172,7 +176,7 @@ def test_choosers_with_no_alternative_are_reported(ctx):
             "model": "m",
             "unit": "tours",
             "alternatives": ["a"],
-            "utilities": {"a": ["p.k * 1"]},
+            "utilities": ["p.k * 1"],
             "availability": {"a": "hh.cars > 99"},
         }
     )
@@ -219,10 +223,12 @@ def test_conditions_added_together_count_each_one():
             "model": "m",
             "unit": "tours",
             "alternatives": ["a", "b"],
-            "utilities": {
-                "a": ["p.c * (chooser.x > 0)", "p.c * (chooser.y > 0)", "-p.c * (chooser.x > 5)"],
-                "b": ["0"],
-            },
+            "utilities": [
+                "is_a * (p.c * (chooser.x > 0))",
+                "is_a * (p.c * (chooser.y > 0))",
+                "is_a * (-p.c * (chooser.x > 5))",
+            ],
+            "attributes": {"a": {"is_a": 1}},
         }
     )
     df = pl.DataFrame({"tour_id": [1, 2, 3], "x": [1, 1, 9], "y": [1, 0, 1]})

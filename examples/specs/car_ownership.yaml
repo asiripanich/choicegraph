@@ -9,15 +9,7 @@ coefficients: ../coefficients/car_ownership.csv
 alternatives: [cars_0, cars_1, cars_2]
 
 utilities:
-  cars_0:
-    - 0
-  cars_1:
-    - p.asc_cars_1
-    - p.b_income_1 * hh.income_k
-    - p.b_licence_1 * person.licensed_adult
-    - p.b_cbd_1 * orig.is_cbd
-  cars_2:
-    - p.asc_cars_2
-    - p.b_income_2 * hh.income_k
-    - p.b_licence_2 * person.licensed_adult
-    - p.b_cbd_2 * orig.is_cbd
+- p.asc_cars[alt]
+- p.b_income[alt] * hh.income_k
+- p.b_licence[alt] * person.licensed_adult
+- p.b_cbd[alt] * orig.is_cbd
