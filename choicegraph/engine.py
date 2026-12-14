@@ -548,13 +548,13 @@ class CompiledModel:
         compiled kernel (fused.py) when it can: same draws and choices, memory
         bounded by one block of origins instead of chunk x zones x modes.
         "numpy" forces the reference path, "fused" requires the kernel."""
-        fused = self.fused() if engine in ("auto", "fused") and method == "monte_carlo" else None
+        fused = self.fused() if engine in ("auto", "fused") and method in ("monte_carlo", "eet") else None
         if engine == "fused" and fused is None:
             from .fused import compile_fused
 
             compile_fused(*self._fused_pair())  # raises with the reason
         if fused is not None:
-            return fused.simulate(ctx, streams, shadow=shadow, block=block)
+            return fused.simulate(ctx, streams, shadow=shadow, block=block, method=method)
         df = ctx.table(self.spec.choosers)
         draws = streams.step(f"{self.spec.name}.sample") if self.spec.sample else None
         if not chunk_size:
