@@ -641,7 +641,9 @@ def run_named(
                     for i in range(0, choosers.height, rows)
                 ]
             return _concat_results(parts)
-    bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow)
+    # with error terms a sample that names no method is a Poisson sample: a zone stays in
+    # or out of a chooser's sample whatever happens to the other zones
+    bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow, sample_method="poisson" if eet else None)
     P, LS = bound.probabilities(), bound.logsums()
     fixed, extra = bound.fixed, {}
     if bound.picks is not None:  # a reason of its own, apart from the utility's own fixed terms

@@ -27,7 +27,7 @@ def ctx():
     return build_context(n_tours=3000)
 
 
-def _dest(utility, sample=None, logsums=None):
+def _dest(utility, sample=None, logsums=None, method=None):
     raw = {
         "model": "place",
         "unit": "tours",
@@ -37,7 +37,7 @@ def _dest(utility, sample=None, logsums=None):
         "utilities": utility,
     }
     if sample is not None:
-        raw["sample"] = {"size": sample, "spec": "place_sample.yaml"}
+        raw["sample"] = {"size": sample, "spec": "place_sample.yaml"} | ({"method": method} if method else {})
     if logsums:
         raw["logsums"] = logsums
     return parse_spec(raw)
@@ -126,6 +126,8 @@ def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
         )
     with pytest.raises(SpecError, match="whole number"):
         _dest(PLACE, sample=0)
+    with pytest.raises(SpecError, match="sample.method: expected replacement or poisson; got 'gibbs'"):
+        _dest(PLACE, sample=3, method="gibbs")
 
 
 def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers(tmp_path):
@@ -141,8 +143,9 @@ def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers
         load_sample_spec(load_spec(tmp_path / "place.yaml"))
 
 
-def test_a_project_step_draws_its_sample(tmp_path):
+def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     import choicegraph
+    from choicegraph.engine import BoundModel
     from choicegraph.core.graph import describe
 
     pkg = tmp_path / "packages" / "travel"
@@ -175,6 +178,18 @@ def test_a_project_step_draws_its_sample(tmp_path):
     assert set(option) <= {1, 2, 3, 4, 5}
     # same model drawn from: each zone is chosen in proportion to jobs, in expectation
     assert abs((option == 5).mean() - 5 / 15) < 0.03
+    # with error terms a sample that names no method is a poisson sample
+    used = []
+    real = BoundModel._poisson_sample
+    monkeypatch.setattr(BoundModel, "_poisson_sample", lambda self, *a: used.append(1) or real(self, *a))
+    cg.run("travel", 2025)
+    assert not used
+    (tmp_path / "project.yaml").write_text((tmp_path / "project.yaml").read_text() + "method: eet\n")
+    eet = choicegraph.open(tmp_path)
+    eet.run("travel", 2025)
+    log = eet.log.frame.filter(pl.col("model") == "place")
+    assert used and log["margin"].null_count() == 0
+    assert abs((log["option"] == 5).mean() - 5 / 15) < 0.05  # two draws of five zones: close, not exact
 
 
 def test_cap_at_available_draws_no_more_than_the_zones_a_chooser_can_choose(ctx):
@@ -215,3 +230,59 @@ def test_explain_shows_a_sampled_choosers_own_sample_and_error_terms(ctx):
         total = table.filter(pl.col("term") == "= utility + error").sort("contribution")
         assert set(total["alternative"]) == drawn  # the zones this chooser drew, and no others
         assert total["alternative"][-1] == str(chosen[i])
+
+
+# ---------------------------------------------------------------- method: poisson
+def _poisson(ctx, size=6, seed=1, **kw):
+    model = compile_model(_dest(PLACE, sample=size, **kw), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    return model, RandomStreams(seed).step("place.sample")
+
+
+def test_a_poisson_sample_takes_each_zone_on_its_own_draw(ctx):
+    model, draws = _poisson(ctx, method="poisson")
+    bound = model.bind(ctx, draws=draws)
+    assert set(np.unique(bound.picks)) == {0, 1} and (bound.picks.sum(axis=1) >= 1).all()
+    Q = _sampler().bind(ctx).probabilities()
+    kept = ~np.isclose(bound.pick_prob, 1.0) | (Q > 0.99)  # not the few choosers whose sample came up empty
+    assert np.allclose(bound.pick_prob[kept], (1 - (1 - Q) ** 6)[kept])  # drawn at least once in 6 draws
+    assert abs(bound.picks.mean() - (1 - (1 - Q) ** 6).mean()) < 0.01
+    assert np.allclose(bound.sample_correction()[bound.picks > 0], -np.log(bound.pick_prob[bound.picks > 0]))
+    # close to choosing among every zone (not exact, as drawing with replacement from the same model is)
+    full = compile_model(_dest(PLACE), {"b_dist": -0.3}).bind(ctx).probabilities()
+    assert np.abs(bound.probabilities().mean(axis=0) - full.mean(axis=0)).max() < 0.02
+    # the spec's method wins; a spec that names none takes the run's
+    assert (model.bind(ctx, draws=draws, sample_method="replacement").picks == bound.picks).all()
+    plain, _ = _poisson(ctx)
+    assert (plain.bind(ctx, draws=draws, sample_method="poisson").picks == bound.picks).all()
+    assert plain.bind(ctx, draws=draws).picks.max() > 1  # replacement: a zone can be drawn twice
+
+
+def test_a_zone_stays_in_a_poisson_sample_when_other_zones_change(ctx):
+    """Zone 101 gains jobs. With poisson, no chooser loses zone 101 from their sample, and a
+    chooser's other zones can only drop out (their chance fell). Draws with replacement
+    reshuffle: some choosers gain a zone other than zone 101."""
+    grown = pl.when(pl.col("zone_id") == 101).then(3).otherwise(1)
+    more = ctx.with_table("zones", ctx.table("zones").with_columns(jobs=pl.col("jobs") * grown))
+    for method, stable in (("poisson", True), ("replacement", False)):
+        model, draws = _poisson(ctx, size=3, method=method)
+        b0, b1 = model.bind(ctx, draws=draws), model.bind(more, draws=draws)
+        before, after = b0.picks > 0, b1.picks > 0
+        # leave out the few whose sample came up empty and took the likeliest zones instead
+        clear = ~((b0.pick_prob == 1.0).any(axis=1) | (b1.pick_prob == 1.0).any(axis=1))
+        first = list(b0.alt_names).index(101)
+        others = np.arange(before.shape[1]) != first
+        gained_other = (after & ~before)[clear][:, others].any()
+        if stable:
+            assert clear.mean() > 0.9 and (after[:, first] >= before[:, first])[clear].all() and not gained_other
+        else:
+            assert gained_other
+
+
+def test_an_empty_poisson_sample_takes_the_most_likely_zones(ctx):
+    model, draws = _poisson(ctx, size=1, method="poisson")
+    bound = model.bind(ctx, draws=draws)
+    Q = _sampler().bind(ctx).probabilities()
+    fell_back = np.isclose(bound.pick_prob, 1.0).any(axis=1) & (Q.max(axis=1) < 0.99)
+    assert fell_back.any() and (bound.picks.sum(axis=1) >= 1).all()
+    assert (bound.picks[fell_back].sum(axis=1) == 1).all()  # as many as they would have drawn
+    assert (bound.picks[fell_back].argmax(axis=1) == Q[fell_back].argmax(axis=1)).all()

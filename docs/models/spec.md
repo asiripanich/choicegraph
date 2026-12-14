@@ -220,6 +220,20 @@ probability in the sample model); alternatives not drawn are unavailable, and lo
 are worked out for drawn pairs only. The draws come from the model's own random
 stream, so they depend only on the chooser.
 
+`method: poisson` samples another way: each alternative is in a chooser's sample on its
+own draw, with the probability it had of being drawn at least once,
+`q = 1 - (1 - prob) ** size`, and its utility gains `-log(q)`. The draw belongs to the
+chooser and the alternative, so a zone stays in or out of a chooser's sample when other
+zones change, where draws with replacement reshuffle the whole sample. That keeps a
+scenario's differences down to what the scenario changed, which is why a project with
+`method: eet` samples this way unless the spec says `method: replacement`. A chooser
+whose sample comes up empty takes the alternatives the sample model likes best, as many
+as `size`. With 30 draws among hundreds of zones the two methods come equally close to a
+choice among every zone. With a handful of draws among a handful of zones the Poisson
+sample is a little further off (up to 1.5 percentage points on a zone's share with 4 draws
+among the 8 zones of the test data), because drawing with replacement is exact when the sample model is the
+model itself.
+
 ## Names in expressions
 
 | name | reads |
