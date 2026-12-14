@@ -24,11 +24,11 @@ import polars as pl
 from choicegraph.core import choice
 from choicegraph.core.reasons import SCOPE
 
-from common import patch_run_named
+from common import Sampler, patch_run_named
 
 MIN_ROWS = 500  # below this a step runs whole
 real = choice.run_named
-stats = {"split": 0.0, "whole": 0.0, "ship": 0.0, "ship_mb": 0.0, "calls": 0}
+stats = {"split": 0.0, "whole": 0.0, "ship": 0.0, "ship_mb": 0.0, "calls": 0, "workers_mb": 0.0}
 
 
 def _slices(n, w):
@@ -64,7 +64,8 @@ _W: dict = {}
 def _start(skim_folder, numba_threads):
     from choicegraph.skimstore import SkimStore
 
-    _W.update(skims=SkimStore(skim_folder), models={}, tables={})
+    _W.update(skims=SkimStore(skim_folder), models={}, tables={}, sampler=Sampler())
+    _W["sampler"].start()
 
 
 class _Keep:
@@ -88,7 +89,6 @@ def _table(path):
 def _work(task):
     from choicegraph.data import DataContext
 
-    t = time.perf_counter()
     model_path, paths, meta, cpath, a, n, kw, keep = task
     if model_path not in _W["models"]:
         _W["models"][model_path] = pickle.loads(Path(model_path).read_bytes())
@@ -99,7 +99,7 @@ def _work(task):
         out = real(_W["models"][model_path], ctx, _table(cpath).slice(a, n), **kw)
     finally:
         SCOPE.reset(token)
-    return out, time.perf_counter() - t
+    return out, os.getpid(), _W["sampler"].peak
 
 
 def use_processes(workers: int, skim_folder) -> dict:
@@ -113,6 +113,7 @@ def use_processes(workers: int, skim_folder) -> dict:
     models: dict = {}
     sent: dict = {}  # id(frame) -> (frame, path): a table unchanged since it was sent is not sent again
     count = [0]
+    peaks: dict = {}
 
     def ship(df):
         have = sent.get(id(df))
@@ -152,6 +153,9 @@ def use_processes(workers: int, skim_folder) -> dict:
             (models[id(compiled)][1], paths, meta, cpath, a, n, kw, keep) for a, n in _slices(choosers.height, workers)
         ]
         got = pool.map(_work, tasks, chunksize=1)
+        for _, pid, mb in got:
+            peaks[pid] = max(peaks.get(pid, 0.0), mb)
+        stats["workers_mb"] = sum(peaks.values())  # each worker's own peak, added up
         out = choice._concat_results([g[0] for g in got])
         stats["split"] += time.perf_counter() - t
         stats["calls"] += 1
