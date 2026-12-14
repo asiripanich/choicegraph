@@ -70,7 +70,6 @@ availability:
 
 STEPS = """
 package: trips
-skims: [DRIVE_TIME, TRANSIT_TIME]
 steps:
   - use: activitysim.park_and_ride_lot_choice
     spec: models/lots.yaml
