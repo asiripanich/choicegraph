@@ -33,10 +33,12 @@ disk (out_dir) instead of memory. Earlier versions evaluated every od factor on
 the full zone grid in float64 up front: factors x periods x zones^2 x 8 bytes,
 about 9 GB for the STM work destination model at 5,000 zones.
 
-Micro (Monte Carlo) runs use the same kernel: simulate() draws each chooser's
-destination inside the kernel with the chooser's keyed uniform draw, in the
-NumPy path's alternative order, so it gives the NumPy path's choices without
-ever building the chooser x zone x mode design.
+Micro runs use the same kernel: simulate() draws each chooser's destination
+inside the kernel, by Monte Carlo with the chooser's keyed uniform draw in the
+NumPy path's alternative order, or with explicit error terms (method="eet"),
+each drawn in the loop from the chooser's id and the zone's key. Either way it
+gives the NumPy path's choices without ever building the chooser x zone x mode
+design.
 
 Shadow pricing runs in two passes. Mode logsums do not change between shadow
 price iterations, so pass one runs the kernel once and stores each row's
@@ -55,6 +57,7 @@ from typing import Any, Callable, cast
 import numpy as np
 from numba import njit, prange
 
+from ._eet import _GOLDEN, _mix, unit
 from .data import DataContext, DataError
 from .engine import _BINOPS, _CMPOPS, _FUNCS, BoundModel, CompiledModel, _num
 from .shadow import ShadowPrices
@@ -288,22 +291,37 @@ class FusedDestinationMode:
         Pz = E / E.sum(axis=1, keepdims=True)
         return Pz[:, a["alt_pos"]]
 
-    def simulate(self, ctx: DataContext, streams, shadow: ShadowPrices | None = None, block: int | None = None):
-        """Monte Carlo destination choice for every chooser (micro runs). Same
-        draws and same choices as the NumPy path's simulate(), without the
-        chooser x zone x mode design matrix: memory is one origin block."""
+    def simulate(
+        self,
+        ctx: DataContext,
+        streams,
+        shadow: ShadowPrices | None = None,
+        block: int | None = None,
+        method: str = "monte_carlo",
+    ):
+        """Destination choice for every chooser (micro runs), by Monte Carlo or with
+        explicit error terms (method="eet"). Same draws and same choices as the NumPy
+        path's simulate(), without the chooser x zone x mode design matrix: memory is
+        one origin block."""
         import polars as pl
-        from .rng import RandomStreams
+        from .rng import RandomStreams, alt_keys
+
+        if method not in ("monte_carlo", "eet"):
+            raise ValueError(f"unknown method {method!r}")
 
         a = self._setup(ctx, None)
         pre = a["pre"]
         stream = streams.step(self.dest.spec.name) if isinstance(streams, RandomStreams) else streams
-        u = np.ascontiguousarray(stream.uniform(pre.ids)[:, 0])
         choice = np.full(a["n"], -1, dtype=np.int64)
         sp, sp_seg = self._shadow_arrays(a, shadow)
-        draw = (u, a["alt_pos"], choice)
+        if method == "eet":
+            keys = (np.asarray(pre.ids).astype(np.uint64), alt_keys(np.asarray(pre.alt_ids)), stream.key)
+            kmode, draw = MODE_ERRORS, (np.zeros(1), a["alt_pos"], choice, *keys)
+        else:
+            u = np.ascontiguousarray(stream.uniform(pre.ids)[:, 0])
+            kmode, draw = MODE_DRAW, (u, a["alt_pos"], choice, *_NO_KEYS)
         for lo, hi, args in self._blocks(a, block):
-            _kernel(*args, sp, sp_seg, MODE_DRAW, np.zeros((1, 1)), np.zeros((1, 1, 1, 1)), *draw)  # type: ignore[call-arg]  # numba Dispatcher stub
+            _kernel(*args, sp, sp_seg, kmode, np.zeros((1, 1)), np.zeros((1, 1, 1, 1)), *draw)  # type: ignore[call-arg]  # numba Dispatcher stub
         if (choice < 0).any():
             from .data import DataError
 
@@ -453,8 +471,9 @@ class FusedDestinationMode:
             yield lo, hi, args
 
 
-MODE_OD, MODE_STORE_V, MODE_DRAW = 0, 1, 2
-_NO_DRAW = (np.zeros(1), np.zeros(1, np.int64), np.zeros(1, np.int64))
+MODE_OD, MODE_STORE_V, MODE_DRAW, MODE_ERRORS = 0, 1, 2, 3
+_NO_KEYS = (np.zeros(1, np.uint64), np.zeros(1, np.uint64), np.uint64(0))  # ids, alternative keys, step key
+_NO_DRAW = (np.zeros(1), np.zeros(1, np.int64), np.zeros(1, np.int64), *_NO_KEYS)
 
 
 @dataclass
@@ -667,12 +686,18 @@ def _kernel(
     u,
     alt_pos,
     choice,
+    ids,
+    alt_keys,
+    step_key,
 ):
     """One block of origins. od_vals, avail_od and out hold only the block's
     origins (row o - o_lo). kmode: MODE_OD adds weight x P(dest) x P(mode | dest)
     into out; MODE_STORE_V writes destination utilities without shadow prices
     into V_out; MODE_DRAW picks each chooser's destination from its uniform
-    draw u, walking zones in alt_pos order (the NumPy path's alternative order)."""
+    draw u, walking zones in alt_pos order (the NumPy path's alternative order);
+    MODE_ERRORS picks the destination with the highest utility plus error term, the
+    error drawn here from the chooser's id and the alternative's key (as
+    rng.pick_with_errors, so the same choice as BoundModel.choose(method="eet"))."""
     J, Z = avail_od.shape[0], avail_od.shape[3]
     store_V = kmode == 1
     n_nests = mu.shape[1]
@@ -791,6 +816,19 @@ def _kernel(
                 if v > mx:
                     mx = v
             if store_V or mx == -np.inf:
+                continue
+            if kmode == 3:
+                row = _mix(ids[s] * _GOLDEN ^ step_key)
+                best = -np.inf
+                pick = -1
+                for a in range(Z):  # in alternative order: the first of equal totals wins, as argmax
+                    d = alt_pos[a]
+                    if V[d] > -np.inf:
+                        t = V[d] - np.log(-np.log(unit(row, alt_keys[a])))
+                        if t > best:
+                            best = t
+                            pick = a
+                choice[s] = pick
                 continue
             acc = 0.0
             for d in range(Z):

@@ -137,6 +137,23 @@ def paths(tree: ast.AST) -> set[str]:
     return out
 
 
+def compared(tree: ast.AST) -> list[tuple[ast.AST, object]]:
+    """(column or link path, value) for every == or != in an expression that compares one
+    with a written-out value, aggregates' insides excluded."""
+    skip = _outside_aggregates(tree)
+    out: list[tuple[ast.AST, object]] = []
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Compare) or id(n) in skip:
+            continue
+        sides = [n.left, *n.comparators]
+        for op, a, b in zip(n.ops, sides, sides[1:]):
+            if isinstance(op, (ast.Eq, ast.NotEq)):
+                for name, value in ((a, b), (b, a)):
+                    if isinstance(name, (ast.Name, ast.Attribute)) and isinstance(value, ast.Constant):
+                        out.append((name, value.value))
+    return out
+
+
 def skims_used(tree: ast.AST) -> set[tuple[str, str]]:
     """(name, period) of every skim() an expression reads."""
     return {

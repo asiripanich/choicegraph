@@ -589,37 +589,27 @@ class Snapshot:
             raise DataError(f"{name}: derived attribute {d!r} depends on itself in a loop")
         self._building.add((name, d))
         try:
-            e = self.world._entity(name)
-            tree = cexpr.parse(e.derived[d], f"{name}.{d}")
-            for n in sorted(cexpr.names(tree) & set(e.derived)):
-                self._derive(name, n)
-            df = self._partial[name]
-            tmp = []
-            for agg in cexpr.aggregates(tree):
-                col = ast.unparse(agg)
-                if col not in df.columns:
-                    df = df.with_columns(self._aggregate(name, df, agg).alias(col))
-                    tmp.append(col)
-            for p in sorted(cexpr.paths(tree)):
-                df = df.with_columns(self.path_values(name, df, p).alias(p))
-                tmp.append(p)
-            # a path or aggregate may have added columns to this table meanwhile
-            got = self._partial[name]
-            extra = [c for c in got.columns if c not in df.columns]
-            if extra:
-                df = df.with_columns(got.select(extra))
-            self._partial[name] = df.with_columns(
-                cexpr.to_polars(tree, self.year, self.world.skims_for(self.year)).alias(d)
-            ).drop(tmp)
+            values = self.formula(name, self.world._entity(name).derived[d])
+            self._partial[name] = self._partial[name].with_columns(values.alias(d))
             world = self.world
-            world._derived[name, d] = (
-                self.year,
-                world._stamp(name, d),
-                world.skims_for(self.year),
-                self._partial[name][d],
-            )
+            world._derived[name, d] = (self.year, world._stamp(name, d), world.skims_for(self.year), values.alias(d))
         finally:
             self._building.discard((name, d))
+
+    def formula(self, name: str, source: str) -> pl.Series:
+        """A formula's value for every row of raw(name), working out the derived columns it reads."""
+        e = self.world._entity(name)
+        tree = cexpr.parse(source, name)
+        self.columns(name, cexpr.names(tree) & set(e.derived))
+        df = self._partial[name]
+        for agg in cexpr.aggregates(tree):
+            col = ast.unparse(agg)
+            if col not in df.columns:
+                df = df.with_columns(self._aggregate(name, df, agg).alias(col))
+        for p in sorted(cexpr.paths(tree)):
+            df = df.with_columns(self.path_values(name, df, p).alias(p))
+        value = cexpr.to_polars(tree, self.year, self.world.skims_for(self.year))
+        return df.with_columns(value.alias("_value"))["_value"]
 
     def _aggregate(self, name: str, df: pl.DataFrame, agg) -> pl.Series:
         """count/sum/any/mean over related rows, aligned to the rows of df."""

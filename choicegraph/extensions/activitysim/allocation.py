@@ -26,6 +26,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
+from choicegraph.core.choice import METHOD
 from choicegraph.spec import SpecError
 
 _OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup", "keep": ()}
@@ -57,9 +58,14 @@ def allocation(step, model, compiled):
         ids = np.asarray(bound.ids).astype(np.int64)
         P = np.asarray(bound.probabilities(), dtype=np.float64)
         suffix = _suffix(level)
-        u = step.project.streams.step(f"{model.name}_{suffix}@{step.year}").uniform(ids)[:, 0]
+        draws = step.project.streams.step(f"{model.name}_{suffix}@{step.year}")
         cum = np.cumsum(P, axis=1)
-        chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
+        margin = None
+        if METHOD.get() == "eet":  # an error per tour and vehicle, new at each level (its own stream)
+            chosen, margin = bound.pick_with_errors(draws)
+        else:
+            u = draws.uniform(ids)[:, 0]
+            chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
         step.log.record(
             run=step.project.run_id,
             year=step.year,
@@ -71,6 +77,7 @@ def allocation(step, model, compiled):
             logsum=np.log(np.maximum(cum[:, -1], 1e-300)),
             weight=np.ones(len(ids)),
             labels=names,
+            margin=margin,
         )
         _write(step, model, key, ids, chosen, types, f"{opts['prefix']}_{suffix}", len(cars), opts["keep"])
     return None

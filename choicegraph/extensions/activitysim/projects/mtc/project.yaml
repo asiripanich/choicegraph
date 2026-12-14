@@ -25,3 +25,6 @@ options:
     schedule_alts: packages/activitysim/models/trip_scheduling_choice_alternatives.csv  # every (out, back) pair within 23 hours
 run:
   base: [mtc, activitysim]
+# outputs:                         # ActivitySim's output_tables: what `choicegraph run --out` keeps
+#   tables: {households: all, persons: all, tours: all, trips: all}
+#   saved_run: false               # true keeps what `choicegraph explain` reads, at several times the disk

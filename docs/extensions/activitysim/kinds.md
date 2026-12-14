@@ -250,11 +250,30 @@ chooser, that logsum of the spec's `logsums:` at the zone chosen
   count together. It needs micro mode.
 
 The adjustment applies to the sample model too, is explained as the term
-`shadow_price`, and each iteration draws from its own streams. The step's result
-carries the prices and the fit by segment and zone (`result.shadow`). As in
-ActivitySim with `SCALE_SIZE_TABLE` false, ctramp and daysim compare targets with
-counts as they are, so they fit only full samples; simulation compares shares.
-`LOAD_SAVED_SHADOW_PRICES` is not read: every run starts from no prices.
+`shadow_price`. The step's result carries the prices and the fit by segment and zone
+(`result.shadow`), and a saved run keeps them in `shadow_prices/<model>_<year>.parquet`.
+
+**Samples.** ctramp and daysim scale each segment's targets to the number of people
+choosing, so they also fit a run on a sample of households. ActivitySim does this only
+with `SCALE_SIZE_TABLE`; `scale_targets: false` compares the targets as given, its
+default. The simulation method compares shares and needs no scaling.
+
+**Saved prices.** ctramp and daysim start from prices already found, when there are any:
+
+- inside a [loop](../../models/loops.md), each iteration starts from the prices of the
+  one before. Every iteration uses the same draws, so if the skims didn't change, the
+  choices don't either;
+- a run starts from an earlier run's prices when it names that run's folder, relative to
+  the project: `choicegraph run . --option shadow_prices=runs/base`. Several scenarios
+  can read one base run at the same time.
+
+A zone or segment the saved prices don't have starts as usual. `max_iterations_saved`
+limits the iterations from saved prices (ActivitySim's `MAX_ITERATIONS_SAVED`); left
+out, it is `max_iterations`, and the step stops as soon as the fit is good enough.
+
+The simulation method always starts afresh. It closes zones once they are over their
+share, and most are closed by the end, so its last state says nothing about where the
+next run should start.
 
 ## od
 

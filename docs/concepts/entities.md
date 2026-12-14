@@ -26,7 +26,8 @@ entities:
 ```
 
 - **key** names the column that identifies each row.
-- **attrs** lists the stored columns the package reads.
+- **attrs** lists the stored columns the package reads, and can say
+  [what each one holds](#what-a-column-holds).
 - **derived** columns are formulas, or link paths such as
   `person.household.home_zone`. Use them for columns several models need.
 - **as** is the short name a spec uses for the entity, so `hh.income_k` reads the
@@ -36,6 +37,48 @@ entities:
 
 Packages that declare the same entity must agree on its key. Their attributes are
 merged.
+
+### What a column holds
+
+`attrs` can be a mapping that says what each column holds. A run then checks the inputs
+against it, lint checks the specs, and `choicegraph tables` describes the tables:
+
+```yaml
+entities:
+  persons:
+    key: person_id
+    attrs:
+      age:     {type: int, min: 0, max: 120, unit: years}
+      ptype:   {codes: {1: full-time worker, 2: part-time worker, 5: retired}}
+      worker:  bool                                     # short for {type: bool}
+      cdap_activity: {codes: [M, N, H], missing: ok}    # filled in by a model
+      region:                                           # no type: not checked
+    checks:
+      - {that: ptype != 5 or age >= 65, level: warn, says: retirees are 65 or older}
+  households:
+    key: hh_id
+    attrs: {size: {type: int, min: 1}}
+    checks:
+      - {that: size == count(members), says: a household has as many persons as its size}
+```
+
+- **type** is `int`, `float`, `bool` or `str`. A column with neither a type nor codes is
+  not checked, so a project can add types one at a time.
+- **min** and **max** are the smallest and largest values allowed.
+- **codes** lists every value the column may hold, or maps each one to what it means. Lint
+  reports a spec or a formula that compares the column with any other value, such as
+  `ptype == 9`.
+- **missing: ok** allows rows with no value. Without it, a missing value is an error.
+- **unit** and **description** are for readers.
+- **checks** are formulas that every row should meet. They are written like derived
+  columns, so they can follow links and count related rows; put quotes around a formula
+  that has a comma in it. `level: warn` reports and
+  carries on; by default a check stops the run. A row where the formula has no value, because
+  it reads a missing one, passes.
+
+[The input checks](../models/inputs.md#input-checks) say when these run and what the
+report looks like. When two packages declare the same column, one can leave it
+bare; if both say what it holds, they must agree.
 
 ## Links
 
