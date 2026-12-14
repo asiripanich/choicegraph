@@ -404,9 +404,7 @@ class Project:
             model = o["mode"]
             if model not in self.log.models:
                 raise DataError(f"{where}: mode model {model!r} has no choices in the log; run it before this step")
-            df = self.log.frame.filter(
-                (pl.col("model") == model) & (pl.col("year") == year) & (pl.col("run") == self.run_id)
-            )
+            df = self.log.choices(model, year).filter(pl.col("run") == self.run_id)  # its partition alone
             if not df.height:
                 raise DataError(f"{where}: mode model {model!r} made no choices in {year}")
             modes = self.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")

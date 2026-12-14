@@ -95,7 +95,9 @@ $ choicegraph run examples/urban --packages travel --years 2025 --mode fractiona
 | `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
 | `-q` | no progress output |
 
-`run` lints first and runs nothing if lint finds a problem.
+`run` lints first and runs nothing if lint finds a problem. It writes each step's
+choices to disk as it goes, so memory holds one step's choices at a time (see
+[the choice log](concepts/choice-log.md#on-disk)).
 
 ## explain
 

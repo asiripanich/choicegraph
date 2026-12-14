@@ -14,7 +14,9 @@ choicegraph coefficients examples/urban/packages/travel/models/auto_ownership.ya
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -95,6 +97,9 @@ def cmd_run(args) -> int:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
     t = time.perf_counter()
+    # choices and reasons go to disk as each step logs them, so memory holds one step;
+    # without --out they go to a folder that is deleted when the run ends
+    scratch = None if args.out else tempfile.mkdtemp(prefix="choicegraph-log-")
     try:
         project = Project(
             ProjectDecl.load(args.project),
@@ -103,6 +108,7 @@ def cmd_run(args) -> int:
             run_dir=args.out,
             **_pairs(args.option, "--option"),
         )
+        project.log.stream_to(Path(args.out) / "log" if args.out else Path(str(scratch)))
         last = [None]
 
         def progress(year, package):
@@ -112,13 +118,16 @@ def cmd_run(args) -> int:
 
         print(f"running {project.decl.name} ({args.mode})", end="", flush=True)
         project.simulate(years=args.years, mode=args.mode, base=not args.no_base, progress=progress)
+        print(f"\ndone in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows")
+        if args.out:
+            project.save(args.out)
+            print(f"saved the world and the choice log to {args.out}")
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"\nstopped: {exc}")
         return 1
-    print(f"\ndone in {time.perf_counter() - t:.1f} s: {project.log.frame.height:,} choice rows")
-    if args.out:
-        project.save(args.out)
-        print(f"saved the world and the choice log to {args.out}")
+    finally:
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
     return 0
 
 
