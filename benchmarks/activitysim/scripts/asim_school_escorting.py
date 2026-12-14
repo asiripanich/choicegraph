@@ -40,14 +40,12 @@ from __future__ import annotations
 import argparse
 import ast
 import re
-import sys
 from pathlib import Path
 
 import polars as pl
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "examples" / "activitysim_mtc"))
-from asim_mtc import importer as imp  # noqa: E402
+import asim_importer as imp
 
 STAGES = ("outbound", "inbound", "outbound_cond")
 ALT_COLS = ["bundle1", "bundle2", "bundle3", "chauf1", "chauf2", "chauf3", "nbund1", "nbund2", "nbundles"]

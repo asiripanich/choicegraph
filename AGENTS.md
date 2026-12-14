@@ -59,7 +59,6 @@ choicegraph/extensions/demography/projects/toy/     # starter project on a made-
 docs/                                               # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
 docs/choicegraph.md                                 # full design notes
 examples/                                           # example specs, coefficients, toy data and runnable scripts
-examples/activitysim_mtc/                           # the older MTC port and its parity checks
 examples/urban/                                     # a project on the general core (project.yaml + packages/)
 scripts/                                            # repository tooling, such as update_agents_md.py
 tests/                                              # pytest suite; tiers and markers in tests/conftest.py
