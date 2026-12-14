@@ -169,9 +169,20 @@ class SkimStore(Skims):
         1.8 s. Open the store with ``prefetch="off"`` to skip this, for example
         when a step reads a handful of cells straight off a network drive.
         Returns seconds taken."""
+        return self.warm_keys(self.keys_for(names, periods))
+
+    def serves(self, name: str, period: str) -> tuple[str, str] | None:
+        """The stored key that answers (name, period), or None."""
+        for key in ((name, period), (name, ALL)):
+            if key in self._entries:
+                return key
+        return None
+
+    def warm_keys(self, keys) -> float:
+        """warm() for stored (name, period) keys, as a stack hands each layer its own."""
         if self.prefetch_mode == "off":
             return 0.0
-        keys = [k for k in self.keys_for(names, periods) if k not in self._warm]
+        keys = [k for k in keys if k not in self._warm]
         if not keys:
             return 0.0
         t = self._read(keys)
@@ -215,6 +226,59 @@ class SkimStore(Skims):
         if local_copy is not None:
             folder = sync_store(folder, local_copy)
         return cls(folder, access=access, prefetch=prefetch)
+
+
+class SkimStack(Skims):
+    """A skim version laid over a base store: each (name, period) reads the version
+    when it holds that matrix, else the base. A loop's assignment writes a version
+    holding only the matrices it changed (CAR_TIME and CAR_DIST, say); walk and
+    transit skims keep coming from the base. Both share one zone system.
+
+    Prefetching goes to the layer that serves each matrix, and each store keeps its
+    own record of what it has read, so a new version is read afresh."""
+
+    def __init__(self, base: Skims | None, version: SkimStore):
+        if base is not None and not np.array_equal(np.asarray(base.zone_ids), version.zone_ids):
+            raise DataError(f"skim version {version.folder} has other zone ids than the store it lies over")
+        self.base, self.version = base, version
+        self.layers: list[Skims] = [version] if base is None else [version, base]  # newest first
+        super().__init__(version.zone_ids, {})
+
+    def _layer(self, name: str, period: str) -> Skims:
+        if self.version.serves(name, period) is not None or self.base is None:
+            return self.version
+        return self.base
+
+    def names(self) -> set[str]:
+        return set().union(*(layer.names() for layer in self.layers))
+
+    def periods(self) -> list[str]:
+        ps = sorted({p for layer in self.layers for p in layer.periods() if p != ALL})
+        return ps or [ALL]
+
+    def matrix(self, name: str, period: str) -> np.ndarray:
+        return self._layer(name, period).matrix(name, period)
+
+    def positions(self, zones) -> np.ndarray:
+        return self.version.positions(zones)
+
+    def warm(self, names, periods=None) -> float:
+        periods = list(periods) if periods else self.periods()
+        t = 0.0
+        for layer in self.layers:
+            if not isinstance(layer, SkimStore):
+                continue
+            keys = {
+                key
+                for n in names
+                for p in [*periods, ALL]
+                if self._layer(n, p) is layer and (key := layer.serves(n, p)) is not None
+            }
+            t += layer.warm_keys(sorted(keys))
+        return t
+
+    def __repr__(self) -> str:
+        return f"SkimStack(version {str(self.version.folder)!r} over {self.base!r})"
 
 
 def _madvise(m: np.memmap, advice: str) -> None:

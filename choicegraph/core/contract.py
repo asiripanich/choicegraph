@@ -13,7 +13,8 @@ gets a window on the world that refuses anything else while it runs.
 reads:   a table (persons), a measure (travel.logsum) or log, the choice log
 writes:  a table (tours: its rows, every column and every link it holds),
          a column (tours.tour_num), a link (tours.person), a measure of the
-         step's own package (travel.logsum) or log (choices recorded by the step)
+         step's own package (travel.logsum), log (choices recorded by the step)
+         or a skim (skims.CAR_TIME: the step writes it into a skim version)
 
 A column needs no declaration: a column the entity declares is stored, any other
 lasts the year (step.attach).
@@ -29,6 +30,7 @@ from ..spec import SpecError
 from .decl import Declarations, StepDecl
 
 LOG = "log"
+SKIMS = "skims"  # writes: skims.CAR_TIME
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,7 @@ class Contract:
     links: frozenset[str] = frozenset()  # link ids, persons.household
     measures: frozenset[str] = frozenset()
     log: bool = False  # records choices in the log
+    skims: frozenset[str] = frozenset()  # skims it writes into a skim version
 
     # ------------------------------------------------------------ questions
     def written(self) -> list[str]:
@@ -83,6 +86,10 @@ class Contract:
         if measure not in self.measures:
             raise SpecError(f"{self.where}: publishes {measure}, which is not under writes: in package.yaml")
 
+    def write_skim(self, name: str) -> None:
+        if name not in self.skims:
+            raise SpecError(f"{self.where}: writes skim {name!r}; add skims.{name} under writes: in package.yaml")
+
     def record(self) -> None:
         if not self.log:
             raise SpecError(f"{self.where}: records choices in the log; add log under writes: in package.yaml")
@@ -108,10 +115,17 @@ def contract(decl: Declarations, step: StepDecl, where: str) -> tuple[Contract, 
     links: set[str] = set()
     measures: set[str] = set()
     log = False
+    skims: set[str] = set()
     for name in step.options.get("writes") or []:
         head, dot, rest = name.partition(".")
         if name == LOG:
             log = True
+        elif head == SKIMS:
+            if not rest or "." in rest:
+                problems.append(f"{label}: writes {name!r}; a skim is written as skims.NAME")
+            elif step.kind != "python":
+                problems.append(f"{label}: writes {name}, but only a python step writes skims")
+            skims.add(rest)
         elif not dot and name in decl.entities:
             rows.add(name)
         elif name in decl.measures:
@@ -137,6 +151,7 @@ def contract(decl: Declarations, step: StepDecl, where: str) -> tuple[Contract, 
             frozenset(links),
             frozenset(measures),
             log,
+            frozenset(skims),
         ),
         problems,
     )

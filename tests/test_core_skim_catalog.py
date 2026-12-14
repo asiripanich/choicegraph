@@ -54,11 +54,9 @@ def test_a_year_reads_the_latest_store_at_or_before_it(tmp_path):
     store(tmp_path / "b", zones, scale=2.0)
     assert cat.for_year(2031).lookup("dist", [1], [3], "AM")[0] == 2.0
     assert cat.for_year(2036).lookup("dist", [1], [3], "AM")[0] == 4.0
-    assert cat.record(2040) == {
-        "skims_year": 2036,
-        "store": str(tmp_path / "b"),
-        "digest": store_digest(tmp_path / "b"),
-    }
+    rec = cat.record(2040)
+    assert (rec["skims_year"], rec["store"], rec["digest"]) == (2036, str(tmp_path / "b"), store_digest(tmp_path / "b"))
+    assert rec["version"] is None
     early = cat.for_year(2020)
     assert isinstance(early, MissingSkims)
     with pytest.raises(DataError, match="no store at or before 2020; skims: starts in 2026"):
@@ -73,7 +71,8 @@ def test_every_year_entry_fills_years_without_their_own():
     cat.add(2030, SkimSource(skims=Skims([1, 2], {("dist", "AM"): np.zeros((2, 2))})))
     assert cat.for_year(2020) is base
     assert cat.for_year(2031) is not base
-    assert cat.record(2020) == {"skims_year": None, "store": "in memory", "digest": None}
+    rec = cat.record(2020)
+    assert (rec["skims_year"], rec["store"], rec["digest"], rec["iteration"]) == (None, "in memory", None, None)
     assert SkimCatalog().for_year(2020) is None
 
 
