@@ -93,6 +93,32 @@ the numbers its steps reported, and `log.demand`, the final averaged
 origin-destination matrices the last assignment loaded. They are saved as
 `loops.parquet` and `demand.parquet`. The choices kept are the last iteration's.
 
+## On disk
+
+`choicegraph run` writes each model step's choices and reasons to Parquet as soon as
+the step logs them, and keeps none of them in memory, so a run holds one step's
+choices at a time however many years it runs. They go under `--out` (or to a
+folder that is deleted when the run ends, without `--out`):
+
+```text
+runs/base/log/choices/year=2026/iteration=0/model=tour_mode/part.parquet
+runs/base/log/reasons/year=2026/iteration=0/model=tour_mode/part.parquet
+runs/base/log/models.json
+runs/base/log/skims.parquet, loops.parquet, demand.parquet
+```
+
+`iteration` is the skim version the step read: 0 for the year's skims from the
+catalog, 1, 2, ... for versions a demand-supply loop wrote. When a model runs again
+in the same year, its new choices replace the earlier ones, so only the final
+iteration is kept; `ChoiceLog(keep_iterations=True)` keeps each iteration's choices
+beside the final one.
+
+`where(model=..., year=...)`, `view()` and `explain` read only the partitions they
+need, so explaining one model in one year of a long run reads that model and year
+alone. A saved run, opened with `choicegraph.load`, reads the same way. In Python,
+`project.log.stream_to(folder)` streams a run the same way; without it the log stays
+in memory until `save`.
+
 ## Planned
 
 :::{note}

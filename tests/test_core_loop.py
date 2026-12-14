@@ -328,3 +328,17 @@ def test_two_loops_need_two_names(tmp_path):
     second = LOOP_ONLY.split("  - loop:")[1]
     with pytest.raises(SpecError, match="two loops are named 'l'"):
         load_package(package(tmp_path, LOOP_ONLY + "  - loop:" + second))
+
+
+def test_a_streamed_loop_keeps_the_final_iteration_on_disk(tmp_path):
+    proj = project(tmp_path, n=3)
+    cg = choicegraph.open(proj, households=200, run_dir=tmp_path / "run")
+    cg.log.stream_to(tmp_path / "run" / "log")
+    cg.run("travel", 2025)
+    year = tmp_path / "run" / "log" / "choices" / "year=2025"
+    # tour_mode ran in every iteration; only the final one (it read version 2) is kept
+    assert sorted(p.parent.name for p in year.glob("iteration=*/model=tour_mode")) == ["iteration=2"]
+    assert cg.log.choices("tour_mode").height == cg.view("tours", 2025).height
+    assert pl.read_parquet(tmp_path / "run" / "log" / "loops.parquet").height == 3  # written as the loop goes
+    saved = load(cg.save(tmp_path / "run"))
+    assert saved.log.demand.height == cg.log.demand.height > 0
