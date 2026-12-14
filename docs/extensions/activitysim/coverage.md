@@ -49,8 +49,8 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 - Park and ride is checked only on ActivitySim's unit test data; no example uses it.
 - Parking location: no example ships parking data. A trip with no parking zone
   available stops the run, where ActivitySim gives it -1.
-- Shadow pricing: saved prices (LOAD_SAVED_SHADOW_PRICES) and SCALE_SIZE_TABLE are
-  not supported. The ctramp method assumes the size term is log(1 + target) with a
+- Shadow pricing: the simulation method can't start from saved prices. The ctramp method
+  assumes the size term is log(1 + target) with a
   coefficient of 1.
 - Value of time is drawn by a template, not ActivitySim's random draw.
 - Disaggregate accessibility has no uniform-zone or k-means sampling of origins.

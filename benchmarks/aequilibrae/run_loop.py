@@ -19,6 +19,7 @@ roads. Those runs test the loop and say nothing about San Francisco.
 
 import argparse
 import json
+import logging
 import resource
 import shutil
 import time
@@ -118,6 +119,7 @@ def main() -> None:
     cli.add_argument("--iterations", type=int, default=10)
     cli.add_argument("--traffic", type=float, default=1.0)
     args = cli.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")  # a row per step, on stderr
     data, work, households = args.data.resolve(), args.work.resolve(), args.households
     example = pl.read_csv(data / "households.csv").height
     all_households = pl.read_csv(data / "land_use.csv")["TOTHH"].sum()

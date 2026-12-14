@@ -20,7 +20,7 @@ A loop runs its steps in order, again and again. Each iteration:
 `examples/travel_loop` is a small project built around one. It stops when under 5% of
 its trips moved:
 
-```{literalinclude} ../_generated/showcase/run.txt
+```{literalinclude} ../_generated/showcase/run-short.txt
 :language: console
 ```
 

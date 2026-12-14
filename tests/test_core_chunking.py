@@ -8,7 +8,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import choice
+from choicegraph.core import choice, project
+from choicegraph.core.decl import DEFAULT_CHUNK_MB
 from choicegraph.core.project import ProjectDecl
 from choicegraph.spec import SpecError
 
@@ -153,6 +154,16 @@ def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypat
     assert len(seen) == 1  # only place chunked; mode has no budget
 
 
+def test_steps_have_a_budget_unless_the_project_turns_it_off(tmp_path, monkeypatch):
+    seen = _count_chunks(monkeypatch)
+    monkeypatch.setattr(project, "DEFAULT_CHUNK_MB", 0.004)
+    _choices(_project(tmp_path / "default"))
+    assert len(seen) == 2 and min(seen) > 10
+    seen.clear()
+    _choices(_project(tmp_path / "off", chunk="null"))
+    assert seen == []
+
+
 def test_a_budget_above_the_choosers_runs_one_chunk(tmp_path, monkeypatch):
     seen = _count_chunks(monkeypatch)
     _choices(_project(tmp_path, chunk=1000))
@@ -177,7 +188,8 @@ def test_chunk_mb_is_for_model_steps(tmp_path):
 
 def test_chunk_mb_is_read_from_project_yaml(tmp_path):
     assert ProjectDecl.load(_project(tmp_path, chunk=250)).chunk_mb == 250.0
-    assert ProjectDecl.load(_project(tmp_path / "none")).chunk_mb is None
+    assert ProjectDecl.load(_project(tmp_path / "off", chunk="null")).chunk_mb is None
+    assert ProjectDecl.load(_project(tmp_path / "default")).chunk_mb == DEFAULT_CHUNK_MB
 
 
 def test_urban_city_chunked_matches_whole():

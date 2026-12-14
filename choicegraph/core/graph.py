@@ -371,6 +371,18 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
         pkg = decl.packages.get(name)
         if pkg is not None:
             _check_summaries(g, decl, pkg, made)
+    if set(names) == set(pdecl.packages):  # some of the packages may not have every table
+        for table, columns in pdecl.outputs.tables.items():
+            if table not in decl.entities:
+                g.problems.append(f"project.yaml: outputs.tables: {table!r} is not a declared table")
+                continue
+            known = _known(decl, table) | made.get(table, set()) | made.get("*", set())
+            for col in columns or ():
+                if col not in known:
+                    g.problems.append(
+                        f"project.yaml: outputs.tables.{table}: no column {col!r}; {table} does not declare it "
+                        f"and no step makes it"
+                    )
     for m in decl.measures.values():
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
@@ -876,6 +888,7 @@ def _check_prepare(g, decl, t: Touched, pkg: PackageDecl, where, model: ChoiceMo
         mine = {(chooser, c) for c in prep.columns if c != n}  # n may redefine a column it reads
         t.reads |= read_by(decl, chooser, tree) - mine
         t.read("skims", [name for name, _ in cexpr.skims_used(tree)])
+        g.problems += [f"{where} {model.name}: prepare {n} {p}" for p in decl.unknown_codes(chooser, tree)]
         for name in sorted(cexpr.names(tree) - known):
             g.problems.append(f"{where} {model.name}: prepare {n} reads {name!r}, which {chooser} does not declare")
         for path in sorted(cexpr.paths(tree)):
@@ -905,25 +918,43 @@ def _check_attrs(g, decl, t: Touched, where, model, entity, names, made, role) -
         )
 
 
+def _ns_entity(model: ChoiceModel, ns: str, aliases: dict[str, str]) -> str | None:
+    """The entity a spec's namespace stands for: person.age -> persons."""
+    if ns == "chooser":
+        return model.choosers
+    if ns in aliases:
+        return aliases[ns]
+    if ns in ZONE_NS:
+        return "zones"
+    return model.alternatives_from if ns == "alt" else None
+
+
+def _check_codes(g, decl: Declarations, where, model: ChoiceModel, aliases) -> None:
+    """Comparisons in a spec with a value the column never holds (person.ptype == 9)."""
+    exprs = [e for a in model.alternatives for e in (a.available, *(t.expr for t in a.terms))]
+    exprs += [model.filter, *model.effective.values()]
+    for source, tree in {e.source: e.tree for e in exprs if e is not None}.items():
+        for node, value in cexpr.compared(tree):
+            if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)):
+                continue
+            entity = _ns_entity(model, node.value.id, aliases)
+            for problem in decl.code_problem(entity or "", node.attr, value, ast.unparse(node)):
+                line = f"{where} {model.name}: {source!r} {problem}"
+                if line not in g.problems:
+                    g.problems.append(line)
+
+
 def _check_named_refs(g, decl, t: Touched, where, model: ChoiceModel, refs, made, aliases) -> None:
     for r in sorted(refs, key=lambda r: (r.ns, r.name)):
-        if r.ns == "chooser":
-            entity = model.choosers
-        elif r.ns in aliases:
-            entity = aliases[r.ns]
-        elif r.ns in ZONE_NS:
-            entity = "zones"
-        elif r.ns == "alt" and model.alternatives_from:
-            entity = model.alternatives_from
-        else:
-            if r.ns in SKIM_NS:
-                t.read("skims", [r.name])
-            continue
-        if entity not in decl.entities:
+        entity = _ns_entity(model, r.ns, aliases)
+        if entity is None and r.ns in SKIM_NS:
+            t.read("skims", [r.name])
+        if entity is None or entity not in decl.entities:
             continue
         t.read(entity, [r.name])
         if r.name not in _known(decl, entity) | made.get(entity, set()) | made.get("*", set()):
             g.problems.append(f"{where} {model.name}: reads {r.ns}.{r.name}, which {entity} does not declare")
+    _check_codes(g, decl, where, model, aliases)
 
 
 # ===================================================================== text formats

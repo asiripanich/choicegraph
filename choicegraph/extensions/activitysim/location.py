@@ -28,11 +28,23 @@ The three methods of ActivitySim:
   again; segments with the same target count together. Micro mode only.
 
 The adjustments go in the utilities of the model and of its sample model, and are
-explained as the term shadow_price. Each iteration draws from its own streams. The
-step's result carries the prices and the fit by segment and zone (result.shadow).
-ActivitySim compares targets with counts as they are (SCALE_SIZE_TABLE false), so
-ctramp and daysim fit only full samples; the simulation method compares shares.
-LOAD_SAVED_SHADOW_PRICES is not read: every run starts cold.
+explained as the term shadow_price. The step's result carries the prices and the fit by
+segment and zone (result.shadow), and a saved run keeps them in shadow_prices/.
+
+ctramp and daysim compare each zone's count with its target scaled to the segment's
+choosers (SCALE_SIZE_TABLE), so they fit a sample of households too; scale_targets: false
+compares the targets as given. Every iteration uses the same draws, so the choices depend
+on the prices and the utilities alone. They start from saved prices where there are any:
+
+- in a loop's later iterations, the prices of the iteration before;
+- else the prices of the run folder that the project's shadow_prices option names
+  (LOAD_SAVED_SHADOW_PRICES).
+
+A segment or zone with no saved price starts as in a cold start. From saved prices at most
+max_iterations_saved iterations run (max_iterations unless given).
+
+The simulation method always starts afresh: its closed zones say where the last run's
+choosers had to leave, not what a zone is worth, and most zones end closed.
 
     - use: activitysim.workplace_location
       spec: models/workplace_location.yaml
@@ -47,11 +59,14 @@ LOAD_SAVED_SHADOW_PRICES is not read: every run starts cold.
 from __future__ import annotations
 
 import dataclasses
+import warnings
+from pathlib import Path
 
 import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.data import DataError
 from choicegraph.engine import BoundModel
 from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import SpecError
@@ -61,6 +76,8 @@ METHODS = ("ctramp", "daysim", "simulation")
 _SP = {
     "method": "ctramp",
     "max_iterations": 5,
+    "max_iterations_saved": None,  # from saved prices; None: max_iterations
+    "scale_targets": True,
     "size_threshold": 10,
     "target_threshold": 20,
     "percent_tolerance": 5,
@@ -116,6 +133,8 @@ def _simulate(step, model, compiled, choosers, opts, where) -> ChoiceResult:
         raise SpecError(f"{where}: shadow_pricing.method is one of {METHODS}, not {sp['method']!r}")
     if not 0 < float(sp["damping"]) <= 1:
         raise SpecError(f"{where}: shadow_pricing.damping must be above 0 and at most 1")
+    if not isinstance(sp["scale_targets"], bool):
+        raise SpecError(f"{where}: shadow_pricing.scale_targets is true or false, not {sp['scale_targets']!r}")
     if compiled.spec.shadow_price is None:
         raise SpecError(f"{where}: shadow_pricing: needs a shadow_price block (target:, segment:) in the spec")
     if sp["method"] == "simulation" and step.mode != "micro":
@@ -155,20 +174,55 @@ class _ShadowPricing:
         # ctramp: size factors, else utility adjustments
         self.values = np.full(self.target.shape, 1.0 if self.method == "ctramp" else 0.0)
         self.history: list[dict] = []
+        self.iterations = int(sp["max_iterations"])
+        saved = self._saved()
+        if saved is not None:
+            self._start_from(saved)
+            if sp["max_iterations_saved"] is not None:
+                self.iterations = int(sp["max_iterations_saved"])
+
+    # ---- saved prices ----------------------------------------------------
+    def _saved(self) -> pl.DataFrame | None:
+        """The prices to start from: the loop's iteration before, else the run folder that
+        the shadow_prices option names."""
+        step, name = self.step, self.compiled.spec.name
+        folder = step.project.options.get("shadow_prices")
+        if self.method == "simulation":
+            if folder:
+                warnings.warn(f"{name}: the simulation method starts afresh and does not read {folder}", stacklevel=2)
+            return None
+        before = step.iteration_before(name)
+        if before is not None:
+            return before.shadow
+        if not folder:
+            return None
+        path = step.project.decl.root / Path(folder) / "shadow_prices" / f"{name}_{step.year}.parquet"
+        if not path.exists():
+            raise DataError(f"{name}: the shadow_prices option names {folder}, which has no {path}")
+        saved = pl.read_parquet(path)
+        methods = saved["method"].unique().to_list()
+        if methods and methods != [self.method]:
+            raise DataError(f"{name}: {path} holds prices of the method {methods[0]}, and this step uses {self.method}")
+        return saved
+
+    def _start_from(self, saved: pl.DataFrame) -> None:
+        seg = {s: i for i, s in enumerate(self.segments)}
+        pos = {int(z): j for j, z in enumerate(self.zone_ids.tolist())}
+        for s, z, v in saved.select("segment", "zone", "value").iter_rows():
+            if s in seg and z in pos:
+                self.values[seg[s], pos[z]] = v
 
     # ---- the loop --------------------------------------------------------
     def run(self) -> ChoiceResult:
         name = self.compiled.spec.name
         final = _choose(self.step, self.compiled, self.choosers, self.zones, shadow=self._prices())
-        for i in range(2, int(self.sp["max_iterations"]) + 1):
+        for i in range(2, self.iterations + 1):
             modelled = self._modelled(final)
             if self._converged(modelled, i - 1):
                 break
             again = self._update(final, modelled, i)
-            if again is None:  # everyone chooses again
-                final = _choose(
-                    self.step, self.compiled, self.choosers, self.zones, shadow=self._prices(), stream=f"{name}_{i}"
-                )
+            if again is None:  # everyone chooses again, on the same draws
+                final = _choose(self.step, self.compiled, self.choosers, self.zones, shadow=self._prices())
             elif again:
                 some = self.choosers.filter(pl.col(self.key).is_in(pl.Series(again).implode()))
                 res = _choose(self.step, self.compiled, some, self.zones, shadow=self._prices(), stream=f"{name}_{i}")
@@ -176,7 +230,7 @@ class _ShadowPricing:
             else:  # the simulation method has no one left to move
                 break
         else:
-            self._converged(self._modelled(final), int(self.sp["max_iterations"]))
+            self._converged(self._modelled(final), self.iterations)
         return dataclasses.replace(final, shadow=self._frame(self._modelled(final)))
 
     def _prices(self) -> ShadowPrices:
@@ -198,9 +252,18 @@ class _ShadowPricing:
         np.add.at(out, (rows, cols), np.asarray(result.weight, float))
         return out
 
+    def _goal(self, modelled: np.ndarray) -> np.ndarray:
+        """What each zone should attract: the target, scaled to each segment's choosers
+        unless the step says not to. The size term keeps the target as given."""
+        if self.method == "simulation" or not self.sp["scale_targets"]:
+            return self.target
+        have, want = modelled.sum(axis=1, keepdims=True), self.target.sum(axis=1, keepdims=True)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.where((have > 0) & (want > 0), self.target * have / want, self.target)
+
     # ---- convergence (check_fit) -------------------------------------------
     def _converged(self, modelled: np.ndarray, iteration: int) -> bool:
-        D, M = self.target, modelled
+        D, M = self._goal(modelled), modelled
         tol = float(self.sp["percent_tolerance"]) / 100.0
         S, Z = D.shape
         if self.method != "simulation":
@@ -234,7 +297,7 @@ class _ShadowPricing:
     # ---- the update (update_shadow_prices) ---------------------------------
     def _update(self, final: ChoiceResult, modelled: np.ndarray, i: int):
         """New prices; the keys of the choosers who choose again (None: all of them)."""
-        D, M = self.target, modelled
+        D, M = self._goal(modelled), modelled
         if self.method == "ctramp":
             d = float(self.sp["damping"])
             with np.errstate(divide="ignore", invalid="ignore"):
@@ -287,7 +350,8 @@ class _ShadowPricing:
             {
                 "segment": np.repeat(np.asarray(self.segments, dtype=object), Z).astype(str),
                 "zone": np.tile(self.zone_ids, S),
-                "target": self.target.ravel(),
+                "method": np.full(S * Z, self.method),
+                "target": self._goal(modelled).ravel(),
                 "modelled": modelled.ravel(),
                 "value": self.values.ravel(),
                 "iterations": np.full(S * Z, last["iteration"]),
