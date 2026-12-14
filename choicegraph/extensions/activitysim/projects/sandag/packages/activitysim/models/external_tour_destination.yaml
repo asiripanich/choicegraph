@@ -1,0 +1,59 @@
+# SANDAG ABM3's external_non_mandatory_destination.csv, for the joint and then for the non-mandatory
+# tours that leave the region (external_tour_identification.yaml; package.yaml runs it twice).
+# Each chooses the station on the region's edge it leaves by, by distance (at most 20 miles
+# counts), the station's external trips other than to work and the tour mode logsum.
+#
+# ABM3 leaves the correction for how often each station was drawn out of this spec and has it in
+# every other destination model, so there a near station counts about twice: once when it is
+# drawn and once when it is chosen. Here it is corrected for, as everywhere.
+model: external_tour_destination
+unit: tours
+alternatives_from: zones
+od: {orig: chooser.origin, period: MD}
+coefficients: external_tour_destination.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: external_tour_destination_sample.yaml, cap_at_available: true}   # SAMPLE_SIZE
+
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:
+    tour_purpose: tour_type
+    # what the tour mode logsum reads. ABM3 works it out from the tour's person alone, so it
+    # is for one person, not going with others (tour_type: logsum_inputs below)
+    origin: person.home_zone_id
+    out_period: "'MD'"               # OUT_PERIOD and IN_PERIOD 14, in half hours
+    in_period: "'MD'"
+    age: person.age
+    female: person.female
+    ptype: person.ptype
+    income: person.household.income
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_adults: person.household.num_adults
+    ebike_owner: person.household.ebike_owner
+    district27: person.household.home_zone.district27
+    owns_transponder: where(person.household.transponder_ownership == True, True, False)
+    has_transit_pass: where(person.transit_pass_subsidy == True or person.transit_pass_ownership == True, True, False)
+    free_parking_available: "False"
+    op_cost_1: 32.5                  # costPerMile, in cents
+    op_cost_2: 32.5
+    op_cost_3: 32.5
+    time_factor: person.time_factor_work
+    num_participants: 1
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    parent_tour_mode: "''"
+    escortees: 0
+
+alternatives: [zone]
+keys:
+  tour_type: {from: chooser.tour_purpose, values: [escort, shopping, eatout, othmaint, social, othdiscr]}
+utilities:
+  - p.dist[tour_type] * min(od.DIST, 20)
+  - log(1 + dest.external_nonwork)
+  - p.mode_logsum * logsum.tour_mode_choice
+availability:
+  zone: dest.external_nonwork > 0
+logsum_inputs:
+  tour_mode_choice: {tour_type: work, duration: 0}   # ABM3's default type; IN_PERIOD - OUT_PERIOD

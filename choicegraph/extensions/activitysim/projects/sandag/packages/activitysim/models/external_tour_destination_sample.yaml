@@ -1,0 +1,16 @@
+# The simpler model each tour draws 30 stations from for external_tour_destination: the same
+# without the tour mode logsum, with the same coefficients file.
+model: external_tour_destination_sample
+unit: tours
+alternatives_from: zones
+od: {orig: chooser.origin, period: MD}
+coefficients: external_tour_destination.csv
+
+alternatives: [zone]
+keys:
+  tour_type: {from: chooser.tour_purpose, values: [escort, shopping, eatout, othmaint, social, othdiscr]}
+utilities:
+  - p.dist[tour_type] * min(od.DIST, 20)
+  - log(1 + dest.external_nonwork)
+availability:
+  zone: dest.external_nonwork > 0

@@ -44,6 +44,7 @@ zones, and a store between all of them would be thousands of gigabytes.
 | external_joint_tour_identification | `models/external_tour_identification.yaml` | Every choice is the same (19 joint tours, 2 of them external) |
 | joint_tour_participation | `models/joint_tour_participation.yaml` | The same 38 people go. All were in households of two, who must both go, so the draws decide nothing; the probabilities equal those of ABM3's own spec for made-up parties of every kind in all 100 households |
 | joint_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sampled zones and draws every choice is the same (17 tours within the region) and the logsums agree to 3e-7 |
+| external_joint_tour_destination | `models/external_tour_destination.yaml` | The same 2 stations and logsums (to 4e-7) once the correction for how often a station was drawn, which ABM3 leaves out of this spec, is taken out for the check |
 
 The whole project does not run end to end yet: the models above read work places and
 destination choice logsums, whose models come next (tour mode choice, then school, workplace

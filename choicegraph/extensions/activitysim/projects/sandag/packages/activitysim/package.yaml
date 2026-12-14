@@ -51,6 +51,8 @@ steps:
     with: {force: true}   # FORCE_PARTICIPATION
   - use: activitysim.joint_tour_destination
     spec: models/non_mandatory_tour_destination.yaml
+  - use: activitysim.external_joint_tour_destination
+    spec: models/external_tour_destination.yaml
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml

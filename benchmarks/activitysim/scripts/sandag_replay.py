@@ -351,9 +351,11 @@ def participation(run: Replay, model: str) -> tuple[int, int]:
     return len(tour), int((going != np.isin(bound_ids, theirs)).sum())
 
 
-def tour_destination(step_name: str):
+def tour_destination(step_name: str, external: bool = False):
     """A check of a tour destination model with ActivitySim's two-zone sampling: the zone each tour
-    chooses and the logsum over its sampled zones, which moves with any of their utilities."""
+    chooses and the logsum over its sampled zones, which moves with any of their utilities.
+    external: a choice of station, where ABM3's spec has no correction for how often each
+    alternative was drawn, so the check takes ours out."""
 
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
@@ -367,14 +369,17 @@ def tour_destination(step_name: str):
             attr = zones.select(names).to_numpy().astype(float)
             types = sample.choosers["tour_purpose"].cast(pl.String).to_list()
             size = np.array([attr @ np.array([w.get((n, t), w.get((n, "*"), 0.0)) for n in names]) for t in types])
+            if external:
+                size = np.tile(zones["external_nonwork"].to_numpy().astype(float), (len(types), 1))
 
             def rand(i: int, n: int) -> np.ndarray:
                 prng.seed((base + int(sample.ids[i])) % (1 << 32))
                 return prng.rand(n)
 
-            unsized = {i for i, t in enumerate(types) if t == "escort"}
+            unsized = {i for i, t in enumerate(types) if t == "escort" and not external}
             counts, prob, used = two_zone_picks(zones, sample, size, np.zeros(size.shape, bool), rand, unsized=unsized)
             done.update(zip(sample.ids.tolist(), used.tolist(), strict=True))
+            prob = np.maximum(counts, 1).astype(float) if external else prob  # log(counts / prob) is 0
             return counts, prob, wait_draws("tours", step_name, sample.ids, used)
 
         _, ids, bound = run.bind(model, picks=picks)
@@ -411,6 +416,7 @@ CHECKS = {
     ),
     "joint_tour_participation": participation,
     "joint_tour_destination": tour_destination("joint_tour_destination"),
+    "external_joint_tour_destination": tour_destination("external_joint_tour_destination", external=True),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

@@ -180,6 +180,14 @@ models:
     choosers: tours
     filter: chooser.tour_category == 'joint'
     link: destination
+  external_joint_tour_destination:
+    description: >
+      The station on the region's edge each joint tour marked external leaves by (external_joint_tour_destination,
+      from the SANDAG ABM3 example's extensions): a destination model whose spec counts
+      the stations' external trips as size. Sets the tours' destination link.
+    choosers: tours
+    filter: chooser.tour_category == 'joint' and chooser.is_external_tour == True
+    link: destination
   non_mandatory_tour_frequency:
     description: >
       Each person's non-mandatory tours (ActivitySim's non_mandatory_tour_frequency): the
@@ -205,6 +213,14 @@ models:
       link.
     choosers: tours
     filter: chooser.tour_category == 'non_mandatory'
+    link: destination
+  external_non_mandatory_destination:
+    description: >
+      The station on the region's edge each non-mandatory tour marked external leaves by (external_non_mandatory_destination,
+      from the SANDAG ABM3 example's extensions): a destination model whose spec counts
+      the stations' external trips as size. Sets the tours' destination link.
+    choosers: tours
+    filter: chooser.tour_category == 'non_mandatory' and chooser.is_external_tour == True
     link: destination
   non_mandatory_tour_scheduling:
     description: >
