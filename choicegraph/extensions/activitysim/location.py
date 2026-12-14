@@ -276,4 +276,8 @@ def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
     if reasons is not None and again.reasons is not None:
         kept = reasons.filter(~pl.col("key").is_in(pl.Series(again.keys).implode()))
         reasons = pl.concat([kept, again.reasons], how="vertical_relaxed")
-    return dataclasses.replace(final, options=options, prob=prob, logsum=logsum, reasons=reasons)
+    margin = final.margin
+    if margin is not None and again.margin is not None:  # method: eet
+        margin = margin.copy()
+        margin[rows] = again.margin
+    return dataclasses.replace(final, options=options, prob=prob, logsum=logsum, reasons=reasons, margin=margin)

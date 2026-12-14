@@ -25,7 +25,6 @@ def test_starter_project_runs_activitysim_models_in_order():
     assert [s.label for s in steps] == [
         "accessibility_peak",
         "accessibility_offpeak",
-        "accessibility",
         "school_location",
         "workplace_location",
         "auto_ownership",
@@ -183,12 +182,21 @@ def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
     assert not d.problems, d.problems
 
 
-def test_disaggregate_accessibility_templates_fit_the_projects_tables():
+def test_disaggregate_accessibility_uncomments_and_fits_the_projects_tables(tmp_path):
+    import re
+    import shutil
+
     import polars as pl
 
     from choicegraph.core.project import ProjectDecl
 
-    decl = ProjectDecl.load(MTC)
+    shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
+    steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
+    text = steps.read_text()
+    block = re.search(r"^  # - python: disaggregate\.accessibility\n(?:  #   .*\n)+", text, re.M)
+    assert block is not None
+    steps.write_text(text.replace(block[0], re.sub(r"^  # ", "  ", block[0], flags=re.M)))
+    decl = ProjectDecl.load(tmp_path / "mtc")
     d = decl.declarations(decl.packages)
     step = next(s for s in d.packages["activitysim"].steps if s.target == "disaggregate.accessibility")
     opts = step.options["with"]

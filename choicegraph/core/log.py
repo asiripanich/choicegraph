@@ -50,6 +50,7 @@ SCHEMA = {
     "prob": pl.Float64,
     "logsum": pl.Float64,
     "weight": pl.Float64,
+    "margin": pl.Float64,  # method: eet: the choice's utility plus error, less the runner-up's (null otherwise)
 }
 SKIMS_SCHEMA = {
     "run": pl.String,
@@ -156,6 +157,7 @@ class ChoiceLog:
         alternatives: str | None = None,
         kind: str = "micro",
         reasons: pl.DataFrame | None = None,
+        margin=None,
     ) -> None:
         have = self.models.get(model)
         explains = reasons is not None or (have is not None and have.reasons)  # a step with no choosers gives None
@@ -181,6 +183,10 @@ class ChoiceLog:
                 "prob": np.asarray(prob, float),
                 "logsum": np.asarray(logsum, float),
                 "weight": np.asarray(weight, float),
+                # a choice with no margin (nothing available, or drawn another way) is null
+                "margin": pl.Series(
+                    np.asarray(margin, float) if margin is not None else [None] * n, dtype=pl.Float64
+                ).fill_nan(None),
             },
             schema=SCHEMA,
         )

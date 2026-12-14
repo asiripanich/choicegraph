@@ -107,8 +107,8 @@ since SANDAG's households choose only when CDAP gave them a joint tour
 (`has_joint_tour`, from CDAP's joint tour option, see cdap below); the MTC step, which
 runs CDAP without that option, uses `participates_in_jtf_model` instead.
 `shopping_accessibility` and `othdiscr_accessibility` come from disaggregate
-accessibility. The MTC households now carry them (see Disaggregate accessibility), but
-the spec still sets them to 0, as it was when checked against ActivitySim. A few of SANDAG's
+accessibility. The MTC project leaves that step off (see Disaggregate accessibility), and
+the spec sets them to 0, as it was when checked against ActivitySim. A few of SANDAG's
 terms read a column other than their name says (the spec's header lists them); they are
 kept as written. On 2,000 MTC households over 3 seeds, the utilities matched those
 ActivitySim 1.6.0 works out from SANDAG's files to 1e-12, and the tours made from the

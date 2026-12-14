@@ -142,6 +142,7 @@ def _record(ctx, r: ChoiceResult, name: str) -> None:
         alternatives=r.alternatives,
         kind=r.kind,
         reasons=r.reasons,
+        margin=r.margin,
     )
 
 
