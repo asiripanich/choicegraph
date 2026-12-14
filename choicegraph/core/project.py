@@ -42,8 +42,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
-import yaml
 
+from .._yaml import load_yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
@@ -73,7 +73,7 @@ from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
-from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
+from .reasons import AUTO, Reasons, Scope, link_path, logging_reasons, parse_reasons, resolve_auto
 from .store import World
 from .summaries import compute
 
@@ -108,7 +108,7 @@ class ProjectDecl:
         if not path.exists():
             raise SpecError(f"{root}: no project.yaml")
         with at_file(path):
-            raw = yaml.safe_load(path.read_text()) or {}
+            raw = load_yaml(path.read_text()) or {}
             packages = list(raw.get("packages") or [])
             run = raw.get("run") or {}
             unknown = set(run) - {"base", "years", "each_year"}
@@ -477,9 +477,21 @@ class Project:
             np.asarray(skims.zone_ids),
             whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
         )
+        rate = self.sample_rate(table) if o["expand"] else 1.0
+        if rate != 1.0:
+            raw = raw.scaled(1 / rate)
         if self._loop is not None and step.options.get("loop") == self._loop.loop.name:
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
         self._matrices[(year, step.target)] = raw
+
+    def sample_rate(self, entity: str) -> float:
+        """The share of all its rows that this run has of an entity: the rate at which the
+        input adapter sampled it, or the table it links to (trips -> tours -> persons ->
+        households). 1 where nothing was sampled."""
+        for sampled, rate in self.world.sample_rates.items():
+            if link_path(self.declarations, entity, sampled) is not None:
+                return rate
+        return 1.0
 
     def sandbox(self) -> "Project":
         """A project with the same packages, seed and skims and an empty world: a place to
@@ -963,6 +975,7 @@ class Project:
                     "packages": self.packages,
                     "run_id": self.run_id,
                     "options": self.options,
+                    "sample_rates": self.world.sample_rates,
                     "views": views,
                 },
                 indent=1,
@@ -983,6 +996,7 @@ class Project:
         meta = json.loads((folder / "run.json").read_text())
         project = cls(ProjectDecl.load(meta["project"]), meta["packages"], meta["run_id"], build=False)
         project.world = World.load(folder / "world", project.declarations)
+        project.world.sample_rates = meta["sample_rates"]
         project.log = ChoiceLog.load(folder / "log")
         project.log.world = project.world
         for v in meta["views"]:

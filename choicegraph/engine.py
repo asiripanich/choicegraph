@@ -31,15 +31,39 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .rng import NestKeys, RandomStreams, StepStream, alt_keys, nest_keys, pick, pick_counts, pick_with_errors
+from .rng import (
+    NestKeys,
+    RandomStreams,
+    StepStream,
+    alt_keys,
+    error_terms,
+    nest_keys,
+    pick,
+    pick_counts,
+    pick_with_errors,
+)
 from .shadow import ALL, ShadowPrices, scale_targets
-from .spec import SCALE, ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
+from .spec import (
+    SCALE,
+    ALT,
+    SKIM_NS,
+    VIA_NS,
+    ChoiceModel,
+    Nest,
+    Ref,
+    SpecError,
+    _param_name,
+    _version,
+    _walk_own,
+    prune,
+)
 from .twozone import TwoZoneSkims
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
 
 BRANCH_ID = "row_id"
+LOGSUM_ROWS = 2**15  # rows a logsum sub-model scores at once: bounds its memory, changes no result
 
 
 def _boxcox(x, lam):
@@ -560,7 +584,28 @@ class CompiledModel:
         return self._fused
 
 
+_COMPILED: dict[tuple, tuple] = {}  # (spec, coefficients file) -> their versions and the compiled model
+
+
 def compile_model(
+    spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
+) -> CompiledModel:
+    """The spec with its coefficients. A spec read from a file is compiled once for each
+    version of its files; every call gets its own copy, with its own sub-models."""
+    parsed = getattr(spec, "_parsed", None)
+    if parsed is None or coefficients is not None or not spec.coefficients:
+        return _compile_model(spec, coefficients, submodels)
+    source, files = parsed
+    key, version = (source, spec.coefficients), (files, _version(spec.coefficients))
+    found = _COMPILED.get(key)
+    if found is None or found[0] != version:
+        found = _COMPILED[key] = (version, _compile_model(spec))
+    model = copy.copy(found[1])
+    model.submodels, model.warnings = dict(submodels or {}), list(model.warnings)
+    return model
+
+
+def _compile_model(
     spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
 ) -> CompiledModel:
     if coefficients is None and not spec.coefficients and not spec.parameter_names():
@@ -739,6 +784,7 @@ class BoundModel:
         self.ids = choosers[self.id_col].to_numpy()
         self.n = choosers.height
         self._cache: dict[tuple, Any] = {}
+        self._draws = draws  # kept so explain can draw one chooser's sample again
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None
@@ -766,8 +812,8 @@ class BoundModel:
             elif self.spec.sample:
                 self._draw_sample(draws, unit, shadow)
             self._warm_skims()
-            self.X, self.fixed, self.avail = self._design()
-            self.beta = self._coefficient_matrix()
+            self.fixed, self.avail = self._accumulate()
+            check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
             stranded = ~self.avail.any(axis=1)
             # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
             if stranded.any() and not getattr(compiled, "allow_stranded", False):
@@ -965,6 +1011,14 @@ class BoundModel:
         self._cache[key] = out
         return out
 
+    def _logsums_in_blocks(self, sub, n: int, rows_of, unit: str | None = None) -> np.ndarray:
+        """Logsums of n rows of a sub-model, a block at a time; rows_of(slice) makes the rows."""
+        out = np.empty(n)
+        for i in range(0, n, LOGSUM_ROWS):
+            part = slice(i, min(i + LOGSUM_ROWS, n))
+            out[part] = sub.bind(self.ctx, rows_of(part), apply_filter=False, unit=unit).logsums()
+        return out
+
     def _table_rows(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
         """The row of the alternatives table in each (row, column)."""
         return cols if self.drawn is None else self.drawn[rows, cols]
@@ -990,15 +1044,15 @@ class BoundModel:
             rows, cols = np.nonzero(self.picks)
             out = np.zeros((self.n, self.J))
             if rows.size:
-                pairs = choosers[rows].with_columns(pl.Series(dest.name, self._ids_at(rows, cols)))
-                out[rows, cols] = sub.bind(self.ctx, pairs, apply_filter=False, unit=self.spec.choosers).logsums()
+                pairs = lambda s: choosers[rows[s]].with_columns(pl.Series(dest.name, self._ids_at(rows[s], cols[s])))
+                out[rows, cols] = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
             return out
-        expanded = choosers[np.repeat(np.arange(self.n), self.J)].with_columns(
-            pl.Series(dest.name, np.tile(self.alt_ids, self.n))
-        )
-        return (
-            sub.bind(self.ctx, expanded, apply_filter=False, unit=self.spec.choosers).logsums().reshape(self.n, self.J)
-        )
+
+        def every(s: slice) -> pl.DataFrame:
+            pair = np.arange(s.start, s.stop)
+            return choosers[pair // self.J].with_columns(pl.Series(dest.name, self.alt_ids[pair % self.J]))
+
+        return self._logsums_in_blocks(sub, self.n * self.J, every, self.spec.choosers).reshape(self.n, self.J)
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of
@@ -1012,10 +1066,13 @@ class BoundModel:
             out = np.zeros((self.n, self.J))
             if rows.size:
                 base = choosers.drop([c for c in inputs if c in choosers.columns])
-                pairs = base[rows].with_columns(
-                    [pl.Series(c, alts[ref.name].to_numpy()[self._table_rows(rows, cols)]) for c, ref in inputs.items()]
+                pairs = lambda s: base[rows[s]].with_columns(
+                    [
+                        pl.Series(c, alts[ref.name].to_numpy()[self._table_rows(rows[s], cols[s])])
+                        for c, ref in inputs.items()
+                    ]
                 )
-                out[rows, cols] = sub.bind(self.ctx, pairs, apply_filter=False, unit=self.spec.choosers).logsums()
+                out[rows, cols] = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
             return out
         keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
         uniq = keys.unique(maintain_order=True)
@@ -1027,10 +1084,12 @@ class BoundModel:
         )
         K = uniq.height
         base = choosers.drop([c for c in keys.columns if c in choosers.columns])
-        expanded = base[np.repeat(np.arange(self.n), K)].with_columns(
-            [pl.Series(c, np.tile(uniq[c].to_numpy(), self.n)) for c in uniq.columns]
-        )
-        ls = sub.bind(self.ctx, expanded, apply_filter=False).logsums().reshape(self.n, K)
+
+        def each(s: slice) -> pl.DataFrame:
+            pair = np.arange(s.start, s.stop)
+            return base[pair // K].with_columns([pl.Series(c, uniq[c].to_numpy()[pair % K]) for c in uniq.columns])
+
+        ls = self._logsums_in_blocks(sub, self.n * K, each).reshape(self.n, K)
         return ls[:, inverse]
 
     def _eval(self, node: ast.AST, template: bool):
@@ -1080,35 +1139,102 @@ class BoundModel:
         raise SpecError(f"unsupported node {type(node).__name__}")
 
     # ---- design ----------------------------------------------------------
-    def _design(self):
-        names = self.compiled.coef_names
-        k_of = {c: i for i, c in enumerate(names)}
-        X = np.zeros((self.n, self.J, len(names)))
-        fixed = np.zeros((self.n, self.J))
-        avail = np.ones((self.n, self.J), dtype=bool)
+    def _term_values(self):
+        """Every utility term in turn, as (alternatives it enters, coefficient key or None,
+        its data). The data is (choosers,) for one named alternative, or (choosers,
+        alternatives) for a template. Utilities, reasons and the design array are all sums
+        over this, so only the design array ever holds choosers x alternatives x terms."""
         template = bool(self.spec.alternatives_from)
         shape = (self.n, self.J) if template else (self.n,)
-        shared: dict[tuple, np.ndarray] = {}  # a term all alternatives share is worked out once
         for j, alt in enumerate(self.spec.alternatives):
             cols = slice(None) if template else j
             for term in alt.terms:
-                value = shared.get(term.expr.value_key)
+                key = ("term", term.expr.value_key)  # a term several alternatives share is worked out once
+                value = None if template else self._cache.get(key)
                 if value is None:
                     value = np.broadcast_to(np.asarray(self._eval(term.expr.tree, template), dtype=float), shape)
                     if not template:
-                        shared[term.expr.value_key] = value
-                if term.coef is None:
+                        self._cache[key] = value
+                yield cols, term.coef, value
+
+    def _accumulate(self):
+        """(fixed, available), with the utilities summed term by term into self._linear."""
+        template = bool(self.spec.alternatives_from)
+        shape = (self.n, self.J) if template else (self.n,)
+        fixed = np.zeros((self.n, self.J), order="C" if template else "F")
+        linear = np.zeros_like(fixed)
+        avail = np.ones((self.n, self.J), dtype=bool)
+        # a term of an alternative a chooser can't have may be a division by zero; it is masked below
+        with np.errstate(invalid="ignore"):
+            for cols, coef, value in self._term_values():
+                if coef is None:
                     fixed[:, cols] += value
                 else:
-                    X[:, cols, k_of[term.coef]] += value
+                    beta = self._coef(coef)
+                    linear[:, cols] += value * (beta[:, None] if template else beta)
+        for j, alt in enumerate(self.spec.alternatives):
             if alt.available is not None:
-                avail[:, cols] &= np.broadcast_to(
+                avail[:, slice(None) if template else j] &= np.broadcast_to(
                     np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape
                 )
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
             avail &= self.picks > 0
             fixed += self.sample_correction()
-        return X, fixed, avail
+        self._linear = linear
+        return fixed, avail
+
+    @functools.cached_property
+    def X(self) -> np.ndarray:
+        """The design array (choosers, alternatives, coefficients), for estimation and
+        tests. Simulation never builds it: for a tour mode model it is 95% zeros."""
+        k_of = {c: i for i, c in enumerate(self.compiled.coef_names)}
+        X = np.zeros((self.n, self.J, len(k_of)))
+        for cols, coef, value in self._term_values():
+            if coef is not None:
+                X[:, cols, k_of[coef]] += value
+        return X
+
+    @functools.cached_property
+    def beta(self) -> np.ndarray:
+        """Effective coefficients per chooser: one column per key in spec.effective."""
+        keys = self.compiled.coef_names
+        beta = np.empty((self.n, len(keys)))
+        for k, key in enumerate(keys):
+            beta[:, k] = self._coef(key)
+        return beta
+
+    def contrasts(self, P: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> dict[str, np.ndarray]:
+        """For each coefficient, its term at alternative cols[i] for chooser rows[i] minus the
+        term's expected value under P: what the choice log keeps as reasons. Coefficients
+        that are zero throughout are left out."""
+        need, inv = np.unique(rows, return_inverse=True)
+        whole = len(need) == self.n
+        Pn = P if whole else P[need]
+        at: dict[str, np.ndarray] = {}
+        expected: dict[str, np.ndarray] = {}
+        by_alt = {} if self.spec.alternatives_from else {j: np.flatnonzero(cols == j) for j in np.unique(cols)}
+        for alt, coef, value in self._term_values():
+            if coef is None:
+                continue
+            if coef not in at:
+                at[coef], expected[coef] = np.zeros(len(rows)), np.zeros(len(need))
+            v = value if whole else value[need]
+            # an unavailable alternative adds nothing, even where its data is a division by zero
+            if isinstance(alt, slice):
+                at[coef] += value[rows, cols]
+                expected[coef] += np.einsum("nj,nj->n", np.where(Pn > 0, v, 0.0), Pn)
+            else:
+                here = by_alt.get(alt)
+                if here is not None:
+                    at[coef][here] += value[rows[here]]
+                expected[coef] += np.where(Pn[:, alt] > 0, v, 0.0) * Pn[:, alt]
+        out = {}
+        for coef in self.compiled.coef_names:
+            if coef in at:
+                r = (at[coef] - expected[coef][inv]) * self._coef(coef)[rows]
+                if np.any(r):
+                    out[coef] = r
+        return out
 
     def sample_correction(self) -> np.ndarray:
         """log(times drawn / probability of a draw) of each drawn alternative, which the
@@ -1134,10 +1260,13 @@ class BoundModel:
                 else:
                     assert isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name)
                     idx.append(self._factor(Ref(e.value.id, e.attr)))
-        cache_key = ("param", ast.unparse(node))
+        text = getattr(node, "_text", None)
+        if text is None:
+            text = node._text = ast.unparse(node)
+        cache_key = ("param", text)
         if cache_key not in self._cache:
             if not idx:
-                values = np.full(self.n, self.compiled.parameter(name, ()))
+                values = np.broadcast_to(self.compiled.parameter(name, ()), (self.n,))
             else:
                 # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
                 code = np.zeros(self.n, dtype=np.int64)
@@ -1165,17 +1294,13 @@ class BoundModel:
             self._cache[key] = (labels, codes.ravel())
         return self._cache[key]
 
-    def _coefficient_matrix(self) -> np.ndarray:
-        """Effective coefficients per chooser: one column per key in spec.effective."""
-        keys = self.compiled.coef_names
-        beta = np.empty((self.n, len(keys)))
-        for k, key in enumerate(keys):
-            beta[:, k] = np.broadcast_to(np.asarray(self._eval(self.spec.effective[key].tree, False), float), (self.n,))
-        check_nest_scales(self.spec, {n.scale: beta[:, keys.index(n.scale)] for n in self.spec.nests})
-        return beta
-
     def _coef(self, name: str) -> np.ndarray:
-        return self.beta[:, self.compiled.coef_names.index(name)]
+        """One effective coefficient per chooser (a view of one number where it doesn't vary)."""
+        key = ("coef", name)
+        if key not in self._cache:
+            value = np.asarray(self._eval(self.spec.effective[name].tree, False), dtype=float)
+            self._cache[key] = np.broadcast_to(value, (self.n,))
+        return self._cache[key]
 
     # ---- outputs ---------------------------------------------------------
     def utilities(self, shadow: bool = True) -> np.ndarray:
@@ -1183,8 +1308,8 @@ class BoundModel:
         added as their own term; shadow=False leaves the price out but keeps
         zones with a zero target unavailable (used to strip it from logsums)."""
         if self._U0 is None:  # computed once, reused every iteration
-            U = np.einsum("njk,nk->nj", self.X, self.beta) + self.fixed
-            self._U0 = np.where(self.avail, U, -np.inf)
+            self._U0 = np.where(self.avail, self._linear + self.fixed, -np.inf)
+            del self._linear
         if self._sp_term is None:
             return self._U0
         if shadow:
@@ -1245,12 +1370,12 @@ class BoundModel:
         return values[codes] if self.drawn is None else values[codes[:, None], self.drawn]
 
     def with_shadow(self, prices: ShadowPrices | None) -> "BoundModel":
-        """The same bound model with other shadow prices. The design matrix and
+        """The same bound model with other shadow prices. The terms and
         the utilities without shadow prices are shared, so each shadow price
         iteration is only a softmax and a sum."""
         if prices is not None and self.spec.shadow_price is None:
             raise SpecError(f"{self.spec.name}: shadow prices given but the spec has no shadow_price block")
-        if not hasattr(self, "X"):
+        if not hasattr(self, "avail"):
             raise SpecError("with_shadow needs a fully bound model")
         self.utilities()  # make sure the shared base is computed
         out = copy.copy(self)
@@ -1463,14 +1588,27 @@ class BoundModel:
         long = pl.DataFrame({**cols, "weight": W}).filter(pl.col("weight") > 0)
         return long.group_by(by).agg(pl.col("weight").sum()).sort(by)
 
-    def explain(self, chooser_id) -> pl.DataFrame:
-        """Term-by-term utility breakdown for one chooser."""
+    def explain(self, chooser_id, errors: StepStream | None = None) -> pl.DataFrame:
+        """Term-by-term utility breakdown for one chooser.
+
+        errors: the stream a choice with explicit error terms drew from (pick_with_errors).
+        Each available alternative then gets two more rows: its error term, and
+        "= utility + error", which is highest for the alternative the chooser took."""
+        # a sample is keyed by chooser, so the chooser alone draws the sample they had
         one = self.compiled.bind(
-            self.ctx, self.choosers.filter(pl.col(self.id_col) == chooser_id), apply_filter=False, shadow=self.shadow
+            self.ctx,
+            self.choosers.filter(pl.col(self.id_col) == chooser_id),
+            apply_filter=False,
+            shadow=self.shadow,
+            draws=self._draws,
         )
         rows = []
         template = bool(self.spec.alternatives_from)
         U, P = one.utilities()[0], one.probabilities()[0]
+        E = None
+        if errors is not None:
+            keys = alt_keys(one.alt_ids if self.spec.alternatives_from else one.alt_names)
+            E = error_terms(one.ids, keys, errors, one._nest_keys())[0]
         for j, alt_name in enumerate(one.alt_names):
             alt = self.spec.alternatives[0 if template else j]
             for term in alt.terms:
@@ -1517,6 +1655,20 @@ class BoundModel:
                     "probability": float(P[j]),
                 }
             )
+            if E is not None and np.isfinite(U[j]):
+                for label, amount in (("error term", float(E[j])), ("= utility + error", float(U[j] + E[j]))):
+                    rows.append(
+                        {
+                            "alternative": str(alt_name),
+                            "term": label,
+                            "coefficient": None,
+                            "beta": None,
+                            "x": None,
+                            "contribution": amount,
+                            "available": None,
+                            "probability": None,
+                        }
+                    )
         return pl.DataFrame(rows)
 
     def design_matrix(self, choices: pl.DataFrame | None = None) -> pl.DataFrame:

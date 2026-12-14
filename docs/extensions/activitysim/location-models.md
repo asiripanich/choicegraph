@@ -82,7 +82,7 @@ park and ride modes unavailable to a tour with no lot (`chooser.pnr_zone > 0`).
 Lots have capacity when the tour mode step says so (ActivitySim's
 ITERATE_WITH_TOUR_MODE_CHOICE). The tours choose a mode; each lot counts the tours
 that chose a park and ride mode through it, and a lot is full once that count reaches
-`tolerance` of its spaces (times `sample_rate`, rounded up). At each lot over its
+`tolerance` of its spaces (times the share of households the run sampled, rounded up; `sample_rate` sets another share). At each lot over its
 spaces, as many tours as it is over give up the lot, latest start first
 (`resample: latest`), or each with chance (count - spaces) / count
 (`resample: random`). They choose a lot again with the zones column `full` set to 1 at
@@ -95,7 +95,7 @@ lot is full they get no lot. The lot reruns are logged as
   spec: models/tour_mode_choice.yaml
   with:
     pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full,
-          resample: latest, max_iterations: 5, tolerance: 0.95, sample_rate: 1.0}
+          resample: latest, max_iterations: 5, tolerance: 0.95}
 ```
 
 The project gives `full` as a zones column that is 0 (a formula, `pnr_lot_full: 0`),

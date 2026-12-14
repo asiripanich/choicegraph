@@ -15,7 +15,9 @@ occupancy, so a class counts vehicles where occupancy is given and people where
 not. A class with no modes counts every row of its own table (trucks), and a class
 with `where:` only the rows whose named column is true. `mode_column:` reads the
 mode from a column instead of the model's choices, and `weight:` names a column
-that multiplies each row's count (the people on a joint tour). A period of
+that multiplies each row's count (the people on a joint tour). When the run uses a
+random sample of households, the rows linked to them are divided by the sampled share,
+so the matrices hold everyone's trips; `expand: false` leaves the sample's own. A period of
 {outbound, return} adds each row twice: origin to destination in the outbound
 period and destination to origin in the return period.
 
@@ -63,6 +65,9 @@ class OdMatrices:
 
     def total(self) -> float:
         return float(sum(m.sum() for m in self.cells.values()))
+
+    def scaled(self, factor: float) -> "OdMatrices":
+        return OdMatrices(self.name, self.zone_ids, {k: m * factor for k, m in self.cells.items()})
 
     def frame(self) -> pl.DataFrame:
         """The cells that hold trips, one row each: class, period, origin, destination, trips."""

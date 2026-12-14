@@ -28,7 +28,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec, reuse_loaded_specs
 from ..yaml_lines import at_file
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
@@ -252,6 +252,11 @@ def describe(root: str | Path, packages: list[str] | None = None, options: dict 
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws."""
+    with reuse_loaded_specs():
+        return _describe(root, packages, options)
+
+
+def _describe(root: str | Path, packages: list[str] | None, options: dict | None) -> SystemGraph:
     from .project import ProjectDecl  # here to avoid an import cycle
 
     pdecl = ProjectDecl.load(root)

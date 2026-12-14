@@ -38,8 +38,8 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import yaml
 
+from .._yaml import load_yaml
 from ..data import DataError
 from ..engine import CompiledModel, compile_model
 from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
@@ -59,6 +59,7 @@ from ..spec import (
     _param_key,
     _parse_expr,
     load_spec,
+    reused,
     utility_terms,
 )
 from . import expr as cexpr
@@ -348,11 +349,11 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
     A spec error names the file and line it points at."""
     path = Path(path)
     with at_file(path):
-        return _load_model(path, filter, name)
+        return reused("model", path, filter, name, lambda: _load_model(path, filter, name))
 
 
 def _load_model(path: Path, filter: str | None, name: str | None):
-    raw = yaml.safe_load(path.read_text())
+    raw = load_yaml(path.read_text())
     if (filter is not None or name is not None) and (
         raw.get("type") == "joint" or ("chooser" in raw and "utility" in raw)
     ):
@@ -411,19 +412,20 @@ class ChoiceResult:
         )
 
 
-def _reasons(X, beta, fixed, P, rows, cols, names, fixed_name: str, extra: dict | None = None) -> pl.DataFrame:
+# a reason smaller than this is round-off, not a term at work
+NOTHING = 1e-12
+
+
+def _reasons(bound, fixed, P, rows, cols, fixed_name: str, extra: dict | None = None) -> pl.DataFrame:
     """Per logged row, each term's value at the option minus its expected value.
     Only the choosers in rows are summed over, so a sampled log costs a sample's work.
+    A term that adds nothing to a row is left out of it, whatever it does in other rows,
+    so the rows do not depend on which choosers run together (chunked).
     fixed_name: what to call fixed, the terms without a coefficient (_fixed_name)."""
-    need, inv = np.unique(rows, return_inverse=True)
-    Pn = P[need]
-    Xn = X[need]  # a copy
-    Xn[Pn == 0] = 0  # an unavailable alternative adds nothing, even where its data is a division by zero
-    EX = np.einsum("njk,nj->nk", Xn, Pn)[inv]  # expected data per logged row's chooser
-    at = X[rows, cols, :]
-    r = (at - EX) * beta[rows]
-    cols_out = {n: r[:, k] for k, n in enumerate(names)}
+    cols_out = {_strip(k): v for k, v in bound.contrasts(P, rows, cols).items()}
     if fixed is not None and np.any(fixed):
+        need, inv = np.unique(rows, return_inverse=True)
+        Pn = P[need]
         cols_out[fixed_name] = fixed[rows, cols] - np.einsum("nj,nj->n", np.where(Pn > 0, fixed[need], 0), Pn)[inv]
     for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant, or shadow prices
         if by_alt and np.ndim(vals) == 2:  # per chooser and alternative
@@ -431,16 +433,24 @@ def _reasons(X, beta, fixed, P, rows, cols, names, fixed_name: str, extra: dict 
         else:
             v = vals[cols] - P[rows] @ vals if by_alt else vals
         cols_out[n] = cols_out.get(n, 0) + v
-    n = len(rows)
-    # choosers with one alternative each have zeros only: kept, so they count as explained
-    keep = {k: v for k, v in cols_out.items() if np.any(np.abs(v) > 0)} or cols_out or {fixed_name: np.zeros(n)}
+    # round-off (1e-17 where the sum runs in another order) adds nothing either
+    found = [(np.flatnonzero(np.abs(v) > NOTHING), v) for v in cols_out.values()]
+    # a chooser with one alternative has zeros only: it keeps one, so it counts as explained
+    bare = np.ones(len(rows), dtype=bool)
+    for at_, _ in found:
+        bare[at_] = False
+    found.append((np.flatnonzero(bare), np.zeros(len(rows))))
+    names = _term_names(bound.compiled)  # the first term names a bare row, whichever terms the chunk has
+    terms = [*cols_out, names[0] if names else fixed_name]
     return pl.DataFrame(
         {
-            "row": np.tile(np.arange(n), len(keep)),
+            "row": np.concatenate([at_ for at_, _ in found]),
             # gathered from the few names: string views share one buffer, where a numpy
             # string array would hold n copies at the longest name's width
-            "term": pl.Series(list(keep), dtype=pl.String).gather(np.repeat(np.arange(len(keep)), n)),
-            "value": np.concatenate(list(keep.values())),
+            "term": pl.Series(terms, dtype=pl.String).gather(
+                np.repeat(np.arange(len(terms)), [len(at_) for at_, _ in found])
+            ),
+            "value": np.concatenate([v[at_] for at_, v in found]),
         }
     )
 
@@ -485,10 +495,8 @@ def _finish(
     kind,
     streams,
     year,
-    X,
-    beta,
+    bound,
     fixed,
-    names,
     fixed_name: str,
     option_values,
     extra=None,
@@ -519,7 +527,7 @@ def _finish(
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
     # (choosers, columns) when each chooser holds alternatives of their own (two zone levels)
     value = lambda r, c: option_values[c] if option_values.ndim == 1 else option_values[r, c]
-    r = _reasons(X, beta, fixed, P, rr, jr, names, fixed_name, extra)
+    r = _reasons(bound, fixed, P, rr, jr, fixed_name, extra)
     reasons = r.with_columns(
         key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(value(rr, jr)).gather(r["row"])
     ).drop("row")
@@ -541,7 +549,7 @@ def _finish(
 # A model step's memory budget in MB (project.yaml chunk_mb:, or the step's own),
 # set by the project around the whole step, so every kind that runs run_named chunks.
 CHUNK_MB: ContextVar[float | None] = ContextVar("chunk_mb", default=None)
-_WORKING_COPIES = 4  # the design array, plus utilities, products and explain's sums
+_WORKING_COPIES = 12  # choosers x alternatives arrays: utilities, probabilities, sample, products
 
 
 @contextmanager
@@ -555,12 +563,33 @@ def chunked(mb: float | None) -> Iterator[None]:
 
 
 def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, **bind) -> int:
-    """How many choosers fit in `mb` megabytes: one chooser's design array (alternatives x
-    terms, float64) is measured on the first chooser, and a chunk holds a few working
-    copies of it."""
-    X = compiled.bind(ctx, choosers.head(1), **bind).X
-    per = max(int(np.prod(X.shape[1:])), 1) * X.itemsize * _WORKING_COPIES
+    """How many choosers fit in `mb` megabytes: what one chooser holds (its data and terms,
+    and a few numbers per alternative) is measured on the first chooser. Logsum models
+    score their pairs in blocks of their own (engine.LOGSUM_ROWS)."""
+    one = compiled.bind(ctx, choosers.head(1), **bind)
+    held = sum(
+        v.size for v in one._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (1,) and any(v.strides)
+    )
+    per = 8 * (held + one.J * _WORKING_COPIES)
     return max(int(mb * 2**20) // per, 1)
+
+
+def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator[pl.DataFrame]:
+    """The choosers, `rows` at a time. Choosers next to each other with the same value of the
+    column `together` stay in one chunk, which goes over `rows` when they alone do."""
+    n = choosers.height
+    if together is None:
+        starts = np.arange(n)
+    else:
+        starts = np.flatnonzero(choosers[together].rle_id().diff().fill_null(1).to_numpy())
+    i = 0
+    while i < n:
+        k = int(np.searchsorted(starts, i + rows, side="right")) - 1  # the last cut that fits
+        end = n if i + rows >= n else int(starts[k])
+        if end <= i:  # one group larger than a chunk
+            end = int(starts[k + 1]) if k + 1 < len(starts) else n
+        yield choosers.slice(i, end - i)
+        i = end
 
 
 def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:
@@ -595,6 +624,7 @@ def run_named(
     weight: str = "weight",
     entity: str | None = None,
     redraw=None,
+    together: str | None = None,
     shadow=None,
     stream: str | None = None,
 ) -> ChoiceResult:
@@ -605,7 +635,10 @@ def run_named(
     like a choice among entities, so a step can move each chooser with link:.
 
     redraw(P, choices, ids) -> choices lets a model kind draw some micro choices
-    again, from the same probabilities, before they are logged and explained.
+    again, from the same probabilities, before they are logged and explained. A redraw
+    that looks at several choosers at once needs them in one chunk: together names the
+    chooser column they share (a joint tour's candidates: tour), with their rows next to
+    each other.
 
     shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
     shadow_price block, added to the utilities of the model and its sample model
@@ -630,7 +663,7 @@ def run_named(
                     run_named(
                         compiled,
                         ctx,
-                        choosers.slice(i, rows),
+                        part,
                         year=year,
                         streams=streams,
                         kind=kind,
@@ -640,7 +673,7 @@ def run_named(
                         shadow=shadow,
                         stream=stream,
                     )
-                    for i in range(0, choosers.height, rows)
+                    for part in _chunks(choosers, rows, together)
                 ]
             return _concat_results(parts)
     bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow)
@@ -653,7 +686,7 @@ def run_named(
         assert bound._sp_term is not None  # binding with shadow prices sets it
         extra["shadow_price"] = (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)
     w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
-    names, ids = _term_names(compiled), bound.ids.astype(np.int64)
+    ids = bound.ids.astype(np.int64)
     if entity is not None:
         alt_ids = bound.alt_ids.astype(np.int64)
         return _finish(
@@ -666,10 +699,8 @@ def run_named(
             kind,
             streams,
             year,
-            bound.X,
-            bound.beta,
+            bound,
             fixed,
-            names,
             _fixed_name(compiled),
             alt_ids,
             extra,
@@ -690,10 +721,8 @@ def run_named(
         kind,
         streams,
         year,
-        bound.X,
-        bound.beta,
+        bound,
         fixed,
-        names,
         _fixed_name(compiled),
         np.arange(len(labels)),
         extra,
@@ -803,10 +832,8 @@ def run_entity(
         kind,
         streams,
         year,
-        bound.X,
-        bound.beta,
+        bound,
         bound.fixed,
-        names,
         _fixed_name(compiled),
         alt_ids,
         extra,
@@ -870,7 +897,6 @@ def run_match(
     reply = compile_model(m.spec, params)
     for c in (compiled, reply):
         c.allow_stranded = True  # a row may have nobody it would pair with
-    names = _term_names(compiled)
     stream = streams.step(f"{model.name}.match@{year}")
     if m.by:
         groups = choosers.select(m.by).unique().join(alternatives.select(m.by).unique(), on=list(m.by)).rows()
@@ -909,7 +935,7 @@ def run_match(
             LS = (top + np.log(ex.sum(axis=1, keepdims=True)))[:, 0]
         keep = keep_mask(model.chooser, a_ids[rows])  # whose reasons the log keeps (log: reasons:)
         rr, cr = (rows, cols) if keep is None else (rows[keep], cols[keep])
-        r = _reasons(bound.X, bound.beta, bound.fixed, np.nan_to_num(P), rr, cr, names, _fixed_name(compiled))
+        r = _reasons(bound, bound.fixed, np.nan_to_num(P), rr, cr, _fixed_name(compiled))
         reasons = r.with_columns(
             key=pl.Series(a_ids[rr]).gather(r["row"]), option=pl.Series(b_ids[cr]).gather(r["row"])
         ).drop("row")
