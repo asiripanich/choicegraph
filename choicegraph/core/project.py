@@ -47,7 +47,7 @@ import yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
-from ..spec import ChoiceModel, Lookup, Sample, SpecError, load_sample_spec, load_spec
+from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from ..timetable import Timetable
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
@@ -448,7 +448,7 @@ class Project:
             if sample:
                 if model.sample is None:
                     raise SpecError(f"{model.name}: a sample of {sample} needs the spec's sample: model to draw from")
-                drawn = Sample(int(sample), model.sample.spec)
+                drawn = replace(model.sample, size=int(sample))
             model = replace(model, sample=drawn)
             compiled = compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
         ctx = StepContext(self, self.declarations.packages[step.package], step, year, "micro")

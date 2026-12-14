@@ -165,8 +165,13 @@ sample: {size: 30, spec: work_location_sample.yaml}
 
 The sample model chooses among the same alternatives for the same choosers, reads the
 columns this model's `prepare:` makes, and has no `prepare:` or `sample:` of its own.
-It can share this model's coefficients file. Never more draws are made than there are
-alternatives. Each drawn alternative's utility gains `min(log(pick_count / prob), 60)`,
+It can share this model's coefficients file. A chooser never draws more often than
+there are alternatives. With `cap_at_available: true`, they also draw no more often
+than the number of alternatives the sample model makes available to them, as
+ActivitySim does when it drops zones with no size before it sets the sample size: a
+student with two high schools to choose from then draws twice, whatever `size` says.
+So few draws can give a result that differs from a choice among every alternative, so
+use it to match ActivitySim. Each drawn alternative's utility gains `min(log(pick_count / prob), 60)`,
 the correction for sampling (`pick_count` is how often it was drawn, `prob` its
 probability in the sample model); alternatives not drawn are unavailable, and logsums
 are worked out for drawn pairs only. The draws come from the model's own random

@@ -583,8 +583,10 @@ class BoundModel:
 
     def _draw_sample(self, draws: StepStream | None, unit: str | None, shadow: ShadowPrices | None = None) -> None:
         """Each chooser draws sample.size alternatives, with replacement, from the
-        sample model's probabilities (never more draws than alternatives, as in
-        ActivitySim). Alternatives not drawn become unavailable."""
+        sample model's probabilities, never more than there are alternatives. With
+        sample.cap_at_available, never more than the alternatives the sample model
+        makes available to them (ActivitySim drops zones with no size before it sets
+        the sample size). Alternatives not drawn become unavailable."""
         if draws is None:
             raise DataError(
                 f"{self.spec.name}: samples its alternatives, so it needs random draws "
@@ -601,8 +603,13 @@ class BoundModel:
             sb._sp_term = self._shadow_term(shadow)
         Q = sb.probabilities()
         assert self.spec.sample is not None
-        k = min(self.spec.sample.size, self.J)
-        self.picks, self.pick_prob = pick_counts(Q, draws.uniform(self.ids, k)), Q
+        count = sb.avail.sum(axis=1) if self.spec.sample.cap_at_available else np.full(self.n, self.J)
+        k = np.clip(count, 1, self.spec.sample.size)  # a row with nothing available draws once, of nothing
+        picks = np.zeros((self.n, self.J), dtype=np.int64)
+        for size in np.unique(k):
+            rows = np.flatnonzero(k == size)
+            picks[rows] = pick_counts(Q[rows], draws.uniform(self.ids[rows], int(size)))
+        self.picks, self.pick_prob = picks, Q
 
     def _warm_skims(self) -> None:
         """Ask a lazy skim store to read, up front, the skims this step declares

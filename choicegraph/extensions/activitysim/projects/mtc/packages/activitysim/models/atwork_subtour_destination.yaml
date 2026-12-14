@@ -8,7 +8,7 @@ alternatives_from: zones
 od: {orig: chooser.origin, period: MD}
 coefficients: atwork_subtour_destination.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: atwork_subtour_destination_sample.yaml}   # SAMPLE_SIZE
+sample: {size: 30, spec: atwork_subtour_destination_sample.yaml, cap_at_available: true}   # SAMPLE_SIZE
 
 prepare:
   derived:

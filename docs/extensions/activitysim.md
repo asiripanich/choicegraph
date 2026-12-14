@@ -168,10 +168,14 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
   (costPerMile) rather than the allocated vehicle's operating cost, and it leaves out
   prototype_mtc_extended's re-estimated non-mandatory scheduling and size terms.
 - Full parity over 40 seeds leaves seven cells over 3 standard errors (about 1
-  expected). Only high school distance is large (8 se) and it is not explained yet;
-  the others are TNC and walk trip shares, non-mandatory tours by TNC and with no
-  stops, and one school zone share. The part-time worker gap seen over 10 seeds was
-  chance: CDAP probabilities match ActivitySim's to 5e-8.
+  expected), all small: shared ride 3+, TNC and walk trip shares, non-mandatory tours
+  by shared ride 3+ and with no stops, eating out stops on school tours and one school
+  zone share. The part-time worker gap seen over 10 seeds was chance: CDAP
+  probabilities match ActivitySim's to 5e-8.
+- A destination model's `cap_at_available: true` draws as ActivitySim does, which is
+  no more often than the zones with size. With few such zones, such as two high
+  schools, the few draws move the result: MTC's mean distance to high school is 0.94
+  miles sampled and 0.965 choosing among every zone, in both.
 - Trip scheduling ports only the `choose_most_initial` departure mode, not
   `drop_and_cleanup`, the stop duration and relative modes or logic version 2.
 
