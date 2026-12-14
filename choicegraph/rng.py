@@ -62,11 +62,12 @@ class StepStream:
 
         k is a count (draws 0 to k - 1) or an array of draw keys, one per column:
         column j then depends only on ids[i] and k[j], not on its place or on the other
-        columns (alt_keys names alternatives this way)."""
+        columns (alt_keys names alternatives this way). An array (len(ids), columns) of keys
+        gives each row its own."""
         ids = np.asarray(ids).astype(np.uint64)
         draws = np.arange(k, dtype=np.uint64) if isinstance(k, (int, np.integer)) else np.asarray(k, dtype=np.uint64)
         with np.errstate(over="ignore"):
-            x = _mix(ids[:, None] * _GOLDEN ^ self.key) + draws[None, :] * _M1
+            x = _mix(ids[:, None] * _GOLDEN ^ self.key) + (draws if draws.ndim == 2 else draws[None, :]) * _M1
         bits = _mix(x) >> np.uint64(11)  # top 53 bits
         # the highest bits round to 1.0, whose error term would be infinite: keep below 1
         return np.minimum((bits.astype(np.float64) + 0.5) / float(1 << 53), _BELOW_ONE)
@@ -195,12 +196,12 @@ def pick_with_errors(
     exactly (_eet). Large problems run in a compiled loop on all cores that keeps nothing
     of size (n, J) besides U; it and the numpy branch below make the same draws, and could
     differ only where two totals are equal to the last bit of a logarithm."""
-    n, J = U.shape
+    n, J = U.shape  # keys may be (n, J) too, when each row holds alternatives of its own
     ids = np.asarray(ids).astype(np.uint64)
     keys = np.asarray(keys, dtype=np.uint64)
     if nests is not None and not len(nests.parent):
         nests = None
-    if U.size < PARALLEL_PICK_MIN:
+    if U.size < PARALLEL_PICK_MIN or keys.ndim == 2:
         if not U.size:
             return np.zeros(n, dtype=np.int64), np.full(n, np.inf)
         T = U + error_terms(ids, keys, stream, nests)

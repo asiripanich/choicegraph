@@ -76,6 +76,7 @@ quickstart
 concepts/index
 models/index
 skims
+two-zone
 cli
 performance
 ```

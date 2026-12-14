@@ -21,6 +21,7 @@ import ast
 import functools
 import itertools
 import copy
+import warnings
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,6 +58,7 @@ from .spec import (
     _walk_own,
     prune,
 )
+from .twozone import TwoZoneSkims
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -801,6 +803,10 @@ class BoundModel:
         else:
             self.alt_names = self.spec.alternative_names
         self.J = len(self.alt_names)
+        # two zone levels: a sampled model holds only the zones each chooser drew, as rows
+        # of the alternatives table, (n, J) like alt_ids; every_alt_id is the whole table's
+        self.drawn: np.ndarray | None = None
+        self.every_alt_id: Any = getattr(self, "alt_ids", None)
         self.picks: np.ndarray | None = None  # times each alternative was drawn (sample:)
         self.pick_prob: np.ndarray | None = None  # its probability in the sample model
         if build:
@@ -844,6 +850,27 @@ class BoundModel:
         sampler = self.compiled.submodels.get(SAMPLE_KEY)
         if sampler is None:
             raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
+        assert self.spec.sample is not None
+        poisson = (self.spec.sample.method or self._sample_method or SAMPLE_METHODS[0]) == "poisson"
+        if isinstance(self.ctx.skims, TwoZoneSkims) and self.spec.alternatives_from == self.ctx.zones:
+            from . import zonesample
+
+            # a Poisson sample draws every zone on its own, so it scores every small zone
+            parts = (
+                "a Poisson sample draws each zone on its own"
+                if poisson
+                else zonesample.split(sampler.spec, self.ctx.skims)
+            )
+            if isinstance(parts, zonesample.Split):
+                drawn = zonesample.draw(parts, sampler, self, draws.uniform, shadow)
+                self._hold_drawn(drawn.at)
+                self.picks, self.pick_prob = drawn.counts, drawn.prob
+                return
+            warnings.warn(
+                f"{self.spec.name}: its sample model {sampler.spec.name} scores all {self.J} zones for every "
+                f"chooser, not the large zones: {parts}",
+                stacklevel=2,
+            )
         sb = sampler.bind(self.ctx, self.choosers, apply_filter=False, unit=unit)
         if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
             raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
@@ -851,10 +878,9 @@ class BoundModel:
             sb.utilities()
             sb._sp_term = self._shadow_term(shadow)
         Q = sb.probabilities()
-        assert self.spec.sample is not None
         count = sb.avail.sum(axis=1) if self.spec.sample.cap_at_available else np.full(self.n, self.J)
         k = np.clip(count, 1, self.spec.sample.size)  # a row with nothing available draws once, of nothing
-        if (self.spec.sample.method or self._sample_method or SAMPLE_METHODS[0]) == "poisson":
+        if poisson:
             self.picks, self.pick_prob = self._poisson_sample(draws, Q, k)
             return
         picks = np.zeros((self.n, self.J), dtype=np.int64)
@@ -862,6 +888,23 @@ class BoundModel:
             rows = np.flatnonzero(k == size)
             picks[rows] = pick_counts(Q[rows], draws.uniform(self.ids[rows], int(size)))
         self.picks, self.pick_prob = picks, Q
+
+    def _hold_drawn(self, at: np.ndarray) -> None:
+        """Keep only the alternatives drawn: column k of row i is row at[i, k] of the table."""
+        self.drawn, self.alt_ids = at, self.alt_ids[at]
+        self.J = at.shape[1]
+        self.alt_names = tuple(range(self.J))  # columns hold different zones in each row
+
+    def _per_row(self, values: np.ndarray) -> np.ndarray:
+        """Values per alternative as (1, J), or the (n, J) of a model that holds only drawn ones."""
+        return values if values.ndim == 2 else values[None, :]
+
+    def _needs_all(self, what: str) -> None:
+        if self.drawn is not None:
+            raise SpecError(
+                f"{self.spec.name}: {what} needs every zone, but with two zone levels a sampled model "
+                f"holds only the zones each chooser drew"
+            )
 
     def _poisson_sample(self, draws: StepStream, Q: np.ndarray, k: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         with np.errstate(divide="ignore"):  # Q of 1: log(0), and q comes out 1
@@ -935,7 +978,7 @@ class BoundModel:
             out = col(ctx.zone_values(ref.name, self._od("orig")))
         elif ref.ns == "dest":
             if template:
-                out = ctx.zone_values(ref.name, self.alt_ids)[None, :]
+                out = self._per_row(ctx.zone_values(ref.name, self.alt_ids))
             else:
                 out = ctx.zone_values(ref.name, self._od("dest"))
         elif ref.ns == "od":
@@ -945,7 +988,7 @@ class BoundModel:
                 out = self._skims(ref).lookup(
                     ref.name,
                     np.broadcast_to(orig[:, None], shape),
-                    np.broadcast_to(self.alt_ids[None, :], shape),
+                    np.broadcast_to(self._per_row(self.alt_ids), shape),
                     period.broadcast(shape),
                 )
             else:
@@ -954,14 +997,18 @@ class BoundModel:
             if not self.spec.alternatives_from:
                 raise SpecError(f"{ref} needs alternatives_from")
             vals = ctx.table(self.spec.alternatives_from)[ref.name].to_numpy()
-            out = vals[None, :] if template else np.broadcast_to(vals[None, :], (self.n, self.J))
+            vals = vals[None, :] if self.drawn is None else vals[self.drawn]
+            out = vals if template else np.broadcast_to(vals, (self.n, self.J))
         elif ref.ns in ("do", "od_back", "do_out"):  # the return leg and the other two direction x period legs
             back = ref.ns in ("do", "od_back")
             per = self._od("back_period" if back else "period")
             outbound = ref.ns == "od_back"  # origin -> destination, else destination -> origin
             if template:  # each alternative is the destination
                 shape = (self.n, self.J)
-                o, d = np.broadcast_to(self._od("orig")[:, None], shape), np.broadcast_to(self.alt_ids[None, :], shape)
+                o, d = (
+                    np.broadcast_to(self._od("orig")[:, None], shape),
+                    np.broadcast_to(self._per_row(self.alt_ids), shape),
+                )
                 o, d = (o, d) if outbound else (d, o)
                 out = self._skims(ref).lookup(ref.name, o, d, per.broadcast(shape))
             else:
@@ -973,7 +1020,7 @@ class BoundModel:
                 shape = (self.n, self.J)
                 out = self._skims(ref).lookup(
                     ref.name,
-                    np.broadcast_to(self.alt_ids[None, :], shape),
+                    np.broadcast_to(self._per_row(self.alt_ids), shape),
                     np.broadcast_to(primary[:, None], shape),
                     period.broadcast(shape),
                 )
@@ -984,7 +1031,7 @@ class BoundModel:
             per = self._od(per_key)
             leg_shape: tuple[int, ...] = (self.n, self.J) if template else (self.n,)
             o, d = (
-                np.broadcast_to(e[None, :] if is_alt else (e[:, None] if template else e), leg_shape)
+                np.broadcast_to(self._per_row(e) if is_alt else (e[:, None] if template else e), leg_shape)
                 for e, is_alt in (self._end(frm, template), self._end(to, template))
             )
             out = _leg_lookup(self._skims(ref), ref.name, o, d, per.broadcast(leg_shape) if template else per)
@@ -1010,6 +1057,14 @@ class BoundModel:
             out[part] = sub.bind(self.ctx, rows_of(part), apply_filter=False, unit=unit).logsums()
         return out
 
+    def _table_rows(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+        """The row of the alternatives table in each (row, column)."""
+        return cols if self.drawn is None else self.drawn[rows, cols]
+
+    def _ids_at(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+        """The alternative's id in each (row, column)."""
+        return self.alt_ids[cols] if self.drawn is None else self.alt_ids[rows, cols]
+
     def _submodel_logsum(self, name: str, template: bool) -> np.ndarray:
         sub = self.compiled.submodels[name]
         given = getattr(self.spec, "logsum_inputs", {}).get(name) or {}
@@ -1027,7 +1082,7 @@ class BoundModel:
             rows, cols = np.nonzero(self.picks)
             out = np.zeros((self.n, self.J))
             if rows.size:
-                pairs = lambda s: choosers[rows[s]].with_columns(pl.Series(dest.name, self.alt_ids[cols[s]]))
+                pairs = lambda s: choosers[rows[s]].with_columns(pl.Series(dest.name, self._ids_at(rows[s], cols[s])))
                 out[rows, cols] = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
             return out
 
@@ -1049,8 +1104,12 @@ class BoundModel:
             out = np.zeros((self.n, self.J))
             if rows.size:
                 base = choosers.drop([c for c in inputs if c in choosers.columns])
-                drawn = {c: alts[ref.name].to_numpy() for c, ref in inputs.items()}
-                pairs = lambda s: base[rows[s]].with_columns([pl.Series(c, v[cols[s]]) for c, v in drawn.items()])
+                pairs = lambda s: base[rows[s]].with_columns(
+                    [
+                        pl.Series(c, alts[ref.name].to_numpy()[self._table_rows(rows[s], cols[s])])
+                        for c, ref in inputs.items()
+                    ]
+                )
                 out[rows, cols] = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
             return out
         keys = pl.DataFrame({col: alts[ref.name] for col, ref in inputs.items()})
@@ -1335,6 +1394,7 @@ class BoundModel:
         """The spec's shadow_price.target per segment and zone, shape (segments, zones),
         unscaled. The target is evaluated for one chooser of each segment, since it may
         differ only by segment and zone; a segment with no chooser gets zeros."""
+        self._needs_all("a shadow price target")
         sp = self.spec.shadow_price
         if sp is None:
             raise SpecError(f"{self.spec.name}: the spec has no shadow_price block")
@@ -1355,7 +1415,8 @@ class BoundModel:
 
     def _shadow_term(self, prices: ShadowPrices) -> np.ndarray:
         """Each chooser's shadow price per alternative, by the chooser's segment."""
-        return prices.aligned(self.alt_ids)[prices.segment_codes(self.shadow_segments())]
+        values, codes = prices.aligned(self.every_alt_id), prices.segment_codes(self.shadow_segments())
+        return values[codes] if self.drawn is None else values[codes[:, None], self.drawn]
 
     def with_shadow(self, prices: ShadowPrices | None) -> "BoundModel":
         """The same bound model with other shadow prices. The terms and
@@ -1376,6 +1437,7 @@ class BoundModel:
 
     def attraction_matrix(self, weight: str | None = None, segments=None) -> np.ndarray:
         """Modelled attractions, sum of weight x P(zone), shape (segments, zones)."""
+        self._needs_all("attraction_matrix()")
         w = np.ones(self.n) if weight is None else self._weights(weight)
         labels = self.shadow_segments().astype(str)
         segments = tuple(sorted(set(labels.tolist()))) if segments is None else tuple(map(str, segments))
@@ -1391,6 +1453,7 @@ class BoundModel:
         shadow price segment): sum of weight x P(zone)."""
         if not self.spec.alternatives_from:
             raise SpecError(f"{self.spec.name}: attractions() needs a destination model")
+        self._needs_all("attractions()")
         w = np.ones(self.n) if weight is None else self._weights(weight)
         P = self.probabilities()
         if by is None and self.spec.shadow_price is not None and self.spec.shadow_price.segment is not None:
@@ -1476,6 +1539,7 @@ class BoundModel:
         )
 
     def probabilities_frame(self) -> pl.DataFrame:
+        self._needs_all("probabilities_frame()")
         P = self.probabilities()
         return pl.DataFrame({self.id_col: self.ids, **{str(a): P[:, j] for j, a in enumerate(self.alt_names)}})
 
@@ -1488,6 +1552,8 @@ class BoundModel:
             idx = self.pick_with_errors(stream)[0]
         else:
             raise ValueError(f"unknown method {method!r}")
+        if self.drawn is not None:
+            return self._ids_at(np.arange(self.n), idx)
         return np.asarray(self.alt_names)[idx]
 
     def pick_with_errors(self, stream: StepStream, rows: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
@@ -1508,6 +1574,7 @@ class BoundModel:
 
     def enumerate(self, weights: str | None = None) -> pl.DataFrame:
         """Sample enumeration: expected choices, no random draws."""
+        self._needs_all("enumerate()")
         w = np.ones(self.n) if weights is None else self._weights(weights)
         return pl.DataFrame({"alternative": [str(a) for a in self.alt_names], "expected": w @ self.probabilities()})
 
@@ -1528,6 +1595,7 @@ class BoundModel:
         drops small branches, then rescales the survivors so each parent row
         keeps its total weight.
         """
+        self._needs_all("branch()")
         W = self._weights(weight)[:, None] * self.probabilities()
         if min_weight > 0:
             parent = W.sum(axis=1, keepdims=True)
@@ -1554,6 +1622,7 @@ class BoundModel:
 
     def expected(self, values: dict) -> np.ndarray:
         """Expected value per row, e.g. expected tours from a frequency model."""
+        self._needs_all("expected()")
         v = np.array([values[a] for a in self.alt_names], dtype=float)
         return self.probabilities() @ v
 
@@ -1563,6 +1632,7 @@ class BoundModel:
         Keys are chooser columns or "alternative". fused.py does the same for
         destination x mode in one compiled pass, straight into dense matrices.
         """
+        self._needs_all("aggregate()")
         W = (self._weights(weight)[:, None] * self.probabilities()).ravel()
         cols = {}
         for k in by:
@@ -1659,6 +1729,7 @@ class BoundModel:
 
     def design_matrix(self, choices: pl.DataFrame | None = None) -> pl.DataFrame:
         """Long (chooser x alternative) table for estimation software."""
+        self._needs_all("design_matrix()")
         names = self.compiled.coef_names
         X = self.X.reshape(-1, len(names))
         long = pl.DataFrame(

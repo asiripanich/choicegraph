@@ -27,9 +27,9 @@ def store(folder, zones, scale=1.0):
 
 def test_parse_takes_one_store_or_years():
     assert parse_catalog(None, "p") == {}
-    assert parse_catalog("skims/base", "p") == {EVERY_YEAR: ("skims/base", [])}
+    assert parse_catalog("skims/base", "p") == {EVERY_YEAR: ("skims/base", [], None)}
     got = parse_catalog({2026: "a", 2036: {"store": "b", "omx": "b.omx"}}, "p")
-    assert got == {2026: ("a", []), 2036: ("b", ["b.omx"])}
+    assert got == {2026: ("a", [], None), 2036: ("b", ["b.omx"], None)}
 
 
 @pytest.mark.parametrize(
@@ -49,7 +49,7 @@ def test_parse_names_the_problem(raw, message):
 
 def test_a_year_reads_the_latest_store_at_or_before_it(tmp_path):
     zones = [1, 2, 3]
-    cat = build_catalog({2026: ("a", []), 2036: ("b", [])}, tmp_path, {})
+    cat = build_catalog({2026: ("a", [], None), 2036: ("b", [], None)}, tmp_path, {})
     store(tmp_path / "a", zones)
     store(tmp_path / "b", zones, scale=2.0)
     assert cat.for_year(2031).lookup("dist", [1], [3], "AM")[0] == 2.0
@@ -84,7 +84,7 @@ def test_options_fill_paths_and_omx_converts_on_first_use(tmp_path, monkeypatch)
         store(folder, [1, 2])
 
     monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
-    cat = build_catalog({2026: ("{out}", ["{data}/skims.omx"])}, tmp_path, {"out": "store", "data": "in"})
+    cat = build_catalog({2026: ("{out}", ["{data}/skims.omx"], None)}, tmp_path, {"out": "store", "data": "in"})
     assert not made  # nothing opens until a year needs it
     assert cat.for_year(2026).lookup("dist", [1], [2], "AM")[0] == 1.0
     cat.for_year(2027)
@@ -93,8 +93,8 @@ def test_options_fill_paths_and_omx_converts_on_first_use(tmp_path, monkeypatch)
 
 def test_unknown_option_and_missing_store_are_errors(tmp_path):
     with pytest.raises(SpecError, match=r"names options \['data'\]"):
-        build_catalog({2026: ("{data}/s", [])}, tmp_path, {})
-    cat = build_catalog({2026: ("nowhere", [])}, tmp_path, {})
+        build_catalog({2026: ("{data}/s", [], None)}, tmp_path, {})
+    cat = build_catalog({2026: ("nowhere", [], None)}, tmp_path, {})
     with pytest.raises(DataError, match="not a skim store"):
         cat.for_year(2026)
 

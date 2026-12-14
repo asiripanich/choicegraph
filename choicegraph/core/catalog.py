@@ -7,6 +7,9 @@ year at or before it, so a 2031 run with stores for 2026 and 2036 reads 2026's:
       2026: skims/2026_base
       2036: {store: skims/2036, omx: assign/2036.omx}   # converted on first use
 
+With zones at two levels (docs/two-zone.md), store: holds the skims between large zones
+and small_zones: the folder with the small zones and the skims between pairs of them.
+
 A single path serves every year (`skims: skims/base`). Paths are relative to the
 project folder and may name project options in braces (`{data_dir}/skims.omx`),
 so `choicegraph run --option data_dir=...` moves them. Stores are opened once,
@@ -46,6 +49,7 @@ class SkimSource:
     omx: list[Path] = field(default_factory=list)  # converted into store when it has no manifest
     skims: Skims | None = None  # in-memory skims, or the store once opened
     digest: str | None = None  # the store's digest, once read
+    small_zones: Path | None = None  # two zone levels: the small zones laid over the store
 
     def open(self) -> Skims:
         if self.skims is None:
@@ -57,6 +61,10 @@ class SkimSource:
                     raise DataError(f"skims: {self.store} is not a skim store (no manifest.json) and names no omx:")
                 convert_omx([str(p) for p in self.omx], self.store)
             self.skims = SkimStore(self.store)
+            if self.small_zones is not None:
+                from ..twozone import SmallZones, TwoZoneSkims
+
+                self.skims = TwoZoneSkims(self.skims, SmallZones.open(self.small_zones))
         return self.skims
 
     def describe(self) -> tuple[str, str | None]:
@@ -68,7 +76,9 @@ class SkimSource:
 
             self.open()
             self.digest = store_digest(self.store)
-        return str(self.store), self.digest
+            if self.small_zones is not None:
+                self.digest += "+" + store_digest(self.small_zones)
+        return str(self.store) if self.small_zones is None else f"{self.store}+{self.small_zones}", self.digest
 
 
 @dataclass
@@ -114,7 +124,7 @@ class SkimCatalog:
 
         version = SkimVersion(self.next_iteration(year), Path(folder), store_digest(folder), SkimStore(folder))
         base = self.base(year)
-        if base is not None and not np.array_equal(np.asarray(base.zone_ids), version.store.zone_ids):
+        if base is not None and not np.array_equal(np.asarray(base.whole.zone_ids), version.store.zone_ids):
             raise DataError(f"skim version {folder} has other zone ids than the skims of {year}")
         self._versions.setdefault(year, []).append(version)
         if keep is not None:
@@ -148,9 +158,11 @@ class SkimCatalog:
             key = (year, newest.iteration)
             if key not in self._stacks:
                 from ..skimstore import SkimStack, SkimStore
+                from ..twozone import TwoZoneSkims
 
                 self._stacks = {k: v for k, v in self._stacks.items() if k[0] != year}
-                self._stacks[key] = SkimStack(self.base(year), cast(SkimStore, newest.store))
+                base, store = self.base(year), cast(SkimStore, newest.store)
+                self._stacks[key] = base.over(store) if isinstance(base, TwoZoneSkims) else SkimStack(base, store)
             return self._stacks[key]
         found = self.entry(year)
         if found is not None:
@@ -186,15 +198,19 @@ class MissingSkims:
         raise DataError(self._message)
 
 
-def parse_catalog(raw, where: str) -> dict[int | None, tuple[str, list[str]]]:
-    """project.yaml's skims: as {year (None: every year): (store, [omx, ...])}, unformatted."""
+# an entry of skims:, unformatted: (store, [omx, ...], small_zones or None)
+Entry = tuple[str, list[str], str | None]
+
+
+def parse_catalog(raw, where: str) -> dict[int | None, Entry]:
+    """project.yaml's skims: as {year (None: every year): its entry}."""
     if raw is None:
         return {}
     if isinstance(raw, str):
         return {EVERY_YEAR: _entry(raw, f"{where}: skims")}
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: skims must be a store folder or a mapping of years to stores")
-    out: dict[int | None, tuple[str, list[str]]] = {}
+    out: dict[int | None, Entry] = {}
     for year, entry in raw.items():
         if isinstance(year, bool) or not isinstance(year, int):
             raise SpecError(f"{where}: skims: {year!r} is not a year; write years as whole numbers (2026:)")
@@ -202,24 +218,27 @@ def parse_catalog(raw, where: str) -> dict[int | None, tuple[str, list[str]]]:
     return out
 
 
-def _entry(entry, where: str) -> tuple[str, list[str]]:
+def _entry(entry, where: str) -> Entry:
     if isinstance(entry, str):
-        return entry, []
+        return entry, [], None
     if isinstance(entry, dict):
-        unknown = set(entry) - {"store", "omx"}
+        unknown = set(entry) - {"store", "omx", "small_zones"}
         if unknown:
-            raise SpecError(f"{where} has unknown keys {sorted(unknown)}; allowed: store, omx")
+            raise SpecError(f"{where} has unknown keys {sorted(unknown)}; allowed: store, omx, small_zones")
         if not isinstance(entry.get("store"), str):
             raise SpecError(f"{where}: store: names the skim store folder")
         omx = entry.get("omx") or []
         omx = [omx] if isinstance(omx, str) else list(omx)
         if not all(isinstance(p, str) for p in omx):
             raise SpecError(f"{where}: omx: is a file or a list of files")
-        return entry["store"], omx
+        small = entry.get("small_zones")
+        if small is not None and not isinstance(small, str):
+            raise SpecError(f"{where}: small_zones: names the small zones folder")
+        return entry["store"], omx, small
     raise SpecError(f"{where}: give a store folder, or store: and omx:")
 
 
-def build_catalog(spec: dict[int | None, tuple[str, list[str]]], root: Path, options: dict) -> SkimCatalog:
+def build_catalog(spec: dict[int | None, Entry], root: Path, options: dict) -> SkimCatalog:
     """Fill each path's {option} from the project's options and open nothing yet."""
 
     def path(text: str, year) -> Path:
@@ -230,6 +249,8 @@ def build_catalog(spec: dict[int | None, tuple[str, list[str]]], root: Path, opt
         return root / text.format(**{n: options[n] for n in names})
 
     cat = SkimCatalog()
-    for year, (store, omx) in spec.items():
-        cat.add(year, SkimSource(path(store, year), [path(p, year) for p in omx]))
+    for year, (store, omx, small) in spec.items():
+        source = SkimSource(path(store, year), [path(p, year) for p in omx])
+        source.small_zones = None if small is None else path(small, year)
+        cat.add(year, source)
     return cat

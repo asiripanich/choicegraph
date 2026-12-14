@@ -32,14 +32,39 @@ from typing import Any
 
 import numpy as np
 
-from .data import DataError, PeriodGroups, Skims, gather_od
+from .data import DataError, PeriodGroups, Skims
 
 FORMAT = "choicegraph-skims/1"
 ALL = "ALL"
 
 
 # ------------------------------------------------------------------ reading
-class SkimStore(Skims):
+class IndexedSkims(Skims):
+    """Skims that find zones in a table indexed by id, when ids are small integers
+    (typical): O(1) and vectorised."""
+
+    def __init__(self, zone_ids, matrices: dict[tuple[str, str], np.ndarray]):
+        super().__init__(zone_ids, matrices)
+        ids = self.zone_ids
+        self._dense = None
+        if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
+            self._dense = np.full(int(ids.max()) + 1, -1, np.int64)
+            self._dense[ids] = np.arange(len(ids))
+
+    def positions(self, zones) -> np.ndarray:
+        zones = np.asarray(zones)
+        if self._dense is not None and zones.dtype.kind in "iu":
+            flat = zones.ravel()
+            if flat.size and (flat.min() < 0 or flat.max() >= len(self._dense)):
+                raise DataError(_bad_zones(flat, self._dense))
+            pos = self._dense[flat]
+            if (pos < 0).any():
+                raise DataError(_bad_zones(flat, self._dense))
+            return pos.reshape(zones.shape)
+        return super().positions(zones)
+
+
+class SkimStore(IndexedSkims):
     """Lazy, read-only, shareable skims. Drop-in for ``Skims`` in a DataContext.
 
     Nothing is read when the store opens. ``matrix()`` maps the file the first
@@ -66,12 +91,6 @@ class SkimStore(Skims):
         super().__init__(np.load(self.folder / "zones.npy"), self._open)
         self.dtype = np.dtype(self.manifest["dtype"])
         self.shape = tuple(self.manifest["shape"])
-        ids = self.zone_ids
-        # dense id -> row table when ids are small integers (typical): O(1) and vectorised
-        self._dense = None
-        if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
-            self._dense = np.full(int(ids.max()) + 1, -1, np.int64)
-            self._dense[ids] = np.arange(len(ids))
 
     # -- Skims interface --------------------------------------------------
     def names(self) -> set[str]:
@@ -99,27 +118,9 @@ class SkimStore(Skims):
             self._open[key] = m
         return m
 
-    def positions(self, zones) -> np.ndarray:
-        zones = np.asarray(zones)
-        if self._dense is not None and zones.dtype.kind in "iu":
-            flat = zones.ravel()
-            if flat.size and (flat.min() < 0 or flat.max() >= len(self._dense)):
-                raise DataError(_bad_zones(flat, self._dense))
-            pos = self._dense[flat]
-            if (pos < 0).any():
-                raise DataError(_bad_zones(flat, self._dense))
-            return pos.reshape(zones.shape)
-        return super().positions(zones)
-
-    def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+    def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
         if isinstance(period, PeriodGroups):  # periods factorised once per bind
-            o, d = self.positions(orig).ravel(), self.positions(dest).ravel()
-            out = np.empty(o.shape, dtype=float)
-            for label, rows in period.rows():
-                if len(rows):
-                    gather_od(self.matrix(name, label), o, d, rows, out)
-            return out.reshape(np.shape(orig))
-        o, d = self.positions(orig), self.positions(dest)
+            return super().gather(name, o, d, period)
         period = np.asarray(period)
         if period.ndim == 0:
             return self.matrix(name, str(period))[o, d].astype(float)
@@ -313,7 +314,7 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
     dst.mkdir(parents=True, exist_ok=True)
     (dst / "manifest.json").unlink(missing_ok=True)
     m = json.loads(want)
-    for f in ["zones.npy"] + [e["file"] for e in m["matrices"]]:
+    for f in m.get("files") or ["zones.npy"] + [e["file"] for e in m["matrices"]]:
         s, d = src / f, dst / f
         if not d.exists() or d.stat().st_size != s.stat().st_size:
             shutil.copyfile(s, d)
