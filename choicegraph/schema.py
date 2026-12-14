@@ -22,6 +22,8 @@ from pathlib import Path
 
 import yaml
 
+from .yaml_lines import read_yaml
+
 from .spec import SpecError
 
 DRAFT = "http://json-schema.org/draft-07/schema#"
@@ -536,7 +538,7 @@ def check(path: str | Path, kind: str) -> list[str]:
 
     path = Path(path)
     try:
-        data = yaml.safe_load(path.read_text())
+        data = read_yaml(path)
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         where = f"{path}:{mark.line + 1}" if mark is not None else str(path)

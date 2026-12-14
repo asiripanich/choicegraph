@@ -38,13 +38,12 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import yaml
 
 from ..data import DataError
 from ..engine import CompiledModel, compile_model
 from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
 from ..rng import RandomStreams, pick
-from ..yaml_lines import at_file
+from ..yaml_lines import at_file, read_yaml
 from ..spec import (
     AT,
     FUNCTIONS,
@@ -352,7 +351,7 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
 
 
 def _load_model(path: Path, filter: str | None, name: str | None):
-    raw = yaml.safe_load(path.read_text())
+    raw = read_yaml(path)
     if (filter is not None or name is not None) and (
         raw.get("type") == "joint" or ("chooser" in raw and "utility" in raw)
     ):
