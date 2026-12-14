@@ -43,8 +43,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import yaml
-
+from .._yaml import load_yaml
 from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
@@ -283,19 +282,19 @@ def load_package(roots: str | Path | list) -> PackageDecl:
 
 def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
     text = path.read_text()
-    raw = yaml.safe_load(text) or {}
+    raw = load_yaml(text) or {}
     lines = key_lines(text)
     name = raw.get("package") or path.parent.name
     decl_raw = dict(raw)
     ent_path = find("entities.yaml")
     if ent_path is not None:
-        extra = yaml.safe_load(ent_path.read_text()) or {}
+        extra = load_yaml(ent_path.read_text()) or {}
         for k in ("entities",):
             clash = set(extra.get(k) or {}) & set(decl_raw.get(k) or {})
             if clash:
                 raise SpecError(f"{name}: {k} {sorted(clash)} are declared in both package.yaml and entities.yaml")
             decl_raw[k] = {**(decl_raw.get(k) or {}), **(extra.get(k) or {})}
-    if "links" in decl_raw or (ent_path is not None and "links" in (yaml.safe_load(ent_path.read_text()) or {})):
+    if "links" in decl_raw or (ent_path is not None and "links" in (load_yaml(ent_path.read_text()) or {})):
         raise SpecError(
             f"{name}: links are declared under the entity that holds them "
             f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list"
@@ -418,7 +417,7 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
     path = find("summaries.yaml")
     if path is not None:
         with at_file(path):
-            summaries = parse_summaries(yaml.safe_load(path.read_text()) or {}, f"{name}/summaries.yaml")
+            summaries = parse_summaries(load_yaml(path.read_text()) or {}, f"{name}/summaries.yaml")
     return PackageDecl(
         name,
         roots,
@@ -520,7 +519,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
         path = find(file)
         if path is None or not key:
             raise SpecError(f"{where}: od_matrices classes: {classes!r} should name file.yaml#key in the package")
-        classes = (yaml.safe_load(path.read_text()) or {}).get(key)
+        classes = (load_yaml(path.read_text()) or {}).get(key)
         if classes is None:
             raise SpecError(f"{where}: od_matrices classes: {file} has no {key}:")
     if not isinstance(classes, dict) or not classes:

@@ -33,6 +33,7 @@ dev = [
     "types-pyyaml>=6.0.12.20261206",
     "pytest-cov>=7.1.0",
     "aequilibrae>=1.7.2; sys_platform == 'linux'",   # so that CI tests the extension; no macOS wheels
+    "pytest-xdist>=3.9.0",
 ]
 docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
 
@@ -45,7 +46,7 @@ include = ["choicegraph*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--durations=5"
+addopts = "--durations=5 -n auto --dist worksteal"   # tests run on every core (pytest-xdist); -n 0 runs them in one process, for pdb
 
 [tool.ruff]
 target-version = "py311"
