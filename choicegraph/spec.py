@@ -826,6 +826,7 @@ class _Attributes:
         self.names = set(common).union(*(set(d) for d in self.defs.values()))
         self.trees: dict[tuple, ast.AST] = {}  # one tree per distinct value, shared by the alternatives
         self.memo: dict[tuple, ast.AST | None] = {}
+        self.parsed: dict[int, tuple[set[str], dict]] = {}  # definition -> what it reads, trees by those values
         self.reads: dict[str, set[str]] = {}  # attribute -> the attributes its values read
         self.active: list[tuple] = []
 
@@ -856,8 +857,16 @@ class _Attributes:
         if (alt, name) in self.active:
             chain = " -> ".join(n for _, n in self.active[self.active.index((alt, name)) :])
             raise SpecError(f"{d.where}: attributes read each other in a loop: {chain} -> {name}")
+        per_alt = d.var and re.search(rf"\b{d.var}\b", str(d.source))
         self.active.append((alt, name))
-        reads: set[str] = set()
+        if not per_alt and id(d) in self.parsed:  # parsed already: the same if what it reads is
+            reads, seen = self.parsed[id(d)]
+            key = tuple(id(self.value(alt, n)) for n in sorted(reads))
+            if key in seen:
+                self.active.pop()
+                self.memo[alt, name] = seen[key]
+                return seen[key]
+        reads = set()
         names = self.view(alt)
         loop = (d.var, cast(str, alt)) if d.var else None
         tree: ast.AST | None = _parse_expr(d.source, d.where, names, loop, reads)
@@ -869,9 +878,16 @@ class _Attributes:
         if names.dropped and _is_zero(tree):
             tree = None
         else:
-            own_alt = alt if d.var and re.search(rf"\b{d.var}\b", str(d.source)) else None
-            signature = (name, id(d), own_alt, tuple(sorted((n, id(self.memo[alt, n])) for n in reads)))
+            signature = (
+                name,
+                id(d),
+                alt if per_alt else None,
+                tuple((n, id(self.memo[alt, n])) for n in sorted(reads)),
+            )
             tree = self.trees.setdefault(signature, tree)
+        if not per_alt:
+            seen = self.parsed.setdefault(id(d), (reads, {}))[1]
+            seen[tuple(id(self.memo[alt, n]) for n in sorted(reads))] = tree
         self.memo[alt, name] = tree
         return tree
 
@@ -974,10 +990,12 @@ def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
             data = ast.BinOp(data, ast.Add(), extra)
         _fix_locations(data)
         shown = None if key is None else key.split(AT)[0]
-        d_text = _unparse(data)
-        if isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
+        attribute = getattr(data, "_local_key", None)
+        d_text = attribute[0] if attribute else _unparse(data)
+        if not attribute and isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
             d_text = f"({d_text})"  # b * (x + 1), not b * x + 1
-        text = _unparse(data) if shown is None else (shown if _is_one(data) else f"{shown} * {d_text}")
+        bare = attribute[0] if attribute else _unparse(data)
+        text = bare if shown is None else (shown if not attribute and _is_one(data) else f"{shown} * {d_text}")
         if alt is not None:
             text = f"{text}{AT}{alt}"
         terms.append(Term(key, Expr(_unparse(data), data), text))
