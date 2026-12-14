@@ -3,6 +3,7 @@
 import shutil
 from pathlib import Path
 
+import choicegraph
 from choicegraph.cli import main as cli
 from choicegraph.core.graph import describe, to_dot, to_html, to_json, to_mermaid, to_svg
 
@@ -74,6 +75,28 @@ def test_cli(tmp_path, capsys):
     assert cli(["explain", str(out), "firm_location", "--year", "2026"]) == 0
     assert "firms made the firm_location choice" in capsys.readouterr().out
     assert cli(["explain", str(out), "tour_mode", "--year", "2026", "--shares"]) == 0
+    assert cli(["explain", str(out), "firm_location", "--year", "1999"]) == 0
+    assert "0 firms made the firm_location choice" in capsys.readouterr().out
+
+    # shares print every option: polars hides the middle of a table of more than 10 rows
+    assert cli(["explain", str(out), "firm_location", "--shares"]) == 0
+    chosen = choicegraph.load(out).log.where(model="firm_location").shares()
+    assert chosen.height > 10
+    printed = capsys.readouterr().out
+    assert all(f"┆ {label} " in printed for label in chosen["label"])
+
+    # an unknown model or filter is one line on stderr, not a traceback or an empty answer
+    for args, says in [
+        (["nosuch"], "has no model 'nosuch'; its models: tour_mode, "),
+        (["nosuch", "--shares"], "has no model 'nosuch'"),
+        (["firm_location", "--where", "foo=1"], "unknown filter 'foo'; use model, year, "),
+        (["firm_location", "--where", "chosen_foo=1"], "buildings has no attribute 'foo'"),
+        (["tour_mode", "--where", "chosen_zone=1"], "options are named alternatives"),
+        (["firm_location", "--where", "chosen_zone=abc"], "cannot compare string"),
+    ]:
+        assert cli(["explain", str(out), *args]) == 1
+        said = capsys.readouterr()
+        assert says in said.err and said.err.count("\n") == 1 and not said.out
 
 
 def test_svg_layout():

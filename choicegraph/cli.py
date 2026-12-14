@@ -132,15 +132,27 @@ def cmd_run(args) -> int:
 
 
 def cmd_explain(args) -> int:
+    import polars as pl
+
     from .core.project import Project
 
     project = Project.load(args.run)
     filters = {"model": args.model, **_pairs(args.where, "--where")}
     if args.year is not None:
         filters["year"] = args.year
-    q = project.log.where(**filters)
+    models = project.log.models
+    if filters["model"] not in models:
+        print(f"{args.run} has no model {filters['model']!r}; its models: {', '.join(models)}", file=sys.stderr)
+        return 1
+    try:
+        q = project.log.where(**filters)
+    except (KeyError, ValueError, pl.exceptions.PolarsError) as exc:
+        message = str(exc.args[0] if exc.args else exc).splitlines()[0]  # polars adds the query plan below
+        print(f"cannot filter: {message}", file=sys.stderr)
+        return 1
     if args.shares:
-        print(q.shares())
+        with pl.Config(tbl_rows=-1):  # every option, however many
+            print(q.shares())
         return 0
     print(q.explain(top=args.top))
     return 0

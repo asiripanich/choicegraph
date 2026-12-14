@@ -89,6 +89,7 @@ class ModelInfo:
     labels: list[str] | None = None  # named alternatives, decoded from option positions
     alternatives: str | None = None  # entity whose keys the options are
     kind: str = "micro"  # micro | fractional
+    reasons: bool = True  # whether this model records reasons (some kinds, such as joint choices, do not)
 
 
 @dataclass
@@ -154,15 +155,16 @@ class ChoiceLog:
         kind: str = "micro",
         reasons: pl.DataFrame | None = None,
     ) -> None:
-        info = ModelInfo(chooser, list(labels) if labels is not None else None, alternatives, kind)
         have = self.models.get(model)
+        explains = reasons is not None or (have is not None and have.reasons)  # a step with no choosers gives None
+        info = ModelInfo(chooser, list(labels) if labels is not None else None, alternatives, kind, explains)
         if have is not None and (have.labels, have.alternatives, have.chooser) != (
             info.labels,
             info.alternatives,
             info.chooser,
         ):
             raise ValueError(f"model {model!r} is logged with different options or chooser than before")
-        new_model = have is None
+        changed = have != info
         self.models[model] = info
         n = len(keys)
         part = pl.DataFrame(
@@ -205,7 +207,7 @@ class ChoiceLog:
         if used is not None:
             self._skims[(run, year, model)] = used
         if self.folder is not None:
-            self._write_meta(models=new_model)
+            self._write_meta(models=changed)
         self._frame = self._reason_frame = None
 
     def record_loop(self, *, run: str, year: int, loop: str, iteration: int, reported: dict, **row) -> None:
@@ -433,6 +435,16 @@ def _files(folder: Path, kind: str, model: str | None, year: int | None) -> list
     return sorted((folder / kind).glob(f"year={y}/iteration=*/model={m}/*.parquet"))
 
 
+def _signed(v: float) -> str:
+    """One decimal (+1.5), or two significant digits for a value below 1 (+0.026)."""
+    return f"{v:+.2g}" if 0 < abs(v) < 1 else f"{v:+.1f}"
+
+
+def _short(term: str, width: int = 60) -> str:
+    """The start of a long expression, such as a zone size; coefficient names stay whole."""
+    return f"{term[: width - 3]}..." if "(" in term and len(term) > width else term
+
+
 @dataclass
 class Explanation:
     text: str
@@ -520,14 +532,22 @@ class LogQuery:
             terms = pl.DataFrame(schema={"term": pl.String, "mean": pl.Float64})
         explained = reasons.select("run", "year", "model", "key", "option").unique()
         models = df["model"].unique().to_list()
+        if not models and self.filters.get("model") in self.log.models:  # no rows, so name the model asked about
+            models = [self.filters["model"]]
         chooser = self.log.models[models[0]].chooser if len(models) == 1 else "choosers"
         what = self._describe()
         count = f"{n:,.0f}" if abs(n - round(n)) < 1e-9 else f"{n:,.1f}"
-        text = f"{count} {chooser} chose {what}" if what else f"{count} {chooser} made the {', '.join(models)} choice"
+        text = (
+            f"{count} {chooser} chose {what}"
+            if what
+            else f"{count} {chooser} made the {', '.join(models) or 'model'} choice"
+        )
         if terms.height:
-            text += "; top reasons: " + ", ".join(f"{t} {v:+.1f}" for t, v in terms.head(top).iter_rows())
+            text += "; top reasons: " + ", ".join(f"{_short(t)} {_signed(v)}" for t, v in terms.head(top).iter_rows())
             if explained.height < df.height:  # log: reasons: kept a sample or chosen households
                 text += f" (from the {explained.height:,} of {df.height:,} choices whose reasons were kept)"
+        elif n and not any(self.log.models[m].reasons for m in models):
+            text += f" ({', '.join(models)} {'does' if len(models) == 1 else 'do'} not record reasons)"
         elif n:
             text += " (no reasons were kept for these choices; see log: reasons: in project.yaml)"
         return Explanation(text, terms, n)

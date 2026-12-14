@@ -859,13 +859,17 @@ class BoundModel:
                     np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape
                 )
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
-            drawn = self.picks > 0
-            avail &= drawn
-            with np.errstate(divide="ignore"):
-                fixed += np.where(
-                    drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0
-                )
+            avail &= self.picks > 0
+            fixed += self.sample_correction()
         return X, fixed, avail
+
+    def sample_correction(self) -> np.ndarray:
+        """log(times drawn / probability of a draw) of each drawn alternative, which the
+        utilities carry so that choosing among a sample matches choosing among them all."""
+        assert self.picks is not None
+        drawn = self.picks > 0
+        with np.errstate(divide="ignore"):
+            return np.where(drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0)
 
     def _param(self, node, template: bool):
         """Parameter values per chooser: p.name, or p.name[i, ...] indexed by

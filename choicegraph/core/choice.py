@@ -46,6 +46,7 @@ from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
 from ..rng import RandomStreams, pick
 from ..yaml_lines import at_file
 from ..spec import (
+    AT,
     FUNCTIONS,
     PARAM,
     Alternative,
@@ -391,7 +392,7 @@ class ChoiceResult:
     kind: str
     labels: list | None = None
     alternatives: str | None = None
-    reasons: pl.DataFrame | None = None
+    reasons: pl.DataFrame | None = None  # None: this kind of model records none; empty: log: reasons: kept none
     capacity: CapacityResult | None = None
     alt_ids: np.ndarray | None = None
     groups: pl.DataFrame | None = None  # joint: each group's combination and whether it took the group option
@@ -408,9 +409,10 @@ class ChoiceResult:
         )
 
 
-def _reasons(X, beta, fixed, P, rows, cols, names, extra: dict | None = None) -> pl.DataFrame:
+def _reasons(X, beta, fixed, P, rows, cols, names, fixed_name: str, extra: dict | None = None) -> pl.DataFrame:
     """Per logged row, each term's value at the option minus its expected value.
-    Only the choosers in rows are summed over, so a sampled log costs a sample's work."""
+    Only the choosers in rows are summed over, so a sampled log costs a sample's work.
+    fixed_name: what to call fixed, the terms without a coefficient (_fixed_name)."""
     need, inv = np.unique(rows, return_inverse=True)
     Pn = P[need]
     EX = np.einsum("njk,nj->nk", X[need], Pn)[inv]  # expected data per logged row's chooser
@@ -418,7 +420,7 @@ def _reasons(X, beta, fixed, P, rows, cols, names, extra: dict | None = None) ->
     r = (at - EX) * beta[rows]
     cols_out = {n: r[:, k] for k, n in enumerate(names)}
     if fixed is not None and np.any(fixed):
-        cols_out["fixed"] = fixed[rows, cols] - np.einsum("nj,nj->n", fixed[need], Pn)[inv]
+        cols_out[fixed_name] = fixed[rows, cols] - np.einsum("nj,nj->n", fixed[need], Pn)[inv]
     for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant, or shadow prices
         if by_alt and np.ndim(vals) == 2:  # per chooser and alternative
             v = vals[rows, cols] - np.einsum("nj,nj->n", P[rows], vals[rows])
@@ -444,6 +446,13 @@ def _term_names(compiled: CompiledModel) -> list[str]:
     return [k[len(PARAM) + 1 :] if k.startswith(PARAM + ".") else k for k in compiled.coef_names]
 
 
+def _fixed_name(compiled: CompiledModel) -> str:
+    """What reasons call the terms without a coefficient: the term as the spec writes it,
+    such as a zone size log(1 + p.size * dest.jobs), when the alternatives have the same one."""
+    found = {t.source.split(AT)[0] for a in compiled.spec.alternatives for t in a.terms if t.coef is None} - {"0"}
+    return found.pop() if len(found) == 1 else "terms without a coefficient"
+
+
 def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str, year: int) -> np.ndarray:
     return pick(P, streams.step(f"{model}@{year}").uniform(keys)[:, 0])
 
@@ -462,6 +471,7 @@ def _finish(
     beta,
     fixed,
     names,
+    fixed_name: str,
     option_values,
     extra=None,
     redraw=None,
@@ -479,14 +489,12 @@ def _finish(
         weight = w[rows] * P[rows, j]
     else:
         raise ValueError("mode must be 'micro' or 'fractional'")
-    reasons = None
     keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (log: reasons:)
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
-    if len(rr):
-        r = _reasons(X, beta, fixed, P, rr, jr, names, extra)
-        reasons = r.with_columns(
-            key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(option_values[jr]).gather(r["row"])
-        ).drop("row")
+    r = _reasons(X, beta, fixed, P, rr, jr, names, fixed_name, extra)
+    reasons = r.with_columns(
+        key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(option_values[jr]).gather(r["row"])
+    ).drop("row")
     return ChoiceResult(
         model, chooser, bound_ids[rows], option_values[j], P[rows, j], LS[rows], weight, kind, reasons=reasons, **kw
     )
@@ -595,9 +603,12 @@ def run_named(
             return _concat_results(parts)
     bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow)
     P, LS = bound.probabilities(), bound.logsums()
-    extra = None
+    fixed, extra = bound.fixed, {}
+    if bound.picks is not None:  # a reason of its own, apart from the utility's own fixed terms
+        correction = bound.sample_correction()
+        fixed, extra["sample_correction"] = fixed - correction, (correction, True)
     if shadow is not None:
-        extra = {"shadow_price": (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)}
+        extra["shadow_price"] = (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)
     w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
     names, ids = _term_names(compiled), bound.ids.astype(np.int64)
     if entity is not None:
@@ -614,8 +625,9 @@ def run_named(
             year,
             bound.X,
             bound.beta,
-            bound.fixed,
+            fixed,
             names,
+            _fixed_name(compiled),
             alt_ids,
             extra,
             redraw=redraw,
@@ -636,8 +648,9 @@ def run_named(
         year,
         bound.X,
         bound.beta,
-        bound.fixed,
+        fixed,
         names,
+        _fixed_name(compiled),
         np.arange(len(labels)),
         extra,
         labels=labels,
@@ -749,6 +762,7 @@ def run_entity(
         bound.beta,
         bound.fixed,
         names,
+        _fixed_name(compiled),
         alt_ids,
         extra,
         alternatives=model.alternatives,
@@ -848,14 +862,12 @@ def run_match(
             ex = np.exp(UA - top)
             P = ex / ex.sum(axis=1, keepdims=True)
             LS = (top + np.log(ex.sum(axis=1, keepdims=True)))[:, 0]
-        reasons = None
         keep = keep_mask(model.chooser, a_ids[rows])  # whose reasons the log keeps (log: reasons:)
         rr, cr = (rows, cols) if keep is None else (rows[keep], cols[keep])
-        if len(rr):
-            r = _reasons(bound.X, bound.beta, bound.fixed, np.nan_to_num(P), rr, cr, names)
-            reasons = r.with_columns(
-                key=pl.Series(a_ids[rr]).gather(r["row"]), option=pl.Series(b_ids[cr]).gather(r["row"])
-            ).drop("row")
+        r = _reasons(bound.X, bound.beta, bound.fixed, np.nan_to_num(P), rr, cr, names, _fixed_name(compiled))
+        reasons = r.with_columns(
+            key=pl.Series(a_ids[rr]).gather(r["row"]), option=pl.Series(b_ids[cr]).gather(r["row"])
+        ).drop("row")
         w = bound.choosers["weight"].to_numpy().astype(float)
         parts.append(
             ChoiceResult(

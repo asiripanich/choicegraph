@@ -1,6 +1,7 @@
 """chunk_mb: model steps run their choosers in chunks that fit a memory budget, and
 the choices are the same for any chunk size, because every draw is keyed by chooser."""
 
+import math
 from pathlib import Path
 
 import polars as pl
@@ -72,6 +73,15 @@ def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
     small = _choices(_project(tmp_path / "small", chunk=0.001))
     assert seen and min(seen) > 10  # both models ran in many chunks
     assert small.equals(whole)
+
+
+def test_reasons_tell_the_size_term_from_the_sample_correction(tmp_path):
+    cg = choicegraph.open(_project(tmp_path, chunk=0.001))
+    cg.run("travel", 2025)
+    why = cg.log.reasons.filter(model="place").pivot("term", index=["key", "option"], values="value")
+    assert set(why.columns) == {"key", "option", "log(dest.jobs)", "sample_correction"}
+    # log(dest.jobs) at the chosen zone, less its mean over the (at most 3) zones drawn
+    assert why["log(dest.jobs)"].abs().max() < math.log(5) and why["log(dest.jobs)"].std() > 0.1
 
 
 def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypatch):

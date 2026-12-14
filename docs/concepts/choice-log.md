@@ -53,7 +53,12 @@ model. `choicegraph run --option log.reasons=all` sets it for one run, over both
 (`=1%`, `=none`, or `="{households: [1001]}"` work too).
 
 When reasons cover only some of the choices asked about, `explain` says so: "(from
-the 33 of 163 choices whose reasons were kept)".
+the 33 of 163 choices whose reasons were kept)". When none were kept it points to
+`log: reasons:`.
+
+Some models record no reasons whatever the setting: joint choices (`type: joint`, such
+as `cdap`) and the activitysim extension's trip scheduling, vehicle allocation and
+origin-destination kinds. `explain` says "(cdap does not record reasons)" for them.
 
 ## Views
 
@@ -73,11 +78,23 @@ project.log.where(model="firm_location", year=2031, chosen_zone=412).explain()
 ```
 
 A filter on an attribute of the chosen option, such as `chosen_zone`, is read from
-the world as of that year. The same works from the command line:
+the world as of that year. The same works from the command line, here on the
+[MTC starter project](../extensions/activitysim.md):
 
 ```console
-$ choicegraph explain runs/urban firm_location --year 2031 --where chosen_zone=412
+$ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13
+58 persons chose zone_id 13; top reasons: log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RET... +0.065, sample_correction -0.065
 ```
+
+Reasons of 1 or more print with one decimal and smaller ones with two significant
+digits. Each is named after its coefficient, apart from:
+
+| reason | what it is |
+|---|---|
+| an expression, such as `log(1 + p.size * dest.jobs)` | the part of the utility without a coefficient in front, such as a zone size; `explain` prints the start of a long one |
+| `terms without a coefficient` | the same, when the alternatives have different ones |
+| `sample_correction` | in a model with `sample:`, the correction for how often a zone was drawn |
+| `shadow_price` | the shadow price of the chosen zone |
 
 `shares()` gives weighted shares by option, so micro and fractional runs give the
 same table.
