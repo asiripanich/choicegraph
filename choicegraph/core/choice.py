@@ -415,22 +415,23 @@ def _reasons(X, beta, fixed, P, rows, cols, names, fixed_name: str, extra: dict 
     fixed_name: what to call fixed, the terms without a coefficient (_fixed_name)."""
     need, inv = np.unique(rows, return_inverse=True)
     Pn = P[need]
-    EX = np.einsum("njk,nj->nk", X[need], Pn)[inv]  # expected data per logged row's chooser
+    Xn = X[need]  # a copy
+    Xn[Pn == 0] = 0  # an unavailable alternative adds nothing, even where its data is a division by zero
+    EX = np.einsum("njk,nj->nk", Xn, Pn)[inv]  # expected data per logged row's chooser
     at = X[rows, cols, :]
     r = (at - EX) * beta[rows]
     cols_out = {n: r[:, k] for k, n in enumerate(names)}
     if fixed is not None and np.any(fixed):
-        cols_out[fixed_name] = fixed[rows, cols] - np.einsum("nj,nj->n", fixed[need], Pn)[inv]
+        cols_out[fixed_name] = fixed[rows, cols] - np.einsum("nj,nj->n", np.where(Pn > 0, fixed[need], 0), Pn)[inv]
     for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant, or shadow prices
         if by_alt and np.ndim(vals) == 2:  # per chooser and alternative
             v = vals[rows, cols] - np.einsum("nj,nj->n", P[rows], vals[rows])
         else:
             v = vals[cols] - P[rows] @ vals if by_alt else vals
         cols_out[n] = cols_out.get(n, 0) + v
-    keep = {n: v for n, v in cols_out.items() if np.any(np.abs(v) > 0)}
     n = len(rows)
-    if not keep:
-        return pl.DataFrame(schema={"row": pl.Int64, "term": pl.String, "value": pl.Float64})
+    # choosers with one alternative each have zeros only: kept, so they count as explained
+    keep = {k: v for k, v in cols_out.items() if np.any(np.abs(v) > 0)} or cols_out or {fixed_name: np.zeros(n)}
     return pl.DataFrame(
         {
             "row": np.tile(np.arange(n), len(keep)),
