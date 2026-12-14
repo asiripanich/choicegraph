@@ -79,9 +79,26 @@ _BINOPS = {
     ast.Div: _arith(np.divide),
     ast.Pow: _arith(np.power),
 }
+
+
+def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
+    """== and != that also take a column with no values yet against text. Such a
+    column (of a table no rows were added to, say) is read as NaN floats, which
+    numpy cannot compare with text."""
+
+    def compare(a: Any, b: Any) -> Any:
+        x, y = np.asarray(a), np.asarray(b)
+        for text, other in ((x, y), (y, x)):
+            if text.dtype.kind == "U" and other.dtype.kind == "f" and np.isnan(other).all():
+                return op(x.astype(object), y.astype(object)).astype(bool)
+        return op(a, b)
+
+    return compare
+
+
 _CMPOPS: dict[type, Callable[..., Any]] = {
-    ast.Eq: np.equal,
-    ast.NotEq: np.not_equal,
+    ast.Eq: _equality(np.equal),
+    ast.NotEq: _equality(np.not_equal),
     ast.Lt: np.less,
     ast.LtE: np.less_equal,
     ast.Gt: np.greater,

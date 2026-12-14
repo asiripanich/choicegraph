@@ -144,6 +144,8 @@ class World:
         """New versions of existing entities from `year`; columns not in df keep their values."""
         e = self._entity(name)
         df = self._conform(name, df, partial=True)
+        if not df.height and name not in self._rows:
+            return  # a model with no choosers, over a table nothing was ever added to
         rows = self._rows[name]
         keys = df[e.key].implode()
         active = (pl.col(_FROM) <= year) & (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)

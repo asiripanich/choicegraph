@@ -158,7 +158,7 @@ def run_rounds(
     return combine(parts, spec, labels=[str(a) for a in tt.alt_ids])
 
 
-def combine(parts: list[ChoiceResult], spec, labels=None) -> ChoiceResult:
+def combine(parts: list[ChoiceResult], spec, labels=None, alternatives=None) -> ChoiceResult:
     """The rounds' results as one record of the model (no rounds: an empty one)."""
     if not parts:
         none = np.array([], dtype=np.int64)
@@ -172,6 +172,7 @@ def combine(parts: list[ChoiceResult], spec, labels=None) -> ChoiceResult:
             none.astype(float),
             "micro",
             labels=labels,
+            alternatives=alternatives,
         )
     first = parts[0]
     cat = lambda name: np.concatenate([getattr(p, name) for p in parts])
