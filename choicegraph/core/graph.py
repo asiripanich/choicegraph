@@ -14,7 +14,8 @@ step.table("firms") or world.update("buildings", ...) that touch something it do
 not name are problems.
 
 The SVG is laid out here (lanes per package in run order, entities on the
-right, inputs on the left), so drawing needs no Graphviz and no network.
+right, inputs on the left), so drawing needs no Graphviz and no network. The HTML page
+(graph_page/) draws `g.depends` instead: which steps feed which, stage by stage.
 """
 
 from __future__ import annotations
@@ -868,7 +869,7 @@ def to_json(g: SystemGraph) -> str:
         {
             "name": g.name,
             "run_order": g.run_order,
-            "packages": g.packages,
+            "packages": g.packages_in_order,
             "nodes": [asdict(n) for n in g.nodes.values()],
             "edges": [asdict(e) for e in g.edges],
             "depends": [asdict(d) for d in g.depends],
@@ -1314,29 +1315,28 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     return "\n".join(out) + "\n"
 
 
-def to_html(g: SystemGraph, io: bool = False) -> str:
-    """One self-contained page: the drawing, the problems lint found and the
-    Mermaid text (GitHub renders it in a ```mermaid block)."""
-    n = {k: sum(1 for x in g.nodes.values() if x.kind == k) for k in ("entity", "model", "python", "measure")}
-    problems = "".join(f"<li>{html.escape(p)}</li>" for p in g.problems) if g.problems else "<li>none</li>"
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>{html.escape(g.name)}: model system</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-body{{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:24px;color:#1a1a1a;background:#fff}}
-@media (prefers-color-scheme: dark){{body{{color:#eee;background:#141414}} pre{{background:#1f1f1f!important}}}}
-.wrap{{overflow:auto;border:1px solid #8884;border-radius:8px;padding:8px}}
-pre{{background:#f6f6f6;padding:12px;border-radius:6px;overflow:auto;font-size:12px}}
-p.meta{{color:#888}}
-</style></head><body>
-<h1>{html.escape(g.name)}</h1>
-<p class="meta">{n["entity"]} entities, {n["model"]} models, {n["python"]} python steps, {n["measure"]} published
-measures. Run order {html.escape(g.run_order)}. Hover a box for its full description.</p>
-<div class="wrap">{to_svg(g, io)}</div>
-<h2>Lint</h2><ul>{problems}</ul>
-<details><summary>Mermaid text</summary><pre>{html.escape(to_mermaid(g))}</pre></details>
-</body></html>
-"""
+_PAGE = Path(__file__).parent / "graph_page"
+
+
+def to_html(g: SystemGraph) -> str:
+    """One self-contained page to explore: stages that open into steps, what each step
+    reads from and feeds, the problems lint found and the Mermaid text (GitHub renders
+    it in a ```mermaid block)."""
+    kinds = [("entity", "table"), ("model", "model"), ("python", "python step"), ("measure", "published measure")]
+    found = [(sum(n.kind == kind for n in g.nodes.values()), name) for kind, name in kinds]
+    read = {name: (_PAGE / name).read_text(encoding="utf-8") for name in ("page.html", "page.js", "vis-network.min.js")}
+    slots = {
+        "name": html.escape(g.name),
+        "counts": ", ".join(f"{n} {name}{'' if n == 1 else 's'}" for n, name in found if n),
+        "run_order": html.escape(g.run_order),
+        "lint_count": f"{len(g.problems) or 'No'} lint problem{'' if len(g.problems) == 1 else 's'}",
+        "problems": "".join(f"<li>{html.escape(p)}</li>" for p in g.problems) or "<li>none</li>",
+        "mermaid": html.escape(to_mermaid(g)),
+        "data": to_json(g).replace("<", "\\u003c"),  # so no text in it can end the script
+        "vis": read["vis-network.min.js"].replace("//# sourceMappingURL=vis-network.min.js.map", ""),
+        "page": read["page.js"],
+    }
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: slots[m[1]], read["page.html"])
 
 
 FORMATS = {"mermaid": to_mermaid, "dot": to_dot, "json": to_json, "svg": to_svg, "html": to_html}
