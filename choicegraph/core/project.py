@@ -81,6 +81,7 @@ from .decl import (
 )
 from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
+from .checks import check_inputs
 from .log import LOOP_COLUMNS, ChoiceLog
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
@@ -293,6 +294,7 @@ class Project:
         if build and decl.data:
             options = {**decl.options, **data_options}
             _load_function(decl.root, decl.data)(self.world, decl.base_year, packages=self.packages, **options)
+            check_inputs(self.world, decl.base_year)
 
     # ---------------------------------------------------------------- models
     def model(self, step: StepDecl):

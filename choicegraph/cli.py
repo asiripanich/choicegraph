@@ -221,6 +221,19 @@ def cmd_spec_show(args) -> int:
     return 0
 
 
+def cmd_tables(args) -> int:
+    from .core.columns import to_markdown
+    from .core.project import ProjectDecl
+
+    text = to_markdown(ProjectDecl.load(args.project).declarations(_packages(args.packages)))
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"wrote {args.out}", file=sys.stderr)
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
 def cmd_schema(args) -> int:
     import json
 
@@ -314,6 +327,12 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("spec", help="a model's spec file")
     show.add_argument("--width", type=int, default=40, help="characters of an expression to print (default 40)")
     show.set_defaults(fn=cmd_spec_show)
+
+    tb = sub.add_parser("tables", help="describe every table as Markdown: its columns, units, ranges, codes and links")
+    tb.add_argument("project")
+    tb.add_argument("--packages")
+    tb.add_argument("-o", "--out", help="file to write; without it, the text goes to stdout")
+    tb.set_defaults(fn=cmd_tables)
 
     sc = sub.add_parser("schema", help="write JSON Schemas so editors check and complete the project's YAML")
     sc.add_argument("project")

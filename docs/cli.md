@@ -14,6 +14,7 @@ $ choicegraph --help
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
+| [`tables`](#tables) | YAML only | describes every table: its columns, units, ranges, codes and links |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 
 ```{raw} html
@@ -243,6 +244,17 @@ and one column per alternative: the values of the coefficients the term reads th
 blank where the term does not enter. The second has one column per name in the
 spec's [`attributes:`](models/spec.md#attributes), with the loop variable filled
 in. `--width N` sets how many characters of each term or expression are printed.
+
+## tables
+
+```console
+$ choicegraph tables examples/urban --out tables.md
+```
+
+Writes a Markdown section for each table, from what
+[`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds): type,
+unit, range or codes, whether it may be missing and what it means, then its links, derived
+columns and checks. Without `--out` the text goes to the terminal.
 
 ## schema
 

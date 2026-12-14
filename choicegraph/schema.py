@@ -134,10 +134,50 @@ PROJECT = obj(
 )
 
 # ---------------------------------------------------------------- package.yaml and entities.yaml
+_VALUE = {"type": ["integer", "string"]}
+COLUMN = obj(
+    {
+        "type": described({"enum": ["int", "float", "bool", "str"]}, "what the column holds"),
+        "min": described(NUM, "the smallest value allowed"),
+        "max": described(NUM, "the largest value allowed"),
+        "codes": {
+            "anyOf": [
+                {"type": "array", "items": _VALUE, "minItems": 1},
+                {"type": "object", "additionalProperties": {"type": ["string", "null"]}, "minProperties": 1},
+            ],
+            "description": "every value the column may hold: a list, or each value and what it means",
+        },
+        "missing": described({"enum": ["ok"]}, "rows may have no value (without this, that is an error)"),
+        "unit": STR,
+        "description": STR,
+    },
+    description="what a column holds; without type or codes it is not checked",
+)
+ATTRS = {
+    "anyOf": [
+        STR,
+        {"type": "array", "items": STR},
+        {
+            "type": "object",
+            "additionalProperties": {"anyOf": [COLUMN, {"enum": ["int", "float", "bool", "str", None]}]},
+        },
+    ],
+    "description": "the stored columns: a list of names, or each name and what it holds",
+}
+CHECK = obj(
+    {
+        "that": described(EXPR, "a formula that is true for a good row"),
+        "level": described({"enum": ["error", "warn"]}, "error (the default) stops the run; warn only reports"),
+        "says": described(STR, "the rule in words, for the report"),
+    },
+    ("that",),
+)
+
 ENTITY = obj(
     {
         "key": described({"type": ["string", "array"]}, "the key column"),
-        "attrs": NAMES,
+        "attrs": ATTRS,
+        "checks": described({"type": "array", "items": CHECK}, "formulas that every loaded row should meet"),
         "derived": EXPRS,
         "weight": described(BOOL, "rows carry a weight column (fractional mode)"),
         "as": STR,
