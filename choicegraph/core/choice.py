@@ -644,7 +644,7 @@ def run_named(
     bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow)
     P, LS = bound.probabilities(), bound.logsums()
     fixed, extra = bound.fixed, {}
-    if bound.picks is not None:  # a reason of its own, apart from the utility's own fixed terms
+    if bound.corrected:  # a reason of its own, apart from the utility's own fixed terms
         correction = bound.sample_correction()
         fixed, extra["sample_correction"] = fixed - correction, (correction, True)
     if shadow is not None:

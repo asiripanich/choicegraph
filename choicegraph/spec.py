@@ -329,11 +329,12 @@ class Sample:
     gains min(log(pick_count / prob), 60) for each drawn alternative, the correction
     for sampling, and the model's logsums are worked out for drawn pairs only.
     cap_at_available: draw no more often than the alternatives the sample model
-    makes available to the chooser."""
+    makes available to the chooser. correction: false leaves the correction out."""
 
     size: int
     spec: str  # path, resolved relative to the spec file
     cap_at_available: bool = False
+    correction: bool = True
 
 
 @dataclass(frozen=True)
@@ -1130,17 +1131,23 @@ def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
 def _parse_sample(raw, where: str) -> Sample | None:
     if raw is None:
         return None
-    if not isinstance(raw, dict) or not {"size", "spec"} <= set(raw) <= {"size", "spec", "cap_at_available"}:
+    if not isinstance(raw, dict) or not {"size", "spec"} <= set(raw) <= {
+        "size",
+        "spec",
+        "cap_at_available",
+        "correction",
+    }:
         raise SpecError(f"{where}: expected size: and spec:, e.g. sample: {{size: 30, spec: x_sample.yaml}}")
     size, spec = raw["size"], str(raw["spec"])
     if isinstance(size, bool) or not isinstance(size, int) or size < 1:
         raise SpecError(f"{where}.size: expected a whole number of draws, at least 1; got {size!r}")
     if not spec.endswith(".yaml"):
         raise SpecError(f"{where}.spec: expected a spec file (.yaml); got {spec!r}")
-    cap = raw.get("cap_at_available", False)
-    if not isinstance(cap, bool):
-        raise SpecError(f"{where}.cap_at_available: expected true or false; got {cap!r}")
-    return Sample(size, spec, cap)
+    flags = {"cap_at_available": raw.get("cap_at_available", False), "correction": raw.get("correction", True)}
+    for name, flag in flags.items():
+        if not isinstance(flag, bool):
+            raise SpecError(f"{where}.{name}: expected true or false; got {flag!r}")
+    return Sample(size, spec, **flags)
 
 
 def _parse_logsums(raw, where: str) -> dict:

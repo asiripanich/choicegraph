@@ -217,7 +217,9 @@ So few draws can give a result that differs from a choice among every alternativ
 use it to match ActivitySim. Each drawn alternative's utility gains `min(log(pick_count / prob), 60)`,
 the correction for sampling (`pick_count` is how often it was drawn, `prob` its
 probability in the sample model); alternatives not drawn are unavailable, and logsums
-are worked out for drawn pairs only. The draws come from the model's own random
+are worked out for drawn pairs only. `correction: false` leaves the correction out. The
+sample model's own preferences then count twice, so the choices no longer match a choice among
+every alternative: use it only to match an ActivitySim model whose spec has no such row. The draws come from the model's own random
 stream, so they depend only on the chooser.
 
 ## Names in expressions

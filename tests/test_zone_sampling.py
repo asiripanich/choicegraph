@@ -201,3 +201,28 @@ def test_cap_at_available_draws_no_more_than_the_zones_a_chooser_can_choose(ctx)
     model = compile_model(parse_spec(capped), {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
     assert (bound.picks.sum(axis=1) == 2).all()
+
+
+def test_correction_false_leaves_the_correction_out(ctx):
+    raw = {
+        "model": "place",
+        "unit": "tours",
+        "od": OD,
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "utilities": PLACE,
+    }
+    sampler = compile_model(parse_spec({**raw, "model": "place_sample"}), {"b_dist": -0.3})
+
+    def bind(**more):
+        spec = parse_spec({**raw, "sample": {"size": 2, "spec": "place_sample.yaml", **more}})
+        model = compile_model(spec, {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
+        return model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
+
+    corrected, plain = bind(), bind(correction=False)
+    drawn = plain.picks > 0
+    assert (plain.picks == corrected.picks).all()
+    expected = corrected.utilities() - corrected.sample_correction()
+    assert np.allclose(plain.utilities()[drawn], expected[drawn])
+    with pytest.raises(SpecError, match="sample.correction: expected true or false"):
+        bind(correction="no")
