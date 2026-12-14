@@ -17,6 +17,8 @@ prepare:
   derived:
     # the skim period of the hour the trip leaves (network_los.yaml periods)
     trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
+keys:
+  primary_purpose: chooser.primary_purpose
 attributes:
   is_joint: chooser.number_of_participants > 1
   is_indiv: chooser.number_of_participants == 1
@@ -167,30 +169,30 @@ utilities:
 - p.coef_hhsize1_sr[alt] * (chooser.hhsize == 1)
 - p.coef_hhsize2_sr[alt] * (chooser.hhsize == 2)
 - p.coef_age16p_sr[alt] * (chooser.age >= 16)
-- p.sov_ASC[chooser.primary_purpose, alt] * (is_indiv and tour_mode_is_SOV)
-- p.sr2_ASC[chooser.primary_purpose, alt] * (is_indiv and tour_mode_is_SR2)
-- p.sr3p_ASC[chooser.primary_purpose, alt] * (is_indiv and tour_mode_is_SR3P)
-- p.walk_transit_ASC[chooser.primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
-- p.ride_hail_ASC[chooser.primary_purpose, alt] * (is_indiv and tour_mode_is_ride_hail)
-- p.joint_auto_ASC[chooser.primary_purpose, alt] * (is_joint and tour_mode_is_auto)
-- p.joint_walk_transit_ASC[chooser.primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
-- p.joint[chooser.primary_purpose, alt] * (is_joint and tour_mode_is_ride_hail)
-- p.bike_ASC[chooser.primary_purpose, alt] * (is_indiv and i_tour_mode == 8)
-- p.joint_bike_ASC[chooser.primary_purpose, alt] * (is_joint and i_tour_mode == 8)
-- p.drive_transit_ASC[chooser.primary_purpose, alt] * (is_indiv and tour_mode_is_drive_transit)
-- p.joint_drive_transit_ASC[chooser.primary_purpose, alt] * (is_joint and tour_mode_is_drive_transit)
-- p.walk_ASC_rh[chooser.primary_purpose, alt] * (is_indiv and i_tour_mode == 7)
-- p.coef_ivt[chooser.primary_purpose] * ivt
+- p.sov_ASC[primary_purpose, alt] * (is_indiv and tour_mode_is_SOV)
+- p.sr2_ASC[primary_purpose, alt] * (is_indiv and tour_mode_is_SR2)
+- p.sr3p_ASC[primary_purpose, alt] * (is_indiv and tour_mode_is_SR3P)
+- p.walk_transit_ASC[primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
+- p.ride_hail_ASC[primary_purpose, alt] * (is_indiv and tour_mode_is_ride_hail)
+- p.joint_auto_ASC[primary_purpose, alt] * (is_joint and tour_mode_is_auto)
+- p.joint_walk_transit_ASC[primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
+- p.joint[primary_purpose, alt] * (is_joint and tour_mode_is_ride_hail)
+- p.bike_ASC[primary_purpose, alt] * (is_indiv and i_tour_mode == 8)
+- p.joint_bike_ASC[primary_purpose, alt] * (is_joint and i_tour_mode == 8)
+- p.drive_transit_ASC[primary_purpose, alt] * (is_indiv and tour_mode_is_drive_transit)
+- p.joint_drive_transit_ASC[primary_purpose, alt] * (is_joint and tour_mode_is_drive_transit)
+- p.walk_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode == 7)
+- p.coef_ivt[primary_purpose] * ivt
 - p.coef_age010_trn * age010_trn
-- p.joint_ride_hail_ASC[chooser.primary_purpose, alt] * (is_joint and tour_mode_is_ride_hail)
-- p.walk_transit_ASC_lightrail[chooser.primary_purpose, alt] * ((is_indiv and tour_mode_is_walk_transit) and (not walk_ferry_available))
-- p.walk_transit_ASC_ferry[chooser.primary_purpose, alt] * ((is_indiv and tour_mode_is_walk_transit) and walk_ferry_available)
-- p.joint_walk_transit_ASC_lightrail[chooser.primary_purpose, alt] * ((is_joint and tour_mode_is_walk_transit) and (not walk_ferry_available))
-- p.joint_walk_transit_ASC_ferry[chooser.primary_purpose, alt] * ((is_joint and tour_mode_is_walk_transit) and walk_ferry_available)
-- p.drive_transit_ASC_lightrail[chooser.primary_purpose, alt] * ((is_indiv and tour_mode_is_drive_transit) and (not drive_ferry_available))
-- p.drive_transit_ASC_ferry[chooser.primary_purpose, alt] * ((is_indiv and tour_mode_is_drive_transit) and drive_ferry_available)
-- p.joint_drive_transit_ASC_lightrail[chooser.primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and (not drive_ferry_available))
-- p.joint_drive_transit_ASC_ferry[chooser.primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and drive_ferry_available)
+- p.joint_ride_hail_ASC[primary_purpose, alt] * (is_joint and tour_mode_is_ride_hail)
+- p.walk_transit_ASC_lightrail[primary_purpose, alt] * ((is_indiv and tour_mode_is_walk_transit) and (not walk_ferry_available))
+- p.walk_transit_ASC_ferry[primary_purpose, alt] * ((is_indiv and tour_mode_is_walk_transit) and walk_ferry_available)
+- p.joint_walk_transit_ASC_lightrail[primary_purpose, alt] * ((is_joint and tour_mode_is_walk_transit) and (not walk_ferry_available))
+- p.joint_walk_transit_ASC_ferry[primary_purpose, alt] * ((is_joint and tour_mode_is_walk_transit) and walk_ferry_available)
+- p.drive_transit_ASC_lightrail[primary_purpose, alt] * ((is_indiv and tour_mode_is_drive_transit) and (not drive_ferry_available))
+- p.drive_transit_ASC_ferry[primary_purpose, alt] * ((is_indiv and tour_mode_is_drive_transit) and drive_ferry_available)
+- p.joint_drive_transit_ASC_lightrail[primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and (not drive_ferry_available))
+- p.joint_drive_transit_ASC_ferry[primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and drive_ferry_available)
 availability:
   # prototype_mtc_extended's school escort lines: no driving alone with children in the car, no shared ride for two with two
   DRIVEALONEFREE: |-

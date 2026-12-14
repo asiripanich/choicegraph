@@ -39,7 +39,8 @@ def terms(utilities: list) -> list[tuple[str, bool, str | None]]:
 
 
 def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> tuple[list, pl.DataFrame]:
-    """The merged utilities and coefficient table of `{segment: spec}`."""
+    """The merged utilities and coefficient table of `{segment: spec}`, indexed by
+    the key that `segment_key(by)` declares."""
     segs = list(specs)
     rows_of = {seg: {r["name"]: r for r in tables[seg].iter_rows(named=True)} for seg in segs}
     kinds: dict[str, list[tuple[bool, str | None]]] = {}  # NAME -> distinct uses
@@ -53,7 +54,7 @@ def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> t
     for (name, alt, expr), have in order.items():
         k = kinds[name]
         merged = name if len(k) == 1 else f"{name}_{k.index((alt, expr)) + 1}"
-        key = f"{by}, alt" if alt else by
+        key = f"{by.split('.')[-1]}, alt" if alt else by.split(".")[-1]
         utilities.append(f"p.{merged}[{key}]" + (f" * {expr}" if expr else ""))
         filled = dict.fromkeys(
             c for seg in have for c, v in rows_of[seg][name].items() if c not in ("name", "index") and v is not None
@@ -68,6 +69,11 @@ def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> t
     named = [c for c in columns if c != "value"]
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{c: pl.Float64 for c in named}}
     return utilities or [0], pl.DataFrame(rows, schema=schema)
+
+
+def segment_key(by: str, segments: list[str]) -> dict:
+    """The keys: entry for the column the segments are read from."""
+    return {by.split(".")[-1]: {"from": by, "values": segments}}
 
 
 def main(argv=None):
@@ -107,6 +113,7 @@ def main(argv=None):
     out = Path(o.out)
     out.mkdir(parents=True, exist_ok=True)
     spec = {k: v for k, v in first.items() if k not in ("utilities", "availability")}
+    spec["keys"] = segment_key(o.by, [seg for seg, _ in segs])
     spec["utilities"] = utilities
     if availability:
         spec["availability"] = availability

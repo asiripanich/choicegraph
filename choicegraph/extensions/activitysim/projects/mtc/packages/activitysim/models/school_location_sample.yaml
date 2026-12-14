@@ -8,17 +8,19 @@ od: {orig: chooser.home_zone_id, period: MD}
 coefficients: school_location.csv
 
 alternatives: [zone]
+keys:
+  school_segment: chooser.school_segment
 utilities:
-  - p.dist_0_1[chooser.school_segment] * clip(od.DIST, 0, 1)
-  - p.dist_1_2[chooser.school_segment] * clip(od.DIST - 1, 0, 1)
-  - p.dist_2_5[chooser.school_segment] * clip(od.DIST - 2, 0, 3)
-  - p.dist_5_15[chooser.school_segment] * clip(od.DIST - 5, 0, 10)
-  - p.dist_15_up[chooser.school_segment] * max(od.DIST - 15, 0)
+  - p.dist_0_1[school_segment] * clip(od.DIST, 0, 1)
+  - p.dist_1_2[school_segment] * clip(od.DIST - 1, 0, 1)
+  - p.dist_2_5[school_segment] * clip(od.DIST - 2, 0, 3)
+  - p.dist_5_15[school_segment] * clip(od.DIST - 5, 0, 10)
+  - p.dist_15_up[school_segment] * max(od.DIST - 15, 0)
   - >-
-    log(1 + p.size_AGE0519[chooser.school_segment] * dest.AGE0519
-      + p.size_HSENROLL[chooser.school_segment] * dest.HSENROLL
-      + p.size_COLLFTE[chooser.school_segment] * dest.COLLFTE
-      + p.size_COLLPTE[chooser.school_segment] * dest.COLLPTE)
+    log(1 + p.size_AGE0519[school_segment] * dest.AGE0519
+      + p.size_HSENROLL[school_segment] * dest.HSENROLL
+      + p.size_COLLFTE[school_segment] * dest.COLLFTE
+      + p.size_COLLPTE[school_segment] * dest.COLLPTE)
 availability:
   zone: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,

@@ -8,6 +8,8 @@ coefficients: ../coefficients/stm_tour_mode.csv
 
 alternatives: [car_driver, car_passenger, pt, walk, bike]
 
+keys:
+  purpose: {from: chooser.purpose, values: [work, education]}
 attributes:
   car_driver:
     b_ivt: od.CAR_TIME
@@ -19,10 +21,10 @@ attributes:
     b_cost: od.PT_FARE / hh.income_k
 
 utilities:
-- p.b_ivt[chooser.purpose] * b_ivt
+- p.b_ivt[purpose] * b_ivt
 - p.b_cost * b_cost
 - p.b_cars[alt] * hh.cars
-- p.asc[chooser.purpose, alt]
+- p.asc[purpose, alt]
 - p.b_wait[alt] * (od.PT_WAIT + od.PT_ACC + od.PT_EGR)
 - p.b_xfer[alt] * od.PT_XFERS
 - p.asc_2[alt]

@@ -237,6 +237,13 @@ CHOICE_SPEC = obj(
             ]
         },
         "sets": {"type": "object", "additionalProperties": {"type": "array"}},
+        "keys": {
+            "type": "object",
+            "additionalProperties": {
+                "anyOf": [STR, obj({"from": STR, "values": {"type": "array"}}, ("from", "values"))]
+            },
+            "description": "names for the data that indexes coefficients: purpose: chooser.tour_purpose",
+        },
         "utilities": {
             **_UTILITY,
             "description": "one list of terms for every alternative; p.name[alt] is a CSV column per alternative",

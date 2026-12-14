@@ -36,6 +36,8 @@ prepare:
     is_atwork_subtour: tour_category == 'atwork'
     is_escort: tour_type == 'escort'
     free_parking_available: tour_type == 'work' and person.free_parking_at_work
+keys:
+  purpose: chooser.tour_purpose
 attributes:
   work_tour_is_bike: chooser.parent_tour_mode == 'BIKE'
   work_tour_is_SOV: chooser.parent_tour_mode == 'DRIVEALONEFREE' or chooser.parent_tour_mode == 'DRIVEALONEPAY'
@@ -168,24 +170,24 @@ alternatives:
 - TNC_SINGLE
 - TNC_SHARED
 utilities:
-- p.coef_age1619_da_multiplier[chooser.tour_purpose, alt] * (chooser.age >= 16 and chooser.age <= 19)
-- p.coef_hhsize1_sr_multiplier[chooser.tour_purpose, alt] * (chooser.hhsize == 1)
-- p.coef_hhsize2_sr_multiplier[chooser.tour_purpose, alt] * (chooser.hhsize == 2)
-- p.coef_age16p_sr_multiplier[chooser.tour_purpose, alt] * (chooser.age >= 16)
-- p.ASC_no_auto[chooser.tour_purpose, alt] * (is_indiv and chooser.auto_ownership == 0)
-- p.ASC_auto_deficient[chooser.tour_purpose, alt] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
-- p.ASC_auto_sufficient[chooser.tour_purpose, alt] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
-- p.joint_ASC_no_auto[chooser.tour_purpose, alt] * (chooser.is_joint and chooser.auto_ownership == 0)
-- p.joint_ASC_auto_deficient[chooser.tour_purpose, alt] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
-- p.joint_ASC_auto_sufficient[chooser.tour_purpose, alt] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
-- p.ASC[chooser.tour_purpose, alt]
-- p.transit_CBD_ASC[chooser.tour_purpose, alt] * destination_in_cbd
-- p.coef_ivt[chooser.tour_purpose] * ivt
-- p.coef_age010_trn_multiplier[chooser.tour_purpose] * age010_trn_multiplier
-- p.walk_light_rail_ASC[chooser.tour_purpose, alt] * (walk_ferry_available == False)
-- p.walk_ferry_ASC[chooser.tour_purpose, alt] * walk_ferry_available
-- p.drive_light_rail_ASC[chooser.tour_purpose, alt] * (drive_ferry_available == False)
-- p.drive_ferry_ASC[chooser.tour_purpose, alt] * drive_ferry_available
+- p.coef_age1619_da_multiplier[purpose, alt] * (chooser.age >= 16 and chooser.age <= 19)
+- p.coef_hhsize1_sr_multiplier[purpose, alt] * (chooser.hhsize == 1)
+- p.coef_hhsize2_sr_multiplier[purpose, alt] * (chooser.hhsize == 2)
+- p.coef_age16p_sr_multiplier[purpose, alt] * (chooser.age >= 16)
+- p.ASC_no_auto[purpose, alt] * (is_indiv and chooser.auto_ownership == 0)
+- p.ASC_auto_deficient[purpose, alt] * ((is_indiv and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+- p.ASC_auto_sufficient[purpose, alt] * ((is_indiv and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+- p.joint_ASC_no_auto[purpose, alt] * (chooser.is_joint and chooser.auto_ownership == 0)
+- p.joint_ASC_auto_deficient[purpose, alt] * ((chooser.is_joint and chooser.auto_ownership < chooser.num_workers) and chooser.auto_ownership > 0)
+- p.joint_ASC_auto_sufficient[purpose, alt] * ((chooser.is_joint and chooser.auto_ownership >= chooser.num_workers) and chooser.auto_ownership > 0)
+- p.ASC[purpose, alt]
+- p.transit_CBD_ASC[purpose, alt] * destination_in_cbd
+- p.coef_ivt[purpose] * ivt
+- p.coef_age010_trn_multiplier[purpose] * age010_trn_multiplier
+- p.walk_light_rail_ASC[purpose, alt] * (walk_ferry_available == False)
+- p.walk_ferry_ASC[purpose, alt] * walk_ferry_available
+- p.drive_light_rail_ASC[purpose, alt] * (drive_ferry_available == False)
+- p.drive_ferry_ASC[purpose, alt] * drive_ferry_available
 availability:
   # prototype_mtc_extended's school escort lines: no driving alone with children in the car, no shared ride for two with two
   DRIVEALONEFREE: |-
