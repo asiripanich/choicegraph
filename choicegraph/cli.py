@@ -74,7 +74,7 @@ def cmd_graph(args) -> int:
 def cmd_lint(args) -> int:
     from .core.graph import describe
 
-    g = describe(args.project, _packages(args.packages))
+    g = describe(args.project, _packages(args.packages), _pairs(args.option, "--option"))
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if g.notes:
         print(f"{g.name}: {len(g.notes)} notes")
@@ -267,6 +267,7 @@ def build_parser() -> argparse.ArgumentParser:
     lint = sub.add_parser("lint", help="check declarations, models, links and measures without loading data")
     lint.add_argument("project")
     lint.add_argument("--packages")
+    lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.set_defaults(fn=cmd_lint)
 
     r = sub.add_parser("run", help="run the project in its run order")

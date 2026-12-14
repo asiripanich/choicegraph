@@ -44,6 +44,10 @@ problem that names no key gives the file alone. Errors raised while loading a
 project (`choicegraph run`, `load()`) carry the same prefix, and the error's
 `.file` and `.line` hold it for code.
 
+Lint loads no data. When every [skim store](skims.md) that `project.yaml` names is
+already there, it also reads their manifests and reports skims a step reads that no
+store holds; `--option skim_store=...` says where the stores are, as for `run`.
+
 Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
 that is never used, that only one alternative has, or that an alternative's own entry
 overrides.

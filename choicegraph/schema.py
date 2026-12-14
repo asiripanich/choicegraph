@@ -244,6 +244,11 @@ CHOICE_SPEC = obj(
             },
             "description": "names for the data that indexes coefficients: purpose: chooser.tour_purpose",
         },
+        "skim_sets": {
+            "type": "object",
+            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR})]},
+            "description": "the skim prefix od[alt] and do[alt] read, by alternative or for x in set",
+        },
         "utilities": {
             **_UTILITY,
             "description": "one list of terms for every alternative; p.name[alt] is a CSV column per alternative",

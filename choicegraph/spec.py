@@ -560,6 +560,29 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
 
 
 # ================================================================ parsing
+def _parse_skim_sets(raw, alts: list[str], sets: dict, where: str) -> dict[str, dict[str, str]]:
+    """skim_sets: {alternative: prefix or {od: prefix, do: prefix}}, also under
+    `for x in set`, as {alternative: {leg: prefix}}. od[alt].X reads <prefix>_X."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise SpecError(
+            f"{where}.skim_sets: give a mapping, such as {{DRIVE_LOC: {{od: DRV_LOC_WLK, do: WLK_LOC_DRV}}}}"
+        )
+    at = f"{where}.skim_sets"
+    out: dict[str, dict[str, str]] = {}
+    for alt, (body, _var) in _expand_block({str(k): v for k, v in raw.items()}, alts, sets, at).items():
+        legs = dict(body) if isinstance(body, dict) else {"od": body, "do": body}
+        if not legs or set(legs) - {"od", "do"}:
+            raise SpecError(f"{at}.{alt}: give a skim prefix, or od: and do: prefixes")
+        for leg, prefix in legs.items():
+            if not (isinstance(prefix, str) and prefix.isidentifier()):
+                raise SpecError(f"{at}.{alt}: {prefix!r} is not a skim prefix")
+            legs[leg] = prefix
+        out[alt] = legs
+    return out
+
+
 def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
     """keys: {name: ns.column} or {name: {from: ns.column, values: [...]}}."""
     if raw is None:
@@ -795,6 +818,8 @@ class _Attributes:
     def __init__(self, raw: dict, alts: list[str], sets: dict, model: str):
         self.where = f"{model}.attributes"
         self.model, self.alts = model, alts
+        self.skims = _parse_skim_sets(raw.get("skim_sets"), alts, sets, model)
+        self.skims_read: set[str] = set()
         body = raw.get("attributes") or {}
         if not isinstance(body, dict):
             raise SpecError(f"{self.where}: write a mapping of names to expressions")
@@ -922,6 +947,7 @@ class _Attributes:
                 reached.add(n)
                 todo += self.reads.get(n, set()) & self.names
         out = [f"{self.model}: attribute {n!r} is never used" for n in sorted(self.names - reached)]
+        out += [f"{self.model}: skim_sets: {a} is never read" for a in sorted(set(self.skims) - self.skims_read)]
         out += [
             f"{self.model}: attribute {name!r}: {alt}'s own value overrides the one from {entry!r}"
             for name, alt, entry in self.overrides
@@ -1341,9 +1367,14 @@ class _Expand(ast.NodeTransformer):
             return node
         if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ("od", "do"):
             v.slice = self.visit(v.slice)
-            if not (isinstance(v.slice, ast.Constant) and isinstance(v.slice.value, str)):
+            if not (isinstance(v.slice, ast.Constant) and isinstance(v.slice.value, str | int)):
                 raise SpecError(f"{v.value.id}[...] needs a loop variable or a quoted name: {ast.unparse(node)!r}")
-            return ast.Attribute(ast.Name(v.value.id, ast.Load()), f"{v.slice.value}_{node.attr}", ast.Load())
+            prefix = str(v.slice.value)
+            attributes = getattr(self.locals, "attributes", None)
+            if attributes is not None and prefix in attributes.skims:  # skim_sets: names another prefix
+                attributes.skims_read.add(prefix)
+                prefix = attributes.skims[prefix].get(v.value.id, prefix)
+            return ast.Attribute(ast.Name(v.value.id, ast.Load()), f"{prefix}_{node.attr}", ast.Load())
         return self.generic_visit(node)
 
     def visit_Call(self, node):
