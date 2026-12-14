@@ -13,7 +13,10 @@ entities:
             exp_hourly, exp_daily, exp_monthly, parking_type, parking_spaces, terminal_time,
             external_work, external_nonwork, external_MAZ,
             walk_dist_local_bus, walk_dist_premium_transit, micro_dist_local_bus, micro_dist_premium_transit,
-            ML_DIST, AVGTTS, PCTDETOUR]
+            ML_DIST, AVGTTS, PCTDETOUR,
+            dist_to_external_zone]   # external.nearest_station
+    links:
+      closest_external_zone: {to: zones}       # external.nearest_station
     derived:                                    # annotate_landuse.csv
       household_density: hh / clip(acres, 1, 1e30)
       population_density: pop / clip(acres, 1, 1e30)
@@ -26,7 +29,12 @@ entities:
       density_index: (household_density * employment_density) / clip(household_density + employment_density, 1, 1e30)
   households:
     key: household_id
-    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, bldgsz, unittype, poverty, ebike_draw]
+    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, bldgsz, unittype, poverty, ebike_draw,
+            auto_ownership, av_ownership, transponder_ownership,           # models' choices
+            # disaggregate.accessibility: the logsums of a household with 0, 1 and 2 cars
+            workplace_location_accessibility_0, workplace_location_accessibility_1, workplace_location_accessibility_2,
+            shopping_accessibility_0, shopping_accessibility_1, shopping_accessibility_2,
+            othdiscr_accessibility_0, othdiscr_accessibility_1, othdiscr_accessibility_2]
     derived:                                    # annotate_households.csv
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
@@ -57,12 +65,38 @@ entities:
       home_is_urban: home_zone.pseudomsa <= 5     # urban_threshold
       home_is_rural: home_zone.pseudomsa > 5      # rural_threshold
       ebike_owner: ebike_draw < 0.008             # ebikeownership
+      # annotate_households_auto_ownership.csv: the logsum for the cars the household owns
+      workplace_location_accessibility: where(auto_ownership == 0, workplace_location_accessibility_0, where(auto_ownership == 1, workplace_location_accessibility_1, workplace_location_accessibility_2))
+      shopping_accessibility: where(auto_ownership == 0, shopping_accessibility_0, where(auto_ownership == 1, shopping_accessibility_1, shopping_accessibility_2))
+      othdiscr_accessibility: where(auto_ownership == 0, othdiscr_accessibility_0, where(auto_ownership == 1, othdiscr_accessibility_1, othdiscr_accessibility_2))
+      # vehicle_type_choice's preprocessor: income in 2017 dollars, distance to work, and the
+      # household's vehicles chosen so far (the model chooses one vehicle number at a time)
+      home_household_density: home_zone.household_density
+      income17: where(income < 0, income, income / 1.217)
+      total_hh_dist_to_work: sum(members, distance_to_work)
+      n_dist_to_work: count(members, distance_to_work >= 0)
+      total_hh_dist_to_work_cap: min(total_hh_dist_to_work, 100 * num_workers)
+      avg_hh_dist_to_work: where(n_dist_to_work > 0, total_hh_dist_to_work / n_dist_to_work, 0)
+      num_hh_veh_owned: count(vehicles, fuel_type != '')
+      num_hh_Van: count(vehicles, body_type == 'Van' or body_type == 'Van-AV')
+      num_hh_SUV: count(vehicles, body_type == 'SUV' or body_type == 'SUV-AV')
+      num_hh_Pickup: count(vehicles, body_type == 'Pickup' or body_type == 'Pickup-AV')
+      num_hh_Motorcycle: count(vehicles, body_type == 'Motorcycle')
+      num_hh_Hybrid: count(vehicles, fuel_type == 'Hybrid')
+      num_hh_BEV: count(vehicles, fuel_type == 'BEV')
+      num_hh_PEV: count(vehicles, fuel_type == 'PEV')
+      num_hh_EV: num_hh_BEV + num_hh_PEV
+      numAVowned: count(vehicles, is_av)          # annotate_households_vehicle_type.csv
+      # transponder_ownership_preprocessor.csv
+      total_hh_toll_dist: sum(members, toll_dist_work)
+      has_new_vehicle: count(vehicles, vehicle_year >= 2029) > 0      # hhTR_Vehyear
       # members of each type, for persons' has_* columns
       n_preschool: count(members, ptype == 8)
       n_driving_kid: count(members, ptype == 6)
   persons:
     key: person_id
-    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2, time_factor_work_draw, time_factor_nonwork_draw]
+    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2, time_factor_work_draw, time_factor_nonwork_draw,
+            work_from_home, is_external_worker, transit_pass_subsidy, transit_pass_ownership, free_parking_at_work, telecommute_frequency, is_telecommuting]   # models' choices
     derived:                                    # annotate_persons.csv
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
@@ -106,3 +140,34 @@ entities:
       is_non_worker_in_HH: household.num_nonworker_adults > 0
       is_all_adults_full_time_workers: household.num_adults == household.num_fullTime_workers
       is_pre_drive_child_in_HH: household.num_predrive_child > 0
+      # after work_from_home and external_worker_identification
+      is_out_of_home_worker: where(work_from_home == True, False, is_worker)
+      is_internal_worker: where(is_external_worker == True, False, is_out_of_home_worker)
+      # annotate_persons_school.csv
+      distance_to_school: skim('DIST', 'MD', home_zone_id, school_zone)
+      roundtrip_auto_time_to_school: where(school_zone >= 0, skim('SOV_TR_M_TIME', 'MD', home_zone_id, school_zone) + skim('SOV_TR_M_TIME', 'MD', school_zone, home_zone_id), 0)
+      # annotate_persons_workplace.csv
+      distance_to_work: skim('DIST', 'MD', home_zone_id, work_zone)
+      workplace_in_cbd: where(work_zone.pseudomsa < 2, True, False)         # cbd_threshold; false with no work zone
+      work_zone_area_type: work_zone.pseudomsa
+      auto_time_home_to_work: skim('SOV_TR_M_TIME', 'AM', home_zone_id, work_zone)
+      roundtrip_auto_time_to_work: where(work_zone >= 0, auto_time_home_to_work + skim('SOV_TR_M_TIME', 'PM', work_zone, home_zone_id), 0)
+      local_bus_to_work_available: skim('WALK_LOC_TOTALIVTT', 'MD', home_zone_id, work_zone) > 0 and skim('WALK_LOC_TOTALIVTT', 'MD', work_zone, home_zone_id) > 0
+      roundtrip_bus_time_to_work: skim('WALK_LOC_TOTALIVTT', 'MD', home_zone_id, work_zone) + skim('WALK_LOC_TOTALIVTT', 'MD', work_zone, home_zone_id) + skim('WALK_LOC_FIRSTWAIT', 'MD', home_zone_id, work_zone) + skim('WALK_LOC_FIRSTWAIT', 'MD', work_zone, home_zone_id) + skim('WALK_LOC_XFERWAIT', 'MD', home_zone_id, work_zone) + skim('WALK_LOC_XFERWAIT', 'MD', work_zone, home_zone_id) + skim('WALK_LOC_XFERWALK', 'MD', home_zone_id, work_zone) + skim('WALK_LOC_XFERWALK', 'MD', work_zone, home_zone_id) + 2 * (household.home_zone.walk_dist_local_bus + work_zone.walk_dist_local_bus) * 60 / 3.0
+      work_auto_savings: where(is_worker and local_bus_to_work_available, min(roundtrip_bus_time_to_work - roundtrip_auto_time_to_work, 0), 0)
+      exp_daily_work: where(work_zone >= 0, work_zone.exp_daily, 0)
+      toll_dist_work: where(work_zone >= 0, skim('SOV_TR_H_TOLLDIST', 'AM', home_zone_id, work_zone), 0)
+      # transit_pass_subsidy_preprocessor.csv
+      transit_to_work_available: where(work_zone > 0, skim('WALK_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) > 0, False)
+  vehicles:                                     # vehicle_type_choice keeps its choice here
+    key: vehicle_id
+    attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG, vehicle_year]
+    derived:
+      is_av: body_type == 'Car-AV' or body_type == 'Van-AV' or body_type == 'SUV-AV' or body_type == 'Pickup-AV'
+  vehicle_types:                                # vehicle_type_data.csv
+    key: vehicle_type_id
+    attrs: [body_type, fuel_type, vehicle_year, NumMakes, NumModels, MPG, Range, NewPrice, auto_operating_cost]
+    derived:
+      age: 1 + 2022 - vehicle_year              # FLEET_YEAR 2022
+      is_av: body_type == 'Car-AV' or body_type == 'Van-AV' or body_type == 'SUV-AV' or body_type == 'Pickup-AV'
+      body: where(body_type == 'Car-AV', 'Car', where(body_type == 'Van-AV', 'Van', where(body_type == 'SUV-AV', 'SUV', where(body_type == 'Pickup-AV', 'Pickup', body_type))))

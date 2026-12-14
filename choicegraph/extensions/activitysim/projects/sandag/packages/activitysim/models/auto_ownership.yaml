@@ -1,0 +1,41 @@
+# SANDAG ABM3's auto_ownership.csv. The destination choice logsums are the disaggregate
+# accessibilities of a household with 0, 1 and 2 cars.
+model: auto_ownership
+unit: households
+od:
+  orig: chooser.home_zone
+coefficients: auto_ownership.csv
+alternatives: [0, 1, 2, 3, 4]
+utilities:
+- p.drivers_1[alt] * (chooser.num_drivers == 1)
+- p.drivers_2[alt] * (chooser.num_drivers == 2)
+- p.drivers_3[alt] * (chooser.num_drivers == 3)
+- p.drivers_4p[alt] * (chooser.num_drivers >= 4)
+- p.has_0_4[alt] * (chooser.num_young_children > 0)
+- p.has_18_24[alt] * (chooser.num_college_age > 0)
+- p.has_25_34[alt] * (chooser.num_young_adults > 0)
+- p.has_80plus[alt] * (chooser.num_old_retirees > 0)
+- p.has_1_worker[alt] * (chooser.num_workers == 1)
+- p.has_2_workers[alt] * (chooser.num_workers == 2)
+- p.has_3plus_workers[alt] * (chooser.num_workers > 2)
+- p.hh_income_verylow[alt] * (chooser.income < 15000)
+- p.hh_income_low[alt] * (chooser.income >= 15000 and chooser.income < 30000)
+- p.hh_income_mid[alt] * (chooser.income >= 30000 and chooser.income < 60000)
+- p.hh_income_veryhigh[alt] * (chooser.income >= 100000)
+- p.attached[alt] * (chooser.bldgsz != 2)
+- p.intersection_density[alt] * (orig.totint / 502)
+- p.pop_density[alt] * orig.popden
+- p.emp_density[alt] * orig.empden
+- p.nm_accessibility[alt] * orig.nmRetail
+- >-
+  p.coef_nonmand_logsum_0[alt] * ((chooser.shopping_accessibility_0 + chooser.othdiscr_accessibility_0) / 2)
+- >-
+  p.coef_nonmand_logsum_1[alt] * ((chooser.shopping_accessibility_1 + chooser.othdiscr_accessibility_1) / 2)
+- >-
+  p.coef_nonmand_logsum_2p[alt] * ((chooser.shopping_accessibility_2 + chooser.othdiscr_accessibility_2) / 2)
+- p.asc[alt]
+- p.asc_GQ_0_autos[alt] * (chooser.HHT == 0)
+availability:                         # people in group quarters have at most one car
+  2: chooser.HHT != 0
+  3: chooser.HHT != 0
+  4: chooser.HHT != 0

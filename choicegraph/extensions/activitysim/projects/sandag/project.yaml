@@ -20,5 +20,7 @@ options:
   pair_skims:                      # file: the skims it holds, by OMAZ and DMAZ
     maz_maz_walk.csv: [DISTWALK, walkTime]
     maz_maz_bike.csv: [BIKE_LOGSUM, BIKE_TIME]
+  alternatives:                    # table: file, kept with the specs
+    vehicle_types: packages/activitysim/models/vehicle_type_data.csv
 run:
   base: [sandag, activitysim]

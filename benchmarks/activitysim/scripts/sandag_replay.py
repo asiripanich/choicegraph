@@ -1,0 +1,211 @@
+"""Check each SANDAG ABM3 model against ActivitySim, choice by choice, without running ActivitySim.
+
+SANDAG's example repository holds the tables ActivitySim wrote after every step of a run on
+100 households. ActivitySim draws each chooser's random numbers from a generator seeded with
+the chooser's id and the step's name, so its draws can be made again here. For each model this
+script:
+
+1. sets the project's tables to what they were in ActivitySim before the step,
+2. works out choicegraph's probabilities from them,
+3. makes the choices with ActivitySim's own draws, and
+4. compares them with the choices ActivitySim made.
+
+Equal probabilities give equal choices, so one that differs points at a difference in the
+model, not at chance. Models are checked one by one: a difference in one never reaches the next.
+
+    python benchmarks/activitysim/scripts/sandag_replay.py PATH_TO_SANDAG_REPO [--store SKIMS] [--model NAME]
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import sys
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+import choicegraph
+from choicegraph.core.project import StepContext
+
+PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
+REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
+YEAR = 2022
+
+
+# ---------------------------------------------------------------- ActivitySim's random numbers
+def _hash32(s: str) -> int:
+    return int(hashlib.md5(s.encode()).hexdigest(), 16) & 0xFFFFFFFF
+
+
+def uniform(channel: str, step: str, ids, skip: int = 0) -> np.ndarray:
+    """One uniform draw per row of a table (channel), as ActivitySim makes it in a step,
+    after the row's first `skip` draws."""
+    prng, base = np.random.RandomState(), _hash32(channel) + _hash32(step)
+    out = np.empty(len(ids))
+    for k, i in enumerate(ids):
+        prng.seed((base + int(i)) % (1 << 32))
+        out[k] = prng.rand(skip + 1)[skip]
+    return out
+
+
+def choose(probabilities: np.ndarray, u: np.ndarray) -> np.ndarray:
+    """The first alternative whose cumulative probability reaches the draw."""
+    return (np.cumsum(probabilities, axis=1) < u[:, None]).sum(axis=1).clip(max=probabilities.shape[1] - 1)
+
+
+# ---------------------------------------------------------------- the reference run
+class Reference:
+    def __init__(self, repo: Path):
+        self.root = repo / REFERENCE
+        self.steps = pl.read_parquet(self.root / "checkpoints.parquet")["checkpoint_name"].to_list()
+
+    def table(self, name: str, step: str, before: bool = False) -> pl.DataFrame | None:
+        """A table as it was after a step, or just before it."""
+        last = self.steps.index(step) + (0 if before else 1)
+        for s in reversed(self.steps[:last]):
+            path = self.root / name / f"{s}.parquet"
+            if path.exists():
+                return pl.read_parquet(path)
+        return None
+
+
+LINKS = {  # table: {reference column: link}
+    "households": {},
+    "persons": {"workplace_zone_id": "work_zone", "school_zone_id": "school_zone"},
+    "vehicles": {"household_id": "household"},
+}
+
+
+class Replay:
+    def __init__(self, repo: Path, store: Path):
+        self.ref = Reference(repo)
+        ids = self.ref.root / "households" / "initialize_households.parquet"
+        self.cg = choicegraph.open(
+            PROJECT, data_dir=str((repo / "data").resolve()), skim_store=str(store), households=str(ids.resolve())
+        )
+        self.packages = self.cg.declarations.packages
+        for s in self.packages["activitysim"].steps:  # zone columns, checked on their own
+            if s.kind == "python" and "zones" in str(s.options.get("writes")) or "accessibility_" in str(s.label):
+                self.cg._run_step(self.packages["activitysim"], s, YEAR, "micro")
+        self._draws()
+
+    def _draws(self) -> None:
+        """ActivitySim's random columns of the population: e-bikes and time factors."""
+        world = self.cg.world
+        hh = self.ref.table("households", "initialize_households")
+        world.update(
+            "households",
+            hh.select("household_id", ebike_draw=pl.when("ebike_owner").then(0.0).otherwise(1.0)),
+            YEAR,
+        )
+        per = self.ref.table("persons", "initialize_households")
+
+        def draw(column, sd):  # the normal draw that gives this time factor
+            v = np.log(1 + sd * sd)
+            return (pl.col(column).log() + v / 2) / np.sqrt(v)
+
+        world.update(
+            "persons",
+            per.select(
+                "person_id",
+                time_factor_work_draw=draw("time_factor_work", 0.7),
+                time_factor_nonwork_draw=draw("time_factor_nonwork", 0.6),
+            ),
+            YEAR,
+        )
+        logsums = self.ref.table("disaggregate_accessibility", "initialize_households")
+        logsums = logsums.join(per.select("person_id", "household_id"), on="person_id")
+        world.update("households", logsums.drop("person_id").group_by("household_id").mean(), YEAR)
+
+    def before(self, step: str) -> None:
+        """Set the tables to what they were in ActivitySim just before a step: the columns
+        choicegraph stores, the links and the rows made so far. Columns it derives are left to it."""
+        world = self.cg.world
+        for name in ("households", "persons", "vehicles"):
+            df = self.ref.table(name, step, before=True)
+            if df is None:
+                continue
+            e = self.cg.declarations.entities[name]
+            stored = [c for c in df.columns if c in e.attrs or c == e.key]
+            rows = df.select(stored)
+            if name == "vehicles":
+                rows = self._vehicles(df).select([e.key, *e.attrs])
+                have = world.snapshot(YEAR).raw(name).height
+                (world.update if have else world.add)(name, rows, YEAR)
+            else:
+                world.update(name, rows, YEAR)
+            for column, link in LINKS[name].items():
+                if column in df.columns:
+                    to = df.filter(pl.col(column) > 0)
+                    world.link(f"{name}.{link}", to[e.key].to_numpy(), to[column].to_numpy(), YEAR)
+
+    @staticmethod
+    def _vehicles(df: pl.DataFrame) -> pl.DataFrame:
+        kind = pl.col("vehicle_type").cast(pl.String).str.split("_")
+        return df.with_columns(
+            body_type=kind.list.get(0), age=kind.list.get(1).cast(pl.Int64), fuel_type=kind.list.get(2)
+        )
+
+    def probabilities(self, label: str):
+        """A model's choosers, alternatives and probabilities, from the tables as they are."""
+        pkg = self.packages["activitysim"]
+        step = next(s for s in pkg.steps if s.label == label)
+        model, compiled = self.cg.model(step)
+        ctx, snap = StepContext(self.cg, pkg, step, YEAR, "micro"), self.cg.world.snapshot(YEAR)
+        choosers = self.cg._prepare(model, ctx, snap)
+        bound = compiled.bind(snap.context(model.choosers, choosers=choosers, table=ctx.table), choosers)
+        return step, model, np.asarray(bound.ids), bound.probabilities()
+
+
+def plain(step_name: str, column: str, label: str | None = None, table: str = "persons"):
+    """A check of a model with one choice per row: ActivitySim's step, and the column it fills."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        step, spec, ids, p = run.probabilities(model)
+        names = np.array([str(a.name) for a in spec.alternatives])
+        ours = names[choose(p, uniform(table, step_name, ids))]
+        key = run.cg.declarations.entities[table].key
+        theirs = run.ref.table(table, step_name).select(key, column)
+        got = theirs.join(pl.DataFrame({key: ids, "ours": ours}), on=key, how="left")
+        if label is not None:
+            got = got.with_columns(pl.col("ours").eq(label).fill_null(False))
+        else:
+            got = got.with_columns(pl.col(column).cast(pl.String).replace("", None))
+        return len(ids), got.filter(pl.col("ours").ne_missing(pl.col(column))).height
+
+    return check
+
+
+CHECKS = {
+    "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
+    "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
+    "work_from_home": plain("work_from_home", "work_from_home", "work_at_home"),
+    "external_worker_identification": plain("external_worker_identification", "is_external_worker", "work_external"),
+    "transit_pass_subsidy": plain("transit_pass_subsidy", "transit_pass_subsidy", "subsidy"),
+    "transit_pass_ownership": plain("transit_pass_ownership", "transit_pass_ownership", "pass"),
+    "transponder_ownership": plain("transponder_ownership", "transponder_ownership", "Pass", "households"),
+    "free_parking": plain("free_parking", "free_parking_at_work", "free"),
+    "telecommute_frequency": plain("telecommute_frequency", "telecommute_frequency"),
+    "telecommute_status": plain("telecommute_status", "is_telecommuting", "telecommuting"),
+}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("repo", type=Path, help="a clone of ActivitySim/sandag-abm3-example")
+    ap.add_argument("--store", type=Path, default=Path("skims"), help="the skim store, made when it isn't there")
+    ap.add_argument("--model", action="append", choices=list(CHECKS), help="only these models")
+    args = ap.parse_args(argv)
+    run, bad = Replay(args.repo.resolve(), args.store.resolve()), 0
+    for name in args.model or CHECKS:
+        n, differ = CHECKS[name](run, name)
+        bad += differ > 0
+        print(f"{name:34s} {n:5d} choices  {f'{differ} DIFFER' if differ else 'all equal'}")
+    return int(bad > 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

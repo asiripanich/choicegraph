@@ -20,6 +20,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from choicegraph.extensions.activitysim.inputs import read_alternatives
+
 HOUSEHOLDS = {
     "hhid": "household_id",
     "persons": "hhsize",
@@ -32,7 +34,7 @@ HOUSEHOLDS = {
 PERSONS = {"hhid": "household_id", "perid": "person_id", "pnum": "PNUM", "pstudent": "pstudent_input"}
 
 
-def build(world, year, *, data_dir, skim_store, zone_skims, ignore_skims, pair_skims, households=None, **_):
+def build(world, year, *, data_dir, skim_store, zone_skims, ignore_skims, pair_skims, alternatives, households=None, **_):
     root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
@@ -80,6 +82,8 @@ def build(world, year, *, data_dir, skim_store, zone_skims, ignore_skims, pair_s
     )
     world.add("persons", keep("persons", per), year)
     world.link("persons.household", per["person_id"], per["household_id"], year)
+
+    read_alternatives(world, year, root, alternatives)
 
 
 def _normal(world, name: str, keys) -> pl.Series:

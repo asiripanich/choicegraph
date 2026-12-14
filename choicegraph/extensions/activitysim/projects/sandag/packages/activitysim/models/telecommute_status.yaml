@@ -1,0 +1,18 @@
+# SANDAG ABM3's telecommute_status.csv: the odds of telecommuting today are the days a week
+# telecommuted against the days commuted, of five.
+model: telecommute_status
+unit: persons
+filter: chooser.is_worker
+coefficients: telecommute_status.csv
+alternatives: [telecommuting, commuting]
+attributes:
+  telecommute_days: where(chooser.telecommute_frequency == '4_days_week', 4, where(chooser.telecommute_frequency == '3_days_week', 3, where(chooser.telecommute_frequency == '2_days_week', 2, 1)))
+  telecommuting:
+    log_days: log(telecommute_days)
+  commuting:
+    log_days: log(5 - telecommute_days)
+utilities:
+- p.coef_one * log_days
+availability:
+  telecommuting: chooser.telecommute_frequency != 'No_Telecommute'
+  commuting: not chooser.work_from_home

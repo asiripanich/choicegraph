@@ -1,0 +1,20 @@
+# SANDAG ABM3's transponder_ownership.csv and its preprocessor: which households have a toll
+# transponder. Those with a vehicle from 2029 on, or a self-driving one, always do.
+# The constant for years before 2021 (PRE_COVID) is left out, as is everyone_owns, which is 0.
+model: transponder_ownership
+unit: households
+coefficients: transponder_ownership.csv
+alternatives: [No Pass, Pass]
+utilities:
+- p.coef_distance_to_ML[alt] * home_zone.ML_DIST
+- p.coef_Constant[alt]
+- p.coef_total_hh_toll_dist[alt] * chooser.total_hh_toll_dist
+- p.coef_income_vlow[alt] * (chooser.income < 15000)
+- p.coef_income_low[alt] * (chooser.income >= 15000 and chooser.income < 50000)
+- p.coef_income_med[alt] * (chooser.income >= 50000 and chooser.income < 100000)
+- p.coef_income_vhigh[alt] * (chooser.income >= 150000)
+- p.coef_autos_2plus[alt] * (chooser.auto_ownership > 1)
+- p.coef_workers_0[alt] * (chooser.num_workers == 0)
+availability:
+  No Pass: not chooser.av_ownership and not chooser.has_new_vehicle
+  Pass: chooser.auto_ownership > 0 or chooser.av_ownership

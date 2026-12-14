@@ -1,0 +1,31 @@
+# SANDAG ABM3's work_from_home.csv.
+# The constant for years before 2021 (PRE_COVID) is left out.
+model: work_from_home
+unit: persons
+filter: chooser.is_worker
+coefficients: work_from_home.csv
+alternatives: [work_at_home, work_away_from_home]
+utilities:
+- p.coef_work_from_home_constant[alt]
+- p.coef_part_time_worker[alt] * (chooser.ptype == 2)
+- p.coef_access_to_workplaces[alt] * household.workplace_location_accessibility
+- p.coef_age_35_to_44[alt] * (35 <= chooser.age <= 44)
+- p.coef_age_45_to_54[alt] * (45 <= chooser.age <= 54)
+- p.coef_age_55_to_64[alt] * (55 <= chooser.age <= 64)
+- p.coef_age_65_79[alt] * (65 <= chooser.age <= 79)
+- p.coef_age_80_plus[alt] * (chooser.age > 79)
+- p.coef_inc_lt_15[alt] * (household.income < 15000)
+- p.coef_inc_150_250[alt] * (150000 <= household.income <= 249999)
+- p.coef_ind_accom[alt] * (chooser.naics_code == 721)
+- p.coef_ind_bus_srv[alt] * (chooser.naics_code == 54)
+- p.coef_ind_construct[alt] * (chooser.naics_code == 23)
+- p.coef_ind_edu[alt] * (chooser.naics_code == 61)
+- p.coef_ind_enter[alt] * (chooser.naics_code == 71)
+- p.coef_ind_food_srv[alt] * (chooser.naics_code == 722)
+- p.coef_ind_gov[alt] * (chooser.naics_code == 92)
+- p.coef_ind_health[alt] * (chooser.naics_code == 62)
+- >-
+  p.coef_ind_manu[alt] * (chooser.naics_code == 31 or chooser.naics_code == 32 or chooser.naics_code == 33)
+- p.coef_ind_mgmt_srv[alt] * (chooser.naics_code == 55)
+- p.coef_ind_mil[alt] * (chooser.naics_code == 9000)
+- p.coef_regional_calibration[alt]

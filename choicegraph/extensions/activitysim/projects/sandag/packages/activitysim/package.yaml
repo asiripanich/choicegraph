@@ -8,3 +8,36 @@ steps:
     spec: models/accessibility_peak.yaml
   - use: activitysim.accessibility
     spec: models/accessibility_offpeak.yaml
+  - python: external.nearest_station
+    description: each zone's nearest station on the region's edge
+    skims: [DIST]
+    reads: [zones]
+    writes: [zones.closest_external_zone, zones.dist_to_external_zone]
+    with: {stations: external_MAZ, nearest: {skim: DIST, period: MD}}
+  - stage: Long-term choices
+    model: models/av_ownership.yaml
+    as: {av_ownership: owns_av}
+  - use: activitysim.auto_ownership
+    spec: models/auto_ownership.yaml
+  - use: activitysim.work_from_home
+    spec: models/work_from_home.yaml
+  - model: models/external_worker_identification.yaml
+    as: {is_external_worker: work_external}
+  - use: activitysim.transit_pass_subsidy
+    spec: models/transit_pass_subsidy.yaml
+  - use: activitysim.transit_pass_ownership
+    spec: models/transit_pass_ownership.yaml
+  - python: vehicles.initialize_vehicles
+    description: one vehicle per car each household owns, for the year
+    reads: [households]
+    writes: [vehicles]
+  - use: activitysim.vehicle_type_choice
+    spec: models/vehicle_type_choice.yaml
+  - model: models/transponder_ownership.yaml
+    as: {transponder_ownership: Pass}
+  - use: activitysim.free_parking
+    spec: models/free_parking.yaml
+  - use: activitysim.telecommute_frequency
+    spec: models/telecommute_frequency.yaml
+  - use: activitysim.telecommute_status
+    spec: models/telecommute_status.yaml
