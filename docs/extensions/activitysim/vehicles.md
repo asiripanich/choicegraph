@@ -1,0 +1,26 @@
+# Vehicles
+
+`vehicles.initialize_vehicles` is a python step that runs after auto ownership. It
+makes one `vehicles` row for each car a household owns, numbered 1..n by
+`vehicle_num` and linked by `vehicles.household`. `activitysim.vehicle_type_choice`
+then picks among the project's `vehicle_types` table, one vehicle number per round
+(`sequence: {rounds: vehicle_num, keep: [...]}`). Each round's choice is written to
+the vehicles row, so household counts such as `count(vehicles, body_type == 'Van')`
+see the vehicles picked in earlier rounds, as ActivitySim's preprocessor does. Over 10
+runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
+operating cost all match ActivitySim within 2 standard errors
+(`benchmarks/activitysim/scripts/mtc_vehicle_parity.py`).
+
+`activitysim.vehicle_allocation` (kind `allocation`) then picks, for each tour, which of
+its household's vehicles it uses, or `non_hh_veh` for one from outside the household. It
+runs once for each occupancy level in the step's `with: {levels: [1, 2, 3.5]}`, and
+writes the chosen vehicle's type (`Car_3_Gas`) to the tours column `vehicle_occup_1`,
+`vehicle_occup_2` or `vehicle_occup_3_5`. The MTC spec reads each vehicle's body, fuel,
+age and range from households columns that sum over the vehicles by `vehicle_num`
+(`body_type_1 ... Range_4`), the way ActivitySim's preprocessor pivots them. On
+ActivitySim's own tours and vehicles over 4 seeds, the chosen types, grouped by body,
+fuel and age band, match what our probabilities expect at every level (the largest gap is
+2.1 standard errors among the cells with variance over 5). In our own runs about 53.5% of
+tours borrow a vehicle at each level, against ActivitySim's 53.8%, and the body and fuel
+shares differ no more than ActivitySim's own seeds differ from each other. ActivitySim's
+extended tour mode choice reads these columns; our MTC tour mode spec doesn't yet.

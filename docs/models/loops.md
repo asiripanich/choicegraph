@@ -13,11 +13,22 @@ A loop runs its steps in order, again and again. Each iteration:
 5. measures how far demand moved, and stops when it moved less than `until:` or
    after `max_iterations`.
 
-```text
- base skims -> demand models -> od_matrices -> MSA average -> assignment -> skim version
-                    ^                                                          |
-                    +---------------- next iteration reads it -----------------+
+```{raw} html
+:file: ../_generated/showcase/loop.html
 ```
+
+`examples/travel_loop` is a small project built around one. It stops when under 5% of
+its trips moved:
+
+```{literalinclude} ../_generated/showcase/run.txt
+:language: console
+```
+
+```{raw} html
+:file: ../_generated/showcase/convergence.html
+```
+
+[Run an example](../quickstart.md) goes through it step by step.
 
 ## In package.yaml
 

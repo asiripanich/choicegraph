@@ -16,11 +16,17 @@ $ choicegraph --help
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 
+```{raw} html
+:file: _generated/showcase/workflow.html
+```
+
+The output shown for `examples/travel_loop` on this page is made when the docs are built, by
+running the command.
+
 ## lint
 
-```console
-$ choicegraph lint examples/urban
-urban: no problems in 3 packages and 7 models (names and links checked; data is not loaded)
+```{literalinclude} _generated/showcase/lint.txt
+:language: console
 ```
 
 Checks each YAML file against its [schema](#schema) (a key that no loader reads,
@@ -69,7 +75,7 @@ network: the SVG layout is built in, and the HTML page carries the library that 
 ### The interactive page
 
 `-o page.html` writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/urban.html">Open the example city's</a>.
+<a href="graphs/urban.html">Open the one for <code>examples/urban</code></a>.
 
 An arrow says the second step reads what the first writes; hover over it for the
 columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
@@ -91,11 +97,11 @@ Other columns carried from one year to the next have no arrow, and neither does 
 The graph runs left to right in a wide window and top to bottom in a narrow one.
 
 ```{image} _generated/graphs/urban.svg
-:alt: The example city: inputs on the left, one lane per package with steps numbered in run order, entities on the right
+:alt: The examples/urban project: inputs on the left, one lane per package with steps numbered in run order, entities on the right
 :width: 100%
 ```
 
-*The example city as an SVG.*
+*`examples/urban` as an SVG.*
 
 ### Reading the SVG
 
@@ -129,9 +135,16 @@ With `--packages`, the graph shows one package:
 
 ## run
 
+```{literalinclude} _generated/showcase/run.txt
+:language: console
+```
+
+One package of a project that runs many years, and weighted segments instead of
+individuals:
+
 ```console
-$ choicegraph run examples/urban --out runs/base
-$ choicegraph run examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
+$ choicegraph run examples/urban --packages travel --years 2026-2030
+$ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode fractional --option segment_size=50
 ```
 
 | option | meaning |
@@ -142,11 +155,15 @@ $ choicegraph run examples/urban --packages travel --years 2025 --mode fractiona
 | `--no-base` | skip the base-year packages |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
-
-With `--out` the folder also holds the world, the choice log and each package's
-[summaries](models/summaries.md) as `summaries/<name>.csv`.
 | `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
 | `-q` | no progress output |
+
+With `--out` the folder holds the world, the choice log and each package's
+[summaries](models/summaries.md) as `summaries/<name>.csv`:
+
+```{literalinclude} _generated/showcase/run-folder.txt
+:language: text
+```
 
 `run` lints first and runs nothing if lint finds a problem. It writes each step's
 choices to disk as it goes, so memory holds one step's choices at a time (see
@@ -154,10 +171,26 @@ choices to disk as it goes, so memory holds one step's choices at a time (see
 
 ## explain
 
-```console
-$ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13
-$ choicegraph explain runs/mtc tour_mode_choice --shares
-$ choicegraph explain runs/urban tour_mode --year 2026 --where household=165
+The choices of one household, each with its probability:
+
+```{literalinclude} _generated/showcase/explain-household.txt
+:language: console
+```
+
+Why the choosers of one option chose it, in one year of a run over many:
+
+```{literalinclude} _generated/showcase/explain-zone.txt
+:language: console
+```
+
+Shares instead of reasons:
+
+```{literalinclude} _generated/showcase/explain-shares.txt
+:language: console
+```
+
+```{raw} html
+:file: _generated/showcase/mode-shares.html
 ```
 
 | option | meaning |
@@ -173,16 +206,8 @@ says what it can use (the run's models, or the filters) and exits 1. See
 
 ## coefficients
 
-```console
-$ choicegraph coefficients examples/urban/packages/travel/models/tour_mode.yaml asc
-asc:
-┌─────────────────┬─────────────┬─────────────┬───────┬──────┬───────┬──────┬──────┐
-│ hh.income_group ┆ drive_alone ┆ shared_ride ┆ train ┆ bus  ┆ ferry ┆ walk ┆ bike │
-╞═════════════════╪═════════════╪═════════════╪═══════╪══════╪═══════╪══════╪══════╡
-│ high            ┆             ┆ -1.9        ┆ -0.2  ┆ -0.1 ┆ 0.2   ┆ 0.9  ┆ -3.0 │
-│ low             ┆             ┆ -1.5        ┆ 0.1   ┆ 0.3  ┆ 0.2   ┆ 0.9  ┆ -2.5 │
-│ *               ┆             ┆ -1.9        ┆ -0.2  ┆ -0.1 ┆ 0.2   ┆ 0.9  ┆ -2.5 │
-└─────────────────┴─────────────┴─────────────┴───────┴──────┴───────┴──────┴──────┘
+```{literalinclude} _generated/showcase/coefficients.txt
+:language: console
 ```
 
 For a parameter that the spec reads as `p.name[..., alt]`, one row per value of its

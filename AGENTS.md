@@ -42,7 +42,8 @@ CSV and its coefficients into a choicegraph spec and CSV (one term per row, one 
 column per alternative), and
 `benchmarks/activitysim/scripts/asim_reference.py` makes ActivitySim reference runs up
 to a given model (kept, so each seed runs once).
-Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
+Try the CLI on `examples/travel_loop` (one year, the common case) or `examples/urban`
+(many years). The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
 ## Map
 
@@ -61,7 +62,8 @@ choicegraph/extensions/demography/projects/toy/     # starter project on a made-
 docs/                                               # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
 docs/choicegraph.md                                 # full design notes
 examples/                                           # example specs, coefficients, toy data and runnable scripts
-examples/urban/                                     # a project on the general core (project.yaml + packages/)
+examples/travel_loop/                               # one year of travel with a demand and supply loop; the docs lead with it
+examples/urban/                                     # land use, demography and travel, 2026 to 2040
 scripts/                                            # repository tooling, such as update_agents_md.py
 tests/                                              # pytest suite; tiers and markers in tests/conftest.py
 ```
@@ -104,5 +106,5 @@ These were decided by the project owner. Don't change them without being asked.
 ## Where to read more
 
 `docs/models/` (spec, prepare, steps, summaries, coefficients), `docs/concepts/`
-(entities, choice log, micro vs fractional), `docs/extensions/activitysim.md`.
+(entities, choice log, micro vs fractional), `docs/extensions/activitysim/`.
 Point to these rather than copying them here.

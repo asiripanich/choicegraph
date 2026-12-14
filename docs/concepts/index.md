@@ -1,10 +1,9 @@
 # Concepts
 
-choicegraph puts travel, land use and demography on one data model. Four ideas
-carry everything else:
+Four ideas carry everything else:
 
-- [Entities, links and time](entities.md): what the world holds, and how it changes
-  year by year.
+- [Entities, links and time](entities.md): what the world holds, and how its rows are
+  joined and dated.
 - [The choice log](choice-log.md): one record of every choice, which every output
   and explanation reads.
 - [Packages and extensions](packages.md): how a model system is split into parts
