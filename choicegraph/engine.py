@@ -1496,8 +1496,12 @@ class BoundModel:
         and by the alternative: a row of a table by its id, a named one by its name.
         rows: only these choosers (positions or a mask), as when a few draw again."""
         keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)
-        U, ids = (self.utilities(), self.ids) if rows is None else (self.utilities()[rows], self.ids[rows])
-        return pick_with_errors(U, ids, keys, stream, self._nest_keys())
+        U, ids, nests = self.utilities(), self.ids, self._nest_keys()
+        if rows is not None:
+            U, ids = U[rows], ids[rows]
+            if nests is not None:
+                nests = NestKeys(nests.parent, nests.mu[rows], nests.keys, nests.leaf)
+        return pick_with_errors(U, ids, keys, stream, nests)
 
     def simulate(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> pl.DataFrame:
         return pl.DataFrame({self.id_col: self.ids, self.spec.name: self.choose(streams, method)})

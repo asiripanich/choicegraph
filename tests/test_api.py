@@ -189,6 +189,16 @@ def test_eet_on_a_nested_model_follows_its_probabilities(ctx, mode):
         assert abs((chosen == alt).sum() - P[:, j].sum()) < 5 * se + 1e-9, alt
 
 
+def test_eet_on_a_few_rows_of_a_nested_model_picks_as_for_everyone(ctx, mode):
+    """A few choosers drawing again keep their own nest scales and errors."""
+    b = mode.bind(ctx)
+    stream = RandomStreams(5).step(b.spec.name)
+    every, margin = b.pick_with_errors(stream)
+    rows = np.arange(1, b.n, 3)
+    few, few_margin = b.pick_with_errors(stream, rows)
+    assert (few == every[rows]).all() and np.allclose(few_margin, margin[rows])
+
+
 def test_eet_reads_nests_inside_nests_parents_first(ctx):
     """rail is listed before transit, the nest that holds it."""
     spec = parse_spec(

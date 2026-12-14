@@ -72,6 +72,13 @@ def test_a_joint_model_takes_the_combination_with_the_highest_total():
     sub = joint.MEMBERS.filter(pl.col("household_id") != 20)
     fewer, _ = j.bind(joint.ctx(sub), sub).choose(RandomStreams(7).step("j"), "eet")
     assert fewer["j"].to_list() == members.filter(pl.col("household_id") != 20)["j"].to_list()
+    with pytest.raises(ValueError, match="unknown method"):
+        bound.choose(RandomStreams(7).step("j"), "gumbel")
+
+
+@pytest.mark.slow
+def test_a_joint_models_errors_choose_with_the_combinations_shares():
+    bound = compile_joint(joint.joint(), joint.member_model()).bind(joint.ctx(), joint.MEMBERS)
     # over many seeds each group's patterns come up as often as their probabilities say
     seeds = 400
     for s, c in bound.classes.items():
@@ -84,8 +91,6 @@ def test_a_joint_model_takes_the_combination_with_the_highest_total():
                 counts[i, labels.index(pattern[group])] += 1
         se = np.sqrt(P * (1 - P) / seeds)
         assert (np.abs(counts / seeds - P) < 4.5 * se + 1e-9).all()
-    with pytest.raises(ValueError, match="unknown method"):
-        bound.choose(RandomStreams(7).step("j"), "gumbel")
 
 
 def test_overflow_members_draw_their_own_errors():
