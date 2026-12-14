@@ -243,6 +243,7 @@ class Project:
         self.log = ChoiceLog(world=self.world)
         self.run_id = run_id
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
+        self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
@@ -591,6 +592,39 @@ class Project:
             ctx.package.function(step.options["then"])(replace(ctx, contract=self.contract(step)), result)
         return result
 
+    def key_maker(self, step: StepDecl, entity: str) -> int:
+        """The step's digit in the keys it makes for `entity` from parent rows: its place
+        among the loaded packages' steps that may add rows of the entity, in the order
+        package.yaml lists them. It is read from the declarations, not from what has run,
+        so a step that had no choosers this year does not move the others' digits."""
+        makers = self._key_makers.get(entity)
+        if makers is None:
+            makers = self._key_makers[entity] = [
+                st for name in self.packages for st in self.declarations.packages[name].steps if self._adds(st, entity)
+            ]
+        for digit, st in enumerate(makers):
+            if st is step:
+                return digit
+        raise SpecError(
+            f"{step.package}.{step.label}: makes keys for {entity!r}, but does not say it adds its rows: a python "
+            f"step names {entity} under writes:, and a model kind's writes() returns {{{entity!r}: ['*']}}"
+        )
+
+    def _adds(self, step: StepDecl, entity: str) -> bool:
+        """Whether the step may add rows of the entity, from its writes: or its kind."""
+        if step.kind == "python" or "then" in step.options:
+            if entity in contract(self.declarations, step, "")[0].rows:
+                return True
+        if step.kind == "model" and "kind" in step.options:
+            says = getattr(find_kind(step.options["kind"]), "writes", None)
+            if says is not None:
+                try:
+                    wrote = says(load_model(step.target), step.options.get("with") or {})
+                except (SpecError, OSError, KeyError, TypeError, AttributeError):
+                    return False
+                return "*" in (wrote.get(entity) or [])
+        return False
+
     def contract(self, step: StepDecl) -> Contract:
         """What a python step or a then: hook may touch, from its reads: and writes:."""
         pkg = self.declarations.packages[step.package]
@@ -929,6 +963,18 @@ class StepContext:
             self.contract.read(entity)
         return self.project.view(entity, self.year)
 
+    def new_keys(self, entity: str, parents, ordinals=None) -> np.ndarray:
+        """Keys for new rows of `entity`, one per parent key (a tour's person, a trip's
+        tour): the parent's key, this step's digit and the row's number under its parent
+        (core.store.child_keys). A row keeps its key from run to run whatever other rows
+        are made, so a scenario's tours draw the random numbers the base run's did.
+        ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered
+        in the order given."""
+        if self.contract is not None:
+            self.contract.rows_of(entity, "makes keys for")
+        maker = self.project.key_maker(self.step, entity)
+        return self.project.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=maker)
+
     def choosers(self, model: ChoiceModel) -> pl.DataFrame:
         """The model's choosers with the columns of its prepare: block, for a model kind."""
         return self.project._prepare(model, self, self.snapshot)
@@ -1040,6 +1086,7 @@ class DeclaredWorld:
         self._w.add(name, df, year)
 
     def new_keys(self, name: str, n: int) -> np.ndarray:
+        """The next unused keys. Keys made from parent rows come from step.new_keys."""
         self._c.rows_of(name, "makes keys for")
         return self._w.new_keys(name, n)
 

@@ -65,8 +65,10 @@ Where this differs from ActivitySim 1.6.0, on purpose:
 
 from __future__ import annotations
 
+import numpy as np
 import polars as pl
 
+from choicegraph.core.store import KEY_ROWS
 from choicegraph.spec import SpecError
 
 ESCORTEE_AGE = 16  # escorted children are younger
@@ -251,7 +253,8 @@ def _pure_escort_tours(ctx, b: pl.DataFrame) -> pl.DataFrame:
     )
     if not pe.height:
         return pe.select("bundle_id", pl.lit(None, pl.Int64).alias(tkey))
-    pe = pe.with_columns(pl.Series(tkey, ctx.world.new_keys("tours", pe.height)))
+    # keyed by chauffeur and the tour's number among the chauffeur's pure escort tours
+    pe = pe.with_columns(pl.Series(tkey, ctx.new_keys("tours", pe["chauffeur"].to_numpy(), pe["tour_num"].to_numpy())))
     rows = pe.select(
         tkey,
         tour_type=pl.lit("escort"),
@@ -416,7 +419,13 @@ def trips(ctx) -> None:
     )
     if gone.height:
         ctx.world.remove("trips", gone[rkey].to_numpy(), ctx.year)
-    ids = ctx.world.new_keys("trips", new.height)
+    # keyed by tour, then outbound trips before inbound, each in trip order
+    half = (KEY_ROWS - 1) // 2
+    ids = ctx.new_keys(
+        "trips",
+        new["tour"].to_numpy(),
+        np.where(new["direction"].to_numpy() == "in", half, 0) + new["trip_num"].to_numpy(),
+    )
     rows = new.select(
         pl.Series(rkey, ids),
         "direction",
