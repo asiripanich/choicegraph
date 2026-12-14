@@ -14,6 +14,24 @@ steps:
     reads: [zones]
     writes: [zones.closest_external_zone, zones.dist_to_external_zone]
     with: {stations: external_MAZ, nearest: {skim: DIST, period: MD}}
+  - python: disaggregate.accessibility
+    description: destination choice logsums of made-up households in each zone, averaged onto the households
+    skims: [DIST]
+    reads: [zones, households]
+    writes:
+      - households.workplace_location_accessibility_0
+      - households.workplace_location_accessibility_1
+      - households.workplace_location_accessibility_2
+    with:                            # disaggregate_accessibility.yaml
+      templates: {households: models/proto_households.csv, persons: models/proto_persons.csv}
+      origins: {link: households.home_zone, size: 5000, weight: pop}
+      destinations: 100
+      columns:                       # one for each number of cars
+        workplace_location_accessibility_0: {step: workplace_location, where: {auto_ownership: 0}}
+        workplace_location_accessibility_1: {step: workplace_location, where: {auto_ownership: 1}}
+        workplace_location_accessibility_2: {step: workplace_location, where: {auto_ownership: 2}}
+      merge_on: [income_segment]
+      nearest: {skim: DIST, period: MD}
   - stage: Long-term choices
     model: models/av_ownership.yaml
     as: {av_ownership: owns_av}
