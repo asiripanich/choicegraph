@@ -50,6 +50,9 @@ steps:
     writes: [travel.logsum]
 ```
 
+A loop is one [stage](steps.md#stages), named after the loop; its steps can't have a
+`stage:` of their own.
+
 Long-term choices such as car ownership or work location sit before the loop
 unless the project puts them inside. `choicegraph graph` shows each step of a loop
 with the loop's name, and `choicegraph lint` checks the loop's settings, the

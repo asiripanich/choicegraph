@@ -134,7 +134,9 @@ ENTITY = obj(
 )
 ENTITIES = {"type": "object", "additionalProperties": ENTITY}
 
+STAGE = described(STR, "starts a stage of this name, which runs until the next stage: (not inside a loop)")
 _STEP_COMMON = {
+    "stage": STAGE,
     "description": STR,
     "as": AS,
     "link": STR,
@@ -155,6 +157,7 @@ USE_STEP = obj(
     {
         "use": described(STR, "<extension>.<model>"),
         "spec": described(STR, "the project's spec file for it"),
+        "stage": STAGE,
         "description": STR,
         "with": ANY_MAP,
         "chunk_mb": CHUNK_MB,
@@ -176,6 +179,7 @@ OD_STEP = obj(
             },
             ("from", "origin", "destination", "classes"),
         ),
+        "stage": STAGE,
         "description": STR,
     },
     ("od_matrices",),
