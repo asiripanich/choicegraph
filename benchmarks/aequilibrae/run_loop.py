@@ -10,7 +10,8 @@ of the MTC starter project in WORK, with the files of mtc_loop/ added and its st
 the daily pattern to the trip modes put inside a loop. Accessibility, work and school
 places, cars and parking are chosen once before it. Results go to WORK/results.json.
 
-The sample's trips are scaled up to all of the 25 zones' households. Their roads also
+A run on some of the example's households is scaled up to all of them, and the example's
+households (themselves a sample) to all of the 25 zones'. Their roads also
 carry the rest of the region's traffic, which the example doesn't have, so they stay
 almost empty: --traffic multiplies the trips once more, to see the loop at work on full
 roads. Those runs test the loop and say nothing about San Francisco.
@@ -118,9 +119,9 @@ def main() -> None:
     cli.add_argument("--traffic", type=float, default=1.0)
     args = cli.parse_args()
     data, work, households = args.data.resolve(), args.work.resolve(), args.households
-    sampled = pl.read_csv(data / "households.csv").height
+    example = pl.read_csv(data / "households.csv").height
     all_households = pl.read_csv(data / "land_use.csv")["TOTHH"].sum()
-    scale = all_households / min(households or sampled, sampled)
+    scale = all_households / example  # od_matrices has scaled --households up to the example's
     proj = make_project(work, work / "links.parquet", scale * args.traffic, args.iterations)
     problems = describe(proj).problems
     if problems:
@@ -137,7 +138,7 @@ def main() -> None:
     demand = cg.log.demand.group_by("class").agg(pl.col("trips").sum()).sort("trips", descending=True)
     loops = cg.log.loops.drop("run", "year", "loop")
     result = {
-        "households": min(households or sampled, sampled),
+        "households": min(households or example, example),
         "scale": round(scale, 3),
         "traffic": args.traffic,
         "links": cg.view("links", 2025).height,

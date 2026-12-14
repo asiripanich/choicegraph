@@ -573,20 +573,27 @@ class LogQuery:
         n = self.count()
         pairs = df.select("model", "year").unique().iter_rows()
         held = [self.log.reasons_for(m, int(y)) for m, y in pairs]
-        reasons = (pl.concat(held) if held else pl.DataFrame(schema=REASON_SCHEMA)).join(
-            df.select("run", "year", "model", "key", "option", "weight"),
-            on=["run", "year", "model", "key", "option"],
-            how="inner",
+        on = ["run", "year", "model", "key", "option"]
+        # a choice made in several iterations (keep_iterations) has one row here, of their total weight
+        choices = df.group_by(on).agg(pl.col("weight").mean(), over=pl.col("weight").sum(), rows=pl.len())
+        reasons = (pl.concat(held) if held else pl.DataFrame(schema=REASON_SCHEMA)).join(choices, on=on, how="inner")
+        explained = choices.join(reasons.select(on).unique(), on=on, how="semi")
+        # a choice that a term adds nothing to has no row for it, and counts as zero in the
+        # mean over the choices of the models that have the term
+        over = (
+            reasons.select("term", "model")
+            .unique()
+            .join(explained.group_by("model").agg(pl.col("over").sum()), on="model")
+            .group_by("term")
+            .agg(pl.col("over").sum())
         )
-        if reasons.height:
-            terms = (
-                reasons.group_by("term")
-                .agg(((pl.col("value") * pl.col("weight")).sum() / pl.col("weight").sum()).alias("mean"))
-                .sort(pl.col("mean").abs(), descending=True)
-            )
-        else:
-            terms = pl.DataFrame(schema={"term": pl.String, "mean": pl.Float64})
-        explained = reasons.select("run", "year", "model", "key", "option").unique()
+        terms = (
+            reasons.group_by("term")
+            .agg((pl.col("value") * pl.col("weight")).sum().alias("total"))
+            .join(over, on="term")
+            .select("term", mean=pl.col("total") / pl.col("over"))
+            .sort(pl.col("mean").abs(), descending=True)
+        )
         models = df["model"].unique().to_list()
         if not models and self.filters.get("model") in self.log.models:  # no rows, so name the model asked about
             models = [self.filters["model"]]
@@ -602,8 +609,8 @@ class LogQuery:
             text = f"{count} {chooser} made the {', '.join(models) or 'model'} choice"
         if terms.height:
             text += "; top reasons: " + ", ".join(f"{_short(t)} {_signed(v)}" for t, v in terms.head(top).iter_rows())
-            if explained.height < df.height:  # log: reasons: kept a sample or chosen households
-                text += f" (from the {explained.height:,} of {df.height:,} choices whose reasons were kept)"
+            if (n_explained := int(explained["rows"].sum())) < df.height:  # log: reasons: kept a sample or households
+                text += f" (from the {n_explained:,} of {df.height:,} choices whose reasons were kept)"
         elif n and not any(self.log.models[m].reasons for m in models):
             text += f" ({', '.join(models)} {'does' if len(models) == 1 else 'do'} not record reasons)"
         elif n:
@@ -613,19 +620,24 @@ class LogQuery:
         return Explanation(text, terms, n)
 
     def _each(self, df: pl.DataFrame) -> list[str]:
-        """One line per choice: tour_id 584 chose shared_ride (p 0.489)."""
+        """One line per choice: tour_id 584 chose shared_ride (p 0.489). A choice made with
+        error terms adds the margin it won by: (p 0.489, ahead by 0.31)."""
         df = self.log.labelled(df).sort("model", "year", "key")
         world = self.log.world
         many_models, many_years = df["model"].n_unique() > 1, df["year"].n_unique() > 1
         lines = []
-        for model, year, key, label, prob in df.select("model", "year", "key", "label", "prob").iter_rows():
+        cols = ("model", "year", "key", "label", "prob", "margin")
+        for model, year, key, label, prob, margin in df.select(cols).iter_rows():
             chooser = self.log.models[model].chooser
             name = world.decl.entities[chooser].key if world is not None and chooser in world.decl.entities else "key"
             alts = self.log.models[model].alternatives
             if alts is not None and world is not None and alts in world.decl.entities:
                 label = f"{world.decl.entities[alts].key} {label}"  # chose zone_id 423
             where = " ".join(str(x) for x, show in ((model, many_models), (year, many_years)) if show)
-            lines.append(f"{where + ': ' if where else ''}{name} {key} chose {label} (p {prob:.3g})")
+            ahead = ""
+            if margin is not None and np.isfinite(margin):  # 0.139, 12.3, 1,005: no exponents
+                ahead = f", ahead by {margin:,.0f}" if margin >= 1000 else f", ahead by {margin:.3g}"
+            lines.append(f"{where + ': ' if where else ''}{name} {key} chose {label} (p {prob:.3g}{ahead})")
         return lines
 
     def _describe(self) -> str:

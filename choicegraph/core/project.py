@@ -43,8 +43,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
-import yaml
 
+from .._yaml import load_yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
@@ -68,13 +68,23 @@ from .choice import (
 from . import expr as cexpr
 from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
-from .decl import OD_MATRICES, Declarations, LoopDecl, PackageDecl, StepDecl, chunk_mb, load_package, step_model
+from .decl import (
+    DEFAULT_CHUNK_MB,
+    OD_MATRICES,
+    Declarations,
+    LoopDecl,
+    PackageDecl,
+    StepDecl,
+    chunk_mb,
+    load_package,
+    step_model,
+)
 from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
-from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
+from .reasons import AUTO, Reasons, Scope, link_path, logging_reasons, parse_reasons, resolve_auto
 from .store import World
 from .summaries import compute
 
@@ -98,7 +108,7 @@ class ProjectDecl:
     base: list[str] = field(default_factory=list)  # packages run in the base year
     each_year: list[str] = field(default_factory=list)  # packages run every year, in order
     years: tuple[int, int] | None = None  # first and last simulated year
-    chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
+    chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
     reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
@@ -111,7 +121,7 @@ class ProjectDecl:
         if not path.exists():
             raise SpecError(f"{root}: no project.yaml")
         with at_file(path):
-            raw = yaml.safe_load(path.read_text()) or {}
+            raw = load_yaml(path.read_text()) or {}
             packages = list(raw.get("packages") or [])
             run = raw.get("run") or {}
             unknown = set(run) - {"base", "years", "each_year"}
@@ -135,7 +145,7 @@ class ProjectDecl:
                 base,
                 each,
                 parse_years(run.get("years"), base_year),
-                chunk_mb(raw.get("chunk_mb"), "project.yaml"),
+                chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
                 _parse_log(raw.get("log"), "project.yaml"),
                 _parse_method(raw.get("method"), "project.yaml"),
@@ -475,9 +485,21 @@ class Project:
                 raise DataError(f"{where}: mode model {model!r} made no choices in {year}")
             modes = self.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
         raw = sum_trips(where, step.target, ctx.table(table), key, o, modes, np.asarray(skims.zone_ids))
+        rate = self.sample_rate(table) if o["expand"] else 1.0
+        if rate != 1.0:
+            raw = raw.scaled(1 / rate)
         if self._loop is not None and step.options.get("loop") == self._loop.loop.name:
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
         self._matrices[(year, step.target)] = raw
+
+    def sample_rate(self, entity: str) -> float:
+        """The share of all its rows that this run has of an entity: the rate at which the
+        input adapter sampled it, or the table it links to (trips -> tours -> persons ->
+        households). 1 where nothing was sampled."""
+        for sampled, rate in self.world.sample_rates.items():
+            if link_path(self.declarations, entity, sampled) is not None:
+                return rate
+        return 1.0
 
     def sandbox(self) -> "Project":
         """A project with the same packages, seed and skims and an empty world: a place to
@@ -947,7 +969,8 @@ class Project:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as summaries/<name>.csv and the tables outputs: names. With
-        outputs: saved_run: false, the world and the choices are left out."""
+        outputs: saved_run: false, the world and the choices are left out. Shadow
+        prices always go in shadow_prices/<model>_<year>.parquet, for a later run to start from."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if self.outputs.saved_run:
@@ -970,12 +993,17 @@ class Project:
                     "run_id": self.run_id,
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
+                    "sample_rates": self.world.sample_rates,
                     "views": views,
                 },
                 indent=1,
                 default=str,
             )
         )
+        for (year, model), result in self.results.items():
+            if result.shadow is not None:
+                (folder / "shadow_prices").mkdir(exist_ok=True)
+                result.shadow.write_parquet(folder / "shadow_prices" / f"{model}_{year}.parquet")
         write_tables(self, self.outputs, folder)
         tables = self.summaries()
         if tables:
@@ -996,6 +1024,7 @@ class Project:
             )
         project = cls(ProjectDecl.load(meta["project"]), meta["packages"], meta["run_id"], build=False)
         project.world = World.load(folder / "world", project.declarations)
+        project.world.sample_rates = meta["sample_rates"]
         project.log = ChoiceLog.load(folder / "log")
         project.log.world = project.world
         for v in meta["views"]:
@@ -1088,6 +1117,14 @@ class StepContext:
                 f"{self.package.name}.{self.step.label}: no od_matrices step has summed {name!r} in {self.year}"
             )
         return m
+
+    def iteration_before(self, model: str) -> ChoiceResult | None:
+        """The result a model had in the running loop's iteration before this one; None in
+        the first iteration and outside a loop."""
+        state = self.project._loop
+        if state is None or state.iteration < 2:
+            return None
+        return self.project.results.get((self.year, model))
 
     def report(self, **numbers: float) -> None:
         """Numbers for this loop iteration's summary row in log.loops, such as the
