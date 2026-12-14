@@ -1,0 +1,80 @@
+name,index,value,note
+othmaint,,-1.41124845,-1.477 + 0.06575155
+eatout,,0.6439679,0.5796 + 0.0643679
+social,,-0.99584482,-1.0037 + 0.00785518
+othdiscr,,-1.043424323,-1.1195 + 0.076075677
+only_one_eatout,,0.46,
+only_one_othdiscr,,-1.2,
+one_tour,,1.5,
+two_tours,,-1,
+two_shopping,,-12.009,
+shopping_and_othmaint,,-12.13684801,
+shopping_and_eatout,,-12.79892713,
+shopping_and_social,,-12.22077221,
+shopping_and_othdiscr,,-12.57867869,
+two_othmaint,,-13.43572169,
+othmaint_and_eatout,,-12.18915033,
+othmaint_and_social,,-11.81267905,
+othmaint_and_othdiscr,,-12.28867197,
+two_eatout,,-13.15388273,
+eatout_and_social,,-13.15388273,
+eatout_and_othdiscr,,-12.56102569,
+two_social,,-11.43388273,-13.15388273 + 1.72
+social_and_othdiscr,,-12.37222202,
+two_othdiscr,,-13.23532342,
+full_time_workers_shopping,,0.09864381,
+nonworkers_shopping,,0.393630718,
+school_children_shopping,,-0.313021042,
+preschoolers_shopping,,-1.213950718,
+nonworkers_othmaint,,0.322738327,
+retirees_othmaint,,0.298632515,
+driving_age_students_othmaint,,0.503901856,
+preschoolers_othmaint,,-1.160523204,
+full_time_workers_eatout,,-0.305934663,
+university_students_eatout,,-0.65706029,
+retirees_eatout,,-0.391710731,
+school_children_eatout,,-0.25140082,
+preschoolers_eatout,,-1.700731169,
+school_children_social,,0.162335324,
+preschoolers_social,,-0.96955678,
+part_time_workers_othdiscr,,0.217898126,
+university_students_othdiscr,,-0.610578234,
+driving_age_students_othdiscr,,0.359485499,
+preschoolers_othdiscr,,-1.244458661,
+spare_car_othmaint,,-0.336188392,
+income_over_100k_othmaint,,-0.475730683,
+income_under_30k_eatout,,-1.282190776,
+income_30k_to_60k_othmaint,,-0.275046208,
+income_under_30k_othdiscr,,-0.352579013,
+income_30k_to_60k_othdiscr,,-0.191735343,
+accessibility_two_shopping,,0.039513822,
+accessibility_othmaint,,0.128132691,
+accessibility_othdiscr,,0.089590553,
+children_shopping,,-8.967162191,-5.374907972 + 0.407745781 - 4
+children_othmaint,,-8.859872932,-5.144798184 + 0.284925252 - 4
+children_eatout,,-8.09806907,-4.09806907 - 4
+children_social,,-7.131804626,-4.09806907 + 0.966264444 - 4
+children_othdiscr,,-7.953328538,-4.09806907 + 0.144740532 - 4
+mixed_shopping,,-0.542941947,0.575879495 + 0.681178558 - 1.8
+mixed_othmaint,,-0.807801393,0.515873866 + 0.476324741 - 1.8
+mixed_eatout,,-0.804110873,0.168592084 + 0.827297043 - 1.8
+mixed_social,,-1.03011295,0.078060666 + 0.691826384 - 1.8
+mixed_othdiscr,,-0.246149517,0.856042068 + 0.697808415 - 1.8
+full_time_workers_adult_party,,0.599335502,
+part_time_workers_adult_party,,1.113944272,
+university_students_adult_party,,0.231138167,
+nonworkers_adult_party,,0.341446999,
+retirees_adult_party,,0.657220801,
+driving_age_students_adult_party,,0.580109231,
+school_children_children_party,,0.580109231,
+part_time_workers_mixed_party,,0.522327137,
+driving_age_students_mixed_party,,0.216908669,
+school_children_mixed_party,,0.31440104,
+preschoolers_mixed_party,,0.897670235,
+no_car_mixed_party,,-2.920728233,
+cars_short_mixed_party,,-0.546339245,
+income_over_100k_children_party,,-1.189112151,
+income_over_100k_mixed_party,,-0.303217156,
+overlap_adult_party,,2.96902119,
+overlap_children_party,,4.673601828,
+overlap_mixed_party,,3.523795377,

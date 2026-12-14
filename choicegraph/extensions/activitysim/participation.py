@@ -16,6 +16,9 @@ the alternative that means taking part:
 
     with: {participate: participate, max_iterations: 5000}
 
+With force: true (ActivitySim's FORCE_PARTICIPATION), a tour whose party still does not
+fit by then takes every candidate who could go, in place of an error.
+
 Afterwards the tour_participants rows are the participants, numbered 1.. by
 person within each tour (participant_num), and they last for the year. Each
 tour's person becomes participant 1, tours.number_of_participants counts them,
@@ -38,9 +41,11 @@ MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 def participation(step, model, compiled):
     where = f"{model.name} (kind activitysim.participation)"
     opts = step.step.options.get("with") or {}
-    unknown = set(opts) - {"participate", "max_iterations"}
-    if unknown or set(opts) != {"participate", "max_iterations"}:
-        raise SpecError(f"{where}: with: takes participate (the alternative that means taking part) and max_iterations")
+    if set(opts) - {"force"} != {"participate", "max_iterations"}:
+        raise SpecError(
+            f"{where}: with: takes participate (the alternative that means taking part), max_iterations "
+            f"and, if wanted, force"
+        )
     if model.choosers != TABLE:
         raise SpecError(f"{where}: the spec's unit is {TABLE}, the candidates this kind makes")
     if step.mode != "micro":
@@ -59,7 +64,14 @@ def participation(step, model, compiled):
         raise SpecError(f"{where}: participate: {opts['participate']!r} is not an alternative of the spec")
     yes = labels.index(str(opts["participate"]))
     redraw = _until_parties_fit(
-        cand, yes, int(opts["max_iterations"]), step.project.streams, model.name, step.year, where
+        cand,
+        yes,
+        int(opts["max_iterations"]),
+        step.project.streams,
+        model.name,
+        step.year,
+        where,
+        force=bool(opts.get("force", False)),
     )
     result = run_named(
         compiled,
@@ -130,7 +142,7 @@ def fits(tour: np.ndarray, adult: np.ndarray, composition: np.ndarray, going: np
     return ok.to_numpy()
 
 
-def _until_parties_fit(cand, yes, max_iterations, streams, name, year, where):
+def _until_parties_fit(cand, yes, max_iterations, streams, name, year, where, force=False):
     by_id = {k: i for i, k in enumerate(cand["participant_id"].to_numpy())}
     tour_all, adult_all = cand["tour_id"].to_numpy(), cand["adult"].to_numpy().astype(bool)
     comp_all = cand["composition"].to_numpy()
@@ -148,6 +160,12 @@ def _until_parties_fit(cand, yes, max_iterations, streams, name, year, where):
             again = np.isin(tour, todo)
             u = streams.step(f"{name}.retry{it}@{year}").uniform(ids[again])[:, 0]
             j[again] = pick(P[again], u)
+        if force:
+            again = np.isin(tour, todo)
+            j[again] = np.where(P[again, yes] > 0, yes, 1 - yes)
+            todo = todo[~fits(tour, adult, comp, j == yes, todo)]
+            if not todo.size:
+                return j
         raise SpecError(f"{where}: {todo.size} joint tours have no party that fits after {max_iterations} draws")
 
     return redraw

@@ -142,3 +142,15 @@ def test_chunks_keep_each_party_whole(tmp_path):
 def test_with_names_the_alternative_that_means_going(tmp_path):
     with pytest.raises(SpecError, match="participate"):
         choicegraph.open(make(tmp_path, with_="{participate: going, max_iterations: 10}")).simulate()
+
+
+def test_force_takes_everyone_who_could_go_when_no_party_fits(tmp_path):
+    # nobody wants to go (utility -40), so no draw makes a party
+    for name, with_ in (("a", ""), ("b", ", force: true")):
+        root = make(tmp_path / name, with_=f"{{participate: participate, max_iterations: 3{with_}}}")
+        (root / "packages/travel/models/jtp.yaml").write_text(SPEC.replace("person.x", "-40"))
+    with pytest.raises(SpecError, match="no party that fits after 3 draws"):
+        choicegraph.open(tmp_path / "a").simulate()
+    cg = choicegraph.open(tmp_path / "b")
+    cg.simulate()
+    assert cg.view("tours", 2025).sort("tour_id")["number_of_participants"].to_list() == [3, 2, 2, 3]

@@ -107,6 +107,40 @@ steps:
     reads: [persons, households, tours, escort_alts, tdd_alts]
     writes: [escort_bundles, tours]
     with: {order: time_home_to_school}   # drop-off order: nearest school first
+  - stage: Joint tours
+    use: activitysim.joint_tour_frequency_composition
+    spec: models/joint_tour_frequency_composition.yaml
+  - use: activitysim.external_joint_tour_identification
+    spec: models/external_tour_identification.yaml
+  - use: activitysim.joint_tour_participation
+    spec: models/joint_tour_participation.yaml
+    with: {force: true}   # FORCE_PARTICIPATION
+  - use: activitysim.joint_tour_destination
+    spec: models/non_mandatory_tour_destination.yaml
+  - use: activitysim.external_joint_tour_destination
+    spec: models/external_tour_destination.yaml
+  - use: activitysim.joint_tour_scheduling
+    spec: models/joint_tour_scheduling.yaml
+  - stage: Non-mandatory tours
+    use: activitysim.non_mandatory_tour_frequency
+    spec: models/non_mandatory_tour_frequency.yaml
+    with:
+      order: [escort, shopping, othmaint, eatout, social, othdiscr]   # in the order of ABM3's file
+      extend:
+        probs: models/non_mandatory_tour_frequency_extension_probs.csv
+        by: [ptype, has_mandatory_tour, has_joint_tour]
+  - python: escorting.number_tours
+    description: each person's tours numbered again, the pure escort tours among them
+    reads: [tours]
+    writes: [tours.tour_num, tours.tour_count, tours.tour_type_num, tours.tour_type_count]
+  - use: activitysim.external_non_mandatory_identification
+    spec: models/external_tour_identification.yaml
+  - use: activitysim.non_mandatory_tour_destination
+    spec: models/non_mandatory_tour_destination.yaml
+  - use: activitysim.external_non_mandatory_destination
+    spec: models/external_tour_destination.yaml
+  - use: activitysim.non_mandatory_tour_scheduling
+    spec: models/non_mandatory_tour_scheduling.yaml
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml

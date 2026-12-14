@@ -48,8 +48,18 @@ ActivitySim's rule.
 | mandatory_tour_frequency | `models/mandatory_tour_frequency.yaml` | Every person's choice is the same with ActivitySim's draws, and so are the tours made |
 | mandatory_tour_scheduling | `models/mandatory_tour_scheduling_work.yaml`, `_school.yaml`, `_univ.yaml` | Every tour starts and ends at the same time with ActivitySim's draws |
 | school_escorting | `models/school_escorting_outbound.yaml`, `_inbound.yaml`, `_outbound_cond.yaml` | Every choice is the same with ActivitySim's draws, and so are the bundles and tours made; the sample has only 6 households with children to escort |
+| joint_tour_frequency_composition | `models/joint_tour_frequency_composition.yaml` | Every choice is the same with ActivitySim's own random draws (14 households) |
+| external_joint_tour_identification | `models/external_tour_identification.yaml` | Every choice is the same (19 joint tours, 2 of them external) |
+| joint_tour_participation | `models/joint_tour_participation.yaml` | The same 38 people go. All were in households of two, who must both go, so the draws decide nothing; the probabilities equal those of ABM3's own spec for made-up parties of every kind in all 100 households |
+| joint_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sampled zones and draws every choice is the same (17 tours within the region) and the logsums agree to 3e-7 |
+| external_joint_tour_destination | `models/external_tour_destination.yaml` | The same 2 stations and logsums (to 4e-7) once the correction for how often a station was drawn, which ABM3 leaves out of this spec, is taken out for the check |
+| joint_tour_scheduling | `models/joint_tour_scheduling.yaml` | Every tour starts and ends at the same time with ActivitySim's draws (19 tours), and the utilities equal those of ABM3's own spec for made-up tours of every type and party at all 1,176 times |
+| non_mandatory_tour_frequency | `models/non_mandatory_tour_frequency.yaml` | Everybody (147) chooses the same combination, and the extra tours drawn next and the numbering give the same 214 tours; the utilities equal those of ABM3's own spec for 1,600 made-up persons |
+| external_non_mandatory_identification | `models/external_tour_identification.yaml` | Every choice is the same (127 non-mandatory tours, 1 of them external) |
+| non_mandatory_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sample of zones and draws, every tour goes to the same zone (117 tours, escorting children to school apart) and its logsum is within 4e-7 |
+| external_non_mandatory_destination | `models/external_tour_destination.yaml` | The one external tour leaves by the same station, with the sample correction taken out as for external_joint_tour_destination |
+| non_mandatory_tour_scheduling | `models/non_mandatory_tour_scheduling.yaml` | Every tour starts and ends at the same time with ActivitySim's draws (127 tours, 9 of them to take children to or from school); apart from the mode choice logsum, which only the replay checks, the utilities equal those of ABM3's own specs for 1,200 made-up tours at every time |
 
 The whole project does not run end to end yet: the shopping and other discretionary part of
-the disaggregate accessibilities, the joint and non-mandatory tours and the models after them
-are still to come. The check sets each
+the disaggregate accessibilities, and the at-work subtours, stops and trips are still to come. The check sets each
 model's inputs from ActivitySim's saved tables, so it doesn't need them.

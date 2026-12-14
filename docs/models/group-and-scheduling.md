@@ -68,6 +68,7 @@ alternatives, and reads each owner's free time windows under `tt.`:
 | `tt.adjacent_before`, `tt.adjacent_after` | free time next to the alternative |
 | `tt.ends_at_start`, `tt.begins_at_end` | an earlier tour ends when this one starts, or starts when it ends |
 | `tt.remaining` | free time left |
+| `tt.longest_free` | the longest free stretch of the day, before this tour is in it |
 
 Joint tours read the union of their members' windows and write to all of them.
 
