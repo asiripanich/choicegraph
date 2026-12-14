@@ -108,6 +108,8 @@ def test_no_trips_and_no_way_through():
     with pytest.raises(DataError, match=r"class car: no open path for 1 zone pairs, such as \[\(10, 20\)\]"):
         closed = cars(0, closed=[0, 0, 1, 0, 0, 0])
         skim(roads(), closed, roads().time, {"time": roads().time}, cores=1)
+    jammed = roads().time * 1e6  # a jam is not a closed road
+    assert skim(roads(), cars(0), jammed, {"time": jammed}, cores=1)["time"][1, 0] == pytest.approx(1e7)
 
 
 # ------------------------------------------------------------------ the settings
