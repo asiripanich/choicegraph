@@ -108,7 +108,7 @@ python scripts/run_stm.py inputs/x1 inputs/skims_stm choicegraph_spec/tour_mode_
 ## Every model, against ActivitySim
 
 The timings above cover tour mode choice alone. `scripts/mtc_full_parity.py` compares
-the starter MTC project with ActivitySim on every model, over 10 seeds each, against
+the starter MTC project with ActivitySim on every model, over 40 seeds each, against
 the ActivitySim configs `scripts/mtc_reference_configs.py` writes. The results are in
 `results/mtc_full_parity.json`, and the starter project's README
 (`choicegraph/extensions/activitysim/projects/mtc/README.md`) explains them and how to

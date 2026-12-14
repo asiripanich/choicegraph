@@ -1,23 +1,29 @@
 {
- "activitysim_runs": 10,
- "choicegraph_runs": 10,
+ "activitysim_runs": 40,
+ "choicegraph_runs": 40,
  "models": {
   "school and workplace location": {
    "cells": 64,
-   "over_2_se": 3,
-   "over_3_se": 1,
+   "over_2_se": 6,
+   "over_3_se": 2,
    "largest": {
     "cell": "mean distance_to_school | school_segment=2",
-    "se": 3.15,
-    "activitysim": 0.935,
-    "choicegraph": 0.9586
+    "se": 8.15,
+    "activitysim": 0.9338,
+    "choicegraph": 0.9617
    },
    "over_3": [
     {
      "cell": "mean distance_to_school | school_segment=2",
+     "se": 8.15,
+     "activitysim": 0.9338,
+     "choicegraph": 0.9617
+    },
+    {
+     "cell": "school_zone_id=9 | school_segment=1",
      "se": 3.15,
-     "activitysim": 0.935,
-     "choicegraph": 0.9586
+     "activitysim": 0.1743,
+     "choicegraph": 0.1775
     }
    ]
   },
@@ -26,10 +32,10 @@
    "over_2_se": 0,
    "over_3_se": 0,
    "largest": {
-    "cell": "auto_ownership=3",
-    "se": 1.27,
-    "activitysim": 0.0006,
-    "choicegraph": 0.0008
+    "cell": "auto_ownership=4",
+    "se": 1.94,
+    "activitysim": 0.0002,
+    "choicegraph": 0.0003
    },
    "over_3": []
   },
@@ -38,10 +44,10 @@
    "over_2_se": 0,
    "over_3_se": 0,
    "largest": {
-    "cell": "fuel_type=PEV",
-    "se": -1.31,
-    "activitysim": 0.0413,
-    "choicegraph": 0.0392
+    "cell": "mean age",
+    "se": -1.62,
+    "activitysim": 10.6047,
+    "choicegraph": 10.5553
    },
    "over_3": []
   },
@@ -50,53 +56,46 @@
    "over_2_se": 0,
    "over_3_se": 0,
    "largest": {
-    "cell": "free_parking_at_work=true",
-    "se": 0.52,
-    "activitysim": 0.0279,
-    "choicegraph": 0.0285
+    "cell": "free_parking_at_work=false",
+    "se": 0.15,
+    "activitysim": 0.9714,
+    "choicegraph": 0.9715
    },
    "over_3": []
   },
   "cdap": {
    "cells": 22,
    "over_2_se": 4,
-   "over_3_se": 1,
+   "over_3_se": 0,
    "largest": {
-    "cell": "cdap_activity=M | ptype=2",
-    "se": -3.76,
-    "activitysim": 0.6745,
-    "choicegraph": 0.6535
+    "cell": "cdap_activity=H | ptype=7",
+    "se": -2.21,
+    "activitysim": 0.1165,
+    "choicegraph": 0.1083
    },
-   "over_3": [
-    {
-     "cell": "cdap_activity=M | ptype=2",
-     "se": -3.76,
-     "activitysim": 0.6745,
-     "choicegraph": 0.6535
-    }
-   ]
+   "over_3": []
   },
   "mandatory tour frequency": {
    "cells": 15,
-   "over_2_se": 3,
+   "over_2_se": 5,
    "over_3_se": 0,
    "largest": {
-    "cell": "mandatory_tour_frequency=work1 | ptype=3",
-    "se": 2.37,
-    "activitysim": 0.3461,
-    "choicegraph": 0.358
+    "cell": "mandatory_tour_frequency=work2 | ptype=2",
+    "se": 2.32,
+    "activitysim": 0.0404,
+    "choicegraph": 0.0443
    },
    "over_3": []
   },
   "mandatory tour scheduling": {
    "cells": 6,
-   "over_2_se": 0,
+   "over_2_se": 2,
    "over_3_se": 0,
    "largest": {
-    "cell": "mean end | tour_type=school",
-    "se": -1.99,
-    "activitysim": 15.8755,
-    "choicegraph": 15.7897
+    "cell": "mean start | tour_type=school",
+    "se": -2.57,
+    "activitysim": 9.8246,
+    "choicegraph": 9.7682
    },
    "over_3": []
   },
@@ -106,9 +105,9 @@
    "over_3_se": 0,
    "largest": {
     "cell": "escort tours (school escorting) per household",
-    "se": 1.83,
-    "activitysim": 0.174,
-    "choicegraph": 0.1794
+    "se": 1.61,
+    "activitysim": 0.1756,
+    "choicegraph": 0.178
    },
    "over_3": []
   },
@@ -118,9 +117,9 @@
    "over_3_se": 0,
    "largest": {
     "cell": "joint tour_type=shopping per household",
-    "se": 1.43,
-    "activitysim": 0.0055,
-    "choicegraph": 0.0062
+    "se": 1.73,
+    "activitysim": 0.0057,
+    "choicegraph": 0.0061
    },
    "over_3": []
   },
@@ -129,103 +128,129 @@
    "over_2_se": 0,
    "over_3_se": 0,
    "largest": {
-    "cell": "mean duration",
-    "se": 0.2,
-    "activitysim": 2.5422,
-    "choicegraph": 2.5595
+    "cell": "mean end",
+    "se": 1.65,
+    "activitysim": 14.6709,
+    "choicegraph": 14.8241
    },
    "over_3": []
   },
   "non-mandatory tour frequency": {
    "cells": 6,
-   "over_2_se": 3,
-   "over_3_se": 1,
+   "over_2_se": 2,
+   "over_3_se": 0,
    "largest": {
     "cell": "non-mandatory tour_type=escort per household",
-    "se": 3.59,
-    "activitysim": 0.1562,
-    "choicegraph": 0.1645
+    "se": 2.71,
+    "activitysim": 0.1571,
+    "choicegraph": 0.161
    },
-   "over_3": [
-    {
-     "cell": "non-mandatory tour_type=escort per household",
-     "se": 3.59,
-     "activitysim": 0.1562,
-     "choicegraph": 0.1645
-    }
-   ]
+   "over_3": []
   },
   "non-mandatory tour scheduling": {
    "cells": 18,
-   "over_2_se": 5,
+   "over_2_se": 3,
    "over_3_se": 0,
    "largest": {
-    "cell": "mean duration | tour_type=escort",
-    "se": -2.92,
-    "activitysim": 1.3062,
-    "choicegraph": 1.2348
+    "cell": "mean end | tour_type=social",
+    "se": -2.22,
+    "activitysim": 17.3999,
+    "choicegraph": 17.2987
    },
    "over_3": []
   },
   "tour mode choice": {
-   "cells": 33,
+   "cells": 36,
    "over_2_se": 2,
-   "over_3_se": 0,
+   "over_3_se": 1,
    "largest": {
-    "cell": "tour_mode=WALK_LRF | tour_category=mandatory",
-    "se": -2.29,
-    "activitysim": 0.2161,
-    "choicegraph": 0.2116
+    "cell": "tour_mode=TNC_SINGLE | tour_category=non_mandatory",
+    "se": -3.08,
+    "activitysim": 0.0854,
+    "choicegraph": 0.0827
    },
-   "over_3": []
+   "over_3": [
+    {
+     "cell": "tour_mode=TNC_SINGLE | tour_category=non_mandatory",
+     "se": -3.08,
+     "activitysim": 0.0854,
+     "choicegraph": 0.0827
+    }
+   ]
   },
   "at-work subtours (frequency, destination, scheduling, mode)": {
    "cells": 20,
-   "over_2_se": 0,
+   "over_2_se": 1,
    "over_3_se": 0,
    "largest": {
-    "cell": "tour_mode=SHARED2FREE",
-    "se": -1.67,
-    "activitysim": 0.0402,
-    "choicegraph": 0.0334
+    "cell": "atwork_subtour_frequency=business2",
+    "se": 2.26,
+    "activitysim": 0.0002,
+    "choicegraph": 0.0004
    },
    "over_3": []
   },
   "stop frequency": {
    "cells": 64,
    "over_2_se": 4,
-   "over_3_se": 0,
+   "over_3_se": 1,
    "largest": {
-    "cell": "stop_frequency=3out_3in | tour_category=mandatory",
-    "se": 2.77,
-    "activitysim": 0.0004,
-    "choicegraph": 0.0008
+    "cell": "stop_frequency=0out_0in | tour_category=non_mandatory",
+    "se": 4.15,
+    "activitysim": 0.7871,
+    "choicegraph": 0.7923
    },
-   "over_3": []
+   "over_3": [
+    {
+     "cell": "stop_frequency=0out_0in | tour_category=non_mandatory",
+     "se": 4.15,
+     "activitysim": 0.7871,
+     "choicegraph": 0.7923
+    }
+   ]
   },
   "trip purpose, destination, scheduling": {
    "cells": 77,
-   "over_2_se": 9,
+   "over_2_se": 4,
    "over_3_se": 0,
    "largest": {
-    "cell": "stop purpose=escort | primary_purpose=univ",
-    "se": 2.64,
-    "activitysim": 0.2541,
-    "choicegraph": 0.2849
+    "cell": "mean depart | primary_purpose=social",
+    "se": -2.86,
+    "activitysim": 15.4041,
+    "choicegraph": 15.2692
    },
    "over_3": []
   },
   "trip mode choice": {
-   "cells": 12,
-   "over_2_se": 2,
-   "over_3_se": 0,
+   "cells": 13,
+   "over_2_se": 4,
+   "over_3_se": 3,
    "largest": {
-    "cell": "trip_mode=WALK",
-    "se": -2.78,
-    "activitysim": 0.6623,
-    "choicegraph": 0.6571
+    "cell": "trip_mode=TNC_SINGLE",
+    "se": 4.01,
+    "activitysim": 0.0128,
+    "choicegraph": 0.0137
    },
-   "over_3": []
+   "over_3": [
+    {
+     "cell": "trip_mode=TNC_SINGLE",
+     "se": 4.01,
+     "activitysim": 0.0128,
+     "choicegraph": 0.0137
+    },
+    {
+     "cell": "trip_mode=SHARED3FREE",
+     "se": 3.99,
+     "activitysim": 0.0045,
+     "choicegraph": 0.0049
+    },
+    {
+     "cell": "trip_mode=WALK",
+     "se": -3.54,
+     "activitysim": 0.6604,
+     "choicegraph": 0.6571
+    }
+   ]
   }
  }
 }
