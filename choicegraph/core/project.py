@@ -957,7 +957,8 @@ class Project:
     def save(self, folder: str | Path) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, and the
-        run's summaries as summaries/<name>.csv."""
+        run's summaries as summaries/<name>.csv. Shadow prices go in
+        shadow_prices/<model>_<year>.parquet, for a later run to start from."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         self.world.save(folder / "world")
@@ -981,6 +982,10 @@ class Project:
                 default=str,
             )
         )
+        for (year, model), result in self.results.items():
+            if result.shadow is not None:
+                (folder / "shadow_prices").mkdir(exist_ok=True)
+                result.shadow.write_parquet(folder / "shadow_prices" / f"{model}_{year}.parquet")
         tables = self.summaries()
         if tables:
             (folder / "summaries").mkdir(exist_ok=True)
@@ -1088,6 +1093,14 @@ class StepContext:
                 f"{self.package.name}.{self.step.label}: no od_matrices step has summed {name!r} in {self.year}"
             )
         return m
+
+    def iteration_before(self, model: str) -> ChoiceResult | None:
+        """The result a model had in the running loop's iteration before this one; None in
+        the first iteration and outside a loop."""
+        state = self.project._loop
+        if state is None or state.iteration < 2:
+            return None
+        return self.project.results.get((self.year, model))
 
     def report(self, **numbers: float) -> None:
         """Numbers for this loop iteration's summary row in log.loops, such as the
