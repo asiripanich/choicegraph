@@ -65,8 +65,9 @@ one large gap, 0.962 miles against 0.934 (8.2 se). Only 2 of the 25 zones have a
 school, and ActivitySim drops the others before it sets the sample size, so each
 student draws twice where `sample: {size: 30}` here drew 25 times. The destination
 and location models now set `cap_at_available: true`, which draws as ActivitySim
-does: 0.942 against 0.934 (2.4 se). So few draws move the answer: choosing among every
-zone, both give about 0.965.
+does: 0.942 against 0.934 (2.4 se). What is left is chance: over 200 more seeds of
+school location, all 240 give 0.9385 against 0.9386. So few draws move the answer:
+choosing among every zone, both give about 0.965.
 
 An earlier run over 10 seeds also put the share of part-time workers with a mandatory
 pattern 3.8 se low (0.654 against 0.675). That was chance. ActivitySim's own CDAP
