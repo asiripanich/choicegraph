@@ -8,6 +8,7 @@ dist/
 venv/
 .pytest_cache/
 .numba_cache/
+.coverage
 
 # Editors / OS
 .vscode/
@@ -23,8 +24,13 @@ benchmarks/activitysim/runs/
 *.omx
 *.h5
 *.zarr/
-*.parquetpipeline/
+*.parquet
+pipeline/
 benchmarks/skims/data/
+
+# example and run outputs
+examples/output/
+runs/
 
 # docs build output
 docs/_build/

@@ -6,7 +6,7 @@
 usage:
   python run_stm_scale.py --store STORE --omx FILE.omx --loader store|omx
                           [--tours 1000000] [--dest-tours 5000] [--workers 1]
-Prints one JSON line of timings and memory.
+Prints one JSON line of timings and memory. Linux only: memory is read from /proc.
 """
 
 from __future__ import annotations
@@ -17,11 +17,11 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1]))
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
 from choicegraph import DataContext, RandomStreams, SkimStore, Skims, compile_model, load_spec  # noqa: E402
 
-SPECS = HERE.parent / "specs"
+SPECS = ROOT / "examples" / "specs"
 PERIODS = ["AM", "IP", "PM", "EV", "NT"]
 
 

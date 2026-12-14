@@ -9,6 +9,7 @@ import os
 import sys
 import time
 import tracemalloc
+from pathlib import Path
 
 import numpy as np
 
@@ -18,6 +19,7 @@ from choicegraph.fused import compile_fused
 from run_fractional import KEYS, dest, mode, tours_from_segments
 from toy_data import build_fractional_context
 
+HERE = Path(__file__).parent
 NUMPY_MAX_ZONES = int(os.environ.get("NUMPY_MAX_ZONES", 150))
 
 
@@ -42,7 +44,7 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args and args[0] == "wtp":  # the 7-mode WTP model instead of the 4-mode one
         args = args[1:]
-        mode = compile_model(load_spec("specs/tour_mode_wtp.yaml"))
+        mode = compile_model(load_spec(HERE / "specs/tour_mode_wtp.yaml"))
         dest = compile_model(dest.spec, submodels={"tour_mode": mode})
         print("model: specs/tour_mode_wtp.yaml (7 modes, WTP space, Box-Cox)")
     fused = compile_fused(dest, mode)

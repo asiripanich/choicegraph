@@ -107,6 +107,7 @@ Keep new tests to well under a second; mark anything slower.
 uv run python examples/run_example.py
 uv run python examples/run_shadow_pricing.py
 uv run python examples/urban/run_examples.py      # the general core: a 2026-2040 land use, demography and travel loop
+uv run python examples/urban/choice_log_tour.py   # the choice log on a smaller city: what it keeps and how to query it
 ```
 
 ## The command line
