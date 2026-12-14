@@ -29,6 +29,10 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 ```
 <!-- END GENERATED: commands -->
 
+`scripts/container_checks.sh` runs CI's lint and test jobs in Linux Docker containers
+(Python 3.11, 3.12 and 3.13); use it when GitHub Actions can't run, and record the
+results in the PR.
+
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
 before pushing; CI runs the same commands. Ruff checks bug rules only, and
