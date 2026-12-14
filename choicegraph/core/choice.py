@@ -410,19 +410,14 @@ class ChoiceResult:
         )
 
 
-def _reasons(X, beta, fixed, P, rows, cols, names, fixed_name: str, extra: dict | None = None) -> pl.DataFrame:
+def _reasons(bound, fixed, P, rows, cols, fixed_name: str, extra: dict | None = None) -> pl.DataFrame:
     """Per logged row, each term's value at the option minus its expected value.
     Only the choosers in rows are summed over, so a sampled log costs a sample's work.
     fixed_name: what to call fixed, the terms without a coefficient (_fixed_name)."""
-    need, inv = np.unique(rows, return_inverse=True)
-    Pn = P[need]
-    Xn = X[need]  # a copy
-    Xn[Pn == 0] = 0  # an unavailable alternative adds nothing, even where its data is a division by zero
-    EX = np.einsum("njk,nj->nk", Xn, Pn)[inv]  # expected data per logged row's chooser
-    at = X[rows, cols, :]
-    r = (at - EX) * beta[rows]
-    cols_out = {n: r[:, k] for k, n in enumerate(names)}
+    cols_out = {_strip(k): v for k, v in bound.contrasts(P, rows, cols).items()}
     if fixed is not None and np.any(fixed):
+        need, inv = np.unique(rows, return_inverse=True)
+        Pn = P[need]
         cols_out[fixed_name] = fixed[rows, cols] - np.einsum("nj,nj->n", np.where(Pn > 0, fixed[need], 0), Pn)[inv]
     for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant, or shadow prices
         if by_alt and np.ndim(vals) == 2:  # per chooser and alternative
@@ -469,10 +464,8 @@ def _finish(
     kind,
     streams,
     year,
-    X,
-    beta,
+    bound,
     fixed,
-    names,
     fixed_name: str,
     option_values,
     extra=None,
@@ -493,7 +486,7 @@ def _finish(
         raise ValueError("mode must be 'micro' or 'fractional'")
     keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (log: reasons:)
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
-    r = _reasons(X, beta, fixed, P, rr, jr, names, fixed_name, extra)
+    r = _reasons(bound, fixed, P, rr, jr, fixed_name, extra)
     reasons = r.with_columns(
         key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(option_values[jr]).gather(r["row"])
     ).drop("row")
@@ -505,7 +498,7 @@ def _finish(
 # A model step's memory budget in MB (project.yaml chunk_mb:, or the step's own),
 # set by the project around the whole step, so every kind that runs run_named chunks.
 CHUNK_MB: ContextVar[float | None] = ContextVar("chunk_mb", default=None)
-_WORKING_COPIES = 4  # the design array, plus utilities, products and explain's sums
+_WORKING_COPIES = 12  # choosers x alternatives arrays: utilities, probabilities, sample, products
 
 
 @contextmanager
@@ -519,11 +512,12 @@ def chunked(mb: float | None) -> Iterator[None]:
 
 
 def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, **bind) -> int:
-    """How many choosers fit in `mb` megabytes: one chooser's design array (alternatives x
-    terms, float64) is measured on the first chooser, and a chunk holds a few working
-    copies of it."""
-    X = compiled.bind(ctx, choosers.head(1), **bind).X
-    per = max(int(np.prod(X.shape[1:])), 1) * X.itemsize * _WORKING_COPIES
+    """How many choosers fit in `mb` megabytes: what one chooser holds (its data and terms,
+    and a few numbers per alternative) is measured on the first chooser. Logsum models
+    score their pairs in blocks of their own (engine.LOGSUM_ROWS)."""
+    one = compiled.bind(ctx, choosers.head(1), **bind)
+    held = sum(np.size(v) for v in one._cache.values() if isinstance(v, np.ndarray))
+    per = 8 * (held + one.J * _WORKING_COPIES)
     return max(int(mb * 2**20) // per, 1)
 
 
@@ -612,7 +606,7 @@ def run_named(
     if shadow is not None:
         extra["shadow_price"] = (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)
     w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
-    names, ids = _term_names(compiled), bound.ids.astype(np.int64)
+    ids = bound.ids.astype(np.int64)
     if entity is not None:
         alt_ids = bound.alt_ids.astype(np.int64)
         return _finish(
@@ -625,10 +619,8 @@ def run_named(
             kind,
             streams,
             year,
-            bound.X,
-            bound.beta,
+            bound,
             fixed,
-            names,
             _fixed_name(compiled),
             alt_ids,
             extra,
@@ -648,10 +640,8 @@ def run_named(
         kind,
         streams,
         year,
-        bound.X,
-        bound.beta,
+        bound,
         fixed,
-        names,
         _fixed_name(compiled),
         np.arange(len(labels)),
         extra,
@@ -760,10 +750,8 @@ def run_entity(
         kind,
         streams,
         year,
-        bound.X,
-        bound.beta,
+        bound,
         bound.fixed,
-        names,
         _fixed_name(compiled),
         alt_ids,
         extra,
@@ -827,7 +815,6 @@ def run_match(
     reply = compile_model(m.spec, params)
     for c in (compiled, reply):
         c.allow_stranded = True  # a row may have nobody it would pair with
-    names = _term_names(compiled)
     stream = streams.step(f"{model.name}.match@{year}")
     if m.by:
         groups = choosers.select(m.by).unique().join(alternatives.select(m.by).unique(), on=list(m.by)).rows()
@@ -866,7 +853,7 @@ def run_match(
             LS = (top + np.log(ex.sum(axis=1, keepdims=True)))[:, 0]
         keep = keep_mask(model.chooser, a_ids[rows])  # whose reasons the log keeps (log: reasons:)
         rr, cr = (rows, cols) if keep is None else (rows[keep], cols[keep])
-        r = _reasons(bound.X, bound.beta, bound.fixed, np.nan_to_num(P), rr, cr, names, _fixed_name(compiled))
+        r = _reasons(bound, bound.fixed, np.nan_to_num(P), rr, cr, _fixed_name(compiled))
         reasons = r.with_columns(
             key=pl.Series(a_ids[rr]).gather(r["row"]), option=pl.Series(b_ids[cr]).gather(r["row"])
         ).drop("row")
