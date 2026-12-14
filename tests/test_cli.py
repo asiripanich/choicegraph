@@ -3,11 +3,14 @@
 import shutil
 from pathlib import Path
 
+import pytest
+
 import choicegraph
 from choicegraph.cli import main as cli
-from choicegraph.core.graph import describe, to_dot, to_html, to_json, to_mermaid, to_svg
+from choicegraph.core.graph import FORMATS, describe, to_dot, to_html, to_json, to_mermaid, to_svg
 
 URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+EXTENSION = Path(__file__).resolve().parents[1] / "choicegraph" / "extensions" / "activitysim"
 
 
 def test_graph_of_the_example_city():
@@ -29,6 +32,14 @@ def test_graph_of_the_example_city():
     svg = to_svg(g)
     assert svg.startswith("<svg") and svg.count('class="box"') >= len(g.nodes)
     assert "<svg" in to_html(g) and "Mermaid" in to_html(g)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", ["mtc", "mwcog"])
+def test_starter_projects_draw_in_every_format(name):
+    g = describe(EXTENSION / "projects" / name)
+    for draw in FORMATS.values():
+        assert draw(g)
 
 
 def test_lint_finds_problems(tmp_path):
