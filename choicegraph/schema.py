@@ -262,7 +262,7 @@ CHOICE_SPEC = obj(
             },
             ("rounds",),
         ),
-        "sample": obj({"size": INT, "spec": STR}, ("size", "spec")),
+        "sample": obj({"size": INT, "spec": STR, "cap_at_available": BOOL}, ("size", "spec")),
         "shadow_price": obj({"target": STR, "segment": STR}, ("target",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(

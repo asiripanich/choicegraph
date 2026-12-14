@@ -177,7 +177,7 @@ def test_a_project_step_draws_its_sample(tmp_path):
     assert abs((option == 5).mean() - 5 / 15) < 0.03
 
 
-def test_no_more_draws_than_the_zones_a_chooser_can_choose(ctx):
+def test_cap_at_available_draws_no_more_than_the_zones_a_chooser_can_choose(ctx):
     # as ActivitySim, which drops zones with no size before it sets the sample size
     raw = {
         "model": "place",
@@ -197,7 +197,8 @@ def test_no_more_draws_than_the_zones_a_chooser_can_choose(ctx):
         {SAMPLE_KEY: sampler},
     )
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
-    assert (bound.picks.sum(axis=1) == 2).all()
-    model.sample_all = True  # a kind that counts every zone, as ActivitySim's trip destination does
+    assert (bound.picks.sum(axis=1) == min(30, bound.J)).all()  # without cap_at_available
+    capped = {**raw, "availability": two, "sample": {"size": 30, "spec": "place_sample.yaml", "cap_at_available": True}}
+    model = compile_model(parse_spec(capped), {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
-    assert (bound.picks.sum(axis=1) == min(30, bound.J)).all()
+    assert (bound.picks.sum(axis=1) == 2).all()

@@ -36,7 +36,7 @@ from __future__ import annotations
 import ast
 import functools
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -304,10 +304,13 @@ class Sample:
     draws `size` alternatives, with replacement, from the probabilities of the simpler
     sample model, and chooses among the ones drawn, as ActivitySim does. The utility
     gains min(log(pick_count / prob), 60) for each drawn alternative, the correction
-    for sampling, and the model's logsums are worked out for drawn pairs only."""
+    for sampling, and the model's logsums are worked out for drawn pairs only.
+    cap_at_available: draw no more often than the alternatives the sample model
+    makes available to the chooser."""
 
     size: int
     spec: str  # path, resolved relative to the spec file
+    cap_at_available: bool = False
 
 
 @dataclass(frozen=True)
@@ -413,7 +416,9 @@ def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
     if model.logsums:
         object.__setattr__(model, "logsums", {n: str((path.parent / f).resolve()) for n, f in model.logsums.items()})
     if model.sample:
-        object.__setattr__(model, "sample", Sample(model.sample.size, str((path.parent / model.sample.spec).resolve())))
+        object.__setattr__(
+            model, "sample", replace(model.sample, spec=str((path.parent / model.sample.spec).resolve()))
+        )
     return model
 
 
@@ -812,14 +817,17 @@ def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
 def _parse_sample(raw, where: str) -> Sample | None:
     if raw is None:
         return None
-    if not isinstance(raw, dict) or set(raw) != {"size", "spec"}:
+    if not isinstance(raw, dict) or not {"size", "spec"} <= set(raw) <= {"size", "spec", "cap_at_available"}:
         raise SpecError(f"{where}: expected size: and spec:, e.g. sample: {{size: 30, spec: x_sample.yaml}}")
     size, spec = raw["size"], str(raw["spec"])
     if isinstance(size, bool) or not isinstance(size, int) or size < 1:
         raise SpecError(f"{where}.size: expected a whole number of draws, at least 1; got {size!r}")
     if not spec.endswith(".yaml"):
         raise SpecError(f"{where}.spec: expected a spec file (.yaml); got {spec!r}")
-    return Sample(size, spec)
+    cap = raw.get("cap_at_available", False)
+    if not isinstance(cap, bool):
+        raise SpecError(f"{where}.cap_at_available: expected true or false; got {cap!r}")
+    return Sample(size, spec, cap)
 
 
 def _parse_logsums(raw, where: str) -> dict:
