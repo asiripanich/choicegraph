@@ -47,11 +47,17 @@ def _boxcox(x, lam):
         return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
 
 
+def _of_any(op: np.ufunc) -> Callable[..., Any]:
+    """min and max of any number of values. numpy's take two: a third would be the array
+    they write their result to, so it would be left out of the result and overwritten."""
+    return lambda *values: functools.reduce(op, values)
+
+
 _FUNCS: dict[str, Callable[..., Any]] = {
     "log": np.log,
     "exp": np.exp,
-    "min": np.minimum,
-    "max": np.maximum,
+    "min": _of_any(np.minimum),
+    "max": _of_any(np.maximum),
     "where": np.where,
     "clip": np.clip,
     "clamp": np.clip,

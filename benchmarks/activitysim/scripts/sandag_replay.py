@@ -50,6 +50,24 @@ def uniform(channel: str, step: str, ids, skip: int = 0) -> np.ndarray:
     return out
 
 
+def normal(channel: str, step: str, ids, skip: int = 0) -> np.ndarray:
+    """One standard normal draw per row, as ActivitySim's lognormal_for_df makes it."""
+    prng, base = np.random.RandomState(), _hash32(channel) + _hash32(step)
+    out = np.empty(len(ids))
+    for k, i in enumerate(ids):
+        prng.seed((base + int(i)) % (1 << 32))
+        prng.rand(skip)
+        out[k] = prng.normal()
+    return out
+
+
+def wait_draws(channel: str, step: str, ids, skip: int = 0) -> dict[str, np.ndarray]:
+    """The ride-hail draws of ABM3's mode choice preprocessor: taxi, ride-hail, then shared
+    ride-hail, each at the origin and the destination (choicegraph has no use for the last two)."""
+    names = ("orig_taxi_draw", "dest_taxi_draw", "orig_tnc_draw", "dest_tnc_draw")
+    return {name: normal(channel, step, ids, skip + k) for k, name in enumerate(names)}
+
+
 def choose(probabilities: np.ndarray, u: np.ndarray) -> np.ndarray:
     """The first alternative whose cumulative probability reaches the draw."""
     return (np.cumsum(probabilities, axis=1) < u[:, None]).sum(axis=1).clip(max=probabilities.shape[1] - 1)
@@ -75,6 +93,7 @@ LINKS = {  # table: {reference column: link}
     "households": {},
     "persons": {"workplace_zone_id": "work_zone", "school_zone_id": "school_zone"},
     "vehicles": {"household_id": "household"},
+    "tours": {"person_id": "person", "destination": "destination"},
 }
 
 
@@ -123,15 +142,17 @@ class Replay:
         """Set the tables to what they were in ActivitySim just before a step: the columns
         choicegraph stores, the links and the rows made so far. Columns it derives are left to it."""
         world = self.cg.world
-        for name in ("households", "persons", "vehicles"):
+        for name in ("households", "persons", "vehicles", "tours"):
             df = self.ref.table(name, step, before=True)
             if df is None:
                 continue
             e = self.cg.declarations.entities[name]
             stored = [c for c in df.columns if c in e.attrs or c == e.key]
             rows = df.select(stored)
-            if name == "vehicles":
-                rows = self._vehicles(df).select([e.key, *e.attrs])
+            if name in ("vehicles", "tours"):
+                rows = self._vehicles(df) if name == "vehicles" else self._tours(df, step)
+                rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
+                rows = rows.select([e.key, *e.attrs])
                 have = world.snapshot(YEAR).raw(name).height
                 (world.update if have else world.add)(name, rows, YEAR)
             else:
@@ -148,15 +169,34 @@ class Replay:
             body_type=kind.list.get(0), age=kind.list.get(1).cast(pl.Int64), fuel_type=kind.list.get(2)
         )
 
-    def probabilities(self, label: str):
-        """A model's choosers, alternatives and probabilities, from the tables as they are."""
+    def _tours(self, df: pl.DataFrame, step: str) -> pl.DataFrame:
+        """What a mile costs in each tour's vehicles: the mean of its type, as in ABM3."""
+        vehicles = self.ref.table("vehicles", step, before=True)
+        df = df.with_columns(pl.col(pl.Categorical).cast(pl.String))
+        if vehicles is None or "vehicle_occup_1" not in df.columns:
+            return df
+        kinds = vehicles.group_by(pl.col("vehicle_type").cast(pl.String)).agg(pl.col("auto_operating_cost").mean())
+        cost = dict(kinds.iter_rows())
+        return df.with_columns(
+            pl.col(c)
+            .replace_strict(cost, default=None, return_dtype=pl.Float64)
+            .alias(c.replace(".", "_") + "_auto_operating_cost")
+            for c in ("vehicle_occup_1", "vehicle_occup_2", "vehicle_occup_3.5")
+        )
+
+    def bind(self, label: str, draws=None):
+        """A model bound to the tables as they are. draws: chooser columns in place of random ones,
+        worked out from the choosers' ids."""
         pkg = self.packages["activitysim"]
         step = next(s for s in pkg.steps if s.label == label)
         model, compiled = self.cg.model(step)
         ctx, snap = StepContext(self.cg, pkg, step, YEAR, "micro"), self.cg.world.snapshot(YEAR)
         choosers = self.cg._prepare(model, ctx, snap)
+        if draws is not None:
+            ids = choosers[self.cg.declarations.entities[model.choosers].key].to_numpy()
+            choosers = choosers.with_columns(pl.Series(name, v) for name, v in draws(ids).items())
         bound = compiled.bind(snap.context(model.choosers, choosers=choosers, table=ctx.table), choosers)
-        return step, model, np.asarray(bound.ids), bound.probabilities()
+        return model, np.asarray(bound.ids), bound
 
 
 def plain(step_name: str, column: str, label: str | None = None, table: str = "persons"):
@@ -164,7 +204,8 @@ def plain(step_name: str, column: str, label: str | None = None, table: str = "p
 
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
-        step, spec, ids, p = run.probabilities(model)
+        spec, ids, bound = run.bind(model)
+        p = bound.probabilities()
         names = np.array([str(a.name) for a in spec.alternatives])
         ours = names[choose(p, uniform(table, step_name, ids))]
         key = run.cg.declarations.entities[table].key
@@ -175,6 +216,25 @@ def plain(step_name: str, column: str, label: str | None = None, table: str = "p
         else:
             got = got.with_columns(pl.col(column).cast(pl.String).replace("", None))
         return len(ids), got.filter(pl.col("ours").ne_missing(pl.col(column))).height
+
+    return check
+
+
+def mode(step_name: str):
+    """A check of a tour mode choice: the logsums and the choices."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        spec, ids, bound = run.bind(model, draws=lambda ids: wait_draws("tours", step_name, ids))
+        names = np.array([str(a.name) for a in spec.alternatives])
+        ours = names[choose(bound.probabilities(), uniform("tours", step_name, ids, skip=6))]
+        theirs = run.ref.table("tours", step_name).select(
+            "tour_id", pl.col("tour_mode").cast(pl.String), "mode_choice_logsum"
+        )
+        got = pl.DataFrame({"tour_id": ids, "ours": ours, "logsum": bound.logsums()}).join(theirs, on="tour_id")
+        off = (got["logsum"] - got["mode_choice_logsum"]).abs()
+        print(f"  logsums differ by at most {off.max():.2g}, by over 0.001 for {(off > 1e-3).sum()}")
+        return len(ids), got.filter((pl.col("ours") != pl.col("tour_mode")) | (off > 1e-3)).height
 
     return check
 
@@ -190,6 +250,7 @@ CHECKS = {
     "free_parking": plain("free_parking", "free_parking_at_work", "free"),
     "telecommute_frequency": plain("telecommute_frequency", "telecommute_frequency"),
     "telecommute_status": plain("telecommute_status", "is_telecommuting", "telecommuting"),
+    "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 
 
