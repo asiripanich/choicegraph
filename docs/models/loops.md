@@ -143,10 +143,6 @@ Draws are keyed by step and chooser, not by iteration, so a chooser draws the
 same numbers every iteration and its choices move only when its utilities move.
 A loop whose skims stop moving therefore stops on the next iteration.
 
-Rows made inside the loop are the exception. Tours and trips are numbered in order, so
-when one person makes one tour more, the tours after it get new keys and new draws.
-Demand then moves more between iterations than the utilities alone would move it.
-
 ## What a run keeps
 
 - **Choices:** the last iteration's. A model run again in the same run and year
