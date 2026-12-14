@@ -50,7 +50,7 @@ def allocation(step, model, compiled):
         bound = compiled.bind(data, df)
         ids = np.asarray(bound.ids).astype(np.int64)
         P = np.asarray(bound.probabilities(), dtype=np.float64)
-        suffix = f"{level:g}".replace(".", "_")
+        suffix = _suffix(level)
         u = step.project.streams.step(f"{model.name}_{suffix}@{step.year}").uniform(ids)[:, 0]
         cum = np.cumsum(P, axis=1)
         chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
@@ -68,6 +68,23 @@ def allocation(step, model, compiled):
         )
         _write(step, model, key, ids, chosen, types, f"{opts['prefix']}_{suffix}", len(cars))
     return None
+
+
+def _suffix(level) -> str:
+    return f"{level:g}".replace(".", "_")
+
+
+def writes(model, options) -> dict[str, list[str]]:
+    """A column of the chosen vehicle's type for each occupancy level, for lint and the graph."""
+    return {model.choosers: [f"{options['prefix']}_{_suffix(level)}" for level in options["levels"]]}
+
+
+def reads(model, options) -> dict[str, list[str]]:
+    vehicles = ["household", "vehicle_num", "body_type", "age", "fuel_type"]
+    return {"vehicles": vehicles, model.choosers: ["person"], "persons": ["household"]}
+
+
+allocation.writes, allocation.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
 
 
 def _vehicle_types(step, n: int) -> pl.DataFrame:

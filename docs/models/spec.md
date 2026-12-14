@@ -188,6 +188,7 @@ stream, so they depend only on the chooser.
 | `alt.x` | a column of the alternatives table, in a model with `alternatives_from:` |
 | `od.x`, `do.x` | a skim on the outbound or return leg (below) |
 | `od[alt].x` | the skim `<alt>_x`, inside a template |
+| `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
 | `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
 | `c.name` | a named constant (planned, see [constants](inputs.md#constants)) |
 
@@ -346,12 +347,50 @@ match runs in micro mode, on rows of weight 1.
 A model that chooses from a table of alternatives, such as time-of-day options,
 names it with `alternatives_from:` and reads its columns as `alt.x`.
 
-## Model-level columns
+## Attributes
 
-Columns that only one model needs go in that model's [`prepare:` block](prepare.md):
-one value per chooser, made before the model runs. A top-level `derived:` block
-names parts of the utilities, so it can read `dest.`, `od.` and `alt.` and vary by
-alternative.
+`attributes:` gives each alternative its own values under shared names, so a term is
+written once even when every alternative reads different data:
+
+```yaml
+alternatives: [car, bus, rail]
+sets:
+  transit: [bus, rail]
+attributes:
+  wait_weight: 2                     # every alternative
+  car: {time: od.car_time, cost: od.car_cost}
+  for alt in transit:
+    time: od[alt].ivt + wait_weight * od[alt].wait
+    cost: od[alt].fare
+utilities:
+  all:
+    - p.b_time * time
+    - p.b_cost * cost
+```
+
+- A name with an expression is the same for every alternative. A mapping under an
+  alternative, or under `for alt in <set>`, gives those alternatives their own.
+- Entries add up. Where two give the same name, an alternative's own entry wins over
+  a set's, and a set's over a value given for every alternative. `choicegraph lint`
+  lists each override of a set's value. Two sets giving one alternative the same
+  name is an error.
+- **An attribute an alternative does not have is 0 for it.** A term that comes to 0
+  this way is left out of that alternative, so it needs no coefficient row there.
+  `lint` notes an attribute that only one alternative has, as that is often a
+  misspelt name, and `choicegraph spec show SPEC` prints the grid of alternatives by
+  attributes, where a blank is such a gap.
+- An attribute may read skims, chooser and zone columns, numbers and other
+  attributes, in any order; not parameters.
+- `utilities:` and `availability:` read any attribute. `filter:` and `shadow_price:`
+  are worked out once per chooser, so they read only names given for every
+  alternative.
+- An attribute can't have the name of a `prepare:` column.
+
+A model with `alternatives_from:` has one utility for every alternative, so its
+`attributes:` is names and expressions only, which can read `dest.`, `od.` and `alt.`.
+
+[`prepare:`](prepare.md) is for values that are one per chooser; `attributes:` for
+values per chooser and alternative.
 
 :::{note}
 **Planned for the grammar: named constants (`c.name`), extra terms

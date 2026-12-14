@@ -118,6 +118,21 @@ def generation(step, model, compiled):
     return result
 
 
+def writes(model, options) -> dict[str, list[str]]:
+    """New rows of the table it makes, for lint and the graph."""
+    return {options["makes"]: ["*"]}
+
+
+def reads(model, options) -> dict[str, list[str]]:
+    """The chooser columns that with: copies to the new rows or extends their counts by."""
+    copied = [c for k in ("links", "last") for by_type in (options.get(k) or {}).values() for c in by_type.values()]
+    parent = [] if isinstance(options["link"], str) else list(options["link"].values())
+    return {model.choosers: [*copied, *parent, *(options.get("extend") or {}).get("by", [])]}
+
+
+generation.writes, generation.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+
+
 def _link(opts) -> tuple[str, str | None]:
     """link: names a link to the choosers, or {link: chooser column}."""
     link = opts["link"]

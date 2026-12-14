@@ -26,8 +26,9 @@ urban: no problems in 3 packages and 7 models (names and links checked; data is 
 $ choicegraph graph examples/urban -o urban.html
 ```
 
-The page holds the drawing, the lint result and the Mermaid text. Open it in a
-browser and hover over a box for its full detail.
+Open the page in a browser. An arrow says the second step reads what the first
+writes: click a step to see what feeds it and what it feeds. The page also holds the
+lint result and the Mermaid text, and needs no network.
 <a href="graphs/urban.html">See the example city's graph</a>.
 
 ## 3. Run it

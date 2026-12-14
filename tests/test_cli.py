@@ -1,13 +1,21 @@
 """The model system as a graph, and the choicegraph command."""
 
+import hashlib
+import html
+import json
+import re
 import shutil
 from pathlib import Path
 
+import pytest
+
 import choicegraph
 from choicegraph.cli import main as cli
-from choicegraph.core.graph import describe, to_dot, to_html, to_json, to_mermaid, to_svg
+from choicegraph.core import graph
+from choicegraph.core.graph import FORMATS, describe, to_dot, to_html, to_json, to_mermaid, to_svg
 
 URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+EXTENSION = Path(__file__).resolve().parents[1] / "choicegraph" / "extensions" / "activitysim"
 
 
 def test_graph_of_the_example_city():
@@ -28,7 +36,42 @@ def test_graph_of_the_example_city():
     assert '"edges"' in to_json(g)
     svg = to_svg(g)
     assert svg.startswith("<svg") and svg.count('class="box"') >= len(g.nodes)
-    assert "<svg" in to_html(g) and "Mermaid" in to_html(g)
+
+
+def slot(page, tag):
+    """The text of the page's element that opens with `tag`."""
+    return page.split(tag, 1)[1].split("</script>", 1)[0]
+
+
+def test_the_html_page_holds_everything_it_needs():
+    g = describe(URBAN)
+    g.problems.append("a </script><b>problem</b> with {{name}} in it")
+    page = to_html(g)
+    data = json.loads(slot(page, '<script type="application/json" id="data">'))
+    assert data == json.loads(to_json(g))  # whole: the </script> in it did not end the script
+    assert "<li>a &lt;/script&gt;&lt;b&gt;problem&lt;/b&gt; with {{name}} in it</li>" in page
+    assert html.escape(to_mermaid(g)) in page
+    assert "vis.Network" in page and "@version 10.1.7" in page
+    # nothing is fetched: no src, no stylesheet, no link out, no source map
+    assert not re.search(
+        r"""(src|href)=["'](?!#)|@import|sourceMappingURL=vis""", page.replace(slot(page, "<script>"), "")
+    )
+    assert "sourceMappingURL=vis" not in page
+    assert page.count("<script") == page.count("</script>") == 3
+
+
+def test_vis_network_is_the_file_its_note_names():
+    folder = Path(graph.__file__).parent / "graph_page"
+    digest = hashlib.sha256((folder / "vis-network.min.js").read_bytes()).hexdigest()
+    assert digest in (folder / "README.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", ["mtc", "mwcog"])
+def test_starter_projects_draw_in_every_format(name):
+    g = describe(EXTENSION / "projects" / name)
+    for draw in FORMATS.values():
+        assert draw(g)
 
 
 def test_lint_finds_problems(tmp_path):

@@ -1,6 +1,7 @@
 """JSON Schemas for choicegraph's YAML files, and the check that lint runs with them.
 
-Five kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+Six kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+``summaries.yaml``,
 a model spec (any YAML a step names with ``model:`` or ``spec:``) and an extension's
 ``models.yaml``. Editors that read JSON Schema check and complete these files as you
 type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
@@ -24,7 +25,7 @@ import yaml
 from .spec import SpecError
 
 DRAFT = "http://json-schema.org/draft-07/schema#"
-KINDS = ("project", "package", "entities", "model", "extension_models")
+KINDS = ("project", "package", "entities", "model", "extension_models", "summaries")
 
 # ---------------------------------------------------------------- building blocks
 STR = {"type": "string"}
@@ -134,7 +135,9 @@ ENTITY = obj(
 )
 ENTITIES = {"type": "object", "additionalProperties": ENTITY}
 
+STAGE = described(STR, "starts a stage of this name, which runs until the next stage: (not inside a loop)")
 _STEP_COMMON = {
+    "stage": STAGE,
     "description": STR,
     "as": AS,
     "link": STR,
@@ -155,6 +158,7 @@ USE_STEP = obj(
     {
         "use": described(STR, "<extension>.<model>"),
         "spec": described(STR, "the project's spec file for it"),
+        "stage": STAGE,
         "description": STR,
         "with": ANY_MAP,
         "chunk_mb": CHUNK_MB,
@@ -178,6 +182,7 @@ OD_STEP = obj(
             },
             ("from", "origin", "destination", "classes"),
         ),
+        "stage": STAGE,
         "description": STR,
     },
     ("od_matrices",),
@@ -239,7 +244,11 @@ CHOICE_SPEC = obj(
             "description": "one utility per alternative or set, and all: for terms they share",
         },
         "availability": EXPRS,
-        "derived": EXPRS,
+        "attributes": {
+            "type": "object",
+            "additionalProperties": {"anyOf": [EXPR, EXPRS]},
+            "description": "data names: for every alternative, or under an alternative or for x in set",
+        },
         "coefficients": described(STR, "the coefficients CSV"),
         "filter": EXPR,
         "nests": {
@@ -361,12 +370,31 @@ EXTENSION_MODELS = obj(
     }
 )
 
+# ---------------------------------------------------------------- summaries.yaml
+_FROM = {"from": described(STR, "the table it summarizes"), "where": described(EXPR, "the rows it takes")}
+SUMMARY = obj(
+    {
+        **_FROM,
+        "description": STR,
+        "share_of": described(STR, "shares of the rows by this column"),
+        "within": described(NAMES, "shares add to 1 within each of these"),
+        "value": described(EXPR, "what bins: counts or stat: aggregates"),
+        "bins": {"anyOf": [{"type": "array", "items": NUM, "minItems": 2}, obj({"start": NUM, "width": NUM}, ())]},
+        "by": described(NAMES, "one row for each of their values"),
+        "stat": {"enum": ["count", "sum", "mean", "min", "max"]},
+        "python": described(STR, "module.function, which takes the tables under reads:"),
+        "reads": NAMES,
+    }
+)
+SUMMARIES = obj({"summaries": {"type": "object", "additionalProperties": SUMMARY}})
+
 _BODIES = {
     "project": PROJECT,
     "package": PACKAGE,
     "entities": ENTITIES_FILE,
     "model": MODEL,
     "extension_models": EXTENSION_MODELS,
+    "summaries": SUMMARIES,
 }
 TITLES = {
     "project": "choicegraph project.yaml",
@@ -374,6 +402,7 @@ TITLES = {
     "entities": "choicegraph entities.yaml",
     "model": "choicegraph model spec",
     "extension_models": "choicegraph extension models.yaml",
+    "summaries": "choicegraph summaries.yaml",
 }
 
 
@@ -509,6 +538,7 @@ GLOBS = {
     "entities": ["**/entities.yaml"],
     "model": ["**/models/**/*.yaml"],
     "extension_models": [],
+    "summaries": ["**/summaries.yaml"],
 }
 
 

@@ -15,7 +15,7 @@ picks a coefficient per alternative; `base: <alt>` makes those 0 for one):
                             period
 * od[alt].fare           -> the skim named "<alt>_fare" (also do[alt].fare)
 * bare names             -> loop variables of a template (for alt in pt) or
-                            local names declared under `derived:`
+                            attributes declared under `attributes:`
 * functions              -> log, exp, min, max, where, clip, clamp, abs,
                             sqrt, boxcox
 
@@ -163,6 +163,13 @@ class Expr:
     @functools.cached_property
     def params(self) -> frozenset[str]:
         return frozenset(_param_names(self.tree))
+
+    @functools.cached_property
+    def value_key(self) -> tuple:
+        """Equal for two expressions only if they have the same value: the text, and
+        which attribute each name in it stands for (they differ by alternative)."""
+        names = (id(n) for n in _walk_own(self.tree) if getattr(n, "_local_key", None) is not None)
+        return (self.source, *names)
 
 
 @dataclass(frozen=True)
@@ -338,6 +345,9 @@ class ChoiceModel:
     sample: Sample | None = None  # destination models: choose among a sample of zones
     base: str | None = None  # the alternative whose [alt] coefficients are 0
     reasons: Reasons | None = None  # whose reasons the log keeps for this model (None: the project's setting)
+    # attributes: as written out per alternative, {name: {alternative: expression}}; an
+    # alternative with no entry reads the attribute as 0
+    attributes: dict = field(default_factory=dict, compare=False)
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -468,7 +478,7 @@ _NOT_WITH_PROBABILITIES = (
     "availability",
     "coefficients",
     "nests",
-    "derived",
+    "attributes",
     "sets",
     "sample",
     "sequence",
@@ -535,7 +545,7 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
 
 
 # ================================================================ parsing
-def _parse_shadow_price(raw, where: str, locals_: dict) -> ShadowPrice | None:
+def _parse_shadow_price(raw, where: str, locals_, used: set[str]) -> ShadowPrice | None:
     if raw is None:
         return None
     if not isinstance(raw, dict) or "target" not in raw:
@@ -543,7 +553,7 @@ def _parse_shadow_price(raw, where: str, locals_: dict) -> ShadowPrice | None:
     unknown = set(raw) - {"target", "segment"}
     if unknown:
         raise SpecError(f"{where}.shadow_price: unknown keys {sorted(unknown)}")
-    tree = _parse_expr(raw["target"], f"{where}.shadow_price.target", locals_, None, set())
+    tree = _parse_expr(raw["target"], f"{where}.shadow_price.target", locals_, None, used)
     if not any(r.ns == "dest" for r in _refs(tree)):
         raise SpecError(f"{where}.shadow_price.target must read the zone's columns (dest.<name>), e.g. dest.jobs")
     if any(r.ns in SKIM_NS or r.ns in ("orig", "logsum", "alt") for r in _refs(tree)):
@@ -619,23 +629,10 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         if unknown:
             raise SpecError(f"{where}.sets.{s}: lists unknown alternatives {unknown}")
 
-    # local names: data-only, may build on earlier ones
-    local_trees: dict[str, ast.AST] = {}
-    used: set[str] = set()
-    for lname, src in (raw.get("derived") or {}).items():
-        if (
-            not str(lname).isidentifier()
-            or lname in FUNCTIONS
-            or lname == PARAM
-            or lname in NAMESPACES
-            or lname in OLD_NAMESPACES
-        ):
-            raise SpecError(f"{where}.derived: {lname!r} is not a valid local name")
-        tree = _parse_expr(src, f"{where}.derived.{lname}", local_trees, None, used)
-        if _param_names(tree):
-            raise SpecError(f"{where}.derived.{lname}: derived variables are data only; put parameters in the utility")
-        local_trees[lname] = tree
-    used.clear()  # only count uses from utilities, availability and filter
+    attributes = _Attributes(raw, alts, sets, where)
+    attributes.check_all()
+    used: set[str] = set()  # attributes the utilities, availability and filter read
+    shared_names = attributes.view(None)  # filter and shadow_price: the same for every alternative
 
     utilities = _expand_block(raw["utilities"], alts, sets, f"{where}.utilities", require_all=shared is None)
     availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability", require_all=False)
@@ -644,14 +641,18 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     alternatives = []
     for alt in alts:
         w = f"{where}.{alt}"
+        names = attributes.view(alt)
         terms: list[Term] = []
         written: list[ast.AST] = []
+        own = []
         if alt in utilities:
             items, var, key = utilities[alt]
-            own = [
-                _parse_expr(t, f"{where}.utilities.{key}[{i}]", local_trees, (var, alt) if var else None, used)
-                for i, t in enumerate(items)
-            ]
+            for i, t in enumerate(items):
+                item_where = f"{where}.utilities.{key}[{i}]"
+                item = _parse_expr(t, item_where, names, (var, alt) if var else None, used)
+                if not (names.dropped and _is_zero(item)):  # 0 because an attribute is not defined here
+                    own.append(item)
+        if own:
             tree = own[0]
             for extra_tree in own[1:]:  # the alternative's own terms as one sum, grouped by coefficient
                 tree = ast.BinOp(cast(ast.expr, tree), ast.Add(), cast(ast.expr, extra_tree))
@@ -659,9 +660,9 @@ def _parse_spec(raw: dict) -> ChoiceModel:
             written.append(tree)
         for i, term_src in enumerate(shared or []):
             s_tree = _parse_expr(
-                term_src, f"{where}.utilities.{SHARED}[{i}] @ {alt}", local_trees, (ALT, alt), used, True, alt == base
+                term_src, f"{where}.utilities.{SHARED}[{i}] @ {alt}", names, (ALT, alt), used, True, alt == base
             )
-            if _is_zero(s_tree):  # an [alt] coefficient of the base alternative
+            if _is_zero(s_tree):  # the base's [alt] coefficient, or an attribute not defined here
                 continue
             terms += _terms(s_tree, effective, alt)
             written.append(s_tree)
@@ -672,7 +673,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         avail = None
         if alt in availability:
             a_src, a_var, _ = availability[alt]
-            a_tree = _parse_expr(a_src, f"{w}.available", local_trees, (a_var, alt) if a_var else None, used)
+            a_tree = _parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None, used)
             if _param_names(a_tree):
                 raise SpecError(f"{w}.available: availability conditions are data only")
             avail = Expr(_unparse(a_tree), a_tree)
@@ -699,14 +700,13 @@ def _parse_spec(raw: dict) -> ChoiceModel:
 
     filt = None
     if raw.get("filter"):
-        f_tree = _parse_expr(raw["filter"], f"{where}.filter", local_trees, None, used)
+        f_tree = _parse_expr(raw["filter"], f"{where}.filter", shared_names, None, used)
         filt = Expr(_unparse(f_tree), f_tree)
 
     od = {}
     for key, value in (raw.get("od") or {}).items():
         od[key] = _parse_ref(value, f"{where}.od.{key}", strict=False) if "." in str(value) else value
 
-    notes = tuple(f"{where}: derived {n!r} is never used" for n in local_trees if n not in used)
     logsum_inputs = {}
     for sub, cols in (raw.get("logsum_inputs") or {}).items():
         refs: dict[str, Ref | bool | int | float | str] = {}
@@ -728,6 +728,12 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     if isinstance(alt_from, dict):  # the spec builds its own alternatives table
         alt_from = alts[0]
         alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
+    shadow_price = _parse_shadow_price(raw.get("shadow_price"), name, shared_names, used)
+    prepare = _parse_prepare(raw.get("prepare"), f"{where}.prepare")
+    if prepare:
+        clash = sorted(attributes.names & (set(prepare.derived) | set(prepare.adds)))
+        if clash:
+            raise SpecError(f"{where}.attributes: {clash} are prepare: columns too; give the attributes other names")
     model = ChoiceModel(
         name=name,
         choosers=raw["unit"],
@@ -737,20 +743,205 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         od=od,
         coefficients=raw.get("coefficients"),
         effective=effective,
-        notes=notes,
+        notes=attributes.notes(used),
+        attributes=attributes.grid(),
         alternatives_from=alt_from,  # destination and other table-based models
-        shadow_price=_parse_shadow_price(raw.get("shadow_price"), name, local_trees),
+        shadow_price=shadow_price,
         logsum_inputs=logsum_inputs,
         alternatives_table=alt_table,
         sequence=_parse_sequence(raw.get("sequence"), alt_from, alt_table, f"{where}.sequence"),
         logsums=_parse_logsums(raw.get("logsums"), f"{where}.logsums"),
-        prepare=_parse_prepare(raw.get("prepare"), f"{where}.prepare"),
+        prepare=prepare,
         sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
         base=base,
         reasons=_parse_model_reasons(raw.get("reasons"), where),
     )
     _check_via(model, where)
     return model
+
+
+@dataclass(frozen=True)
+class _Definition:
+    source: object  # the expression as written
+    var: str | None  # the loop variable of a `for alt in set:` entry
+    where: str
+    entry: str | None  # the attributes: key it sits under; None: given for every alternative
+
+
+class _Attributes:
+    """`attributes:` - named data values each alternative has its own version of:
+
+        attributes:
+          penalty: 0                                  # every alternative
+          for alt in transit: {time: od[alt].ivt}     # each of a set
+          car: {time: od.car_time}                    # one alternative
+
+    An alternative's own entry wins over a set's, and a set's over a value given for
+    every alternative. An attribute an alternative does not have is 0 there. Entries
+    may read other attributes, in any order. A model with alternatives_from has one
+    utility, so it takes names and expressions only."""
+
+    def __init__(self, raw: dict, alts: list[str], sets: dict, model: str):
+        self.where = f"{model}.attributes"
+        self.model, self.alts = model, alts
+        body = raw.get("attributes") or {}
+        if not isinstance(body, dict):
+            raise SpecError(f"{self.where}: write a mapping of names to expressions")
+        common: dict[str, _Definition] = {}
+        by_set: dict[str, dict[str, _Definition]] = {a: {} for a in alts}
+        own: dict[str, dict[str, _Definition]] = {a: {} for a in alts}
+        for key, value in body.items():
+            key = str(key)
+            if not isinstance(value, dict):
+                if key in alts:
+                    raise SpecError(f"{self.where}.{key}: {key!r} is an alternative; give it a mapping of names")
+                self._check_name(key, sets)
+                common[key] = _Definition(value, None, f"{self.where}.{key}", None)
+                continue
+            if raw.get("alternatives_from"):
+                raise SpecError(
+                    f"{self.where}.{key}: a model with alternatives_from has one utility for every alternative; "
+                    f"write names and expressions under attributes: itself"
+                )
+            m = _TEMPLATE.fullmatch(key.strip())
+            if m:
+                var, set_name = m.groups()
+                if set_name not in sets:
+                    raise SpecError(f"{self.where}.{key}: uses unknown set {set_name!r}")
+                targets, level = sets[set_name], by_set
+            elif key in alts:
+                var, targets, level = None, [key], own
+            else:
+                raise SpecError(f"{self.where}.{key}: {key!r} is not one of the alternatives {alts}")
+            for name, source in value.items():
+                self._check_name(str(name), sets)
+                d = _Definition(source, var, f"{self.where}.{key}.{name}", key)
+                for alt in targets:
+                    if str(name) in level[alt]:
+                        raise SpecError(
+                            f"{d.where}: {alt!r} gets {name!r} from {level[alt][str(name)].entry!r} too; "
+                            f"give it once, or in {alt}'s own entry"
+                        )
+                    level[alt][str(name)] = d
+        self.defs = {a: {**common, **by_set[a], **own[a]} for a in alts}
+        self.common = common
+        self.overrides = [
+            (name, alt, by_set[alt][name].entry) for alt in alts for name in own[alt] if name in by_set[alt]
+        ]
+        self.names = set(common).union(*(set(d) for d in self.defs.values()))
+        self.trees: dict[tuple, ast.AST] = {}  # one tree per distinct value, shared by the alternatives
+        self.memo: dict[tuple, ast.AST | None] = {}
+        self.parsed: dict[int, tuple[set[str], dict]] = {}  # definition -> what it reads, trees by those values
+        self.reads: dict[str, set[str]] = {}  # attribute -> the attributes its values read
+        self.active: list[tuple] = []
+
+    def _check_name(self, name: str, sets: dict) -> None:
+        if (
+            not name.isidentifier()
+            or name in FUNCTIONS
+            or name in (PARAM, ALT)
+            or name in NAMESPACES
+            or name in OLD_NAMESPACES
+        ):
+            raise SpecError(f"{self.where}: {name!r} is not a valid attribute name")
+
+    def view(self, alt: str | None) -> "_View":
+        """The names as alternative alt reads them; None: only those given for every one."""
+        return _View(self, alt)
+
+    def value(self, alt: str | None, name: str) -> ast.AST | None:
+        """The tree of attribute name at alt, or None where the alternative has none."""
+        if (alt, name) in self.memo:
+            return self.memo[alt, name]
+        d = self.common.get(name) if alt is None else self.defs[alt].get(name)
+        if d is None:
+            if alt is None:
+                raise SpecError(f"{self.model}: {name!r} differs by alternative; only utilities and availability")
+            self.memo[alt, name] = None
+            return None
+        if (alt, name) in self.active:
+            chain = " -> ".join(n for _, n in self.active[self.active.index((alt, name)) :])
+            raise SpecError(f"{d.where}: attributes read each other in a loop: {chain} -> {name}")
+        per_alt = d.var and re.search(rf"\b{d.var}\b", str(d.source))
+        self.active.append((alt, name))
+        if not per_alt and id(d) in self.parsed:  # parsed already: the same if what it reads is
+            reads, seen = self.parsed[id(d)]
+            key = tuple(id(self.value(alt, n)) for n in sorted(reads))
+            if key in seen:
+                self.active.pop()
+                self.memo[alt, name] = seen[key]
+                return seen[key]
+        reads = set()
+        names = self.view(alt)
+        loop = (d.var, cast(str, alt)) if d.var else None
+        tree: ast.AST | None = _parse_expr(d.source, d.where, names, loop, reads)
+        self.active.pop()
+        assert tree is not None
+        if _param_names(tree):
+            raise SpecError(f"{d.where}: attributes are data only; put parameters in the utility")
+        self.reads.setdefault(name, set()).update(reads)
+        if names.dropped and _is_zero(tree):
+            tree = None
+        else:
+            signature = (
+                name,
+                id(d),
+                alt if per_alt else None,
+                tuple((n, id(self.memo[alt, n])) for n in sorted(reads)),
+            )
+            tree = self.trees.setdefault(signature, tree)
+        if not per_alt:
+            seen = self.parsed.setdefault(id(d), (reads, {}))[1]
+            seen[tuple(id(self.memo[alt, n]) for n in sorted(reads))] = tree
+        self.memo[alt, name] = tree
+        return tree
+
+    def check_all(self) -> None:
+        """Parse every definition for every alternative it serves, used or not."""
+        for alt in self.alts:
+            for name in self.defs[alt]:
+                self.value(alt, name)
+
+    def notes(self, used: set[str]) -> tuple[str, ...]:
+        """What lint reports without failing: unused names, overrides and lone attributes."""
+        reached, todo = set(), list(used & self.names)
+        while todo:
+            n = todo.pop()
+            if n not in reached:
+                reached.add(n)
+                todo += self.reads.get(n, set()) & self.names
+        out = [f"{self.model}: attribute {n!r} is never used" for n in sorted(self.names - reached)]
+        out += [
+            f"{self.model}: attribute {name!r}: {alt}'s own value overrides the one from {entry!r}"
+            for name, alt, entry in self.overrides
+        ]
+        for name in sorted(self.names - set(self.common)):
+            have = [a for a in self.alts if name in self.defs[a]]
+            if len(have) == 1 and len(self.alts) > 1:
+                out.append(f"{self.model}: attribute {name!r} is defined for {have[0]} only; it is 0 elsewhere")
+        return tuple(out)
+
+    def grid(self) -> dict[str, dict[str, str]]:
+        out: dict[str, dict[str, str]] = {}
+        for alt in self.alts:
+            for name in self.defs[alt]:
+                tree = self.memo[alt, name]
+                out.setdefault(name, {})[alt] = "0" if tree is None else _unparse(tree)
+        return out
+
+
+class _View:
+    """The attributes as a mapping for one alternative, as _Expand reads it."""
+
+    def __init__(self, attributes: _Attributes, alt: str | None):
+        self.attributes, self.alt = attributes, alt
+        self.dropped = False  # set when a name read as 0 because the alternative lacks it
+
+    def __contains__(self, name) -> bool:
+        return name in self.attributes.names
+
+    def __getitem__(self, name: str) -> ast.AST | None:
+        return self.attributes.value(self.alt, name)
 
 
 def _parse_model_reasons(value, where: str):
@@ -804,10 +995,12 @@ def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
             data = ast.BinOp(data, ast.Add(), extra)
         _fix_locations(data)
         shown = None if key is None else key.split(AT)[0]
-        d_text = _unparse(data)
-        if isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
+        attribute = getattr(data, "_local_key", None)
+        d_text = attribute[0] if attribute else _unparse(data)
+        if not attribute and isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
             d_text = f"({d_text})"  # b * (x + 1), not b * x + 1
-        text = _unparse(data) if shown is None else (shown if _is_one(data) else f"{shown} * {d_text}")
+        bare = attribute[0] if attribute else _unparse(data)
+        text = bare if shown is None else (shown if not attribute and _is_one(data) else f"{shown} * {d_text}")
         if alt is not None:
             text = f"{text}{AT}{alt}"
         terms.append(Term(key, Expr(_unparse(data), data), text))
@@ -1062,10 +1255,13 @@ class _Expand(ast.NodeTransformer):
             return out
         if node.id in self.locals:
             self.used.add(node.id)
+            out = self.locals[node.id]
+            if out is None:  # an attribute this alternative does not have
+                self.locals.dropped = True
+                return ast.Constant(0.0)
             # share the local's tree (no deep copy) and tag it, so parsing stays linear
             # in spec size and the engine evaluates each local once per bind. Locals are data-only and
             # never mutated after parsing.
-            out = self.locals[node.id]
             out._local_key = (node.id, id(out))
             return out
         return node
@@ -1097,7 +1293,7 @@ class _Expand(ast.NodeTransformer):
 
 
 def _parse_expr(source, where, locals_, loop, used, shared: bool = False, base: bool = False) -> ast.AST:
-    """source as a checked tree, with loop variables and local names put in. shared: a
+    """source as a checked tree, with loop variables and attributes put in. shared: a
     term of utilities: all:, its loop being (alt, alternative). base: that alternative is
     the base one, so its [alt] coefficients become 0."""
     text = " ".join(str(source).split())
@@ -1106,11 +1302,13 @@ def _parse_expr(source, where, locals_, loop, used, shared: bool = False, base: 
     except SyntaxError as exc:
         raise SpecError(f"{where}: cannot parse {text!r}: {exc.msg}") from None
     _reject_old_names(tree, where)
+    if isinstance(locals_, _View):
+        locals_.dropped = False
     try:
         body = _Expand(locals_, loop, used, shared, base).visit(tree.body)
     except SpecError as exc:
         raise SpecError(f"{where}: {exc}") from None
-    if base:
+    if base or getattr(locals_, "dropped", False):
         body = _drop_zeros(body)
     _fix_locations(body)
     _check_expr(body, where, text)
@@ -1214,7 +1412,7 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
     for node in _walk_own(body):
         if isinstance(node, ast.Name) and id(node) not in allowed_names:
             raise SpecError(
-                f"{where}: unknown name {node.id!r}; parameters need the p. prefix and local names go under derived:"
+                f"{where}: unknown name {node.id!r}; parameters need the p. prefix and data names go under attributes:"
             )
 
 
@@ -1283,6 +1481,8 @@ def _refs(node: ast.AST):
 
 
 def _has_data_outside_params(node) -> bool:
+    if getattr(node, "_local_key", None) is not None:  # an attribute is data, a number or not
+        return True
     if _is_param_leaf(node):
         return False
     if isinstance(node, ast.Attribute):

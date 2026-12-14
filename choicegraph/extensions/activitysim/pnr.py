@@ -34,6 +34,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.extensions import extension_model
 from choicegraph.rng import pick
 from choicegraph.spec import SpecError
 
@@ -88,6 +89,20 @@ def _choose(step, compiled, choosers, *, table=None, entity=None, name=None) -> 
         entity=entity,
         redraw=redraw,
     )
+
+
+def writes(model, options) -> dict[str, list[str]]:
+    """The tours' lot, when full lots send tours to another, for lint and the graph."""
+    return {model.choosers: [extension_model(LOT_MODEL)["link"]]} if "pnr" in options else {}
+
+
+def reads(model, options) -> dict[str, list[str]]:
+    if "pnr" not in options:
+        return {}
+    return {model.choosers: [extension_model(LOT_MODEL)["link"], "start"], "zones": [options["pnr"]["spaces"]]}
+
+
+mode.writes, mode.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
 
 
 class _Capacity:

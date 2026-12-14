@@ -10,7 +10,7 @@ sets:
   pt: [train, bus, ferry]
   auto: [drive_alone, shared_ride]
 
-derived:
+attributes:
   vot: "clamp(person.value_of_time, 5.0, 150.0)"
 
 utilities:

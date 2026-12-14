@@ -48,6 +48,7 @@ import yaml
 from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
+from .summaries import Summary, parse_summaries
 
 WEIGHT = "weight"
 
@@ -91,6 +92,7 @@ class StepDecl:
     options: dict = field(default_factory=dict)
     file: str | None = None  # the package.yaml that lists it
     line: int | None = None  # its line there
+    stage: str = ""  # the stage it belongs to: the last stage: at or before it
 
     @property
     def at(self) -> str:
@@ -147,6 +149,7 @@ class PackageDecl:
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
     loops: list[LoopDecl] = field(default_factory=list)
+    summaries: dict[str, Summary] = field(default_factory=dict)  # summaries.yaml, by name
 
     def loop_at(self, index: int) -> LoopDecl | None:
         """The loop whose first step is steps[index]."""
@@ -370,28 +373,63 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
 
     steps: list[StepDecl] = []
     loops: list[LoopDecl] = []
+    stage = name  # steps before the first stage: go by the package's name
+    stages: set[str] = set()
+
+    def start(new: str, where: str) -> str:
+        if new in stages:
+            raise SpecError(f"{where}: two stages are named {new!r}; a stage's steps follow one another")
+        stages.add(new)
+        return new
+
     for i, s in enumerate(raw.get("steps") or []):
         if isinstance(s, dict) and "loop" in s:
             loop = _loop(s, f"{name}.steps[{i}]", len(steps), loops)
+            start(loop.name, f"{name}.steps[{i}]")  # a loop is a stage of its own
+            stage = f"after {loop.name}"
             for j, inner in enumerate(s["loop"]["steps"]):
                 where = f"{name}.steps[{i}].loop.steps[{j}]"
                 if isinstance(inner, dict) and "loop" in inner:
                     raise SpecError(f"{where}: a loop cannot hold another loop")
+                if isinstance(inner, dict) and "stage" in inner:
+                    raise SpecError(f"{where}: a loop is one stage, named after the loop; take stage: out")
                 st = parse(inner, where)
-                st.options["loop"] = loop.name
+                st.options["loop"] = st.stage = loop.name
                 st.file, st.line = str(path), lines.get(("steps", i, "loop", "steps", j))
                 steps.append(st)
             loop.last = len(steps) - 1
             loops.append(loop)
         else:
+            if isinstance(s, dict) and "stage" in s:
+                where = f"{name}.steps[{i}]"
+                if not isinstance(s["stage"], str) or not s["stage"].strip():
+                    raise SpecError(f"{where}: stage: is a name, such as Long-term choices")
+                stage = start(s["stage"].strip(), where)
+                s = {k: v for k, v in s.items() if k != "stage"}
+            elif stage not in stages:
+                start(stage, f"{name}.steps[{i}]")
             st = parse(s, f"{name}.steps[{i}]")
-            st.file, st.line = str(path), lines.get(("steps", i))
+            st.file, st.line, st.stage = str(path), lines.get(("steps", i)), stage
             steps.append(st)
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
+    summaries = {}
+    path = find("summaries.yaml")
+    if path is not None:
+        with at_file(path):
+            summaries = parse_summaries(yaml.safe_load(path.read_text()) or {}, f"{name}/summaries.yaml")
     return PackageDecl(
-        name, roots, entities, links, steps, _as_list(raw.get("reads")), publishes, raw.get("description", ""), loops
+        name,
+        roots,
+        entities,
+        links,
+        steps,
+        _as_list(raw.get("reads")),
+        publishes,
+        raw.get("description", ""),
+        loops,
+        summaries,
     )
 
 
@@ -579,6 +617,10 @@ class Declarations:
     def add(self, pkg: PackageDecl) -> None:
         if pkg.name in self.packages:
             raise SpecError(f"package {pkg.name!r} is loaded twice")
+        for other in self.packages.values():
+            clash = sorted(set(other.summaries) & set(pkg.summaries))
+            if clash:
+                raise SpecError(f"summaries {clash} are in both {other.name} and {pkg.name}; names must differ")
         self.packages[pkg.name] = pkg
         for e in pkg.entities.values():
             have = self.entities.get(e.name)

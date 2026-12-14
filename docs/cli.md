@@ -13,6 +13,7 @@ $ choicegraph --help
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
+| [`spec show`](#spec-show) | one spec | prints the attribute grid |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 
 ## lint
@@ -43,28 +44,56 @@ problem that names no key gives the file alone. Errors raised while loading a
 project (`choicegraph run`, `load()`) carry the same prefix, and the error's
 `.file` and `.line` hold it for code.
 
+Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
+that is never used, that only one alternative has, or that an alternative's own entry
+overrides.
+
 ## graph
 
 ```console
 $ choicegraph graph examples/urban                    # Mermaid text to stdout
-$ choicegraph graph examples/urban -o urban.html      # drawing, lint result and Mermaid in one page
+$ choicegraph graph examples/urban -o urban.html      # an interactive page to explore
 $ choicegraph graph examples/urban -o urban.svg       # also .dot, .json, .mmd, .md
 $ choicegraph graph examples/urban --packages travel -o travel.svg
 $ choicegraph graph examples/urban --io -o urban-io.svg
 ```
 
-The format follows the file's extension, or `--format`. The SVG layout is built
-in, so it needs no Graphviz or network.
+The format follows the file's extension, or `--format`. No format needs Graphviz or a
+network: the SVG layout is built in, and the HTML page carries the library that draws it
+([vis-network](https://visjs.github.io/vis-network/)).
+
+### The interactive page
+
+`-o page.html` writes one file, about 700 KB, that opens in any browser.
+<a href="graphs/urban.html">Open the example city's</a>.
+
+An arrow says the second step reads what the first writes; hover over it for the
+columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
+than 15 steps opens with one box per stage.
+
+| to | do |
+|---|---|
+| see the steps of a stage | double-click it, or Open in the panel |
+| see what feeds a step and what it feeds | click it; the panel names the columns, and each name there is a link |
+| find a step or a table | type its name in the search box |
+| see the tables, measures and skims a step touches | Show tables, then click the step |
+| see every arrow | Show implied arrows: those left out because a longer path already joins the two steps |
+
+Dashed orange arrows point back in the run order: a measure read the year after it is
+published, or a skim or measure read in the next iteration of a [loop](models/loops.md).
+Other columns carried from one year to the next have no arrow, and neither does what a
+`prepare: python:` function reads besides the columns it is given.
+
+The graph runs left to right in a wide window and top to bottom in a narrow one.
 
 ```{image} _generated/graphs/urban.svg
 :alt: The example city: inputs on the left, one lane per package with steps numbered in run order, entities on the right
 :width: 100%
 ```
 
-*The example city. <a href="graphs/urban.html">Open the interactive page</a> and hover over
-a box for its full detail.*
+*The example city as an SVG.*
 
-### Reading a graph
+### Reading the SVG
 
 Left to right: inputs (skims, published measures), one lane per package with its
 steps numbered in run order, then the entities with link arcs between them.
@@ -109,6 +138,9 @@ $ choicegraph run examples/urban --packages travel --years 2025 --mode fractiona
 | `--no-base` | skip the base-year packages |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
+
+With `--out` the folder also holds the world, the choice log and each package's
+[summaries](models/summaries.md) as `summaries/<name>.csv`.
 | `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
 | `-q` | no progress output |
 
@@ -155,17 +187,34 @@ alternative, each cell the value the model uses; the base alternative reads 0 an
 an empty cell has no row. Other parameters print their CSV rows. Give no names to
 print every parameter.
 
+## spec show
+
+```console
+$ choicegraph spec show mode.yaml
+mode attributes (a blank reads as 0):
+┌─────────────┬──────────────┬──────────────┐
+│ alternative ┆ time         ┆ cost         │
+╞═════════════╪══════════════╪══════════════╡
+│ car         ┆ od.car_time  ┆ od.car_cost  │
+│ bus         ┆ od.bus_ivt   ┆ od.bus_fare  │
+└─────────────┴──────────────┴──────────────┘
+```
+
+One row per alternative and one column per name in the spec's
+[`attributes:`](models/spec.md#attributes), with the loop variable filled in.
+`--width N` sets how many characters of each expression are printed.
+
 ## schema
 
 ```console
 $ choicegraph schema examples/urban --vscode
-wrote 5 schemas to examples/urban/.choicegraph/schemas
+wrote 6 schemas to examples/urban/.choicegraph/schemas
 set yaml.schemas in examples/urban/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
-`--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`, model specs, and an
-extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
+`--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
+`summaries.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.

@@ -23,6 +23,7 @@ uv run choicegraph lint PROJECT                                    # check decla
 uv run choicegraph run PROJECT                                     # run the project in its run order
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
 uv run choicegraph coefficients SPEC NAMES                         # print a spec's coefficients: by key and alternative for p.name[..., alt] in all:
+uv run choicegraph spec WHAT                                       # show how a model spec reads: spec show SPEC prints its attributes
 uv run choicegraph schema PROJECT                                  # write JSON Schemas so editors check and complete the project's YAML
 uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
 ```
@@ -51,6 +52,7 @@ Try the CLI on `examples/urban`. The benchmark tier reads `CHOICEGRAPH_BENCH_DAT
 benchmarks/                                         # activitysim, skims and dest_memory comparisons with results
 choicegraph/                                        # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
 choicegraph/core/                                   # general core: declarations, store, choice log, capacity, project, graph, rounds
+choicegraph/core/graph_page/                        # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                             # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                 # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
 choicegraph/extensions/activitysim/projects/mtc/    # starter project on prototype_mtc data: a demo and parity check

@@ -82,7 +82,7 @@ def _store_option(step, model, groups, where: str) -> None:
         step.attach("households", out)
 
 
-def writes(model) -> dict[str, list[str]]:
+def writes(model, options) -> dict[str, list[str]]:
     """households.has_joint_tour, when the spec has ActivitySim's joint tour option."""
     return (
         {"households": [OPTION_COLUMN]}

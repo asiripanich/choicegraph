@@ -51,9 +51,10 @@ def accessibility(step, model, compiled):
     return None
 
 
-def writes(model) -> dict[str, list[str]]:
+def writes(model, options) -> dict[str, list[str]]:
     """The columns the step makes, for lint and the graph."""
     return {model.choosers: [a.name for a in model.alternatives]}
 
 
+accessibility.chooses = False  # type: ignore[attr-defined]  # it works out columns; nothing is chosen
 accessibility.writes = writes  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr

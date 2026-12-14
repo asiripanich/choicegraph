@@ -72,6 +72,7 @@ from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
 from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
 from .store import World
+from .summaries import compute
 
 if TYPE_CHECKING:
     from ..joint import JointSpec
@@ -244,6 +245,7 @@ class Project:
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
+        self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
         self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
         self._chains: dict[tuple, dict] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[tuple[int, str], ChoiceResult] = {}
@@ -305,6 +307,8 @@ class Project:
         if pkg is None:
             raise KeyError(f"package {package!r} is not loaded; loaded: {self.packages}")
         self._matrices = {k: v for k, v in self._matrices.items() if k[0] == year}  # a year's own sums
+        if (year, package) not in self._ran:
+            self._ran.append((year, package))
         out: list[ChoiceResult] = []
         i = 0
         while i < len(pkg.steps):
@@ -834,10 +838,22 @@ class Project:
             )
         self._extra[(year, entity)] = df
 
+    def summaries(self) -> dict[str, pl.DataFrame]:
+        """Each package's summaries.yaml, over every year the package ran: name ->
+        table, its first column the year."""
+        parts: dict[str, list[pl.DataFrame]] = {}
+        for year, name in self._ran:
+            pkg = self.declarations.packages[name]
+            for s in pkg.summaries.values():
+                df = compute(s, pkg, lambda t, y=year: self.view(t, y), year, self.world.skims_for(year))
+                parts.setdefault(s.name, []).append(df.select(pl.lit(year).alias("year"), pl.all()))
+        return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
+
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path) -> Path:
         """The world, the choice log and the view columns, so a run can be
-        queried later (choicegraph explain) without running it again."""
+        queried later (choicegraph explain) without running it again, and the
+        run's summaries as summaries/<name>.csv."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         self.world.save(folder / "world")
@@ -860,6 +876,11 @@ class Project:
                 default=str,
             )
         )
+        tables = self.summaries()
+        if tables:
+            (folder / "summaries").mkdir(exist_ok=True)
+            for name, df in tables.items():
+                df.write_csv(folder / "summaries" / f"{name}.csv")
         return folder
 
     @classmethod

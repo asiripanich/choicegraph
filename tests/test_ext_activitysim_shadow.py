@@ -127,6 +127,17 @@ def test_simulation_moves_choosers_out_of_zones_over_their_share(tmp_path):
     assert got[:, 4].sum() < plain[:, 4].sum() / 2
 
 
+@pytest.mark.parametrize("method", ["ctramp", "daysim", "simulation"])
+def test_no_choosers_is_not_an_error(tmp_path, method):
+    """A small sample can have no one to choose (no workers), so no segments either."""
+    proj = make(tmp_path, f"{{shadow_pricing: {{method: {method}}}}}")
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    spec.write_text(spec.read_text().replace("unit: persons\n", "unit: persons\nfilter: chooser.seg > 2\n"))
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    assert cg.view("persons", 2025)["work_zone"].null_count() == 1000
+
+
 def test_ctramp_term_is_the_size_factor():
     """ctramp multiplies the size term: log(1 + f * T) - log(1 + T) added to the utility."""
     from choicegraph.extensions.activitysim.location import _ShadowPricing

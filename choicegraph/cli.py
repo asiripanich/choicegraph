@@ -1,7 +1,7 @@
 """The choicegraph command.
 
 choicegraph graph   examples/urban                  # Mermaid text to stdout
-choicegraph graph   examples/urban -o urban.html    # drawing, lint and Mermaid in one page
+choicegraph graph   examples/urban -o urban.html    # an interactive page, with lint and Mermaid
 choicegraph graph   examples/urban -o urban.svg     # also .dot, .json, .mmd, .md
 choicegraph lint    examples/urban
 choicegraph run     examples/urban --out runs/base  # the run order in project.yaml
@@ -48,13 +48,13 @@ def _pairs(items: list[str] | None, flag: str) -> dict:
 
 
 def cmd_graph(args) -> int:
-    from .core.graph import FORMATS, SUFFIX, describe, to_html, to_svg
+    from .core.graph import FORMATS, SUFFIX, describe, to_svg
 
     g = describe(args.project, _packages(args.packages))
     fmt = args.format or (SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
     if fmt is None:
         raise SystemExit(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(FORMATS)})")
-    text = {"svg": to_svg, "html": to_html}[fmt](g, io=True) if args.io and fmt in ("svg", "html") else FORMATS[fmt](g)
+    text = to_svg(g, io=True) if args.io and fmt == "svg" else FORMATS[fmt](g)
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
     if args.out:
@@ -76,6 +76,10 @@ def cmd_lint(args) -> int:
 
     g = describe(args.project, _packages(args.packages))
     n_models = sum(n.kind == "model" for n in g.nodes.values())
+    if g.notes:
+        print(f"{g.name}: {len(g.notes)} notes")
+        for n in g.notes:
+            print(f"  - {n}")
     if not g.problems:
         print(
             f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
@@ -174,6 +178,31 @@ def cmd_coefficients(args) -> int:
     return 0
 
 
+def cmd_spec_show(args) -> int:
+    import polars as pl
+
+    from .spec import load_spec
+
+    spec = load_spec(args.spec)
+    if not spec.attributes:
+        print(f"{spec.name}: no attributes:")
+        return 0
+    rows: dict[str, list] = {"alternative": list(spec.alternative_names)}
+    for name, values in spec.attributes.items():
+        rows[name] = [values.get(a) for a in spec.alternative_names]
+    print(f"{spec.name} attributes (a blank reads as 0):")
+    with pl.Config(
+        tbl_rows=-1,
+        tbl_cols=-1,
+        tbl_width_chars=10_000,
+        fmt_str_lengths=args.width,
+        tbl_hide_dataframe_shape=True,
+        tbl_hide_column_data_types=True,
+    ):
+        print(pl.DataFrame(rows).fill_null(""))
+    return 0
+
+
 def cmd_schema(args) -> int:
     import json
 
@@ -224,7 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument(
         "--io",
         action="store_true",
-        help="in .svg and .html, also draw a line from each step to the entities it chooses, chooses from and writes",
+        help="in .svg, also draw a line from each step to the entities it chooses, chooses from and writes",
     )
     g.set_defaults(fn=cmd_graph)
 
@@ -260,6 +289,14 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("spec", help="a model's spec file; its coefficients: CSV is read")
     c.add_argument("names", nargs="*", help="parameters to show (default: all)")
     c.set_defaults(fn=cmd_coefficients)
+
+    sp = sub.add_parser("spec", help="show how a model spec reads: spec show SPEC prints its attributes")
+    show = sp.add_subparsers(dest="what", required=True).add_parser(
+        "show", help="print the attribute grid: one row per alternative, one column per attribute"
+    )
+    show.add_argument("spec", help="a model's spec file")
+    show.add_argument("--width", type=int, default=40, help="characters of an expression to print (default 40)")
+    show.set_defaults(fn=cmd_spec_show)
 
     sc = sub.add_parser("schema", help="write JSON Schemas so editors check and complete the project's YAML")
     sc.add_argument("project")

@@ -38,7 +38,7 @@ prepare:
     fuel_type_4: person.household.fuel_type_4
     age_4: person.household.age_4
     Range_4: person.household.Range_4
-derived:
+attributes:
   tot_tour_dist: od.SOV_DIST + do.SOV_DIST
   hh_veh_gt_drivers: chooser.auto_ownership > chooser.num_drivers
   hh_veh_lt_drivers: chooser.auto_ownership < chooser.num_drivers
