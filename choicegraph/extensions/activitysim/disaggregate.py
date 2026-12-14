@@ -273,8 +273,7 @@ def _nearest(ctx, zones: np.ndarray, origins: np.ndarray, how: dict, where: str)
     if "skim" not in how:
         raise SpecError(f"{where}: nearest: names the skim, e.g. {{skim: DIST, period: MD}}")
     skims = ctx.skims
-    m = skims.matrix(str(how["skim"]), how.get("period"))
-    d = m[np.ix_(skims.positions(zones), skims.positions(origins))]
+    d = skims.block(str(how["skim"]), how.get("period"), skims.positions(zones), skims.positions(origins))
     pick = origins[np.argmin(d, axis=1)] if len(origins) else np.full(len(zones), -1)
     pick = np.where(np.isin(zones, origins), zones, pick)
     return pl.DataFrame({"_home": zones, ORIGIN: pick})
