@@ -95,6 +95,10 @@ skims come from another network or another program. Otherwise the first iteratio
 one network's times and the second another's, and part of the change in demand is only
 that switch.
 
+Sum only the trips the step assigns in the loop's `od_matrices`, and sum the others after
+the loop. `until:` counts every trip the loop sums, so walking and transit trips in it
+can hide car trips that still move.
+
 ## What a run keeps
 
 - `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)

@@ -32,7 +32,8 @@ from choicegraph.core.graph import describe
 
 HERE = Path(__file__).resolve().parent
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
-FIRST, LAST = "activitysim.cdap", "trip_matrices"  # the loop's first step and its od_matrices
+FIRST, AFTER = "activitysim.cdap", "trip_matrices"  # the loop's first step, and the od_matrices after it
+ROADS = "road_trips"  # the od_matrices inside it
 
 INPUTS = """
 
@@ -72,14 +73,22 @@ def make_project(work: Path, links: Path, scale: float, iterations: int) -> Path
     doc = yaml.safe_load((package / "package.yaml").read_text())
     steps = doc["steps"]
     first = next(i for i, s in enumerate(steps) if s.get("use") == FIRST)
-    last = next(i for i, s in enumerate(steps) if s.get("od_matrices", {}).get("name") == LAST)
-    inside = [{k: v for k, v in s.items() if k != "stage"} for s in steps[first : last + 1]]
+    after = next(i for i, s in enumerate(steps) if s.get("od_matrices", {}).get("name") == AFTER)
+    inside = [{k: v for k, v in s.items() if k != "stage"} for s in steps[first:after]]
+    # The loop sums the drivers' trips alone, so that it stops when they settle: most of this
+    # sample walks, and would hide them. Every trip is summed once, after the loop.
+    every = steps[after]["od_matrices"]
+    classes = yaml.safe_load((package / "trip_matrices.yaml").read_text())["classes"]
+    drivers = {name: classes[name] for name in settings["classes"]}
+    (package / f"{ROADS}.yaml").write_text(yaml.safe_dump({"classes": drivers}, sort_keys=False))
+    roads = every | {"name": ROADS, "classes": f"{ROADS}.yaml#classes"}
+    inside.append({"od_matrices": roads})
     inside.append(
         {
             "python": "supply.assign",
-            "reads": ["links", f"od_matrices.{LAST}"],
+            "reads": ["links", f"od_matrices.{ROADS}"],
             "writes": skims,
-            "with": {"matrices": LAST, "scale": scale} | settings,
+            "with": {"matrices": ROADS, "scale": scale} | settings,
         }
     )
     loop = {
@@ -89,7 +98,7 @@ def make_project(work: Path, links: Path, scale: float, iterations: int) -> Path
         "steps": inside,
     }
     free = {"stage": "Empty roads", "python": "supply.free_flow", "reads": ["links"], "writes": skims, "with": settings}
-    doc["steps"] = [free, *steps[:first], {"loop": loop}, *steps[last + 1 :]]
+    doc["steps"] = [free, *steps[:first], {"loop": loop}, *steps[after:]]
     (package / "package.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
     return proj
 
@@ -141,7 +150,7 @@ def main() -> None:
         "most_loaded_link_by_period": dict(
             links.group_by("period").agg(pl.col("volume_to_capacity").max()).sort("period").iter_rows()
         ),
-        "trips_by_class": dict(demand.iter_rows()),
+        "vehicles_by_class": dict(demand.iter_rows()),
         "iterations": loops.to_dicts(),
     }
     (work / "results.json").write_text(json.dumps(result, indent=2) + "\n")

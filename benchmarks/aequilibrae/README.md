@@ -20,12 +20,13 @@ as rough. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every
 
 | | sample's trips | 120 times the trips |
 | --- | --- | --- |
-| iterations until under 1% of trips moved | 2 | 4 |
-| busiest link, volume over capacity | 0.04 | 1.18 |
+| car trips that moved, by iteration (stops under 1%) | 0% | 1.3%, 0.6% |
+| iterations | 2 | 3 |
+| busiest link, volume over capacity | 0.04 | 1.17 |
 | mean PM minutes between zones (3.25 on empty roads) | 3.25 | 3.56 |
-| final assignment gap (the target is 1e-4) | 0 | 8.5e-5 |
-| run time | 76 s | 132 s |
-| peak memory | 4.7 GB | 5.5 GB |
+| final assignment gap (the target is 1e-4) | 0 | 9.7e-5 |
+| run time (42 s without a loop or roads) | 80 s | 108 s |
+| peak memory (4.3 GB without) | 4.7 GB | 5.0 GB |
 
 - **The network is right.** On empty roads, the times between different zones are within
   0.004 minutes of the example's own early-morning skims on average (0.19 at most;
@@ -35,8 +36,11 @@ as rough. `results/mtc_sample.json` and `results/mtc_full_roads.json` hold every
   them by car, and the other 1,429 zones' traffic is missing. So the first column tests
   that the parts fit together, and the second, with invented traffic, that times and
   trips respond to each other. Neither says anything about San Francisco.
-- **The stopping rule counts every trip.** Walking is most of this sample, so the loop can
-  stop while car trips still move by more than 1%.
+- **Car trips answer only a little.** Even on the full roads an average trip gets about
+  0.3 minutes slower in the PM, and few of these residents drive.
+- **The loop sums car trips alone.** The stopping rule counts every trip that the loop's
+  `od_matrices` steps sum. With all 24,000 trips in it, walking hid the car trips, so the
+  loop sums the drivers' trips and the full matrices are summed once after it.
 
 ## Where this differs from MTC's assignment
 

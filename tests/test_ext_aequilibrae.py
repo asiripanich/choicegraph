@@ -237,6 +237,7 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
 
 
 @needs_aequilibrae
+@pytest.mark.slow
 def test_a_class_the_matrices_do_not_have_is_refused(tmp_path):
     proj = project(tmp_path, capacity=15.0, loop=LOOP.replace("              car: {cost", "              cars: {cost"))
     cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
