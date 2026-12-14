@@ -11,6 +11,7 @@ The columns and rules come from MTC's own assignment scripts (BayAreaMetro/trave
 """
 
 import hashlib
+import shutil
 import sys
 import urllib.request
 from pathlib import Path
@@ -18,8 +19,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-SOURCE = "https://raw.githubusercontent.com/BayAreaMetro/TM1_2015_Base_Network"
 COMMIT = "a5c0e107e02bac355d08b873439dcc6594f1a9f1"
+SOURCE = f"https://raw.githubusercontent.com/BayAreaMetro/TM1_2015_Base_Network/{COMMIT}/shapefile"
 SHA256 = {
     "freeflow_links.dbf": "c584ab1cd8b79e70f95acb07286b23e4cbde9444a2e8592763bf0bc6a8519533",
     "freeflow_nodes.dbf": "cd9ee6781c88d3ae1bc1cfac3cac5b3d39d30566292b35ed568d3df96d623d03",
@@ -35,22 +36,21 @@ CENTS_PER_MILE, DOLLARS_PER_HOUR = 13.73, 15.0
 EXPRESS_LANE = 31  # toll classes from here on are lanes a driver chooses to pay for
 
 
-def fetch(cache: Path) -> dict[str, Path]:
+def fetch(cache: Path, source: str, sha256: dict[str, str]) -> dict[str, Path]:
+    """The files of `source` in `cache`, downloaded if they aren't there, each one checked."""
     cache.mkdir(parents=True, exist_ok=True)
     out = {}
-    for name, want in SHA256.items():
-        path = cache / name
-        if path.exists():
-            data = path.read_bytes()
-        else:
-            with urllib.request.urlopen(f"{SOURCE}/{COMMIT}/shapefile/{name}", timeout=120) as r:
-                data = r.read()
-        got = hashlib.sha256(data).hexdigest()
-        if got != want:
-            raise SystemExit(f"{name} is not the file this script expects: sha256 {got}, not {want}. Nothing was used.")
+    for name, want in sha256.items():
+        path = out[name] = cache / name
         if not path.exists():
-            path.write_bytes(data)
-        out[name] = path
+            part = path.with_name(f"{name}.part")
+            with urllib.request.urlopen(f"{source}/{name}", timeout=120) as r, part.open("wb") as f:
+                shutil.copyfileobj(r, f)
+            part.rename(path)
+        with path.open("rb") as f:
+            got = hashlib.file_digest(f, "sha256").hexdigest()
+        if got != want:
+            raise SystemExit(f"{path} is not the file this script expects: sha256 {got}, not {want}. Nothing was used.")
     return out
 
 
@@ -111,7 +111,7 @@ def links_table(raw: pl.DataFrame) -> pl.DataFrame:
 
 if __name__ == "__main__":
     cache, out = Path(sys.argv[1]), Path(sys.argv[2])
-    files = fetch(cache)
+    files = fetch(cache, SOURCE, SHA256)
     raw = read_dbf(files["freeflow_links.dbf"])
     links = links_table(raw)
     print(f"{links.height:,} links between {read_dbf(files['freeflow_nodes.dbf']).height:,} nodes")

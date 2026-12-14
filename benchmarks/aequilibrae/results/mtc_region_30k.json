@@ -1,0 +1,86 @@
+{
+  "households": 30000,
+  "scale": 92.016,
+  "traffic": 1.0,
+  "links": 33815,
+  "seconds": 900.2,
+  "peak_memory_mb": 10463,
+  "minutes": [
+    {
+      "period": "EA",
+      "example": 47.593,
+      "ours": 45.886,
+      "correlation": 0.988,
+      "example_by_trip": 15.684,
+      "ours_by_trip": 15.102
+    },
+    {
+      "period": "AM",
+      "example": 58.511,
+      "ours": 51.004,
+      "correlation": 0.985,
+      "example_by_trip": 15.233,
+      "ours_by_trip": 13.899
+    },
+    {
+      "period": "MD",
+      "example": 49.169,
+      "ours": 46.0,
+      "correlation": 0.988,
+      "example_by_trip": 9.669,
+      "ours_by_trip": 9.291
+    },
+    {
+      "period": "PM",
+      "example": 57.461,
+      "ours": 51.008,
+      "correlation": 0.99,
+      "example_by_trip": 13.222,
+      "ours_by_trip": 12.324
+    },
+    {
+      "period": "EV",
+      "example": 47.585,
+      "ours": 45.89,
+      "correlation": 0.988,
+      "example_by_trip": 12.098,
+      "ours_by_trip": 11.874
+    }
+  ],
+  "most_loaded_link_by_period": {
+    "AM": 1.2284421700958328,
+    "EA": 0.5843105991408075,
+    "EV": 0.8928383989819421,
+    "MD": 1.0781582013810815,
+    "PM": 1.2322677033756912
+  },
+  "vehicles_by_class": {
+    "DRIVEALONEFREE": 113963.0,
+    "SHARED2FREE": 28197.75,
+    "SHARED3FREE": 13619.219219219218,
+    "DRIVEALONEPAY": 234.0,
+    "SHARED2PAY": 35.5
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "demand_change": null,
+      "trips": 156103.1036036036,
+      "skim_change": 33.87324375100245,
+      "converged": false,
+      "gap": 9.998230831025071e-05,
+      "assignment_iterations": 47.0,
+      "vehicle_hours": 2800587.170013061
+    },
+    {
+      "iteration": 2,
+      "demand_change": 0.09456634916168201,
+      "trips": 156049.4692192192,
+      "skim_change": 21.34259879638671,
+      "converged": false,
+      "gap": 9.927088265347885e-05,
+      "assignment_iterations": 38.0,
+      "vehicle_hours": 2785601.5239623724
+    }
+  ]
+}
