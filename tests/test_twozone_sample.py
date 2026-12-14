@@ -120,6 +120,7 @@ def test_availability_and_cap_at_available(skims):
         both(place(sampler=nowhere), skims)
 
 
+@pytest.mark.filterwarnings("ignore:divide by zero")  # scoring every small zone warns
 def test_a_zone_worth_minus_infinity_counts_as_available(skims):
     # log of no jobs is never drawn, but the cap counts what availability: allows
     sampler = spec("place_sample", ["log(max(dest.jobs - 15, 0))", *DIST])

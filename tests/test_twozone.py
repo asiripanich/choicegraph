@@ -10,8 +10,10 @@ import pytest
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "examples")]
 
+import choicegraph
 from choicegraph import DataContext, SkimStore, SkimStoreWriter, compile_model, parse_spec
 from choicegraph.core.catalog import build_catalog, parse_catalog
+from choicegraph.core.graph import describe
 from choicegraph.core.matrices import sum_trips
 from choicegraph.data import PARALLEL_GATHER_MIN, DataError, PeriodGroups
 from choicegraph.fused import _kernel, compile_fused
@@ -235,6 +237,47 @@ def test_trips_between_small_zones_are_summed_between_the_large_ones(two):
     want = np.zeros((4, 4))
     want[1, 3], want[2, 0] = 2, 1
     assert out.zone_ids.tolist() == LARGE.tolist() and np.array_equal(m, want)
+
+
+def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
+    """small_zones: in project.yaml, through a model step and a step that writes skims."""
+    large, small = folders
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [travel]}\n"
+        f"skims:\n  2025: {{store: '{large}', small_zones: '{small}'}}\n"
+    )
+    (tmp_path / "data.py").write_text(
+        "import polars as pl\n\ndef build(world, year, **_):\n"
+        f"    zones = {SMALL.tolist()}\n"
+        "    world.add('zones', pl.DataFrame({'zone_id': zones}), year)\n"
+        "    world.add('persons', pl.DataFrame({'person_id': range(300), 'home': [zones[i % 12] for i in range(300)]}), year)\n"
+    )
+    (pkg / "entities.yaml").write_text(
+        "entities:\n  zones: {key: zone_id, attrs: []}\n"
+        "  persons: {key: person_id, attrs: [home], links: {work_zone: {to: zones}}}\n"
+    )
+    (pkg / "steps.py").write_text(
+        "import numpy as np\n\ndef assign(step):\n    with step.write_skims() as w:\n"
+        "        w.add('TIME', 'AM', np.full((4, 4), 7.0))\n"
+    )
+    (pkg / "models" / "place.yaml").write_text(
+        "model: place\nunit: persons\nod: {orig: chooser.home, period: AM}\nalternatives_from: zones\n"
+        "alternatives: [zone]\nutilities: [p.b * od.TIME, p.b * od.BIKE]\ncoefficients: coef.csv\n"
+    )
+    (pkg / "models" / "coef.csv").write_text("name,value\nb,-0.1\n")
+    (pkg / "package.yaml").write_text(
+        "package: travel\nsteps:\n  - {python: steps.assign, reads: [], writes: [skims.TIME]}\n"
+        "  - {model: models/place.yaml, link: work_zone}\n"
+    )
+    assert not describe(tmp_path).problems
+    cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
+    cg.run("travel", 2025)
+    now = cg.world.skims_for(2025)
+    assert isinstance(now, TwoZoneSkims) and now.whole.version.shape == (4, 4)
+    assert (now.lookup("TIME", SMALL, SMALL[::-1], "AM") == 7).all()
+    assert set(cg.log.frame["option"].to_list()) <= set(SMALL.tolist())
 
 
 def test_small_zones_are_checked(folders, tmp_path):
