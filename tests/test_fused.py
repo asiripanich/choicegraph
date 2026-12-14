@@ -4,10 +4,13 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
+
+from per_alternative import per_alternative
 
 from choicegraph import compile_model, parse_spec  # noqa: E402
 from choicegraph.fused import FusedSpecError, compile_fused  # noqa: E402
@@ -40,15 +43,16 @@ def _mode_variant(availability=None, **alts):
         "unit": "tours",
         "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
         "alternatives": list(utilities),
-        "utilities": utilities,
+        **per_alternative(utilities),
         "availability": availability or {},
     }
     return parse_spec(raw)
 
 
 def _compile(spec):
-    names = spec.parameter_names()
-    return compile_model(spec, {n: (0.5 if n.startswith("mu") else -0.1) for n in names})
+    values = {n: -0.1 for n in spec.parameter_names() if n != "mu"}
+    rows = [(n, "", v) for n, v in values.items()] + [("mu", nest, 0.5) for nest in (n.name for n in spec.nests)]
+    return compile_model(spec, pl.DataFrame(rows, schema=["name", "index", "value"], orient="row"))
 
 
 def test_non_separable_mixed_term_is_refused():
@@ -69,11 +73,9 @@ def test_deep_nests_are_refused():
         "unit": "tours",
         "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
         "alternatives": ["a", "b", "c"],
-        "utilities": {"a": ["p.k_a * od.dist"], "b": ["p.k_b * od.dist"], "c": ["p.k_c * od.dist"]},
-        "nests": {
-            "inner": {"scale": "p.mu_i", "members": ["a", "b"]},
-            "outer": {"scale": "p.mu_o", "members": ["inner", "c"]},
-        },
+        "utilities": ["is_a * p.k_a * od.dist", "is_b * p.k_b * od.dist", "is_c * p.k_c * od.dist"],
+        "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}, "c": {"is_c": 1}},
+        "nests": {"inner": ["a", "b"], "outer": ["inner", "c"]},
     }
     with pytest.raises(FusedSpecError, match="deeper than one level"):
         compile_fused(dest, _compile(parse_spec(raw)))

@@ -154,7 +154,7 @@ def _sched_spec(**extra):
             "unit": "tours",
             "alternatives_from": "tdd_alts",
             "alternatives": ["tdd"],
-            "utilities": {"tdd": ["p.b_dur * alt.duration", "p.b_adj * tt.adjacent_before"]},
+            "utilities": ["p.b_dur * alt.duration", "p.b_adj * tt.adjacent_before"],
             "availability": {"tdd": "tt.fits"},
             **extra,
         }
@@ -175,7 +175,7 @@ def test_tt_namespace_in_the_engine():
             "unit": "tours",
             "alternatives_from": "tdd_alts",
             "alternatives": ["tdd"],
-            "utilities": {"tdd": ["p.b * tt.nonsense"]},
+            "utilities": ["p.b * tt.nonsense"],
         }
     )
     assert any("unknown timetable feature" in m for m in ctx.check(tours, bad.requires()))
@@ -206,7 +206,8 @@ def test_logsum_inputs_evaluates_the_submodel_per_alternative_combination():
                 "model": "mode",
                 "unit": "tours",
                 "alternatives": ["a", "b"],
-                "utilities": {"a": ["p.ca * chooser.x * chooser.period"], "b": ["p.cb * chooser.back"]},
+                "utilities": ["is_a * p.ca * chooser.x * chooser.period", "is_b * p.cb * chooser.back"],
+                "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}},
             }
         ),
         coefficients=pl.DataFrame({"name": ["ca", "cb"], "index": ["", ""], "value": [0.5, -1.0]}),
@@ -217,7 +218,7 @@ def test_logsum_inputs_evaluates_the_submodel_per_alternative_combination():
             "unit": "tours",
             "alternatives_from": "tdd_alts",
             "alternatives": ["tdd"],
-            "utilities": {"tdd": ["p.bl * logsum.mode"]},
+            "utilities": ["p.bl * logsum.mode"],
             "availability": {"tdd": "tt.fits"},
             "logsum_inputs": {"mode": {"period": "alt.period", "back": "alt.back"}},
         }

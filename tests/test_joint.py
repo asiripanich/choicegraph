@@ -11,6 +11,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 
+from per_alternative import per_alternative
+
 from choicegraph import DataContext, RandomStreams, SpecError, compile_model, parse_spec  # noqa: E402
 from choicegraph.joint import compile_joint, parse_joint_spec  # noqa: E402
 
@@ -34,7 +36,7 @@ MEMBERS = pl.DataFrame(
 def member_model(alts=("M", "N", "H")):
     util = {"M": "p.b_m * chooser.x", "N": "p.asc_n", "H": "0"}
     util = {a: [util.get(a, "0")] for a in alts}
-    spec = parse_spec({"model": "mem", "unit": "persons", "alternatives": list(alts), "utilities": util})
+    spec = parse_spec({"model": "mem", "unit": "persons", "alternatives": list(alts), **per_alternative(util)})
     return compile_model(spec, coefficients=coefs(b_m=1.5, asc_n=-0.3))
 
 

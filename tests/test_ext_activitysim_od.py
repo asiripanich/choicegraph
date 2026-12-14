@@ -41,10 +41,9 @@ alternatives_from: zones
 od: {orig: chooser.origin}
 alternatives: [zone]
 utilities:
-  zone:
-    - orig.bonus
-    - -0.6 * abs(orig.x - dest.x)
-    - log(1 + dest.size)
+  - orig.bonus
+  - -0.6 * abs(orig.x - dest.x)
+  - log(1 + dest.size)
 availability:
   zone: dest.size > 0
 """

@@ -236,12 +236,22 @@ CHOICE_SPEC = obj(
                 obj({"grid": ANY_MAP, "columns": ANY_MAP}),
             ]
         },
-        "base": {"type": ["string", "integer"]},
         "sets": {"type": "object", "additionalProperties": {"type": "array"}},
-        "utilities": {
+        "keys": {
             "type": "object",
-            "additionalProperties": _UTILITY,
-            "description": "one utility per alternative or set, and all: for terms they share",
+            "additionalProperties": {
+                "anyOf": [STR, obj({"from": STR, "values": {"type": "array"}}, ("from", "values"))]
+            },
+            "description": "names for the data that indexes coefficients: purpose: chooser.tour_purpose",
+        },
+        "skim_sets": {
+            "type": "object",
+            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR})]},
+            "description": "the skim prefix od[alt] and do[alt] read, by alternative or for x in set",
+        },
+        "utilities": {
+            **_UTILITY,
+            "description": "one list of terms for every alternative; p.name[alt] is a CSV column per alternative",
         },
         "availability": EXPRS,
         "attributes": {
@@ -253,9 +263,8 @@ CHOICE_SPEC = obj(
         "filter": EXPR,
         "nests": {
             "type": "object",
-            "additionalProperties": {
-                "anyOf": [STR, obj({"scale": STR, "members": NAMES}, ("scale", "members"))],
-            },
+            "additionalProperties": {"anyOf": [STR, NAMES]},
+            "description": "each nest's members (alternatives, nests, or a set's name); its scale is p.mu[<nest>]",
         },
         "od": {"type": "object", "additionalProperties": {"type": ["string", "number"]}},
         "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},

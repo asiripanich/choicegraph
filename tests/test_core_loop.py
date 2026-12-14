@@ -374,3 +374,14 @@ def test_where_mode_column_and_weight_pick_and_multiply_rows():
         sum_trips(
             "t", "demand", rows.with_columns(people=pl.Series([1, None, 1])), "trip_id", opts, None, np.array([10, 20])
         )
+
+
+def test_the_travel_loop_example_settles(tmp_path):
+    proj = URBAN.parent / "travel_loop"
+    assert not describe(proj).problems
+    cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
+    cg.simulate()
+    loops = cg.log.loops
+    assert loops["year"].unique().to_list() == [2025]  # one year, no years after it
+    assert loops["demand_change"][-1] < loops["demand_change"][1]  # demand settles
+    assert cg.summaries()["mode_share"]["share"].sum() == pytest.approx(1)

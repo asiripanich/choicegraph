@@ -470,7 +470,6 @@ def import_spec(
     header: str = "",
     derived: dict | None = None,
     flags: dict | None = None,
-    share: bool = False,
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
@@ -479,8 +478,10 @@ def import_spec(
     segment:   chooser column that indexes templated coefficients (e.g. chooser.tour_purpose)
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
-    share:     move rows that give alternatives coefficients of their own into
-               `utilities: all:` terms (see share_terms)
+
+    Each row is one term of `utilities:`. Its cells are one row of the coefficients CSV:
+    `value` when every alternative reads the same coefficient, else a column per
+    alternative and `p.name[alt]`.
     """
     constants, names = dict(constants or {}), dict(names or {})
     df = _read_spec(spec_csv)
@@ -492,7 +493,7 @@ def import_spec(
         if interaction
         else (alternatives or [c for c in cols if c not in (label_col, "Description", "Expression")])
     )
-    utilities = {a: [] for a in alts}
+    cells: list[tuple[str, ast.AST, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
     unavail = {a: [] for a in alts}
     temps: dict[str, ast.AST] = {}
     locals_ = set(derived or {})
@@ -502,7 +503,6 @@ def import_spec(
     for c, segs in (template or {}).items():
         coef_values[c] = {k: (coefs[t] if isinstance(t, str) else t) for k, t in segs.items()}
     skipped = []
-    used_coefs: set[str] = set()
     rows = 0
     for r in df.iter_rows(named=True):
         expr = (r.get(expr_col) or "").strip()
@@ -526,6 +526,7 @@ def import_spec(
         except (ImportError_, SyntaxError, KeyError) as exc:
             skipped.append((label, expr, str(exc)))
             continue
+        row: dict[str, tuple] = {}
         for a in alts:
             cell = (r.get("Coefficient") if interaction else r.get(a)) or ""
             cell = cell.strip()
@@ -549,34 +550,23 @@ def import_spec(
                 continue
             if value is not None:
                 if value != 0:
-                    utilities[a].append(ast.BinOp(ast.Constant(value), ast.Mult(), tree))
+                    row[a] = (value, 1)
                 continue
-            used_coefs.add(coef)
-            if factor is not None:
-                tree_a = ast.BinOp(ast.Constant(factor if factor != int(factor) else int(factor)), ast.Mult(), tree)
-            else:
-                tree_a = tree
-            par = ast.Attribute(ast.Name("p", ast.Load()), coef, ast.Load())
-            if template is not None and coef in template:
-                par = ast.Subscript(
-                    par,
-                    ast.Attribute(ast.Name(segment.split(".")[0], ast.Load()), segment.split(".")[1], ast.Load()),
-                    ast.Load(),
-                )
-            utilities[a].append(ast.BinOp(par, ast.Mult(), tree_a))
+            if factor is not None and factor == int(factor):
+                factor = int(factor)
+            row[a] = (coef, 1 if factor is None else factor)
+        if row:
+            cells.append((label, tree, row))
+
+    listed = alts if not (interaction or alternatives_from) else []
+    key = segment.split(".")[1] if segment else None  # the name the coefficients index by
+    if key in (derived or {}):
+        key = segment
+    utilities, rows_out = _terms_and_rows(cells, listed, coefs, template, key)
 
     def fmt(terms) -> list:
         """The utility as written: one term per item."""
-        if not terms:
-            return [0]
-        parts = []
-        for t in terms:
-            if isinstance(t, ast.BinOp) and isinstance(t.right, ast.Constant) and t.right.value in (1, True):
-                parts.append(ast.unparse(t.left))
-            else:
-                s = ast.unparse(t)
-                parts.append(s)
-        return parts
+        return [ast.unparse(t) for t in terms] or [0]
 
     out: dict = {"model": model, "type": "mnl", "unit": unit}
     if header:
@@ -586,10 +576,11 @@ def import_spec(
     if od:
         out["od"] = od
     out["coefficients"] = f"{model}.csv"
+    segments = sorted({k for v in (template or {}).values() for k in v})
+    if segments and key != segment:
+        out["keys"] = {key: {"from": segment, "values": segments}}
     if derived:  # keep only what the utilities reach
-        text = " ".join(
-            " ".join(map(str, fmt(utilities[a]))) + " " + " ".join(ast.unparse(t) for t in unavail[a]) for a in alts
-        )
+        text = " ".join(map(str, fmt(utilities))) + " " + " ".join(ast.unparse(t) for a in alts for t in unavail[a])
         keep: set[str] = set()
         frontier = set(re.findall(r"[A-Za-z_]\w*", text)) & set(derived)
         while frontier:
@@ -600,7 +591,7 @@ def import_spec(
             frontier = nxt - keep
         out["attributes"] = {k: v for k, v in derived.items() if k in keep}
     out["alternatives"] = alts
-    out["utilities"] = {a: fmt(utilities[a]) for a in alts}
+    out["utilities"] = fmt(utilities)
     avail = {}
     for a in alts:
         if unavail[a]:
@@ -608,20 +599,6 @@ def import_spec(
             avail[a] = " and ".join(conds)
     if avail:
         out["availability"] = avail
-
-    # coefficients table
-    rows_out = []
-    if template is None:
-        for c in sorted(used_coefs):
-            rows_out.append((c, "", coefs[c]))
-    else:
-        for c in sorted(used_coefs):
-            if c in template:
-                for seg, target in template[c].items():
-                    v = coefs[target] if isinstance(target, str) else float(target)
-                    rows_out.append((c, str(seg), v))
-            else:
-                rows_out.append((c, "", coefs[c]))
 
     if nests:
         # ActivitySim nest coefficients are relative to the parent nest; choicegraph scales are
@@ -648,41 +625,110 @@ def import_spec(
             here = path + [coef]
             members = [walk(ch, here, depth + 1) for ch in node["alternatives"]]
             if depth > 0:
-                pname = f"nest_scale_{name}"
-                if templated:
-                    flat[name] = {"scale": f"p.{pname}[{segment}]", "members": members}
-                    for sg in segs:
-                        v = 1.0
-                        for c in here:
-                            v *= value(c, sg)
-                        rows_out.append((pname, str(sg), v))
-                else:
+                by_segment = set()
+                for sg in segs if templated else [None]:
                     v = 1.0
                     for c in here:
-                        v *= value(c)
-                    flat[name] = {"scale": f"p.{pname}", "members": members}
-                    rows_out.append((pname, "", v))
+                        v *= value(c, sg)
+                    by_segment.add(v)
+                if len(by_segment) > 1:
+                    raise NotImplementedError(f"nest {name}: its scale differs by segment, and a nest has one p.mu row")
+                flat[name] = members
+                rows_out.append({"name": "mu", "index": name, "value": by_segment.pop()})
             return name
 
         walk(nests, [])
         out["type"] = "nested_logit"
         out["nests"] = flat
-    coef_df = pl.DataFrame(rows_out, schema=["name", "index", "value"], orient="row").unique(
-        subset=["name", "index"], keep="first", maintain_order=True
-    )
-    if share and not interaction and len(alts) > 1:
-        shared = share_terms(out["utilities"], coef_df, dump_yaml(out))
-        if shared.all:
-            utilities = {"all": shared.all, **shared.utilities}
-            head = {k: v for k, v in out.items() if k != "utilities"}
-            out = {}
-            for k, v in head.items():
-                out[k] = v
-                if k == "coefficients" and shared.base is not None:
-                    out["base"] = shared.base
-            out["utilities"] = utilities
-            coef_df = shared.coefficients
+    used = [c for c in listed if any(c in r for r in rows_out)]
+    schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{c: pl.Float64 for c in used}}
+    coef_df = pl.DataFrame(rows_out, schema=schema).unique(subset=["name", "index"], keep="first", maintain_order=True)
     return Imported(out, coef_df, skipped, rows)
+
+
+def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST], list[dict]]:
+    """One term and the coefficient rows for each spec row. `listed` are the
+    alternatives that can have a column of their own (none for a table of alternatives
+    or an interaction spec, which has one Coefficient column)."""
+    template = template or {}
+    segs = sorted({k for v in template.values() for k in v})
+    groups = []  # (label, data, factor, {alternative: coefficient name or number})
+    for label, tree, row in cells:
+        by_factor: dict = {}
+        for a, (coef, factor) in row.items():
+            by_factor.setdefault(factor, {})[a] = coef
+        groups += [(label, tree, factor, those) for factor, those in by_factor.items()]
+
+    def plain(those) -> bool:
+        return not listed or (len(those) == len(listed) and len(set(those.values())) == 1)
+
+    # a parameter is read either with [alt] or without it, so names are kept apart
+    taken: dict[str, tuple | None] = {}  # name -> None (no [alt]) or its cells
+    for _label, _tree, _factor, those in groups:
+        if plain(those):
+            taken.update({c: None for c in those.values() if isinstance(c, str)})
+
+    def named(label, those) -> str:
+        cells_of = tuple(sorted(those.items(), key=lambda kv: kv[0]))
+        names = set(those.values())
+        first = next(iter(names))
+        if len(names) == 1 and isinstance(first, str):
+            stem = first
+        else:
+            stem = re.sub(r"\W+", "_", label.removeprefix("util_")).strip("_") or "b"
+            stem = stem if stem[0].isalpha() else f"b_{stem}"
+        name, n = stem, 2
+        while name in taken and taken[name] != cells_of:
+            name, n = f"{stem}_{n}", n + 1
+        taken[name] = cells_of
+        return name
+
+    def value(coef, seg) -> float:
+        if not isinstance(coef, str):
+            return float(coef)
+        if coef in template:
+            target = template[coef][seg]
+            return coefs[target] if isinstance(target, str) else float(target)
+        return coefs[coef]
+
+    terms, rows_out, written = [], [], set()
+
+    def term(par, data, factor):
+        if factor != 1:
+            data = ast.BinOp(ast.Constant(factor), ast.Mult(), data)
+        if isinstance(data, ast.Constant) and data.value in (1, True):
+            terms.append(par)
+        else:
+            terms.append(ast.BinOp(par, ast.Mult(), data))
+
+    for label, tree, factor, those in groups:
+        first = next(iter(those.values()))
+        keyed = any(isinstance(c, str) and c in template for c in those.values())
+        keys = [ast.Name(key, ast.Load())] if keyed else []
+        if plain(those) and not isinstance(first, str) and len(set(those.values())) == 1:  # the same number
+            term(ast.Constant(first), tree, factor)
+            continue
+        if plain(those) and isinstance(first, str):
+            name, columns = first, None
+        else:
+            name, columns = named(label, those), those
+            keys.append(ast.Name("alt", ast.Load()))
+        par = ast.Attribute(ast.Name("p", ast.Load()), name, ast.Load())
+        if keys:
+            index = keys[0] if len(keys) == 1 else ast.Tuple(keys, ast.Load())
+            par = ast.Subscript(par, index, ast.Load())
+        term(par, tree, factor)
+        if name in written:
+            continue
+        written.add(name)
+        for seg in segs if keyed else [None]:
+            row = {"name": name, "index": "" if seg is None else str(seg), "value": None}
+            if columns is None:
+                row["value"] = value(first, seg)
+            else:
+                row |= {a: value(c, seg) for a, c in columns.items()}
+            rows_out.append(row)
+    return terms, rows_out
 
 
 def _nest_nodes(node):
@@ -711,185 +757,4 @@ def read_template(path) -> dict:
                 out[name][s] = float(target)
             except ValueError:
                 out[name][s] = target
-    return out
-
-
-# ---------------------------------------------------------------- shared terms
-
-
-@dataclass
-class Shared:
-    """A spec's utilities with the terms that alternatives repeat moved under `all:`."""
-
-    all: list[str]
-    utilities: dict[str, list]  # one term per item
-    coefficients: pl.DataFrame
-    base: str | None
-
-
-def _p_ref(node) -> tuple[str, str] | None:
-    """(name, key source) of p.name or p.name[keys], else None."""
-    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "p":
-        return node.attr, ""
-    if isinstance(node, ast.Subscript):
-        ref = _p_ref(node.value)
-        if ref and not ref[1]:
-            return ref[0], ast.unparse(node.slice)
-    return None
-
-
-def _terms(src: str) -> list[tuple[int, ast.AST]]:
-    """The signed terms of a sum, in order."""
-    node = ast.parse(src.strip(), mode="eval").body
-
-    def walk(n, sign):
-        if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub)):
-            return walk(n.left, sign) + walk(n.right, sign if isinstance(n.op, ast.Add) else -sign)
-        return [(sign, n)]
-
-    return walk(node, 1)
-
-
-def share_terms(utilities: dict[str, list], coefficients: pl.DataFrame, text: str = "") -> Shared:
-    """Move each term that two or more alternatives write the same way, each with a
-    coefficient of its own, into one `all:` term with an `[alt]` coefficient.
-
-    A term qualifies when its expression and coefficient keys are the same in every
-    alternative that has it and its coefficients are used nowhere else (`text` is the
-    whole spec, and any other spec that reads the same coefficients, so nests,
-    availability and the like count). Their rows become one
-    parameter indexed `key/alt` (or `alt`), 0 for the alternatives without the term. A
-    term that every alternative has with one coefficient moves as it is. An
-    alternative whose utility is 0 becomes `base:`. Nothing else changes, so the
-    utilities are the same sums.
-    """
-    own = {a: [str(t).strip() for t in terms if str(t).strip() != "0"] for a, terms in utilities.items()}
-    text = text or "\n".join(t for terms in own.values() for t in terms)
-    alts = list(utilities)
-    src = {a: " + ".join(f"({t})" for t in own[a]) for a in alts}  # bracketed: a term may span lines
-    parsed = {a: (_terms(src[a]) if own[a] else []) for a in alts}
-    base = next((a for a in alts if not parsed[a]), None)
-    rows: dict[str, dict[str, float]] = {}
-    for r in coefficients.iter_rows(named=True):
-        rows.setdefault(r["name"], {})[r["index"] or ""] = r["value"]
-
-    # (keys, expression) -> {alt: (term position, coefficient name)}
-    groups: dict[tuple[str, str], dict[str, tuple[int, str]]] = {}
-    expr_src: dict[tuple[str, str], str] = {}
-    for a in alts:
-        for i, (sign, node) in enumerate(parsed[a]):
-            if sign < 0:
-                continue
-            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult) and _p_ref(node.left):
-                (name, keys), expr = _p_ref(node.left), node.right
-            elif _p_ref(node):
-                (name, keys), expr = _p_ref(node), None
-            else:
-                continue
-            if "alt" in re.findall(r"\w+", keys):
-                continue
-            g = (keys, ast.dump(expr) if expr is not None else "")
-            if a not in groups.setdefault(g, {}):
-                groups[g][a] = (i, name)
-                if g not in expr_src and expr is not None:
-                    seg = ast.get_source_segment(src[a], expr)
-                    expr_src[g] = seg if isinstance(expr, (ast.Name, ast.Attribute, ast.Call)) else f"({seg})"
-    words: dict[str, int] = {}  # a coefficient may be named without p. too (cdap's coef: lists)
-    for w in re.findall(r"\w+", text):
-        words[w] = words.get(w, 0) + 1
-    uses = {n: words.get(n, 0) for n in rows}
-
-    shared: list[str] = []
-    moved: dict[str, set[int]] = {a: set() for a in alts}
-    new_rows: list[tuple[str, str, float]] = []
-    taken, retired = set(rows), set()
-    for (keys, expr_key), members in groups.items():
-        names = [n for _, n in members.values()]
-        g_expr = expr_src.get((keys, expr_key))
-        times = f" * {g_expr}" if g_expr else ""
-        if len(set(names)) == 1 and len(members) == len(alts):
-            ref = f"p.{names[0]}[{keys}]" if keys else f"p.{names[0]}"
-            shared.append(ref + times)
-            for a, (i, _n) in members.items():
-                moved[a].add(i)
-            continue
-        if len(members) < 2 or any(uses.get(n, 0) != names.count(n) for n in set(names)):
-            continue  # one alternative only, or a coefficient used elsewhere too
-        index_sets = {frozenset(rows.get(n, {})) for n in names}
-        idx = next(iter(index_sets))
-        if len(index_sets) != 1 or any(("*" in k or "|" in k) for k in idx) or (bool(keys) != (idx != {""})):
-            continue
-        retired |= set(names)
-        name = _shared_name(names, taken - set(names))
-        taken.add(name)
-        ks = sorted(idx)
-        vec = {a: tuple(rows[members[a][1]][k] if a in members else 0.0 for k in ks) for a in alts if a != base}
-        new_rows += _alt_rows(name, ks, vec, keyed=bool(keys))
-        ref = f"p.{name}[{keys}, alt]" if keys else f"p.{name}[alt]"
-        shared.append(ref + times)
-        for a, (i, _n) in members.items():
-            moved[a].add(i)
-
-    out: dict[str, list] = {}
-    for a in alts:
-        parts: list = []
-        for i, (sign, node) in enumerate(parsed[a]):
-            if i in moved[a]:
-                continue
-            seg = ast.get_source_segment(src[a], node)
-            parts.append(f"-({seg})" if sign < 0 else seg)
-        out[a] = parts or [0]
-    kept = coefficients.filter(~pl.col("name").is_in(sorted(retired)))  # unused rows stay: a comment may name them
-    extra = pl.DataFrame(new_rows, schema=coefficients.schema, orient="row")
-    return Shared(shared, out, pl.concat([kept, extra]), base if shared else None)
-
-
-def _shared_name(names: list[str], taken: set[str]) -> str:
-    """The words the coefficients' names share at the start and the end
-    (`joint_walk_ASC_no_auto` and `joint_sr2_ASC_no_auto` give `joint_ASC_no_auto`), or
-    the first name when they share none."""
-    if len(set(names)) == 1:
-        return names[0] if names[0] not in taken else _numbered(names[0], taken)
-    coef = all(n.startswith("coef_") for n in names)
-    words = [n.removeprefix("coef_").split("_") for n in names]
-
-    def common(lists):
-        out = []
-        for t in zip(*lists, strict=False):
-            if len(set(t)) > 1:
-                break
-            out.append(t[0])
-        return out
-
-    pre = "_".join(common(words)).strip("_")
-    suf = "_".join(reversed(common([w[::-1] for w in words]))).strip("_")
-    shared = "_".join(w for w in (pre, suf) if w)  # joint_sr2_ASC_no_auto, joint_walk_ASC_no_auto: joint_ASC_no_auto
-    if not shared:
-        return _numbered(names[0], taken)
-    return _numbered(("coef_" if coef else "") + shared, taken)
-
-
-def _numbered(common: str, taken: set[str]) -> str:
-    name, n = common, 2
-    while name in taken:
-        name, n = f"{common}_{n}", n + 1
-    return name
-
-
-def _alt_rows(name: str, keys: list[str], vec: dict, keyed: bool) -> list[tuple[str, str, float]]:
-    """Rows for an [alt] parameter: one `*/a|b` (or `a|b`) row per value that is the
-    same across the keys, then `key/a|b` rows for the alternatives that vary."""
-    out = []
-    flat: dict[float, list[str]] = {}
-    varying: dict[tuple, list[str]] = {}
-    for a, v in vec.items():
-        if len(set(v)) == 1:
-            flat.setdefault(v[0], []).append(a)
-        else:
-            varying.setdefault(v, []).append(a)
-    for value, alts in flat.items():
-        out.append((name, ("*/" if keyed else "") + "|".join(alts), value))
-    for v, alts in varying.items():
-        for k, value in zip(keys, v, strict=True):
-            out.append((name, f"{k}/{'|'.join(alts)}", value))
     return out

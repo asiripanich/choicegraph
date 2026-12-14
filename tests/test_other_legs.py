@@ -6,6 +6,8 @@ period and on the return direction at the outbound period, so it needs all four 
 import numpy as np
 import pytest
 
+from per_alternative import per_alternative
+
 from choicegraph import SpecError, compile_model, parse_spec
 from test_return_leg import OD, _expected, ctx  # noqa: F401  (fixture)
 
@@ -17,7 +19,7 @@ def _model(utilities, **extra):
             "unit": "tours",
             "od": OD,
             "alternatives": list(utilities),
-            "utilities": {a: [u] for a, u in utilities.items()},  # one term each
+            **per_alternative({a: [u] for a, u in utilities.items()}),
             **extra,
         }
     )
@@ -67,7 +69,7 @@ def test_alt_reads_the_alternatives_table(ctx):
                 "alternatives_from": "zones",
                 "od": {"orig": "chooser.home_zone"},
                 "alternatives": ["zone"],
-                "utilities": {"zone": [expr]},
+                "utilities": [expr],
             }
         )
         return compile_model(spec, {"b": 1.0}).bind(ctx).utilities()

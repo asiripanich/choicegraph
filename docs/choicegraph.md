@@ -64,15 +64,13 @@ The first kernel call compiles it (a few seconds); the result is cached on disk.
 
 ## Specs
 
-A spec lists its alternatives and gives one utility per alternative under
-`utilities:`, each a list with one term per item, plus an `all:` list for terms
-every alternative shares; inside it
-`alt` names each alternative, and `base:` sets that alternative's `[alt]`
-coefficients to 0. Parameters carry a `p.` prefix and can be
-indexed by alternatives and by data: `p.asc[person.income_group, alt]`.
-`for alt in pt:` writes one utility for every alternative in the set `pt`;
-`od[alt].fare` means the skim `<alt>_fare`. Data names go under `attributes:`
-(data only). Functions include `clamp` and `boxcox`.
+A spec lists its alternatives and one list of terms under `utilities:`, the same
+for every alternative. Parameters carry a `p.` prefix and can be indexed by data and
+by alternative: `p.asc[person.income_group, alt]`. `[alt]` reads a column per
+alternative of the coefficients file, and a blank cell leaves the term out of that
+alternative. Data that differs by alternative goes under `attributes:` (data only),
+under `for alt in <set>` for a set, where `od[alt].fare` means the skim
+`<alt>_fare`. Functions include `clamp` and `boxcox`.
 
 The parser rewrites every utility as a sum of
 `effective coefficient x data expression`. An effective coefficient is an
@@ -82,9 +80,10 @@ Parameters inside a data transform (`boxcox(od.dist, p.lambda_walk)`) are fixed
 when the model is bound. Utilities stay linear in effective coefficients, so
 tracing, the design matrix and the compiled kernel all keep working.
 
-The coefficients file has columns `name, index, value`. index joins one value
-per key with `/` (`low/train`); `*` matches anything in its position, `a|b`
-lists values, a lone `*` matches any index, and the most specific row wins.
+The coefficients file has columns `name, index, value` and one per alternative; a
+row fills `value` or alternative columns. index joins one value per data key with `/`
+(`low/work`); `*` matches anything in its position, `a|b` lists values, a lone `*`
+matches any index, and the most specific row wins.
 
 ## Data layer
 

@@ -39,22 +39,23 @@ prepare:
     free_parking_available: "False"
 
 alternatives: [zone]
+keys:
+  income_segment: {from: chooser.income_segment, values: [1, 2, 3, 4]}
 utilities:
-  zone:
-    - p.dist_0_1 * clip(od.DIST, 0, 1)
-    - p.dist_1_2 * clip(od.DIST - 1, 0, 1)
-    - p.dist_2_5 * clip(od.DIST - 2, 0, 3)
-    - p.dist_5_15 * clip(od.DIST - 5, 0, 10)
-    - p.dist_15_up * max(od.DIST - 15, 0)
-    - p.dist_0_5_high * (chooser.income_segment >= 3) * min(od.DIST, 5)
-    - p.dist_5_up_high * (chooser.income_segment >= 3) * max(od.DIST - 5, 0)
-    - >-
-      log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RETEMPN
-        + p.size_FPSEMPN[chooser.income_segment] * dest.FPSEMPN
-        + p.size_HEREMPN[chooser.income_segment] * dest.HEREMPN
-        + p.size_OTHEMPN[chooser.income_segment] * dest.OTHEMPN
-        + p.size_AGREMPN[chooser.income_segment] * dest.AGREMPN
-        + p.size_MWTEMPN[chooser.income_segment] * dest.MWTEMPN)
-    - p.mode_logsum * logsum.tour_mode_choice
+  - p.dist_0_1 * clip(od.DIST, 0, 1)
+  - p.dist_1_2 * clip(od.DIST - 1, 0, 1)
+  - p.dist_2_5 * clip(od.DIST - 2, 0, 3)
+  - p.dist_5_15 * clip(od.DIST - 5, 0, 10)
+  - p.dist_15_up * max(od.DIST - 15, 0)
+  - p.dist_0_5_high * (chooser.income_segment >= 3) * min(od.DIST, 5)
+  - p.dist_5_up_high * (chooser.income_segment >= 3) * max(od.DIST - 5, 0)
+  - >-
+    log(1 + p.size_RETEMPN[income_segment] * dest.RETEMPN
+      + p.size_FPSEMPN[income_segment] * dest.FPSEMPN
+      + p.size_HEREMPN[income_segment] * dest.HEREMPN
+      + p.size_OTHEMPN[income_segment] * dest.OTHEMPN
+      + p.size_AGREMPN[income_segment] * dest.AGREMPN
+      + p.size_MWTEMPN[income_segment] * dest.MWTEMPN)
+  - p.mode_logsum * logsum.tour_mode_choice
 availability:
   zone: dest.RETEMPN + dest.FPSEMPN + dest.HEREMPN + dest.OTHEMPN + dest.AGREMPN + dest.MWTEMPN > 0

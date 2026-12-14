@@ -16,11 +16,12 @@ unit: zones
 od: {orig: chooser.zone_id, period: AM, back_period: IP}
 coefficients: access.csv
 alternatives: [parking_access, near_parking]
+attributes:
+  parking_access: {is_parking_access: 1}
+  near_parking: {is_near_parking: 1}
 utilities:
-  parking_access:
-    - dest.parking_cost * exp((od.car_time + do.car_time) * p.decay)
-  near_parking:
-    - dest.parking_cost * (od.dist <= p.near)
+  - is_parking_access * dest.parking_cost * exp((od.car_time + do.car_time) * p.decay)
+  - is_near_parking * (dest.parking_cost * (od.dist <= p.near))
 """
 
 

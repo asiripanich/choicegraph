@@ -1,0 +1,307 @@
+# Kinds
+
+## accessibility
+
+Zone columns summed over every destination zone, as ActivitySim's
+compute_accessibility writes them: for each zone, log(1 + the sum over destinations)
+of each column's expression. The project's spec uses the usual grammar. Each option
+is a column, and its utility is the expression for one origin and destination, with
+`od.X` out at `period`, `do.X` back at `back_period` and `dest.X` the destination's
+columns. Columns at other periods go in a second spec:
+
+```yaml
+model: accessibility_peak
+unit: zones
+od: {orig: chooser.zone_id, period: AM, back_period: PM}
+coefficients: accessibility.csv          # the constants: dispersion_auto, ...
+alternatives: [auPkRetail, auPkTotal]
+utilities:
+  auPkRetail:
+    - dest.RETEMPN * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
+  auPkTotal:
+    - dest.TOTEMP * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
+```
+
+```yaml
+- use: activitysim.accessibility
+  spec: models/accessibility_peak.yaml
+```
+
+The columns go on the zones for the year. Nothing is chosen, so the step logs nothing.
+
+## allocation
+
+Which of the household's vehicles each tour uses, as ActivitySim's vehicle_allocation
+picks it. The spec's alternatives are the vehicles by number, `veh_num1` to `veh_numN`,
+then `non_hh_veh`. The spec runs once for each occupancy level in `with: levels`, with
+the level in the choosers' `occup` column, which the spec's `prepare:` block declares
+(`occup: 1`) and the kind sets. Each level is logged as `<model>_<level>` and written to
+the tours column `<prefix>_<level>` (prefix `vehicle_occup` by default; 3.5 becomes
+`3_5`): the chosen vehicle's `<body_type>_<age>_<fuel_type>` from the vehicles table, or
+`non_hh_veh`. A declared tours column is stored; any other lasts for the year.
+
+```yaml
+- use: activitysim.vehicle_allocation
+  spec: models/vehicle_allocation.yaml
+  with: {levels: [1, 2, 3.5]}
+```
+
+## cdap
+
+ActivitySim's daily activity pattern. The project's spec is a `type: joint` model
+(see [group choices](../../models/group-and-scheduling.md)) with its member and
+overflow specs beside it. Only the first `max_members` members of a household
+interact, so the kind first ranks the members into the spec's `order:` column as
+ActivitySim's `assign_cdap_rank` does: up to 2 workers (by person type), up to 3
+children (by person type), a random `max_members` of the household, then the rest,
+the youngest first within each group. The step names the person types:
+
+```yaml
+- use: activitysim.cdap
+  spec: models/cdap.yaml
+  with: {workers: [1, 2], children: [6, 7, 8]}   # ActivitySim's PERSON_TYPE_MAP
+```
+
+The choice goes to `persons.cdap_activity`, which the MTC project declares, so its
+household counts (`num_travel_active` and the others from `annotate_households_cdap.csv`)
+read it.
+
+With a `group_option:` in the spec (ActivitySim's `ADD_JOINT_TOUR_UTILITY`), the kind also
+writes whether each household takes the joint tour option to `households.has_joint_tour`
+(1 or 0). The MTC project's cdap.yaml carries the option as a commented block, since
+prototype_mtc runs without it; uncomment it to run it. Its member spec
+`cdap_joint_tour.yaml` and coefficients `cdap_joint_tour.csv` come from SANDAG ABM3's
+`cdap_joint_tour_coefficients.csv`. On 2,000 MTC households over 3 seeds, every joint
+utility matches ActivitySim's for households of 2 to 5 members (largest difference 7e-15),
+with the two inputs below at 0 on both sides.
+Two terms are left at 0: shopping accessibility, which the MTC households now carry from
+disaggregate accessibility, and the work tour logsum, which nothing feeds CDAP yet.
+
+## departures
+
+The hour each trip leaves (ActivitySim's trip_scheduling in departure mode). The spec is a
+`probabilities:` table with one column per hour from `first_hour`; its filter must pick
+exactly the trips that draw (not the first trip out, the last trip back or a subtour's
+trips, which leave at their tour's hour). Trips draw out in trip number order and back in
+reverse, each within the hours its tour and the trip before it leave open; a direction
+with a failed trip draws again, up to `max_iterations` times. It runs in micro mode only.
+
+```yaml
+trip_scheduling:                     # the extension's models.yaml
+  choosers: trips
+  filter: >
+    tour.tour_category != 'atwork'
+    and ((chooser.direction == 'out' and chooser.trip_num > 1)
+         or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
+  kind: departures
+  as: depart
+```
+
+```yaml
+- use: activitysim.trip_scheduling   # the project's step list
+  spec: models/trip_scheduling.yaml
+  with: {first_hour: 5, max_iterations: 100}
+```
+
+## generation
+
+A frequency choice that makes new rows, such as tours. Each alternative stands for
+counts of row types, read from an alternatives table (see Alternatives tables) whose
+`alt` column holds the spec's alternative labels:
+
+```text
+alt,work,school
+work1,1,0
+work_and_school,1,1
+```
+
+```yaml
+- model: models/mandatory_tour_frequency.yaml
+  kind: activitysim.generation
+  with:
+    makes: tours                 # entity of the new rows
+    link: person                 # link from the new rows to the choosers, or
+                                 # {person: point_person}: a link that takes the chooser's column
+    counts: mtf_alts             # the alternatives table with the counts
+    types: [work, school]        # count columns, in the order rows are numbered
+    columns: {type: tour_type, num: tour_num, count: tour_count,
+              type_num: tour_type_num, type_count: tour_type_count}
+    set: {tour_category: mandatory}
+    links: {destination: {work: work_zone, school: school_zone}}   # optional
+    lasts: year                  # year: the rows are gone next year; forever: they stay
+    add: 1                       # optional: rows each type gets beyond its count
+    last: {purpose: {out: primary_purpose, in: return_purpose}}   # optional
+```
+
+`links:` gives each new row a link, by its type, from the chooser's links: a work
+tour's destination is the person's work zone, as ActivitySim sets it. Columns the new
+rows' table declares but the kind doesn't fill (a tour's start and end) start empty.
+`link: {person: point_person}` links the new rows to whatever the chooser's column
+names, so a household's joint tours belong to its point person. The kind runs the
+spec's `prepare:` block first, so that column can come from it.
+
+The extension defines `activitysim.mandatory_tour_frequency` with all of these
+options but `counts:`, so the MTC project's step names only its spec and the
+alternatives table:
+
+```yaml
+- use: activitysim.mandatory_tour_frequency
+  spec: models/mandatory_tour_frequency.yaml       # filter: chooser.cdap_activity == 'M'
+  with: {counts: mtf_alts}
+```
+
+`slots:` takes the place of `types:` when each alternative lists its rows one at a
+time, as joint tour frequency with composition's alternatives do. Each key names a
+column of the new rows, with the alternatives' columns that hold it (one per slot) and
+what each code means. The key that `columns: type:` names decides which slots make a
+row; the other keys fill the same slot's row. Rows are numbered in slot order, as
+ActivitySim's create_joint_tours numbers them. `extend:` and `add:` need `types:`.
+
+```yaml
+slots:
+  tour_type:
+    columns: [purpose1, purpose2]
+    values: {5: shopping, 6: othmaint, 7: eatout, 8: social, 9: othdiscr}
+  composition:
+    columns: [party1, party2]
+    values: {1: adults, 2: children, 3: mixed}
+```
+
+When the spec chooses among a table (`alternatives_from: nmtf_alts`), `counts:` can be
+left out: the table's columns named in `types:` are the counts. `extend:` is
+ActivitySim's extend_tour_counts: for a chooser whose total is 1 to 4, each type at its
+largest count across the alternatives may get up to two more rows, drawn from a
+probabilities file in the package (its path from `package.yaml`'s folder; it holds
+probabilities, like a coefficients file, not alternatives) with the `by:` chooser columns,
+`nonmandatory_tour_type` (the type's place in `types:`, from 1) and the cumulative
+`0_tours`, `1_tours` and `2_tours`. It runs in micro mode only:
+
+```yaml
+- use: activitysim.non_mandatory_tour_frequency
+  spec: models/non_mandatory_tour_frequency.yaml   # alternatives_from: nmtf_alts
+  with:
+    extend:
+      probs: models/non_mandatory_tour_frequency_extension_probs.csv
+      by: [ptype, has_mandatory_tour, has_joint_tour]
+```
+
+`add: 1` gives each type one row more than its count, as stop frequency's trips: a tour
+leg has one trip more than it has stops. `last:` gives the last row of each type a column
+from the chooser's columns, by type, and leaves the other rows empty: a leg's last trip
+takes the tour's purpose. `columns:` needs `type`; the numbering columns
+are optional. In a micro run each
+chooser gets the rows of its chosen alternative. In a fractional run a segment gets
+the rows of every alternative, each weighted by the segment's weight times the
+alternative's probability.
+
+## leg_departures
+
+The hour each trip leaves, from the hours its tour gave each leg (ARC's
+trip_departure_choice). The first trip out leaves at the tour's start and the last trip
+out `leg_duration` hours later; the first trip back leaves `leg_duration` hours before
+the tour's end and the last at its end. The spec scores each trip in between for every
+number of hours at the stop before it, among a grid of `stop_time_duration` values; its
+filter picks those trips and its `prepare:` block gives every trip its leg's hours as
+`leg_duration`. Each leg then draws one way to split its hours among its stops, scored by
+the sum of its trips' utilities, and each trip leaves when the stops before it on the leg
+are done. As in ActivitySim the splits are ordered by name (0_10_2 before 0_1_11). It runs
+in micro mode only and takes no `with:` options.
+
+```yaml
+trip_departure_choice:               # the extension's models.yaml
+  choosers: trips
+  kind: leg_departures
+  as: depart
+```
+
+```yaml
+- use: activitysim.trip_departure_choice   # the project's step list
+  spec: models/trip_departure_choice.yaml  # alternatives_from: {grid: {stop_time_duration: 0..23}}
+```
+
+## location
+
+School and workplace location, with ActivitySim's shadow pricing
+(`shadow_pricing.yaml`) when the step sets `with: {shadow_pricing: {...}}`. The
+options and their defaults are ActivitySim's names in lower case: `method`
+(ctramp, daysim or simulation; ctramp), `max_iterations` (5), `size_threshold` (10),
+`target_threshold` (20), `percent_tolerance` (5), `fail_threshold` (10), `damping`
+(1), `daysim_absolute_tolerance` (50) and `daysim_percent_tolerance` (10).
+
+- ctramp multiplies each zone's size term by a factor that starts at 1 and becomes
+  factor × (1 + (target / modelled − 1) × damping). The spec's size term must be
+  log(1 + target) with coefficient 1, as in ActivitySim's specs; the factor then
+  adds log(1 + factor × target) − log(1 + target) to the utility.
+- daysim adds an adjustment that starts at 0 and moves by log(goal / modelled), the
+  goal being the target held within the two daysim tolerances.
+- simulation closes zones whose share of the choices is above their share of the
+  target (adjustment −999, never reopened), and the choosers there choose again,
+  each with chance 1 − target share / modelled share. Segments with the same target
+  count together. It needs micro mode.
+
+The adjustment applies to the sample model too, is explained as the term
+`shadow_price`, and each iteration draws from its own streams. The step's result
+carries the prices and the fit by segment and zone (`result.shadow`). As in
+ActivitySim with `SCALE_SIZE_TABLE` false, ctramp and daysim compare targets with
+counts as they are, so they fit only full samples; simulation compares shares.
+`LOAD_SAVED_SHADOW_PRICES` is not read: every run starts from no prices.
+
+## od
+
+Each tour's origin and destination together (ActivitySim's tour_od_choice). The spec
+chooses among zones from the origin in the chooser column its `od` block names
+(`od: {orig: chooser.origin}`); the kind runs it once for every zone where the zones
+column `origins` is true or above 0, with that zone in the column, and each tour draws
+one of all the (origin, destination) pairs from a single logit. With `sample:` the
+sample spec is run from every origin, each tour draws sample.size pairs from all of
+them at once, and the spec scores the drawn pairs with the correction for sampling, as
+ActivitySim samples its od pairs. The choice sets the tours links `origin` and
+`destination` (with: can name others) and is logged as `<origin>_<destination>`; with
+`home`, each household moves to its first tour's origin. Micro mode only; the spec has
+no nests.
+
+```yaml
+- use: activitysim.tour_od_choice
+  spec: models/tour_od_choice.yaml
+  with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone}
+```
+
+## participation
+
+Who goes on each joint tour. The kind makes the candidates itself (each member of the
+household of the tour's person whom the tour's composition allows) as
+`tour_participants` rows, runs the spec on them (unit `tour_participants`), and draws
+again for the tours whose party doesn't fit until each fits or `max_iterations` is
+reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM`.
+
+```yaml
+- model: models/joint_tour_participation.yaml
+  kind: activitysim.participation
+  with: {participate: participate, max_iterations: 5000}   # the alternative that means going
+```
+
+## start_end
+
+Each tour's start and end, from a spec whose alternatives are named `<start>_<end>`
+(ActivitySim's tour_scheduling_probabilistic, whose table names its columns that way).
+The kind runs the spec as any other, sets the tours' start, end and duration, and logs
+the chosen name. Micro mode only; no `with:` options.
+
+## stops
+
+Each stop's zone, one round at a time (ActivitySim's trip_destination). Trips choose
+in ascending order of the `round` column; after each round the chosen zone becomes the
+trip's link (`link:`) and the `next` link of the trip with the same `leg` columns and
+the next round number. A trip with no zone available fails as in ActivitySim: it keeps
+its destination, the next trip starts where it started, and the trip's `failed` column
+is set (the chooser table must declare `failed` if any stop fails). It runs in micro
+mode only.
+
+```yaml
+trip_destination:                    # the extension's models.yaml
+  choosers: trips
+  filter: chooser.trip_num < chooser.trip_count
+  kind: stops
+  link: destination
+  with: {round: trip_num, leg: [tour, direction], next: origin}
+```

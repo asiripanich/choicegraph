@@ -16,8 +16,10 @@ sets:
   nonmotorized: [WALK, BIKE]
   transit: [WALK_LOC, WALK_HVY]
 
-attributes:
+keys:
   purpose: chooser.tour_purpose   # school tours by university students are 'univ' (set in the data layer)
+  autos: {from: hh.autos, values: [none, deficient, sufficient]}
+attributes:
   joint: chooser.tour_category == 'joint'
   indiv: chooser.tour_category != 'joint'
   cost_time: 0.6 / person.value_of_time          # cents -> in-vehicle minutes
@@ -27,68 +29,50 @@ attributes:
   walk_acc_egr: 2 * 2 * 6.66 + 2 * 2 * 6.66      # 0.333 mi at 3 mph each end, weight 2, both legs
   hvy_key_ivt: (od.WALK_HVY_KEYIVT + do.WALK_HVY_KEYIVT) / 100
   in_cbd: dest.area_type < 2
+  # what differs by mode
+  DRIVEALONEFREE:
+    drive_alone: 1
+    time: >-
+      od.SOV_TIME + do.SOV_TIME + terminal + cost_time * (18.29 * (od.SOV_DIST + do.SOV_DIST) + parking + od.SOV_BTOLL + do.SOV_BTOLL)
+  SHARED2FREE:
+    shared: 1
+    time: >-
+      od.HOV2_TIME + do.HOV2_TIME + terminal + cost_time * (18.29 * (od.HOV2_DIST + do.HOV2_DIST) + (parking + od.HOV2_BTOLL + do.HOV2_BTOLL) / 1.75)
+  SHARED3FREE:
+    shared: 1
+    time: >-
+      od.HOV3_TIME + do.HOV3_TIME + terminal + cost_time * (18.29 * (od.HOV3_DIST + do.HOV3_DIST) + (parking + od.HOV3_BTOLL + do.HOV3_BTOLL) / 2.5)
+  WALK:
+    time: >-
+      2 * (min(od.DISTWALK, 1.5) + min(do.DISTWALK, 1.5)) * 60 / 3 + 10 * (max(od.DISTWALK - 1.5, 0) + max(do.DISTWALK - 1.5, 0)) * 60 / 3 - 0.2 * orig.density_index
+    walk_topology: dest.TOPOLOGY
+  BIKE:
+    time: >-
+      4 * (min(od.DISTBIKE, 6) + min(do.DISTBIKE, 6)) * 60 / 12 + 20 * (max(od.DISTBIKE - 6, 0) + max(do.DISTBIKE - 6, 0)) * 60 / 12 - 0.2 * orig.density_index
+    bike_topology: dest.TOPOLOGY
+  for alt in transit:
+    time: >-
+      (od[alt].TOTIVT + do[alt].TOTIVT) / 100 + 2 * (min(od[alt].IWAIT / 100, 10) + min(do[alt].IWAIT / 100, 10)) + max(od[alt].IWAIT / 100 - 10, 0) + max(do[alt].IWAIT / 100 - 10, 0) + 2 * (od[alt].XWAIT + do[alt].XWAIT) / 100 + 10 * (max(od[alt].BOARDS - 1, 0) + max(do[alt].BOARDS - 1, 0)) + walk_acc_egr + 2 * (od[alt].WAUX + do[alt].WAUX) / 100 + cost_time * (od[alt].FAR + do[alt].FAR) - 0.2 * dest.density_index
+    transit_topology: dest.TOPOLOGY
+    boards_young: person.age <= 10
+    cbd: in_cbd
 
 utilities:
-  DRIVEALONEFREE:
-    - >-
-      p.ivt[purpose] * (od.SOV_TIME + do.SOV_TIME + terminal
-        + cost_time * (18.29 * (od.SOV_DIST + do.SOV_DIST) + parking
-                       + od.SOV_BTOLL + do.SOV_BTOLL))
-    - p.age1619_da[purpose] * (16 <= person.age <= 19)
-  SHARED2FREE:
-    - >-
-      p.ivt[purpose] * (od.HOV2_TIME + do.HOV2_TIME + terminal
-        + cost_time * (18.29 * (od.HOV2_DIST + do.HOV2_DIST)
-                       + (parking + od.HOV2_BTOLL + do.HOV2_BTOLL) / 1.75))
-    - p.hhsize1_sr[purpose] * (hh.hhsize == 1)
-    - p.hhsize2_sr[purpose] * (hh.hhsize == 2)
-    - p.age16p_sr[purpose] * (person.age >= 16)
-    - indiv * p.asc['SHARED2FREE', hh.autos, purpose]
-    - joint * p.joint_asc['SHARED2FREE', hh.autos, purpose]
-  SHARED3FREE:
-    - >-
-      p.ivt[purpose] * (od.HOV3_TIME + do.HOV3_TIME + terminal
-        + cost_time * (18.29 * (od.HOV3_DIST + do.HOV3_DIST)
-                       + (parking + od.HOV3_BTOLL + do.HOV3_BTOLL) / 2.5))
-    - p.hhsize1_sr[purpose] * (hh.hhsize == 1)
-    - p.hhsize2_sr[purpose] * (hh.hhsize == 2)
-    - p.age16p_sr[purpose] * (person.age >= 16)
-    - indiv * p.asc['SHARED3FREE', hh.autos, purpose]
-    - joint * p.joint_asc['SHARED3FREE', hh.autos, purpose]
-  WALK:
-    - >-
-      p.ivt[purpose] * (
-          2 * (min(od.DISTWALK, 1.5) + min(do.DISTWALK, 1.5)) * 60 / 3
-        + 10 * (max(od.DISTWALK - 1.5, 0) + max(do.DISTWALK - 1.5, 0)) * 60 / 3
-        - 0.2 * orig.density_index + p.topology_walk * dest.TOPOLOGY)
-    - indiv * p.asc['WALK', hh.autos, purpose]
-    - joint * p.joint_asc['WALK', hh.autos, purpose]
-  BIKE:
-    - >-
-      p.ivt[purpose] * (
-          4 * (min(od.DISTBIKE, 6) + min(do.DISTBIKE, 6)) * 60 / 12
-        + 20 * (max(od.DISTBIKE - 6, 0) + max(do.DISTBIKE - 6, 0)) * 60 / 12
-        - 0.2 * orig.density_index + p.topology_bike * dest.TOPOLOGY)
-    - indiv * p.asc['BIKE', hh.autos, purpose]
-    - joint * p.joint_asc['BIKE', hh.autos, purpose]
-  for alt in transit:
-    - >-
-      p.ivt[purpose] * (
-          (od[alt].TOTIVT + do[alt].TOTIVT) / 100
-        + p.key_ivt_adj[alt] * hvy_key_ivt
-        + 2 * (min(od[alt].IWAIT / 100, 10) + min(do[alt].IWAIT / 100, 10))
-        + max(od[alt].IWAIT / 100 - 10, 0) + max(do[alt].IWAIT / 100 - 10, 0)
-        + 2 * (od[alt].XWAIT + do[alt].XWAIT) / 100
-        + 10 * (max(od[alt].BOARDS - 1, 0) + max(do[alt].BOARDS - 1, 0))
-        + walk_acc_egr
-        + 2 * (od[alt].WAUX + do[alt].WAUX) / 100
-        + cost_time * (od[alt].FAR + do[alt].FAR)
-        - 0.2 * dest.density_index + p.topology_trn * dest.TOPOLOGY)
-    - p.age010_trn[purpose] * (person.age <= 10)
-    - p.mode_asc[alt, purpose]
-    - p.cbd_asc[purpose] * in_cbd
-    - indiv * p.asc[alt, hh.autos, purpose]
-    - joint * p.joint_asc[alt, hh.autos, purpose]
+  # generalized time, in in-vehicle minutes
+  - p.ivt[purpose] * time
+  - p.ivt[purpose] * p.topology_walk * walk_topology
+  - p.ivt[purpose] * p.topology_bike * bike_topology
+  - p.ivt[purpose] * p.topology_trn * transit_topology
+  - p.ivt[purpose] * p.key_ivt_adj[alt] * hvy_key_ivt
+  - p.age1619_da[purpose] * drive_alone * (16 <= person.age <= 19)
+  - p.hhsize1_sr[purpose] * shared * (hh.hhsize == 1)
+  - p.hhsize2_sr[purpose] * shared * (hh.hhsize == 2)
+  - p.age16p_sr[purpose] * shared * (person.age >= 16)
+  - p.age010_trn[purpose] * boards_young
+  - p.mode_asc[purpose, alt]
+  - p.cbd_asc[purpose] * cbd
+  - p.asc[autos, purpose, alt] * indiv
+  - p.joint_asc[autos, purpose, alt] * joint
 
 availability:
   DRIVEALONEFREE: >
@@ -102,6 +86,7 @@ availability:
   WALK_HVY: od.WALK_HVY_TOTIVT > 0 and do.WALK_HVY_TOTIVT > 0 and hvy_key_ivt > 0
 
 nests:
-  auto: p.mu_auto
-  nonmotorized: p.mu_nonmotorized
-  transit: p.mu_transit
+  root: [auto, nonmotorized, transit]
+  auto: auto
+  nonmotorized: nonmotorized
+  transit: transit

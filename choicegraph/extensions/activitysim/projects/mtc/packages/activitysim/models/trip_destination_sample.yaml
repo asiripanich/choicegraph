@@ -7,6 +7,9 @@ alternatives_from: zones
 od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
 coefficients: trip_destination.csv
 
+keys:
+  primary_purpose: {from: chooser.primary_purpose, values: [work, univ, school, escort, shopping, eatout, othmaint, social, othdiscr, atwork]}
+  purpose: {from: chooser.purpose, values: [work, escort, shopping, eatout, othmaint, social, othdiscr, univ]}
 attributes:
   tour_mode_is_walk: chooser.tour_mode == 'WALK'
   tour_mode_is_bike: chooser.tour_mode == 'BIKE'
@@ -24,20 +27,19 @@ attributes:
 
 alternatives: [zone]
 utilities:
-  zone:
-    - p.distance_inbound[chooser.primary_purpose] * ((not chooser.is_joint and not chooser.outbound) * detour_distance)
-    - p.distance_outbound[chooser.primary_purpose] * ((not chooser.is_joint and chooser.outbound) * detour_distance)
-    - p.distance_joint_sample[chooser.primary_purpose] * (chooser.is_joint * detour_distance)
-    - p.prox_home_outbound[chooser.primary_purpose] * (chooser.outbound * od.DIST)
-    - p.prox_home_inbound[chooser.primary_purpose] * ((not chooser.outbound) * od.DIST)
-    - p.prox_dest_outbound[chooser.primary_purpose] * (chooser.outbound * dp.DIST)
-    - >-
-      log(1 + p.size_TOTHH[chooser.purpose] * dest.TOTHH + p.size_RETEMPN[chooser.purpose] * dest.RETEMPN
-        + p.size_FPSEMPN[chooser.purpose] * dest.FPSEMPN + p.size_HEREMPN[chooser.purpose] * dest.HEREMPN
-        + p.size_OTHEMPN[chooser.purpose] * dest.OTHEMPN + p.size_AGREMPN[chooser.purpose] * dest.AGREMPN
-        + p.size_MWTEMPN[chooser.purpose] * dest.MWTEMPN + p.size_AGE0519[chooser.purpose] * dest.AGE0519
-        + p.size_HSENROLL[chooser.purpose] * dest.HSENROLL + p.size_COLLFTE[chooser.purpose] * dest.COLLFTE
-        + p.size_COLLPTE[chooser.purpose] * dest.COLLPTE)
+  - p.distance_inbound[primary_purpose] * ((not chooser.is_joint and not chooser.outbound) * detour_distance)
+  - p.distance_outbound[primary_purpose] * ((not chooser.is_joint and chooser.outbound) * detour_distance)
+  - p.distance_joint_sample[primary_purpose] * (chooser.is_joint * detour_distance)
+  - p.prox_home_outbound[primary_purpose] * (chooser.outbound * od.DIST)
+  - p.prox_home_inbound[primary_purpose] * ((not chooser.outbound) * od.DIST)
+  - p.prox_dest_outbound[primary_purpose] * (chooser.outbound * dp.DIST)
+  - >-
+    log(1 + p.size_TOTHH[purpose] * dest.TOTHH + p.size_RETEMPN[purpose] * dest.RETEMPN
+      + p.size_FPSEMPN[purpose] * dest.FPSEMPN + p.size_HEREMPN[purpose] * dest.HEREMPN
+      + p.size_OTHEMPN[purpose] * dest.OTHEMPN + p.size_AGREMPN[purpose] * dest.AGREMPN
+      + p.size_MWTEMPN[purpose] * dest.MWTEMPN + p.size_AGE0519[purpose] * dest.AGE0519
+      + p.size_HSENROLL[purpose] * dest.HSENROLL + p.size_COLLFTE[purpose] * dest.COLLFTE
+      + p.size_COLLPTE[purpose] * dest.COLLPTE)
 availability:
   zone: >
     attractions > 0

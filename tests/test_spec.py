@@ -10,6 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
+from per_alternative import per_alternative
+
 from choicegraph import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
 from choicegraph.engine import BRANCH_ID  # noqa: E402
 from choicegraph.fused import compile_fused  # noqa: E402
@@ -38,7 +40,7 @@ def make_spec(utilities, **extra):
             "unit": "tours",
             "od": OD,
             "alternatives": list(extra.pop("alternatives", utilities)),
-            "utilities": utilities,
+            **per_alternative(utilities, extra.pop("attributes", None)),
             **extra,
         }
     )
@@ -46,7 +48,7 @@ def make_spec(utilities, **extra):
 
 # ---------------------------------------------------------------- the user's draft
 def test_draft_as_received_names_what_is_missing():
-    with pytest.raises(SpecError, match=r"no utility for \['shared_ride', 'bike'\]"):
+    with pytest.raises(SpecError, match="no nests are given"):
         load_spec(EX / "specs/user_draft_original.yaml")
 
 
@@ -55,10 +57,10 @@ def test_draft_with_fixes_loads_and_expands():
     assert m.alternative_names == ("drive_alone", "shared_ride", "train", "bus", "ferry", "walk", "bike")
     assert any("'vot' is never used" in n for n in m.notes)
     keys = set(m.effective)
-    assert {"b_cost*wtp_auto_time", "b_cost*wtp_ivt[ferry]", "asc[train,person.income_group]"} <= keys
+    assert {"b_cost*wtp_auto_time", "b_cost*wtp_ivt[alt] @ ferry", "asc[person.income_group,alt] @ train"} <= keys
     assert {"od.ferry_transfers", "household.autos", "person.income_group"} <= {str(r) for r in m.requires()}
     assert "person.value_of_time" not in {str(r) for r in m.requires()}  # unused local adds no need
-    assert [(n.name, n.scale) for n in m.nests] == [("auto", "mu_auto"), ("pt", "mu_pt")]
+    assert [(n.name, n.scale) for n in m.nests] == [("auto", "mu[auto]"), ("pt", "mu[pt]")]
 
 
 # ---------------------------------------------------------------- grammar
@@ -83,7 +85,12 @@ def test_grammar_errors(utility, message):
         ({"attributes": {"x": "p.b * od.dist"}}, "attributes are data only"),
         ({"availability": {"a": "od.dist < p.limit"}}, "availability conditions are data only"),
         ({"type": "nested_logit"}, "no nests are given"),
-        ({"nests": {"n": {"scale": "od.dist", "members": ["a", "b"]}}}, "the scale must be a parameter"),
+        ({"nests": ["a", "b"]}, "give a mapping of each nest"),
+        ({"nests": {"n": "p.mu_n"}}, "give the nest's members"),
+        ({"nests": {"n": []}}, "give the nest's members"),
+        ({"nests": {"n": ["a", "z"]}}, "lists unknown member 'z'"),
+        ({"nests": {"n": ["a"], "m": ["a"]}}, "appears in more than one nest"),
+        ({"nests": {"root": ["a"], "n": ["a", "b"]}}, "in no nest"),
     ],
 )
 def test_structure_errors(extra, message):
@@ -93,9 +100,13 @@ def test_structure_errors(extra, message):
 
 def test_template_errors():
     with pytest.raises(SpecError, match="unknown set 'rail'"):
-        make_spec({"for m in rail": ["p.k[m]"]}, alternatives=["a"])
+        make_spec({"a": ["p.k"]}, availability={"for m in rail": "od.dist < 1"})
     with pytest.raises(SpecError, match="'a' is defined more than once"):
-        make_spec({"a": ["p.k"], "for m in s": ["p.k[m]"]}, alternatives=["a", "b"], sets={"s": ["a", "b"]})
+        make_spec(
+            {"a": ["p.k"], "b": [0]},
+            availability={"a": "od.dist < 1", "for m in s": "od.dist < 2"},
+            sets={"s": ["a", "b"]},
+        )
 
 
 # ---------------------------------------------------------------- same model, different spellings
@@ -134,20 +145,19 @@ def test_split_utilities_equal_the_expression_as_written(ctx, mode7):
 # ---------------------------------------------------------------- parameters
 def test_most_specific_index_wins(ctx, mode7):
     b = mode7.bind(ctx)
-    k = mode7.coef_names.index("asc[train,hh.income_group]")
+    k = mode7.coef_names.index("asc[hh.income_group,alt] @ train")
     group = ctx.related(b.choosers, "hh", "income_group")
     assert np.allclose(b.beta[group == "low", k], 0.1)  # asc,train|low
     assert np.allclose(b.beta[group != "low", k], -0.2)  # asc,train|*
 
 
 def test_missing_index_value_is_reported(ctx, mode7):
-    is_ferry = (pl.col("name") == "asc") & pl.col("index").str.starts_with("ferry")
-    with pytest.raises(SpecError, match=r"no row in the coefficients file for asc\[ferry, \?\]"):
-        mode7.with_coefficients(mode7.coefficients.filter(~is_ferry))  # caught before data is read
-    low_only = mode7.coefficients.with_columns(
-        index=pl.when(is_ferry).then(pl.lit("ferry/low")).otherwise(pl.col("index"))
-    )
-    with pytest.raises(SpecError, match=r"no value for asc\[ferry, "):  # other incomes: when bound
+    is_ferry = (pl.col("name") == "asc") & (pl.col("alt") == "ferry")
+    none = mode7.with_coefficients(mode7.coefficients.filter(~is_ferry))  # a blank column: no term
+    ferry = none.spec.alternatives[none.spec.alternative_names.index("ferry")]
+    assert not any(t.coef and t.coef.startswith("asc") for t in ferry.terms)
+    low_only = mode7.coefficients.with_columns(index=pl.when(is_ferry).then(pl.lit("low")).otherwise(pl.col("index")))
+    with pytest.raises(SpecError, match=r"no value for asc\[\w+, ferry\]"):  # other incomes: when bound
         mode7.with_coefficients(low_only).bind(ctx)
 
 
@@ -160,7 +170,7 @@ def test_boxcox_parameter_is_applied_when_bound(ctx, mode7):
             value=pl.when(pl.col("name") == "lambda_walk").then(0.0).otherwise(pl.col("value"))
         )
     ).bind(ctx)
-    k_a, k_b = (mode7.coef_names.index(c) for c in ("asc_walk[hh.income_group]", "b_walk_dist"))
+    k_a, k_b = (mode7.coef_names.index(c) for c in ("asc[hh.income_group,alt] @ walk", "b_walk_dist[alt] @ walk"))
     dist = b._resolve(next(r for r in mode7.spec.requires() if str(r) == "od.dist"), False)
     expected = flat.beta[ok, k_a] + flat.beta[ok, k_b] * np.log(dist[ok])  # lambda = 0 -> log
     assert np.allclose(flat.utilities()[ok, walk], expected)
@@ -170,7 +180,7 @@ def test_boxcox_parameter_is_applied_when_bound(ctx, mode7):
 def test_design_matrix_columns_are_effective_coefficients(ctx, mode7):
     b = mode7.bind(ctx)
     X = b.design_matrix()
-    assert "b_cost*wtp_ivt[bus]" in X.columns
+    assert "b_cost*wtp_ivt[alt] @ bus" in X.columns
     U = (b.X * b.beta[:, None, :]).sum(-1) + b.fixed
     assert np.allclose(np.where(b.avail, U, -np.inf), b.utilities())
 
@@ -193,6 +203,6 @@ def test_kernel_runs_the_wtp_model_and_matches_numpy():
     for key, m in M.items():
         assert np.allclose(m, R.get(key, 0.0), rtol=1e-10, atol=1e-10), key
     kinds = {(alt, key): kind for _, alt, key, kind in fused.explain_terms()}
-    assert kinds[("walk", "b_walk_dist")] == "od"  # boxcox with fixed lambda
-    assert kinds[("bus", "b_cost*wtp_ivt[bus]")] == "mixed"  # skim / income
-    assert kinds[("train", "asc[train,hh.income_group]")] == "segment"
+    assert kinds[("walk", "b_walk_dist[alt] @ walk")] == "od"  # boxcox with fixed lambda
+    assert kinds[("bus", "b_cost*wtp_ivt[alt] @ bus")] == "mixed"  # skim / income
+    assert kinds[("train", "asc[hh.income_group,alt] @ train")] == "segment"

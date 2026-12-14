@@ -39,11 +39,10 @@ SPEC = """
 model: joint_tour_participation
 unit: tour_participants
 alternatives: [participate, not_participate]
+attributes:
+  participate: {is_participate: 1}
 utilities:
-  participate:
-    - p.b * person.x
-  not_participate:
-    - 0
+  - is_participate * p.b * person.x
 coefficients: coef.csv
 """
 

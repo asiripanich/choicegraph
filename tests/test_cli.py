@@ -87,6 +87,7 @@ def test_lint_finds_problems(tmp_path):
     assert cli(["lint", str(root)]) == 1
 
 
+@pytest.mark.slow
 def test_cli(tmp_path, capsys):
     assert cli(["lint", str(URBAN)]) == 0
     capsys.readouterr()

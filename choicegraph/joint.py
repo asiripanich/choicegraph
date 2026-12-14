@@ -319,7 +319,7 @@ def compile_joint(
     values = {}
     needed = spec.parameter_names()
     if option is not None and spec.option is not None:  # the option's terms read its member model's file
-        have_option = {n: v for n, idx, v in option.coefficients.iter_rows() if idx in ("", "*")}
+        have_option = _plain_values(option.coefficients)
         for _, coef in spec.option.terms:
             if coef not in have_option:
                 raise SpecError(
@@ -332,12 +332,17 @@ def compile_joint(
         if src is None:
             raise SpecError(f"{spec.name}: interactions and group_option terms need a coefficients file")
         table = _as_coef_table(src)
-        have = {n: v for n, idx, v in table.iter_rows() if idx in ("", "*")}
+        have = _plain_values(table)
         missing = sorted(needed - set(have))
         if missing:
             raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
         values |= {n: have[n] for n in needed}
     return CompiledJoint(spec, member, values, overflow, option)
+
+
+def _plain_values(table) -> dict[str, float]:
+    """The coefficients read without keys or alternative columns, by name."""
+    return {n: v for n, idx, v, column in table.iter_rows() if idx in ("", "*") and not column}
 
 
 class BoundJoint:

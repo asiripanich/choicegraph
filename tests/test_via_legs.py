@@ -58,13 +58,11 @@ def test_each_alternative_zone_can_be_the_via_zone():
                 "period": "chooser.per",
                 "back_period": "chooser.per",
             },
-            "utilities": {
-                "zone": [
-                    "p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)",
-                    "p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)",
-                    "p.capacity * alt.pnr_lot_full",
-                ]
-            },
+            "utilities": [
+                "p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)",
+                "p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)",
+                "p.capacity * alt.pnr_lot_full",
+            ],
             "availability": {"zone": "alt.pnr_spaces > 0"},
         }
     )
@@ -96,10 +94,12 @@ def test_a_chooser_column_can_be_the_via_zone():
                 "period": "chooser.per",
                 "back_period": "chooser.per",
             },
-            "utilities": {
-                "pnr": ["p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)", "p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)"],
-                "drive": ["p.drive * (od.DRIVE_TIME + do.DRIVE_TIME)"],
-            },
+            "utilities": [
+                "is_pnr * p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)",
+                "is_pnr * p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)",
+                "is_drive * p.drive * (od.DRIVE_TIME + do.DRIVE_TIME)",
+            ],
+            "attributes": {"pnr": {"is_pnr": 1}, "drive": {"is_drive": 1}},
         }
     )
     U = compile_model(spec, coefficients=COEFS).bind(ctx, tours).utilities()
@@ -123,7 +123,8 @@ def test_a_tour_without_a_lot_has_no_leg_through_it():
                 "via": "chooser.lot",
                 "period": "chooser.per",
             },
-            "utilities": {"pnr": ["p.drive * ov.DRIVE_TIME"], "drive": ["p.drive * od.DRIVE_TIME"]},
+            "utilities": ["is_pnr * p.drive * ov.DRIVE_TIME", "is_drive * p.drive * od.DRIVE_TIME"],
+            "attributes": {"pnr": {"is_pnr": 1}, "drive": {"is_drive": 1}},
             "availability": {"pnr": "chooser.lot > 0"},
         }
     )
@@ -139,7 +140,7 @@ def _spec(od, utility, **extra):
         "unit": "tours",
         "alternatives": ["zone"],
         "od": od,
-        "utilities": {"zone": [utility]},
+        "utilities": [utility],
         **extra,
     }
 

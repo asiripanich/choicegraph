@@ -3,8 +3,5 @@ unit: firms
 alternatives: [stay, move]
 coefficients: firm_relocation.csv
 utilities:
-  stay:
-    - 0
-  move:
-    - p.asc_move
-    - p.b_small * (chooser.employees < 20)
+- p.asc_move[alt]
+- p.b_small[alt] * (chooser.employees < 20)
