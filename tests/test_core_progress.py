@@ -1,18 +1,22 @@
-"""The progress log: a line when a step starts and one when it ends."""
+"""The progress log: a row per step, printed as it ends and kept for steps.csv."""
 
 import logging
 import mmap
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 
 import choicegraph
 from choicegraph.cli import _show_steps
-from choicegraph.core.progress import logger, memory, timed
+from choicegraph.core import progress
+from choicegraph.core.decl import PackageDecl, StepDecl
+from choicegraph.core.progress import Progress, logger, memory
 
 LOOP = Path(__file__).resolve().parents[1] / "examples" / "travel_loop"
 
@@ -28,42 +32,68 @@ def project(tmp_path):
     return choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
 
 
-def test_a_run_logs_each_step_and_iteration(tmp_path, caplog):
+def package():
+    return PackageDecl("travel", [], {}, {}, [StepDecl("travel", "python", "steps.slow")])
+
+
+def messages(caplog):
+    return [r.getMessage() for r in caplog.records]
+
+
+def test_a_run_logs_each_step_and_pass(tmp_path, caplog):
     cg = project(tmp_path)
     with caplog.at_level(logging.INFO, logger="choicegraph.run"):
         cg.run("travel", 2025)
-    lines = [r.getMessage() for r in caplog.records]
-    steps = cg.declarations.packages["travel"].steps
-    loop = cg.declarations.packages["travel"].loops[0]
-    runs = len(steps) + (loop.last - loop.first + 1)  # the loop's steps run twice
-    assert sum(" step " in x and x.endswith(": start") for x in lines) == runs
-    assert sum(" step " in x and ": done in " in x for x in lines) == runs
-    i = next(i for i, s in enumerate(steps) if s.label == "tour_mode")
-    where = f"2025 travel step {i + 1}/{len(steps)} tour_mode (iteration 2)"
-    tours = cg.view("tours", 2025).height
-    assert f"{where}: start" in lines
-    assert any(x.startswith(f"{where}: done in ") and f" s, {tours:,} choice rows" in x for x in lines)
-    (end,) = [x for x in lines if x.startswith(f"2025 travel {loop.name} iteration 2 of at most 2: done")]
-    assert f"demand changed {cg.log.loops['demand_change'][1]:.2%}" in end
+    lines = messages(caplog)
+    pkg = cg.declarations.packages["travel"]
+    loop = pkg.loops[0]
+    runs = len(pkg.steps) + (loop.last - loop.first + 1)  # the loop's steps run twice
+    assert lines[0] == f"travel 2025, {len(pkg.steps)} steps"
+    table = [x for x in lines[1:] if x.startswith("    ")]
+    assert len(table) == runs + 1 and len({len(x) for x in table}) == 1  # the header and the rows line up
+    assert f"  {loop.name}, pass 2 of at most 2" in lines
+    (end,) = [x for x in lines if x.startswith("  pass 2 done in ")]
+    assert end.endswith(f"demand changed {cg.log.loops['demand_change'][1]:.2%}")
+
+    # the same rows are kept, and saved with the run
+    steps = cg.progress.frame()
+    assert steps.height == runs
+    tour_mode = steps.filter(name="tour_mode")
+    assert tour_mode["iteration"].to_list() == [1, 2] and tour_mode["loop"].to_list() == [loop.name] * 2
+    assert tour_mode["rows"].to_list() == [cg.view("tours", 2025).height] * 2
+    assert steps.filter(name="make_tours")["iteration"].to_list() == [None]
+    out = cg.save(tmp_path / "out")
+    assert pl.read_csv(out / "steps.csv").height == runs
+    assert cg.progress.slowest(1).split()[0] in steps["name"].to_list()
 
 
 def test_a_step_that_fails_says_so(caplog):
+    p = Progress()
     with caplog.at_level(logging.INFO, logger="choicegraph.run"), pytest.raises(ValueError):
-        with timed("a step"):
+        with p.step(package(), 0, 2025):
             raise ValueError
-    assert [r.getMessage().split(" after")[0] for r in caplog.records] == ["a step: start", "a step: stopped"]
+    (line,) = messages(caplog)
+    assert "slow  stopped after " in line and not p.rows
+
+
+def test_a_long_step_says_it_is_running(caplog, monkeypatch):
+    monkeypatch.setattr(progress, "WAIT", 0.01)
+    with caplog.at_level(logging.INFO, logger="choicegraph.run"), Progress().step(package(), 0, 2025):
+        until = time.perf_counter() + 1
+        while not caplog.records and time.perf_counter() < until:
+            time.sleep(0.005)
+    running, done = messages(caplog)
+    assert running.endswith("slow  running") and "running" not in done
 
 
 def test_nothing_is_printed_until_asked(capsys):
-    with timed("quiet"):
+    p = Progress()
+    with p.step(package(), 0, 2025):
         pass
-    with _show_steps(), timed("shown"):
+    assert capsys.readouterr() == ("", "") and len(p.rows) == 1  # kept all the same
+    with _show_steps(), p.step(package(), 0, 2025):
         pass
-    with timed("quiet again"):
-        pass
-    said = capsys.readouterr()
-    assert "shown: start" in said.out and "shown: done in" in said.out
-    assert "quiet" not in said.out + said.err
+    assert " slow " in capsys.readouterr().out
     assert not logger.handlers and logger.propagate
 
 

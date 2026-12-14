@@ -63,9 +63,11 @@ def build(docs: Path, root: Path) -> None:
         command("coefficients", "coefficients", f"{project}/packages/travel/models/tour_mode.yaml", "asc")
         command("run", "run", project, "--out", "runs/travel")
         lines = (out / "run.txt").read_text().splitlines()
-        (out / "run-short.txt").write_text(
-            "\n".join([*lines[:12], "...", *lines[-3:]]) + "\n"
-        )  # the first iteration, the end
+        first = next(i for i, line in enumerate(lines) if line.startswith("  pass 1 done")) + 1
+        last = max(i for i, line in enumerate(lines) if ", pass " in line)
+        (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n")
+        steps = (runs / "travel" / "steps.csv").read_text().splitlines()
+        (out / "steps.txt").write_text("\n".join(["$ head -5 runs/travel/steps.csv", *steps[:5]]) + "\n")
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS})"])  # fmt: skip
         command("explain-shares", "explain", "runs/travel", "tour_mode", "--shares")
         one_year = cg.load(runs / "travel")

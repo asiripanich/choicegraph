@@ -72,7 +72,7 @@ from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
-from .progress import timed
+from .progress import Progress
 from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
 from .store import World
 from .summaries import compute
@@ -255,6 +255,7 @@ class Project:
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
         self.log = ChoiceLog(world=self.world)
+        self.progress = Progress()  # the steps run so far, with their time and memory
         self.run_id = run_id
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
@@ -320,6 +321,7 @@ class Project:
         self._matrices = {k: v for k, v in self._matrices.items() if k[0] == year}  # a year's own sums
         if (year, package) not in self._ran:
             self._ran.append((year, package))
+        self.progress.package(pkg, year)
         out: list[ChoiceResult] = []
         i = 0
         while i < len(pkg.steps):
@@ -356,15 +358,11 @@ class Project:
         return Scope(self.reasons_setting(step), self.world, year)
 
     def _run_logged(self, pkg: PackageDecl, i: int, year: int, mode: str) -> ChoiceResult | None:
-        """Run step i of the package, and log its start and its end (core.progress)."""
-        step = pkg.steps[i]
-        what = f"{year} {pkg.name} step {i + 1}/{len(pkg.steps)} {step.label}"
-        if self._loop is not None:
-            what += f" (iteration {self._loop.iteration})"
-        with timed(what) as notes:
-            result = self._run_step(pkg, step, year, mode)
+        """Run step i of the package, and log its time and memory (core.progress)."""
+        with self.progress.step(pkg, i, year) as row:
+            result = self._run_step(pkg, pkg.steps[i], year, mode)
             if result is not None:
-                notes.append(f"{len(result.keys):,} choice rows")
+                row["rows"] = len(result.keys)
         return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, year: int, mode: str) -> ChoiceResult | None:
@@ -403,7 +401,7 @@ class Project:
                 state.begin(k)
                 self.log.logged.clear()
                 out = []
-                with timed(f"{year} {pkg.name} {state.where()}") as notes:
+                with self.progress.iteration(loop, k) as notes:
                     for i in range(loop.first, loop.last + 1):
                         result = self._run_logged(pkg, i, year, mode)
                         if result is not None:
@@ -947,7 +945,8 @@ class Project:
     def save(self, folder: str | Path) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, and the
-        run's summaries as summaries/<name>.csv."""
+        run's summaries as summaries/<name>.csv, and each step's time and memory
+        as steps.csv."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         self.world.save(folder / "world")
@@ -970,6 +969,8 @@ class Project:
                 default=str,
             )
         )
+        if self.progress.rows:  # none in a run that was loaded
+            self.progress.frame().write_csv(folder / "steps.csv")
         tables = self.summaries()
         if tables:
             (folder / "summaries").mkdir(exist_ok=True)
@@ -1320,10 +1321,6 @@ class _LoopState:
         self.moved = self.base = 0.0
         self.skim_change: float | None = None
         self.reported: dict[str, float] = {}
-
-    def where(self) -> str:
-        """The running iteration, for the progress log."""
-        return f"{self.loop.name} iteration {self.iteration} of at most {self.loop.max_iterations}"
 
     def add(self, raw: OdMatrices) -> OdMatrices:
         msa = self.msa.setdefault(raw.name, Msa())
