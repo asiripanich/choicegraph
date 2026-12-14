@@ -1,0 +1,183 @@
+"""A python step names what it reads and writes (reads:, writes:); lint checks the
+names and the code, and the step can touch nothing else while it runs."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+import choicegraph
+from choicegraph.core.contract import contract
+from choicegraph.core.decl import StepDecl, load_package
+from choicegraph.core.graph import describe
+from choicegraph.spec import SpecError
+
+URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+
+STEPS = '''
+
+def sneaky_read(step):
+    step.table("households")
+
+
+def renumber(step):
+    t = step.table("tours")
+    step.world.update("tours", t.select("tour_id", period=pl.lit("AM")), step.year)
+
+
+def more_tours(step):
+    step.world.add("tours", step.table("tours").head(0), step.year)
+
+
+def relink(step):
+    t = step.table("tours")
+    step.world.unlink("tours.person", t["tour_id"].to_numpy(), step.year + 1)
+
+
+def peek(step):
+    step.log.frame
+
+
+def flag_tours(tours, households):
+    """A table step: period is declared, so it is stored; long only lasts the year."""
+    return tours.with_columns(period=pl.lit("IP"), long=pl.lit(True))
+
+
+def bare_tours(tours):
+    return tours.select("tour_id")
+'''
+
+
+def project(tmp_path, target: str, reads: str, writes: str):
+    """The urban example's travel package with one more python step before tour mode."""
+    proj = tmp_path / "proj"
+    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    pkg = proj / "packages" / "travel"
+    (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEPS)
+    extra = f"  - python: steps.{target}\n    reads: {reads}\n    writes: {writes}\n"
+    text = (pkg / "package.yaml").read_text()
+    (pkg / "package.yaml").write_text(
+        text.replace("  - model: models/tour_mode.yaml", extra + "  - model: models/tour_mode.yaml")
+    )
+    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    (proj / "project.yaml").write_text(y)
+    return proj
+
+
+def run(proj):
+    cg = choicegraph.open(proj, households=60)
+    cg.run("travel", 2025)
+    return cg
+
+
+# ---------------------------------------------------------------- package.yaml
+def test_python_steps_and_then_hooks_must_name_reads_and_writes(tmp_path):
+    (tmp_path / "package.yaml").write_text("package: p\nsteps:\n  - python: m.f\n    reads: [persons]\n")
+    with pytest.raises(SpecError, match="writes: is missing"):
+        load_package(tmp_path)
+    (tmp_path / "m.yaml").write_text("model: m\n")
+    (tmp_path / "package.yaml").write_text("package: p\nsteps:\n  - model: m.yaml\n    then: m.f\n    writes: []\n")
+    with pytest.raises(SpecError, match="then: hook.*reads: is missing"):
+        load_package(tmp_path)
+    (tmp_path / "package.yaml").write_text("package: p\nsteps:\n  - model: m.yaml\n    reads: [persons]\n")
+    with pytest.raises(SpecError, match="python steps and then: hooks"):
+        load_package(tmp_path)
+
+
+def test_names_must_fit_the_declarations(tmp_path):
+    writes = "[tours.tour_id, tours.no.such, other.logsum, travel.logsum]"
+    proj = project(tmp_path, "renumber", "[tours, trucks, log]", writes)
+    problems = describe(proj).problems
+    assert any("reads 'trucks'" in p for p in problems)
+    assert any("tours.tour_id, the key of tours" in p for p in problems)
+    assert any("writes 'tours.no.such'" in p for p in problems)
+    assert any("writes 'other.logsum'" in p for p in problems)
+    with pytest.raises(SpecError, match="reads 'trucks'"):
+        run(proj)
+
+
+def test_a_measure_of_another_package_is_not_written(tmp_path):
+    decl = choicegraph.open(project(tmp_path, "renumber", "[tours]", "[tours.period]"), households=10).declarations
+    step = StepDecl("landuse", "python", "steps.f", {"reads": [], "writes": ["travel.logsum"]})
+    _, problems = contract(decl, step, "x")
+    assert any("publishes only its own" in p for p in problems)
+
+
+# ---------------------------------------------------------------- while it runs
+@pytest.mark.parametrize(
+    "target, reads, writes, match",
+    [
+        ("sneaky_read", "[tours]", "[]", "reads 'households', which is not under reads:"),
+        ("renumber", "[tours]", "[tours.purpose]", r"updates tours.period, not under writes:"),
+        ("more_tours", "[tours]", "[tours.period]", "adds rows of 'tours'"),
+        ("relink", "[tours]", "[tours.period]", "sets link tours.person"),
+        ("peek", "[]", "[]", "reads the choice log"),
+    ],
+)
+def test_a_step_touches_only_what_it_names(tmp_path, target, reads, writes, match):
+    proj = project(tmp_path, target, reads, writes)
+    with pytest.raises(SpecError, match=match):
+        run(proj)
+
+
+def test_lint_compares_the_code_with_the_names(tmp_path):
+    problems = describe(project(tmp_path, "renumber", "[persons]", "[persons.worker]")).problems
+    assert any("its code reads tours, which is not under reads:" in p for p in problems)
+    assert any("its code writes columns of tours, which is not under writes:" in p for p in problems)
+    problems = describe(project(tmp_path / "b", "more_tours", "[tours]", "[tours.period]")).problems
+    assert any("its code adds rows of tours" in p for p in problems)
+    problems = describe(project(tmp_path / "c", "relink", "[tours]", "[]")).problems
+    assert any("its code sets link tours.person" in p for p in problems)
+    problems = describe(project(tmp_path / "d", "peek", "[]", "[]")).problems
+    assert any("reads the choice log (log)" in p for p in problems)
+
+
+def test_a_step_that_names_what_it_touches_runs_and_draws(tmp_path):
+    proj = project(tmp_path, "renumber", "[tours]", "[tours.period]")
+    cg = run(proj)
+    assert set(cg.view("tours", 2025)["period"]) == {"AM"}
+    g = describe(proj)
+    assert not g.problems
+    step = next(n.id for n in g.nodes.values() if n.label == "renumber")
+    assert any(e.kind == "uses" and e.src == "e:tours" and e.dst == step for e in g.edges)
+    assert any(e.kind == "writes" and e.src == step and e.label == "period" for e in g.edges)
+    make = next(n.id for n in g.nodes.values() if n.label == "make_tours")
+    assert any(e.kind == "writes" and e.src == make and e.label == "rows" for e in g.edges)
+
+
+# ---------------------------------------------------------------- table steps
+def test_a_table_step_takes_tables_and_returns_columns(tmp_path):
+    cg = run(project(tmp_path, "flag_tours", "[tours, households]", "[tours.period, tours.long]"))
+    tours = cg.view("tours", 2025)
+    assert set(tours["period"]) == {"IP"} and set(tours["long"]) == {True}
+    stored = cg.world.history("tours")
+    assert "period" in stored.columns and "long" not in stored.columns  # long lasts the year
+
+
+def test_a_table_step_returns_what_it_writes(tmp_path):
+    with pytest.raises(SpecError, match="writes tours.period but does not return it"):
+        run(project(tmp_path, "bare_tours", "[tours]", "[tours.period]"))
+    with pytest.raises(SpecError, match="a table step takes the tables under reads:"):
+        run(project(tmp_path / "b", "flag_tours", "[tours]", "[tours.period]"))
+    problems = describe(project(tmp_path / "c", "flag_tours", "[tours]", "[tours.period]")).problems
+    assert any("reads households, an argument of the table step" in p for p in problems)
+
+
+def test_a_then_hook_is_held_to_its_step(tmp_path):
+    proj = tmp_path / "proj"
+    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("__pycache__"))
+    pkg = proj / "packages" / "landuse" / "package.yaml"
+    pkg.write_text(pkg.read_text().replace("writes: [buildings.price]", "writes: [buildings.floorspace]"))
+    cg = choicegraph.open(proj, households=60)
+    cg.run("travel", 2025)
+    with pytest.raises(
+        SpecError, match=r"firm_location then steps.post_rents: updates buildings.price, not under writes:"
+    ):
+        cg.run("landuse", 2025)
+
+
+def test_the_urban_example_names_what_its_steps_touch():
+    g = describe(URBAN)
+    assert not g.problems
+    vacant = next(n.id for n in g.nodes.values() if n.label == "vacant_dwellings")
+    assert {e.src for e in g.edges if e.kind == "uses" and e.dst == vacant} == {"e:households", "e:zones"}

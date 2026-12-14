@@ -277,6 +277,8 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             "use",
             "choosers",
             "filter",
+            "reads",
+            "writes",
         }
         if unknown:
             raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
@@ -295,6 +297,20 @@ def load_package(roots: str | Path | list) -> PackageDecl:
                     f"with od./do. terms in its spec"
                 )
             s = {**s, "skims": [str(x) for x in _as_list(s["skims"])]}
+        if kind == "python" or "then" in s:
+            what = "a python step" if kind == "python" else "a then: hook"
+            for k in ("reads", "writes"):
+                if k not in s:
+                    raise SpecError(
+                        f"{name}.steps[{i}]: {what} names what it touches under reads: and writes: "
+                        f"(tables, table.column, links, measures, log); {k}: is missing"
+                    )
+                s = {**s, k: [str(x) for x in _as_list(s[k])]}
+        elif "reads" in s or "writes" in s:
+            raise SpecError(
+                f"{name}.steps[{i}]: reads: and writes: are for python steps and then: hooks; "
+                f"a model's spec says what it reads"
+            )
         steps.append(StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind}))
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():

@@ -5,6 +5,10 @@ publishes:
 steps:
   - python: steps.make_tours
     description: one work tour per worker, valid this year only
+    reads: [persons]
+    writes: [tours]
   - model: models/tour_mode.yaml
   - python: steps.accessibility
     description: publishes travel.logsum by zone and purpose
+    reads: [log, tours, zones]
+    writes: [travel.logsum]

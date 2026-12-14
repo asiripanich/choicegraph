@@ -3,16 +3,15 @@
 import polars as pl
 
 
-def vacant_floorspace(step):
-    """Floorspace each building has left once firms that move have gone."""
-    firms = step.table("firms").filter(~pl.col("relocating"))
-    used = firms.group_by(pl.col("building").alias("bldg_id")).agg(
+def vacant_floorspace(firms: pl.DataFrame, buildings: pl.DataFrame) -> pl.DataFrame:
+    """Floorspace each building has left once firms that move have gone (a table
+    step: this year only, since buildings do not declare vacant_floorspace)."""
+    staying = firms.filter(~pl.col("relocating"))
+    used = staying.group_by(pl.col("building").alias("bldg_id")).agg(
         (pl.col("space_need") * pl.col("weight")).sum().alias("used")
     )
-    b = step.table("buildings").join(used, on="bldg_id", how="left").with_columns(pl.col("used").fill_null(0.0))
-    step.attach(
-        "buildings", b.select("bldg_id", (pl.col("floorspace") - pl.col("used")).clip(0).alias("vacant_floorspace"))
-    )
+    b = buildings.join(used, on="bldg_id", how="left").with_columns(pl.col("used").fill_null(0.0))
+    return b.select("bldg_id", (pl.col("floorspace") - pl.col("used")).clip(0).alias("vacant_floorspace"))
 
 
 def post_rents(step, result):

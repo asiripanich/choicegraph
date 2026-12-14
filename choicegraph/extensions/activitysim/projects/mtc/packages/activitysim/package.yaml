@@ -10,6 +10,12 @@ steps:
   - python: disaggregate.accessibility
     description: destination choice logsums of made-up households in each zone, averaged onto the households
     skims: [DIST]
+    reads: [zones, households]
+    writes:
+      - households.workplace_location_accessibility
+      - households.school_location_accessibility
+      - households.shopping_accessibility
+      - households.othdiscr_accessibility
     with:
       templates:
         households: models/proto_households.csv
@@ -38,6 +44,8 @@ steps:
   # from prototype_mtc_extended, which runs on the same data
   - python: vehicles.initialize_vehicles
     description: one vehicle per car each household owns, for the year
+    reads: [households]
+    writes: [vehicles]
   - use: activitysim.vehicle_type_choice
     spec: models/vehicle_type_choice.yaml
   # prototype_mtc again
@@ -56,6 +64,8 @@ steps:
   # prototype_mtc_extended's school escorting, in its order: after mandatory tour scheduling
   - python: escorting.participants
     description: the children to escort to school and the adults who could take them, for the year
+    reads: [persons]
+    writes: [households.child1, households.child2, households.child3, households.chauf1, households.chauf2]
   - use: activitysim.school_escorting_outbound
     spec: models/school_escorting_outbound.yaml
   - use: activitysim.school_escorting_inbound
@@ -64,6 +74,8 @@ steps:
     spec: models/school_escorting_outbound_cond.yaml
   - python: escorting.tours
     description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
+    reads: [persons, households, tours, escort_alts, tdd_alts]
+    writes: [escort_bundles, tours]
     with: {order: time_home_to_school}   # drop-off order: nearest school first
   # prototype_mtc again
   # SANDAG ABM3 chooses joint tours and their parties at once: to run it, put this step in
@@ -89,6 +101,8 @@ steps:
         by: [ptype, has_mandatory_tour, has_joint_tour]
   - python: escorting.number_tours
     description: each person's tours numbered again, the pure escort tours among them
+    reads: [tours]
+    writes: [tours.tour_num, tours.tour_count, tours.tour_type_num, tours.tour_type_count]
   - use: activitysim.non_mandatory_tour_destination
     spec: models/non_mandatory_tour_destination.yaml
   - use: activitysim.non_mandatory_tour_scheduling
@@ -100,6 +114,8 @@ steps:
     spec: models/tour_mode_choice.yaml
   - python: escorting.tour_modes
     description: escorted children's school tours take their chauffeur's tour mode
+    reads: [escort_bundles, tours]
+    writes: [tours.tour_mode]
   - use: activitysim.atwork_subtour_frequency
     spec: models/atwork_subtour_frequency.yaml
     with: {counts: subtour_alts}
@@ -114,12 +130,16 @@ steps:
     with: {counts: stop_alts}
   - python: escorting.trips
     description: the school escort trips in place of the escorted half tours' trips
+    reads: [escort_bundles, households, tours, trips]
+    writes: [trips, tours.stop_frequency]
   - use: activitysim.trip_purpose
     spec: models/trip_purpose.yaml
   - use: activitysim.trip_destination
     spec: models/trip_destination.yaml
   - python: trips.trip_purpose_and_destination
     description: another try for the legs whose stops found no zone; what still fails is dropped
+    reads: [trips, log]
+    writes: [trips, log]
     with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}   # MAX_ITERATIONS
   # ARC chooses the hours each tour spends on its stops, then each trip's hour: to run it,
   # put these two steps in place of trip_scheduling
@@ -134,3 +154,5 @@ steps:
     spec: models/trip_mode_choice.yaml
   - python: escorting.trip_modes
     description: escorted children's school escort trips take their chauffeur's trip mode
+    reads: [escort_bundles, trips]
+    writes: [trips.trip_mode]

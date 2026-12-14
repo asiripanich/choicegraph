@@ -69,6 +69,8 @@ STEPS = """
     link: destination
     with: {{round: trip_num, leg: [tour, direction], next: origin}}
   - python: trips.trip_purpose_and_destination
+    reads: [trips, log]
+    writes: [trips, log]
     with: {{purpose: purpose, destination: dest, max_iterations: {tries}}}
 """
 

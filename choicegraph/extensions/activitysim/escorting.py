@@ -1,7 +1,8 @@
 """ActivitySim's school escorting: who might be escorted to school and by whom, then the
 escort tours and trips its three choices (school_escorting_outbound, inbound,
 outbound_cond) make, and the way later models keep them. A project lists these python
-steps around the models, in prototype_mtc_extended's order:
+steps around the models, in prototype_mtc_extended's order (each with the reads: and
+writes: of the starter project's package.yaml):
 
     - python: escorting.participants          # after mandatory tour scheduling
     - (the three school_escorting choices)
