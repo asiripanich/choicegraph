@@ -1,0 +1,130 @@
+# Demand and supply loops
+
+**A `loop:` block repeats its steps until the demand they make stops changing, so
+the skims the models read and the demand an assignment loads agree.**
+
+A loop runs its steps in order, again and again. Each iteration:
+
+1. runs the demand models (destination, mode) on the current skims,
+2. sums their trips into origin-destination matrices (`od_matrices`),
+3. averages those matrices with the earlier iterations' average (MSA, 1/k),
+4. runs a step that assigns the averaged matrices and writes congested skims as a
+   new [skim version](../skims.md#skim-versions),
+5. measures how far demand moved, and stops when it moved less than `until:` or
+   after `max_iterations`.
+
+```text
+ base skims -> demand models -> od_matrices -> MSA average -> assignment -> skim version
+                    ^                                                          |
+                    +---------------- next iteration reads it -----------------+
+```
+
+## In package.yaml
+
+```yaml
+steps:
+  - python: steps.make_tours           # runs once, before the loop
+    reads: [persons]
+    writes: [tours]
+  - loop:
+      name: demand_supply
+      max_iterations: 8                # required
+      until: {demand_change: 0.01}     # stop under 1%; leave out to run every iteration
+      average: {matrices: msa}         # the default, and the only averaging for now
+      keep_versions: 2                 # skim versions kept per year (2: final and previous), or all
+      steps:
+        - model: models/tour_mode.yaml
+        - od_matrices:
+            name: demand               # the default
+            from: tours
+            mode: tour_mode            # the model whose choices give each row's mode
+            origin: home_zone
+            destination: dest_zone
+            period: period             # or {outbound: start_period, return: end_period}
+            classes: supply.yaml#classes
+        - python: assign.roads
+          reads: [od_matrices.demand]
+          writes: [skims.CAR_TIME]
+  - python: steps.accessibility        # runs once, after the loop, on the final choices
+    reads: [log, tours, zones]
+    writes: [travel.logsum]
+```
+
+Long-term choices such as car ownership or work location sit before the loop
+unless the project puts them inside. `choicegraph graph` shows each step of a loop
+with the loop's name, and `choicegraph lint` checks the loop's settings, the
+`od_matrices` columns and that every `od_matrices.NAME` a step reads is summed by
+an `od_matrices` step.
+
+## od_matrices
+
+An `od_matrices` step sums the rows of a table (tours or trips) into dense float64
+matrices, zones by zones, one per class and period, in the zone order of the
+year's skims. Classes come from the step or from a file in the package
+(`supply.yaml#classes`), which the assignment step can read too:
+
+```yaml
+classes:
+  car:   {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}, pce: 1}
+  truck: {from: trucks, pce: 2.5}      # summed by an od_matrices step with from: trucks
+```
+
+- A class sums the rows whose mode it lists, each counting its weight divided by
+  the mode's `occupancy`, so a class counts vehicles where occupancy is given and
+  people where it isn't. Keys other than `modes`, `occupancy` and `from` are for
+  the assignment step.
+- A class with no `modes:` counts every row of its table by its `weight` column
+  (or 1). A class with `from:` belongs to the `od_matrices` step that reads that
+  table.
+- `mode:` names a model run before the step. Its choices give each row's mode: in
+  a micro run, the drawn mode with the row's weight; in a fractional run, every
+  mode with the row's weight times its probability.
+- `period: {outbound: start_period, return: end_period}` adds each row twice:
+  origin to destination in the outbound period, and destination to origin in the
+  return period. Without `period:`, a class has one period named `all`.
+- Origins and destinations are zone ids, as columns of the table (a derived
+  column such as `person.household.home_zone` counts). A zone that isn't in the
+  skims, or a missing one, stops the run with the count of rows affected.
+
+A python step reads the matrices with `step.matrices("demand")`, naming
+`od_matrices.demand` under `reads:`:
+
+```python
+def roads(step):
+    m = step.matrices("demand")  # inside a loop: the average so far
+    with step.write_skims() as w:
+        for cls, period in m.keys():
+            w.add("CAR_TIME", period, congested(m[cls, period]))
+    step.report(gap=final_gap, vehicle_hours=vht)  # adds columns to log.loops
+```
+
+## When it stops
+
+The demand change of iteration *k* is the sum over all cells of |this iteration's
+trips − the previous average| divided by the previous average's total trips,
+across every `od_matrices` step in the loop. It is measured against the trips the
+models made this iteration, not against the new average: the MSA average moves by
+1/k of that gap, so measuring the average would shrink with *k* alone and could
+stop a loop whose demand still moves.
+
+Draws are keyed by step and chooser, not by iteration, so a chooser draws the
+same numbers every iteration and its choices move only when its utilities move.
+A loop whose skims stop moving therefore stops on the next iteration.
+
+## What a run keeps
+
+- **Choices:** the last iteration's. A model run again in the same run and year
+  replaces its rows, so each tour keeps one mode. `log.skims` records the skim
+  version each model read, with its iteration.
+- **log.loops:** one row per iteration: `demand_change` (null on the first),
+  `trips` (the average's total), `skim_change` (the largest change in any skim
+  cell a step wrote), `converged`, and any numbers steps reported with
+  `step.report`, such as the assignment's gap and vehicle hours.
+- **log.demand:** the final averaged matrices of each `od_matrices` step in the
+  loop, the demand the last assignment loaded, as rows of name, class, period,
+  origin, destination and trips (cells with trips only), saved as
+  `log/demand.parquet` beside the choices.
+- **Skim versions:** the newest `keep_versions` of the year. Each year starts its
+  loop from that year's base skims.
+
+Matrices summed outside a loop last the year and are not saved.

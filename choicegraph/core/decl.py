@@ -85,15 +85,35 @@ class LinkDecl:
 @dataclass
 class StepDecl:
     package: str
-    kind: str  # "model" | "python"
-    target: str  # spec path (model) or module.function (python)
+    kind: str  # "model" | "python" | "od_matrices"
+    target: str  # spec path (model), module.function (python) or the matrices' name (od_matrices)
     options: dict = field(default_factory=dict)
 
     @property
     def label(self) -> str:
         if self.kind == "model":  # a filtered extension model goes by its own name
             return step_model(self.options)[1] or Path(self.target).stem
+        if self.kind == OD_MATRICES:
+            return f"od_matrices.{self.target}"
         return self.target.split(".")[-1]
+
+
+OD_MATRICES = "od_matrices"
+
+
+@dataclass
+class LoopDecl:
+    """A `loop:` block: steps[first..last] of its package run again and again until
+    the demand they sum (od_matrices) stops changing, or max_iterations."""
+
+    name: str
+    first: int  # index of its first step in PackageDecl.steps
+    last: int  # index of its last step
+    max_iterations: int
+    demand_change: float | None = None  # until: {demand_change: 0.01}; None runs every iteration
+    keep_versions: int | None = 2  # skim versions kept per year; None keeps every one
+    average: str = "msa"  # how od_matrices inside it are averaged between iterations
+    description: str = ""
 
 
 @dataclass
@@ -118,6 +138,11 @@ class PackageDecl:
     reads: list[str] = field(default_factory=list)
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
+    loops: list[LoopDecl] = field(default_factory=list)
+
+    def loop_at(self, index: int) -> LoopDecl | None:
+        """The loop whose first step is steps[index]."""
+        return next((lp for lp in self.loops if lp.first == index), None)
 
     @property
     def root(self) -> Path:
@@ -260,18 +285,22 @@ def load_package(roots: str | Path | list) -> PackageDecl:
     raw_entities = decl_raw.get("entities") or {}
     entities = {n: _entity(n, b, name) for n, b in raw_entities.items()}
     links = {link.id: link for n, b in raw_entities.items() for link in _links(n, b, name)}
-    steps = []
-    for i, s in enumerate(raw.get("steps") or []):
-        if not isinstance(s, dict) or len({"model", "python", "use"} & set(s)) != 1:
-            raise SpecError(f"{name}.steps[{i}]: each step needs exactly one of 'model', 'python' or 'use'")
+
+    def parse(s, where: str) -> StepDecl:
+        if not isinstance(s, dict) or len({"model", "python", "use", OD_MATRICES} & set(s)) != 1:
+            raise SpecError(
+                f"{where}: each step needs exactly one of 'model', 'python', 'use', 'od_matrices' or 'loop'"
+            )
+        if OD_MATRICES in s:
+            return _od_step(name, s, where, find)
         if "use" in s:
-            s = _use_step(s, f"{name}.steps[{i}]")
+            s = _use_step(s, where)
         kind = "model" if "model" in s else "python"
         target = s[kind]
         if kind == "model":
             found = find(target)
             if found is None:
-                raise SpecError(f"{name}.steps[{i}]: model spec {s['model']!r} not found")
+                raise SpecError(f"{where}: model spec {s['model']!r} not found")
             target = str(found.resolve())
         unknown = set(s) - {
             kind,
@@ -291,24 +320,23 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             "chunk_mb",
         }
         if unknown:
-            raise SpecError(f"{name}.steps[{i}]: unknown keys {sorted(unknown)}")
+            raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
         if "filter" in s and "use" not in s:
-            raise SpecError(f"{name}.steps[{i}]: filter: belongs in the model's spec")
+            raise SpecError(f"{where}: filter: belongs in the model's spec")
         if "kind" in s and kind != "model":
-            raise SpecError(f"{name}.steps[{i}]: kind: is for model steps")
+            raise SpecError(f"{where}: kind: is for model steps")
         if "chunk_mb" in s:
             if kind != "model":
-                raise SpecError(f"{name}.steps[{i}]: chunk_mb: is for model steps")
-            s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], f"{name}.steps[{i}]")}
+                raise SpecError(f"{where}: chunk_mb: is for model steps")
+            s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], where)}
         if "with" in s and kind == "model" and "kind" not in s:
-            raise SpecError(f"{name}.steps[{i}]: with: gives a kind's options; name the kind with kind:")
+            raise SpecError(f"{where}: with: gives a kind's options; name the kind with kind:")
         if "with" in s and not isinstance(s["with"], dict):
-            raise SpecError(f"{name}.steps[{i}]: with: must be a mapping of the step's options")
+            raise SpecError(f"{where}: with: must be a mapping of the step's options")
         if "skims" in s:
             if kind != "python":
                 raise SpecError(
-                    f"{name}.steps[{i}]: skims: is for python steps; a model names its skims "
-                    f"with od./do. terms in its spec"
+                    f"{where}: skims: is for python steps; a model names its skims with od./do. terms in its spec"
                 )
             s = {**s, "skims": [str(x) for x in _as_list(s["skims"])]}
         if kind == "python" or "then" in s:
@@ -316,22 +344,159 @@ def load_package(roots: str | Path | list) -> PackageDecl:
             for k in ("reads", "writes"):
                 if k not in s:
                     raise SpecError(
-                        f"{name}.steps[{i}]: {what} names what it touches under reads: and writes: "
+                        f"{where}: {what} names what it touches under reads: and writes: "
                         f"(tables, table.column, links, measures, log); {k}: is missing"
                     )
                 s = {**s, k: [str(x) for x in _as_list(s[k])]}
         elif "reads" in s or "writes" in s:
             raise SpecError(
-                f"{name}.steps[{i}]: reads: and writes: are for python steps and then: hooks; "
-                f"a model's spec says what it reads"
+                f"{where}: reads: and writes: are for python steps and then: hooks; a model's spec says what it reads"
             )
-        steps.append(StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind}))
+        return StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind})
+
+    steps: list[StepDecl] = []
+    loops: list[LoopDecl] = []
+    for i, s in enumerate(raw.get("steps") or []):
+        if isinstance(s, dict) and "loop" in s:
+            loop = _loop(s, f"{name}.steps[{i}]", len(steps), loops)
+            for j, inner in enumerate(s["loop"]["steps"]):
+                where = f"{name}.steps[{i}].loop.steps[{j}]"
+                if isinstance(inner, dict) and "loop" in inner:
+                    raise SpecError(f"{where}: a loop cannot hold another loop")
+                st = parse(inner, where)
+                st.options["loop"] = loop.name
+                steps.append(st)
+            loop.last = len(steps) - 1
+            loops.append(loop)
+        else:
+            steps.append(parse(s, f"{name}.steps[{i}]"))
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
     return PackageDecl(
-        name, roots, entities, links, steps, _as_list(raw.get("reads")), publishes, raw.get("description", "")
+        name, roots, entities, links, steps, _as_list(raw.get("reads")), publishes, raw.get("description", ""), loops
     )
+
+
+LOOP_KEYS = {"name", "max_iterations", "average", "until", "keep_versions", "steps", "description"}
+OD_KEYS = {"name", "from", "mode", "origin", "destination", "period", "classes", "description"}
+
+
+def _loop(s: dict, where: str, first: int, loops: list[LoopDecl]) -> LoopDecl:
+    if set(s) != {"loop"}:
+        raise SpecError(f"{where}: a loop step holds only loop:; put its settings inside it")
+    body = s["loop"]
+    if not isinstance(body, dict):
+        raise SpecError(f"{where}: loop: must be a mapping (name, max_iterations, until, steps)")
+    unknown = set(body) - LOOP_KEYS
+    if unknown:
+        raise SpecError(f"{where}: loop has unknown keys {sorted(unknown)}; it takes {sorted(LOOP_KEYS)}")
+    name = body.get("name")
+    if not isinstance(name, str) or not name:
+        raise SpecError(f"{where}: a loop needs a name:")
+    if any(lp.name == name for lp in loops):
+        raise SpecError(f"{where}: two loops are named {name!r}")
+    n = body.get("max_iterations")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise SpecError(f"{where}: loop {name}: max_iterations: must be a whole number of 1 or more")
+    average = body.get("average", {"matrices": "msa"})
+    if average != {"matrices": "msa"}:
+        raise SpecError(f"{where}: loop {name}: average: takes {{matrices: msa}}, the only averaging for now")
+    until = body.get("until") or {}
+    if not isinstance(until, dict) or set(until) - {"demand_change"}:
+        raise SpecError(f"{where}: loop {name}: until: takes {{demand_change: 0.01}}")
+    change = until.get("demand_change")
+    if change is not None and (isinstance(change, bool) or not isinstance(change, (int, float)) or change <= 0):
+        raise SpecError(f"{where}: loop {name}: demand_change: must be a number above 0, such as 0.01 for 1%")
+    keep = body.get("keep_versions", 2)
+    if keep != "all" and (not isinstance(keep, int) or isinstance(keep, bool) or keep < 1):
+        raise SpecError(f"{where}: loop {name}: keep_versions: is a whole number of 1 or more, or all")
+    inner = body.get("steps")
+    if not isinstance(inner, list) or not inner:
+        raise SpecError(f"{where}: loop {name}: steps: lists the steps it repeats")
+    return LoopDecl(
+        name,
+        first,
+        first,
+        n,
+        None if change is None else float(change),
+        None if keep == "all" else keep,
+        "msa",
+        body.get("description", ""),
+    )
+
+
+def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
+    """od_matrices: sums the rows of a table into origin-destination matrices by class and period."""
+    extra = set(s) - {OD_MATRICES, "description"}
+    if extra:
+        raise SpecError(f"{where}: an od_matrices step holds its settings inside od_matrices:, not {sorted(extra)}")
+    body = s[OD_MATRICES]
+    if not isinstance(body, dict):
+        raise SpecError(f"{where}: od_matrices: must be a mapping (from, origin, destination, classes)")
+    unknown = set(body) - OD_KEYS
+    if unknown:
+        raise SpecError(f"{where}: od_matrices has unknown keys {sorted(unknown)}; it takes {sorted(OD_KEYS)}")
+    for k in ("from", "origin", "destination", "classes"):
+        if k not in body:
+            raise SpecError(f"{where}: od_matrices needs {k}:")
+    for k in ("from", "origin", "destination", "mode"):
+        if k in body and not isinstance(body[k], str):
+            raise SpecError(f"{where}: od_matrices {k}: names one table, column or model")
+    name = str(body.get("name", "demand"))
+    if not name.isidentifier():
+        raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
+    period = body.get("period")
+    origin, destination = body["origin"], body["destination"]
+    if period is None or isinstance(period, str):  # one leg
+        legs = [(origin, destination, period)]
+    elif isinstance(period, dict) and set(period) == {"outbound", "return"}:
+        legs = [(origin, destination, str(period["outbound"])), (destination, origin, str(period["return"]))]
+    else:
+        raise SpecError(
+            f"{where}: od_matrices period: is a column, or {{outbound: column, return: column}} for a "
+            f"tour's two legs (the return leg runs destination to origin)"
+        )
+    classes = body["classes"]
+    if isinstance(classes, str):  # supply.yaml#classes
+        file, _, key = classes.partition("#")
+        path = find(file)
+        if path is None or not key:
+            raise SpecError(f"{where}: od_matrices classes: {classes!r} should name file.yaml#key in the package")
+        classes = (yaml.safe_load(path.read_text()) or {}).get(key)
+        if classes is None:
+            raise SpecError(f"{where}: od_matrices classes: {file} has no {key}:")
+    if not isinstance(classes, dict) or not classes:
+        raise SpecError(f"{where}: od_matrices classes: maps each class to its modes, {{car: {{modes: [DRIVE]}}}}")
+    table = body["from"]
+    mine = {}
+    for cls, c in classes.items():
+        if not isinstance(c, dict):
+            raise SpecError(f"{where}: od_matrices class {cls}: must be a mapping (modes, occupancy)")
+        if c.get("from", table) != table:  # summed by the od_matrices step that reads its own table
+            continue
+        modes = [str(m) for m in _as_list(c.get("modes"))]
+        if modes and "mode" not in body:
+            raise SpecError(f"{where}: od_matrices class {cls} lists modes; name the mode model with mode:")
+        occupancy = c.get("occupancy") or {}
+        if not isinstance(occupancy, dict) or not all(
+            str(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+            for m, v in occupancy.items()
+        ):
+            raise SpecError(
+                f"{where}: od_matrices class {cls}: occupancy: maps some of its modes to people per vehicle above 0"
+            )
+        mine[str(cls)] = {"modes": modes, "occupancy": {str(m): float(v) for m, v in occupancy.items()}}
+    if not mine:
+        raise SpecError(f"{where}: od_matrices: no class is summed from {table}")
+    options = {
+        "from": table,
+        "mode": body.get("mode"),
+        "legs": legs,
+        "classes": mine,
+        "description": body.get("description", s.get("description", "")),
+    }
+    return StepDecl(package, OD_MATRICES, name, options)
 
 
 def step_model(options: dict) -> tuple[str | None, str | None]:

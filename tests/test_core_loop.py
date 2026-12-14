@@ -1,0 +1,330 @@
+"""The loop: block and od_matrices: demand and supply repeated until demand settles."""
+
+import shutil
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.core.decl import load_package
+from choicegraph.core.graph import describe
+from choicegraph.core.matrices import Msa, OdMatrices, sum_trips
+from choicegraph.core.project import load
+from choicegraph.data import DataError
+from choicegraph.spec import SpecError
+
+URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+
+# ------------------------------------------------------------------ trips to matrices
+
+OPTIONS = {
+    "from": "tours",
+    "legs": [("o", "d", "out"), ("d", "o", "back")],
+    "classes": {
+        "car": {"modes": ["drive", "share"], "occupancy": {"share": 2.0}},
+        "transit": {"modes": ["bus"], "occupancy": {}},
+    },
+}
+TOURS = pl.DataFrame(
+    {"tour_id": [1, 2, 3], "o": [10, 20, 30], "d": [20, 30, 10], "out": ["AM"] * 3, "back": ["PM"] * 3}
+)
+
+
+def test_trips_sum_by_class_and_period_with_both_legs():
+    modes = pl.DataFrame({"key": [1, 2, 3], "mode": ["drive", "share", "bus"], "weight": [1.0, 1.0, 3.0]})
+    m = sum_trips("t", "demand", TOURS, "tour_id", OPTIONS, modes, np.array([30, 10, 20]))
+    assert m.keys() == [("car", "AM"), ("car", "PM"), ("transit", "AM"), ("transit", "PM")]
+    pos = {30: 0, 10: 1, 20: 2}
+    car_am = m["car", "AM"]
+    assert car_am[pos[10], pos[20]] == 1 and car_am[pos[20], pos[30]] == 0.5  # two people share a car
+    assert m["car", "PM"][pos[20], pos[10]] == 1  # the return leg runs destination to origin
+    assert m["transit", "AM"][pos[30], pos[10]] == 3 and m.total() == 2 * (1.5 + 3)
+    frame = m.frame()
+    assert frame.height == 6 and frame["trips"].sum() == pytest.approx(9)
+
+
+def test_fractional_choices_count_weight_times_probability():
+    modes = pl.DataFrame({"key": [1, 1], "mode": ["drive", "bus"], "weight": [0.25, 0.75]})
+    m = sum_trips("t", "demand", TOURS.head(1), "tour_id", OPTIONS, modes, np.array([10, 20, 30]))
+    assert m["car", "AM"][0, 1] == 0.25 and m["transit", "AM"][0, 1] == 0.75
+
+
+def test_a_class_without_modes_counts_every_row_by_its_weight():
+    opts = {"from": "trucks", "legs": [("o", "d", None)], "classes": {"truck": {"modes": [], "occupancy": {}}}}
+    rows = TOURS.with_columns(weight=pl.Series([2.0, 1.0, 1.0]))
+    m = sum_trips("t", "trucks", rows, "tour_id", opts, None, np.array([10, 20, 30]))
+    assert m.keys() == [("truck", "all")] and m["truck", "all"][0, 1] == 2
+
+
+def test_zones_outside_the_skims_and_missing_zones_are_refused():
+    modes = pl.DataFrame({"key": [1, 2, 3], "mode": ["drive"] * 3, "weight": [1.0] * 3})
+    with pytest.raises(DataError, match=r"not in the skims: \[30\]"):
+        sum_trips("t", "demand", TOURS, "tour_id", OPTIONS, modes, np.array([10, 20]))
+    gap = TOURS.with_columns(d=pl.Series([20, None, 10]))
+    with pytest.raises(DataError, match="1 rows of tours have no d"):
+        sum_trips("t", "demand", gap, "tour_id", OPTIONS, modes, np.array([10, 20, 30]))
+
+
+def test_msa_averages_the_iterations_and_measures_the_move():
+    def mats(v):
+        return OdMatrices("demand", np.array([1, 2]), {("car", "AM"): np.full((2, 2), float(v))})
+
+    msa = Msa()
+    assert msa.add(mats(4)) == (0.0, 0.0)
+    assert msa.add(mats(2)) == (8.0, 16.0)  # |2 - 4| in 4 cells, over 4 x 4 trips
+    msa.add(mats(6))
+    assert msa.average is not None and msa.average["car", "AM"][0, 0] == pytest.approx(4)  # (4 + 2 + 6) / 3
+
+
+# ------------------------------------------------------------------ the urban loop
+
+LOOP = """  - loop:
+      name: demand_supply
+      max_iterations: {n}
+      until: {{demand_change: 0.01}}{keep}
+      steps:
+        - model: models/tour_mode.yaml
+        - od_matrices:
+            from: tours
+            mode: tour_mode
+            origin: home_zone
+            destination: dest_zone
+            period: period
+            classes: supply.yaml#classes
+        - python: steps.assign
+          reads: [od_matrices.demand]
+          skims: [car_time]
+          writes: [skims.car_time]
+"""
+
+SUPPLY = """classes:
+  car: {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}, pce: 1}
+  truck: {from: trucks, pce: 2.5}
+"""
+
+ASSIGN = """
+
+def assign(step):
+    m = step.matrices("demand")
+    with step.write_skims() as w:
+        for period in ("AM", "IP"):
+            cars = m["car", period].sum() if ("car", period) in m.cells else 0.0
+            w.add("car_time", period, {time})
+    step.report(gap=1e-5, vehicle_hours=float(m.total()))
+"""
+
+
+def project(tmp_path, n=6, time="np.full((25, 25), 5 + cars / 4)", keep="", step=None):
+    proj = tmp_path / "proj"
+    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    pkg = proj / "packages" / "travel"
+    code = (pkg / "steps.py").read_text()
+    (pkg / "steps.py").write_text(code + ASSIGN.replace("{time}", time))
+    (pkg / "supply.yaml").write_text(SUPPLY)
+    text = (pkg / "package.yaml").read_text()
+    loop = step or LOOP.format(n=n, keep=keep)
+    (pkg / "package.yaml").write_text(text.replace("  - model: models/tour_mode.yaml\n", loop))
+    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    (proj / "project.yaml").write_text(y)
+    return proj
+
+
+def test_the_loop_repeats_until_demand_settles(tmp_path):
+    proj = project(tmp_path)
+    g = describe(proj)
+    assert not g.problems
+    assert any(e.label == "matrices" for e in g.edges)
+    assert any("in loop demand_supply: repeats up to 6 times" in d for n in g.nodes.values() for d in n.detail)
+    cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
+    cg.run("travel", 2025)
+    loops = cg.log.loops
+    n = loops.height
+    assert n == 6 and loops["iteration"].to_list() == list(range(1, n + 1))  # stopped by max_iterations
+    assert loops["demand_change"][0] is None and loops["skim_change"].drop_nulls().len() == n
+    assert loops["gap"].to_list() == [1e-5] * n and "vehicle_hours" in loops.columns
+    assert not loops["converged"].any() and loops["demand_change"][-1] > 0.01
+    assert loops["skim_change"].to_list() == sorted(loops["skim_change"].to_list(), reverse=True)  # settling
+    # the log keeps the last iteration's choices, once per tour
+    tours = cg.view("tours", 2025).height
+    assert cg.log.frame.filter(model="tour_mode").height == tours
+    assert cg.log.skims.filter(model="tour_mode")["iteration"].to_list() == [n - 1]  # read the version before
+    assert len(cg.world.skim_catalog.versions(2025)) == 2  # the final version and the one before
+    # the final averaged demand is kept next to the choices
+    demand = cg.log.demand
+    assert set(demand["name"]) == {"demand"} and set(demand["class"]) == {"car"}
+    assert demand["trips"].sum() == pytest.approx(loops["trips"][-1])
+    assert demand["trips"].sum() == pytest.approx(loops["vehicle_hours"][-1])
+    # the accessibility step after the loop ran once, on the final choices
+    assert cg.world.measure("travel.logsum", 2025) is not None
+    saved = load(cg.save(tmp_path / "out"))
+    assert saved.log.loops.equals(loops) and saved.log.demand.sort(pl.all()).equals(demand.sort(pl.all()))
+
+
+def test_skims_that_do_not_move_stop_the_loop_on_the_second_iteration(tmp_path):
+    # the same draws every iteration: with the same skims, every choice repeats
+    time = 'step.skims.matrix("car_time", period)'  # the skims the iteration read, written back
+    cg = choicegraph.open(project(tmp_path, time=time), households=200, run_dir=tmp_path / "run")
+    cg.run("travel", 2025)
+    loops = cg.log.loops
+    assert loops["iteration"].to_list() == [1, 2]
+    assert loops["demand_change"][1] == 0 and loops["converged"][1]
+    assert loops["skim_change"][1] == 0  # the second version repeats the first
+
+
+def test_without_until_the_loop_runs_every_iteration_and_keeps_all_versions(tmp_path):
+    loop = LOOP.format(n=3, keep="\n      keep_versions: all").replace("      until: {demand_change: 0.01}\n", "")
+    cg = choicegraph.open(project(tmp_path, step=loop), households=100, run_dir=tmp_path / "run")
+    cg.run("travel", 2025)
+    assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
+    assert len(cg.world.skim_catalog.versions(2025)) == 3
+    assert cg.keep_versions == 2  # the loop's setting lasts while it runs
+    cg.run("travel", 2025)  # a re-run of the year starts its loop rows afresh
+    assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
+
+
+def test_a_fractional_run_sums_probabilities(tmp_path):
+    cg = choicegraph.open(project(tmp_path, n=1), households=100, segment_size=5, run_dir=tmp_path / "run")
+    cg.run("travel", 2025, mode="fractional")
+    log = cg.log.labelled(cg.log.frame.filter(model="tour_mode"))
+    want = log.filter(pl.col("label") == "drive_alone")["weight"].sum() + 0.5 * (
+        log.filter(pl.col("label") == "shared_ride")["weight"].sum()
+    )
+    assert cg.log.demand["trips"].sum() == pytest.approx(want)
+
+
+def test_report_and_matrices_outside_a_loop(tmp_path):
+    step = """  - model: models/tour_mode.yaml
+  - od_matrices: {from: tours, mode: tour_mode, origin: home_zone, destination: dest_zone, classes: supply.yaml#classes}
+  - python: steps.assign
+    reads: [od_matrices.demand]
+    writes: [skims.car_time]
+"""
+    proj = project(tmp_path, step=step)
+    assert not describe(proj).problems
+    cg = choicegraph.open(proj, households=100, run_dir=tmp_path / "run")
+    with pytest.raises(SpecError, match="report\\(\\) is for a step inside a loop"):
+        cg.run("travel", 2025)
+    assert cg._matrices[(2025, "demand")].keys() == [("car", "all")]  # one period without period:
+    assert cg.log.loops.height == 0 and cg.log.demand.height == 0
+
+
+def test_a_step_reading_matrices_it_does_not_name_is_refused(tmp_path):
+    proj = project(tmp_path)
+    pkg = proj / "packages" / "travel" / "package.yaml"
+    pkg.write_text(pkg.read_text().replace("reads: [od_matrices.demand]", "reads: [tours]"))
+    cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
+    with pytest.raises(SpecError, match="reads 'od_matrices.demand', which is not under reads"):
+        cg.run("travel", 2025)
+
+
+@pytest.mark.parametrize(
+    "old, new, problem",
+    [
+        ("reads: [od_matrices.demand]", "reads: [od_matrices.flows]", "no od_matrices step is named 'flows'"),
+        ("destination: dest_zone", "destination: work_zone", "reads tours.work_zone, which tours does not declare"),
+        ("mode: tour_mode", "mode: mode_choice", "mode: 'mode_choice' is not a model that runs before it"),
+        ("from: tours\n", "from: legs\n", "from: 'legs' is not a declared table"),
+    ],
+)
+def test_lint_checks_the_od_matrices_step(tmp_path, old, new, problem):
+    proj = project(tmp_path)
+    pkg = proj / "packages" / "travel" / "package.yaml"
+    pkg.write_text(pkg.read_text().replace(old, new))
+    assert any(problem in p for p in describe(proj).problems), describe(proj).problems
+
+
+# ------------------------------------------------------------------ the grammar
+
+
+def package(tmp_path, steps: str):
+    pkg = tmp_path / "pkg"
+    pkg.mkdir(exist_ok=True)
+    (pkg / "supply.yaml").write_text(SUPPLY)
+    (pkg / "package.yaml").write_text("package: p\nsteps:\n" + steps)
+    return pkg
+
+
+LOOP_ONLY = """  - python: steps.a
+    reads: []
+    writes: []
+  - loop:
+      name: l
+      max_iterations: 3
+      steps:
+        - python: steps.b
+          reads: []
+          writes: []
+        - od_matrices: {from: tours, origin: o, destination: d, period: {outbound: s, return: e}, classes: {all: {}}}
+"""
+
+
+def test_a_loop_flattens_into_the_step_list(tmp_path):
+    pkg = load_package(package(tmp_path, LOOP_ONLY))
+    assert [s.label for s in pkg.steps] == ["a", "b", "od_matrices.demand"]
+    (loop,) = pkg.loops
+    assert (loop.first, loop.last, loop.max_iterations, loop.demand_change, loop.keep_versions) == (1, 2, 3, None, 2)
+    assert pkg.loop_at(1) is loop and pkg.loop_at(0) is None
+    assert pkg.steps[2].options["legs"] == [("o", "d", "s"), ("d", "o", "e")]
+    assert pkg.steps[1].options["loop"] == "l" and "loop" not in pkg.steps[0].options
+
+
+def test_classes_come_from_a_file_and_skip_other_tables(tmp_path):
+    steps = "  - od_matrices: {from: tours, mode: m, origin: o, destination: d, classes: supply.yaml#classes}\n"
+    (step,) = load_package(package(tmp_path, steps)).steps
+    assert step.options["classes"] == {
+        "car": {"modes": ["drive_alone", "shared_ride"], "occupancy": {"shared_ride": 2.0}}
+    }
+
+
+def test_the_grammar_rejects_bad_settings(tmp_path):
+    cases = {
+        "average: {matrices: flows}": "average: takes",
+        "until: {gap: 1}": "until: takes",
+        "until: {demand_change: 0}": "demand_change: must be a number above 0",
+        "keep_versions: last": "keep_versions: is a whole number",
+        "every: 2": r"unknown keys \['every'\]",
+    }
+    for setting, error in cases.items():
+        text = LOOP_ONLY.replace("max_iterations: 3", f"max_iterations: 3\n      {setting}")
+        with pytest.raises(SpecError, match=error):
+            load_package(package(tmp_path, text))
+    od = {
+        "classes: {all: {modes: [car]}}": "class all lists modes; name the mode model with mode:",
+        "classes: {all: {modes: [car], occupancy: {bus: 2}}}, mode: m": "occupancy: maps some of its modes",
+        "classes: {t: {from: trucks}}": "no class is summed from tours",
+        "classes: nofile.yaml#c": "should name file.yaml#key",
+        "classes: supply.yaml#flows": "supply.yaml has no flows:",
+        "classes: {all: x}": "class all: must be a mapping",
+        "classes: []": "maps each class to its modes",
+    }
+    for setting, error in od.items():
+        text = LOOP_ONLY.replace("classes: {all: {}}", setting)
+        with pytest.raises(SpecError, match=error):
+            load_package(package(tmp_path, text))
+    others = {
+        ("period: {outbound: s, return: e}", "period: [s, e]"): "period: is a column, or",
+        ("from: tours, ", ""): "od_matrices needs from:",
+        ("from: tours", "from: tours, table: x"): r"unknown keys \['table'\]",
+        ("from: tours", "from: [tours]"): "from: names one table",
+        ("od_matrices: {", "od_matrices: {name: my-demand, "): "must be a plain name",
+        ("        - od_matrices", "        - as: x\n          od_matrices"): "holds its settings inside",
+        ("      name: l\n", ""): "a loop needs a name:",
+        ("max_iterations: 3", "max_iterations: 0"): "max_iterations: must be a whole number",
+        (
+            "        - python: steps.b",
+            "        - loop: {name: inner}\n        - python: steps.b",
+        ): "cannot hold another loop",
+        ("  - loop:\n", "  - description: x\n    loop:\n"): "holds only loop:",
+    }
+    for (old, new), error in others.items():
+        assert old in LOOP_ONLY, old
+        with pytest.raises(SpecError, match=error):
+            load_package(package(tmp_path, LOOP_ONLY.replace(old, new)))
+
+
+def test_two_loops_need_two_names(tmp_path):
+    second = LOOP_ONLY.split("  - loop:")[1]
+    with pytest.raises(SpecError, match="two loops are named 'l'"):
+        load_package(package(tmp_path, LOOP_ONLY + "  - loop:" + second))

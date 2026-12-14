@@ -70,6 +70,9 @@ A model step logs its choices and can then:
 - `then: steps.post_rents` call a Python function with the result,
 - `chunk_mb: 200` run in chunks that fit 200 MB, in place of the project's `chunk_mb:`.
 
+A `loop:` step repeats the steps inside it until the demand they sum with an
+`od_matrices` step stops changing; see [demand and supply loops](../models/loops.md).
+
 Packages share entities through the world. Land use and travel can both declare
 `zones`, each listing the attributes it reads.
 

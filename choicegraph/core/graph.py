@@ -30,7 +30,7 @@ from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
 from .contract import LOG, contract
-from .decl import Declarations, PackageDecl, StepDecl, load_package, step_model
+from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
 from .extensions import find_kind, package_roots
 
 if TYPE_CHECKING:
@@ -291,6 +291,12 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
             _add_step(g, decl, pkg, i, step, scans, made, aliases)
             if i:
                 g.edge(_sid(name, i - 1), _sid(name, i), "next")
+            loop = next((lp for lp in pkg.loops if lp.first <= i <= lp.last), None)
+            if loop is not None and _sid(name, i) in g.nodes:
+                until = f" until demand changes under {loop.demand_change:g}" if loop.demand_change else ""
+                g.nodes[_sid(name, i)].detail.append(
+                    f"in loop {loop.name}: repeats up to {loop.max_iterations} times{until}"
+                )
         for r in pkg.reads:
             if f"m:{r}" not in g.nodes:
                 continue
@@ -308,6 +314,9 @@ def _add_step(
 ) -> None:
     where = f"{pkg.name}.steps[{i}]"
     sid = _sid(pkg.name, i)
+    if step.kind == OD_MATRICES:
+        _add_od_step(g, decl, pkg, i, step, made)
+        return
     if step.kind == "python":
         s = scans[(pkg.name, step.target)]
         detail = [step.options.get("description") or s.doc or "python step"]
@@ -339,6 +348,7 @@ def _add_step(
         g.add(Node(sid, "model", step.label, pkg.name, i + 1, [f"cannot load: {exc}"]))
         g.problems.append(f"{where}: {exc}")
         return
+    made.setdefault(MODELS, set()).add(getattr(model, "name", None) or model.spec.name)  # for od_matrices mode:
     try:
         compile_any(model)
     except (SpecError, OSError, KeyError, ValueError) as exc:
@@ -498,6 +508,34 @@ def _add_step(
             detail.append(f"then {opts['then']} reads " + ", ".join(named))
 
 
+MODELS = "@models"  # made[MODELS]: names of the models that run before a step
+
+
+def _add_od_step(g: SystemGraph, decl: Declarations, pkg: PackageDecl, i: int, step: StepDecl, made: dict) -> None:
+    """An od_matrices step: a box like a python step's, its table's edge, and checks on its columns."""
+    where, sid, o = f"{pkg.name}.steps[{i}] {step.label}", _sid(pkg.name, i), step.options
+    table = o["from"]
+    legs = o["legs"]
+    periods = [p for _, _, p in legs if p]
+    detail = [
+        o.get("description") or f"sums {table} into origin-destination matrices by class and period",
+        "classes " + ", ".join(o["classes"]),
+    ]
+    if o.get("mode"):
+        detail.append(f"modes from {o['mode']}")
+    g.add(Node(sid, "python", step.label, pkg.name, i + 1, detail))
+    if table not in decl.entities:
+        g.problems.append(f"{where}: from: {table!r} is not a declared table")
+        return
+    g.edge(_eid(table), sid, "uses", "reads")
+    known = _known(decl, table) | made.get(table, set()) | made.get("*", set())
+    for col in dict.fromkeys([legs[0][0], legs[0][1], *periods]):
+        if col not in known:
+            g.problems.append(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
+    if o.get("mode") and o["mode"] not in made.get(MODELS, set()):
+        g.problems.append(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
+
+
 def _python_edges(g: SystemGraph, decl: Declarations, sid: str, step: StepDecl, s: _Scan, where: str) -> list[str]:
     """Edges for what a python step or a then: hook names under reads: and writes:, and
     problems where its names don't fit the declarations or its code touches more. The
@@ -509,6 +547,10 @@ def _python_edges(g: SystemGraph, decl: Declarations, sid: str, step: StepDecl, 
             g.edge(_eid(name), sid, "uses", "reads")
         elif name in decl.measures:
             g.edge(f"m:{name}", sid, "reads", name.split(".")[-1])
+        elif name.startswith(f"{OD_MATRICES}."):
+            maker = next((n.id for n in g.nodes.values() if n.kind == "python" and n.label == name), None)
+            if maker is not None:
+                g.edge(maker, sid, "uses", "matrices")
     for ent in sorted(c.rows):
         g.edge(sid, _eid(ent), "writes", "rows", dashed=True)
     for ent, cols in sorted(c.columns.items()):
