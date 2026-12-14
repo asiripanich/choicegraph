@@ -23,6 +23,15 @@ steps:
     spec: models/work_from_home.yaml
   - model: models/external_worker_identification.yaml
     as: {is_external_worker: work_external}
+  - model: models/external_workplace_location.yaml
+    kind: activitysim.location
+    link: work_zone
+  - use: activitysim.school_location
+    spec: models/school_location.yaml
+    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
+  - use: activitysim.workplace_location
+    spec: models/workplace_location.yaml
+    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.transit_pass_subsidy
     spec: models/transit_pass_subsidy.yaml
   - use: activitysim.transit_pass_ownership
@@ -33,6 +42,11 @@ steps:
     writes: [vehicles]
   - use: activitysim.vehicle_type_choice
     spec: models/vehicle_type_choice.yaml
+  - python: vehicles.scale_operating_cost
+    description: scale what a mile costs in each vehicle to the mean the skims assume, in cents
+    reads: [vehicles]
+    writes: [vehicles.auto_operating_cost]
+    with: {mean: 32.5}
   - model: models/transponder_ownership.yaml
     as: {transponder_ownership: Pass}
   - use: activitysim.free_parking

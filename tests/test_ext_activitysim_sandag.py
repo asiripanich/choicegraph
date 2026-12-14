@@ -23,6 +23,7 @@ def inputs():
     return module
 
 
+@pytest.mark.slow  # lints every SANDAG model, about 3 s
 def test_project_lints_clean():
     d = describe(SANDAG)
     assert not d.problems, d.problems
@@ -63,3 +64,23 @@ def test_store_takes_the_pairs_value_then_the_large_zones_then_zero(inputs, file
 def test_a_large_zone_the_skims_lack_is_an_error(inputs, files):
     with pytest.raises(DataError, match=r"road.omx: no zone \[8\]"):
         inputs.write_skim_store(files / "store", ZONES, [3, 7, 3, 5, 8], [files / "road.omx"], {})
+
+
+def test_scale_operating_cost_gives_the_mean_asked_for():
+    from types import SimpleNamespace
+
+    import polars as pl
+
+    from choicegraph.extensions.activitysim.vehicles import scale_operating_cost
+
+    stored = {}
+    ctx = SimpleNamespace(
+        step=SimpleNamespace(options={"with": {"mean": 30.0}}),
+        package=SimpleNamespace(name="activitysim"),
+        project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": SimpleNamespace(key="vehicle_id")})),
+        table=lambda name: pl.DataFrame({"vehicle_id": [1, 2], "auto_operating_cost": [10.0, 30.0]}),
+        world=SimpleNamespace(update=lambda name, df, year: stored.update({name: df})),
+        year=2022,
+    )
+    scale_operating_cost(ctx)
+    assert stored["vehicles"]["auto_operating_cost"].to_list() == [15.0, 45.0]

@@ -1,0 +1,92 @@
+# SANDAG ABM3's workplace_location.csv: each worker with a job in the region and away from
+# home chooses a work zone. The size of a zone is its employment weighted by the worker's
+# occupation (destination_choice_size_terms.csv). Each chooser picks among 30 zones drawn from
+# the simpler sample model.
+#
+# Kept as ABM3 runs it: income is in dollars, but the distance terms compare it with income
+# groups 2 and 4. So dist_sqrd_income, meant for high incomes, counts for everyone with $4 or
+# more, and the low income terms, for $2 or less, are left out: they reach nobody.
+model: workplace_location
+unit: persons
+filter: chooser.is_internal_worker
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+coefficients: workplace_location.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}   # SAMPLE_SIZE
+shadow_price:         # workplace_segmentation_targets: one target for all occupations
+  target: dest.total_emp_revised
+
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:            # what the tour mode logsum reads (ABM3's nontour_preprocessor)
+    tour_purpose: "'work'"
+    tour_type: "'work'"              # ABM3's default for every location model, school too
+    origin: home_zone_id
+    destination: home_zone_id        # replaced by each zone in turn
+    out_period: "'AM'"               # OUT_PERIOD 8
+    in_period: "'MD'"                # IN_PERIOD 17, in half hours
+    duration: 9
+    auto_ownership: household.auto_ownership
+    hhsize: household.hhsize
+    num_adults: household.num_adults
+    income: household.income
+    ebike_owner: household.ebike_owner
+    district27: household.home_zone.district27
+    owns_transponder: "False"        # these are not chosen yet
+    has_transit_pass: "False"
+    free_parking_available: "False"
+    op_cost_1: 32.5                  # costPerMile, in cents
+    op_cost_2: 32.5
+    op_cost_3: 32.5
+    time_factor: time_factor_work
+    num_participants: 1
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    parent_tour_mode: "''"
+    escortees: 0
+
+alternatives: [zone]
+keys:
+  occupation: {from: chooser.occupation, values: [constr_maint, health, military, mngt_busi_scic_arts, prod_trans_move, sales_office, services]}
+utilities:
+  - p.dist * od.DIST
+  - p.dist_sqrt * sqrt(od.DIST)
+  - p.dist_sqrd * od.DIST ** 2
+  - p.dist_cubed * od.DIST ** 3
+  - p.dist_sqrd_income * (chooser.income >= 4) * od.DIST ** 2
+  - p.dist_parttime * (chooser.ptype == 2) * od.DIST
+  - p.dist_sqrd_parttime * (chooser.ptype == 2) * od.DIST ** 2
+  - p.dist_female * (chooser.ptype < 3 and chooser.female) * od.DIST
+  - >-
+    log(1 + p.size_emp_accm[occupation] * dest.emp_accm
+      + p.size_emp_ag_min[occupation] * dest.emp_ag_min
+      + p.size_emp_bus_svcs[occupation] * dest.emp_bus_svcs
+      + p.size_emp_con[occupation] * dest.emp_con
+      + p.size_emp_educ[occupation] * dest.emp_educ
+      + p.size_emp_ent[occupation] * dest.emp_ent
+      + p.size_emp_fin_res_mgm[occupation] * dest.emp_fin_res_mgm
+      + p.size_emp_food[occupation] * dest.emp_food
+      + p.size_emp_gov[occupation] * dest.emp_gov
+      + p.size_emp_hlth[occupation] * dest.emp_hlth
+      + p.size_emp_mnf[occupation] * dest.emp_mnf
+      + p.size_emp_oth[occupation] * dest.emp_oth
+      + p.size_emp_ret[occupation] * dest.emp_ret
+      + p.size_emp_trn_wrh[occupation] * dest.emp_trn_wrh
+      + p.size_emp_utl[occupation] * dest.emp_utl
+      + p.size_emp_whl[occupation] * dest.emp_whl
+      + p.size_emp_mil[occupation] * dest.emp_mil)
+  - p.mode_logsum * logsum.tour_mode_choice
+  # calibration constants, by miles
+  - p.calib_miles_0_2 * (od.DIST <= 2)
+  - p.calib_miles_2_5 * (od.DIST > 2 and od.DIST <= 5)
+  - p.calib_miles_5_10 * (od.DIST > 5 and od.DIST <= 10)
+  - p.calib_miles_10_20 * (od.DIST > 10 and od.DIST <= 20)
+  - p.calib_miles_20_30 * (od.DIST > 20 and od.DIST <= 30)
+  - p.calib_miles_30_up * (od.DIST > 30)
+availability:         # jobs of a kind the occupation counts
+  zone: >-
+    where(chooser.occupation == 'military', dest.emp_mil,
+    dest.emp_accm + dest.emp_bus_svcs + dest.emp_con + dest.emp_educ + dest.emp_ent + dest.emp_fin_res_mgm + dest.emp_food + dest.emp_gov + dest.emp_hlth + dest.emp_mnf + dest.emp_oth + dest.emp_ret + dest.emp_utl + dest.emp_whl
+    + where(chooser.occupation == 'health', 0, dest.emp_ag_min + dest.emp_trn_wrh)) > 0

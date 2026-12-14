@@ -39,9 +39,11 @@ zones, and a store between all of them would be thousands of gigabytes.
 | initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/sandag/entities.yaml` | Every column kept matches on all 874 zones, 100 households and 173 persons, except the three random ones (e-bike, two time factors) |
 | compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 11 columns match on all 874 zones |
 | av_ownership, auto_ownership_simulate, work_from_home, external_worker_identification, transit_pass_subsidy, transit_pass_ownership, transponder_ownership, free_parking, telecommute_frequency, telecommute_status | `models/<name>.yaml` | Every choice is the same with ActivitySim's own random draws (`benchmarks/activitysim/scripts/sandag_replay.py`) |
-| vehicle_type_choice | `models/vehicle_type_choice.yaml` | Written, not checked yet |
+| school_location, workplace_location | `models/<name>.yaml`, `models/<name>_sample.yaml` | Every choice is the same, when the check also draws its sample in ActivitySim's two steps (large zones, then small zones within them) and follows its shadow pricing. choicegraph itself samples small zones directly |
+| external_workplace_location | `models/external_workplace_location.yaml` | Written, not checked: the saved run has no external worker |
+| tour_mode_choice_simulate | `models/tour_mode_choice.yaml` | Every choice and logsum is the same. ABM3 later gives 7 escorted children's school tours their chauffeur's mode, which the school escorting models will do here |
+| vehicle_type_choice, adjust_auto_operating_cost | `models/vehicle_type_choice.yaml`, the `vehicles.scale_operating_cost` step | Every vehicle's type and cost per mile is the same |
 
-The whole project does not run end to end yet: the models above read work places and
-destination choice logsums, whose models come next (tour mode choice, then school, workplace
-and external workplace location, then the disaggregate accessibilities). The check sets each
+The whole project does not run end to end yet: the disaggregate accessibilities, the daily
+pattern models and the models after them are still to come. The check sets each
 model's inputs from ActivitySim's saved tables, so it doesn't need them.
