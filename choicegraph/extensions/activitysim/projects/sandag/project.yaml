@@ -1,0 +1,24 @@
+# SANDAG's ABM3 resident model on choicegraph, on the small sample in
+# https://github.com/ActivitySim/sandag-abm3-example (README.md says which version).
+# Clone it and point data_dir at its data folder.
+name: activitysim_sandag
+packages: [sandag, activitysim]
+base_year: 2022
+seed: 0
+data: inputs.py:build
+skims:                             # inputs.py makes the store on first run, from the files below
+  2022: {store: "{skim_store}"}
+options:
+  data_dir: sandag-abm3-example/data   # land_use.csv, households.csv, persons.csv and the skim files
+  skim_store: skims                # float32 skim store between small zones (MAZs)
+  households: null                 # null: all; a number: the first n households; a CSV or parquet
+                                   # file with a household_id column: those households
+  # The skims are between 385 large zones (TAZs), with walk and bike values between pairs of
+  # small zones laid over them, as in SANDAG's network_los.yaml
+  zone_skims: [traffic_skims_*.omx, transit_skims_*.omx]
+  ignore_skims: [BIKE_TIME__*, BIKE_LOGSUM__*]
+  pair_skims:                      # file: the skims it holds, by OMAZ and DMAZ
+    maz_maz_walk.csv: [DISTWALK, walkTime]
+    maz_maz_bike.csv: [BIKE_LOGSUM, BIKE_TIME]
+run:
+  base: [sandag, activitysim]

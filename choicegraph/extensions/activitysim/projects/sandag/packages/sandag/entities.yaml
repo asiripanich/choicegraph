@@ -1,0 +1,108 @@
+# Columns read from SANDAG ABM3's inputs, and its annotate_*.csv steps as derived columns.
+# Code numbers follow constants.yaml: ptype 1 full-time, 2 part-time, 3 university,
+# 4 non-worker, 5 retired, 6 driving-age student, 7 school child, 8 preschool; pemploy
+# 1 full, 2 part; pstudent 1 grade or high school, 2 university, 3 not a student.
+entities:
+  zones:                                        # SANDAG's small zones (MAZs, also called MGRAs)
+    key: zone_id
+    attrs: [TAZ, pop, hh, acres, pseudomsa, milestocoast,
+            emp_gov, emp_mil, emp_ag_min, emp_bus_svcs, emp_fin_res_mgm, emp_educ, emp_hlth, emp_ret, emp_trn_wrh, emp_con,
+            emp_utl, emp_mnf, emp_whl, emp_ent, emp_accm, emp_food, emp_oth, emp_non_ws_wfh, emp_non_ws_oth, emp_total,
+            enrollgradekto8, enrollgrade9to12, collegeenroll, othercollegeenroll, parkactive, beachactive,
+            totint, duden, empden, popden, PopEmpDenPerMi, microtransit, nev, MicroAccessTime,
+            exp_hourly, exp_daily, exp_monthly, parking_type, parking_spaces, terminal_time,
+            external_work, external_nonwork, external_MAZ,
+            walk_dist_local_bus, walk_dist_premium_transit, micro_dist_local_bus, micro_dist_premium_transit,
+            ML_DIST, AVGTTS, PCTDETOUR]
+    derived:                                    # annotate_landuse.csv
+      household_density: hh / clip(acres, 1, 1e30)
+      population_density: pop / clip(acres, 1, 1e30)
+      is_cbd: pseudomsa == 1
+      tot_collegeenroll: collegeenroll + othercollegeenroll
+      preschool_target: pop + emp_bus_svcs + emp_educ + emp_fin_res_mgm + emp_gov + emp_hlth + emp_mil + emp_oth
+      is_parking_zone: parking_type == 1
+      total_emp_revised: emp_total - emp_non_ws_wfh - emp_non_ws_oth
+      employment_density: clip(emp_total / clip(acres, 1, 1e30), 0, 500)
+      density_index: (household_density * employment_density) / clip(household_density + employment_density, 1, 1e30)
+  households:
+    key: household_id
+    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, bldgsz, unittype, poverty, ebike_draw]
+    derived:                                    # annotate_households.csv
+      income_in_thousands: clip(income / 1000, 0, 1e30)
+      income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
+      num_non_workers: hhsize - num_workers
+      num_drivers: count(members, age >= 16)
+      num_adults: count(members, age >= 18)
+      num_children: count(members, age < 18)
+      num_young_children: count(members, age <= 5)
+      num_children_6_to_12: count(members, 6 <= age <= 12)
+      num_children_5_to_15: count(members, 5 <= age <= 15)
+      num_children_16_to_17: count(members, 16 <= age <= 17)
+      num_gradeschool: count(members, 6 <= age <= 17)
+      num_highschool: count(members, 14 <= age <= 17)
+      num_college_age: count(members, 18 <= age <= 24)
+      num_young_adults: count(members, 25 <= age <= 34)
+      num_predrive_child: count(members, ptype == 7)
+      num_nonworker_adults: count(members, ptype == 4)
+      num_university_students: count(members, ptype == 3)
+      num_fullTime_workers: count(members, pemploy == 1)
+      num_partTime_workers: count(members, pemploy == 2)
+      num_retired_adults: count(members, ptype == 5)
+      num_highschool_graduates: count(members, educ >= 9)
+      num_children_6_to_15: count(members, 6 <= age <= 15)
+      num_young_retirees: count(members, 65 <= age <= 79)
+      num_old_retirees: count(members, age >= 80)
+      non_family: HHT >= 4
+      family: (HHT >= 1) and (HHT <= 3)
+      home_is_urban: home_zone.pseudomsa <= 5     # urban_threshold
+      home_is_rural: home_zone.pseudomsa > 5      # rural_threshold
+      ebike_owner: ebike_draw < 0.008             # ebikeownership
+      # members of each type, for persons' has_* columns
+      n_preschool: count(members, ptype == 8)
+      n_driving_kid: count(members, ptype == 6)
+  persons:
+    key: person_id
+    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2, time_factor_work_draw, time_factor_nonwork_draw]
+    derived:                                    # annotate_persons.csv
+      age_16_to_19: 16 <= age <= 19
+      age_16_p: age >= 16
+      adult: age >= 18
+      male: sex == 1
+      female: sex == 2
+      has_non_worker: household.num_nonworker_adults - (ptype == 4) > 0
+      has_retiree: household.num_retired_adults - (ptype == 5) > 0
+      has_preschool_kid: household.n_preschool - (ptype == 8) > 0
+      has_driving_kid: household.n_driving_kid - (ptype == 6) > 0
+      has_school_kid: household.num_predrive_child - (ptype == 7) > 0
+      has_full_time: household.num_fullTime_workers - (pemploy == 1) > 0
+      has_part_time: household.num_partTime_workers - (pemploy == 2) > 0
+      has_university: household.num_university_students - (ptype == 3) > 0
+      student_is_employed: (ptype == 3 or ptype == 6) and (pemploy == 1 or pemploy == 2)
+      nonstudent_to_school: (ptype == 1 or ptype == 2 or ptype == 4 or ptype == 5) and (pstudent_input == 1 or pstudent_input == 2)
+      # ABM3's corrections of pstudent, the last one first: everyone up to 5 can go to preschool
+      pstudent: where(age <= 5, 1, where(ptype >= 6, 1, where(ptype == 1, 3, where(ptype == 3, 2, pstudent_input))))
+      is_student: pstudent == 1 or pstudent == 2
+      is_preschool: pstudent == 1 and age <= 5
+      is_gradeschool: pstudent == 1 and 5 < age <= 14
+      is_highschool: pstudent == 1 and age > 14
+      is_university: pstudent == 2
+      school_segment: where(is_preschool, 1, where(is_gradeschool, 2, where(is_highschool, 3, where(is_university, 4, 0))))
+      is_worker: pemploy == 1 or pemploy == 2
+      is_fulltime_worker: pemploy == 1
+      is_parttime_worker: pemploy == 2
+      home_zone_id: household.home_zone
+      # how much the person minds travel time: lognormal with mean 1 and standard deviation
+      # 0.7 (work) or 0.6 (other travel), kept within 0.1 to 10
+      time_factor_work: clip(exp(sqrt(log(1 + 0.7 * 0.7)) * time_factor_work_draw - log(1 + 0.7 * 0.7) / 2), 0.1, 10)
+      time_factor_nonwork: clip(exp(sqrt(log(1 + 0.6 * 0.6)) * time_factor_nonwork_draw - log(1 + 0.6 * 0.6) / 2), 0.1, 10)
+      # constants.yaml's soc_occupation_xwalk, by two digit SOC code; '' for people not working
+      occupation: where(soc2 < 11 or soc2 > 55, '', where(soc2 <= 23 or soc2 == 27, 'mngt_busi_scic_arts', where(soc2 == 25 or 33 <= soc2 <= 39, 'services', where(soc2 <= 31, 'health', where(soc2 <= 43, 'sales_office', where(soc2 <= 49, 'constr_maint', where(soc2 <= 53, 'prod_trans_move', 'military')))))))
+      # annotate_persons_after_hh.csv
+      is_income_less25K: household.income < 25000
+      is_income_25K_to_60K: household.income >= 25000 and household.income < 60000
+      is_income_60K_to_120K: household.income >= 60000 and household.income < 120000
+      is_income_greater60K: household.income >= 60000
+      is_income_greater120K: household.income >= 120000
+      is_non_worker_in_HH: household.num_nonworker_adults > 0
+      is_all_adults_full_time_workers: household.num_adults == household.num_fullTime_workers
+      is_pre_drive_child_in_HH: household.num_predrive_child > 0

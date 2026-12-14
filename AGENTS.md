@@ -53,24 +53,25 @@ Try the CLI on `examples/travel_loop` (one year, the common case) or `examples/u
 
 <!-- BEGIN GENERATED: map -->
 ```
-benchmarks/                                         # activitysim, aequilibrae, skims and dest_memory comparisons with results
-choicegraph/                                        # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
-choicegraph/core/                                   # general core: declarations, store, choice log, capacity, project, graph, rounds
-choicegraph/core/graph_page/                        # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
-choicegraph/extensions/                             # extensions that ship with choicegraph, one folder each
-choicegraph/extensions/activitysim/                 # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
-choicegraph/extensions/activitysim/projects/mtc/    # starter project on prototype_mtc data: a demo and parity check
-choicegraph/extensions/activitysim/projects/mwcog/  # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
-choicegraph/extensions/aequilibrae/                 # road assignment with AequilibraE, inside a demand and supply loop
-choicegraph/extensions/demography/                  # household dynamics: partner match, separation, leaving home; households.py holds the moves
-choicegraph/extensions/demography/projects/toy/     # starter project on a made-up population
-docs/                                               # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
-docs/choicegraph.md                                 # full design notes
-examples/                                           # example specs, coefficients, toy data and runnable scripts
-examples/travel_loop/                               # one year of travel with a demand and supply loop; the docs lead with it
-examples/urban/                                     # land use, demography and travel, 2026 to 2040
-scripts/                                            # repository tooling, such as update_agents_md.py
-tests/                                              # pytest suite; tiers and markers in tests/conftest.py
+benchmarks/                                          # activitysim, aequilibrae, skims and dest_memory comparisons with results
+choicegraph/                                         # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
+choicegraph/core/                                    # general core: declarations, store, choice log, capacity, project, graph, rounds
+choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
+choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
+choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
+choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
+choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
+choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
+choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
+choicegraph/extensions/demography/                   # household dynamics: partner match, separation, leaving home; households.py holds the moves
+choicegraph/extensions/demography/projects/toy/      # starter project on a made-up population
+docs/                                                # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
+docs/choicegraph.md                                  # full design notes
+examples/                                            # example specs, coefficients, toy data and runnable scripts
+examples/travel_loop/                                # one year of travel with a demand and supply loop; the docs lead with it
+examples/urban/                                      # land use, demography and travel, 2026 to 2040
+scripts/                                             # repository tooling, such as update_agents_md.py
+tests/                                               # pytest suite; tiers and markers in tests/conftest.py
 ```
 <!-- END GENERATED: map -->
 
