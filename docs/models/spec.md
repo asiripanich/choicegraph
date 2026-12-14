@@ -240,6 +240,15 @@ among 300 zones, though a chooser with one dominant zone can still be most of a 
 for that zone. When the sample model differs from the model, as it usually does, neither
 method is consistently closer.
 
+The two methods put a sampled model's logsum on different scales. With replacement the
+logsum sits about `log(draws)` above the logsum over every alternative, as ActivitySim's
+does; a Poisson sample's logsum estimates the logsum over every alternative itself. On
+MTC's workplace location (30 draws among 25 zones) the first is 3.2 too high and the
+second within 0.02. A model that reads such a logsum with a coefficient fitted to one
+scale shifts when the method changes, so check the models downstream of a sampled
+logsum before switching a project to `method: eet`, or keep `method: replacement` on
+that spec.
+
 The origin and destination kind (`activitysim.od`) draws its pairs with replacement
 whatever the project's method, and refuses `method: poisson`.
 
