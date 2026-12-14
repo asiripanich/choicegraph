@@ -43,6 +43,8 @@ from typing import TYPE_CHECKING, cast
 if TYPE_CHECKING:
     import polars as pl
 
+    from .core.reasons import Reasons
+
 NAMESPACES = {
     "chooser",  # the chooser table itself (e.g. tours)
     "person",  # related tables, declared in the data layer
@@ -332,6 +334,7 @@ class ChoiceModel:
     prepare: Prepare | None = None  # columns this model makes on its choosers
     sample: Sample | None = None  # destination models: choose among a sample of zones
     base: str | None = None  # the alternative whose [alt] coefficients are 0
+    reasons: Reasons | None = None  # whose reasons the log keeps for this model (None: the project's setting)
 
     # ---- introspection used by the engine and by tooling -----------------
     @property
@@ -727,9 +730,19 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         prepare=_parse_prepare(raw.get("prepare"), f"{where}.prepare"),
         sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
         base=base,
+        reasons=_parse_model_reasons(raw.get("reasons"), where),
     )
     _check_via(model, where)
     return model
+
+
+def _parse_model_reasons(value, where: str):
+    """A model's own reasons: (all, none, 1%, {households: [...]}), or None for the project's."""
+    if value is None:
+        return None
+    from .core.reasons import parse_reasons  # here to avoid an import cycle
+
+    return parse_reasons(value, where)
 
 
 def _check_via(model: "ChoiceModel", where: str) -> None:

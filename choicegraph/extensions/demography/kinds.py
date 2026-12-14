@@ -68,7 +68,6 @@ def couple(step, model, compiled):
         year=step.year,
         streams=step.project.streams,
         kind=step.mode,
-        explain=step.step.options.get("explain", True),
         table=step.table,
     )
     a, b = result.keys, result.options
@@ -136,7 +135,6 @@ def _named(step, model, compiled, choosers):
         year=step.year,
         streams=step.project.streams,
         kind=step.mode,
-        explain=step.step.options.get("explain", True),
     )
 
 

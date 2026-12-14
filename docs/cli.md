@@ -90,7 +90,7 @@ $ choicegraph run examples/urban --packages travel --years 2025 --mode fractiona
 | `--packages a,b` | run a subset of packages |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments |
 | `--no-base` | skip the base-year packages |
-| `--option name=value` | a data option, repeatable |
+| `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
 | `--out folder` | save the world and the choice log for `explain` and later queries |
 | `-q` | no progress output |

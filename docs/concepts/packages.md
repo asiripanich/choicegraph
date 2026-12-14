@@ -25,6 +25,10 @@ draw is keyed by chooser, so the choices are the same for any chunk size. A mode
 step can set its own `chunk_mb:` (a number, or `null` to run in one chunk). Without
 it a step runs all its choosers at once.
 
+`log: reasons:` chooses whose reasons the choice log keeps for `explain`: `all`, a
+sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` (see
+[the choice log](choice-log.md#whose-reasons-are-kept)).
+
 `skims:` maps years to skim stores; each year reads the latest store at or before
 it (see [the skims catalog](../skims.md)).
 

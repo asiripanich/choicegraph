@@ -61,15 +61,12 @@ def stops(step, model, compiled):
     if missing:
         raise SpecError(f"{where}: with: names {missing}, which {chooser} lacks")
     order = everyone.select(key, rnd, *leg)
-    explain = step.step.options.get("explain", True)
     parts, failed = [], []
     for r in sorted(order[rnd].drop_nulls().unique().to_list()):
         snap = step.snapshot  # what the rounds before set
         choosers = step.choosers(model).filter(pl.col(rnd) == r)
         data = snap.context(chooser, choosers=choosers, table=step.table)
-        res = run_named(
-            compiled, data, choosers, year=step.year, streams=step.project.streams, explain=explain, entity=entity
-        )
+        res = run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, entity=entity)
         if len(res.keys) == 0:
             continue
         ok = res.prob > 0

@@ -1,0 +1,228 @@
+"""Which choosers' reasons the choice log keeps: log: reasons: in project.yaml.
+
+Reasons say how much each utility term pulled toward the option a chooser took; they
+are what choicegraph explain reads. They come to about five rows per choice, so a full
+run of 20 million trips would keep about 600 million. reasons: chooses whose are kept:
+
+    log:
+      reasons: all                          # every chooser
+      reasons: 1%                           # a fixed sample of households, and everyone
+                                            #   and everything linked to them
+      reasons: {households: [1001, 1002]}   # these households and everything linked to them
+      reasons: none                         # no reasons
+
+A model's spec may set its own reasons: (the same values), which wins for that model,
+and `choicegraph run --option log.reasons=all` (or `=1%`, `=none`,
+`="{households: [1001]}"`) sets it for one run, over both.
+Without any, a run keeps every chooser's reasons when it has at most AUTO_ALL
+households in the base year, and a 1% sample above that.
+
+A sample and a list of ids pick households (or another entity the list names), then
+keep each chooser linked to one: its persons, their tours, the tours' trips, through
+the links the packages declare. A chooser with no link to households, such as a firm,
+is sampled on its own key. The sample is keyed by household alone (not the project's
+seed), so the same households are kept in every step, year, run and scenario.
+Choices and probabilities are logged for everyone either way; only reasons are left out.
+(Rebuilding a chooser's reasons on demand, without keeping them, is planned.)
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import numpy as np
+import polars as pl
+import yaml
+
+from ..rng import StepStream, _key
+from ..spec import SpecError
+
+if TYPE_CHECKING:
+    from .store import World
+
+SAMPLE_STREAM = StepStream(_key("log.reasons"))  # the same households whatever the seed
+AUTO_ALL = 100_000  # households in the base year up to which a run explains everyone
+AUTO_SHARE = 0.01  # the sample a bigger run explains
+ROOT = "households"  # what a sample is drawn over, when the packages declare it
+_PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
+
+
+@dataclass(frozen=True)
+class Reasons:
+    """A parsed reasons: setting. mode is all, sample, ids, none or auto."""
+
+    mode: str
+    share: float = 1.0  # sample: the share of households kept
+    ids: dict[str, tuple[int, ...]] = field(default_factory=dict)  # ids: entity -> keys
+
+    def __str__(self) -> str:
+        if self.mode == "sample":
+            return f"{100 * self.share:g}%"
+        if self.mode == "ids":
+            return ", ".join(f"{e} {list(k)}" for e, k in self.ids.items())
+        return self.mode
+
+
+AUTO = Reasons("auto")
+
+
+def parse_reasons(value, where: str) -> Reasons:
+    """all, none, a percent such as 1% or 0.5%, or a mapping of entity to ids."""
+    if value is None:
+        return AUTO
+    if isinstance(value, str) and value.lstrip().startswith("{"):  # --option log.reasons={households: [1]}
+        try:
+            value = yaml.safe_load(value)
+        except yaml.YAMLError as e:
+            raise SpecError(f"{where}: reasons: {value!r} is not a mapping such as {{households: [1001]}}") from e
+    if value is True or value == "all":
+        return Reasons("all")
+    if value is False or value == "none":
+        return Reasons("none")
+    if isinstance(value, str) and (m := _PERCENT.match(value)):
+        share = float(m.group(1)) / 100
+        if not 0 < share <= 1:
+            raise SpecError(f"{where}: reasons: {value} must be above 0% and at most 100%")
+        return Reasons("all") if share == 1 else Reasons("sample", share)
+    if isinstance(value, dict) and value:
+        ids: dict[str, tuple[int, ...]] = {}
+        for entity, keys in value.items():
+            keys = [keys] if isinstance(keys, int) and not isinstance(keys, bool) else keys
+            if (
+                not isinstance(keys, list)
+                or not keys
+                or not all(isinstance(k, int) and not isinstance(k, bool) for k in keys)
+            ):
+                raise SpecError(f"{where}: reasons: {{{entity}: ...}} takes a list of whole-number ids")
+            ids[str(entity)] = tuple(keys)
+        return Reasons("ids", ids=ids)
+    raise SpecError(
+        f"{where}: reasons: is all, none, a percent such as 1%, or ids such as {{households: [1001, 1002]}}; "
+        f"got {value!r}"
+    )
+
+
+class Scope:
+    """One model step's reasons setting, resolved on the world as of the step's year."""
+
+    def __init__(self, setting: Reasons, world: World, year: int):
+        self.setting, self.world, self.year = setting, world, year
+        self._kept: dict[str, np.ndarray | None] = {}  # chooser entity -> keys kept (None: all)
+
+    @property
+    def on(self) -> bool:
+        return self.setting.mode != "none"
+
+    def keep(self, entity: str, ids: np.ndarray) -> np.ndarray | None:
+        """Which of these choosers (ids of entity) get reasons: a mask, or None for all."""
+        mode = self.setting.mode
+        if mode == "all":
+            return None
+        ids = np.asarray(ids, np.int64)
+        if mode == "none":
+            return np.zeros(len(ids), bool)
+        if entity not in self._kept:
+            self._kept[entity] = self._resolve(entity)
+        kept = self._kept[entity]
+        if kept is None:  # sampled on the choosers' own keys: no table needed
+            return self._draw(ids) < self.setting.share
+        return np.isin(ids, kept)
+
+    def _draw(self, keys: np.ndarray) -> np.ndarray:
+        return SAMPLE_STREAM.uniform(keys)[:, 0]
+
+    def _resolve(self, entity: str) -> np.ndarray | None:
+        """The keys of entity that get reasons this year (None: sample the choosers' own keys)."""
+        decl = self.world.decl
+        if self.setting.mode == "sample":
+            hops = _path(decl, entity, ROOT) if ROOT in decl.entities and entity in decl.entities else None
+            if not hops:  # households themselves, or no link to them
+                return None
+            keys, roots = self._linked(entity, hops)
+            linked = roots.is_not_null().to_numpy()
+            picked = self._draw(roots.fill_null(0).to_numpy()) < self.setting.share
+            return keys[linked & picked]
+        out = []
+        for target, wanted in self.setting.ids.items():
+            hops = _path(decl, entity, target) if entity in decl.entities else None
+            if hops is None:
+                continue  # these choosers are not linked to that entity
+            keys, roots = self._linked(entity, hops)
+            hit = roots.is_in(pl.Series(wanted, dtype=pl.Int64).implode()).fill_null(False).to_numpy()
+            out.append(keys[hit])
+        return np.unique(np.concatenate(out)) if out else np.empty(0, np.int64)
+
+    def _linked(self, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
+        """Every row of entity this year, with the key it reaches through the links in hops."""
+        snap = self.world.snapshot(self.year)
+        decl = self.world.decl
+        key = decl.entities[entity].key
+        t = snap.table(entity)
+        cur = t.select(pl.col(key).alias("_row"), pl.col(key).alias("_at"))
+        source = entity
+        for name in hops:
+            link = decl.link(source, name)
+            assert link is not None
+            k = decl.entities[source].key
+            step = snap.table(source).select(pl.col(k).alias("_at"), pl.col(name).alias("_next"))
+            cur = cur.join(step, on="_at", how="left").drop("_at").rename({"_next": "_at"})
+            source = link.target
+        return cur["_row"].to_numpy().astype(np.int64), cur["_at"].cast(pl.Int64)
+
+
+def _path(decl, entity: str, target: str) -> list[str] | None:
+    """Link names from entity to target through links to one row (shortest), or None."""
+    if entity == target:
+        return []
+    frontier: list[tuple[str, list[str]]] = [(entity, [])]
+    seen = {entity}
+    while frontier:
+        nxt = []
+        for e, path in frontier:
+            for link in decl.one_links(e):
+                if link.target == target:
+                    return [*path, link.name]
+                if link.target not in seen:
+                    seen.add(link.target)
+                    nxt.append((link.target, [*path, link.name]))
+        frontier = nxt
+    return None
+
+
+def resolve_auto(setting: Reasons, world: World, base_year: int) -> Reasons:
+    """auto as all or a sample, by how many households the base year has."""
+    if setting.mode != "auto":
+        return setting
+    if ROOT not in world.decl.entities:
+        return Reasons("all")
+    try:
+        n = world.snapshot(base_year).raw(ROOT).height
+    except KeyError:
+        return Reasons("all")
+    return Reasons("all") if n <= AUTO_ALL else Reasons("sample", AUTO_SHARE)
+
+
+# The scope of the model step running now, set by the project around each step, so every
+# kind that logs reasons (run_named, run_entity, run_match) keeps the same choosers.
+SCOPE: ContextVar[Scope | None] = ContextVar("reasons_scope", default=None)
+
+
+@contextmanager
+def logging_reasons(scope: Scope | None) -> Iterator[None]:
+    token = SCOPE.set(scope)
+    try:
+        yield
+    finally:
+        SCOPE.reset(token)
+
+
+def keep_mask(entity: str, ids: np.ndarray) -> np.ndarray | None:
+    """The running step's choosers that get reasons: a mask over ids, or None for all
+    (also outside a project, where a model run on its own explains everyone)."""
+    scope = SCOPE.get()
+    return None if scope is None else scope.keep(entity, ids)

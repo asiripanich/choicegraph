@@ -109,7 +109,6 @@ def run_rounds(
     *,
     year: int,
     streams,
-    explain: bool = True,
     members: pl.DataFrame | None = None,
     last: dict | None = None,
 ) -> ChoiceResult:
@@ -143,7 +142,7 @@ def run_rounds(
             m = members.filter(pl.col("owner").is_in(df[id_col].implode()))
             group = tt.union(df[id_col].to_numpy(), m["owner"].to_numpy(), m["member"].to_numpy(), tt)
             data.timetables = {**data.timetables, "tt": (group, id_col)}
-        res = run_named(compiled, data, df, year=year, streams=streams, kind="micro", explain=explain)
+        res = run_named(compiled, data, df, year=year, streams=streams, kind="micro")
         if len(res.keys) == 0:
             continue
         chosen = df.join(
