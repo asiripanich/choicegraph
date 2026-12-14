@@ -186,6 +186,15 @@ class Replay:
         ):
             world.link(source, df[column].to_numpy(), df[target].to_numpy(), YEAR)
 
+    def windows(self, step: str) -> None:
+        """Set the persons' time windows to what they were just before a step, and forget the tours
+        that earlier checks scheduled."""
+        cg, df = self.cg, self.ref.table("person_windows", step, before=True)
+        cg._timetables.clear()
+        cg._chains.clear()
+        ctx = StepContext(cg, self.packages["activitysim"], self.packages["activitysim"].steps[0], YEAR, "micro")
+        ctx.timetable("persons", "tdd_alts").set_windows(df["person_id"], df.drop("person_id").to_numpy())
+
     @staticmethod
     def _vehicles(df: pl.DataFrame) -> pl.DataFrame:
         kind = pl.col("vehicle_type").cast(pl.String).str.split("_")
@@ -533,8 +542,7 @@ def schedule(step_name: str, skips: dict[str, int]):
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
         cg, pkg = run.cg, run.packages["activitysim"]
-        cg._timetables.clear()
-        cg._chains.clear()
+        run.windows(step_name)
         theirs, streams = run.ref.table("tours", step_name).select("tour_id", "start", "end"), cg.streams
         n, differ = 0, 0
         for name, skip in skips.items():
@@ -752,6 +760,7 @@ CHECKS = {
     "joint_tour_participation": participation,
     "joint_tour_destination": tour_destination("joint_tour_destination"),
     "external_joint_tour_destination": tour_destination("external_joint_tour_destination", external=True),
+    "joint_tour_scheduling": schedule("joint_tour_scheduling", {"joint_tour_scheduling": 0}),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 
