@@ -30,7 +30,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
+from .matrices import DEMAND_SCHEMA
+
 if TYPE_CHECKING:
+    from .matrices import OdMatrices
     from .store import World
 
 _WHOLE = re.compile(r"-?\d+")
@@ -57,6 +60,17 @@ SKIMS_SCHEMA = {
     "version_digest": pl.String,
     "iteration": pl.Int32,  # the version's iteration (1, 2, ... in a demand-supply loop)
 }
+LOOP_SCHEMA = {  # one row per loop iteration; numbers a step reports (gap, vehicle_hours) add columns
+    "run": pl.String,
+    "year": pl.Int32,
+    "loop": pl.String,
+    "iteration": pl.Int32,
+    "demand_change": pl.Float64,  # sum |trips - previous average| / previous average's trips (null on the first)
+    "trips": pl.Float64,  # the averaged matrices' total after the iteration
+    "skim_change": pl.Float64,  # the largest change in any skim cell a step wrote (null: none written)
+    "converged": pl.Boolean,  # demand_change fell under until: on this iteration
+}
+LOOP_COLUMNS = frozenset(LOOP_SCHEMA)
 REASON_SCHEMA = {
     "run": pl.String,
     "year": pl.Int32,
@@ -87,6 +101,8 @@ class ChoiceLog:
         self._frame: pl.DataFrame | None = None
         self._reason_frame: pl.DataFrame | None = None
         self._skims: dict[tuple[str, int, str], dict] = {}  # (run, year, model) -> skims read
+        self._loops: dict[tuple[str, int, str], list[dict]] = {}  # (run, year, loop) -> a row per iteration
+        self._demand: dict[tuple[str, int, str], pl.DataFrame] = {}  # (run, year, name) -> a loop's final matrices
 
     # ---------------------------------------------------------------- writes
     def record(
@@ -160,7 +176,36 @@ class ChoiceLog:
             self._skims[(run, year, model)] = used
         self._frame = self._reason_frame = None
 
+    def record_loop(self, *, run: str, year: int, loop: str, iteration: int, reported: dict, **row) -> None:
+        """One iteration of a loop: a re-run of the year starts the loop's rows afresh."""
+        rows = [] if iteration == 1 else self._loops.get((run, year, loop), [])
+        self._loops[(run, year, loop)] = [
+            *rows,
+            {"run": run, "year": year, "loop": loop, "iteration": iteration, **row, **reported},
+        ]
+
+    def record_demand(self, run: str, year: int, matrices: "OdMatrices") -> None:
+        """A loop's final averaged matrices: the demand its last assignment saw."""
+        df = matrices.frame().with_columns(
+            pl.lit(run).alias("run"), pl.lit(year, pl.Int32).alias("year"), pl.lit(matrices.name).alias("name")
+        )
+        self._demand[(run, year, matrices.name)] = df.select(list(DEMAND_SCHEMA))
+
     # ---------------------------------------------------------------- reads
+    @property
+    def loops(self) -> pl.DataFrame:
+        """Each loop iteration: demand change, total trips, the largest skim change and any
+        numbers its steps reported (step.report), so a modeller sees whether it settled."""
+        parts = [pl.DataFrame(rows).cast({k: v for k, v in LOOP_SCHEMA.items()}) for rows in self._loops.values()]
+        frame = pl.concat([pl.DataFrame(schema=LOOP_SCHEMA), *parts], how="diagonal_relaxed")
+        return frame
+
+    @property
+    def demand(self) -> pl.DataFrame:
+        """The final averaged matrices of each loop, by year: name, class, period,
+        origin, destination, trips (cells with trips only)."""
+        return pl.concat([pl.DataFrame(schema=DEMAND_SCHEMA), *self._demand.values()])
+
     @property
     def skims(self) -> pl.DataFrame:
         """The skims each model read in each run and year: the catalog year, the store
@@ -235,6 +280,8 @@ class ChoiceLog:
         self.reasons.write_parquet(folder / "reasons.parquet")
         (folder / "models.json").write_text(json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1))
         self.skims.write_parquet(folder / "skims.parquet")
+        self.loops.write_parquet(folder / "loops.parquet")
+        self.demand.write_parquet(folder / "demand.parquet")
 
     @classmethod
     def load(cls, folder: str | Path) -> "ChoiceLog":
@@ -245,6 +292,14 @@ class ChoiceLog:
         log._reasons = [r] if r.height else []
         for row in pl.read_parquet(folder / "skims.parquet").iter_rows(named=True):
             log._skims[(row.pop("run"), row.pop("year"), row.pop("model"))] = row
+        for (run, year, loop), rows in pl.read_parquet(folder / "loops.parquet").group_by(
+            "run", "year", "loop", maintain_order=True
+        ):
+            log._loops[(str(run), int(year), str(loop))] = rows.to_dicts()
+        for (run, year, name), rows in pl.read_parquet(folder / "demand.parquet").group_by(
+            "run", "year", "name", maintain_order=True
+        ):
+            log._demand[(str(run), int(year), str(name))] = rows
         return log
 
 

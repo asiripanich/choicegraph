@@ -56,6 +56,12 @@ year, the store folder and its digest, and any skim version a step wrote that
 year with its digest and iteration (see [the skims catalog](../skims.md)). It
 is saved next to the choices as `skims.parquet`.
 
+A [demand and supply loop](../models/loops.md) adds two tables: `log.loops`, one
+row per iteration with its demand change, total trips, largest skim change and
+the numbers its steps reported, and `log.demand`, the final averaged
+origin-destination matrices the last assignment loaded. They are saved as
+`loops.parquet` and `demand.parquet`. The choices kept are the last iteration's.
+
 ## Planned
 
 :::{note}
