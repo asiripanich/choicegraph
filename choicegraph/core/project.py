@@ -67,7 +67,17 @@ from .choice import (
 from . import expr as cexpr
 from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
-from .decl import OD_MATRICES, Declarations, LoopDecl, PackageDecl, StepDecl, chunk_mb, load_package, step_model
+from .decl import (
+    DEFAULT_CHUNK_MB,
+    OD_MATRICES,
+    Declarations,
+    LoopDecl,
+    PackageDecl,
+    StepDecl,
+    chunk_mb,
+    load_package,
+    step_model,
+)
 from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
@@ -95,7 +105,7 @@ class ProjectDecl:
     base: list[str] = field(default_factory=list)  # packages run in the base year
     each_year: list[str] = field(default_factory=list)  # packages run every year, in order
     years: tuple[int, int] | None = None  # first and last simulated year
-    chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
+    chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
     reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
@@ -131,7 +141,7 @@ class ProjectDecl:
                 base,
                 each,
                 parse_years(run.get("years"), base_year),
-                chunk_mb(raw.get("chunk_mb"), "project.yaml"),
+                chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
                 _parse_log(raw.get("log"), "project.yaml"),
                 _parse_method(raw.get("method"), "project.yaml"),

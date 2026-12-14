@@ -205,6 +205,9 @@ class PackageDecl:
             raise SpecError(f"package {self.name}: {mod}.py has no function {fn!r}") from None
 
 
+DEFAULT_CHUNK_MB = 256.0  # the memory budget of a model step where project.yaml gives none
+
+
 def chunk_mb(value, where: str) -> float | None:
     """A memory budget in megabytes: a number above 0, or null for no chunking."""
     if value is None:
