@@ -250,11 +250,14 @@ def plain(step_name: str, column: str, label: str | None = None, table: str = "p
     return check
 
 
-def two_zone_picks(zones: pl.DataFrame, sample, size: np.ndarray, closed: np.ndarray, rand, draws: int = 30):
+def two_zone_picks(
+    zones: pl.DataFrame, sample, size: np.ndarray, closed: np.ndarray, rand, draws: int = 30, unsized=()
+):
     """ActivitySim's sample for a destination model with two zone levels, from the sample model
     bound by choicegraph: draw large zones by their summed size, then in each a small zone by its
     size. size and closed (by shadow pricing) are (choosers, small zones); rand(i, n) gives n
-    uniform draws of chooser i. Returns the times each small zone was drawn, the probability
+    uniform draws of chooser i. unsized: choosers whose large zones ActivitySim draws by distance
+    alone. Returns the times each small zone was drawn, the probability
     ActivitySim corrects for, and how many draws each chooser used."""
     taz, at = np.unique(zones["TAZ"].to_numpy(), return_inverse=True)
     order = np.lexsort((zones["zone_id"].to_numpy(), at))  # small zones by large zone, then number
@@ -267,7 +270,7 @@ def two_zone_picks(zones: pl.DataFrame, sample, size: np.ndarray, closed: np.nda
         kept = np.flatnonzero(total > 0)
         dist = np.full(len(taz), -np.inf)
         dist[at[size[i] > 0]] = U[i, size[i] > 0]
-        u = np.where(left[kept] > 0, dist[kept] + np.log1p(total[kept]), -np.inf)
+        u = np.where(left[kept] > 0, dist[kept] + (0 if i in unsized else np.log1p(total[kept])), -np.inf)
         p = np.exp(u - u.max())
         p /= p.sum()
         n = min(draws, len(kept))
@@ -348,6 +351,47 @@ def participation(run: Replay, model: str) -> tuple[int, int]:
     return len(tour), int((going != np.isin(bound_ids, theirs)).sum())
 
 
+def tour_destination(step_name: str):
+    """A check of a tour destination model with ActivitySim's two-zone sampling: the zone each tour
+    chooses and the logsum over its sampled zones, which moves with any of their utilities."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        zones = run.cg.world.snapshot(YEAR).table("zones")
+        prng, base, done = np.random.RandomState(), _hash32("tours") + _hash32(step_name), {}
+
+        def picks(sample):
+            table = sample.compiled.coefficients.filter(pl.col("name").str.starts_with("size_"))
+            w = {(n[5:], str(i)): float(v) for n, i, v in table.select("name", "index", "value").iter_rows()}
+            names = sorted({n for n, _ in w})
+            attr = zones.select(names).to_numpy().astype(float)
+            types = sample.choosers["tour_purpose"].cast(pl.String).to_list()
+            size = np.array([attr @ np.array([w.get((n, t), w.get((n, "*"), 0.0)) for n in names]) for t in types])
+
+            def rand(i: int, n: int) -> np.ndarray:
+                prng.seed((base + int(sample.ids[i])) % (1 << 32))
+                return prng.rand(n)
+
+            unsized = {i for i, t in enumerate(types) if t == "escort"}
+            counts, prob, used = two_zone_picks(zones, sample, size, np.zeros(size.shape, bool), rand, unsized=unsized)
+            done.update(zip(sample.ids.tolist(), used.tolist(), strict=True))
+            return counts, prob, wait_draws("tours", step_name, sample.ids, used)
+
+        _, ids, bound = run.bind(model, picks=picks)
+        u = np.array([uniform("tours", step_name, [i], skip=done[i] + 6)[0] for i in ids.tolist()])
+        ours = pl.DataFrame(
+            {"tour_id": ids, "ours": bound.alt_ids[choose(bound.probabilities(), u)], "logsum": bound.logsums()}
+        )
+        theirs = run.ref.table("tours", step_name).select("tour_id", "destination", "destination_logsum")
+        got = ours.join(theirs, on="tour_id")
+        off = (got["logsum"] - got["destination_logsum"]).abs()
+        print(f"  logsums differ by at most {off.max():.2g}, by over 0.001 for {(off > 1e-3).sum()}")
+        run.got = got
+        return len(ids), got.filter((pl.col("ours") != pl.col("destination")) | (off > 1e-3)).height
+
+    return check
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -366,6 +410,7 @@ CHECKS = {
         "external_joint_tour_identification", "is_external_tour", "external", "tours"
     ),
     "joint_tour_participation": participation,
+    "joint_tour_destination": tour_destination("joint_tour_destination"),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

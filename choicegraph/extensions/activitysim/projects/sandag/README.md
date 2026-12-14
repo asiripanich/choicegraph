@@ -43,6 +43,7 @@ zones, and a store between all of them would be thousands of gigabytes.
 | joint_tour_frequency_composition | `models/joint_tour_frequency_composition.yaml` | Every choice is the same with ActivitySim's own random draws (14 households) |
 | external_joint_tour_identification | `models/external_tour_identification.yaml` | Every choice is the same (19 joint tours, 2 of them external) |
 | joint_tour_participation | `models/joint_tour_participation.yaml` | The same 38 people go. All were in households of two, who must both go, so the draws decide nothing; the probabilities equal those of ABM3's own spec for made-up parties of every kind in all 100 households |
+| joint_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sampled zones and draws every choice is the same (17 tours within the region) and the logsums agree to 3e-7 |
 
 The whole project does not run end to end yet: the models above read work places and
 destination choice logsums, whose models come next (tour mode choice, then school, workplace

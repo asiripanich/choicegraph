@@ -1,0 +1,207 @@
+name,index,value,note
+dist,*,0,
+dist,escort,-1.09538,
+dist,shopping,-0.27116,
+dist,eatout,0.10041,
+dist,othmaint,-0.03745,
+dist,social,-0.08731,
+dist,othdiscr,0.57603,
+dist_sqrd,*,0,
+dist_sqrd,escort,0.022130838,
+dist_sqrd,shopping,-0.003098511,
+dist_sqrd,eatout,-0.029120711,
+dist_sqrd,othmaint,-0.007959,
+dist_sqrd,social,-0.003052,
+dist_sqrd,othdiscr,-0.065310929,
+dist_cubed,*,0,
+dist_cubed,eatout,0.000647926,
+dist_cubed,othdiscr,0.001719762,
+dist_log,*,0,
+dist_log,shopping,-0.229414306,
+dist_log,eatout,-0.664600521,
+dist_log,social,-0.430261,
+dist_log,othdiscr,-1.524851692,
+dist_escort_low_income,,0.157496938,
+dist_escort_age_56_to_64,,0.189508203,
+dist_escort_age_65_up,,0.309309986,
+dist_social_low_income,,0.038684,
+dist_othmaint_age_16_to_24,,-0.503857,
+mode_logsum,*,0.5,
+mode_logsum,social|othdiscr,0.4,
+calib_dist,*/*,0,
+calib_dist_sqrd,*,0,
+calib_dist_cubed,*,0,
+calib_dist_log,*,0,
+calib_dist,escort/*,-0.0983575,-0.2321275 + 0.13377
+calib_dist,shopping/indiv,0.05,
+calib_dist,shopping/joint,0.1,
+calib_dist,eatout/*,0.8713,
+calib_dist,othmaint/indiv,0.05,
+calib_dist,othmaint/joint,0.1,
+calib_dist,social/*,0.8713,
+calib_dist,othdiscr/*,0.8713,
+calib_dist_sqrd,escort,0.065895654,-0.007376946 + 0.0732726
+calib_dist_sqrd,shopping,-0.0005121,
+calib_dist_sqrd,eatout,-0.0353,
+calib_dist_sqrd,othmaint,-0.0005,
+calib_dist_sqrd,social,-0.0353,
+calib_dist_sqrd,othdiscr,-0.0353,
+calib_dist_cubed,escort,-0.0026709,
+calib_dist_cubed,shopping,-7.584e-05,
+calib_dist_cubed,eatout,0.0004,
+calib_dist_cubed,othmaint,-0.0001,
+calib_dist_cubed,social,0.0004,
+calib_dist_cubed,othdiscr,0.0004,
+calib_dist_log,escort,-0.0526,-0.0801 - 0.1373 + 0.1648
+calib_escort_past_20_miles,,-3.16909667868,-20 * 0.13377 - log(20) * 0.1648
+near_dist,*,0,
+near_dist,shopping,0.5816206,
+near_dist,eatout,-0.19,
+near_dist,othmaint,0.2641,
+near_dist,othdiscr,0.2181,
+near_dist_sqrd,*,0,
+near_dist_sqrd,shopping,-0.1357403,
+near_dist_sqrd,eatout,0.0333,
+near_dist_sqrd,othmaint,-0.0396,
+near_dist_sqrd,othdiscr,-0.0523,
+near_dist_cubed,*,0,
+near_dist_cubed,shopping,0.0090424,
+near_dist_cubed,eatout,-0.001,
+near_dist_cubed,othmaint,0.0023,
+near_dist_cubed,othdiscr,0.0027,
+near_dist_log,*/*,0,
+near_dist_log,shopping/*,-1.571327,-1.332207 - 0.23912
+near_dist_log,eatout/*,-2.6059,-0.2569 - 2.349
+near_dist_log,othmaint/indiv,-1.6688,-1.4297 - 0.2391
+near_dist_log,othmaint/joint,-1.4297,
+near_dist_log,social/*,-2.349,
+near_dist_log,othdiscr/*,-2.5373,-0.1883 - 2.349
+dist_within_5,*,0,
+dist_within_5,eatout,0.107,
+dist_within_5,social,0.107,
+dist_within_5,othdiscr,0.107,
+miles_0_1,*/*,0,
+miles_0_1,escort/*,0.12498945424,-0.1714 + 0.222 + 0.07438945424
+miles_0_1,shopping/indiv,-1.78769269728,-0.3477 - 0.3386 - 1.10139269728
+miles_0_1,shopping/joint,-0.715222473086,-0.3477 - 0.137065295 - 0.3386 + 0.108142821914
+miles_0_1,eatout/indiv,-1.25465445548,0.1074 - 0.7869 - 0.0563 - 0.518854455483
+miles_0_1,eatout/joint,-1.53545310209,0.1074 - 0.7869 - 0.4739 - 0.0563 - 0.32575310209
+miles_0_1,othmaint/indiv,-1.46139269728,-0.0214 - 0.3386 - 1.10139269728
+miles_0_1,othmaint/joint,-0.388957178086,-0.0214 - 0.1371 - 0.3386 + 0.108142821914
+miles_0_1,social/indiv,-0.292354455483,1.0697 - 0.7869 - 0.0563 - 0.518854455483
+miles_0_1,social/joint,-0.57315310209,1.0697 - 0.7869 - 0.4739 - 0.0563 - 0.32575310209
+miles_0_1,othdiscr/indiv,-1.36205445548,-0.7869 - 0.0563 - 0.518854455483
+miles_0_1,othdiscr/joint,-1.64285310209,-0.7869 - 0.4739 - 0.0563 - 0.32575310209
+miles_1_2,*/*,0,
+miles_1_2,escort/*,0.13768945424,-0.0966 + 0.1599 + 0.07438945424
+miles_1_2,shopping/indiv,-1.23232649028,-0.2341 + 0.380266207 - 0.2771 - 1.10139269728
+miles_1_2,shopping/joint,-0.792285907086,-0.2341 - 0.389228729 - 0.2771 + 0.108142821914
+miles_1_2,eatout/indiv,-0.056154455483,0.5209 - 0.0582 - 0.518854455483
+miles_1_2,eatout/joint,-0.16345310209,0.5209 - 0.3004 - 0.0582 - 0.32575310209
+miles_1_2,othmaint/indiv,-1.19199269728,-0.1938 + 0.3803 - 0.2771 - 1.10139269728
+miles_1_2,othmaint/joint,-0.751957178086,-0.1938 - 0.3892 - 0.2771 + 0.108142821914
+miles_1_2,social/indiv,0.513745544517,0.5699 + 0.5209 - 0.0582 - 0.518854455483
+miles_1_2,social/joint,0.40644689791,0.5699 + 0.5209 - 0.3004 - 0.0582 - 0.32575310209
+miles_1_2,othdiscr/indiv,-0.056154455483,0.5209 - 0.0582 - 0.518854455483
+miles_1_2,othdiscr/joint,-0.16345310209,0.5209 - 0.3004 - 0.0582 - 0.32575310209
+miles_2_3,*/*,0,
+miles_2_3,escort/*,0.17792637707,-0.0739 - 0.0749 + 0.32672637707
+miles_2_3,shopping/indiv,-0.22836314921,-0.0208 + 0.233495387 - 0.3181 - 0.12295853621
+miles_2_3,shopping/joint,-0.564562084233,-0.0208 - 0.3181 - 0.225662084233
+miles_2_3,eatout/indiv,0.260214247979,-0.1056 + 0.365814247979
+miles_2_3,eatout/joint,0.682231111809,-0.1056 + 0.787831111809
+miles_2_3,othmaint/indiv,-0.20755853621,0.2335 - 0.3181 - 0.12295853621
+miles_2_3,othmaint/joint,-0.543762084233,-0.3181 - 0.225662084233
+miles_2_3,social/indiv,0.820714247979,0.5605 - 0.1056 + 0.365814247979
+miles_2_3,social/joint,1.24273111181,0.5605 - 0.1056 + 0.787831111809
+miles_2_3,othdiscr/indiv,0.820714247979,0.5605 - 0.1056 + 0.365814247979
+miles_2_3,othdiscr/joint,1.24273111181,0.5605 - 0.1056 + 0.787831111809
+miles_3_4,*/*,0,
+miles_3_4,escort/*,0.31722637707,-0.0095 + 0.32672637707
+miles_3_4,shopping/indiv,-0.37995853621,-0.0208 - 0.2362 - 0.12295853621
+miles_3_4,shopping/joint,-0.482662084233,-0.0208 - 0.2362 - 0.225662084233
+miles_3_4,eatout/indiv,0.339614247979,-0.0262 + 0.365814247979
+miles_3_4,eatout/joint,0.761631111809,-0.0262 + 0.787831111809
+miles_3_4,othmaint/indiv,-0.35915853621,-0.2362 - 0.12295853621
+miles_3_4,othmaint/joint,-0.461862084233,-0.2362 - 0.225662084233
+miles_3_4,social/indiv,0.476714247979,0.1371 - 0.0262 + 0.365814247979
+miles_3_4,social/joint,0.898731111809,0.1371 - 0.0262 + 0.787831111809
+miles_3_4,othdiscr/indiv,0.476714247979,0.1371 - 0.0262 + 0.365814247979
+miles_3_4,othdiscr/joint,0.898731111809,0.1371 - 0.0262 + 0.787831111809
+miles_4_5,*/*,0,
+miles_4_5,escort/*,0.32672637707,
+miles_4_5,shopping/indiv,-0.32192816821,-0.0208 - 0.178169632 - 0.12295853621
+miles_4_5,shopping/joint,-0.424631716233,-0.0208 - 0.178169632 - 0.225662084233
+miles_4_5,eatout/indiv,0.338814247979,-0.027 + 0.365814247979
+miles_4_5,eatout/joint,0.760831111809,-0.027 + 0.787831111809
+miles_4_5,othmaint/indiv,-0.12295853621,
+miles_4_5,othmaint/joint,-0.225662084233,
+miles_4_5,social/indiv,0.338814247979,-0.027 + 0.365814247979
+miles_4_5,social/joint,0.760831111809,-0.027 + 0.787831111809
+miles_4_5,othdiscr/indiv,0.338814247979,-0.027 + 0.365814247979
+miles_4_5,othdiscr/joint,0.760831111809,-0.027 + 0.787831111809
+miles_5_10,*/*,0,
+miles_5_10,escort/*,0.326813584038,
+miles_5_10,shopping/indiv,1.26159426629,
+miles_5_10,shopping/joint,0.264516147215,
+miles_5_10,eatout/indiv,0.970850923095,
+miles_5_10,eatout/joint,0.756670735572,
+miles_5_10,othmaint/indiv,1.26159426629,
+miles_5_10,othmaint/joint,0.264516147215,
+miles_5_10,social/indiv,0.970850923095,
+miles_5_10,social/joint,0.756670735572,
+miles_5_10,othdiscr/indiv,0.970850923095,
+miles_5_10,othdiscr/joint,0.756670735572,
+miles_10_up,*/*,0,
+miles_10_up,escort/*,-1.21016011689,
+miles_10_up,shopping/indiv,2.24467193178,
+miles_10_up,shopping/joint,1.16234894498,
+miles_10_up,eatout/indiv,1.74497301882,
+miles_10_up,eatout/joint,0.175800637678,
+miles_10_up,othmaint/indiv,2.24467193178,
+miles_10_up,othmaint/joint,1.16234894498,
+miles_10_up,social/indiv,1.74497301882,
+miles_10_up,social/joint,0.175800637678,
+miles_10_up,othdiscr/indiv,1.74497301882,
+miles_10_up,othdiscr/joint,0.175800637678,
+size_hh,*,0,
+size_hh,escort,1,
+size_hh,eatout,0.5512,
+size_hh,social,0.3006,
+size_hh,othdiscr,0.04333,
+size_emp_accm,*,0,
+size_emp_accm,othdiscr,0.03453,
+size_emp_bus_svcs,*,0,
+size_emp_bus_svcs,othmaint,0.42255,
+size_emp_bus_svcs,othdiscr,0.004465,
+size_emp_ent,*,0,
+size_emp_ent,othdiscr,0.20337,
+size_emp_fin_res_mgm,*,0,
+size_emp_fin_res_mgm,othdiscr,0.004465,
+size_emp_food,*,0,
+size_emp_food,eatout,1,
+size_emp_food,social,0.1,
+size_emp_food,othdiscr,0.15911,
+size_emp_gov,*,0,
+size_emp_gov,othmaint,0.24001,
+size_emp_gov,othdiscr,0.005953,
+size_emp_hlth,*,0,
+size_emp_hlth,othmaint,0.42255,
+size_emp_oth,*,0,
+size_emp_oth,othdiscr,1,
+size_emp_ret,*,0,
+size_emp_ret,shopping,1,
+size_emp_ret,othmaint,1.60296,
+size_emp_ret,othdiscr,0.042025,
+size_emp_total,*,0,
+size_emp_total,escort,1,
+size_enrollgradekto8,*,0,
+size_enrollgradekto8,othdiscr,0.03167,
+size_enrollgrade9to12,*,0,
+size_enrollgrade9to12,othdiscr,0.05136,
+size_collegeenroll,*,0,
+size_collegeenroll,othdiscr,0.02258,
+size_parkactive,*,0,
+size_parkactive,othdiscr,3.71685,
+size_beachactive,*,0,
+size_beachactive,othdiscr,6,

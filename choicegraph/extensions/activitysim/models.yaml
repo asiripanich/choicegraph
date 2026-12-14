@@ -178,6 +178,7 @@ models:
       among a sample of zones with the tour type's size term and the tour mode choice
       logsum of each zone. Sets the tours' destination link.
     choosers: tours
+    filter: chooser.tour_category == 'joint'
     link: destination
   non_mandatory_tour_frequency:
     description: >
@@ -203,6 +204,7 @@ models:
       size term and the tour mode choice logsum of each zone. Sets the tours' destination
       link.
     choosers: tours
+    filter: chooser.tour_category == 'non_mandatory'
     link: destination
   non_mandatory_tour_scheduling:
     description: >
