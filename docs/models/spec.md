@@ -220,6 +220,38 @@ probability in the sample model); alternatives not drawn are unavailable, and lo
 are worked out for drawn pairs only. The draws come from the model's own random
 stream, so they depend only on the chooser.
 
+`method: poisson` samples another way: each alternative is in a chooser's sample on its
+own draw, with the probability it had of being drawn at least once,
+`q = 1 - (1 - prob) ** draws`, and its utility gains `-log(q)`. `draws` is the number of
+draws the chooser would have made: `size`, or fewer as described above. The draw belongs
+to the chooser and the alternative, so a zone stays in or out of a chooser's sample when
+other zones change, where draws with replacement reshuffle the whole sample. That keeps a
+scenario's differences down to what the scenario changed, which is why a micro model step
+in a project with `method: eet` samples this way unless the spec says
+`method: replacement`. A chooser whose sample comes up empty takes the alternatives the
+sample model likes best, as many as they would have drawn; with 30 draws that all but
+never happens.
+
+How close each method comes to a choice among every zone depends on the sample model.
+When it is the model itself, drawing with replacement is exact and the Poisson sample is
+a little off: up to 1.5 percentage points on a zone's share with 4 draws among the 8
+zones of the test data, and under a tenth of a point on aggregate shares with 30 draws
+among 300 zones, though a chooser with one dominant zone can still be most of a point off
+for that zone. When the sample model differs from the model, as it usually does, neither
+method is consistently closer.
+
+The two methods put a sampled model's logsum on different scales. With replacement the
+logsum sits about `log(draws)` above the logsum over every alternative, as ActivitySim's
+does; a Poisson sample's logsum estimates the logsum over every alternative itself. On
+MTC's workplace location (30 draws among 25 zones) the first is 3.2 too high and the
+second within 0.02. A model that reads such a logsum with a coefficient fitted to one
+scale shifts when the method changes, so check the models downstream of a sampled
+logsum before switching a project to `method: eet`, or keep `method: replacement` on
+that spec.
+
+The origin and destination kind (`activitysim.od`) draws its pairs with replacement
+whatever the project's method, and refuses `method: poisson`.
+
 ## Names in expressions
 
 | name | reads |

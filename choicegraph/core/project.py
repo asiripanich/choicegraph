@@ -547,7 +547,9 @@ class Project:
         choosers = self._prepare(model, ctx, snap)
         data = snap.context(model.choosers, choosers=choosers, table=ctx.table)
         draws = self.streams.step(f"{model.name}.sample@{year}") if model.sample else None
-        bound = compiled.bind(data, choosers, draws=draws)
+        # the sample the step's choices would take (run_named): poisson under method: eet
+        method = "poisson" if self.decl.method == "eet" else None
+        bound = compiled.bind(data, choosers, draws=draws, sample_method=method)
         return pl.DataFrame({"key": bound.ids.astype(np.int64), "logsum": bound.logsums()})
 
     def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:

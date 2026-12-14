@@ -173,3 +173,11 @@ def test_errors_name_what_is_wrong(tmp_path):
         run(make(tmp_path / "d", od=OD.replace("od: {orig: chooser.origin}", "od: {orig: 1}")))
     with pytest.raises(SpecError, match="named <start>_<end>"):
         run(make(tmp_path / "e", probs=PROBS.replace("1_3", "late")))
+
+
+def test_a_poisson_sample_is_refused(tmp_path):
+    proj = make(tmp_path, sample=4)
+    path = proj / "packages" / "activitysim" / "models" / "od.yaml"
+    path.write_text(path.read_text().replace("spec: od_sample.yaml}", "spec: od_sample.yaml, method: poisson}"))
+    with pytest.raises(SpecError, match="draws its origin and destination pairs with replacement"):
+        run(proj)

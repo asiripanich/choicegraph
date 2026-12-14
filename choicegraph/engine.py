@@ -43,6 +43,7 @@ from .rng import (
 )
 from .shadow import ALL, ShadowPrices, scale_targets
 from .spec import (
+    SAMPLE_METHODS,
     SCALE,
     ALT,
     SKIM_NS,
@@ -502,6 +503,7 @@ class CompiledModel:
         unit: str | None = None,
         draws: StepStream | None = None,
         picks: tuple[np.ndarray, np.ndarray] | None = None,
+        sample_method: str | None = None,
     ) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
@@ -509,14 +511,18 @@ class CompiledModel:
         stream a model with sample: draws its alternatives from; picks is instead a
         sample drawn outside the model, (times each alternative was drawn, its
         probability in the sample), both (choosers, alternatives), for a model kind
-        that samples over more than one model run, such as origin-destination pairs."""
+        that samples over more than one model run, such as origin-destination pairs.
+        sample_method is how a spec whose sample: names no method draws (replacement
+        when left out)."""
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
         if problems:
             raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
         if self.spec.filter is not None and apply_filter:
             df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
-        bound = BoundModel(self, ctx, df, unit=unit, draws=draws, picks=picks, shadow=shadow)
+        bound = BoundModel(
+            self, ctx, df, unit=unit, draws=draws, picks=picks, shadow=shadow, sample_method=sample_method
+        )
         return bound.with_shadow(shadow) if shadow is not None else bound
 
     def keeps(self, ctx: DataContext, df: pl.DataFrame, unit: str | None = None) -> np.ndarray:
@@ -767,6 +773,7 @@ class BoundModel:
         draws: StepStream | None = None,
         picks: tuple[np.ndarray, np.ndarray] | None = None,
         shadow: ShadowPrices | None = None,
+        sample_method: str | None = None,
     ):
         """shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
         whose sample spec carries the same shadow price terms; with_shadow adds them
@@ -783,6 +790,7 @@ class BoundModel:
         self.n = choosers.height
         self._cache: dict[tuple, Any] = {}
         self._draws = draws  # kept so explain can draw one chooser's sample again
+        self._sample_method = sample_method
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None
@@ -821,7 +829,13 @@ class BoundModel:
         sample model's probabilities, never more than there are alternatives. With
         sample.cap_at_available, never more than the alternatives the sample model
         makes available to them (ActivitySim drops zones with no size before it sets
-        the sample size). Alternatives not drawn become unavailable."""
+        the sample size). Alternatives not drawn become unavailable.
+
+        With the poisson method each alternative is in the sample on its own draw, keyed
+        by the chooser and the alternative, with the probability it had of being drawn at
+        least once: q = 1 - (1 - prob) ** draws. picks is then 1 and pick_prob is q, so
+        the correction is -log(q). A chooser left with an empty sample takes the
+        alternatives the sample model likes best, as many as they would have drawn."""
         if draws is None:
             raise DataError(
                 f"{self.spec.name}: samples its alternatives, so it needs random draws "
@@ -840,11 +854,29 @@ class BoundModel:
         assert self.spec.sample is not None
         count = sb.avail.sum(axis=1) if self.spec.sample.cap_at_available else np.full(self.n, self.J)
         k = np.clip(count, 1, self.spec.sample.size)  # a row with nothing available draws once, of nothing
+        if (self.spec.sample.method or self._sample_method or SAMPLE_METHODS[0]) == "poisson":
+            self.picks, self.pick_prob = self._poisson_sample(draws, Q, k)
+            return
         picks = np.zeros((self.n, self.J), dtype=np.int64)
         for size in np.unique(k):
             rows = np.flatnonzero(k == size)
             picks[rows] = pick_counts(Q[rows], draws.uniform(self.ids[rows], int(size)))
         self.picks, self.pick_prob = picks, Q
+
+    def _poisson_sample(self, draws: StepStream, Q: np.ndarray, k: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        with np.errstate(divide="ignore"):  # Q of 1: log(0), and q comes out 1
+            q = -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0)))  # 1 - (1 - Q) ** k; exact for small Q
+        q = np.where(Q >= 1.0, 1.0, q)
+        take = draws.uniform(self.ids, alt_keys(self.alt_ids)) < q
+        empty = np.flatnonzero(~take.any(axis=1) & (Q > 0).any(axis=1))
+        if len(empty):  # rare: no draw passed. Take the k most likely, as if they were certain
+            order = np.argsort(-Q[empty], axis=1, kind="stable")
+            top = (np.arange(self.J)[None, :] < k[empty, None]) & (np.take_along_axis(Q[empty], order, axis=1) > 0)
+            fallback = np.zeros((len(empty), self.J), dtype=bool)
+            np.put_along_axis(fallback, order, top, axis=1)
+            take[empty] = fallback
+            q[empty] = np.where(fallback, 1.0, q[empty])
+        return take.astype(np.int64), q
 
     def _warm_skims(self) -> None:
         """Ask a lazy skim store to read, up front, the skims this step declares
@@ -1548,6 +1580,7 @@ class BoundModel:
             apply_filter=False,
             shadow=self.shadow,
             draws=self._draws,
+            sample_method=self._sample_method,
         )
         rows = []
         template = bool(self.spec.alternatives_from)

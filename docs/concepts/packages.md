@@ -37,7 +37,9 @@ alternative with the highest utility plus a random error, and the error belongs 
 chooser and the alternative. A scenario that improves one alternative then moves choosers
 only to that alternative, where the default (`monte_carlo`, one draw against the running
 probabilities) also shuffles some choosers between the alternatives that did not change.
-The shares are the same either way, and so is the run time. The log's `margin` column
+The shares are the same either way, and so is the run time. A location model step that
+samples its zones then takes a Poisson sample unless its spec names a method (see
+`sample:` in the spec reference). The log's `margin` column
 says how far ahead of the runner-up each choice came. The setting covers model steps
 with named alternatives or alternatives from a table: mode, frequency and location
 models, sampled and shadow priced ones, models that run in rounds (`sequence:`) and trip

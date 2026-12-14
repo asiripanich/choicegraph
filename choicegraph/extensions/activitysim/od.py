@@ -81,6 +81,11 @@ def od(step, model, compiled):
 
     picks = None
     if spec.sample:  # draw the pairs from every origin at once
+        if spec.sample.method == "poisson":
+            raise SpecError(
+                f"{model.name}: this kind draws its origin and destination pairs with replacement; "
+                f"take method: poisson out of the spec's sample:"
+            )
         sampler = compiled.submodels[SAMPLE_KEY]
         Uq = np.hstack([sampler.bind(data, df, apply_filter=False).utilities() for df in at])
         Q = _softmax(Uq)
