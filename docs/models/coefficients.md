@@ -11,7 +11,7 @@ asc,*,,,-1.9,-0.2,-0.1,0.9,mid and high income
 b_cost,,-0.35,,,,,,per dollar of generalised cost
 wtp_ivt,,,,,0.20,0.16,,dollars per minute
 b_one_car,,,-0.4,,,,,
-mu_pt,,0.6,,,,,,nest scale
+mu,pt,0.6,,,,,,nest scale
 ```
 
 | column | meaning |

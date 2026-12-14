@@ -263,9 +263,8 @@ CHOICE_SPEC = obj(
         "filter": EXPR,
         "nests": {
             "type": "object",
-            "additionalProperties": {
-                "anyOf": [STR, obj({"scale": STR, "members": NAMES}, ("scale", "members"))],
-            },
+            "additionalProperties": {"anyOf": [STR, NAMES]},
+            "description": "each nest's members (alternatives, nests, or a set's name); its scale is p.mu[<nest>]",
         },
         "od": {"type": "object", "additionalProperties": {"type": ["string", "number"]}},
         "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},

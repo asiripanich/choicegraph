@@ -36,7 +36,7 @@ can jump there:
 $ choicegraph lint examples/urban
 urban: 2 problems
   - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log
-  - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: the scale must be a parameter, e.g. p.mu_auto
+  - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set
 ```
 
 The line is the deepest key the message names (`tour_mode.nests.auto` above); a

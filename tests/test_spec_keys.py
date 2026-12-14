@@ -62,12 +62,6 @@ def test_a_row_may_not_name_an_undeclared_value(index):
         compile_model(parse_spec(_raw(DECLARED)), _table(*FULL, ("b", index, 3.0)))
 
 
-def test_keys_index_nest_scales():
-    raw = _raw(DECLARED, ["p.asc[alt]"], nests={"car": {"scale": "p.mu[purpose]", "members": ["car"]}})
-    with pytest.raises(SpecError, match=r"mu\[school\]"):
-        compile_model(parse_spec(raw), _table(("asc", "", None, None, 0.5), ("mu", "work", 0.5)))
-
-
 @pytest.mark.parametrize(
     ("keys", "message"),
     [

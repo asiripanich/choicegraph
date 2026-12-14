@@ -32,8 +32,8 @@ availability:
   walk: od.dist <= 3
 
 nests:
-  auto: p.mu_auto
-  pt: p.mu_pt
+  auto: auto
+  pt: pt
 ```
 
 ## The header
@@ -127,15 +127,20 @@ utilities:
 
 ## Nests
 
-`nests:` makes the model a nested logit. Each nest names a scale parameter and its
-members: alternatives or other nests. The short form `pt: p.mu_pt` nests the set of
-the same name; the long form lists members, so nests can sit inside nests:
+`nests:` makes the model a nested logit. A nest is its members, as a list or as
+the name of a set; members are alternatives or other nests:
 
 ```yaml
 nests:
-  drive: {scale: p.mu_drive, members: [drive_free, drive_pay]}
-  auto: {scale: p.mu_auto, members: [drive, shared_ride]}
+  root: [auto, walk]                    # optional: what is in no other nest
+  auto: [drive, shared_ride]
+  drive: [drive_free, drive_pay]
+  shared_ride: shared                   # the members of sets.shared
 ```
+
+A nest's scale is the parameter `p.mu[<nest>]`, one row per nest in the
+coefficients CSV (`mu,auto,0.72`). `root:` changes nothing; when given, lint checks
+that it lists exactly the alternatives and nests that are in no other nest.
 
 Scales are absolute, each relative to the root (the Daly form):
 
@@ -149,11 +154,10 @@ the sum at the root.
 
 ActivitySim writes each nest's coefficient relative to its parent, so its scale here
 is the product of the coefficients down the path: `coef_nest_AUTO` 0.72 and
-`coef_nest_AUTO_DRIVEALONE` 0.35 make `nest_scale_AUTO` 0.72 and
-`nest_scale_DRIVEALONE` 0.252. The ActivitySim importer does this, and the two
+`coef_nest_AUTO_DRIVEALONE` 0.35 make `mu,AUTO` 0.72 and
+`mu,DRIVEALONE` 0.252. The ActivitySim importer does this, and the two
 give the same probabilities. `choicegraph lint` refuses a scale outside (0, 1] or above
-its parent's when the coefficient has one value; a scale that varies by segment
-(`p.mu[chooser.purpose]`) is checked for every chooser when the model runs.
+its parent's. A scale has one value; it cannot vary by segment.
 
 ## Probability tables
 

@@ -60,7 +60,7 @@ def test_draft_with_fixes_loads_and_expands():
     assert {"b_cost*wtp_auto_time", "b_cost*wtp_ivt[alt] @ ferry", "asc[person.income_group,alt] @ train"} <= keys
     assert {"od.ferry_transfers", "household.autos", "person.income_group"} <= {str(r) for r in m.requires()}
     assert "person.value_of_time" not in {str(r) for r in m.requires()}  # unused local adds no need
-    assert [(n.name, n.scale) for n in m.nests] == [("auto", "mu_auto"), ("pt", "mu_pt")]
+    assert [(n.name, n.scale) for n in m.nests] == [("auto", "mu[auto]"), ("pt", "mu[pt]")]
 
 
 # ---------------------------------------------------------------- grammar
@@ -85,7 +85,12 @@ def test_grammar_errors(utility, message):
         ({"attributes": {"x": "p.b * od.dist"}}, "attributes are data only"),
         ({"availability": {"a": "od.dist < p.limit"}}, "availability conditions are data only"),
         ({"type": "nested_logit"}, "no nests are given"),
-        ({"nests": {"n": {"scale": "od.dist", "members": ["a", "b"]}}}, "the scale must be a parameter"),
+        ({"nests": ["a", "b"]}, "give a mapping of each nest"),
+        ({"nests": {"n": "p.mu_n"}}, "give the nest's members"),
+        ({"nests": {"n": []}}, "give the nest's members"),
+        ({"nests": {"n": ["a", "z"]}}, "lists unknown member 'z'"),
+        ({"nests": {"n": ["a"], "m": ["a"]}}, "appears in more than one nest"),
+        ({"nests": {"root": ["a"], "n": ["a", "b"]}}, "in no nest"),
     ],
 )
 def test_structure_errors(extra, message):

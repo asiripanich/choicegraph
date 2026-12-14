@@ -76,6 +76,8 @@ VIA_NS = {
     "vo": ("via", "orig", "back_period"),
 }
 PARAM = "p"
+SCALE = "mu"  # p.mu[<nest>] is a nest's scale
+ROOT = "root"  # under nests:, the alternatives and nests that are in no other
 ALT = "alt"  # in utilities, p.asc[alt]: the coefficients CSV has a column per alternative
 _RESERVED_ALTERNATIVES = ("name", "index", "value", "note", ALT)  # coefficients CSV columns
 AT = " @ "  # explain lines, and an [alt] coefficient's key, end in " @ <alternative>"
@@ -583,6 +585,37 @@ def _parse_skim_sets(raw, alts: list[str], sets: dict, where: str) -> dict[str, 
     return out
 
 
+def _parse_nests(raw, alts: list[str], sets: dict, where: str, effective: dict) -> list["Nest"]:
+    """nests: {name: [members] or a set name, root: the top of the tree (optional)}.
+    A nest's scale is p.mu[<name>]; its row is added to effective."""
+    if raw is None:
+        return []
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}.nests: give a mapping of each nest to its members")
+    members: dict[str, list[str]] = {}
+    for name, body in raw.items():
+        at = f"{where}.nests.{name}"
+        if isinstance(body, str) and body in sets:
+            body = sets[body]
+        if not isinstance(body, list) or not body:
+            raise SpecError(f"{at}: give the nest's members, as a list or the name of a set")
+        members[str(name)] = [str(m) for m in body]
+    top = members.pop(ROOT, None)
+    if top is not None:
+        inside = {m for ms in members.values() for m in ms}
+        want = [n for n in [*members, *alts] if n not in inside]
+        if sorted(top) != sorted(want):
+            raise SpecError(f"{where}.nests.{ROOT}: lists the alternatives and nests that are in no nest: {want}")
+    nests = []
+    for name, ms in members.items():
+        scale = ast.Subscript(ast.Attribute(ast.Name(PARAM, ast.Load()), SCALE, ast.Load()), ast.Constant(name))
+        _fix_locations(scale)
+        key = _coef_key(scale)
+        effective.setdefault(key, Expr(key, scale))
+        nests.append(Nest(name, key, tuple(ms)))
+    return nests
+
+
 def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
     """keys: {name: ns.column} or {name: {from: ns.column, values: [...]}}."""
     if raw is None:
@@ -712,18 +745,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
             avail = Expr(_unparse(a_tree), a_tree)
         alternatives.append(_alternative(alt, tuple(items), avail, effective, by_name))
 
-    nests = []
-    for nest_name, body in (raw.get("nests") or {}).items():
-        if not isinstance(body, dict):
-            body = {"scale": body, "members": nest_name}
-        members = body["members"]
-        members = sets[members] if isinstance(members, str) else list(members)
-        s_tree = _parse_expr(body["scale"], f"{where}.nests.{nest_name}", {}, None, set(), keys=keys)
-        if _has_data_outside_params(s_tree) or not _param_names(s_tree):
-            raise SpecError(f"{where}.nests.{nest_name}: the scale must be a parameter, e.g. p.mu_{nest_name}")
-        key = _coef_key(s_tree)
-        effective.setdefault(key, Expr(key, s_tree))
-        nests.append(Nest(nest_name, key, tuple(members)))
+    nests = _parse_nests(raw.get("nests"), alts, sets, where, effective)
 
     declared = raw.get("type")
     if declared == "nested_logit" and not nests:

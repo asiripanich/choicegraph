@@ -75,3 +75,24 @@ def test_a_coefficient_template_becomes_a_key(tmp_path):
     ivt = got.coefficients.filter(pl.col("name") == "coef_ivt")
     assert dict(zip(ivt["index"], ivt["value"], strict=True)) == {"school": -0.3, "work": -0.1}
     assert compile_model(parse_spec(got.yaml), got.coefficients)
+
+
+def _nests(inner):
+    return {
+        "name": "root",
+        "coefficient": 1.0,
+        "alternatives": [{"name": "motor", "coefficient": inner, "alternatives": ["car", "bus"]}, "walk"],
+    }
+
+
+def test_a_nest_is_its_members_and_a_mu_row(tmp_path):
+    got = _import(tmp_path, nests=_nests(0.7))
+    assert got.yaml["nests"] == {"motor": ["car", "bus"]}
+    mu = got.coefficients.filter(pl.col("name") == "mu")
+    assert dict(zip(mu["index"], mu["value"], strict=True)) == {"motor": 0.7}
+
+
+def test_a_nest_scale_that_differs_by_segment_is_refused(tmp_path):
+    template = {"coef_motor": {"work": 0.7, "school": 0.5}}
+    with pytest.raises(NotImplementedError, match="differs by segment"):
+        _import(tmp_path, nests=_nests("coef_motor"), template=template, segment="chooser.purpose")

@@ -15,7 +15,7 @@ URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 TEXT = """\
 name: m
 nests:
-  auto: p.mu_auto
+  auto: [a, b]
 steps:
   - python: a
   - model: b
@@ -36,7 +36,7 @@ def test_key_lines_give_every_key_and_item_its_line():
 
 def test_locate_finds_the_deepest_key_the_message_names():
     lines = key_lines(TEXT)
-    assert locate("m.nests.auto: the scale must be a parameter", lines) == (2, 3)
+    assert locate("m.nests.auto: give the nest's members", lines) == (2, 3)
     assert locate("travel.steps[1] b: reads x", lines) == (2, 6)
     assert locate("steps[1].loop.steps[0].model: bad", lines) == (6, 9)
     assert locate("nothing here: at all", lines) is None
@@ -86,7 +86,7 @@ def test_a_model_spec_error_names_its_line(tmp_path, monkeypatch):
     root = _copy(tmp_path)
     monkeypatch.chdir(root)
     spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
-    text = spec.read_text().replace("  auto: p.mu_auto", "  auto: 0.5")
+    text = spec.read_text().replace("  auto: auto", "  auto: 0.5")
     spec.write_text(text)
     line = text.splitlines().index("  auto: 0.5") + 1
     with pytest.raises(SpecError, match=rf"^packages/travel/models/tour_mode\.yaml:{line}: tour_mode\.nests\.auto: "):
