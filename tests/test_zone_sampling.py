@@ -184,7 +184,7 @@ def test_cap_at_available_draws_no_more_than_the_zones_a_chooser_can_choose(ctx)
         "od": OD,
         "alternatives_from": "zones",
         "alternatives": ["zone"],
-        "utilities": {"zone": PLACE},
+        "utilities": PLACE,
     }
     column = ctx.id_column("zones")
     a, b = ctx.table("zones")[column].to_list()[:2]
