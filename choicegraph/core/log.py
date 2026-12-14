@@ -32,6 +32,7 @@ import numpy as np
 import polars as pl
 
 from .matrices import DEMAND_SCHEMA
+from .reasons import link_target, linked_keys
 
 if TYPE_CHECKING:
     from .matrices import OdMatrices
@@ -445,6 +446,9 @@ def _short(term: str, width: int = 60) -> str:
     return f"{term[: width - 3]}..." if "(" in term and len(term) > width else term
 
 
+EACH = 10  # explain lists each choice when it covers this many or fewer
+
+
 @dataclass
 class Explanation:
     text: str
@@ -474,9 +478,29 @@ class LogQuery:
                 df = self.log.labelled(df).filter(pl.col("label") == str(v)).drop("label")
             elif k.startswith("chosen_"):
                 df = self._chosen(df, k[len("chosen_") :], v)
+            elif self.log.world is not None and (target := link_target(self.log.world.decl, k)) is not None:
+                df = self._linked_to(df, target, v)
             else:
-                raise KeyError(f"unknown filter {k!r}; use model, year, run, key, option or chosen_<attribute>")
+                raise KeyError(
+                    f"unknown filter {k!r}; use model, year, run, key, option, chosen_<attribute>, "
+                    "or an entity the choosers link to, such as household"
+                )
         return LogQuery(self.log, df, {**self.filters, **filters})
+
+    def _linked_to(self, df: pl.DataFrame, target: str, value) -> pl.DataFrame:
+        """Choices whose chooser is, or links to, these target ids (household=165: the
+        household, its persons, their tours), through the links as of each choice's year."""
+        world = self.log.world
+        assert world is not None
+        ids = value if isinstance(value, list) else [value]
+        keep = []
+        for (model, year), sub in df.partition_by(["model", "year"], as_dict=True, maintain_order=True).items():
+            chooser = self.log.models[model].chooser
+            keys = linked_keys(world, int(year), chooser, target, ids)
+            if keys is None:
+                raise ValueError(f"{model}: its choosers ({chooser}) do not link to {target}")
+            keep.append(sub.filter(pl.col("key").is_in(pl.Series(keys, dtype=pl.Int64).implode())))
+        return pl.concat(keep) if keep else df.head(0)
 
     def _chosen(self, df: pl.DataFrame, attr: str, value) -> pl.DataFrame:
         world = self.log.world
@@ -537,11 +561,13 @@ class LogQuery:
         chooser = self.log.models[models[0]].chooser if len(models) == 1 else "choosers"
         what = self._describe()
         count = f"{n:,.0f}" if abs(n - round(n)) < 1e-9 else f"{n:,.1f}"
-        text = (
-            f"{count} {chooser} chose {what}"
-            if what
-            else f"{count} {chooser} made the {', '.join(models) or 'model'} choice"
-        )
+        each = self._each(df) if 0 < df.height <= EACH else []
+        if df.height == 1:  # one chooser: name it, what it chose and how likely that was
+            text = each[0]
+        elif what:
+            text = f"{count} {chooser} chose {what}"
+        else:
+            text = f"{count} {chooser} made the {', '.join(models) or 'model'} choice"
         if terms.height:
             text += "; top reasons: " + ", ".join(f"{_short(t)} {_signed(v)}" for t, v in terms.head(top).iter_rows())
             if explained.height < df.height:  # log: reasons: kept a sample or chosen households
@@ -550,7 +576,25 @@ class LogQuery:
             text += f" ({', '.join(models)} {'does' if len(models) == 1 else 'do'} not record reasons)"
         elif n:
             text += " (no reasons were kept for these choices; see log: reasons: in project.yaml)"
+        if df.height > 1 and each:  # a few choosers, such as one household's tours: list them
+            text += "".join(f"\n  {line}" for line in each)
         return Explanation(text, terms, n)
+
+    def _each(self, df: pl.DataFrame) -> list[str]:
+        """One line per choice: tour_id 584 chose shared_ride (p 0.489)."""
+        df = self.log.labelled(df).sort("model", "year", "key")
+        world = self.log.world
+        many_models, many_years = df["model"].n_unique() > 1, df["year"].n_unique() > 1
+        lines = []
+        for model, year, key, label, prob in df.select("model", "year", "key", "label", "prob").iter_rows():
+            chooser = self.log.models[model].chooser
+            name = world.decl.entities[chooser].key if world is not None and chooser in world.decl.entities else "key"
+            alts = self.log.models[model].alternatives
+            if alts is not None and world is not None and alts in world.decl.entities:
+                label = f"{world.decl.entities[alts].key} {label}"  # chose zone_id 423
+            where = " ".join(str(x) for x, show in ((model, many_models), (year, many_years)) if show)
+            lines.append(f"{where + ': ' if where else ''}{name} {key} chose {label} (p {prob:.3g})")
+        return lines
 
     def _describe(self) -> str:
         parts = []
