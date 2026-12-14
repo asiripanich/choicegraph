@@ -78,3 +78,5 @@ body[data-theme="dark"] {
   border: 1px solid var(--color-background-border);
   border-radius: 8px;
 }
+.cg-chart .cg-rule { stroke: var(--color-foreground-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.cg-chart .cg-point { stroke: var(--color-background-primary); stroke-width: 2; }

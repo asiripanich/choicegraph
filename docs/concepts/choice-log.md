@@ -86,8 +86,8 @@ $ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13
 58 persons chose zone_id 13; top reasons: log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RET... +0.065, sample_correction -0.065
 ```
 
-A filter named after an entity the choosers link to, such as `household=66` (the
-link's name) or `households=[66, 67]` (the entity's), keeps the choices of that
+A filter named after an entity the choosers link to, such as `household=1` (the
+link's name) or `households=[1, 2]` (the entity's), keeps the choices of that
 household, its persons and their tours, through the links as of each choice's year.
 When a query covers ten choices or fewer, `explain` lists each one with the option it
 chose and its probability, and for one choice it says so in the first line:

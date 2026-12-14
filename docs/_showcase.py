@@ -1,12 +1,18 @@
 """What a user sees, made at docs build time: the output of the commands on the example
 city and charts of its results, so the pages always show what the code does today.
 
-conf.py calls `build()`. Everything lands in docs/_generated/showcase/:
+conf.py calls `build()`, which runs two projects:
 
-    lint.txt, graph.txt, run.txt, ...   a command and what it printed
-    mode-shares.html                    bar chart of one year's tour modes
-    mode-shares-by-year.html            line chart of tour mode shares over the run
-    workflow.html                       docs/_static/workflow.svg, ready to include
+    examples/travel_loop   one year, demand and supply repeated until they agree
+    examples/urban         land use, demography and travel, 2026 to 2040
+
+Everything lands in docs/_generated/showcase/:
+
+    lint.txt, graph.txt, run.txt, ...        a command and what it printed
+    mode-shares.html                         bar chart of the year's tour modes
+    convergence.html                         line chart of the loop settling
+    mode-shares-by-year.html                 line chart of tour mode shares over the years
+    workflow.html, loop.html                 the diagrams in docs/_static/, ready to include
 
 The charts are drawn here as SVG, so the docs need no plotting library. A page takes
 one in with `{raw} html` and `:file:`, which puts the SVG in the page itself: its
@@ -22,64 +28,84 @@ import tempfile
 from html import escape
 from pathlib import Path
 
-YEAR = 2031  # the year the quickstart asks about
+BASE_YEAR = 2025  # the year examples/travel_loop runs
+LATER_YEAR = 2031  # a year of examples/urban to ask about
 SERIES = 7  # colours in showcase.css: --cg-series-1 ... --cg-series-7
+LOOPS = 'cg.load("runs/travel").log.loops.select("iteration", "demand_change", "trips", "skim_change", "converged")'
 
 
 def build(docs: Path, root: Path) -> None:
+    import choicegraph as cg
+
     out = docs / "_generated" / "showcase"
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        run = Path(tmp) / "runs" / "urban"
-        shown = {str(run): "runs/urban", tmp + "/": ""}
+        runs = Path(tmp) / "runs"
+
+        def shell(name: str, shown: str, argv: list[str]) -> str:
+            """Run ARGV from the temporary folder and write SHOWN and the output to NAME.txt."""
+            done = subprocess.run(argv, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if done.returncode:
+                raise RuntimeError(f"{shown} failed:\n{done.stdout}")
+            text = (shown + "\n" + done.stdout).replace(f"{root}/", "").replace(f"{tmp}/", "")
+            (out / f"{name}.txt").write_text(text.rstrip() + "\n")
+            return done.stdout
 
         def command(name: str, *args: str) -> None:
-            """Run `choicegraph ARGS` and write the command and its output to NAME.txt."""
-            done = subprocess.run(
-                [sys.executable, "-m", "choicegraph", *args],
-                cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=True,
-            )  # fmt: skip
-            text = "$ choicegraph " + " ".join(args) + "\n" + done.stdout
-            for real, short in shown.items():
-                text = text.replace(real, short)
-            (out / f"{name}.txt").write_text(text.rstrip() + "\n")
+            """`choicegraph ARGS`, with paths as a user in the repository would type them."""
+            real = [str(root / a) if a.startswith("examples/") else a for a in args]
+            shell(name, "$ choicegraph " + " ".join(args), [sys.executable, "-m", "choicegraph", *real])
 
-        project = "examples/urban"
+        # one year, demand and supply repeated until they agree
+        project = "examples/travel_loop"
         command("lint", "lint", project)
-        command("graph", "graph", project, "-o", f"{tmp}/urban.html")
-        command("run", "run", project, "--out", str(run))
-        command("explain-shares", "explain", str(run), "tour_mode", "--year", str(YEAR), "--shares")
-        command("explain-zone", "explain", str(run), "firm_location", "--year", str(YEAR), "--where", "chosen_zone=412")
-        import choicegraph as cg
-
-        saved = cg.load(run)
-        household, tour = _a_household(saved)
-        command("explain-household", "explain", str(run), "tour_mode", "--year", str(YEAR), "--where", f"household={household}", "--top", "3")  # fmt: skip
-        command("explain-tour", "explain", str(run), "tour_mode", "--year", str(YEAR), "--where", f"key={tour}")
+        command("graph", "graph", project, "-o", "travel.html")
         command("coefficients", "coefficients", f"{project}/packages/travel/models/tour_mode.yaml", "asc")
+        command("run", "run", project, "--out", "runs/travel")
+        shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS})"])  # fmt: skip
+        command("explain-shares", "explain", "runs/travel", "tour_mode", "--shares")
+        one_year = cg.load(runs / "travel")
+        household, tour = _a_household(one_year)
+        command("explain-household", "explain", "runs/travel", "tour_mode", "--where", f"household={household}", "--top", "3")  # fmt: skip
+        command("explain-tour", "explain", "runs/travel", "tour_mode", "--where", f"key={tour}")
+        (out / "run-folder.txt").write_text(_tree(runs / "travel", "runs/travel"))
+        summary = (runs / "travel" / "summaries" / "mode_share.csv").read_text()
+        (out / "summary.txt").write_text("$ cat runs/travel/summaries/mode_share.csv\n" + summary)
+        year_shares = _mode_shares(one_year, runs / "travel")[BASE_YEAR]
+        loops = one_year.log.loops
 
-        (out / "run-folder.txt").write_text(_tree(run, "runs/urban"))
-        summary = run / "summaries" / "tour_periods.csv"
-        head = summary.read_text().splitlines()[:6]
-        (out / "summary.txt").write_text("\n".join(["$ head -6 runs/urban/summaries/tour_periods.csv", *head]) + "\n")
+        # three packages, year after year
+        command("run-years", "run", "examples/urban", "--out", "runs/urban")
+        command("explain-zone", "explain", "runs/urban", "firm_location", "--year", str(LATER_YEAR), "--where", "chosen_zone=412")  # fmt: skip
+        shares = _mode_shares(cg.load(runs / "urban"), runs / "urban")
 
-        shares = _mode_shares(saved, run)
-    modes = list(shares[YEAR])  # largest first in YEAR; a mode keeps its colour in both charts
+    modes = list(year_shares)  # largest first; a mode keeps its colour in both charts
     colour = {mode: i % SERIES + 1 for i, mode in enumerate(modes)}
-    (out / "mode-shares.html").write_text(_figure(_bars(shares[YEAR], f"Work tours by mode, {YEAR}")))
+    (out / "mode-shares.html").write_text(_figure(_bars(year_shares, f"Work tours by mode, {BASE_YEAR}")))
     (out / "mode-shares-by-year.html").write_text(_figure(_lines(shares, modes, colour)))
-    (out / "workflow.html").write_text(_figure((docs / "_static" / "workflow.svg").read_text()))
+    changes = dict(zip(loops["iteration"].to_list(), loops["demand_change"].to_list()))
+    (out / "convergence.html").write_text(_figure(_convergence(changes, _until(root / "examples" / "travel_loop"))))
+    for diagram in ("workflow", "loop"):
+        (out / f"{diagram}.html").write_text(_figure((docs / "_static" / f"{diagram}.svg").read_text()))
+
+
+def _until(project: Path) -> float:
+    """The stopping rule of the project's loop."""
+    import yaml
+
+    steps = yaml.safe_load((project / "packages" / "travel" / "package.yaml").read_text())["steps"]
+    return next(float(s["loop"]["until"]["demand_change"]) for s in steps if "loop" in s)
 
 
 def _a_household(saved) -> tuple[int, int]:
-    """A household with three work tours in YEAR, and one of those tours: something for
+    """A household with three work tours, and one of those tours: something for
     `explain --where household=...` to show whatever the example's data is today."""
-    tours = saved.log.where(model="tour_mode", year=YEAR)
-    for household in saved.view("households", YEAR)["hh_id"].to_list():
+    tours = saved.log.where(model="tour_mode", year=BASE_YEAR)
+    for household in saved.view("households", BASE_YEAR)["hh_id"].to_list():
         keys = tours.where(household=household).frame["key"].to_list()
         if len(keys) == 3:
             return household, min(keys)
-    raise RuntimeError(f"no household of the example city has three tours in {YEAR}")
+    raise RuntimeError(f"no household of the example city has three tours in {BASE_YEAR}")
 
 
 def _mode_shares(saved, run: Path) -> dict[int, dict[str, float]]:
@@ -196,6 +222,48 @@ def _lines(shares: dict[int, dict[str, float]], modes: list[str], colour: dict[s
             )
     last = ", ".join(f"{mode} {shares[years[-1]].get(mode, 0.0):.0%}" for mode in modes)
     return _svg(width, height, f"Tour mode shares by year. In {years[-1]}: {last}", body)
+
+
+def _convergence(changes: dict[int, float | None], until: float) -> str:
+    """How far demand moved in each iteration of the loop, against the loop's until:."""
+    width, height, left, right, top, bottom = 640, 260, 44, 120, 34, 30
+    moved = {k: v for k, v in changes.items() if v is not None}  # the first iteration has nothing before it
+    last = max(changes)
+    step = 0.1
+    y_max = step * (int(max(moved.values()) / step) + 1)
+
+    def x(iteration: int) -> float:
+        return left + (width - left - right) * (iteration - 1) / max(last - 1, 1)
+
+    def y(change: float) -> float:
+        return top + (height - top - bottom) * (1 - change / y_max)
+
+    body = ['<text class="cg-title" x="0" y="16">Share of trips that moved, by iteration of the loop</text>']
+    for i in range(int(round(y_max / step)) + 1):
+        tick = i * step
+        body += [
+            f'<line class="cg-grid" x1="{left}" y1="{y(tick):.1f}" x2="{x(last):.1f}" y2="{y(tick):.1f}"/>',
+            f'<text class="cg-tick" x="{left - 8}" y="{y(tick) + 4:.1f}" text-anchor="end">{tick:.0%}</text>',
+        ]
+    for iteration in changes:
+        body.append(
+            f'<text class="cg-tick" x="{x(iteration):.1f}" y="{height - 8}" text-anchor="middle">{iteration}</text>'
+        )
+    body += [
+        f'<line class="cg-rule" x1="{left}" y1="{y(until):.1f}" x2="{x(last):.1f}" y2="{y(until):.1f}"/>',
+        f'<text class="cg-label" x="{x(last) + 10:.1f}" y="{y(until) + 4:.1f}">until: {until:.0%}</text>',
+    ]
+    points = [(x(k), y(v)) for k, v in moved.items()]
+    path = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f},{py:.1f}" for i, (px, py) in enumerate(points))
+    body.append(f'<path class="cg-line cg-s1" d="{path}"/>')
+    for (k, v), (px, py) in zip(moved.items(), points):
+        body.append(
+            f'<circle class="cg-point cg-s1" cx="{px:.1f}" cy="{py:.1f}" r="4">'
+            f"<title>iteration {k}: {v:.1%} of trips moved</title></circle>"
+        )
+    first, final = next(iter(moved.values())), moved[last]
+    label = f"Demand change fell from {first:.0%} in iteration 2 to {final:.1%} in iteration {last}; the loop stops under {until:.0%}"
+    return _svg(width, height, label, body)
 
 
 def _spread(wanted: dict[str, float], gap: float, low: float, high: float) -> dict[str, float]:

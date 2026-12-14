@@ -20,7 +20,7 @@ $ choicegraph --help
 :file: _generated/showcase/workflow.html
 ```
 
-The output shown for the example city on this page is made when the docs are built, by
+The output shown for `examples/travel_loop` on this page is made when the docs are built, by
 running the command.
 
 ## lint
@@ -75,7 +75,7 @@ network: the SVG layout is built in, and the HTML page carries the library that 
 ### The interactive page
 
 `-o page.html` writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/urban.html">Open the example city's</a>.
+<a href="graphs/urban.html">Open the one for <code>examples/urban</code></a>.
 
 An arrow says the second step reads what the first writes; hover over it for the
 columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
@@ -97,11 +97,11 @@ Other columns carried from one year to the next have no arrow, and neither does 
 The graph runs left to right in a wide window and top to bottom in a narrow one.
 
 ```{image} _generated/graphs/urban.svg
-:alt: The example city: inputs on the left, one lane per package with steps numbered in run order, entities on the right
+:alt: The examples/urban project: inputs on the left, one lane per package with steps numbered in run order, entities on the right
 :width: 100%
 ```
 
-*The example city as an SVG.*
+*`examples/urban` as an SVG.*
 
 ### Reading the SVG
 
@@ -139,10 +139,12 @@ With `--packages`, the graph shows one package:
 :language: console
 ```
 
-A subset of packages, one year, and weighted segments instead of individuals:
+One package of a project that runs many years, and weighted segments instead of
+individuals:
 
 ```console
-$ choicegraph run examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
+$ choicegraph run examples/urban --packages travel --years 2026-2030
+$ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode fractional --option segment_size=50
 ```
 
 | option | meaning |
@@ -153,7 +155,6 @@ $ choicegraph run examples/urban --packages travel --years 2025 --mode fractiona
 | `--no-base` | skip the base-year packages |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
-
 | `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
 | `-q` | no progress output |
 
@@ -170,15 +171,15 @@ choices to disk as it goes, so memory holds one step's choices at a time (see
 
 ## explain
 
-Why the choosers of one option chose it:
-
-```{literalinclude} _generated/showcase/explain-zone.txt
-:language: console
-```
-
 The choices of one household, each with its probability:
 
 ```{literalinclude} _generated/showcase/explain-household.txt
+:language: console
+```
+
+Why the choosers of one option chose it, in one year of a run over many:
+
+```{literalinclude} _generated/showcase/explain-zone.txt
 :language: console
 ```
 

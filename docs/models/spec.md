@@ -1,7 +1,7 @@
 # Choice model specs
 
 A choice model is one YAML file with its coefficients in a CSV beside it. This page
-uses the tour mode model from the example city.
+uses the tour mode model from `examples/urban`.
 
 ```yaml
 model: tour_mode
