@@ -13,7 +13,7 @@ coefficient, p.name[alt], with a column per alternative in the coefficients CSV
 * od.X / do.X            -> skim X from origin to destination at the outbound
                             period / from destination to origin at the return
                             period
-* od[alt].fare           -> the skim named "<alt>_fare" (also do[alt].fare)
+* od[alt].fare           -> the skim named "<alt>_fare" (also do[alt], od_back[alt] and do_out[alt])
 * bare names             -> loop variables of a template (for alt in pt) or
                             attributes declared under `attributes:`
 * functions              -> log, exp, min, max, where, clip, clamp, abs,
@@ -73,6 +73,7 @@ NAMESPACES = {
 # back_period), od_back (orig, dest, back_period), do_out (dest, orig, period), dp (dest, primary, period),
 # and the via legs below
 SKIM_NS = ("od", "do", "od_back", "do_out", "dp", "ov", "vd", "dv", "vo")
+ALT_LEGS = ("od", "do", "od_back", "do_out")  # legs a spec may read by alternative: od[alt].X
 # the four legs through od.via: namespace -> (from, to, period key)
 VIA_NS = {
     "ov": ("orig", "via", "period"),
@@ -334,7 +335,7 @@ class Sample:
     gains min(log(pick_count / prob), 60) for each drawn alternative, the correction
     for sampling, and the model's logsums are worked out for drawn pairs only.
     cap_at_available: draw no more often than the alternatives the sample model
-    makes available to the chooser.
+    makes available to the chooser. correction: false leaves the correction out.
 
     method: poisson decides each alternative on its own draw instead: it is in the
     chooser's sample with the probability it had of being drawn at least once in the
@@ -346,6 +347,7 @@ class Sample:
     size: int
     spec: str  # path, resolved relative to the spec file
     cap_at_available: bool = False
+    correction: bool = True
     method: str | None = None  # replacement, poisson, or None: the run's default
 
 
@@ -637,8 +639,8 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
 
 # ================================================================ parsing
 def _parse_skim_sets(raw, alts: list[str], sets: dict, where: str) -> dict[str, dict[str, str]]:
-    """skim_sets: {alternative: prefix or {od: prefix, do: prefix}}, also under
-    `for x in set`, as {alternative: {leg: prefix}}. od[alt].X reads <prefix>_X."""
+    """skim_sets: {alternative: prefix or {leg: prefix}}, also under `for x in set`, as
+    {alternative: {leg: prefix}}. od[alt].X reads <prefix>_X; the legs are ALT_LEGS."""
     if raw is None:
         return {}
     if not isinstance(raw, dict):
@@ -648,9 +650,9 @@ def _parse_skim_sets(raw, alts: list[str], sets: dict, where: str) -> dict[str, 
     at = f"{where}.skim_sets"
     out: dict[str, dict[str, str]] = {}
     for alt, (body, _var) in _expand_block({str(k): v for k, v in raw.items()}, alts, sets, at).items():
-        legs = dict(body) if isinstance(body, dict) else {"od": body, "do": body}
-        if not legs or set(legs) - {"od", "do"}:
-            raise SpecError(f"{at}.{alt}: give a skim prefix, or od: and do: prefixes")
+        legs = dict(body) if isinstance(body, dict) else dict.fromkeys(ALT_LEGS, body)
+        if not legs or set(legs) - set(ALT_LEGS):
+            raise SpecError(f"{at}.{alt}: give a skim prefix, or od: and do: prefixes (also od_back: and do_out:)")
         for leg, prefix in legs.items():
             if not (isinstance(prefix, str) and prefix.isidentifier()):
                 raise SpecError(f"{at}.{alt}: {prefix!r} is not a skim prefix")
@@ -1204,20 +1206,27 @@ def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
 def _parse_sample(raw, where: str) -> Sample | None:
     if raw is None:
         return None
-    if not isinstance(raw, dict) or not {"size", "spec"} <= set(raw) <= {"size", "spec", "cap_at_available", "method"}:
+    if not isinstance(raw, dict) or not {"size", "spec"} <= set(raw) <= {
+        "size",
+        "spec",
+        "cap_at_available",
+        "correction",
+        "method",
+    }:
         raise SpecError(f"{where}: expected size: and spec:, e.g. sample: {{size: 30, spec: x_sample.yaml}}")
     size, spec = raw["size"], str(raw["spec"])
     if isinstance(size, bool) or not isinstance(size, int) or size < 1:
         raise SpecError(f"{where}.size: expected a whole number of draws, at least 1; got {size!r}")
     if not spec.endswith(".yaml"):
         raise SpecError(f"{where}.spec: expected a spec file (.yaml); got {spec!r}")
-    cap = raw.get("cap_at_available", False)
-    if not isinstance(cap, bool):
-        raise SpecError(f"{where}.cap_at_available: expected true or false; got {cap!r}")
+    flags = {"cap_at_available": raw.get("cap_at_available", False), "correction": raw.get("correction", True)}
+    for name, flag in flags.items():
+        if not isinstance(flag, bool):
+            raise SpecError(f"{where}.{name}: expected true or false; got {flag!r}")
     method = raw.get("method")
     if method is not None and method not in SAMPLE_METHODS:
         raise SpecError(f"{where}.method: expected {' or '.join(SAMPLE_METHODS)}; got {method!r}")
-    return Sample(size, spec, cap, method)
+    return Sample(size, spec, method=method, **flags)
 
 
 def _parse_logsums(raw, where: str) -> dict:
@@ -1433,7 +1442,7 @@ def _expand_block(block: dict, alts: list, sets: dict, where: str) -> dict:
 
 
 class _Expand(ast.NodeTransformer):
-    """Substitute loop variables and local names; rewrite od[alt].field and do[alt].field."""
+    """Substitute loop variables and local names; rewrite od[alt].field and the other ALT_LEGS."""
 
     def __init__(self, locals_, loop, used, terms=False, keys=None):
         self.locals, self.loop, self.used, self.terms = locals_, loop, used, terms
@@ -1464,7 +1473,7 @@ class _Expand(ast.NodeTransformer):
         v = node.value
         if isinstance(v, ast.Name):  # namespace.name: never substitute the namespace
             return node
-        if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ("od", "do"):
+        if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ALT_LEGS:
             v.slice = self.visit(v.slice)
             if not (isinstance(v.slice, ast.Constant) and isinstance(v.slice.value, str | int)):
                 raise SpecError(f"{v.value.id}[...] needs a loop variable or a quoted name: {ast.unparse(node)!r}")

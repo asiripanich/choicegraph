@@ -59,8 +59,19 @@ ActivitySim's rule.
 | non_mandatory_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sample of zones and draws, every tour goes to the same zone (117 tours, escorting children to school apart) and its logsum is within 4e-7 |
 | external_non_mandatory_destination | `models/external_tour_destination.yaml` | The one external tour leaves by the same station, with the sample correction taken out as for external_joint_tour_destination |
 | non_mandatory_tour_scheduling | `models/non_mandatory_tour_scheduling.yaml` | Every tour starts and ends at the same time with ActivitySim's draws (127 tours, 9 of them to take children to or from school). As in ABM3, a tour to take children to or from school is unlikely (-50), not unavailable, at other times than school escorting gave it, so a chauffeur whose own tours overlap that time still gets one that fits |
+| vehicle_allocation | `models/vehicle_allocation.yaml` | Every vehicle and its cost per mile is the same, at all three occupancies |
+| atwork_subtour_frequency | `models/atwork_subtour_frequency.yaml` | Every choice is the same |
+| atwork_subtour_destination | `models/atwork_subtour_destination.yaml` | Every choice is the same, with ActivitySim's own sample of zones. Logsums differ by at most 0.0003, as ABM3 takes the start of the subtour from the home zone for some columns |
+| atwork_subtour_scheduling | `models/atwork_subtour_scheduling.yaml` | Every choice is the same |
+| atwork_subtour_mode_choice | `models/tour_mode_choice.yaml`, as for tours | Every choice is the same, and the logsums |
+| stop_frequency | `models/stop_frequency.yaml`, then `escorting.trips` | Every choice and all 641 trips are the same. ActivitySim starts 2 trips home from school at home (children who went alone and are picked up); here they start at school |
+| trip_purpose | `models/trip_purpose.yaml` | Every choice is the same |
+| trip_destination | `models/trip_destination.yaml` (and `_sample`), then `trips.trip_purpose_and_destination` | Every choice is the same, and the logsums to 3e-5, once the trip mode logsums read the zones ABM3 reads: for the legs to and from a stop it takes terminal times, walks to transit and densities from where the trip starts and the half tour ends, not from the stop. Here each leg reads its own two ends (and both share one ride-hail draw), which moves 40 of 165 stops |
+| trip_mode_choice | `models/trip_mode_choice.yaml`, then `escorting.trip_modes` | Every choice is the same, and the logsums to 1e-6. ActivitySim then gives 5 chauffeurs the mode of the child they take; here the child takes the chauffeur's |
 
-On the whole sample (55,269 households) the project runs through every tour model:
-non-mandatory tour scheduling ends it. The shopping and other discretionary part of the
-disaggregate accessibilities, and the at-work subtours, stops and trips are still to come. The
-check sets each model's inputs from ActivitySim's saved tables, so it doesn't need them.
+On the whole sample (55,269 households) the project runs through every tour and trip model
+up to trip mode choice, in about 4 minutes and 3 GB. Trip scheduling and parking location are
+still to come, and until trip scheduling is there a whole run's trips have no departure time, so
+trip mode choice doesn't yet read the period a trip leaves in. The shopping and other
+discretionary part of the disaggregate accessibilities is still to come too. The check sets each
+model's inputs from ActivitySim's saved tables, so it doesn't need them.

@@ -1217,7 +1217,8 @@ class BoundModel:
                 )
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
             avail &= self.picks > 0
-            fixed += self.sample_correction()
+            if self.corrected:
+                fixed += self.sample_correction()
         self._linear = linear
         return fixed, avail
 
@@ -1273,6 +1274,10 @@ class BoundModel:
                 if np.any(r):
                     out[coef] = r
         return out
+
+    @property
+    def corrected(self) -> bool:
+        return self.picks is not None and (self.spec.sample is None or self.spec.sample.correction)
 
     def sample_correction(self) -> np.ndarray:
         """log(times drawn / probability of a draw) of each drawn alternative, which the

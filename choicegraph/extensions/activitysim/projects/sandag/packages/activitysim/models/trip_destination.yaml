@@ -1,0 +1,110 @@
+# SANDAG ABM3's trip destination (trip_destination.csv): the zone of each stop, one stop at a
+# time, among 30 zones drawn from a simpler model. What counts is the detour: the miles to the
+# stop and on to the end of the half tour, beyond the miles straight there.
+#
+# Coefficients are by the tour's purpose: mandatory (work, univ, school) and the others, which
+# share ABM3's two sets of equal numbers (maintenance and discretionary).
+#
+# Kept from ABM3 because its coefficients were calibrated with them:
+# - Shopping and other maintenance tours have each other's coefficient (detour_tour).
+# - ABM3's coefficient for 35 to 54 year olds applies to everyone but those on joint tours
+#   (detour_not_joint_35_54).
+# Not kept:
+# - In the mode logsums ABM3 takes what it knows of the zones (terminal times, walks to stops,
+#   ride-hail waits, densities) from where the trip starts and where the half tour ends, though
+#   each logsum is for a trip to or from the stop. Here it comes from the trip's own two ends.
+# - ABM3 draws the ride-hail waits of the two legs apart; here both use the same draws.
+# Left out, because they do nothing: terms with coefficients of 0, and the one for tours of
+# purpose discr, which no tour has.
+model: trip_destination
+unit: trips
+alternatives_from: zones
+# od.: the trip's origin to each zone; dp.: each zone to the half tour's end; vd.: the half
+# tour's start to each zone
+od: {orig: chooser.origin, primary: chooser.tour_leg_dest, via: chooser.tour_leg_origin, period: chooser.trip_period}
+coefficients: trip_destination.csv
+logsums: {trip_mode_out: trip_mode_choice.yaml, trip_mode_on: trip_mode_choice.yaml}
+sample: {size: 30, spec: trip_destination_sample.yaml}
+
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:
+    # the skim period of the tour's start on the way out, of its end on the way back: the trip
+    # has no time of its own yet
+    tour_half_hour: where(outbound, tour.start, tour.end)
+    trip_period: where(tour_half_hour <= 6, 'EA', where(tour_half_hour <= 12, 'AM', where(tour_half_hour <= 25, 'MD', where(tour_half_hour <= 32, 'PM', 'EV'))))
+    direct_miles: skim('DIST', 'MD', origin, tour_leg_dest)
+
+keys:
+  tour_purpose: chooser.primary_purpose
+  purpose: chooser.purpose
+attributes:
+  detour: od.DIST + dp.DIST - chooser.direct_miles
+  log_detour: where(detour > 0, log(max(detour, 1e-9)), 0)
+  # how near the half tour's end the stop is: 0 at its start, 1 at its end
+  ratio: vd.DIST / (vd.DIST + dp.DIST)
+  mandatory: chooser.primary_purpose in ['work', 'univ', 'school']
+  # zero where the zone has nothing for the stop's purpose: the columns with a size_ below
+  attractions: >-
+    where(chooser.purpose == 'work', dest.emp_total,
+    where(chooser.purpose == 'escort', dest.hh + dest.emp_total,
+    where(chooser.purpose == 'shopping', dest.hh + dest.emp_food + dest.emp_ret + dest.emp_total,
+    where(chooser.purpose == 'othmaint', dest.hh + dest.emp_bus_svcs + dest.emp_gov + dest.emp_hlth + dest.emp_ret + dest.emp_total,
+    where(chooser.purpose == 'eatout', dest.hh + dest.emp_food + dest.emp_ret,
+    where(chooser.purpose == 'social', dest.hh + dest.emp_food,
+    where(chooser.purpose == 'othdiscr', dest.hh + dest.emp_accm + dest.emp_ent + dest.emp_food + dest.emp_oth + dest.emp_ret + dest.parkactive + dest.beachactive + dest.external_work,
+    dest.collegeenroll)))))))
+
+alternatives: [zone]
+utilities:
+  - log(1 + p.size_hh[purpose] * dest.hh
+      + p.size_emp_accm[purpose] * dest.emp_accm
+      + p.size_emp_bus_svcs[purpose] * dest.emp_bus_svcs
+      + p.size_emp_ent[purpose] * dest.emp_ent
+      + p.size_emp_food[purpose] * dest.emp_food
+      + p.size_emp_gov[purpose] * dest.emp_gov
+      + p.size_emp_hlth[purpose] * dest.emp_hlth
+      + p.size_emp_oth[purpose] * dest.emp_oth
+      + p.size_emp_ret[purpose] * dest.emp_ret
+      + p.size_emp_total[purpose] * dest.emp_total
+      + p.size_collegeenroll[purpose] * dest.collegeenroll
+      + p.size_parkactive[purpose] * dest.parkactive
+      + p.size_beachactive[purpose] * dest.beachactive
+      + p.size_external_work[purpose] * dest.external_work)
+  - p.mode_logsum[tour_purpose] * (logsum.trip_mode_out + logsum.trip_mode_on)
+  - p.detour[tour_purpose] * detour
+  - p.log_detour[tour_purpose] * log_detour
+  - p.detour_sqrd[tour_purpose] * detour ** 2
+  - p.detour_second_stop[tour_purpose] * (chooser.trip_num == 2) * detour
+  - p.detour_later_stops[tour_purpose] * (chooser.trip_num > 2) * detour
+  - p.detour_by_trips[tour_purpose] * min(detour, 7) * chooser.trip_count
+  - p.detour_walk_bike[tour_purpose] * (chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * detour
+  # the stop's purpose
+  - p.detour_for_work[tour_purpose] * (chooser.purpose == 'work') * detour
+  - p.detour_for_univ[tour_purpose] * (chooser.purpose == 'univ') * min(detour, 5)
+  - p.detour_for_othmaint[tour_purpose] * (chooser.purpose == 'othmaint') * detour
+  - p.detour_for_othdiscr[tour_purpose] * (chooser.purpose == 'othdiscr') * min(detour, 8)
+  - p.detour_for_shopping[tour_purpose] * (chooser.purpose == 'shopping') * detour
+  - p.detour_for_eatout[tour_purpose] * (chooser.purpose == 'eatout') * detour
+  - p.detour_for_social[tour_purpose] * (chooser.purpose == 'social') * detour
+  - p.log_detour_for_work[tour_purpose] * (chooser.purpose == 'work') * log_detour
+  - p.log_detour_for_shopping[tour_purpose] * (chooser.purpose == 'shopping') * log_detour
+  - p.log_detour_for_social[tour_purpose] * (chooser.purpose == 'social') * log_detour
+  # the tour and the person
+  - p.detour_tour[tour_purpose] * detour
+  - p.detour_low_income[tour_purpose] * (chooser.income < 60000) * min(detour, 13)
+  - p.detour_female[tour_purpose] * (chooser.female and not chooser.joint_tour) * detour
+  - p.detour_not_joint_35_54[tour_purpose] * (not (chooser.joint_tour and chooser.age >= 35 and chooser.age <= 54)) * detour
+  - p.detour_over_54[tour_purpose] * (chooser.age > 54 and not chooser.joint_tour) * detour
+  # how far along the way the stop is
+  - p.ratio[tour_purpose] * ratio
+  - p.ratio_first_out[tour_purpose] * (chooser.outbound and chooser.trip_num == 1) * ratio
+  - p.ratio_first_back[tour_purpose] * (not chooser.outbound and chooser.trip_num == 1) * ratio
+  - p.ratio_mandatory_back[tour_purpose] * (not chooser.outbound and mandatory) * ratio
+availability:
+  zone: attractions > 0
+# trip_mode_out takes each zone as the trip's destination; trip_mode_on takes it as the origin and
+# keeps the trip's destination, which is the half tour's end until the stop is chosen
+logsum_inputs:
+  trip_mode_on: {origin: alt.zone_id}

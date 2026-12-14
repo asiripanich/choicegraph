@@ -13,6 +13,12 @@ household's vehicles (household link, vehicle_num, body_type, age, fuel_type). A
 lasts for the year, for later steps to read. The step's with: names the options:
 
     with: {levels: [1, 2, 3.5]}
+
+`keep` names vehicles columns that later models read of the vehicle chosen, such as what
+a mile costs in it. Each level writes them to `<prefix>_<level>_<column>`, null for a
+vehicle from outside the household:
+
+    with: {levels: [1, 2, 3.5], keep: [auto_operating_cost]}
 """
 
 from __future__ import annotations
@@ -23,7 +29,7 @@ import polars as pl
 from choicegraph.core.choice import METHOD
 from choicegraph.spec import SpecError
 
-_OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup"}
+_OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup", "keep": ()}
 _OTHER = "non_hh_veh"
 
 
@@ -31,7 +37,7 @@ def allocation(step, model, compiled):
     where = f"{model.name} (kind activitysim.allocation)"
     opts = {**_OPTS, **(step.step.options.get("with") or {})}
     if set(opts) - set(_OPTS) or not opts["levels"]:
-        raise SpecError(f"{where}: with: takes levels (the occupancy levels to run, e.g. [1, 2, 3.5]) and prefix")
+        raise SpecError(f"{where}: with: takes levels (the occupancy levels to run, e.g. [1, 2, 3.5]), prefix and keep")
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour takes one vehicle per level, so it runs in micro mode only")
     names = list(model.alternative_names)
@@ -44,7 +50,7 @@ def allocation(step, model, compiled):
         return None
     decl = step.project.declarations
     key = decl.entities[model.choosers].key
-    types = _vehicle_types(step, len(cars))
+    types = _vehicle_types(step, len(cars), opts["keep"])
     for level in opts["levels"]:
         df = choosers.with_columns(pl.lit(float(level)).alias(opts["column"]))
         data = step.snapshot.context(model.choosers, choosers=df, table=step.table)
@@ -73,7 +79,7 @@ def allocation(step, model, compiled):
             labels=names,
             margin=margin,
         )
-        _write(step, model, key, ids, chosen, types, f"{opts['prefix']}_{suffix}", len(cars))
+        _write(step, model, key, ids, chosen, types, f"{opts['prefix']}_{suffix}", len(cars), opts["keep"])
     return None
 
 
@@ -82,38 +88,45 @@ def _suffix(level) -> str:
 
 
 def writes(model, options) -> dict[str, list[str]]:
-    """A column of the chosen vehicle's type for each occupancy level, for lint and the graph."""
-    return {model.choosers: [f"{options['prefix']}_{_suffix(level)}" for level in options["levels"]]}
+    """The chosen vehicle's type and kept columns for each occupancy level, for lint and the graph."""
+    names = [f"{options['prefix']}_{_suffix(level)}" for level in options["levels"]]
+    return {model.choosers: names + [f"{n}_{c}" for n in names for c in options.get("keep", ())]}
 
 
 def reads(model, options) -> dict[str, list[str]]:
-    vehicles = ["household", "vehicle_num", "body_type", "age", "fuel_type"]
+    vehicles = ["household", "vehicle_num", "body_type", "age", "fuel_type", *options.get("keep", ())]
     return {"vehicles": vehicles, model.choosers: ["person"], "persons": ["household"]}
 
 
 allocation.writes, allocation.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
 
 
-def _vehicle_types(step, n: int) -> pl.DataFrame:
-    """household, then veh_num1..veh_numN: the type of each of its vehicles, by number."""
+def _vehicle_types(step, n: int, keep=()) -> pl.DataFrame:
+    """household, then veh_num1..veh_numN: the type of each of its vehicles, by number, and
+    veh_num1_<column>..: their kept columns."""
     v = step.table("vehicles").select(
         pl.col("household").cast(pl.Int64),
         "vehicle_num",
         pl.concat_str(
             [pl.col("body_type"), pl.col("age").cast(pl.Int64).cast(pl.String), pl.col("fuel_type")], separator="_"
         ).alias("type"),
+        *keep,
     )
     wide = pl.DataFrame({"household": v["household"].unique().sort()})
     for k in range(1, n + 1):
         wide = wide.join(
-            v.filter(pl.col("vehicle_num") == k).select("household", pl.col("type").alias(f"veh_num{k}")),
+            v.filter(pl.col("vehicle_num") == k).select(
+                "household",
+                pl.col("type").alias(f"veh_num{k}"),
+                *(pl.col(c).alias(f"veh_num{k}_{c}") for c in keep),
+            ),
             on="household",
             how="left",
         )
     return wide
 
 
-def _write(step, model, key, ids, chosen, types, column, n) -> None:
+def _write(step, model, key, ids, chosen, types, column, n, keep=()) -> None:
     persons = step.table("persons").select(
         pl.col("person_id").cast(pl.Int64).alias("person"), pl.col("household").cast(pl.Int64)
     )
@@ -125,11 +138,19 @@ def _write(step, model, key, ids, chosen, types, column, n) -> None:
     picked = (
         pl.DataFrame({key: ids, "_alt": chosen}).join(tours, on=key, how="left").join(types, on="household", how="left")
     )
-    value = pl.lit(_OTHER, dtype=pl.String)
-    for k in range(n, 0, -1):
-        value = pl.when(pl.col("_alt") == k - 1).then(pl.col(f"veh_num{k}")).otherwise(value)
-    out = picked.select(key, value.alias(column))
-    if column in step.project.declarations.entities[model.choosers].attrs:
-        step.world.update(model.choosers, out, step.year)
-    else:
-        step.attach(model.choosers, out)
+
+    def of_chosen(none: pl.Expr, suffix: str = "") -> pl.Expr:
+        value = none
+        for k in range(n, 0, -1):
+            value = pl.when(pl.col("_alt") == k - 1).then(pl.col(f"veh_num{k}{suffix}")).otherwise(value)
+        return value
+
+    values = {column: of_chosen(pl.lit(_OTHER, dtype=pl.String))}
+    values |= {f"{column}_{c}": of_chosen(pl.lit(None), f"_{c}") for c in keep}
+    declared = step.project.declarations.entities[model.choosers].attrs
+    stored = [c for c in values if c in declared]
+    out = picked.select(key, **values)
+    if stored:
+        step.world.update(model.choosers, out.select(key, *stored), step.year)
+    if len(stored) < len(values):
+        step.attach(model.choosers, out.drop(stored))
