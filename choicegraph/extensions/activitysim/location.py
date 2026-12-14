@@ -189,7 +189,8 @@ class _ShadowPricing:
                     r = (d / d.sum()) / (m / m.sum())
                     r = np.where((d <= float(self.sp["target_threshold"])) | (np.abs(1 - r) < tol), 0.0, r)
                 rel[s] = r
-            worst = np.nan_to_num(rel).max(axis=0)  # the worst segment of each zone
+            # the worst segment of each zone; with no choosers there are no segments
+            worst = np.nan_to_num(rel).max(axis=0, initial=0.0)
             fails = int((worst > 0).sum())
             ok = fails <= np.ceil(float(self.sp["fail_threshold"]) / 100.0 * Z)
         self.history.append({"iteration": iteration, "zones_failing": fails, "converged": bool(ok)})
