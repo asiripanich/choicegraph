@@ -48,3 +48,11 @@ def start_end(step, model, compiled):
         "tours", pl.DataFrame({key: result.keys, "start": start, "end": end, "duration": end - start}), step.year
     )
     return result
+
+
+def writes(model, options) -> dict[str, list[str]]:
+    """The tours' hours, for lint and the graph."""
+    return {"tours": ["start", "end", "duration"]}
+
+
+start_end.writes = writes  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr

@@ -38,6 +38,7 @@ docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
 include = ["choicegraph*"]
 
 [tool.setuptools.package-data]
+"choicegraph.core" = ["graph_page/*"]   # what `choicegraph graph -o page.html` is made of
 "choicegraph.extensions" = ["**/*.yaml", "**/*.csv", "**/*.py", "**/*.md"]   # starter projects ship whole
 
 [tool.pytest.ini_options]

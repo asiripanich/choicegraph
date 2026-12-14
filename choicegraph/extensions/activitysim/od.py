@@ -129,6 +129,21 @@ def od(step, model, compiled):
     )
 
 
+def writes(model, options) -> dict[str, list[str]]:
+    """The tours' ends and, with home:, the households' home zone, for lint and the graph."""
+    opts = {**_OPTS, **options}
+    tours = {"tours": [opts["origin"], opts["destination"]]}
+    return {**tours, "households": [opts["home"]]} if opts["home"] else tours
+
+
+def reads(model, options) -> dict[str, list[str]]:
+    home = {"tours": ["person"], "persons": ["household"]} if options.get("home") else {}
+    return {"zones": [options["origins"]], **home}
+
+
+od.writes, od.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+
+
 def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:
     """Each tour's household to its tour's origin; a household's first tour decides."""
     decl = step.project.declarations
