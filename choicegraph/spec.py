@@ -388,9 +388,16 @@ def load_spec(path: str | Path, filter: str | None = None, name: str | None = No
     says which of its choosers choose), joined to the spec's own filter with and.
     name: the model's name in place of the spec's (the extension model's, so two
     models sharing one spec are logged apart)."""
-    import yaml
+    from .yaml_lines import at_file
 
     path = Path(path)
+    with at_file(path):
+        return _load_spec(path, filter, name)
+
+
+def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
+    import yaml
+
     raw = yaml.safe_load(path.read_text())
     if filter is not None:
         own = raw.get("filter")
@@ -603,7 +610,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     for s, members in sets.items():
         unknown = [m for m in members if m not in alts]
         if unknown:
-            raise SpecError(f"{where}: set {s!r} lists unknown alternatives {unknown}")
+            raise SpecError(f"{where}.sets.{s}: lists unknown alternatives {unknown}")
 
     # local names: data-only, may build on earlier ones
     local_trees: dict[str, ast.AST] = {}
@@ -948,11 +955,11 @@ def _expand_block(block: dict, alts: list, sets: dict, where: str, require_all: 
         if m:
             var, set_name = m.groups()
             if set_name not in sets:
-                raise SpecError(f"{where}: template {key!r} uses unknown set {set_name!r}")
+                raise SpecError(f"{where}.{key}: uses unknown set {set_name!r}")
             targets = [(a, var) for a in sets[set_name]]
         else:
             if key not in alts:
-                raise SpecError(f"{where}: {key!r} is not one of the alternatives {alts}")
+                raise SpecError(f"{where}.{key}: {key!r} is not one of the alternatives {alts}")
             targets = [(key, None)]
         for alt, var in targets:
             if alt in out:

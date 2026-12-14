@@ -26,6 +26,21 @@ attributes, links named by `link:`, measures read and published, and Python step
 (read from their source, not run). It exits with 1 and lists each problem when it
 finds any. `--packages travel,landuse` checks a subset.
 
+Each problem starts with the file and line it points at, so an editor or terminal
+can jump there:
+
+```console
+$ choicegraph lint examples/urban
+urban: 2 problems
+  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log
+  - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: the scale must be a parameter, e.g. p.mu_auto
+```
+
+The line is the deepest key the message names (`tour_mode.nests.auto` above); a
+problem that names no key gives the file alone. Errors raised while loading a
+project (`choicegraph run`, `load()`) carry the same prefix, and the error's
+`.file` and `.line` hold it for code.
+
 ## graph
 
 ```console

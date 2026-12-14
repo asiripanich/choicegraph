@@ -22,11 +22,13 @@ from __future__ import annotations
 import ast
 import html
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..yaml_lines import at_file
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
 from .contract import LOG, contract
@@ -306,7 +308,29 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
     for m in decl.measures.values():
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
+    g.problems = [_at_step(p, decl, names) for p in g.problems]
     return g
+
+
+_LOCATED = re.compile(r"(\S+\.(ya?ml|csv|py)(:\d+)?): ")
+
+
+def _at_step(problem: str, decl: Declarations, names) -> str:
+    """A problem about a step, with the step's file and line in front (package.yaml:12:),
+    unless it already points into a file of its own (a model spec's line), which then
+    goes first, where editors and terminals look for it."""
+    m = _LOCATED.search(problem)
+    if m:
+        return problem if m.start() == 0 else f"{m.group(1)}: {problem[: m.start()]}{problem[m.end() :]}"
+    for name in names:
+        pkg = decl.packages.get(name)
+        if pkg is None or not problem.startswith(f"{name}.steps["):
+            continue
+        for i, step in enumerate(pkg.steps):
+            prefix = f"{name}.steps[{i}]"
+            if problem.startswith(prefix) and problem[len(prefix) : len(prefix) + 1] in (" ", ":") and step.at:
+                return f"{step.at}: {problem}"
+    return problem
 
 
 def _add_step(
@@ -350,7 +374,8 @@ def _add_step(
         return
     made.setdefault(MODELS, set()).add(getattr(model, "name", None) or model.spec.name)  # for od_matrices mode:
     try:
-        compile_any(model)
+        with at_file(step.target):
+            compile_any(model)
     except (SpecError, OSError, KeyError, ValueError) as exc:
         g.problems.append(f"{where} {step.label}: {exc}")
 

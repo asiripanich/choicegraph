@@ -46,6 +46,7 @@ from pathlib import Path
 import yaml
 
 from ..spec import SpecError
+from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 
 WEIGHT = "weight"
@@ -88,6 +89,13 @@ class StepDecl:
     kind: str  # "model" | "python" | "od_matrices"
     target: str  # spec path (model), module.function (python) or the matrices' name (od_matrices)
     options: dict = field(default_factory=dict)
+    file: str | None = None  # the package.yaml that lists it
+    line: int | None = None  # its line there
+
+    @property
+    def at(self) -> str:
+        """file:line of the step in its package.yaml, for messages."""
+        return f"{shown(self.file)}:{self.line}" if self.file and self.line else ""
 
     @property
     def label(self) -> str:
@@ -256,17 +264,24 @@ def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
 
 def load_package(roots: str | Path | list) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
-    has a file wins (a project's files over an installed extension)."""
+    has a file wins (a project's files over an installed extension). A spec error
+    names the file and line it points at."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
-    root = roots[0]
 
     def find(rel):
         return next((r / rel for r in roots if (r / rel).exists()), None)
 
     path = find("package.yaml")
     if path is None:
-        raise SpecError(f"{root}: no package.yaml")
-    raw = yaml.safe_load(path.read_text()) or {}
+        raise SpecError(f"{roots[0]}: no package.yaml")
+    with at_file(path, find("entities.yaml")):
+        return _load_package(roots, path, find)
+
+
+def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
+    text = path.read_text()
+    raw = yaml.safe_load(text) or {}
+    lines = key_lines(text)
     name = raw.get("package") or path.parent.name
     decl_raw = dict(raw)
     ent_path = find("entities.yaml")
@@ -365,11 +380,14 @@ def load_package(roots: str | Path | list) -> PackageDecl:
                     raise SpecError(f"{where}: a loop cannot hold another loop")
                 st = parse(inner, where)
                 st.options["loop"] = loop.name
+                st.file, st.line = str(path), lines.get(("steps", i, "loop", "steps", j))
                 steps.append(st)
             loop.last = len(steps) - 1
             loops.append(loop)
         else:
-            steps.append(parse(s, f"{name}.steps[{i}]"))
+            st = parse(s, f"{name}.steps[{i}]")
+            st.file, st.line = str(path), lines.get(("steps", i))
+            steps.append(st)
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))

@@ -67,6 +67,7 @@ from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, LoopDecl, PackageDecl, StepDecl, chunk_mb, load_package, step_model
 from .extensions import find_kind, package_roots
+from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
 from .store import World
@@ -98,31 +99,34 @@ class ProjectDecl:
         path = root / "project.yaml"
         if not path.exists():
             raise SpecError(f"{root}: no project.yaml")
-        raw = yaml.safe_load(path.read_text()) or {}
-        packages = list(raw.get("packages") or [])
-        run = raw.get("run") or {}
-        unknown = set(run) - {"base", "years", "each_year"}
-        if unknown:
-            raise SpecError(f"{path}: run has unknown keys {sorted(unknown)}; allowed: base, years, each_year")
-        base_year = int(raw.get("base_year", 0))
-        base, each = list(run.get("base") or []), list(run.get("each_year") or packages)
-        for name in base + each:
-            if name not in packages:
-                raise SpecError(f"{path}: run names package {name!r}, which is not under packages:")
-        return cls(
-            raw.get("name", root.name),
-            root,
-            packages,
-            base_year,
-            int(raw.get("seed", 0)),
-            raw.get("data"),
-            dict(raw.get("options") or {}),
-            base,
-            each,
-            parse_years(run.get("years"), base_year),
-            chunk_mb(raw.get("chunk_mb"), str(path)),
-            parse_catalog(raw.get("skims"), str(path)),
-        )
+        with at_file(path):
+            raw = yaml.safe_load(path.read_text()) or {}
+            packages = list(raw.get("packages") or [])
+            run = raw.get("run") or {}
+            unknown = set(run) - {"base", "years", "each_year"}
+            if unknown:
+                raise SpecError(
+                    f"project.yaml: run has unknown keys {sorted(unknown)}; allowed: base, years, each_year"
+                )
+            base_year = int(raw.get("base_year", 0))
+            base, each = list(run.get("base") or []), list(run.get("each_year") or packages)
+            for name in base + each:
+                if name not in packages:
+                    raise SpecError(f"project.yaml: run names package {name!r}, which is not under packages:")
+            return cls(
+                raw.get("name", root.name),
+                root,
+                packages,
+                base_year,
+                int(raw.get("seed", 0)),
+                raw.get("data"),
+                dict(raw.get("options") or {}),
+                base,
+                each,
+                parse_years(run.get("years"), base_year),
+                chunk_mb(raw.get("chunk_mb"), "project.yaml"),
+                parse_catalog(raw.get("skims"), "project.yaml"),
+            )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations()
@@ -243,9 +247,10 @@ class Project:
         key = (step.target, *step_model(step.options))  # one spec may serve two models
         if key not in self._models:
             pkg = self.declarations.packages[step.package]
-            m = load_model(*key)
-            _overlay_coefficients(m, pkg, step.target)
-            self._models[key] = (m, compile_any(m, _logsum_models(m, pkg)))
+            with at_file(step.target):  # an error in the spec or its coefficients names the file
+                m = load_model(*key)
+                _overlay_coefficients(m, pkg, step.target)
+                self._models[key] = (m, compile_any(m, _logsum_models(m, pkg)))
         return self._models[key]
 
     def models(self):

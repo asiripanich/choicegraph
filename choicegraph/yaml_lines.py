@@ -1,0 +1,128 @@
+"""File and line for spec errors.
+
+An error names where it is in the spec the way the spec reads, as a dotted path before
+its first colon: ``tour_mode.nests.auto: ...`` or ``travel.steps[2]: ...``. When a
+spec file fails to load or compile, :func:`at_file` finds the deepest key of that path
+in the YAML and puts the file and line in front of the message:
+``packages/travel/models/tour_mode.yaml:41: tour_mode.nests.auto: ...``. A message
+that names no key there gets the file alone. The YAML is read again only when an
+error is raised, so loading costs nothing extra.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+import yaml
+
+from .spec import SpecError
+
+_TOKEN = re.compile(r"\[(\d+)\]|([^.\[\]]+)")
+
+
+def key_lines(text: str) -> dict[tuple, int]:
+    """The 1-based line of every key and list item in a YAML document, by its path."""
+    out: dict[tuple, int] = {}
+    try:
+        root = yaml.compose(text)
+    except yaml.YAMLError:
+        return out
+
+    def walk(node, path: tuple) -> None:
+        if isinstance(node, yaml.MappingNode):
+            for k, v in node.value:
+                key = path + (str(k.value),)
+                out[key] = k.start_mark.line + 1
+                walk(v, key)
+        elif isinstance(node, yaml.SequenceNode):
+            for i, v in enumerate(node.value):
+                key = path + (i,)
+                out[key] = v.start_mark.line + 1
+                walk(v, key)
+
+    if root is not None:
+        walk(root, ())
+    return out
+
+
+def _tokens(message: str) -> list:
+    """The key path a message starts with: its leading `a.b[2]: c:` parts, and the first
+    word of the first part that holds a space (`travel.steps[2] make_tours: ...`)."""
+    words = []
+    for part in message.split(": "):
+        part = part.strip()
+        if " " in part:
+            words.append(part.split(" ", 1)[0])
+            break
+        words.append(part)
+    return [int(i) if i else name for w in words for i, name in _TOKEN.findall(w)]
+
+
+def locate(message: str, lines: dict[tuple, int]) -> tuple[int, int] | None:
+    """(depth, line) of the deepest YAML key the message's path names, or None."""
+    tokens = _tokens(message)
+    best: tuple[int, int] | None = None
+    for start in range(len(tokens)):
+        path: tuple = ()
+        for t in tokens[start:]:
+            if path + (t,) not in lines:
+                break
+            path += (t,)
+        if path and (best is None or len(path) > best[0]):
+            best = (len(path), lines[path])
+    return best
+
+
+def shown(path: str | Path) -> str:
+    """A path as messages show it: relative to the working folder when it is inside
+    it, the whole path otherwise."""
+    try:
+        rel = os.path.relpath(path)
+    except ValueError:  # another drive on Windows
+        return str(path)
+    return str(Path(path).resolve()) if rel.startswith("..") else rel
+
+
+def located(error: SpecError, files: list[Path]) -> SpecError:
+    """The error with the file and line it points at in front of its message."""
+    message = str(error)
+    found = None
+    for f in files:
+        try:
+            hit = locate(message, key_lines(f.read_text()))
+        except OSError:
+            continue
+        if hit is not None and (found is None or hit[0] > found[1][0]):
+            found = (f, hit)
+    if found is not None:
+        file, (_, line) = found
+        where = f"{shown(file)}:{line}"
+    else:
+        file, line = files[0], None
+        where = shown(file)
+    own = f"{file.name}: "
+    if message.startswith(own):  # project.yaml: ... names its file already
+        message = message[len(own) :]
+    try:
+        new = type(error)(f"{where}: {message}")  # a subclass stays itself, so its catchers still match
+    except TypeError:
+        new = SpecError(f"{where}: {message}")
+    new.file, new.line = str(file), line  # type: ignore[attr-defined]
+    return new
+
+
+@contextmanager
+def at_file(*files: str | Path | None) -> Iterator[None]:
+    """Spec errors raised inside name the file (the first given, or the one whose keys
+    they name) and line. An error that already names its file is left as it is."""
+    paths = [Path(f) for f in files if f is not None]
+    try:
+        yield
+    except SpecError as exc:
+        if not paths or getattr(exc, "file", None):
+            raise
+        raise located(exc, paths) from exc
