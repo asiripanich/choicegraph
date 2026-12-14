@@ -75,7 +75,7 @@ def test_the_command_line_streams_choices_elsewhere_and_leaves_none(tmp_path, ca
     out = tmp_path / "out"
     proj = project(tmp_path, TABLES.replace("outputs:", "outputs:\n  format: csv\n  saved_run: false"))
     assert cli(["run", str(proj), "--option", "households=100", "--out", str(out), "-q"]) == 0
-    assert "saved 2 tables to" in capsys.readouterr().out
+    assert "saved 2 tables, with steps.csv, to" in capsys.readouterr().out
     assert not (out / "log" / "choices").exists() and not (out / "world").exists()
     assert pl.read_csv(out / "tables" / "tours.csv")["year"].unique().to_list() == [2025]
 

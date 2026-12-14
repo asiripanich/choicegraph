@@ -85,6 +85,7 @@ from .checks import check_inputs
 from .log import LOOP_COLUMNS, ChoiceLog
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
+from .progress import Progress
 from .reasons import AUTO, Reasons, Scope, link_path, logging_reasons, parse_reasons, resolve_auto
 from .store import World
 from .summaries import compute
@@ -270,6 +271,7 @@ class Project:
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
         self.log = ChoiceLog(world=self.world)
+        self.progress = Progress()  # the steps run so far, with their time and memory
         self.run_id = run_id
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
@@ -315,7 +317,7 @@ class Project:
                     yield name, step, self.model(step)[0]
 
     # ---------------------------------------------------------------- running
-    def simulate(self, years=None, mode: str = "micro", base: bool = True, progress=None) -> None:
+    def simulate(self, years=None, mode: str = "micro", base: bool = True) -> None:
         """The run order in project.yaml: the base packages in the base year,
         then every year's packages in order. Packages that are not loaded are
         skipped, so a travel-only project runs travel alone."""
@@ -324,16 +326,12 @@ class Project:
             for name in self.decl.base:
                 if name in self.packages:
                     self.run(name, self.decl.base_year, mode)
-                    if progress:
-                        progress(self.decl.base_year, name)
         if span is None:
             return
         for year in range(span[0], span[1] + 1):
             for name in self.decl.each_year:
                 if name in self.packages:
                     self.run(name, year, mode)
-                    if progress:
-                        progress(year, name)
 
     def run(self, package: str, year: int, mode: str = "micro") -> list[ChoiceResult]:
         if mode not in KINDS:
@@ -344,6 +342,7 @@ class Project:
         self._matrices = {k: v for k, v in self._matrices.items() if k[0] == year}  # a year's own sums
         if (year, package) not in self._ran:
             self._ran.append((year, package))
+        self.progress.package(pkg, year)
         out: list[ChoiceResult] = []
         i = 0
         while i < len(pkg.steps):
@@ -352,7 +351,7 @@ class Project:
                 out += self._run_loop(pkg, loop, year, mode)
                 i = loop.last + 1
                 continue
-            result = self._run_step(pkg, pkg.steps[i], year, mode)
+            result = self._run_logged(pkg, i, year, mode)
             if result is not None:
                 out.append(result)
             i += 1
@@ -378,6 +377,14 @@ class Project:
 
     def reasons_scope(self, step: StepDecl, year: int) -> Scope:
         return Scope(self.reasons_setting(step), self.world, year)
+
+    def _run_logged(self, pkg: PackageDecl, i: int, year: int, mode: str) -> ChoiceResult | None:
+        """Run step i of the package, and log its time and memory (core.progress)."""
+        with self.progress.step(pkg, i, year) as row:
+            result = self._run_step(pkg, pkg.steps[i], year, mode)
+            if result is not None:
+                row["rows"] = len(result.keys)
+        return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, year: int, mode: str) -> ChoiceResult | None:
         ctx = StepContext(self, pkg, step, year, mode)
@@ -415,16 +422,19 @@ class Project:
                 state.begin(k)
                 self.log.logged.clear()
                 out = []
-                for step in pkg.steps[loop.first : loop.last + 1]:
-                    result = self._run_step(pkg, step, year, mode)
-                    if result is not None:
-                        out.append(result)
+                with self.progress.iteration(loop, k) as notes:
+                    for i in range(loop.first, loop.last + 1):
+                        result = self._run_logged(pkg, i, year, mode)
+                        if result is not None:
+                            out.append(result)
+                    change = state.change()
+                    if change is not None:
+                        notes.append(f"demand changed {change:.2%}")
                 # a step with no choosers may log nothing: its earlier choices are not this iteration's
                 for model in sorted(logged - self.log.logged):
                     self.log.forget(self.run_id, year, model)
                     self.results.pop((year, model), None)
                 logged = set(self.log.logged)
-                change = state.change()
                 done = loop.demand_change is not None and change is not None and change < loop.demand_change
                 self.log.record_loop(
                     run=self.run_id,
@@ -970,9 +980,10 @@ class Project:
     def save(self, folder: str | Path) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
-        summaries as summaries/<name>.csv and the tables outputs: names. With
-        outputs: saved_run: false, the world and the choices are left out. Shadow
-        prices always go in shadow_prices/<model>_<year>.parquet, for a later run to start from."""
+        summaries as summaries/<name>.csv, each step's time and memory as steps.csv,
+        and the tables outputs: names. With outputs: saved_run: false, the world and
+        the choices are left out. Shadow prices always go in
+        shadow_prices/<model>_<year>.parquet, for a later run to start from."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if self.outputs.saved_run:
@@ -1002,6 +1013,8 @@ class Project:
                 default=str,
             )
         )
+        if self.progress.rows:  # none in a run that was loaded
+            self.progress.frame().write_csv(folder / "steps.csv")
         for (year, model), result in self.results.items():
             if result.shadow is not None:
                 (folder / "shadow_prices").mkdir(exist_ok=True)

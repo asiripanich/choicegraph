@@ -62,11 +62,12 @@ the skims they read on the left and the entities on the right.
 
 ## 4. Run it
 
-```{literalinclude} _generated/showcase/run.txt
+```{literalinclude} _generated/showcase/run-short.txt
 :language: console
 ```
 
-`run` lints first and stops if lint finds a problem. `--out` saves the world, the
+Each step prints its time and memory as it ends (the middle passes are left out
+here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. `--out` saves the world, the
 choice log and the project's [summaries](models/summaries.md) so you can query them
 later.
 
