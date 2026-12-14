@@ -250,8 +250,8 @@ CHOICE_SPEC = obj(
         },
         "skim_sets": {
             "type": "object",
-            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR})]},
-            "description": "the skim prefix od[alt] and do[alt] read, by alternative or for x in set",
+            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR, "od_back": STR, "do_out": STR})]},
+            "description": "the skim prefix od[alt], do[alt], od_back[alt] and do_out[alt] read, by alternative or for x in set",
         },
         "utilities": {
             **_UTILITY,

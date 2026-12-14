@@ -267,7 +267,10 @@ attributes:
 
 For `WALK_LOC`, `od[alt].TOTIVT` reads the skim `WLK_LOC_WLK_TOTIVT`. A skim set
 is one prefix, or `od:` and `do:` prefixes for the two legs, given by alternative or
-for every alternative of a set (`for alt in ridehail: HOV2TOLL`). A leg with no
+for every alternative of a set (`for alt in ridehail: HOV2TOLL`). `od_back:` and `do_out:`
+name the prefixes of `od_back[alt]` and `do_out[alt]`. A trip model reads both halves of a
+tour from the trip's origin to its destination, so it gives `{od: DRV_LOC_WLK, od_back:
+WLK_LOC_DRV}` and picks one with `where(chooser.outbound, od[alt].TOTIVT, od_back[alt].TOTIVT)`. A leg with no
 prefix, and an alternative with no skim set, use the alternative's name.
 [`choicegraph lint`](../cli.md) checks the names against the skim stores.
 
