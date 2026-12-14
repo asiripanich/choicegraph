@@ -15,7 +15,7 @@ def make_tours(step):
     )
     if not p.height:
         return
-    keys = step.world.new_keys("tours", p.height)
+    keys = step.new_keys("tours", p["person_id"])  # the person's key and the tour's number: the same in every run
     am = step.draw("period", p["person_id"]) < 0.7
     tours = pl.DataFrame(
         {
