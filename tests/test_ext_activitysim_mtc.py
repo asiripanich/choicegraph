@@ -65,6 +65,8 @@ def test_starter_project_runs_activitysim_models_in_order():
         "trip_scheduling",
         "trip_mode_choice",
         "trip_modes",
+        "od_matrices.trip_matrices",
+        "write_trip_matrices",
     ]
 
 

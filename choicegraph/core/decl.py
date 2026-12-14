@@ -418,7 +418,7 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
 
 
 LOOP_KEYS = {"name", "max_iterations", "average", "until", "keep_versions", "steps", "description"}
-OD_KEYS = {"name", "from", "mode", "origin", "destination", "period", "classes", "description"}
+OD_KEYS = {"name", "from", "mode", "mode_column", "origin", "destination", "period", "weight", "classes", "description"}
 
 
 def _loop(s: dict, where: str, first: int, loops: list[LoopDecl]) -> LoopDecl:
@@ -479,9 +479,11 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
     for k in ("from", "origin", "destination", "classes"):
         if k not in body:
             raise SpecError(f"{where}: od_matrices needs {k}:")
-    for k in ("from", "origin", "destination", "mode"):
+    for k in ("from", "origin", "destination", "mode", "mode_column", "weight"):
         if k in body and not isinstance(body[k], str):
             raise SpecError(f"{where}: od_matrices {k}: names one table, column or model")
+    if "mode" in body and "mode_column" in body:
+        raise SpecError(f"{where}: od_matrices takes mode: (a model) or mode_column: (a column), not both")
     name = str(body.get("name", "demand"))
     if not name.isidentifier():
         raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
@@ -515,8 +517,10 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
         if c.get("from", table) != table:  # summed by the od_matrices step that reads its own table
             continue
         modes = [str(m) for m in _as_list(c.get("modes"))]
-        if modes and "mode" not in body:
-            raise SpecError(f"{where}: od_matrices class {cls} lists modes; name the mode model with mode:")
+        if modes and "mode" not in body and "mode_column" not in body:
+            raise SpecError(
+                f"{where}: od_matrices class {cls} lists modes; name the mode model with mode:, or the column with mode_column:"
+            )
         occupancy = c.get("occupancy") or {}
         if not isinstance(occupancy, dict) or not all(
             str(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
@@ -525,12 +529,19 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
             raise SpecError(
                 f"{where}: od_matrices class {cls}: occupancy: maps some of its modes to people per vehicle above 0"
             )
+        only = c.get("where")
+        if only is not None and not isinstance(only, str):
+            raise SpecError(f"{where}: od_matrices class {cls}: where: names a true or false column of {table}")
         mine[str(cls)] = {"modes": modes, "occupancy": {str(m): float(v) for m, v in occupancy.items()}}
+        if only is not None:
+            mine[str(cls)]["where"] = only
     if not mine:
         raise SpecError(f"{where}: od_matrices: no class is summed from {table}")
     options = {
         "from": table,
         "mode": body.get("mode"),
+        "mode_column": body.get("mode_column"),
+        "weight": body.get("weight"),
         "legs": legs,
         "classes": mine,
         "description": body.get("description", s.get("description", "")),
