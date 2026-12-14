@@ -43,7 +43,7 @@ from choicegraph.core.project import StepContext
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
-CLOSED = 1e6  # minutes added to a link a class can't use, so that no path with another way takes it
+CLOSED = 1e9  # minutes added to a link a class can't use, so that no path with another way takes it
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
 _OPTIONAL = {"matrices", "scale"}
 
@@ -92,6 +92,7 @@ class Roads:
                 "beta": self.beta,
                 "fixed": fixed,
                 "cost": time + fixed,
+                "closed": cls.closed.astype(np.float64),
                 **{f"sum_{k}": v for k, v in (sums or {}).items()},  # so that a skim named cost stays its own
             }
         )
@@ -158,11 +159,12 @@ def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndar
     """Each of `sums` (link values) added up along the class's cheapest paths at `time`."""
     g = roads.graph(cls, time, sums)
     g.set_graph("cost")
-    g.set_skimming(["cost", *(f"sum_{name}" for name in sums)])
+    g.set_skimming(["cost", "closed", *(f"sum_{name}" for name in sums)])
     skims = g.compute_skims(cores=cores).results.skims
     cost = np.array(skims.matrix["cost"])
     away = ~np.eye(len(roads.zones), dtype=bool)
-    stuck = away & ~(cost < CLOSED)
+    # a closed link on the cheapest path, not a high cost: jammed roads can cost anything
+    stuck = away & ((np.array(skims.matrix["closed"]) > 0) | ~np.isfinite(cost))
     if stuck.any():
         pairs = [(int(roads.zones[o]), int(roads.zones[d])) for o, d in np.argwhere(stuck)[:5]]
         raise DataError(f"class {cls.name}: no open path for {int(stuck.sum())} zone pairs, such as {pairs}")

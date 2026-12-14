@@ -44,7 +44,7 @@ def build(world, year, *, links, data_dir, **options):
     from choicegraph.extensions.aequilibrae import read_links
 
     _build(world, year, data_dir=data_dir, **options)
-    zones = pl.read_csv(Path(data_dir) / "land_use.csv")["TAZ"].to_list()
+    zones = world.skims_for(year).zone_ids.tolist()  # the region's skims hold its 21 gateways too
     read_links(world, year, links, zones=zones, centroids=(1, 1475))
 """
 
@@ -58,6 +58,7 @@ def make_project(work: Path, links: Path, scale: float, iterations: int) -> Path
     top = yaml.safe_load((proj / "project.yaml").read_text())
     top["packages"] = top["run"]["base"] = ["mtc", "aequilibrae", "activitysim"]
     top["options"]["links"] = str(links)
+    top["chunk_mb"] = 256  # a model step takes its choosers in parts this large: 1,454 zones need it
     (proj / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
 
     entities = proj / "packages" / "mtc" / "entities.yaml"
@@ -103,10 +104,30 @@ def make_project(work: Path, links: Path, scale: float, iterations: int) -> Path
     return proj
 
 
-def times(skims, name="SOV_TIME") -> dict:
-    """Mean minutes between different zones, by period."""
-    away = ~np.eye(len(skims.zone_ids), dtype=bool)
-    return {p: round(float(np.asarray(skims.matrix(name, p))[away].mean()), 3) for p in ("EA", "AM", "MD", "PM", "EV")}
+def compare(base, final, demand: pl.DataFrame) -> list[dict]:
+    """The driving-alone times of the final iteration against the example's own skims, by
+    period: over pairs of different zones, each counted once, and by the trips driven."""
+    zones = base.zone_ids
+    inside = zones <= 1454  # the rest are gateways, which no resident's trip uses
+    pairs = ~np.eye(len(zones), dtype=bool) & np.outer(inside, inside)
+    out = []
+    for period in ("EA", "AM", "MD", "PM", "EV"):
+        ours, theirs = (np.asarray(s.matrix("SOV_TIME", period)).astype(float) for s in (final, base))
+        d = demand.filter(pl.col("period") == period)
+        o, t = (np.searchsorted(zones, d[c].to_numpy()) for c in ("origin", "destination"))
+        w = d["trips"].to_numpy()
+        seen = pairs & (theirs > 0)
+        out.append(
+            {
+                "period": period,
+                "example": theirs[seen].mean(),
+                "ours": ours[seen].mean(),
+                "correlation": np.corrcoef(ours[seen], theirs[seen])[0, 1],
+                "example_by_trip": (theirs[o, t] * w).sum() / w.sum(),
+                "ours_by_trip": (ours[o, t] * w).sum() / w.sum(),
+            }
+        )
+    return [{k: v if isinstance(v, str) else round(float(v), 3) for k, v in row.items()} for row in out]
 
 
 def main() -> None:
@@ -143,10 +164,7 @@ def main() -> None:
         "links": cg.view("links", 2025).height,
         "seconds": round(seconds, 1),
         "peak_memory_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),  # KB on Linux
-        "mean_minutes_between_zones": {
-            "the example's own skims": times(catalog.base(2025)),
-            "the final iteration": times(cg.world.skims_for(2025)),
-        },
+        "minutes": compare(catalog.base(2025), cg.world.skims_for(2025), cg.log.demand),
         "most_loaded_link_by_period": dict(
             links.group_by("period").agg(pl.col("volume_to_capacity").max()).sort("period").iter_rows()
         ),
