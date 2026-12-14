@@ -456,9 +456,24 @@ def stops(run: Replay, model: str) -> tuple[int, int]:
     schools = run.ref.table("tours", step).select(tour="tour_id", school="destination")
     trips = trips.join(schools, on="tour").with_columns(origin=pl.when(astray).then("school").otherwise("origin"))
     made = run.cg.world.snapshot(YEAR).table("trips")
+    # what each trip is for, when it is not a stop's: trip_purpose draws those
+    given = pl.col("school_escort") | (pl.col("trip_num") == pl.col("trip_count"))
+    columns.append(pl.when(given).then("purpose").cast(pl.String).alias("purpose"))
+    trips = trips.join(run.ref.table("trips", "trip_purpose").select("trip_id", "purpose"), on="trip_id")
     made, trips = (set(t.with_columns(people).select(*columns, *ends).iter_rows()) for t in (made, trips))
     print(f"  {len(trips)} trips made, {len(trips ^ made)} not the same")
     return tours.height, differ.height + len(trips ^ made)
+
+
+def purpose(run: Replay, model: str) -> tuple[int, int]:
+    """The purpose of each stop."""
+    run.before("trip_purpose")
+    spec, ids, bound = run.bind(model)
+    names = np.array([str(a.name) for a in spec.alternatives])
+    ours = names[choose(bound.probabilities(), uniform("trips", "trip_purpose", ids))]
+    theirs = run.ref.table("trips", "trip_purpose").select("trip_id", pl.col("purpose").cast(pl.String))
+    got = pl.DataFrame({"trip_id": ids, "ours": ours}).join(theirs, on="trip_id")
+    return len(ids), got.filter(pl.col("ours") != pl.col("purpose")).height
 
 
 CHECKS = {
@@ -479,6 +494,7 @@ CHECKS = {
     "atwork_subtour_scheduling": schedule("atwork_subtour_scheduling"),
     "atwork_subtour_mode_choice": mode("atwork_subtour_mode_choice"),
     "stop_frequency": stops,
+    "trip_purpose": purpose,
 }
 
 

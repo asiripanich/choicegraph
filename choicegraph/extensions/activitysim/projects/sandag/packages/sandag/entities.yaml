@@ -258,3 +258,8 @@ entities:
       used_transit_by_car: tour_mode == 'PNR_LOC' or tour_mode == 'PNR_PRM' or tour_mode == 'PNR_MIX' or tour_mode == 'KNR_LOC' or tour_mode == 'KNR_PRM' or tour_mode == 'KNR_MIX' or tour_mode == 'TNC_LOC' or tour_mode == 'TNC_PRM' or tour_mode == 'TNC_MIX'
       escorts_out: where(school_esc_outbound == 'ride_share' or school_esc_outbound == 'pure_escort', True, False)
       escorts_back: where(school_esc_inbound == 'ride_share' or school_esc_inbound == 'pure_escort', True, False)
+  trips:
+    key: trip_id
+    derived:
+      outbound: direction == 'out'
+      primary_purpose: tour.primary_purpose

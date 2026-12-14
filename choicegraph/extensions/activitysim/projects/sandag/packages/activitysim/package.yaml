@@ -65,3 +65,5 @@ steps:
     description: the school escort trips in place of the escorted half tours' trips
     reads: [escort_bundles, households, tours, trips]
     writes: [trips, tours.stop_frequency]
+  - use: activitysim.trip_purpose
+    spec: models/trip_purpose.yaml
