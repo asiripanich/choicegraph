@@ -335,7 +335,7 @@ rows are stored, so a 15-year run stays close to the size of one year: after
 takes 2.7 MB, most of it the yearly work tours.
 
 **The choice log** has one row per choice (micro) or per chooser and option
-(fractional): run, year, model, chooser, key, option, prob, logsum, weight. A
+(fractional): run, year, model, chooser, key, option, prob, logsum, weight, margin. A
 reasons table holds, per chosen option and term, the term's value at the chosen
 option minus its probability-weighted mean. Outputs such as tour mode are views:
 `log.view("tour_mode", year=2031)`. `log.where(model=..., year=..., chosen_zone=412)

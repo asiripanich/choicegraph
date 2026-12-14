@@ -1315,11 +1315,17 @@ class BoundModel:
         if method == "monte_carlo":
             idx = pick(self.probabilities(), stream.uniform(self.ids)[:, 0])
         elif method == "eet":
-            keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)
-            idx = pick_with_errors(self.utilities(), self.ids, keys, stream, self._nest_keys())[0]
+            idx = self.pick_with_errors(stream)[0]
         else:
             raise ValueError(f"unknown method {method!r}")
         return np.asarray(self.alt_names)[idx]
+
+    def pick_with_errors(self, stream: StepStream) -> tuple[np.ndarray, np.ndarray]:
+        """Explicit error terms: each chooser's column with the highest utility plus error,
+        and the margin it won by (rng.pick_with_errors). An error is keyed by the chooser
+        and by the alternative: a row of a table by its id, a named one by its name."""
+        keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)
+        return pick_with_errors(self.utilities(), self.ids, keys, stream, self._nest_keys())
 
     def simulate(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> pl.DataFrame:
         return pl.DataFrame({self.id_col: self.ids, self.spec.name: self.choose(streams, method)})

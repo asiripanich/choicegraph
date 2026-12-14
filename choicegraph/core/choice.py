@@ -398,6 +398,7 @@ class ChoiceResult:
     alt_ids: np.ndarray | None = None
     groups: pl.DataFrame | None = None  # joint: each group's combination and whether it took the group option
     shadow: pl.DataFrame | None = None  # shadow pricing: segment, zone, target, modelled, value, iterations, converged
+    margin: np.ndarray | None = None  # method: eet: how far ahead of the runner-up each choice came
 
     def frame(self) -> pl.DataFrame:
         opt = (
@@ -459,6 +460,21 @@ def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str, y
     return pick(P, streams.step(f"{model}@{year}").uniform(keys)[:, 0])
 
 
+# How micro choices are drawn (project.yaml method:), set by the project around each model step.
+METHODS = ("monte_carlo", "eet")
+METHOD: ContextVar[str] = ContextVar("method", default="monte_carlo")
+
+
+@contextmanager
+def choosing(method: str) -> Iterator[None]:
+    """Model steps inside draw their micro choices with `method`."""
+    token = METHOD.set(method)
+    try:
+        yield
+    finally:
+        METHOD.reset(token)
+
+
 def _finish(
     model,
     chooser,
@@ -478,10 +494,18 @@ def _finish(
     extra=None,
     redraw=None,
     stream: str | None = None,
+    errors=None,
     **kw,
 ) -> ChoiceResult:
+    """errors: stream -> (columns, margins), the model's pick with explicit error terms.
+    It is used for a micro choice under method: eet, unless the kind draws again (redraw),
+    which works on probabilities."""
+    margin = None
     if kind == "micro":
-        j = _draw(P, bound_ids, streams, stream or model, year)
+        if errors is not None and redraw is None and METHOD.get() == "eet":
+            j, margin = errors(streams.step(f"{model}@{year}"))  # one stream, whatever the iteration
+        else:
+            j = _draw(P, bound_ids, streams, stream or model, year)
         if redraw is not None:  # a kind draws some choices again (participation retries)
             j = redraw(P, j, bound_ids)
         rows = np.arange(len(bound_ids))
@@ -498,7 +522,17 @@ def _finish(
         key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(option_values[jr]).gather(r["row"])
     ).drop("row")
     return ChoiceResult(
-        model, chooser, bound_ids[rows], option_values[j], P[rows, j], LS[rows], weight, kind, reasons=reasons, **kw
+        model,
+        chooser,
+        bound_ids[rows],
+        option_values[j],
+        P[rows, j],
+        LS[rows],
+        weight,
+        kind,
+        reasons=reasons,
+        margin=margin,
+        **kw,
     )
 
 
@@ -544,6 +578,7 @@ def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:
         alternatives=first.alternatives,
         reasons=pl.concat(reasons) if reasons else None,
         alt_ids=first.alt_ids,
+        margin=np.concatenate([p.margin for p in parts]) if first.margin is not None else None,
     )
 
 
@@ -578,7 +613,10 @@ def run_named(
     Inside chunked(mb), the choosers run in chunks that fit mb megabytes. Every draw is
     keyed by chooser, so the choices are the same for any chunk size.
     """
-    sname = stream or compiled.spec.name
+    # with error terms every run of the model in a year draws from one stream, so a chooser
+    # keeps their sample and their errors from one shadow price iteration to the next
+    eet = METHOD.get() == "eet" and kind == "micro" and redraw is None
+    sname = compiled.spec.name if eet else stream or compiled.spec.name
     sampled = getattr(compiled.spec, "sample", None)
     draws = streams.step(f"{sname}.sample@{year}") if sampled else None
     mb = CHUNK_MB.get()
@@ -635,6 +673,7 @@ def run_named(
             extra,
             redraw=redraw,
             stream=sname,
+            errors=bound.pick_with_errors,
             alternatives=entity,
             alt_ids=alt_ids,
         )
@@ -659,6 +698,7 @@ def run_named(
         labels=labels,
         redraw=redraw,
         stream=sname,
+        errors=bound.pick_with_errors,
     )
 
 
