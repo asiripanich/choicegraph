@@ -46,6 +46,8 @@ napoleon_numpy_docstring = True
 html_theme = "furo"
 html_title = "choicegraph"
 html_extra_path = ["_generated"]  # the graph pages drawn below, served at /graphs/...
+html_static_path = ["_static"]
+html_css_files = ["showcase.css"]  # inks for the charts and diagrams drawn into the pages
 html_theme_options = {
     "source_repository": "https://github.com/asiripanich/choicegraph/",
     "source_branch": "main",
@@ -73,3 +75,9 @@ def _draw_graphs() -> None:
 
 
 _draw_graphs()
+
+# Command output and charts from a run of the example city: docs/_showcase.py.
+sys.path.insert(0, str(DOCS))
+import _showcase  # noqa: E402  (after the path it is found on)
+
+_showcase.build(DOCS, ROOT)

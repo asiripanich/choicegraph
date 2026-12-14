@@ -38,6 +38,21 @@ designed but not built yet.
 *The example city in `examples/urban`, drawn by `choicegraph graph`.
 <a href="graphs/urban.html">Explore which step feeds which</a>.*
 
+## How you work with it
+
+```{raw} html
+:file: _generated/showcase/workflow.html
+```
+
+Each command prints something you can read. After a run, the choice log answers
+questions such as how work tours split by mode in each year of the example city:
+
+```{raw} html
+:file: _generated/showcase/mode-shares-by-year.html
+```
+
+[Run the example city](quickstart.md) shows every step with its real output.
+
 ## Where to start
 
 - [Install](install.md) and [run the example city](quickstart.md).
