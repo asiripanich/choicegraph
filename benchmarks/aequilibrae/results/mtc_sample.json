@@ -1,0 +1,65 @@
+{
+  "households": 5000,
+  "scale": 9.749,
+  "traffic": 1.0,
+  "links": 28539,
+  "seconds": 71.0,
+  "peak_memory_mb": 4682,
+  "mean_minutes_between_zones": {
+    "the example's own skims": {
+      "EA": 3.256,
+      "AM": 3.3,
+      "MD": 3.404,
+      "PM": 3.37,
+      "EV": 3.261
+    },
+    "the final iteration": {
+      "EA": 3.253,
+      "AM": 3.253,
+      "MD": 3.253,
+      "PM": 3.253,
+      "EV": 3.253
+    }
+  },
+  "most_loaded_link_by_period": {
+    "AM": 0.02085442500834167,
+    "EA": 0.005779116672227783,
+    "EV": 0.0052136062520854185,
+    "MD": 0.028165875008341675,
+    "PM": 0.040350811811811806
+  },
+  "trips_by_class": {
+    "WALK": 16226.0,
+    "WALK_LOC_WALK": 4376.0,
+    "WALK_LRF_WALK": 2166.0,
+    "BIKE": 702.0,
+    "DRIVEALONEFREE": 240.0,
+    "SHARED2FREE": 86.5,
+    "WALK_HVY_WALK": 72.0,
+    "SHARED3FREE": 36.33633633633633,
+    "DRIVE_LOC_WALK": 7.0,
+    "WALK_LOC_DRIVE": 6.0
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "demand_change": null,
+      "trips": 23917.83633633634,
+      "skim_change": 2.375839809332092e-07,
+      "converged": false,
+      "gap": 0.0,
+      "assignment_iterations": 2.0,
+      "vehicle_hours": 201.03738550160105
+    },
+    {
+      "iteration": 2,
+      "demand_change": 0.0,
+      "trips": 23917.836336336335,
+      "skim_change": 2.375839809332092e-07,
+      "converged": true,
+      "gap": 0.0,
+      "assignment_iterations": 2.0,
+      "vehicle_hours": 201.03738550160105
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+"""The AequilibraE extension: roads loaded to an equilibrium worked out by hand, and a
+demand and supply loop around them. AequilibraE has no macOS wheels, so on a Mac the
+assignment tests run in scripts/container_checks.sh."""
+
+import importlib.util
+import shutil
+import sys
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.core.graph import describe
+from choicegraph.data import DataError
+from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _check, equilibrium, skim
+from choicegraph.spec import SpecError
+
+URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+# skipped on a Mac only: on Linux a missing AequilibraE must fail, not skip
+needs_aequilibrae = pytest.mark.skipif(
+    sys.platform == "darwin" and importlib.util.find_spec("aequilibrae") is None,
+    reason="AequilibraE has no macOS wheels",
+)
+RUN = {"algorithm": "bfw", "gap": 1e-6, "max_iterations": 500, "cores": 1}
+
+# ------------------------------------------------------------------ two routes, by hand
+
+# From zone 10 to zone 20 by node 3 (a minute each way on and off, 8 minutes between) or
+# by node 4 (13 minutes between): times grow by one minute for every 100 vehicles. The
+# zones' order is not their number's.
+ZONES = np.array([20, 10])
+LINKS = [(10, 3, 1, 0), (3, 5, 8, 800), (5, 20, 1, 0), (10, 4, 1, 0), (4, 5, 13, 1300), (20, 10, 4, 0)]
+
+
+def roads() -> Roads:
+    a, b, time, capacity = (np.array(x) for x in zip(*LINKS, strict=True))
+    congests = capacity > 0
+    return Roads(a, b, time.astype(float), np.where(congests, capacity, 1.0), congests * 1.0, np.ones(len(a)), ZONES)
+
+
+def cars(trips: float, name="car", cost=None, closed=None, pce=1.0) -> RoadClass:
+    n = len(LINKS)
+    cost = np.zeros(n) if cost is None else np.array(cost, float)
+    closed = np.zeros(n, bool) if closed is None else np.array(closed, bool)
+    return RoadClass(name, np.array([[0.0, 0.0], [trips, 0.0]]), cost, closed, pce)
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_two_routes_share_the_traffic_until_they_take_the_same_time():
+    # 10 + x / 100 = 15 + (1500 - x) / 100, so x = 1000 by node 3 and 500 by node 4: 20 minutes
+    r, c = roads(), cars(1500)
+    done = equilibrium(r, [c], **RUN)
+    # (AequilibraE takes one more small step after it meets the gap, worth two vehicles here)
+    assert done.volumes["car"] == pytest.approx([1000, 1000, 1500, 500, 500, 0], abs=2)
+    assert done.gap <= 1e-6
+    assert done.time == pytest.approx(r.time * (1 + r.alpha * done.volumes["car"] / r.capacity))
+    length = np.array([0.1, 3, 0.1, 0.1, 2, 7])
+    out = skim(r, c, done.time, {"time": done.time, "length": length}, cores=1)
+    assert out["time"][1, 0] == pytest.approx(20, abs=0.02)
+    assert out["time"][0, 1] == 4 and out["length"][0, 1] == 7
+    assert out["time"][0, 0] == 2  # within a zone: half the time to the nearest other one
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_costs_closed_links_and_pce_by_class():
+    # a toll worth 5 minutes on node 3's road: 15 + x / 100 = 15 + (1500 - x) / 100
+    toll = [0, 5, 0, 0, 0, 0]
+    done = equilibrium(roads(), [cars(1500, cost=toll)], **RUN)
+    assert done.volumes["car"][1] == pytest.approx(750, abs=1)
+    # trucks can't use node 3's road, and each takes the room of two cars:
+    # 10 + x / 100 = 15 + (1000 - x + 2 x 250) / 100, so x = 1000 and every car goes by node 3
+    closed = [0, 1, 0, 0, 0, 0]
+    trucks = cars(250, "truck", closed=closed, pce=2.0)
+    done = equilibrium(roads(), [cars(1000), trucks], **RUN)
+    assert done.volumes["car"][[1, 4]] == pytest.approx([1000, 0], abs=1)
+    assert done.volumes["truck"][[1, 4]] == pytest.approx([0, 250], abs=0.01)
+    out = skim(roads(), trucks, done.time, {"time": done.time}, cores=1)
+    assert out["time"][1, 0] == pytest.approx(20, abs=0.02)  # the time alone, without the closing cost
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_no_trips_and_no_way_through():
+    done = equilibrium(roads(), [cars(0)], **RUN)
+    assert done.time.tolist() == roads().time.tolist() and done.volumes["car"].sum() == 0
+    with pytest.raises(DataError, match=r"class car: no open path for 1 zone pairs, such as \[\(10, 20\)\]"):
+        closed = cars(0, closed=[0, 0, 1, 0, 0, 0])
+        skim(roads(), closed, roads().time, {"time": roads().time}, cores=1)
+
+
+# ------------------------------------------------------------------ the settings
+
+WITH = """
+            matrices: demand
+            periods: {AM: 1, IP: 2}
+            links: {time: minutes, capacity: capacity}
+            bpr: {alpha: 0.5, beta: 4}
+            classes:
+              car: {cost: "toll_{period}", skims: {time: car_time}}
+            algorithm: bfw
+            gap: 1e-5
+            max_iterations: 200
+            cores: 1
+"""
+
+
+def settings(**changes) -> dict:
+    import yaml
+
+    opts = yaml.safe_load(WITH)
+    opts.update(changes)
+    return {k: v for k, v in opts.items() if v is not None}
+
+
+@pytest.mark.parametrize(
+    "changes, error",
+    [
+        ({"gap": None}, r"needs \['gap'\]"),
+        ({"speed": 1}, r"unknown keys \['speed'\]"),
+        ({"bpr": {"alpha": 1}}, "bpr: is a mapping of"),
+        ({"periods": []}, "periods: is a mapping"),
+        ({"classes": {"car": {}}}, "class car needs skims:"),
+        ({"classes": {"car": {"toll": 1, "skims": {"time": "T"}}}}, r"unknown keys \['toll'\]"),
+        ({"classes": {"a": {"skims": {"time": "T"}}, "b": {"skims": {"time": "T"}}}}, r"two classes write the skims"),
+    ],
+)
+def test_bad_settings_are_refused(changes, error):
+    _check("p.assign", settings())
+    with pytest.raises(SpecError, match=error):
+        _check("p.assign", settings(**changes))
+
+
+# ------------------------------------------------------------------ in a project
+
+LOOP = f"""  - loop:
+      name: demand_supply
+      max_iterations: 8
+      until: {{demand_change: 0.05}}
+      steps:
+        - model: models/tour_mode.yaml
+        - od_matrices:
+            from: tours
+            mode: tour_mode
+            origin: home_zone
+            destination: dest_zone
+            period: period
+            classes: supply.yaml#classes
+        - python: supply.assign
+          reads: [links, od_matrices.demand]
+          writes: [skims.car_time]
+          with:{WITH}"""
+SUPPLY = '''"""The roads."""
+
+from choicegraph.extensions.aequilibrae import assign_roads
+
+
+def assign(step):
+    assign_roads(step)
+'''
+
+
+def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
+    """The urban example with a ring of roads: each zone has a node on it, a minute away."""
+    proj = tmp_path / "proj"
+    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    pkg = proj / "packages" / "travel"
+    (pkg / "supply.py").write_text(SUPPLY)
+    (pkg / "supply.yaml").write_text("classes:\n  car: {modes: [drive_alone]}\n")
+    text = (pkg / "package.yaml").read_text()
+    (pkg / "package.yaml").write_text(text.replace("  - model: models/tour_mode.yaml\n", loop))
+    roads = proj / "packages" / "roads"
+    roads.mkdir()
+    (roads / "package.yaml").write_text("package: roads\nsteps: []\n")
+    (roads / "entities.yaml").write_text(
+        "entities:\n  links:\n    key: link_id\n    attrs: [minutes, capacity, toll_AM, toll_IP]\n"
+    )
+    y = (proj / "project.yaml").read_text()
+    y = y.replace("[demography, landuse, travel]", "[aequilibrae, roads, travel]")
+    (proj / "project.yaml").write_text(y)
+    zones = choicegraph.open(proj, households=1).world.skim_catalog.base(2025).zone_ids
+    n = len(zones)
+    nodes = [1000 + i for i in range(n)]
+    ring = [(nodes[i], nodes[(i + 1) % n], 3.0) for i in range(n)]
+    ways = ring + [(b, a, t) for a, b, t in ring]
+    ways += [(int(z), k, 1.0) for z, k in zip(zones, nodes, strict=True)]
+    ways += [(k, int(z), 1.0) for z, k in zip(zones, nodes, strict=True)]
+    ways += [(999_999, nodes[0], 0.1), (nodes[2], 999_999, 0.1)]  # a zone the run doesn't have
+    links = pl.DataFrame(ways, schema=["from_node", "to_node", "minutes"], orient="row").with_columns(
+        link_id=pl.int_range(1, len(ways) + 1), capacity=pl.lit(capacity), toll_AM=pl.lit(0.0), toll_IP=pl.lit(0.0)
+    )
+    links.write_csv(proj / "links.csv")
+    inputs = proj / "data.py"
+    inputs.write_text(
+        inputs.read_text()
+        + f"""
+
+_build = build
+
+
+def build(world, year, **options):
+    from pathlib import Path
+
+    from choicegraph.extensions.aequilibrae import read_links
+
+    _build(world, year, **options)
+    zones = {[int(z) for z in zones]}
+    read_links(world, year, Path(__file__).parent / "links.csv", zones=zones, centroids=(999_000, 999_999))
+"""
+    )
+    return proj
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_loop_with_road_assignment_settles(tmp_path):
+    proj = project(tmp_path, capacity=15.0)
+    assert not describe(proj).problems
+    cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
+    cg.run("travel", 2025)
+    loops = cg.log.loops
+    assert loops["converged"][-1] and loops.height > 2
+    assert loops["gap"].max() <= 1e-5 and loops["vehicle_hours"].min() > 0
+    links = pl.read_parquet(tmp_path / "run" / "assignment" / "links.parquet")
+    assert 999_999 not in links["from_node"].to_list() + links["to_node"].to_list()
+    free = cg.view("links", 2025).select("link_id", "minutes")
+    worst = links.join(free, on="link_id").select((pl.col("time") / pl.col("minutes")).max()).item()
+    assert worst > 1.05  # the roads did fill up
+    # what leaves the zones is what the averaged matrices hold
+    zones = cg.world.skim_catalog.base(2025).zone_ids.tolist()
+    demand = cg.log.demand.filter(pl.col("origin") != pl.col("destination"))["trips"].sum()
+    assert links.filter(pl.col("from_node").is_in(zones))["volume"].sum() == pytest.approx(demand, rel=1e-6)
+
+
+def test_a_links_file_without_a_declared_column_is_refused(tmp_path):
+    proj = project(tmp_path, capacity=15.0)
+    links = pl.read_csv(proj / "links.csv").drop("minutes")
+    links.write_csv(proj / "links.csv")
+    with pytest.raises(DataError, match=r"the links file has no columns \['minutes'\]"):
+        choicegraph.open(proj, households=1)

@@ -1,0 +1,16 @@
+# The settings of both assignment steps (choicegraph/extensions/aequilibrae/roads.py says
+# what each one means). run_loop.py adds matrices: and scale: to the one in the loop.
+periods: {EA: 3, AM: 4, MD: 5, PM: 4, EV: 8}   # hours each lasts, as in MTC's HwyAssign.job
+links: {time: free_flow_time, capacity: capacity}
+bpr: {alpha: alpha, beta: 6}
+classes:
+  DRIVEALONEFREE: {cost: "cost_DA_{period}", closed: "closed_DA_FREE_{period}", skims: {time: SOV_TIME, distance: SOV_DIST}}
+  DRIVEALONEPAY: {cost: "cost_DA_{period}", closed: "closed_DA_PAY_{period}", skims: {time: SOVTOLL_TIME, distance: SOVTOLL_DIST}}
+  SHARED2FREE: {cost: "cost_S2_{period}", closed: "closed_S2_FREE_{period}", skims: {time: HOV2_TIME, distance: HOV2_DIST}}
+  SHARED2PAY: {cost: "cost_S2_{period}", closed: "closed_S2_PAY_{period}", skims: {time: HOV2TOLL_TIME, distance: HOV2TOLL_DIST}}
+  SHARED3FREE: {cost: "cost_S3_{period}", closed: "closed_S3_FREE_{period}", skims: {time: HOV3_TIME, distance: HOV3_DIST}}
+  SHARED3PAY: {cost: "cost_S3_{period}", closed: "closed_S3_PAY_{period}", skims: {time: HOV3TOLL_TIME, distance: HOV3TOLL_DIST}}
+algorithm: bfw
+gap: 1.0e-4
+max_iterations: 500
+cores: 4
