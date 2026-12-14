@@ -1,0 +1,27 @@
+# ActivitySim's write_trip_matrices.yaml and its annotate preprocessor: one class a matrix,
+# counting people, or vehicles where occupancy is given (OCC_SHARED2 2, OCC_SHARED3 3.33).
+# A drive to transit trip counts as <mode>_WALK on the way out and WALK_<mode> on the way back.
+classes:
+  DRIVEALONEFREE: {modes: [DRIVEALONEFREE]}
+  DRIVEALONEPAY: {modes: [DRIVEALONEPAY]}
+  SHARED2FREE: {modes: [SHARED2FREE], occupancy: {SHARED2FREE: 2}}
+  SHARED2PAY: {modes: [SHARED2PAY], occupancy: {SHARED2PAY: 2}}
+  SHARED3FREE: {modes: [SHARED3FREE], occupancy: {SHARED3FREE: 3.33}}
+  SHARED3PAY: {modes: [SHARED3PAY], occupancy: {SHARED3PAY: 3.33}}
+  WALK: {modes: [WALK]}
+  BIKE: {modes: [BIKE]}
+  WALK_LOC_WALK: {modes: [WALK_LOC]}
+  WALK_LRF_WALK: {modes: [WALK_LRF]}
+  WALK_EXP_WALK: {modes: [WALK_EXP]}
+  WALK_HVY_WALK: {modes: [WALK_HVY]}
+  WALK_COM_WALK: {modes: [WALK_COM]}
+  DRIVE_LOC_WALK: {modes: [DRIVE_LOC], where: outbound}
+  DRIVE_LRF_WALK: {modes: [DRIVE_LRF], where: outbound}
+  DRIVE_EXP_WALK: {modes: [DRIVE_EXP], where: outbound}
+  DRIVE_HVY_WALK: {modes: [DRIVE_HVY], where: outbound}
+  DRIVE_COM_WALK: {modes: [DRIVE_COM], where: outbound}
+  WALK_LOC_DRIVE: {modes: [DRIVE_LOC], where: inbound}
+  WALK_LRF_DRIVE: {modes: [DRIVE_LRF], where: inbound}
+  WALK_EXP_DRIVE: {modes: [DRIVE_EXP], where: inbound}
+  WALK_DRIVE_HVY: {modes: [DRIVE_HVY], where: inbound}
+  WALK_COM_DRIVE: {modes: [DRIVE_COM], where: inbound}
