@@ -246,7 +246,7 @@ class Project:
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
-        self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
+        self._timetables: dict[tuple, Timetable] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
         self._chains: dict[tuple, dict] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
@@ -360,6 +360,9 @@ class Project:
 
     def _run_loop(self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str) -> list[ChoiceResult]:
         """Run the loop's steps until the demand they sum stops changing or max_iterations.
+        Every iteration starts from the tables as they stood before the loop, so a step
+        that makes tours makes them afresh; only skims, measures and the averaged matrices
+        carry over from one iteration to the next.
         Draws are keyed by step and chooser, not by iteration, so a chooser draws the same
         numbers each time and choices move only when utilities move. The log keeps the last
         iteration's choices (a re-run replaces a model's rows), one summary row per
@@ -367,14 +370,24 @@ class Project:
         keep, state = self.keep_versions, _LoopState(loop)
         self.keep_versions, self._loop = loop.keep_versions, state
         out: list[ChoiceResult] = []
+        start = self._checkpoint()
+        logged: set[str] = set()
         try:
             for k in range(1, loop.max_iterations + 1):
+                if k > 1:
+                    self._restore(start)
                 state.begin(k)
+                self.log.logged.clear()
                 out = []
                 for step in pkg.steps[loop.first : loop.last + 1]:
                     result = self._run_step(pkg, step, year, mode)
                     if result is not None:
                         out.append(result)
+                # a step with no choosers may log nothing: its earlier choices are not this iteration's
+                for model in sorted(logged - self.log.logged):
+                    self.log.forget(self.run_id, year, model)
+                    self.results.pop((year, model), None)
+                logged = set(self.log.logged)
                 change = state.change()
                 done = loop.demand_change is not None and change is not None and change < loop.demand_change
                 self.log.record_loop(
@@ -396,6 +409,26 @@ class Project:
             if msa.average is not None:
                 self.log.record_demand(self.run_id, year, msa.average)
         return out
+
+    def _checkpoint(self) -> tuple:
+        """What steps change in the tables: the world's rows and links, the columns made
+        for the year, and the time windows and chains that scheduling models fill."""
+        return (
+            self.world.checkpoint(),
+            {k: dict(v) for k, v in self._views.items()},
+            dict(self._extra),
+            {k: tt.copy() for k, tt in self._timetables.items()},
+            {k: dict(v) for k, v in self._chains.items()},
+        )
+
+    def _restore(self, checkpoint: tuple) -> None:
+        """Back to a checkpoint, which can be restored again: what steps fill in place is copied."""
+        world, views, extra, timetables, chains = checkpoint
+        self.world.restore(world)
+        self._views = {k: dict(v) for k, v in views.items()}
+        self._extra = dict(extra)
+        self._timetables = {k: tt.copy() for k, tt in timetables.items()}
+        self._chains = {k: dict(v) for k, v in chains.items()}
 
     def _run_od(self, ctx: "StepContext") -> None:
         step, year = ctx.step, ctx.year
