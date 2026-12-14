@@ -835,7 +835,8 @@ class BoundModel:
         self.picks, self.pick_prob = picks, Q
 
     def _poisson_sample(self, draws: StepStream, Q: np.ndarray, k: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        q = -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0)))  # 1 - (1 - Q) ** k; exact for small Q
+        with np.errstate(divide="ignore"):  # Q of 1: log(0), and q comes out 1
+            q = -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0)))  # 1 - (1 - Q) ** k; exact for small Q
         q = np.where(Q >= 1.0, 1.0, q)
         take = draws.uniform(self.ids, alt_keys(self.alt_ids)) < q
         empty = np.flatnonzero(~take.any(axis=1) & (Q > 0).any(axis=1))

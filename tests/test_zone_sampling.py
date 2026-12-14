@@ -286,3 +286,39 @@ def test_an_empty_poisson_sample_takes_the_most_likely_zones(ctx):
     assert fell_back.any() and (bound.picks.sum(axis=1) >= 1).all()
     assert (bound.picks[fell_back].sum(axis=1) == 1).all()  # as many as they would have drawn
     assert (bound.picks[fell_back].argmax(axis=1) == Q[fell_back].argmax(axis=1)).all()
+
+
+def test_a_chooser_with_one_zone_to_draw_takes_it_without_a_warning(ctx):
+    lone = pl.when(pl.col("zone_id") == 101).then(pl.col("jobs")).otherwise(0.0)
+    only = ctx.with_table("zones", ctx.table("zones").with_columns(jobs=lone))
+    spec = _dest(["log(dest.jobs + 1)", "p.b_dist * od.dist"], sample=3, method="poisson")
+    sampler = compile_model(
+        parse_spec(
+            {
+                "model": "place_sample",
+                "unit": "tours",
+                "od": OD,
+                "alternatives_from": "zones",
+                "alternatives": ["zone"],
+                "utilities": ["0"],
+                "availability": {"zone": "dest.jobs > 0"},
+            }
+        ),
+        {},
+    )
+    with np.errstate(all="raise"):
+        bound = compile_model(spec, {"b_dist": -0.3}, {SAMPLE_KEY: sampler}).bind(
+            only, draws=RandomStreams(1).step("place.sample")
+        )
+    assert (
+        (bound.picks.sum(axis=1) == 1).all() and (bound.picks[:, 0] == 1).all() and (bound.pick_prob[:, 0] == 1).all()
+    )
+
+
+def test_explain_draws_the_sample_the_runs_method_drew(ctx):
+    model, draws = _poisson(ctx)  # the spec names no method
+    bound = model.bind(ctx, draws=draws, sample_method="poisson")
+    for i in (0, 5, 40):
+        table = bound.explain(bound.ids[i])
+        shown = set(table.filter((pl.col("term") == "= utility") & pl.col("available"))["alternative"])
+        assert shown == {str(a) for a, n in zip(bound.alt_names, bound.picks[i]) if n}

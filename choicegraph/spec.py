@@ -332,8 +332,8 @@ class Sample:
     makes available to the chooser.
 
     method: poisson decides each alternative on its own draw instead: it is in the
-    chooser's sample with the probability it had of being drawn at least once in `size`
-    draws, 1 - (1 - prob) ** size, and the utility gains -log of that. The draw belongs
+    chooser's sample with the probability it had of being drawn at least once in the
+    chooser's draws, 1 - (1 - prob) ** draws, and the utility gains -log of that. The draw belongs
     to the chooser and the alternative, so a zone stays in or out of a chooser's sample
     when other zones change. Left out, the method is replacement (the draws above), or
     poisson in a project that runs with method: eet."""
