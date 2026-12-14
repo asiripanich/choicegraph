@@ -109,6 +109,7 @@ class Replay:
     def __init__(self, repo: Path, store: Path):
         self.paths = repo, store
         self.ref = Reference(repo)
+        self._participants_set = False  # ActivitySim's joint tour participants are in the world
         ids = self.ref.root / "households" / "initialize_households.parquet"
         self.cg = choicegraph.open(
             PROJECT, data_dir=str((repo / "data").resolve()), skim_store=str(store), households=str(ids.resolve())
@@ -177,8 +178,13 @@ class Replay:
     def _participants(self, step: str) -> None:
         """Who goes on each joint tour, once ActivitySim has chosen them."""
         df, world = self.ref.table("joint_tour_participants", step, before=True), self.cg.world
-        if df is None:
+        if df is None or self._participants_set:  # they don't change after participation
             return
+        self._participants_set = True
+        # the participation check adds every candidate: ActivitySim's are the only ones from here
+        have = world.snapshot(YEAR).raw("tour_participants")["participant_id"]
+        if have.len():
+            world.remove("tour_participants", have.to_numpy(), YEAR)
         world.add("tour_participants", df.select("participant_id", "participant_num"), YEAR)
         for source, column, target in (
             ("tour_participants.tour", "participant_id", "tour_id"),
@@ -825,9 +831,7 @@ CHECKS = {
     ),
     "non_mandatory_tour_destination": tour_destination("non_mandatory_tour_destination"),
     "external_non_mandatory_destination": tour_destination("external_non_mandatory_destination", external=True),
-    "non_mandatory_tour_scheduling": schedule(
-        "non_mandatory_tour_scheduling", {"non_mandatory_tour_scheduling": 6}
-    ),
+    "non_mandatory_tour_scheduling": schedule("non_mandatory_tour_scheduling", {"non_mandatory_tour_scheduling": 6}),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

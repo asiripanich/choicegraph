@@ -265,3 +265,4 @@ long_each,social,-1.081195937845935,
 long_each,othdiscr,-2.9211224892215153,
 long_sqrt,*,0,
 long_sqrt,othmaint,-0.13942646219715638,
+unlikely,,-50.0,coef_unlikely in tour_scheduling_nonmandatory_escort_coefficients.csv

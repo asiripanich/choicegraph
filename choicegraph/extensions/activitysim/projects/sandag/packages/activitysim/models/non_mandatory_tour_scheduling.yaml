@@ -155,13 +155,14 @@ utilities:
   - p.long[tour_type] * (alt.duration >= long)
   - p.long_each[tour_type] * max(alt.duration - long, 0)
   - p.long_sqrt[tour_type] * sqrt(max(alt.duration - long, 0))
-availability:
   # A tour that only takes children to or from school keeps the half hour school escorting gave
-  # it: its start on the way out, when it is back before the next such tour, or its end on the way home
-  tdd: |-
-    tt.fits
-    and not (chooser.is_outbound_pure_escort and alt.start != chooser.start)
-    and not (chooser.is_outbound_pure_escort and 0 < chooser.next_pure_escort_start < alt.end)
-    and not (chooser.is_inbound_pure_escort and alt.end != chooser.end)
+  # it: its start on the way out, back before the next such tour, its end on the way home. ABM3
+  # makes other times unlikely, not unavailable, so a chauffeur whose own tours overlap that half
+  # hour still gets a time that fits their day.
+  - p.unlikely * (chooser.is_outbound_pure_escort and alt.start != chooser.start)
+  - p.unlikely * (chooser.is_outbound_pure_escort and 0 < chooser.next_pure_escort_start < alt.end)
+  - p.unlikely * (chooser.is_inbound_pure_escort and alt.end != chooser.end)
+availability:
+  tdd: tt.fits
 logsum_inputs:
   tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period, duration: alt.logsum_duration}
