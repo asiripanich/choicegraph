@@ -42,8 +42,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
-import yaml
 
+from .._yaml import load_yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
@@ -51,9 +51,11 @@ from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from ..timetable import Timetable
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
+    METHODS,
     ChoiceResult,
     EntityChoice,
     JointModel,
+    choosing,
     chunked,
     compile_any,
     load_model,
@@ -70,7 +72,7 @@ from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
-from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
+from .reasons import AUTO, Reasons, Scope, link_path, logging_reasons, parse_reasons, resolve_auto
 from .store import World
 from .summaries import compute
 
@@ -96,6 +98,7 @@ class ProjectDecl:
     chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
     reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
+    method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -104,7 +107,7 @@ class ProjectDecl:
         if not path.exists():
             raise SpecError(f"{root}: no project.yaml")
         with at_file(path):
-            raw = yaml.safe_load(path.read_text()) or {}
+            raw = load_yaml(path.read_text()) or {}
             packages = list(raw.get("packages") or [])
             run = raw.get("run") or {}
             unknown = set(run) - {"base", "years", "each_year"}
@@ -131,6 +134,7 @@ class ProjectDecl:
                 chunk_mb(raw.get("chunk_mb"), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
                 _parse_log(raw.get("log"), "project.yaml"),
+                _parse_method(raw.get("method"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -138,6 +142,15 @@ class ProjectDecl:
         for name in packages or self.packages:
             decl.add(load_package(package_roots(self.root, name)))
         return decl
+
+
+def _parse_method(raw: object, where: str) -> str:
+    """method: of project.yaml: monte_carlo (the default) or eet."""
+    if raw is None:
+        return METHODS[0]
+    if raw not in METHODS:
+        raise SpecError(f"{where}: method: is {' or '.join(METHODS)}, got {raw!r}")
+    return str(raw)
 
 
 def _parse_log(raw, where: str) -> Reasons:
@@ -355,6 +368,7 @@ class Project:
             return None
         with (
             chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
+            choosing(self.decl.method),
             logging_reasons(self.reasons_scope(step, year)),
         ):
             return self._run_model(ctx)
@@ -452,9 +466,21 @@ class Project:
                 raise DataError(f"{where}: mode model {model!r} made no choices in {year}")
             modes = self.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
         raw = sum_trips(where, step.target, ctx.table(table), key, o, modes, np.asarray(skims.zone_ids))
+        rate = self.sample_rate(table) if o["expand"] else 1.0
+        if rate != 1.0:
+            raw = raw.scaled(1 / rate)
         if self._loop is not None and step.options.get("loop") == self._loop.loop.name:
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
         self._matrices[(year, step.target)] = raw
+
+    def sample_rate(self, entity: str) -> float:
+        """The share of all its rows that this run has of an entity: the rate at which the
+        input adapter sampled it, or the table it links to (trips -> tours -> persons ->
+        households). 1 where nothing was sampled."""
+        for sampled, rate in self.world.sample_rates.items():
+            if link_path(self.declarations, entity, sampled) is not None:
+                return rate
+        return 1.0
 
     def sandbox(self) -> "Project":
         """A project with the same packages, seed and skims and an empty world: a place to
@@ -575,6 +601,7 @@ class Project:
             alternatives=result.alternatives,
             kind=result.kind,
             reasons=result.reasons,
+            margin=result.margin,
         )
         self.results[(year, result.model)] = result
         if "as" in step.options:
@@ -937,6 +964,7 @@ class Project:
                     "packages": self.packages,
                     "run_id": self.run_id,
                     "options": self.options,
+                    "sample_rates": self.world.sample_rates,
                     "views": views,
                 },
                 indent=1,
@@ -957,6 +985,7 @@ class Project:
         meta = json.loads((folder / "run.json").read_text())
         project = cls(ProjectDecl.load(meta["project"]), meta["packages"], meta["run_id"], build=False)
         project.world = World.load(folder / "world", project.declarations)
+        project.world.sample_rates = meta["sample_rates"]
         project.log = ChoiceLog.load(folder / "log")
         project.log.world = project.world
         for v in meta["views"]:

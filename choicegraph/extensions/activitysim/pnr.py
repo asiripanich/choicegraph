@@ -7,7 +7,8 @@ Without with: the kind is a plain choice, run as any model step runs. With
 
 1. Each lot counts the tours that just chose a park and ride mode (`modes`) through
    it. A lot is full once that count reaches `tolerance` of its capacity: the zones
-   column `spaces` times `sample_rate`, rounded up.
+   column `spaces` times `sample_rate` (the share of households the run sampled, unless
+   the step gives its own), rounded up.
 2. Some tours at full lots give up their lot: at each lot over capacity, as many as
    it is over, latest start first (`resample: latest`); or each with chance
    (count - capacity) / count (`resample: random`). Their lots count them no more.
@@ -46,7 +47,7 @@ _PNR = {
     "max_iterations": 5,
     "tolerance": 0.95,
     "resample": "latest",
-    "sample_rate": 1.0,
+    "sample_rate": None,  # the run's own: the share of households it sampled
 }
 
 
@@ -125,7 +126,9 @@ class _Capacity:
                 raise SpecError(f"{where}: pnr: names {col!r}, which is not a {self.zones} column")
         spaces = zones[pnr["spaces"]].fill_null(0).cast(pl.Float64).to_numpy()
         self.zone_ids = zones[self.zkey].to_numpy().astype(np.int64)
-        self.capacity = np.ceil(np.clip(np.nan_to_num(spaces), 0, None) * float(pnr["sample_rate"])).astype(np.int64)
+        given = pnr["sample_rate"]
+        rate = step.project.sample_rate(model.choosers) if given is None else float(given)
+        self.capacity = np.ceil(np.clip(np.nan_to_num(spaces), 0, None) * rate).astype(np.int64)
         self.occupancy = np.zeros(len(self.zone_ids), np.int64)
         self.modes = [str(m) for m in pnr["modes"]]
 
@@ -222,6 +225,7 @@ class _Capacity:
             alternatives=res.alternatives,
             kind=res.kind,
             reasons=res.reasons,
+            margin=res.margin,
         )
         chosen = pl.DataFrame({self.key: res.keys.astype(np.int64), self.link.name: res.options.astype(np.int64)})
         return pl.DataFrame({self.key: keys.cast(pl.Int64)}).join(chosen, on=self.key, how="left")
@@ -249,6 +253,10 @@ def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
     if reasons is not None and again.reasons is not None:
         kept = reasons.filter(~pl.col("key").is_in(pl.Series(again.keys).implode()))
         reasons = pl.concat([kept, again.reasons], how="vertical_relaxed")
+    margin = final.margin
+    if margin is not None:  # method: eet: a tour that chose again drew from probabilities, so it has no margin
+        margin = margin.copy()
+        margin[rows] = np.nan if again.margin is None else again.margin
     return ChoiceResult(
         final.model,
         final.chooser,
@@ -260,4 +268,5 @@ def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
         final.kind,
         labels=final.labels,
         reasons=reasons,
+        margin=margin,
     )

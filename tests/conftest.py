@@ -12,6 +12,9 @@ under a second. Two markers hold the rest back:
 An unmarked test whose call takes longer than ``QUICK_LIMIT`` seconds fails, so the
 quick suite stays quick: speed it up or mark it ``slow``. The limit sits above the
 "about a second" rule to leave room for slower CI machines.
+
+Tests run on every core (pytest-xdist, ``-n auto`` in pyproject.toml); ``-n 0`` runs
+them in one process.
 """
 
 import pytest

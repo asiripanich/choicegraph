@@ -32,6 +32,21 @@ run:
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.
 
+`method: eet` draws micro choices with explicit error terms: each chooser takes the
+alternative with the highest utility plus a random error, and the error belongs to the
+chooser and the alternative. A scenario that improves one alternative then moves choosers
+only to that alternative, where the default (`monte_carlo`, one draw against the running
+probabilities) also shuffles some choosers between the alternatives that did not change.
+The shares are the same either way, and so is the run time. The log's `margin` column
+says how far ahead of the runner-up each choice came. The setting covers model steps
+with named alternatives or alternatives from a table: mode, frequency and location
+models, sampled and shadow priced ones, models that run in rounds (`sequence:`) and trip
+destinations. These still use the default, and log no margin: choices among entities
+(`run_entity`, with or without capacity), matches and joint models, a python step that
+runs a model itself, and the ActivitySim kinds that draw from probabilities themselves
+(CDAP, trip scheduling, vehicle allocation, joint tour participation, and a tour that
+chooses again when its park and ride lot is full).
+
 `chunk_mb: 500` caps the memory each model step uses: the step runs its choosers in
 chunks that fit 500 MB, measured from one chooser's alternatives and terms. Every
 draw is keyed by chooser, so the choices are the same for any chunk size. A model

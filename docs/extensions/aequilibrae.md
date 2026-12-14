@@ -79,7 +79,7 @@ def assign(step):
 | `matrices` | the `od_matrices` step to assign; left out, the step writes the skims of the empty network |
 | `classes` | the matrices' classes that drive. A class may also have `closed` (a column, true on links it can't use) and `pce` (how many cars its vehicles count as). Other classes are ignored |
 | `skims` | for each class, the skims it writes: `time`, or a column of links added up along the path |
-| `scale` | multiplies the trips, for a run on a sample of households |
+| `scale` | multiplies the trips, for traffic the model doesn't make. A random sample of households is scaled up before this, by `od_matrices` |
 
 There are no defaults for the delay curve, gap, iterations or cores: each changes the
 result or the run time, so the project states them.

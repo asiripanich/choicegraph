@@ -22,6 +22,7 @@ from pathlib import Path
 
 import yaml
 
+from ._yaml import load_yaml
 from .spec import SpecError
 
 DRAFT = "http://json-schema.org/draft-07/schema#"
@@ -102,6 +103,10 @@ PROJECT = obj(
             }
         ),
         "chunk_mb": CHUNK_MB,
+        "method": described(
+            {"enum": ["monte_carlo", "eet"]},
+            "how micro choices are drawn: monte_carlo (the default) or eet, explicit error terms",
+        ),
         "skims": {
             "anyOf": [STR, {"type": "object", "additionalProperties": _SKIM_ENTRY}],
             "description": "a skim store, or years to stores; each year reads the latest at or before it",
@@ -174,6 +179,7 @@ OD_STEP = obj(
                 "mode": STR,
                 "mode_column": STR,
                 "weight": STR,
+                "expand": {"type": "boolean"},
                 "origin": STR,
                 "destination": STR,
                 "period": {"anyOf": [STR, obj({"outbound": STR, "return": STR}, ("outbound", "return"))]},
@@ -532,7 +538,7 @@ def check(path: str | Path, kind: str) -> list[str]:
 
     path = Path(path)
     try:
-        data = yaml.safe_load(path.read_text())
+        data = load_yaml(path.read_text())
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         where = f"{path}:{mark.line + 1}" if mark is not None else str(path)

@@ -162,3 +162,46 @@ def test_rows_added_again_in_their_first_year_replace_the_earlier_ones(world):
     assert world.snapshot(2025).table("firms").height == 2
     with pytest.raises(DataError, match="firms: 1 keys already exist"):  # a row from an earlier year stays
         world.add("firms", pl.DataFrame({"firm_id": [1002], "employees": [0.0]}), 2027)
+
+
+def _recomputed(world, year, name):
+    """The entity's table with every derived column worked out afresh."""
+    kept, world._derived = world._derived, {}
+    world._snapshots.clear()
+    out = world.snapshot(year).table(name)
+    world._derived = kept
+    world._snapshots.clear()
+    return out
+
+
+def test_kept_derived_columns_are_worked_out_again_when_what_they_read_changes(world):
+    before = world.checkpoint()
+    rent = lambda r: pl.DataFrame({"zone_id": [1], "rent": [r]})
+    writes = [
+        lambda: world.update("zones", rent(12.0), 2025),  # through a link
+        lambda: world.link("buildings.zone", [1], [2], 2025),
+        lambda: world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [500.0]}), 2025),
+        lambda: world.link("firms.building", [1], [2], 2025),
+        lambda: world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}), 2025),
+        lambda: world.remove("firms", [2], 2025),
+        lambda: world.restore(before),
+        lambda: world.update("zones", rent(99.0), 2025),
+        lambda: world.restore(before),  # the same writes were counted before this restore
+        lambda: world.update("zones", rent(7.0), 2026),
+    ]
+    for i, write in enumerate(writes):
+        world.snapshot(2025).table("firms"), world.snapshot(2025).table("buildings")  # keep the columns
+        write()
+        for year in (2025, 2026):
+            for name in ("buildings", "firms"):
+                got = world.snapshot(year).table(name)
+                assert got.equals(_recomputed(world, year, name)), (i, year, name)
+
+
+def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
+    world.snapshot(2025).table("buildings")
+    big, zone_rent = world._derived["buildings", "big"], world._derived["buildings", "zone_rent"]
+    world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [12.0]}), 2025)
+    world.snapshot(2025).table("buildings")
+    assert world._derived["buildings", "big"] is big
+    assert world._derived["buildings", "zone_rent"] is not zone_rent
