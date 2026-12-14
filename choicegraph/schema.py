@@ -102,6 +102,10 @@ PROJECT = obj(
             }
         ),
         "chunk_mb": CHUNK_MB,
+        "method": described(
+            {"enum": ["monte_carlo", "eet"]},
+            "how micro choices are drawn: monte_carlo (the default) or eet, explicit error terms",
+        ),
         "skims": {
             "anyOf": [STR, {"type": "object", "additionalProperties": _SKIM_ENTRY}],
             "description": "a skim store, or years to stores; each year reads the latest at or before it",

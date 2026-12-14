@@ -1,0 +1,118 @@
+"""MTC's 2015 road network (Travel Model One) as a links table for the AequilibraE extension.
+
+    python benchmarks/aequilibrae/network.py CACHE_DIR links.parquet
+
+Downloads the links and nodes tables from a fixed commit of
+github.com/BayAreaMetro/TM1_2015_Base_Network into CACHE_DIR, unless they are there, and
+stops if a file isn't the one recorded here. The files are read only as data. That
+repository states no licence, so they are never copied into this one.
+
+The columns and rules come from MTC's own assignment scripts (BayAreaMetro/travel-model-one).
+"""
+
+import hashlib
+import sys
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+SOURCE = "https://raw.githubusercontent.com/BayAreaMetro/TM1_2015_Base_Network"
+COMMIT = "a5c0e107e02bac355d08b873439dcc6594f1a9f1"
+SHA256 = {
+    "freeflow_links.dbf": "c584ab1cd8b79e70f95acb07286b23e4cbde9444a2e8592763bf0bc6a8519533",
+    "freeflow_nodes.dbf": "cd9ee6781c88d3ae1bc1cfac3cac5b3d39d30566292b35ed568d3df96d623d03",
+}
+CENTROIDS = (1, 1475)  # 1454 zones, then 21 places where roads leave the region
+
+PERIODS = ("EA", "AM", "MD", "PM", "EV")
+HOV_PERIODS = ("AM", "PM")  # carpool lanes are open to everyone in the other periods
+CONNECTOR = 6  # facility type
+CARPOOL = {"DA": (2, 3), "S2": (3,), "S3": ()}  # USE codes each class may not drive on
+COST_SHARE = {"DA": 1.0, "S2": 1.75, "S3": 2.5}  # people who share a toll
+CENTS_PER_MILE, DOLLARS_PER_HOUR = 13.73, 15.0
+EXPRESS_LANE = 31  # toll classes from here on are lanes a driver chooses to pay for
+
+
+def fetch(cache: Path) -> dict[str, Path]:
+    cache.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for name, want in SHA256.items():
+        path = cache / name
+        if path.exists():
+            data = path.read_bytes()
+        else:
+            with urllib.request.urlopen(f"{SOURCE}/{COMMIT}/shapefile/{name}", timeout=120) as r:
+                data = r.read()
+        got = hashlib.sha256(data).hexdigest()
+        if got != want:
+            raise SystemExit(f"{name} is not the file this script expects: sha256 {got}, not {want}. Nothing was used.")
+        if not path.exists():
+            path.write_bytes(data)
+        out[name] = path
+    return out
+
+
+def read_dbf(path: Path) -> pl.DataFrame:
+    """A dBase III table's numbers and text: fixed-width rows after a header that lists the fields."""
+    data = path.read_bytes()
+    rows, header, width = (int.from_bytes(data[a:b], "little") for a, b in ((4, 8), (8, 10), (10, 12)))
+    fields, at = [("deleted", "S1")], 32
+    numeric = []
+    while data[at] != 0x0D:
+        name = data[at : at + 11].split(b"\0")[0].decode("ascii")
+        fields.append((name, f"S{data[at + 16]}"))
+        if chr(data[at + 11]) in "NF":
+            numeric.append(name)
+        at += 32
+    dtype = np.dtype(fields)
+    if dtype.itemsize != width or len(data) < header + rows * width:
+        raise SystemExit(f"{path}: the header doesn't match the rows")
+    table = np.frombuffer(data, dtype, rows, header)
+    if (table["deleted"] != b" ").any():
+        raise SystemExit(f"{path}: holds deleted rows")
+    return pl.DataFrame(
+        {
+            n: np.where(np.char.strip(table[n]) == b"", b"nan", table[n]).astype(float)
+            if n in numeric
+            else table[n].astype(str)
+            for n, _ in fields[1:]
+        }
+    )
+
+
+def links_table(raw: pl.DataFrame) -> pl.DataFrame:
+    """One row per direction: minutes, vehicles an hour, the delay curve's numbers, and for
+    each class and period the cost in minutes and whether the link is closed to it."""
+    connector, fixed = pl.col("FT") == CONNECTOR, pl.col("TSIN") == 1
+    columns = {
+        "from_node": pl.col("A").cast(pl.Int64),
+        "to_node": pl.col("B").cast(pl.Int64),
+        "distance": pl.col("DISTANCE"),
+        # a few connectors take no time, which an assignment can't have: they get 0.6 seconds
+        "free_flow_time": pl.when(fixed).then("OT").otherwise(pl.col("DISTANCE") / pl.col("FFS") * 60).clip(0.01),
+        # connectors don't congest: alpha is 0 and the capacity is only a number above 0
+        "capacity": pl.when(connector).then(1e6).otherwise(pl.col("CAP") * pl.col("LANES")),
+        # MTC's freeway curve, 1 + 0.2 (v / 0.75 c)^6, on every road that congests. MTC uses
+        # Akcelik's on other roads; AequilibraE takes one kind of curve at a time.
+        "alpha": pl.when(connector | fixed).then(0.0).otherwise(0.2 / 0.75**6),
+    }
+    for period in PERIODS:
+        for cls, barred in CARPOOL.items():
+            toll = pl.col(f"TOLL{period}_{cls}")
+            cents = pl.col("DISTANCE") * CENTS_PER_MILE + toll / COST_SHARE[cls]
+            columns[f"cost_{cls}_{period}"] = cents / 100 / DOLLARS_PER_HOUR * 60
+            carpool = pl.col("USE").cast(pl.Int64).is_in(barred) if period in HOV_PERIODS else pl.lit(False)
+            columns[f"closed_{cls}_PAY_{period}"] = carpool
+            columns[f"closed_{cls}_FREE_{period}"] = carpool | ((pl.col("TOLLCLASS") >= EXPRESS_LANE) & (toll > 0))
+    return raw.select(pl.int_range(1, pl.len() + 1).alias("link_id"), **columns)
+
+
+if __name__ == "__main__":
+    cache, out = Path(sys.argv[1]), Path(sys.argv[2])
+    files = fetch(cache)
+    raw = read_dbf(files["freeflow_links.dbf"])
+    links = links_table(raw)
+    print(f"{links.height:,} links between {read_dbf(files['freeflow_nodes.dbf']).height:,} nodes")
+    links.write_parquet(out)

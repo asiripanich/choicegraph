@@ -10,7 +10,9 @@ Consequences:
 
 The hash is splitmix64, vectorised over numpy uint64 arrays.
 
-``pick`` and ``pick_counts`` turn draws into choices: each draw picks the first
+``pick_with_errors`` chooses with explicit error terms: each chooser takes the
+alternative with the highest utility plus a Gumbel error keyed by the chooser and the
+alternative. ``pick`` and ``pick_counts`` turn draws into choices: each draw picks the first
 alternative whose running share of the row's probabilities passes it (inverse
 CDF). Large problems run that search on all cores, one binary search per draw.
 """
@@ -18,12 +20,14 @@ CDF). Large problems run that search on all cores, one binary search per draw.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterable, Sequence
 
 import numpy as np
 
 _GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1 = np.uint64(0xBF58476D1CE4E5B9)
 _M2 = np.uint64(0x94D049BB133111EB)
+_BELOW_ONE = 1.0 - 2.0**-53  # the largest draw
 
 
 def _mix(x: np.ndarray) -> np.ndarray:
@@ -53,18 +57,35 @@ class StepStream:
     def __init__(self, key: np.uint64):
         self.key = key
 
-    def uniform(self, ids, k: int = 1) -> np.ndarray:
-        """Uniform(0,1) draws, shape (len(ids), k); row i depends only on ids[i]."""
+    def uniform(self, ids, k: int | np.ndarray = 1) -> np.ndarray:
+        """Uniform(0,1) draws, shape (len(ids), k); row i depends only on ids[i].
+
+        k is a count (draws 0 to k - 1) or an array of draw keys, one per column:
+        column j then depends only on ids[i] and k[j], not on its place or on the other
+        columns (alt_keys names alternatives this way)."""
         ids = np.asarray(ids).astype(np.uint64)
-        draws = np.arange(k, dtype=np.uint64)
+        draws = np.arange(k, dtype=np.uint64) if isinstance(k, (int, np.integer)) else np.asarray(k, dtype=np.uint64)
         with np.errstate(over="ignore"):
             x = _mix(ids[:, None] * _GOLDEN ^ self.key) + draws[None, :] * _M1
         bits = _mix(x) >> np.uint64(11)  # top 53 bits
-        return (bits.astype(np.float64) + 0.5) / float(1 << 53)
+        # the highest bits round to 1.0, whose error term would be infinite: keep below 1
+        return np.minimum((bits.astype(np.float64) + 0.5) / float(1 << 53), _BELOW_ONE)
 
-    def gumbel(self, ids, k: int) -> np.ndarray:
-        """Standard Gumbel draws for explicit error terms."""
+    def gumbel(self, ids, k: int | np.ndarray) -> np.ndarray:
+        """Standard Gumbel draws for explicit error terms; k as in uniform."""
         return -np.log(-np.log(self.uniform(ids, k)))
+
+
+def alt_keys(alternatives) -> np.ndarray:
+    """The draw key of each alternative, for an error term that belongs to the chooser
+    and the alternative and to nothing else. An alternative that is a row of a table
+    (a zone) is keyed by its id, a named one (drive, walk) by a hash of its name. So a
+    chooser's error term for zone 17 is the same whichever zones are in the sample, and
+    for walk the same whichever modes the spec lists beside it."""
+    a = np.asarray(alternatives)
+    if a.dtype.kind in "iu":
+        return a.astype(np.uint64)
+    return np.array([_key("alternative", x) for x in a.tolist()], dtype=np.uint64)
 
 
 # ---------------------------------------------------------------- draws into choices
@@ -100,3 +121,91 @@ def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
         np.ascontiguousarray(P, dtype=np.float64), np.ascontiguousarray(U), out, min(n, numba.get_num_threads() * 8)
     )
     return out
+
+
+class NestKeys:
+    """The nests of a nested logit, as pick_with_errors reads them. Nests are numbered
+    parents first.
+
+    parent: each nest's parent nest, -1 at the root.
+    mu:     (n, nests), each chooser's scale of each nest, relative to the root.
+    keys:   each nest's draw key (nest_keys).
+    leaf:   the nest holding each column of the utilities, -1 at the root."""
+
+    def __init__(self, parent: Sequence[int], mu: np.ndarray, keys: np.ndarray, leaf: Sequence[int]):
+        self.parent = np.asarray(parent, dtype=np.int64)
+        self.mu = np.ascontiguousarray(mu, dtype=np.float64)
+        self.keys = np.asarray(keys, dtype=np.uint64)
+        self.leaf = np.asarray(leaf, dtype=np.int64)
+
+
+def nest_keys(names: Iterable[str]) -> np.ndarray:
+    """The draw key of each nest, a hash of its name. The key after it is the nest's too
+    (a nest takes two draws), so nests and alternatives are hashed apart."""
+    return np.array([_key("nest", x) for x in names], dtype=np.uint64)
+
+
+def _log_stable(alpha: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """_eet.log_stable for arrays."""
+    one = alpha >= 1.0
+    al = np.where(one, 0.5, alpha)
+    t = np.pi * a
+    out = (
+        np.log(np.sin(al * t))
+        - np.log(np.sin(t)) / al
+        + ((1.0 - al) / al) * (np.log(np.sin((1.0 - al) * t)) - np.log(-np.log(b)))
+    )
+    return np.where(one, 0.0, out)
+
+
+def pick_with_errors(
+    U: np.ndarray, ids, keys: np.ndarray, stream: StepStream, nests: NestKeys | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Column with the highest utility plus error in each row of U (n, J), and the margin
+    it won by (the runner-up's total below the winner's; inf with one alternative).
+
+    The error of row i and column j is a standard Gumbel draw that depends only on the
+    stream, ids[i] and keys[j] (alt_keys). A column at -inf is never chosen and costs no
+    draw. With nests, a column in a nest scales its draw by the nest's scale and adds a
+    term its nest shares for each nest above it, which gives the nested logit shares
+    exactly (_eet). Large problems run in a compiled loop on all cores that keeps nothing
+    of size (n, J) besides U; it and the numpy branch below make the same draws, and could
+    differ only where two totals are equal to the last bit of a logarithm."""
+    n, J = U.shape
+    ids = np.asarray(ids).astype(np.uint64)
+    keys = np.asarray(keys, dtype=np.uint64)
+    if nests is not None and not len(nests.parent):
+        nests = None
+    if U.size < PARALLEL_PICK_MIN:
+        if not U.size:
+            return np.zeros(n, dtype=np.int64), np.full(n, np.inf)
+        G = stream.gumbel(ids, keys)
+        if nests is not None:
+            with np.errstate(over="ignore"):
+                a, b = stream.uniform(ids, nests.keys), stream.uniform(ids, nests.keys + np.uint64(1))
+            shared = np.empty((n, len(nests.parent)))
+            for k, p in enumerate(nests.parent):
+                mu = nests.mu[:, k]
+                up = 0.0 if p < 0 else shared[:, p]
+                shared[:, k] = up + mu * _log_stable(mu if p < 0 else mu / nests.mu[:, p], a[:, k], b[:, k])
+            inside = nests.leaf >= 0
+            at = nests.leaf[inside]
+            G[:, inside] = shared[:, at] + nests.mu[:, at] * G[:, inside]
+        T = U + G
+        idx = np.argmax(T, axis=1)
+        if J == 1:
+            return idx, np.full(n, np.inf)
+        top = np.partition(T, J - 2, axis=1)[:, J - 2 :]
+        with np.errstate(invalid="ignore"):  # a row with nothing available has no margin
+            return idx, top[:, 1] - top[:, 0]
+    from . import _eet  # imported only for large problems
+
+    out, margin = np.empty(n, dtype=np.int64), np.empty(n)
+    U = np.ascontiguousarray(U, dtype=np.float64)
+    if nests is None:
+        _eet.argmax_with_errors(U, ids, keys, stream.key, out, margin)
+    else:
+        _eet.argmax_with_nested_errors(
+            U, ids, keys, stream.key, nests.parent, nests.mu, nests.keys, nests.leaf, out, margin
+        )
+    return out, margin

@@ -30,7 +30,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .rng import RandomStreams, StepStream, pick, pick_counts
+from .rng import NestKeys, RandomStreams, StepStream, alt_keys, nest_keys, pick, pick_counts, pick_with_errors
 from .shadow import ALL, ShadowPrices, scale_targets
 from .spec import SCALE, ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
 
@@ -79,9 +79,26 @@ _BINOPS = {
     ast.Div: _arith(np.divide),
     ast.Pow: _arith(np.power),
 }
+
+
+def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
+    """== and != that also take a column with no values yet against text. Such a
+    column (of a table no rows were added to, say) is read as NaN floats, which
+    numpy cannot compare with text."""
+
+    def compare(a: Any, b: Any) -> Any:
+        x, y = np.asarray(a), np.asarray(b)
+        for text, other in ((x, y), (y, x)):
+            if text.dtype.kind == "U" and other.dtype.kind == "f" and np.isnan(other).all():
+                return op(x.astype(object), y.astype(object)).astype(bool)
+        return op(a, b)
+
+    return compare
+
+
 _CMPOPS: dict[type, Callable[..., Any]] = {
-    ast.Eq: np.equal,
-    ast.NotEq: np.not_equal,
+    ast.Eq: _equality(np.equal),
+    ast.NotEq: _equality(np.not_equal),
     ast.Lt: np.less,
     ast.LtE: np.less_equal,
     ast.Gt: np.greater,
@@ -1041,7 +1058,7 @@ class BoundModel:
     def sample_correction(self) -> np.ndarray:
         """log(times drawn / probability of a draw) of each drawn alternative, which the
         utilities carry so that choosing among a sample matches choosing among them all."""
-        assert self.picks is not None
+        assert self.picks is not None and self.pick_prob is not None
         drawn = self.picks > 0
         with np.errstate(divide="ignore"):
             return np.where(drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0)
@@ -1266,6 +1283,28 @@ class BoundModel:
             for m in nest.members:
                 self._descend(m, p_here, iv[name], self._coef(nest.scale), iv, nests, col, P)
 
+    def _nest_keys(self) -> NestKeys | None:
+        """The nests as the error-term pick reads them: parents before their nests."""
+        if not self.spec.nests:
+            return None
+        nests, roots = self._tree()
+        order: list[str] = []
+        parent: dict[str, int] = {}
+        todo = [(r, -1) for r in roots if r in nests]
+        while todo:
+            name, up = todo.pop()
+            parent[name] = up
+            order.append(name)
+            todo += [(m, len(order) - 1) for m in nests[name].members if m in nests]
+        at = {name: k for k, name in enumerate(order)}
+        holds = {m: at[name] for name in order for m in nests[name].members}
+        return NestKeys(
+            [parent[name] for name in order],
+            np.stack([self._coef(nests[name].scale) for name in order], axis=1),
+            nest_keys(order),
+            [holds.get(a, -1) for a in self.alt_names],
+        )
+
     def probabilities_frame(self) -> pl.DataFrame:
         P = self.probabilities()
         return pl.DataFrame({self.id_col: self.ids, **{str(a): P[:, j] for j, a in enumerate(self.alt_names)}})
@@ -1276,12 +1315,17 @@ class BoundModel:
         if method == "monte_carlo":
             idx = pick(self.probabilities(), stream.uniform(self.ids)[:, 0])
         elif method == "eet":
-            if self.spec.nests:
-                raise NotImplementedError("explicit error terms for nested logit need nested draws (not in prototype)")
-            idx = np.argmax(self.utilities() + stream.gumbel(self.ids, self.J), axis=1)
+            idx = self.pick_with_errors(stream)[0]
         else:
             raise ValueError(f"unknown method {method!r}")
         return np.asarray(self.alt_names)[idx]
+
+    def pick_with_errors(self, stream: StepStream) -> tuple[np.ndarray, np.ndarray]:
+        """Explicit error terms: each chooser's column with the highest utility plus error,
+        and the margin it won by (rng.pick_with_errors). An error is keyed by the chooser
+        and by the alternative: a row of a table by its id, a named one by its name."""
+        keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)
+        return pick_with_errors(self.utilities(), self.ids, keys, stream, self._nest_keys())
 
     def simulate(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> pl.DataFrame:
         return pl.DataFrame({self.id_col: self.ids, self.spec.name: self.choose(streams, method)})

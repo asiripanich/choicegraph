@@ -37,8 +37,57 @@ from .catalog import EVERY_YEAR, SkimCatalog, SkimSource
 from .decl import WEIGHT, Declarations
 
 FOREVER = 2**31 - 1
+# A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
+KEY_BASE = 1000
+KEY_ROWS = 100
 _FROM, _TO = "_from", "_to"
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
+
+
+def child_keys(parents, ordinals=None, maker: int = 0, where: str = "new rows") -> np.ndarray:
+    """Keys for rows made from parent rows: parent * 1000 + maker * 100 + ordinal.
+
+    parents:  each new row's parent key (a tour's person, a trip's tour).
+    ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered
+              in the order given. A number that means something (the second work tour)
+              keeps a row's key when the parent's other rows change.
+    maker:    0 to 9, one per step that makes rows of the entity, so two steps never
+              give one parent's rows the same key.
+
+    Person 123's second row from maker 3 is 123302. Keys depend on nothing else: not on
+    the rows before, their order or how many there are."""
+    parents = np.asarray(parents, dtype=np.int64)
+    if not 0 <= maker < KEY_BASE // KEY_ROWS:
+        raise DataError(
+            f"{where}: more than {KEY_BASE // KEY_ROWS} steps make rows of this entity from parents; "
+            f"keys made from parents have room for {KEY_BASE // KEY_ROWS}"
+        )
+    if ordinals is None:
+        order = np.argsort(parents, kind="stable")
+        s = parents[order]
+        at = np.arange(len(s))
+        first = np.maximum.accumulate(np.where(np.r_[True, s[1:] != s[:-1]], at, 0)) if len(s) else at
+        ordinals = np.empty(len(s), dtype=np.int64)
+        ordinals[order] = at - first + 1
+    ordinals = np.asarray(ordinals, dtype=np.int64)
+    if ordinals.shape != parents.shape:
+        raise DataError(f"{where}: {len(parents)} parents but {len(ordinals)} ordinals")
+    if not len(parents):
+        return np.empty(0, dtype=np.int64)
+    if ordinals.min() < 1 or ordinals.max() >= KEY_ROWS:
+        raise DataError(
+            f"{where}: a parent's new rows are numbered 1 to {KEY_ROWS - 1}, got {int(ordinals.min())} to "
+            f"{int(ordinals.max())}"
+        )
+    if parents.min() < 0 or parents.max() > (np.iinfo(np.int64).max - KEY_BASE) // KEY_BASE:
+        raise DataError(
+            f"{where}: parent keys from {int(parents.min())} to {int(parents.max())} leave no room for keys "
+            f"made from them (parent * {KEY_BASE})"
+        )
+    keys = parents * KEY_BASE + maker * KEY_ROWS + ordinals
+    if len(np.unique(keys)) != len(keys):
+        raise DataError(f"{where}: two new rows have the same parent and ordinal")
+    return keys
 
 
 class World:
@@ -88,6 +137,19 @@ class World:
         the name and the key, so dropping or adding rows changes no one else's draw."""
         return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
+    # ---------------------------------------------------------------- loops
+    def checkpoint(self) -> tuple[dict, dict, dict]:
+        """The rows, links and last keys as they stand, for restore. Frames are never
+        changed in place, so this copies no data."""
+        return dict(self._rows), dict(self._links), dict(self._max_key)
+
+    def restore(self, checkpoint: tuple[dict, dict, dict]) -> None:
+        """Back to a checkpoint, as if nothing had been added, updated, linked or removed
+        since. Measures and skims stay: a loop's next iteration reads the last one's."""
+        rows, links, keys = checkpoint
+        self._rows, self._links, self._max_key = dict(rows), dict(links), dict(keys)
+        self._changed()
+
     # ---------------------------------------------------------------- writes
     def _changed(self) -> None:
         self._snapshots.clear()
@@ -121,29 +183,53 @@ class World:
         return df.with_columns(pl.col(e.key).cast(pl.Int64))
 
     def add(self, name: str, df: pl.DataFrame, year: int) -> None:
-        """New entities, valid from `year`."""
+        """New entities, valid from `year`. Rows added again in the year they were first
+        added replace the earlier ones, with their links: a step that runs again in a year
+        (a loop's next iteration, a re-run) makes the same rows with the same keys."""
         e = self._entity(name)
         df = self._conform(name, df, partial=False)
         current = self._rows.get(name)
         if current is not None:
             alive = current.filter((pl.col(_TO) > year) & pl.col(e.key).is_in(df[e.key].implode()))
+            older = alive.filter(pl.col(_FROM) < year)
+            if older.height:
+                raise DataError(f"{name}: {older.height} keys already exist, e.g. {older[e.key][:3].to_list()}")
             if alive.height:
-                raise DataError(f"{name}: {alive.height} keys already exist, e.g. {alive[e.key][:3].to_list()}")
+                self.remove(name, alive[e.key].to_numpy(), year)
+                current = self._rows[name].filter(pl.col(_FROM) < pl.col(_TO))  # drop the versions that never were
         rows = df.with_columns(pl.lit(year, pl.Int32).alias(_FROM), pl.lit(FOREVER, pl.Int32).alias(_TO))
         self._rows[name] = rows if current is None else pl.concat([current, rows], how="vertical_relaxed")
         if df.height:
             self._max_key[name] = max(self._max_key.get(name, 0), int(df[e.key].max()))
         self._changed()
 
-    def new_keys(self, name: str, n: int) -> np.ndarray:
-        """Unused keys for `n` new entities (never reused, even after removal)."""
-        start = self._max_key.get(name, 0) + 1
-        return np.arange(start, start + n, dtype=np.int64)
+    def new_keys(self, name: str, n: int | None = None, *, parents=None, ordinals=None, maker: int = 0) -> np.ndarray:
+        """Keys for new entities.
+
+        new_keys(name, n): the next `n` unused keys (never reused, even after removal).
+        They depend on how many rows came before, so they suit entities with no parent.
+
+        new_keys(name, parents=keys): one key per parent key, made from the parent's key
+        and the row's place among that parent's new rows (child_keys). The same row gets
+        the same key in every run, whatever other rows are made, so its random draws and
+        its rows in two runs' logs line up. Steps call step.new_keys, which fills in
+        `maker`, the digit that keeps apart the steps that make rows of one entity."""
+        if parents is None:
+            if n is None:
+                raise DataError(f"{name}: new_keys needs a count or parents")
+            start = self._max_key.get(name, 0) + 1
+            return np.arange(start, start + n, dtype=np.int64)
+        keys = child_keys(parents, ordinals, maker, where=name)
+        if n is not None and n != len(keys):
+            raise DataError(f"{name}: new_keys was asked for {n} keys and given {len(keys)} parents")
+        return keys
 
     def update(self, name: str, df: pl.DataFrame, year: int) -> None:
         """New versions of existing entities from `year`; columns not in df keep their values."""
         e = self._entity(name)
         df = self._conform(name, df, partial=True)
+        if not df.height and name not in self._rows:
+            return  # a model with no choosers, over a table nothing was ever added to
         rows = self._rows[name]
         keys = df[e.key].implode()
         active = (pl.col(_FROM) <= year) & (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)

@@ -51,9 +51,11 @@ from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from ..timetable import Timetable
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
+    METHODS,
     ChoiceResult,
     EntityChoice,
     JointModel,
+    choosing,
     chunked,
     compile_any,
     load_model,
@@ -96,6 +98,7 @@ class ProjectDecl:
     chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
     reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
+    method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -131,6 +134,7 @@ class ProjectDecl:
                 chunk_mb(raw.get("chunk_mb"), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
                 _parse_log(raw.get("log"), "project.yaml"),
+                _parse_method(raw.get("method"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -138,6 +142,15 @@ class ProjectDecl:
         for name in packages or self.packages:
             decl.add(load_package(package_roots(self.root, name)))
         return decl
+
+
+def _parse_method(raw: object, where: str) -> str:
+    """method: of project.yaml: monte_carlo (the default) or eet."""
+    if raw is None:
+        return METHODS[0]
+    if raw not in METHODS:
+        raise SpecError(f"{where}: method: is {' or '.join(METHODS)}, got {raw!r}")
+    return str(raw)
 
 
 def _parse_log(raw, where: str) -> Reasons:
@@ -243,10 +256,11 @@ class Project:
         self.log = ChoiceLog(world=self.world)
         self.run_id = run_id
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
+        self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
-        self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
+        self._timetables: dict[tuple, Timetable] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
         self._chains: dict[tuple, dict] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
@@ -354,12 +368,16 @@ class Project:
             return None
         with (
             chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
+            choosing(self.decl.method),
             logging_reasons(self.reasons_scope(step, year)),
         ):
             return self._run_model(ctx)
 
     def _run_loop(self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str) -> list[ChoiceResult]:
         """Run the loop's steps until the demand they sum stops changing or max_iterations.
+        Every iteration starts from the tables as they stood before the loop, so a step
+        that makes tours makes them afresh; only skims, measures and the averaged matrices
+        carry over from one iteration to the next.
         Draws are keyed by step and chooser, not by iteration, so a chooser draws the same
         numbers each time and choices move only when utilities move. The log keeps the last
         iteration's choices (a re-run replaces a model's rows), one summary row per
@@ -367,14 +385,24 @@ class Project:
         keep, state = self.keep_versions, _LoopState(loop)
         self.keep_versions, self._loop = loop.keep_versions, state
         out: list[ChoiceResult] = []
+        start = self._checkpoint()
+        logged: set[str] = set()
         try:
             for k in range(1, loop.max_iterations + 1):
+                if k > 1:
+                    self._restore(start)
                 state.begin(k)
+                self.log.logged.clear()
                 out = []
                 for step in pkg.steps[loop.first : loop.last + 1]:
                     result = self._run_step(pkg, step, year, mode)
                     if result is not None:
                         out.append(result)
+                # a step with no choosers may log nothing: its earlier choices are not this iteration's
+                for model in sorted(logged - self.log.logged):
+                    self.log.forget(self.run_id, year, model)
+                    self.results.pop((year, model), None)
+                logged = set(self.log.logged)
                 change = state.change()
                 done = loop.demand_change is not None and change is not None and change < loop.demand_change
                 self.log.record_loop(
@@ -396,6 +424,26 @@ class Project:
             if msa.average is not None:
                 self.log.record_demand(self.run_id, year, msa.average)
         return out
+
+    def _checkpoint(self) -> tuple:
+        """What steps change in the tables: the world's rows and links, the columns made
+        for the year, and the time windows and chains that scheduling models fill."""
+        return (
+            self.world.checkpoint(),
+            {k: dict(v) for k, v in self._views.items()},
+            dict(self._extra),
+            {k: tt.copy() for k, tt in self._timetables.items()},
+            {k: dict(v) for k, v in self._chains.items()},
+        )
+
+    def _restore(self, checkpoint: tuple) -> None:
+        """Back to a checkpoint, which can be restored again: what steps fill in place is copied."""
+        world, views, extra, timetables, chains = checkpoint
+        self.world.restore(world)
+        self._views = {k: dict(v) for k, v in views.items()}
+        self._extra = dict(extra)
+        self._timetables = {k: tt.copy() for k, tt in timetables.items()}
+        self._chains = {k: dict(v) for k, v in chains.items()}
 
     def _run_od(self, ctx: "StepContext") -> None:
         step, year = ctx.step, ctx.year
@@ -541,6 +589,7 @@ class Project:
             alternatives=result.alternatives,
             kind=result.kind,
             reasons=result.reasons,
+            margin=result.margin,
         )
         self.results[(year, result.model)] = result
         if "as" in step.options:
@@ -590,6 +639,39 @@ class Project:
         if "then" in step.options:
             ctx.package.function(step.options["then"])(replace(ctx, contract=self.contract(step)), result)
         return result
+
+    def key_maker(self, step: StepDecl, entity: str) -> int:
+        """The step's digit in the keys it makes for `entity` from parent rows: its place
+        among the loaded packages' steps that may add rows of the entity, in the order
+        package.yaml lists them. It is read from the declarations, not from what has run,
+        so a step that had no choosers this year does not move the others' digits."""
+        makers = self._key_makers.get(entity)
+        if makers is None:
+            makers = self._key_makers[entity] = [
+                st for name in self.packages for st in self.declarations.packages[name].steps if self._adds(st, entity)
+            ]
+        for digit, st in enumerate(makers):
+            if st is step:
+                return digit
+        raise SpecError(
+            f"{step.package}.{step.label}: makes keys for {entity!r}, but does not say it adds its rows: a python "
+            f"step names {entity} under writes:, and a model kind's writes() returns {{{entity!r}: ['*']}}"
+        )
+
+    def _adds(self, step: StepDecl, entity: str) -> bool:
+        """Whether the step may add rows of the entity, from its writes: or its kind."""
+        if step.kind == "python" or "then" in step.options:
+            if entity in contract(self.declarations, step, "")[0].rows:
+                return True
+        if step.kind == "model" and "kind" in step.options:
+            says = getattr(find_kind(step.options["kind"]), "writes", None)
+            if says is not None:
+                try:
+                    wrote = says(load_model(step.target), step.options.get("with") or {})
+                except (SpecError, OSError, KeyError, TypeError, AttributeError):
+                    return False
+                return "*" in (wrote.get(entity) or [])
+        return False
 
     def contract(self, step: StepDecl) -> Contract:
         """What a python step or a then: hook may touch, from its reads: and writes:."""
@@ -929,6 +1011,18 @@ class StepContext:
             self.contract.read(entity)
         return self.project.view(entity, self.year)
 
+    def new_keys(self, entity: str, parents, ordinals=None) -> np.ndarray:
+        """Keys for new rows of `entity`, one per parent key (a tour's person, a trip's
+        tour): the parent's key, this step's digit and the row's number under its parent
+        (core.store.child_keys). A row keeps its key from run to run whatever other rows
+        are made, so a scenario's tours draw the random numbers the base run's did.
+        ordinals: each row's number under its parent, 1 to 99; left out, rows are numbered
+        in the order given."""
+        if self.contract is not None:
+            self.contract.rows_of(entity, "makes keys for")
+        maker = self.project.key_maker(self.step, entity)
+        return self.project.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=maker)
+
     def choosers(self, model: ChoiceModel) -> pl.DataFrame:
         """The model's choosers with the columns of its prepare: block, for a model kind."""
         return self.project._prepare(model, self, self.snapshot)
@@ -1040,6 +1134,7 @@ class DeclaredWorld:
         self._w.add(name, df, year)
 
     def new_keys(self, name: str, n: int) -> np.ndarray:
+        """The next unused keys. Keys made from parent rows come from step.new_keys."""
         self._c.rows_of(name, "makes keys for")
         return self._w.new_keys(name, n)
 

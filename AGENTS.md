@@ -9,7 +9,7 @@ are stale) and edit the rest by hand.
 
 <!-- BEGIN GENERATED: commands -->
 ```
-uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (omx) or --group (docs)
+uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (omx, aequilibrae) or --group (docs)
 uv run pytest                                                      # quick suite; run this while developing (tiers in tests/conftest.py)
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
@@ -28,6 +28,10 @@ uv run choicegraph schema PROJECT                                  # write JSON 
 uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
 ```
 <!-- END GENERATED: commands -->
+
+`scripts/container_checks.sh` runs CI's lint and test jobs on Python 3.11 and 3.12, in
+Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
+merge and record the results in the PR.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
@@ -49,7 +53,7 @@ Try the CLI on `examples/travel_loop` (one year, the common case) or `examples/u
 
 <!-- BEGIN GENERATED: map -->
 ```
-benchmarks/                                         # activitysim, skims and dest_memory comparisons with results
+benchmarks/                                         # activitysim, aequilibrae, skims and dest_memory comparisons with results
 choicegraph/                                        # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
 choicegraph/core/                                   # general core: declarations, store, choice log, capacity, project, graph, rounds
 choicegraph/core/graph_page/                        # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
@@ -57,6 +61,7 @@ choicegraph/extensions/                             # extensions that ship with 
 choicegraph/extensions/activitysim/                 # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
 choicegraph/extensions/activitysim/projects/mtc/    # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/  # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
+choicegraph/extensions/aequilibrae/                 # road assignment with AequilibraE, inside a demand and supply loop
 choicegraph/extensions/demography/                  # household dynamics: partner match, separation, leaving home; households.py holds the moves
 choicegraph/extensions/demography/projects/toy/     # starter project on a made-up population
 docs/                                               # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md

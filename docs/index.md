@@ -77,6 +77,7 @@ concepts/index
 models/index
 skims
 cli
+performance
 ```
 
 ```{toctree}
@@ -85,6 +86,7 @@ cli
 
 extensions/activitysim/index
 extensions/demography
+extensions/aequilibrae
 ```
 
 ```{toctree}
