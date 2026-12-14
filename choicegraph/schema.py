@@ -111,6 +111,20 @@ PROJECT = obj(
             "description": "a skim store, or years to stores; each year reads the latest at or before it",
         },
         "log": obj({"reasons": REASONS}),
+        "outputs": obj(
+            {
+                "tables": described(
+                    {
+                        "type": "object",
+                        "additionalProperties": {"anyOf": [{"enum": ["all"]}, {"type": "array", "items": STR}]},
+                    },
+                    "tables to write to tables/: all, or a list of columns",
+                ),
+                "format": {"enum": ["parquet", "csv"]},
+                "saved_run": described(BOOL, "false leaves out the world and the choice log, which explain reads"),
+            },
+            description="what a run keeps on disk",
+        ),
     }
 )
 

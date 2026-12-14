@@ -422,6 +422,17 @@ class ChoiceLog:
         (folder / "models.json").write_text(json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1))
         self._write_small(folder)
 
+    def save_record(self, folder: str | Path) -> None:
+        """Only the small tables: the skims read, the loops' iterations and their final
+        matrices. An earlier run's choices and reasons in folder are removed."""
+        folder = Path(folder)
+        for kind in TABLES:
+            if (folder / kind).exists():
+                shutil.rmtree(folder / kind)
+        (folder / "models.json").unlink(missing_ok=True)
+        folder.mkdir(parents=True, exist_ok=True)
+        self._write_small(folder)
+
     @classmethod
     def load(cls, folder: str | Path) -> "ChoiceLog":
         """A saved log. It reads from folder as it is queried, so only the partitions a
