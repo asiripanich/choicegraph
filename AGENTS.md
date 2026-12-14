@@ -10,7 +10,8 @@ are stale) and edit the rest by hand.
 <!-- BEGIN GENERATED: commands -->
 ```
 uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (omx, aequilibrae) or --group (docs)
-uv run pytest                                                      # quick suite; run this while developing (tiers in tests/conftest.py)
+uv run pytest                                                      # quick suite on every core; run this while developing (tiers in tests/conftest.py)
+uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
 uv run pytest -q --runslow                                         # what CI runs on every PR

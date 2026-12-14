@@ -222,6 +222,23 @@ def test_eet_reads_nests_inside_nests_parents_first(ctx):
         assert abs((chosen == alt).sum() - P[:, j].sum()) < 5 * se, alt
 
 
+def test_explain_shows_the_error_terms_behind_an_eet_choice(ctx, mode):
+    """The alternative with the highest utility plus error is the one chosen."""
+    for bound in (mode.bind(ctx), compile_model(mnl_spec(), MNL_COEFS).bind(ctx)):
+        stream = RandomStreams(4).step(bound.spec.name)
+        chosen = bound.choose(stream, "eet")
+        for i in (0, 17, 300):
+            table = bound.explain(bound.ids[i], errors=stream)
+            total = table.filter(pl.col("term") == "= utility + error").sort("contribution")
+            assert total["alternative"][-1] == chosen[i]
+            parts = table.filter(pl.col("term").is_in(["= utility", "error term"]) & pl.col("contribution").is_finite())
+            sums = parts.group_by("alternative").agg(pl.col("contribution").sum()).sort("contribution")
+            assert sums.height == total.height  # an unavailable alternative has no error term
+            assert np.allclose(sums["contribution"], total["contribution"])
+        plain = bound.explain(bound.ids[0])
+        assert "error term" not in plain["term"].to_list()
+
+
 def test_choosers_with_no_alternative_are_reported(ctx):
     spec = parse_spec(
         {
