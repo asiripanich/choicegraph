@@ -22,12 +22,15 @@ import argparse
 import hashlib
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
 
 import choicegraph
 from choicegraph.core.project import StepContext
+from choicegraph.extensions.activitysim.cdap import cdap_rank
+from choicegraph.extensions.activitysim.generation import make_rows
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
@@ -241,6 +244,69 @@ def mode(step_name: str):
     return check
 
 
+def cdap(run: Replay, model: str) -> tuple[int, int]:
+    """A check of the daily patterns and the households' joint tours. ActivitySim ranks the members
+    with a person's first draw, then draws a pattern per household and, with a person's second
+    draw, a pattern for each member beyond the first five."""
+    step_name = "cdap_simulate"
+    run.before(step_name)
+    pkg = run.packages["activitysim"]
+    step = next(s for s in pkg.steps if s.label == model)
+    spec, compiled = run.cg.model(step)
+    ctx, snap = StepContext(run.cg, pkg, step, YEAR, "micro"), run.cg.world.snapshot(YEAR)
+    members, kinds = ctx.table("persons"), step.options["with"]
+    ids = members["person_id"].to_numpy()
+    columns = (members[c].to_numpy() for c in ("household", "ptype", "age"))
+    rank = cdap_rank(*columns, uniform("persons", step_name, ids), kinds["workers"], kinds["children"], 5)
+    members = members.with_columns(cdap_rank=pl.Series(rank))
+    bound = compiled.bind(snap.context("persons", choosers=members, table=ctx.table), members)
+    ours, joint = [], []
+    for s, c in bound.classes.items():
+        names = np.array(bound.alternative_labels(s))
+        # ActivitySim's order: the patterns with a joint tour last, the members' choices as H, M, N
+        # (M, N, H in a household of one)
+        letters = "MNH" if s == 1 else "HMN"
+        order = np.array(
+            sorted(range(len(names)), key=lambda j: ("J" in names[j], [letters.index(a) for a in names[j][:s]]))
+        )
+        pick = names[order][choose(bound.probabilities(s)[:, order], uniform("households", step_name, c["groups"]))]
+        joint += zip(c["groups"].tolist(), ["J" in p for p in pick], strict=True)
+        for i in range(s):
+            who = bound.modelled["person_id"].to_numpy()[c["rows"][:, i]]
+            ours += zip(who.tolist(), [p[i] for p in pick], strict=True)
+    extra = bound._overflow_bound()
+    pick = choose(extra.probabilities(), uniform("persons", step_name, extra.ids, skip=1))
+    ours += zip(np.asarray(extra.ids).tolist(), [spec.spec.member_alternatives[j] for j in pick], strict=True)
+    a = pl.DataFrame(ours, schema=["person_id", "ours"], orient="row")
+    b = pl.DataFrame(joint, schema=["household_id", "ours"], orient="row")
+    a = a.join(run.ref.table("persons", step_name), on="person_id")
+    b = b.join(run.ref.table("households", step_name), on="household_id")
+    differ = a.filter(pl.col("ours") != pl.col("cdap_activity").cast(pl.String)).height
+    return a.height + b.height, differ + b.filter(pl.col("ours") != (pl.col("has_joint_tour") == 1)).height
+
+
+def generated(step_name: str):
+    """A check of a tour frequency model: the choices, and the tours they make."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        n, differ = plain(step_name, step_name)(run, model)
+        step = next(s for s in run.packages["activitysim"].steps if s.label == model)
+        opts = step.options["with"]
+        chosen = run.ref.table("persons", step_name).select("person_id", alt=pl.col(step_name).cast(pl.String))
+        counts = run.cg.world.snapshot(YEAR).table(opts["counts"]).with_columns(pl.col("alt").cast(pl.String))
+        chosen = chosen.join(counts, on="alt")
+        rows = SimpleNamespace(keys=chosen["person_id"].to_numpy(), weight=np.ones(chosen.height))
+        made = make_rows(rows, chosen.select(opts["types"]).to_numpy(), opts)
+        columns = list(opts["columns"].values())
+        theirs = run.ref.table("tours", step_name).with_columns(pl.col("tour_type").cast(pl.String))
+        ours = {(p, *map(str, r)) for p, *r in made.select("_parent", *columns).iter_rows()}
+        theirs = {(p, *map(str, r)) for p, *r in theirs.select("person_id", *columns).iter_rows()}
+        print(f"  {len(theirs)} tours, {len(ours ^ theirs)} made or numbered differently")
+        return n + len(theirs), differ + len(ours ^ theirs)
+
+    return check
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -252,6 +318,8 @@ CHECKS = {
     "free_parking": plain("free_parking", "free_parking_at_work", "free"),
     "telecommute_frequency": plain("telecommute_frequency", "telecommute_frequency"),
     "telecommute_status": plain("telecommute_status", "is_telecommuting", "telecommuting"),
+    "cdap": cdap,
+    "mandatory_tour_frequency": generated("mandatory_tour_frequency"),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

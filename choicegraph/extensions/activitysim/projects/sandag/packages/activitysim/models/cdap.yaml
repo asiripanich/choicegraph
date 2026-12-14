@@ -1,0 +1,86 @@
+# SANDAG ABM3's cdap (coordinated daily activity pattern): each household's members choose
+# M (mandatory), N (non-mandatory) or H (home) together, and whether the household makes a
+# joint tour (J). The interactions are cdap_interaction_coefficients.csv's: utility added when
+# members of the given person types share the alternative, or when all members of a household
+# of that size do. Those whose coefficient is 0 are left out. So are types 187, 287 and 487,
+# which never match in ActivitySim (it sorts the types, so those households match 178, 278 and 478).
+model: cdap
+type: joint
+group: household
+member: person_id
+order: cdap_rank                  # filled by the activitysim.cdap kind
+member_type: ptype
+member_alternatives: [M, N, H]
+max_members: 5
+max_cardinality: 3
+member_model: cdap_indiv.yaml
+overflow_model: cdap_extra.yaml
+interactions_min_group: 2         # one-person households: member utilities only
+group_option:                     # ADD_JOINT_TOUR_UTILITY; the pick becomes households.has_joint_tour
+  label: J
+  requires: "n('M') + n('N') >= 2"
+  member_model: cdap_joint_tour.yaml
+  terms:                          # no adult goes out; true too when all members are children
+    - {when: "n('M', member.cdap_adult) + n('N', member.cdap_adult) == 0", coef: all_adults_home}
+  skip_all_members: true          # as ActivitySim: the all_members terms go on MMMMM, not on MMMMMJ
+coefficients: cdap.csv
+interactions:
+  - {alt: H, types: [1, 1], coef: coef_H_11}
+  - {alt: H, types: [1, 2], coef: coef_H_12}
+  - {alt: H, types: [1, 3], coef: coef_H_13}
+  - {alt: H, types: [1, 4], coef: coef_H_14}
+  - {alt: H, types: [1, 5], coef: coef_H_15}
+  - {alt: H, types: [1, 7], coef: coef_H_17}
+  - {alt: H, types: [1, 8], coef: coef_H_18}
+  - {alt: H, types: [2, 2], coef: coef_H_22}
+  - {alt: H, types: [2, 5], coef: coef_H_25}
+  - {alt: H, types: [3, 3], coef: coef_H_33}
+  - {alt: H, types: [3, 4], coef: coef_H_34}
+  - {alt: H, types: [4, 4], coef: coef_H_44}
+  - {alt: H, types: [4, 5], coef: coef_H_45}
+  - {alt: H, types: [5, 5], coef: coef_H_55}
+  - {alt: H, types: [6, 6], coef: coef_H_66}
+  - {alt: H, types: [7, 7], coef: coef_H_77}
+  - {alt: H, types: [7, 8], coef: coef_H_78}
+  - {alt: H, types: [8, 8], coef: coef_H_88}
+  - {alt: M, types: [1, 1], coef: coef_M_11}
+  - {alt: M, types: [1, 3], coef: coef_M_13}
+  - {alt: M, types: [1, 7], coef: coef_M_17}
+  - {alt: M, types: [1, 8], coef: coef_M_18}
+  - {alt: M, types: [2, 7], coef: coef_M_27}
+  - {alt: M, types: [3, 3], coef: coef_M_33}
+  - {alt: M, types: [7, 7], coef: coef_M_77}
+  - {alt: M, types: [7, 8], coef: coef_M_78}
+  - {alt: M, types: [8, 8], coef: coef_M_88}
+  - {alt: N, types: [1, 5], coef: coef_N_15}
+  - {alt: N, types: [1, 7], coef: coef_N_17}
+  - {alt: N, types: [1, 8], coef: coef_N_18}
+  - {alt: N, types: [2, 6], coef: coef_N_26}
+  - {alt: N, types: [2, 8], coef: coef_N_28}
+  - {alt: N, types: [3, 5], coef: coef_N_35}
+  - {alt: N, types: [5, 5], coef: coef_N_55}
+  - {alt: N, types: [6, 6], coef: coef_N_66}
+  - {alt: N, types: [6, 7], coef: coef_N_67}
+  - {alt: N, types: [7, 7], coef: coef_N_77}
+  - {alt: N, types: [7, 8], coef: coef_N_78}
+  - {alt: N, types: [8, 8], coef: coef_N_88}
+  - {alt: H, types: [7, 7, 7], coef: coef_H_777_778_788_888}
+  - {alt: H, types: [7, 7, 8], coef: coef_H_777_778_788_888}
+  - {alt: H, types: [7, 8, 8], coef: coef_H_777_778_788_888}
+  - {alt: H, types: [8, 8, 8], coef: coef_H_777_778_788_888}
+  - {alt: M, types: [1, 1, 1], coef: coef_M_111}
+  - {alt: M, types: [1, 2, 2], coef: coef_M_122}
+  - {alt: M, types: [1, 2, 7], coef: coef_M_127_128}
+  - {alt: M, types: [1, 2, 8], coef: coef_M_127_128}
+  - {alt: M, types: [7, 7, 7], coef: coef_M_777_778_788_888}
+  - {alt: M, types: [7, 7, 8], coef: coef_M_777_778_788_888}
+  - {alt: M, types: [7, 8, 8], coef: coef_M_777_778_788_888}
+  - {alt: M, types: [8, 8, 8], coef: coef_M_777_778_788_888}
+  - {alt: N, types: [7, 7, 7], coef: coef_N_777_778_788_888}
+  - {alt: N, types: [7, 7, 8], coef: coef_N_777_778_788_888}
+  - {alt: N, types: [7, 8, 8], coef: coef_N_777_778_788_888}
+  - {alt: N, types: [8, 8, 8], coef: coef_N_777_778_788_888}
+  - {alt: M, types: [5], coef: coef_UNAVAILABLE}
+  - {alt: M, types: [4], coef: coef_UNAVAILABLE}
+  - {alt: M, all_members: 5, coef: coef_M_xxxxx}
+  - {alt: N, all_members: 5, coef: coef_N_xxxxx}
