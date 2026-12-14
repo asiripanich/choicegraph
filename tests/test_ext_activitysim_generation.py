@@ -203,7 +203,7 @@ def test_lints_clean(tmp_path):
         (WITH.replace("lasts: year", "lasts: week"), "lasts"),
         (WITH.replace("counts: mtf_alts", "counts: nmtf_alts"), "not declared"),
         (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
-        (WITH[:-1] + ", order: 1}", "unknown"),
+        (WITH[:-1] + ", nope: 1}", "unknown"),
         (WITH[:-1] + ", add: -1}", "add:"),
         (WITH[:-1] + ", last: {nope: {work: worker}}}", "not a column of tours"),
         (WITH[:-1] + ", last: {label: {work: age}}}", "needs a type in types: and a column"),
@@ -277,6 +277,18 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
     assert t.group_by("person").len().sort("person").rows() == [(1, 3), (2, 3), (3, 3)]
     assert set(t["tour_type"]) == {"escort"} and (t["tour_type_count"] == 3).all()
     assert t.filter(pl.col("person") == 1)["tour_type_num"].to_list() == [1, 2, 3]
+
+
+def test_order_numbers_the_rows_by_the_projects_own_order_of_types(tmp_path):
+    cg = choicegraph.open(make(tmp_path, WITH[:-1] + ", order: [school, work]}"))
+    cg.simulate()
+    t = cg.view("tours", 2025).filter(pl.col("tour_count") == 2).sort("person", "tour_num")
+    assert t.height and t["tour_type"].to_list() == ["school", "work"] * (t.height // 2)
+
+
+def test_order_lists_every_type(tmp_path):
+    with pytest.raises(SpecError, match="order: lists every one of types"):
+        choicegraph.open(make(tmp_path, WITH[:-1] + ", order: [work]}")).simulate()
 
 
 def test_extend_needs_probs_for_each_group(tmp_path):
