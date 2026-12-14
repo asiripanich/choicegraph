@@ -248,7 +248,7 @@ def _schema_problems(root: Path, decl: Declarations, names: list[str]) -> list[s
     return out
 
 
-def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph:
+def describe(root: str | Path, packages: list[str] | None = None, options: dict | None = None) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws."""
@@ -369,6 +369,7 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
     for m in decl.measures.values():
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
+    g.problems += _skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values())
     g.problems = [_at_step(p, decl, names) for p in g.problems]
     ran = [t for p in g.packages_in_order for t in touched.values() if t.package == p and t.step in g.nodes]
     for t in ran:
@@ -376,6 +377,29 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
     g.depends = dependencies(decl, ran, yearly=g.years is not None)
     return g
+
+
+def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[str]:
+    """Skims that steps read and no store holds. Only the stores' manifests are read,
+    and only when every store project.yaml names is there."""
+    try:
+        stores = [pdecl.root / store.format(**options) for store, _ in pdecl.skims.values()]
+    except (KeyError, IndexError):
+        return []  # an option the store's path needs is not set: run reports it
+    manifests = [store / "manifest.json" for store in stores]
+    if not manifests or not all(m.exists() for m in manifests):
+        return []
+    have = {e["name"] for m in manifests for e in json.loads(m.read_text())["matrices"]}
+    have |= {name for t in touched for where, name in t.writes if where == "skims"}
+    out = []
+    for t in touched:
+        missing = sorted(name for where, name in t.reads if where == "skims" and name not in have and name != ALL)
+        if missing and t.step in g.nodes:
+            i = t.step.rpartition(":")[2]
+            out.append(
+                f"{t.package}.steps[{i}] {g.nodes[t.step].label}: reads skims that no store holds: {', '.join(missing)}"
+            )
+    return out
 
 
 _LOCATED = re.compile(r"(\S+\.(ya?ml|csv|py)(:\d+)?): ")

@@ -226,7 +226,7 @@ stream, so they depend only on the chooser.
 | `dest.x` | a column of the destination zone |
 | `alt.x` | a column of the alternatives table, in a model with `alternatives_from:` |
 | `od.x`, `do.x` | a skim on the outbound or return leg (below) |
-| `od[alt].x` | the skim `<alt>_x`, inside `for alt in <set>` |
+| `od[alt].x` | the skim `<alt>_x`, or `<prefix>_x` with a [skim set](#skim-sets), inside `for alt in <set>` |
 | `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
 | `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
 | `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
@@ -242,6 +242,28 @@ test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
 `for alt in pt:` writes one availability condition, or one block of attributes, for
 every alternative in the set `pt`. Inside it, `alt` is the alternative's name, so
 `od[alt].ivt` picks that alternative's skim.
+
+## Skim sets
+
+Skims are rarely named after the alternatives. `skim_sets:` says once which skims
+each alternative reads, as the start of their names:
+
+```yaml
+sets:
+  transit: [WALK_LOC, DRIVE_LOC]
+skim_sets:
+  WALK_LOC: WLK_LOC_WLK
+  DRIVE_LOC: {od: DRV_LOC_WLK, do: WLK_LOC_DRV}   # drive to the train, drive home
+attributes:
+  for alt in transit:
+    ivt: od[alt].TOTIVT + do[alt].TOTIVT
+```
+
+For `WALK_LOC`, `od[alt].TOTIVT` reads the skim `WLK_LOC_WLK_TOTIVT`. A skim set
+is one prefix, or `od:` and `do:` prefixes for the two legs, given by alternative or
+for every alternative of a set (`for alt in ridehail: HOV2TOLL`). A leg with no
+prefix, and an alternative with no skim set, use the alternative's name.
+[`choicegraph lint`](../cli.md) checks the names against the skim stores.
 
 ## Willingness-to-pay space
 
@@ -392,7 +414,7 @@ A model with `alternatives_from:` has one utility for every alternative, so its
 values per chooser and alternative.
 
 :::{note}
-**Planned for the grammar: named constants (`c.name`), skim sets by mode and leg, `bands()` and `cut()`,
+**Planned for the grammar: named constants (`c.name`), `bands()` and `cut()`,
 aggregates over related rows such as `count(members, worker)`, and errors
 that name the alternative and line with a "did you mean" suggestion.
 :::

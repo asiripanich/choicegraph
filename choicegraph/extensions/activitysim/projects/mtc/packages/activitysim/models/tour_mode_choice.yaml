@@ -38,6 +38,20 @@ prepare:
     free_parking_available: tour_type == 'work' and person.free_parking_at_work
 keys:
   purpose: chooser.tour_purpose
+sets:
+  walk_transit: [WALK_LOC, WALK_LRF, WALK_EXP, WALK_HVY, WALK_COM]
+  drive_transit: [DRIVE_LOC, DRIVE_LRF, DRIVE_EXP, DRIVE_HVY, DRIVE_COM]
+skim_sets:
+  WALK_LOC: WLK_LOC_WLK
+  WALK_LRF: WLK_LRF_WLK
+  WALK_EXP: WLK_EXP_WLK
+  WALK_HVY: WLK_HVY_WLK
+  WALK_COM: WLK_COM_WLK
+  DRIVE_LOC: {od: DRV_LOC_WLK, do: WLK_LOC_DRV}
+  DRIVE_LRF: {od: DRV_LRF_WLK, do: WLK_LRF_DRV}
+  DRIVE_EXP: {od: DRV_EXP_WLK, do: WLK_EXP_DRV}
+  DRIVE_HVY: {od: DRV_HVY_WLK, do: WLK_HVY_DRV}
+  DRIVE_COM: {od: DRV_COM_WLK, do: WLK_COM_DRV}
 attributes:
   work_tour_is_bike: chooser.parent_tour_mode == 'BIKE'
   work_tour_is_SOV: chooser.parent_tour_mode == 'DRIVEALONEFREE' or chooser.parent_tour_mode == 'DRIVEALONEPAY'
@@ -111,36 +125,69 @@ attributes:
     ivt: 2 * (min(od.DISTWALK, 1.5) + min(do.DISTWALK, 1.5)) * 60 / 3.0 + 10 * (max(od.DISTWALK - 1.5, 0) + max(do.DISTWALK - 1.5, 0)) * 60 / 3.0 - 0.2 * chooser.density_index + where(chooser.tour_purpose == 'atwork', 7.5, 15.0) * dest_topology
   BIKE:
     ivt: 4 * (min(od.DISTBIKE, 6.0) + min(do.DISTBIKE, 6.0)) * 60 / 12.0 + 20 * (max(od.DISTBIKE - 6.0, 0) + max(do.DISTBIKE - 6.0, 0)) * 60 / 12.0 - 0.2 * chooser.density_index + where(chooser.tour_purpose == 'atwork', 10.0, 20.0) * dest_topology
+  for alt in walk_transit:
+    ivt: >-
+      od[alt].TOTIVT / 100 + do[alt].TOTIVT / 100 + key_ivt_weight * (od[alt].KEYIVT / 100
+      + do[alt].KEYIVT / 100) + ferry_ivt_weight * (od[alt].FERRYIVT / 100 + do[alt].FERRYIVT / 100)
+      + 2 * (min(od[alt].IWAIT / 100, 10.0) + min(do[alt].IWAIT / 100, 10.0))
+      + 1 * (max(od[alt].IWAIT / 100 - 10.0, 0) + max(do[alt].IWAIT / 100 - 10.0, 0))
+      + 2 * (od[alt].XWAIT / 100 + do[alt].XWAIT / 100) + board_weight * (max(od[alt].BOARDS - 1, 0)
+      + max(do[alt].BOARDS - 1, 0)) + 2 * 2 * origin_walk_time + 2 * 2 * destination_walk_time
+      + 2 * (od[alt].WAUX / 100 + do[alt].WAUX / 100) + 0.6 * ivot * (od[alt].FAR + do[alt].FAR)
+      - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology
+  for alt in drive_transit:
+    ivt: >-
+      od[alt].TOTIVT / 100 + do[alt].TOTIVT / 100 + key_ivt_weight * (od[alt].KEYIVT / 100
+      + do[alt].KEYIVT / 100) + ferry_ivt_weight * (od[alt].FERRYIVT / 100 + do[alt].FERRYIVT / 100)
+      + 2 * (min(od[alt].IWAIT / 100, 10.0) + min(do[alt].IWAIT / 100, 10.0))
+      + 1 * (max(od[alt].IWAIT / 100 - 10.0, 0) + max(do[alt].IWAIT / 100 - 10.0, 0))
+      + 2 * (od[alt].XWAIT / 100 + do[alt].XWAIT / 100) + board_weight * (max(od[alt].BOARDS - 1, 0)
+      + max(do[alt].BOARDS - 1, 0)) + 2 * (od[alt].DTIM / 100 + do[alt].DTIM / 100)
+      + 2 * destination_walk_time + 2 * destination_walk_time + 2 * (od[alt].WAUX / 100
+      + do[alt].WAUX / 100) + 0.6 * ivot * (od[alt].FAR + do[alt].FAR + (od[alt].DDIST / 100
+      + do[alt].DDIST / 100) * 18.29) - 0.2 * dest_density_index
+      + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology + 270 * max(1
+      - od.DIST / 15, 0)
   WALK_LOC:
-    ivt: od.WLK_LOC_WLK_TOTIVT / 100 + do.WLK_LOC_WLK_TOTIVT / 100 + 2 * (min(od.WLK_LOC_WLK_IWAIT / 100, 10.0) + min(do.WLK_LOC_WLK_IWAIT / 100, 10.0)) + 1 * (max(od.WLK_LOC_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_LOC_WLK_IWAIT / 100 - 10.0, 0)) + 2 * (od.WLK_LOC_WLK_XWAIT / 100 + do.WLK_LOC_WLK_XWAIT / 100) + 10 * (max(od.WLK_LOC_WLK_BOARDS - 1, 0) + max(do.WLK_LOC_WLK_BOARDS - 1, 0)) + 2 * 2 * origin_walk_time + 2 * 2 * destination_walk_time + 2 * (od.WLK_LOC_WLK_WAUX / 100 + do.WLK_LOC_WLK_WAUX / 100) + 0.6 * ivot * (od.WLK_LOC_WLK_FAR + do.WLK_LOC_WLK_FAR) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology
     age010_trn_multiplier: chooser.age <= 10
+    board_weight: 10
   WALK_LRF:
-    ivt: od.WLK_LRF_WLK_TOTIVT / 100 + do.WLK_LRF_WLK_TOTIVT / 100 + (0.9 - 1) * (od.WLK_LRF_WLK_KEYIVT / 100 + do.WLK_LRF_WLK_KEYIVT / 100) + (0.8 - 0.9) * (od.WLK_LRF_WLK_FERRYIVT / 100 + do.WLK_LRF_WLK_FERRYIVT / 100) + 2 * (min(od.WLK_LRF_WLK_IWAIT / 100, 10.0) + min(do.WLK_LRF_WLK_IWAIT / 100, 10.0)) + 1 * (max(od.WLK_LRF_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_LRF_WLK_IWAIT / 100 - 10.0, 0)) + 2 * (od.WLK_LRF_WLK_XWAIT / 100 + do.WLK_LRF_WLK_XWAIT / 100) + 10 * (max(od.WLK_LRF_WLK_BOARDS - 1, 0) + max(do.WLK_LRF_WLK_BOARDS - 1, 0)) + 2 * 2 * origin_walk_time + 2 * 2 * destination_walk_time + 2 * (od.WLK_LRF_WLK_WAUX / 100 + do.WLK_LRF_WLK_WAUX / 100) + 0.6 * ivot * (od.WLK_LRF_WLK_FAR + do.WLK_LRF_WLK_FAR) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology
     age010_trn_multiplier: chooser.age <= 10
+    key_ivt_weight: 0.9 - 1
+    ferry_ivt_weight: 0.8 - 0.9
+    board_weight: 10
   WALK_EXP:
-    ivt: od.WLK_EXP_WLK_TOTIVT / 100 + do.WLK_EXP_WLK_TOTIVT / 100 + (1 - 1) * (od.WLK_EXP_WLK_KEYIVT / 100 + do.WLK_EXP_WLK_KEYIVT / 100) + 2 * (min(od.WLK_EXP_WLK_IWAIT / 100, 10.0) + min(do.WLK_EXP_WLK_IWAIT / 100, 10.0)) + 1 * (max(od.WLK_EXP_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_EXP_WLK_IWAIT / 100 - 10.0, 0)) + 2 * (od.WLK_EXP_WLK_XWAIT / 100 + do.WLK_EXP_WLK_XWAIT / 100) + 10 * (max(od.WLK_EXP_WLK_BOARDS - 1, 0) + max(do.WLK_EXP_WLK_BOARDS - 1, 0)) + 2 * 2 * origin_walk_time + 2 * 2 * destination_walk_time + 2 * (od.WLK_EXP_WLK_WAUX / 100 + do.WLK_EXP_WLK_WAUX / 100) + 0.6 * ivot * (od.WLK_EXP_WLK_FAR + do.WLK_EXP_WLK_FAR) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology
     age010_trn_multiplier: chooser.age <= 10
+    key_ivt_weight: 1 - 1
+    board_weight: 10
   WALK_HVY:
-    ivt: od.WLK_HVY_WLK_TOTIVT / 100 + do.WLK_HVY_WLK_TOTIVT / 100 + (0.8 - 1) * (od.WLK_HVY_WLK_KEYIVT / 100 + do.WLK_HVY_WLK_KEYIVT / 100) + 2 * (min(od.WLK_HVY_WLK_IWAIT / 100, 10.0) + min(do.WLK_HVY_WLK_IWAIT / 100, 10.0)) + 1 * (max(od.WLK_HVY_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_HVY_WLK_IWAIT / 100 - 10.0, 0)) + 2 * (od.WLK_HVY_WLK_XWAIT / 100 + do.WLK_HVY_WLK_XWAIT / 100) + 10 * (max(od.WLK_HVY_WLK_BOARDS - 1, 0) + max(do.WLK_HVY_WLK_BOARDS - 1, 0)) + 2 * 2 * origin_walk_time + 2 * 2 * destination_walk_time + 2 * (od.WLK_HVY_WLK_WAUX / 100 + do.WLK_HVY_WLK_WAUX / 100) + 0.6 * ivot * (od.WLK_HVY_WLK_FAR + do.WLK_HVY_WLK_FAR) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology
     age010_trn_multiplier: chooser.age <= 10
+    key_ivt_weight: 0.8 - 1
+    board_weight: 10
   WALK_COM:
-    ivt: od.WLK_COM_WLK_TOTIVT / 100 + do.WLK_COM_WLK_TOTIVT / 100 + (0.7 - 1) * (od.WLK_COM_WLK_KEYIVT / 100 + do.WLK_COM_WLK_KEYIVT / 100) + 2 * (min(od.WLK_COM_WLK_IWAIT / 100, 10.0) + min(do.WLK_COM_WLK_IWAIT / 100, 10.0)) + 1 * (max(od.WLK_COM_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_COM_WLK_IWAIT / 100 - 10.0, 0)) + 2 * (od.WLK_COM_WLK_XWAIT / 100 + do.WLK_COM_WLK_XWAIT / 100) + 10 * (max(od.WLK_COM_WLK_BOARDS - 1, 0) + max(do.WLK_COM_WLK_BOARDS - 1, 0)) + 2 * 2 * origin_walk_time + 2 * 2 * destination_walk_time + 2 * (od.WLK_COM_WLK_WAUX / 100 + do.WLK_COM_WLK_WAUX / 100) + 0.6 * ivot * (od.WLK_COM_WLK_FAR + do.WLK_COM_WLK_FAR) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology
     age010_trn_multiplier: chooser.age < 10
+    key_ivt_weight: 0.7 - 1
+    board_weight: 10
   DRIVE_LOC:
-    ivt: od.DRV_LOC_WLK_TOTIVT / 100 + do.WLK_LOC_DRV_TOTIVT / 100 + 2 * (min(od.DRV_LOC_WLK_IWAIT / 100, 10.0) + min(do.WLK_LOC_DRV_IWAIT / 100, 10.0)) + 1 * (max(od.DRV_LOC_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_LOC_DRV_IWAIT / 100 - 10.0, 0)) + 2 * (od.DRV_LOC_WLK_XWAIT / 100 + do.WLK_LOC_DRV_XWAIT / 100) + 10 * (max(od.DRV_LOC_WLK_BOARDS - 1, 0) + max(do.WLK_LOC_DRV_BOARDS - 1, 0)) + 2 * (od.DRV_LOC_WLK_DTIM / 100 + do.WLK_LOC_DRV_DTIM / 100) + 2 * destination_walk_time + 2 * destination_walk_time + 2 * (od.DRV_LOC_WLK_WAUX / 100 + do.WLK_LOC_DRV_WAUX / 100) + 0.6 * ivot * (od.DRV_LOC_WLK_FAR + do.WLK_LOC_DRV_FAR + (od.DRV_LOC_WLK_DDIST / 100 + do.WLK_LOC_DRV_DDIST / 100) * 18.29) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology + 270 * max(1 - od.DIST / 15, 0)
     age010_trn_multiplier: chooser.age < 10
+    board_weight: 10
   DRIVE_LRF:
-    ivt: od.DRV_LRF_WLK_TOTIVT / 100 + do.WLK_LRF_DRV_TOTIVT / 100 + (0.9 - 1) * (od.DRV_LRF_WLK_KEYIVT / 100 + do.WLK_LRF_DRV_KEYIVT / 100) + (0.8 - 0.9) * (od.DRV_LRF_WLK_FERRYIVT / 100 + do.WLK_LRF_DRV_FERRYIVT / 100) + 2 * (min(od.DRV_LRF_WLK_IWAIT / 100, 10.0) + min(do.WLK_LRF_DRV_IWAIT / 100, 10.0)) + 1 * (max(od.DRV_LRF_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_LRF_DRV_IWAIT / 100 - 10.0, 0)) + 2 * (od.DRV_LRF_WLK_XWAIT / 100 + do.WLK_LRF_DRV_XWAIT / 100) + 20 * (max(od.DRV_LRF_WLK_BOARDS - 1, 0) + max(do.WLK_LRF_DRV_BOARDS - 1, 0)) + 2 * (od.DRV_LRF_WLK_DTIM / 100 + do.WLK_LRF_DRV_DTIM / 100) + 2 * destination_walk_time + 2 * destination_walk_time + 2 * (od.DRV_LRF_WLK_WAUX / 100 + do.WLK_LRF_DRV_WAUX / 100) + 0.6 * ivot * (od.DRV_LRF_WLK_FAR + do.WLK_LRF_DRV_FAR + (od.DRV_LRF_WLK_DDIST / 100 + do.WLK_LRF_DRV_DDIST / 100) * 18.29) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology + 270 * max(1 - od.DIST / 15, 0)
     age010_trn_multiplier: chooser.age < 10
+    key_ivt_weight: 0.9 - 1
+    ferry_ivt_weight: 0.8 - 0.9
+    board_weight: 20
   DRIVE_EXP:
-    ivt: od.DRV_EXP_WLK_TOTIVT / 100 + do.WLK_EXP_DRV_TOTIVT / 100 + (1 - 1) * (od.DRV_EXP_WLK_KEYIVT / 100 + do.WLK_EXP_DRV_KEYIVT / 100) + 2 * (min(od.DRV_EXP_WLK_IWAIT / 100, 10.0) + min(do.WLK_EXP_DRV_IWAIT / 100, 10.0)) + 1 * (max(od.DRV_EXP_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_EXP_DRV_IWAIT / 100 - 10.0, 0)) + 2 * (od.DRV_EXP_WLK_XWAIT / 100 + do.WLK_EXP_DRV_XWAIT / 100) + 20 * (max(od.DRV_EXP_WLK_BOARDS - 1, 0) + max(do.WLK_EXP_DRV_BOARDS - 1, 0)) + 2 * (od.DRV_EXP_WLK_DTIM / 100 + do.WLK_EXP_DRV_DTIM / 100) + 2 * destination_walk_time + 2 * destination_walk_time + 2 * (od.DRV_EXP_WLK_WAUX / 100 + do.WLK_EXP_DRV_WAUX / 100) + 0.6 * ivot * (od.DRV_EXP_WLK_FAR + do.WLK_EXP_DRV_FAR + (od.DRV_EXP_WLK_DDIST / 100 + do.WLK_EXP_DRV_DDIST / 100) * 18.29) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology + 270 * max(1 - od.DIST / 15, 0)
     age010_trn_multiplier: chooser.age < 10
+    key_ivt_weight: 1 - 1
+    board_weight: 20
   DRIVE_HVY:
-    ivt: od.DRV_HVY_WLK_TOTIVT / 100 + do.WLK_HVY_DRV_TOTIVT / 100 + (0.8 - 1) * (od.DRV_HVY_WLK_KEYIVT / 100 + do.WLK_HVY_DRV_KEYIVT / 100) + 2 * (min(od.DRV_HVY_WLK_IWAIT / 100, 10.0) + min(do.WLK_HVY_DRV_IWAIT / 100, 10.0)) + 1 * (max(od.DRV_HVY_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_HVY_DRV_IWAIT / 100 - 10.0, 0)) + 2 * (od.DRV_HVY_WLK_XWAIT / 100 + do.WLK_HVY_DRV_XWAIT / 100) + 20 * (max(od.DRV_HVY_WLK_BOARDS - 1, 0) + max(do.WLK_HVY_DRV_BOARDS - 1, 0)) + 2 * (od.DRV_HVY_WLK_DTIM / 100 + do.WLK_HVY_DRV_DTIM / 100) + 2 * destination_walk_time + 2 * destination_walk_time + 2 * (od.DRV_HVY_WLK_WAUX / 100 + do.WLK_HVY_DRV_WAUX / 100) + 0.6 * ivot * (od.DRV_HVY_WLK_FAR + do.WLK_HVY_DRV_FAR + (od.DRV_HVY_WLK_DDIST / 100 + do.WLK_HVY_DRV_DDIST / 100) * 18.29) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology + 270 * max(1 - od.DIST / 15, 0)
     age010_trn_multiplier: chooser.age < 10
+    key_ivt_weight: 0.8 - 1
+    board_weight: 20
   DRIVE_COM:
-    ivt: od.DRV_COM_WLK_TOTIVT / 100 + do.WLK_COM_DRV_TOTIVT / 100 + (0.7 - 1) * (od.DRV_COM_WLK_KEYIVT / 100 + do.WLK_COM_DRV_KEYIVT / 100) + 2 * (min(od.DRV_COM_WLK_IWAIT / 100, 10.0) + min(do.WLK_COM_DRV_IWAIT / 100, 10.0)) + 1 * (max(od.DRV_COM_WLK_IWAIT / 100 - 10.0, 0) + max(do.WLK_COM_DRV_IWAIT / 100 - 10.0, 0)) + 2 * (od.DRV_COM_WLK_XWAIT / 100 + do.WLK_COM_DRV_XWAIT / 100) + 20 * (max(od.DRV_COM_WLK_BOARDS - 1, 0) + max(do.WLK_COM_DRV_BOARDS - 1, 0)) + 2 * (od.DRV_COM_WLK_DTIM / 100 + do.WLK_COM_DRV_DTIM / 100) + 2 * destination_walk_time + 2 * destination_walk_time + 2 * (od.DRV_COM_WLK_WAUX / 100 + do.WLK_COM_DRV_WAUX / 100) + 0.6 * ivot * (od.DRV_COM_WLK_FAR + do.WLK_COM_DRV_FAR + (od.DRV_COM_WLK_DDIST / 100 + do.WLK_COM_DRV_DDIST / 100) * 18.29) - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology + 270 * max(1 - od.DIST / 15, 0)
     age010_trn_multiplier: chooser.age < 10
+    key_ivt_weight: 0.7 - 1
+    board_weight: 20
   TAXI:
     ivt: od.HOV2TOLL_TIME + do.HOV2TOLL_TIME + 1.5 * totalWaitTaxi + 0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) + 0.6 * ivot * (od.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL) + 0.6 * ivot * (2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 2.3 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.1) * 100
   TNC_SINGLE:
