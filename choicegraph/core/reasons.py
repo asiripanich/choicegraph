@@ -163,17 +163,19 @@ class Scope:
 
 def _linked(world: World, year: int, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
     """Every row of entity in year, with the key it reaches through the links in hops."""
+    # columns(..., set()) has the links but no derived columns: those may read skims,
+    # which a saved run does not have
     snap = world.snapshot(year)
     decl = world.decl
     key = decl.entities[entity].key
-    t = snap.table(entity)
+    t = snap.columns(entity, set())
     cur = t.select(pl.col(key).alias("_row"), pl.col(key).alias("_at"))
     source = entity
     for name in hops:
         link = decl.link(source, name)
         assert link is not None
         k = decl.entities[source].key
-        step = snap.table(source).select(pl.col(k).alias("_at"), pl.col(name).alias("_next"))
+        step = snap.columns(source, set()).select(pl.col(k).alias("_at"), pl.col(name).alias("_next"))
         cur = cur.join(step, on="_at", how="left").drop("_at").rename({"_next": "_at"})
         source = link.target
     return cur["_row"].to_numpy().astype(np.int64), cur["_at"].cast(pl.Int64)

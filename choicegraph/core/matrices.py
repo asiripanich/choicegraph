@@ -12,7 +12,10 @@
 Each class sums the rows whose mode it lists, each row counting its weight (a
 fractional run's chooser weight x the mode's probability) divided by the mode's
 occupancy, so a class counts vehicles where occupancy is given and people where
-not. A class with no modes counts every row of its own table (trucks). A period of
+not. A class with no modes counts every row of its own table (trucks), and a class
+with `where:` only the rows whose named column is true. `mode_column:` reads the
+mode from a column instead of the model's choices, and `weight:` names a column
+that multiplies each row's count (the people on a joint tour). A period of
 {outbound, return} adds each row twice: origin to destination in the outbound
 period and destination to origin in the return period.
 
@@ -96,7 +99,7 @@ def sum_trips(
 ) -> OdMatrices:
     """Sum `rows` (the step's table) into matrices. `modes` holds the mode model's
     choices (key, mode, weight); without a mode model each row counts its own
-    weight column, or 1."""
+    weight column, or 1, and takes its mode from options["mode_column"] if given."""
     zone_ids = np.asarray(zone_ids)
     n = len(zone_ids)
     order = np.argsort(zone_ids, kind="stable")
@@ -118,11 +121,29 @@ def sum_trips(
     if modes is not None:
         rows = rows.drop("weight", "mode", strict=False).join(modes, left_on=key, right_on="key", how="inner")
     else:
+        column = options.get("mode_column")
+        if column and column not in rows.columns:
+            raise DataError(f"{where}: {options['from']} has no column {column!r}")
         weight = rows["weight"].cast(pl.Float64) if "weight" in rows.columns else pl.Series(np.ones(rows.height))
-        rows = rows.with_columns(weight.alias("weight"), pl.lit(None, pl.String).alias("mode"))
+        mode = pl.col(column).cast(pl.String) if column else pl.lit(None, pl.String)
+        rows = rows.with_columns(weight.alias("weight"), mode.alias("mode"))
+    times = options.get("weight")
+    if times:
+        if times not in rows.columns:
+            raise DataError(f"{where}: {options['from']} has no column {times!r}")
+        if rows[times].null_count():
+            raise DataError(f"{where}: {rows[times].null_count()} rows of {options['from']} have no {times}")
+        rows = rows.with_columns((pl.col("weight") * pl.col(times).cast(pl.Float64)).alias("weight"))
     out = OdMatrices(name, zone_ids)
     for cls, c in options["classes"].items():
         picked = rows.filter(pl.col("mode").is_in(c["modes"])) if c["modes"] else rows
+        only = c.get("where")
+        if only:
+            if only not in picked.columns or picked[only].dtype != pl.Boolean:
+                raise DataError(
+                    f"{where}: class {cls}: where: {only!r} is not a true or false column of {options['from']}"
+                )
+            picked = picked.filter(pl.col(only))
         occupancy = c["occupancy"]
         people = (
             picked["mode"].replace_strict(occupancy, default=1.0, return_dtype=pl.Float64).to_numpy()

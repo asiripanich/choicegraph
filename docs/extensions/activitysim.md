@@ -134,12 +134,15 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 | parking_location | plain model through the parking zone | probabilities on prototype_arc to 8.6e-8 |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
 | summarize | not ported; `summaries.yaml` is planned in the core | |
-| write_trip_matrices | not ported | |
+| write_trip_matrices | the core's `od_matrices` step and python step `matrices.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical |
 
 ### Gaps
 
-- write_trip_matrices and summarize are not ported (the core's `summaries.yaml` is
-  planned).
+- summarize is not ported (the core's `summaries.yaml` is planned).
+- write_trip_matrices counts each trip by its chooser's weight rather than
+  dividing by the households' sample_rate, and does not move a drive trip's ends
+  to its parking zone (ActivitySim does when parking location ran; a project can
+  give od_matrices its own origin and destination columns).
 - The cross-border models have not run against ActivitySim's cross-border example,
   which needs SANDAG's own extension code, and no cross-border project ships here.
 - Park and ride is checked only on ActivitySim's unit test data; no example uses it.
