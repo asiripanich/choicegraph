@@ -149,6 +149,7 @@ entities:
     key: person_id
     attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, free_parking_at_work, cdap_activity, mandatory_tour_frequency, non_mandatory_tour_frequency]   # the last four: models' choices
     derived:                                    # annotate_persons.csv
+      household_income: household.income                     # summaries.yaml
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
       adult: age >= 18
@@ -292,6 +293,7 @@ entities:
       is_inbound_pure_escort: where(school_escort_direction == 'inbound', True, False)
       is_pure_escort: is_outbound_pure_escort or is_inbound_pure_escort
       escortees_in_car: where(num_escortees > 0, num_escortees, 0)   # tour mode choice's school escort lines
+      first_depart: sum(trips, where(direction == 'out' and trip_num == 1, depart, 0))   # summaries.yaml
   trips:
     key: trip_id
     attrs: []
@@ -316,6 +318,11 @@ entities:
       auto_ownership: person.household.auto_ownership
       # the zone the tour leaves from and returns to: home, or the workplace for a subtour
       tour_origin: where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
+      # summaries.yaml: the home, work and income of the trip's person, and the coarse modes
+      home_zone_id: person.home_zone_id
+      workplace_zone_id: person.workplace_zone_id
+      income_category: where(person.household.income <= 25000, 'Very Low Income ($0-$25k)', where(person.household.income <= 50000, 'Low Income ($25k-$50k)', where(person.household.income <= 75000, 'Medium Income ($50k-$75k)', where(person.household.income <= 100000, 'High Income ($75k-$100k)', 'Very High Income (>$100k)'))))
+      major_trip_mode: where(trip_mode == 'DRIVEALONEFREE' or trip_mode == 'DRIVEALONEPAY', 'SOV', where(trip_mode == 'SHARED2FREE' or trip_mode == 'SHARED2PAY' or trip_mode == 'SHARED3FREE' or trip_mode == 'SHARED3PAY', 'HOV', where(trip_mode == 'WALK' or trip_mode == 'BIKE', 'Non-Motorized', where(trip_mode == 'TAXI' or trip_mode == 'TNC_SINGLE' or trip_mode == 'TNC_SHARED', 'Ride Hail', 'Transit'))))
       # the end of the trip's half tour: the tour's destination on the way out, its origin back
       tour_leg_dest: where(outbound, tour.destination, tour_origin)
       # trip_mode_choice_annotate_trips_preprocessor.csv reads the origin's density from

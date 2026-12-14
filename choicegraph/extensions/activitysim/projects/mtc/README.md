@@ -23,9 +23,13 @@ choicegraph run choicegraph/extensions/activitysim/projects/mtc --option data_di
 
 The first run makes a float32 skim store from `skims.omx` in `skims/`.
 
-The last two steps are ActivitySim's write_trip_matrices: trips by mode and
+Two steps are ActivitySim's write_trip_matrices: trips by mode and
 period in `matrices/trips_<period>.omx` under the run's folder (`choicegraph run
 ... --out runs/base` keeps it), with `trip_matrices.yaml` naming the matrices.
+
+`summaries.yaml` is ActivitySim's summarize: the same 24 outputs, under the same
+names, in `summaries/<name>.csv` under the run's folder. ActivitySim's own
+expressions, applied to one run's trips, give the same numbers.
 
 ## Checked against ActivitySim 1.6.0
 

@@ -133,12 +133,14 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 | trip_mode_choice | plain model | full parity |
 | parking_location | plain model through the parking zone | probabilities on prototype_arc to 8.6e-8 |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
-| summarize | not ported; `summaries.yaml` is planned in the core | |
+| summarize | the core's `summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
 | write_trip_matrices | the core's `od_matrices` step and python step `matrices.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical |
 
 ### Gaps
 
-- summarize is not ported (the core's `summaries.yaml` is planned).
+- MTC's summaries have prototype_mtc's names and numbers, in choicegraph's layout: one
+  row a cell, not a column a mode or purpose, and bins as `lo` and `hi`. The trip
+  preprocessor's times and costs are not ported, since no output reads them.
 - write_trip_matrices counts each trip by its chooser's weight rather than
   dividing by the households' sample_rate, and does not move a drive trip's ends
   to its parking zone (ActivitySim does when parking location ran; a project can

@@ -183,3 +183,29 @@ steps:
     with:
       matrices: trip_matrices
       files: {EA: trips_ea.omx, AM: trips_am.omx, MD: trips_md.omx, PM: trips_pm.omx, EV: trips_ev.omx}
+  # ActivitySim's summarize: summaries.yaml, with the distances its preprocessor works out
+  - python: summaries.trip_distances
+    description: each trip's distance by car and on foot or by bike, from the skims
+    reads: [trips]
+    writes: [trips.auto_distance, trips.nonmotorized_distance]
+    skims: [SOV_DIST, HOV2_DIST, HOV3_DIST, SOVTOLL_DIST, HOV2TOLL_DIST, HOV3TOLL_DIST, DRV_COM_WLK_DDIST, DRV_EXP_WLK_DDIST, DRV_HVY_WLK_DDIST, DRV_LOC_WLK_DDIST, DRV_LRF_WLK_DDIST, DISTWALK, DISTBIKE]
+    with:
+      columns:
+        auto_distance:                 # summarize_preprocessor.csv: a shared taxi or TNC is a shared ride
+          DRIVEALONEFREE: SOV_DIST
+          DRIVEALONEPAY: SOVTOLL_DIST
+          SHARED2FREE: HOV2_DIST
+          SHARED2PAY: HOV2TOLL_DIST
+          SHARED3FREE: HOV3_DIST
+          SHARED3PAY: HOV3TOLL_DIST
+          TAXI: HOV2_DIST
+          TNC_SINGLE: HOV2_DIST
+          TNC_SHARED: HOV3_DIST
+          DRIVE_COM: [DRV_COM_WLK_DDIST, 0.01]   # the skims hold miles x 100
+          DRIVE_EXP: [DRV_EXP_WLK_DDIST, 0.01]
+          DRIVE_HVY: [DRV_HVY_WLK_DDIST, 0.01]
+          DRIVE_LOC: [DRV_LOC_WLK_DDIST, 0.01]
+          DRIVE_LRF: [DRV_LRF_WLK_DDIST, 0.01]
+        nonmotorized_distance:
+          WALK: DISTWALK
+          BIKE: DISTBIKE
