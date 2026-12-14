@@ -10,7 +10,7 @@ models themselves come from the activitysim extension.
 | File | What it holds |
 |---|---|
 | `project.yaml` | Packages, base year, seed, where the input data is and which skims to use |
-| `inputs.py` | Reads the land use, household and person CSV files, and makes the skim store between small zones |
+| `inputs.py` | Reads the land use, household and person CSV files, and writes the skims between large zones and between pairs of small zones |
 | `packages/sandag/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |
 | `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
@@ -26,11 +26,11 @@ choicegraph run choicegraph/extensions/activitysim/projects/sandag --option data
 ## Two zone systems
 
 SANDAG's road and transit skims are between large zones; its walk and bike values are
-between pairs of small zones near each other. On the first run `inputs.py` puts both in
-one skim store between small zones (5 GB for the sample). A pair's own value comes
-first, then the value between its large zones, then 0 for a skim the large zones don't
-have: ActivitySim's rule. This is for the sample only. The region has 24,333 small
-zones, and a store between all of them would be thousands of gigabytes.
+between pairs of small zones near each other. On the first run `inputs.py` writes each at
+its own level (1 GB for the sample), and choicegraph looks small zones up in both
+([two zone levels](../../../../../docs/two-zone.md)). A pair's own value comes first, then
+the value between its large zones, then 0 for a skim the large zones don't have:
+ActivitySim's rule.
 
 ## Models so far
 

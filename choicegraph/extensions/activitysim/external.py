@@ -34,8 +34,7 @@ def nearest_station(ctx) -> None:
     if not len(stations):
         raise SpecError(f"{where}: no zone has {opts['stations']} above 0")
     skims, how = ctx.skims, opts["nearest"]
-    d = np.asarray(skims.matrix(str(how["skim"]), how.get("period")))
-    d = d[np.ix_(skims.positions(ids), skims.positions(stations))]
+    d = skims.block(str(how["skim"]), how.get("period"), skims.positions(ids), skims.positions(stations))
     at = d.argmin(axis=1)
     distance = d[np.arange(len(ids)), at].astype(np.float64)
     ctx.world.update("zones", pl.DataFrame({key: ids, "dist_to_external_zone": distance}), ctx.year)

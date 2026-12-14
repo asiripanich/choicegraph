@@ -447,7 +447,9 @@ CHECKS = {
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("repo", type=Path, help="a clone of ActivitySim/sandag-abm3-example")
-    ap.add_argument("--store", type=Path, default=Path("skims"), help="the skim store, made when it isn't there")
+    ap.add_argument(
+        "--store", type=Path, default=Path("skims"), help="the folder of the skims, made when it isn't there"
+    )
     ap.add_argument("--model", action="append", choices=list(CHECKS), help="only these models")
     args = ap.parse_args(argv)
     run, bad = Replay(args.repo.resolve(), args.store.resolve()), 0

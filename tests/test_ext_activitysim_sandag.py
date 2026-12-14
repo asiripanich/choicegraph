@@ -1,5 +1,5 @@
 """The activitysim extension's SANDAG ABM3 project: it lints clean without its data, and
-its input adapter puts skims between large zones and between pairs of small zones in one store."""
+its input adapter stores skims between large zones and between pairs of small zones apart."""
 
 import importlib.util
 from pathlib import Path
@@ -11,6 +11,7 @@ import choicegraph
 from choicegraph.core.graph import describe
 from choicegraph.data import DataError
 from choicegraph.skimstore import SkimStore
+from choicegraph.twozone import SmallZones, TwoZoneSkims
 
 SANDAG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "sandag"
 
@@ -45,25 +46,27 @@ def files(tmp_path):
 ZONES, LARGE = [10, 40, 20, 30, 50], [3, 7, 3, 5, 5]
 
 
-def test_store_takes_the_pairs_value_then_the_large_zones_then_zero(inputs, files):
+def test_each_skim_is_stored_at_its_own_level(inputs, files):
     pairs = {files / "walk.csv": ["WALK"], files / "bike.csv": ["BIKE"]}
-    inputs.write_skim_store(files / "store", ZONES, LARGE, [files / "road.omx"], pairs, ignore=["BIKE__*"])
-    store = SkimStore(files / "store")
+    inputs.write_skim_store(files / "skims", ZONES, LARGE, [files / "road.omx"], pairs, ignore=["BIKE__*"])
+    large = SkimStore(files / "skims" / "large")
+    assert large.zone_ids.tolist() == [3, 5, 7]
+    skims = TwoZoneSkims(large, SmallZones.open(files / "skims" / "small"))
     at = [1, 0, 1, 2, 2]  # each small zone's large zone in road.omx
-    large = np.arange(9).reshape(3, 3)[np.ix_(at, at)]
-    assert store.zone_ids.tolist() == ZONES
-    assert np.array_equal(store.matrix("TIME", "AM"), large)
-    bike = large + 100.0
+    road = np.arange(9).reshape(3, 3)[np.ix_(at, at)]
+    everywhere = np.arange(5)
+    assert np.array_equal(skims.block("TIME", "AM", everywhere), road)
+    bike = road + 100.0
     bike[2, 3] = -1.5
-    assert np.array_equal(store.matrix("BIKE", "AM"), bike)  # no AM matrix of its own: ignored
+    assert np.array_equal(skims.block("BIKE", "AM", everywhere), bike)  # no AM matrix of its own: ignored
     walk = np.zeros((5, 5))
     walk[1, 0], walk[0, 1] = 0.5, 0.25  # the pair from zone 99, outside the model, is left out
-    assert np.array_equal(store.matrix("WALK", "AM"), walk)
+    assert np.array_equal(skims.block("WALK", "AM", everywhere), walk)
 
 
 def test_a_large_zone_the_skims_lack_is_an_error(inputs, files):
     with pytest.raises(DataError, match=r"road.omx: no zone \[8\]"):
-        inputs.write_skim_store(files / "store", ZONES, [3, 7, 3, 5, 8], [files / "road.omx"], {})
+        inputs.write_skim_store(files / "skims", ZONES, [3, 7, 3, 5, 8], [files / "road.omx"], {})
 
 
 def test_scale_operating_cost_gives_the_mean_asked_for():
