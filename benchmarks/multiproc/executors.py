@@ -22,7 +22,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core import choice
-from choicegraph.core.reasons import SCOPE, Reasons, Scope
+from choicegraph.core.reasons import SCOPE
 
 from common import patch_run_named
 

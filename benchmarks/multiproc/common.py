@@ -118,7 +118,7 @@ def patch_run_named(new) -> None:
     old = choice.run_named
     for m in list(sys.modules.values()):
         if getattr(m, "run_named", None) is old:
-            setattr(m, "run_named", new)
+            m.run_named = new  # type: ignore[attr-defined]  # modules import it by name
 
 
 def time_steps(rows: list, sampler: Sampler | None = None):
