@@ -141,7 +141,7 @@ class Scope:
         """The keys of entity that get reasons this year (None: sample the choosers' own keys)."""
         decl = self.world.decl
         if self.setting.mode == "sample":
-            hops = _path(decl, entity, ROOT) if ROOT in decl.entities and entity in decl.entities else None
+            hops = link_path(decl, entity, ROOT) if ROOT in decl.entities and entity in decl.entities else None
             if not hops:  # households themselves, or no link to them
                 return None
             keys, roots = self._linked(entity, hops)
@@ -150,7 +150,7 @@ class Scope:
             return keys[linked & picked]
         out = []
         for target, wanted in self.setting.ids.items():
-            hops = _path(decl, entity, target) if entity in decl.entities else None
+            hops = link_path(decl, entity, target) if entity in decl.entities else None
             if hops is None:
                 continue  # these choosers are not linked to that entity
             keys, roots = self._linked(entity, hops)
@@ -193,7 +193,7 @@ def link_target(decl, name: str) -> str | None:
 def linked_keys(world: World, year: int, entity: str, target: str, ids) -> np.ndarray | None:
     """Keys of entity in year that reach one of these target ids through links to one row
     (persons of household 165, tours of its persons). None when entity has no such path."""
-    hops = _path(world.decl, entity, target) if entity in world.decl.entities else None
+    hops = link_path(world.decl, entity, target) if entity in world.decl.entities else None
     if hops is None:
         return None
     keys, roots = _linked(world, year, entity, hops)
@@ -201,7 +201,7 @@ def linked_keys(world: World, year: int, entity: str, target: str, ids) -> np.nd
     return keys[hit]
 
 
-def _path(decl, entity: str, target: str) -> list[str] | None:
+def link_path(decl, entity: str, target: str) -> list[str] | None:
     """Link names from entity to target through links to one row (shortest), or None."""
     if entity == target:
         return []
