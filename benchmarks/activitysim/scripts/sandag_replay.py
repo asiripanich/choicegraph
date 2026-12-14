@@ -192,7 +192,11 @@ class Replay:
                     rows = self._tours(df, step)
                 rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
                 rows = rows.select([e.key, *e.attrs])
-                have = pl.col(e.key).is_in(world.snapshot(YEAR).raw(name)[e.key].implode())
+                ours = world.snapshot(YEAR).raw(name)[e.key]
+                extra = ours.filter(~ours.is_in(rows[e.key].implode()))
+                if extra.len():  # rows an earlier check made that ActivitySim doesn't have
+                    world.remove(name, extra.to_numpy(), YEAR)
+                have = pl.col(e.key).is_in(ours.implode())
                 for put, some in ((world.update, rows.filter(have)), (world.add, rows.filter(~have))):
                     if some.height:
                         put(name, some, YEAR)
