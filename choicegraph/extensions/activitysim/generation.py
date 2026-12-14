@@ -61,6 +61,8 @@ import numpy as np
 import polars as pl
 
 from ...core.choice import run_named
+from ...core.store import KEY_ROWS
+from ...data import DataError
 from ...spec import SpecError
 
 _KEYS = {"makes", "link", "counts", "types", "slots", "columns", "set", "lasts", "links", "extend", "add", "last"}
@@ -100,8 +102,8 @@ def generation(step, model, compiled):
         rows = make_rows(result, per, opts)
     if rows.height:
         entity = step.project.declarations.entities[opts["makes"]]
-        keys = step.world.new_keys(opts["makes"], rows.height)
-        new = rows.drop("_parent", "_last").with_columns(pl.Series(entity.key, keys))
+        keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
+        new = rows.drop("_parent", "_last", "_ordinal").with_columns(pl.Series(entity.key, keys))
         new = new.with_columns(_last_values(step, model, opts, choosers, rows))
         new = new.with_columns(
             pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns
@@ -116,6 +118,23 @@ def generation(step, model, compiled):
         if opts["lasts"] == "year":
             step.world.remove(opts["makes"], keys, step.year + 1)
     return result
+
+
+def _ordinals(step, model, rows: pl.DataFrame) -> np.ndarray | None:
+    """Each new row's number under its chooser, for its key. In a micro run it is the row's
+    type and its number within the type (or its slot), so a chooser who makes one more
+    school tour in a scenario keeps the keys, and so the random draws, of the work tours.
+    A fractional run makes rows for every alternative of a chooser, so there the rows are
+    numbered as they come."""
+    if step.mode != "micro":
+        return None
+    ordinals = rows["_ordinal"].to_numpy()
+    if (ordinals <= 0).any():
+        raise DataError(
+            f"{model.name}: a chooser makes more rows of one type than keys have room for "
+            f"({KEY_ROWS - 1} rows a chooser, shared evenly by the types)"
+        )
+    return ordinals
 
 
 def writes(model, options) -> dict[str, list[str]]:
@@ -218,6 +237,8 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     if "type_count" in cols:
         out[cols["type_count"]] = np.repeat(per, n, axis=0)[np.arange(len(parent)), type_idx] if n.sum() else num
     out["_last"] = type_num == (np.repeat(per, n, axis=0)[np.arange(len(parent)), type_idx] if n.sum() else num)
+    span = (KEY_ROWS - 1) // len(types)  # each type's share of a chooser's key numbers; 0 marks a row past it
+    out["_ordinal"] = np.where(type_num <= span, type_idx * span + type_num, 0)
     df = pl.DataFrame(out)
     for c, v in (opts.get("set") or {}).items():
         df = df.with_columns(pl.lit(v).alias(c))
@@ -259,6 +280,7 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
     if "type_count" in cols:
         out[cols["type_count"]] = type_count
     out["_last"] = type_num == type_count
+    out["_ordinal"] = np.where(j + 1 < KEY_ROWS, j + 1, 0)  # the slot's place; 0 marks a slot past the key numbers
     df = pl.DataFrame(out)
     for c, v in (opts.get("set") or {}).items():
         df = df.with_columns(pl.lit(v).alias(c))

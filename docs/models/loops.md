@@ -30,6 +30,18 @@ its trips moved:
 
 [Run an example](../quickstart.md) goes through it step by step.
 
+Every iteration starts from the tables as they stood before the loop. The tours,
+trips, links, columns and time windows that the loop's steps made are dropped, and the
+steps make them again on the new skims. So a loop can hold any step, tour frequency
+included, and a person may make fewer tours in a later iteration. What carries over:
+
+- the skims the loop's steps wrote,
+- the measures they published, which a step early in the loop reads from the iteration before,
+- the averaged matrices.
+
+A column does not carry over: to pass a value to the next iteration, publish it as a
+measure.
+
 ## In package.yaml
 
 ```yaml
@@ -134,7 +146,8 @@ A loop whose skims stop moving therefore stops on the next iteration.
 ## What a run keeps
 
 - **Choices:** the last iteration's. A model run again in the same run and year
-  replaces its rows, so each tour keeps one mode. `log.skims` records the skim
+  replaces its rows, so each tour keeps one mode. A model that logged nothing in the
+  last iteration has no choices in the log. `log.skims` records the skim
   version each model read, with its iteration.
 - **log.loops:** one row per iteration: `demand_change` (null on the first),
   `trips` (the average's total), `skim_change` (the largest change in any skim

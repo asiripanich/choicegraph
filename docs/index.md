@@ -77,6 +77,7 @@ concepts/index
 models/index
 skims
 cli
+performance
 ```
 
 ```{toctree}

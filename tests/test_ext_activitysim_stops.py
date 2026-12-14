@@ -89,6 +89,16 @@ def test_a_stop_with_no_zone_fails_and_the_next_trip_starts_where_it_started(tmp
     assert t["failed"].to_list() == [False, True, False, False, False]
 
 
+def test_no_stops_at_all(tmp_path):
+    project = make(tmp_path)  # every trip is the last of its leg, as in a sample of one household
+    data = project / "data.py"
+    data.write_text(data.read_text().replace("[3, 3, 3, 2, 2]", "[1, 2, 3, 1, 2]"))
+    cg = choicegraph.open(project)
+    cg.simulate()
+    assert trips(cg)["destination"].to_list() == [6] * 5
+    assert cg.log.count() == 0
+
+
 def test_failed_stops_need_a_failed_column(tmp_path):
     with pytest.raises(SpecError, match="declare trips.failed"):
         choicegraph.open(make(tmp_path, open3=False, attrs="[tour, direction, trip_num, trip_count]")).simulate()

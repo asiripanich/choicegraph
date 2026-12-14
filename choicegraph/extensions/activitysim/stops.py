@@ -91,7 +91,7 @@ def stops(step, model, compiled):
             step.world.link(next_link.id, nxt[key].to_numpy(), nxt["_at"].to_numpy(), step.year)
         parts.append(res)
     _mark_failed(step, chooser, key, np.concatenate(failed) if failed else np.array([], dtype=np.int64))
-    return combine(parts, model)
+    return combine(parts, model, alternatives=entity)
 
 
 def writes(model, options) -> dict[str, list[str]]:

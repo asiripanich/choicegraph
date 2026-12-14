@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 import choicegraph
 from choicegraph.core.decl import load_package
@@ -385,3 +386,135 @@ def test_the_travel_loop_example_settles(tmp_path):
     assert loops["year"].unique().to_list() == [2025]  # one year, no years after it
     assert loops["demand_change"][-1] < loops["demand_change"][1]  # demand settles
     assert cg.summaries()["mode_share"]["share"].sum() == pytest.approx(1)
+
+
+# ------------------------------------------------------------------ steps that make rows, inside the loop
+
+MAKES_TOURS = """package: travel
+steps:
+  - loop:
+      name: demand_supply
+      max_iterations: {n}
+      steps:
+        - python: steps.make_tours
+          reads: [persons]
+          skims: [car_time]
+          writes: [tours]
+        - model: models/tour_mode.yaml
+          as: tour_mode
+        - od_matrices:
+            from: tours
+            mode: tour_mode
+            origin: home_zone
+            destination: dest_zone
+            period: period
+            classes: supply.yaml#classes
+        - python: steps.assign
+          reads: [od_matrices.demand]
+          skims: [car_time]
+          writes: [skims.car_time]
+"""
+
+# fewer people travel as the car times rise: the second and later iterations make fewer tours
+FEWER = """
+
+make_every_tour = make_tours
+
+
+def make_tours(step):
+    minutes = step.skims.matrix("car_time", "AM").max()
+    people = step.table
+    step.table = lambda name: people(name).filter(pl.col("person_id") % int(max(1, minutes // 100)) == 0)
+    make_every_tour(step)
+"""
+
+
+def tours_in_loop(tmp_path, n, time, code=""):
+    proj = project(tmp_path, time=time)
+    pkg = proj / "packages" / "travel"
+    (pkg / "package.yaml").write_text(MAKES_TOURS.format(n=n))
+    (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + code)
+    cg = choicegraph.open(proj, households=200, run_dir=tmp_path / "run")
+    cg.run("travel", 2025)
+    return cg
+
+
+def test_a_loop_that_makes_tours_makes_them_afresh_each_iteration(tmp_path):
+    same = 'step.skims.matrix("car_time", period)'  # skims that do not move: every iteration is the first again
+    once, thrice = (tours_in_loop(tmp_path / str(n), n, same) for n in (1, 3))
+    assert thrice.log.loops["iteration"].to_list() == [1, 2, 3]
+    assert thrice.log.loops["demand_change"].to_list() == [None, 0, 0]
+    tours = once.view("tours", 2025)
+    assert tours.height > 50 and thrice.view("tours", 2025).equals(tours)
+    # the same choices; later iterations read the skims as float32, which moves a probability by 1e-7
+    assert_frame_equal(thrice.log.frame, once.log.frame, abs_tol=1e-5)
+    assert thrice.view("tours", 2026).height == 0  # they still last one year
+
+
+def test_rows_an_earlier_iteration_made_are_gone(tmp_path):
+    times = "np.full((25, 25), 100.0 * (1 + step.project._loop.iteration))"  # 200, 300, 400 minutes
+    cg = tours_in_loop(tmp_path, 4, times, FEWER)
+    made = cg.view("tours", 2025)
+    assert made.height and (made["person"] % 4 == 0).all()  # the fourth iteration's: 400 minutes
+    log = cg.log.frame.filter(model="tour_mode")
+    assert sorted(log["key"]) == sorted(made["tour_id"])
+    assert cg.world.link_history("tours.person").height == made.height
+    trips = cg.log.loops["trips"].to_list()
+    assert trips == sorted(trips, reverse=True) and trips[0] > trips[-1]  # the average falls with the tours
+    assert cg.log.skims["iteration"].to_list() == [3]  # it read the third iteration's skims
+
+
+SCHEDULING = """package: travel
+steps:
+  - model: models/work_schedule.yaml
+  - loop:
+      name: again
+      max_iterations: {n}
+      steps:
+        - model: models/other_schedule.yaml
+"""
+
+
+def test_time_windows_start_each_iteration_as_they_stood_before_the_loop(tmp_path):
+    from test_core_sequence import make
+
+    runs = []
+    for n in (1, 3):
+        root = make(tmp_path / str(n))
+        (root / "packages" / "travel" / "package.yaml").write_text(SCHEDULING.format(n=n))
+        cg = choicegraph.open(root)
+        cg.simulate()
+        runs.append(cg)
+    once, thrice = runs
+    assert thrice.log.frame.equals(once.log.frame)  # the work tours' windows kept, the others' chosen again
+    a, b = (cg._timetables[(2025, "persons", "tdd")].windows for cg in runs)
+    assert a.any() and (a == b).all()
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_choices_of_a_step_the_last_iteration_did_not_log_are_dropped(tmp_path, stream):
+    proj = project(tmp_path, n=2, time='step.skims.matrix("car_time", period)')
+    pkg = proj / "packages" / "travel"
+    (pkg / "steps.py").write_text(
+        (pkg / "steps.py").read_text()
+        + """
+
+def once(step):
+    if step.project._loop.iteration == 1:
+        step.log.record(run=step.project.run_id, year=step.year, model="extra", chooser="persons",
+                        keys=[1], options=[0], prob=[1.0], logsum=[0.0], weight=[1.0], labels=["a"])
+"""
+    )
+    text = (pkg / "package.yaml").read_text()
+    at = "        - model: models/tour_mode.yaml\n"
+    assert at in text
+    (pkg / "package.yaml").write_text(
+        text.replace(at, "        - python: steps.once\n          reads: []\n          writes: [log]\n" + at)
+    )
+    cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
+    if stream:
+        cg.log.stream_to(tmp_path / "log")
+    cg.run("travel", 2025)
+    assert cg.log.loops.height == 2
+    assert cg.log.choices("tour_mode").height and not cg.log.choices("extra").height
+    assert not list((tmp_path / "log").rglob("model=extra"))
