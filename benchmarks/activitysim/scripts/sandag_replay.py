@@ -1143,6 +1143,21 @@ def trip_mode(run: Replay, model: str) -> tuple[int, int]:
     return len(ids), differ.height - swapped
 
 
+def parking(run: Replay, model: str) -> tuple[int, int]:
+    """Parking location: the zone each drive trip to a zone that charges for parking parks in."""
+    step = "parking_location"
+    run.before(step)
+    _, ids, bound = run.bind(model)
+    zone = run.cg.world.snapshot(YEAR).table("zones")["zone_id"].to_numpy()
+    ours = zone[choose(bound.probabilities(), uniform("trips", step, ids))]
+    theirs = run.ref.table("trips", step).filter(pl.col("parking_zone") >= 0)
+    got = theirs.select("trip_id", "parking_zone").join(
+        pl.DataFrame({"trip_id": ids, "ours": ours}), on="trip_id", how="full", coalesce=True
+    )
+    print(f"  {len(ids)} trips choose where to park, {theirs.height} in ActivitySim")
+    return got.height, got.filter(pl.col("parking_zone").ne_missing(pl.col("ours"))).height
+
+
 CHECKS = {
     "vehicle_type_choice": vehicle_type,
     "scale_operating_cost": operating_cost,
@@ -1199,6 +1214,7 @@ CHECKS = {
     "trip_destination": trip_destination,
     "trip_scheduling": trip_scheduling,
     "trip_mode_choice": trip_mode,
+    "parking_location_choice": parking,
 }
 
 

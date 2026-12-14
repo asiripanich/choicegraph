@@ -187,3 +187,5 @@ steps:
     description: escorted children's school escort trips take their chauffeur's trip mode
     reads: [escort_bundles, trips]
     writes: [trips.trip_mode]
+  - use: activitysim.parking_location_choice
+    spec: models/parking_location_choice.yaml
