@@ -195,6 +195,32 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
 
 
 # ===================================================================== describe
+def _schema_problems(root: Path, decl: Declarations, names: list[str]) -> list[str]:
+    """Unknown keys and wrong shapes in project.yaml, each package's package.yaml and
+    entities.yaml, and the spec of every model step, by file and line."""
+    from ..schema import check
+
+    files: list[tuple[Path, str]] = [(Path(root) / "project.yaml", "project")]
+    for name in names:
+        try:
+            roots = package_roots(root, name)
+        except SpecError:
+            continue  # reported when the package is loaded
+        for fname, kind in (("package.yaml", "package"), ("entities.yaml", "entities")):
+            found = next((r / fname for r in roots if (r / fname).exists()), None)
+            if found is not None:
+                files.append((found, kind))
+    for pkg in decl.packages.values():
+        files += [(Path(st.target), "model") for st in pkg.steps if st.kind == "model"]
+    seen: set[Path] = set()
+    out: list[str] = []
+    for f, kind in files:
+        if f.resolve() not in seen and f.exists():
+            seen.add(f.resolve())
+            out += check(f, kind)
+    return out
+
+
 def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
@@ -218,7 +244,7 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
             decl.add(load_package(package_roots(pdecl.root, name)))
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
-    g.problems += decl.check()
+    g.problems = _schema_problems(pdecl.root, decl, names) + g.problems + decl.check()
     g.descriptions = {n: p.description for n, p in decl.packages.items()}
 
     for e in decl.entities.values():

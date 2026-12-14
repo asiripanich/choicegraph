@@ -9,6 +9,7 @@ choicegraph run     examples/urban --packages travel --years 2025 --mode fractio
 choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
 choicegraph explain runs/base tour_mode --year 2031 --shares
 choicegraph coefficients examples/urban/packages/travel/models/auto_ownership.yaml asc
+choicegraph schema  examples/urban --vscode         # JSON Schemas for editors, and VS Code's setting
 """
 
 from __future__ import annotations
@@ -173,6 +174,38 @@ def cmd_coefficients(args) -> int:
     return 0
 
 
+def cmd_schema(args) -> int:
+    import json
+
+    from .schema import vscode_settings, write
+
+    project = Path(args.project)
+    if not (project / "project.yaml").exists():
+        raise SpecError(f"{project}: no project.yaml")
+    folder = Path(args.out) if args.out else project / ".choicegraph" / "schemas"
+    files = write(folder)
+    print(f"wrote {len(files)} schemas to {folder}")
+    setting = vscode_settings(project, files)
+    if not args.vscode:
+        print("VS Code (YAML extension): add this to .vscode/settings.json, or run again with --vscode")
+        print(json.dumps(setting, indent=2))
+        return 0
+    path = project / ".vscode" / "settings.json"
+    current = {}
+    if path.exists():
+        try:
+            current = json.loads(path.read_text() or "{}")
+        except json.JSONDecodeError:
+            print(f"{path} is not plain JSON (comments?), so it is left as it is; add this to it:")
+            print(json.dumps(setting, indent=2))
+            return 0
+    current["yaml.schemas"] = {**(current.get("yaml.schemas") or {}), **setting["yaml.schemas"]}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(current, indent=2) + "\n")
+    print(f"set yaml.schemas in {path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     ap = argparse.ArgumentParser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
@@ -227,6 +260,12 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("spec", help="a model's spec file; its coefficients: CSV is read")
     c.add_argument("names", nargs="*", help="parameters to show (default: all)")
     c.set_defaults(fn=cmd_coefficients)
+
+    sc = sub.add_parser("schema", help="write JSON Schemas so editors check and complete the project's YAML")
+    sc.add_argument("project")
+    sc.add_argument("--out", help="folder for the schemas (default: PROJECT/.choicegraph/schemas)")
+    sc.add_argument("--vscode", action="store_true", help="also set yaml.schemas in PROJECT/.vscode/settings.json")
+    sc.set_defaults(fn=cmd_schema)
     return ap
 
 

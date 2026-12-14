@@ -1,0 +1,126 @@
+"""JSON Schemas for the YAML files: editors read them, lint checks them."""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+
+from choicegraph.cli import main as cli
+from choicegraph.core.graph import describe
+from choicegraph.schema import KINDS, check, problems, schema
+
+ROOT = Path(__file__).resolve().parents[1]
+URBAN = ROOT / "examples" / "urban"
+NAMED = {
+    "project.yaml": "project",
+    "package.yaml": "package",
+    "entities.yaml": "entities",
+    "models.yaml": "extension_models",
+}
+
+
+def _repo_files():
+    for f in sorted(ROOT.glob("**/*.yaml")):
+        rel = f.relative_to(ROOT).as_posix()
+        if rel.startswith((".", "benchmarks/activitysim/activitysim_configs")) or "/." in rel:
+            continue
+        kind = NAMED.get(f.name)
+        if kind is None and ("/models/" in rel or rel.startswith(("examples/specs/", "tests/data/"))):
+            kind = "model"
+        if kind is not None:
+            yield f, kind
+
+
+def test_every_yaml_file_in_the_repository_fits_its_schema():
+    files = list(_repo_files())
+    assert len(files) > 50
+    assert {k for _, k in files} == set(KINDS)
+    found = [p for f, k in files for p in check(f, k)]
+    assert found == []
+
+
+def test_each_schema_is_a_draft_7_schema_with_a_title():
+    for kind in KINDS:
+        s = schema(kind)
+        assert s["$schema"].startswith("http://json-schema.org/draft-07")
+        assert s["title"].startswith("choicegraph")
+        json.dumps(s)  # plain JSON
+
+
+@pytest.mark.parametrize(
+    "data, kind, expected",
+    [
+        ({"model": "m", "unit": "t", "nestz": {}}, "model", "nestz: unknown key 'nestz'; the file takes alternatives"),
+        ({"package": "p", "skims": ["x"]}, "package", "skims: unknown key 'skims'"),
+        (
+            {"steps": [{"model": "a.yaml", "skims": ["x"]}]},
+            "package",
+            "steps[0].skims: unknown key 'skims'; steps[0] takes",
+        ),
+        ({"steps": [{"python": "s.f", "reads": 3}]}, "package", "steps[0].reads: a name, or a list of names"),
+        ({"model": "m", "type": "joint", "group": "g"}, "model", "needs member:"),
+        ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
+        ({"run": {"years": 2030, "bad": 1}}, "project", "run.bad: unknown key 'bad'; run takes base, each_year, years"),
+        ({"chunk_mb": 0}, "project", "chunk_mb: must be above 0"),
+        ({"log": {"reasons": "lots"}}, "project", "log.reasons: all, none, or a percent such as 1%"),
+        (
+            {"model": "m", "unit": "t", "type": "probit"},
+            "model",
+            "type: 'probit' is not one of ['mnl', 'nested_logit']",
+        ),
+        ({"entities": {"persons": {"key": "person_id", "links": {"home": {}}}}}, "entities", "links.home: needs to:"),
+    ],
+)
+def test_problems_name_the_key_and_what_is_wrong(data, kind, expected):
+    found = problems(data, kind)
+    assert any(expected in p for p in found), found
+
+
+def test_lint_reports_an_unknown_key_by_file_and_line(tmp_path, monkeypatch):
+    root = tmp_path / "urban"
+    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("output*", "__pycache__"))
+    monkeypatch.chdir(root)
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    text = spec.read_text().replace("\nnests:", "\nnestz:")
+    spec.write_text(text)
+    line = text.splitlines().index("nestz:") + 1
+    found = describe(root).problems
+    assert any(p.startswith(f"packages/travel/models/tour_mode.yaml:{line}: nestz: unknown key") for p in found), found
+
+
+def test_a_broken_yaml_file_says_where(tmp_path):
+    f = tmp_path / "m.yaml"
+    f.write_text("model: m\nunit: [\n")
+    (p,) = check(f, "model")
+    assert "m.yaml:" in p and "not valid YAML" in p
+
+
+def test_the_schema_command_writes_schemas_and_vscode_settings(tmp_path, capsys):
+    root = tmp_path / "proj"
+    root.mkdir()
+    (root / "project.yaml").write_text("name: p\npackages: []\n")
+    assert cli(["schema", str(root)]) == 0
+    assert "yaml.schemas" in capsys.readouterr().out
+    written = sorted(p.name for p in (root / ".choicegraph" / "schemas").iterdir())
+    assert written == sorted(f"{k}.schema.json" for k in KINDS)
+    assert not (root / ".vscode").exists()
+
+    settings = root / ".vscode" / "settings.json"
+    settings.parent.mkdir()
+    settings.write_text(json.dumps({"editor.tabSize": 2}))
+    assert cli(["schema", str(root), "--vscode"]) == 0
+    got = json.loads(settings.read_text())
+    assert got["editor.tabSize"] == 2
+    assert got["yaml.schemas"][".choicegraph/schemas/model.schema.json"] == ["**/models/**/*.yaml"]
+    assert yaml.safe_load((root / ".choicegraph/schemas/project.schema.json").read_text())["title"]
+
+    settings.write_text('{\n  // a comment\n  "editor.tabSize": 2\n}\n')
+    assert cli(["schema", str(root), "--vscode"]) == 0
+    assert "// a comment" in settings.read_text()
+    assert "not plain JSON" in capsys.readouterr().out
+
+
+def test_the_schema_command_needs_a_project(tmp_path):
+    assert cli(["schema", str(tmp_path)]) == 2

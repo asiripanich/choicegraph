@@ -13,6 +13,7 @@ $ choicegraph --help
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
+| [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 
 ## lint
 
@@ -21,7 +22,8 @@ $ choicegraph lint examples/urban
 urban: no problems in 3 packages and 7 models (names and links checked; data is not loaded)
 ```
 
-Checks entity and link declarations, model specs, chooser and alternative
+Checks each YAML file against its [schema](#schema) (a key that no loader reads,
+such as a misspelt `nestz:`, is a problem), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
 finds any. `--packages travel,landuse` checks a subset.
@@ -151,6 +153,27 @@ of its other keys that the CSV names (`*` is any other value) and one column per
 alternative, each cell the value the model uses; the base alternative reads 0 and
 an empty cell has no row. Other parameters print their CSV rows. Give no names to
 print every parameter.
+
+## schema
+
+```console
+$ choicegraph schema examples/urban --vscode
+wrote 5 schemas to examples/urban/.choicegraph/schemas
+set yaml.schemas in examples/urban/.vscode/settings.json
+```
+
+Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
+`--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`, model specs, and an
+extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
+`yaml.schemas` setting (for the YAML extension), keeping the settings already there;
+without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
+shapes as you type, completes key names, and shows each key's description on hover.
+Model specs are matched as any YAML under a `models/` folder.
+
+The schemas come from `choicegraph/schema.py`, which `lint` checks with too, so run
+the command again after upgrading choicegraph. A schema checks the shape of a file:
+which keys a block takes and whether a value is a name, a list or a mapping. The
+loaders still check the rest, such as expressions and alternative names.
 
 ## Planned commands
 
