@@ -51,10 +51,9 @@ od: {orig: chooser.origin, dest: chooser.destination, via: alt, period: chooser.
 coefficients: park_and_ride_lot_choice.csv
 alternatives: [zone]
 utilities:
-  zone:
-    - p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
-    - p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
-    - p.capacity * alt.pnr_lot_full
+  - p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
+  - p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
+  - p.capacity * alt.pnr_lot_full
 availability:
   zone: alt.pnr_spaces > 0
 """

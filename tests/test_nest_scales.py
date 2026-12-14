@@ -26,7 +26,8 @@ def _spec(scale_in="p.mu_in"):
             "model": "m",
             "unit": "tours",
             "alternatives": list(U),
-            "utilities": {"a": ["p.ua", "p.ub * 0"], "b": ["p.ub"], "c": ["p.uc"], "d": ["0"]},
+            "utilities": ["is_a * p.ua", "is_a * p.ub * 0", "is_b * p.ub", "is_c * p.uc"],
+            "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}, "c": {"is_c": 1}},
             "nests": {
                 "inner": {"scale": scale_in, "members": ["a", "b"]},
                 "outer": {"scale": "p.mu_out", "members": ["inner", "c"]},

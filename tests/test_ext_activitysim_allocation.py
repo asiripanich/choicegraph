@@ -37,15 +37,13 @@ alternatives: [veh_num1, veh_num2, non_hh_veh]
 availability:
   veh_num1: chooser.cars >= 1
   veh_num2: chooser.cars >= 2
+attributes:
+  veh_num1: {is_veh_num1: 1, is_veh_num1_veh_num2: 1}
+  veh_num2: {is_veh_num1_veh_num2: 1, is_veh_num2: 1}
 utilities:
-  veh_num1:
-    - 30 * (chooser.occup < 1.5)
-    - 15
-  veh_num2:
-    - 30 * (chooser.occup >= 1.5)
-    - 15
-  non_hh_veh:
-    - 0
+  - is_veh_num1 * (30 * (chooser.occup < 1.5))
+  - is_veh_num1_veh_num2 * 15
+  - is_veh_num2 * (30 * (chooser.occup >= 1.5))
 """
 
 DATA = """

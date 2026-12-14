@@ -1,6 +1,6 @@
 # Tour mode choice on the toy data: willingness-to-pay space,
-# constants by income group shared under all: (drive_alone is the base),
-# one template for the PT sub-modes, Box-Cox walk distance. Same name as examples/specs/tour_mode.yaml, so the work
+# constants by income group (drive_alone's cells are blank, so it is the base),
+# attributes for what differs by mode, Box-Cox walk distance. Same name as examples/specs/tour_mode.yaml, so the work
 # destination model can use its logsum.
 model: tour_mode
 type: nested_logit
@@ -9,37 +9,33 @@ od: {orig: chooser.home_zone, dest: chooser.dest_zone, period: chooser.period}
 coefficients: tour_mode.csv
 
 alternatives: [drive_alone, shared_ride, train, bus, ferry, walk, bike]
-base: drive_alone
 sets:
   pt: [train, bus, ferry]
   auto: [drive_alone, shared_ride]
 
 attributes:
   income_scale: clamp(hh.income_k / 100, 0.3, 3.0)
+  # money, and the time and transfers that are valued in dollars
+  drive_alone: {cost: od.car_cost + dest.parking_cost, car_time: od.car_time}
+  shared_ride: {cost: 0.5 * od.car_cost, car_time: od.car_time}
+  for alt in pt:
+    cost: od[alt].fare
+    ivt: od[alt].ivt
+    wait: od[alt].wait
+    transfers: od[alt].transfers
+    transit_pass: person.has_transit_pass
 
 utilities:
-  # every alternative: a constant by income group, read from rows like asc,low/bus
-  all:
-    - p.asc[hh.income_group, alt]
+  # a constant by income group, from rows like asc,low
+  - p.asc[hh.income_group, alt]
   # money in dollars, time valued in dollars per minute, all scaled by income
-  drive_alone:
-    - p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
-    - p.b_one_car * (hh.cars == 1)
-  shared_ride:
-    - p.b_cost * (0.5 * od.car_cost + p.wtp_auto_time * od.car_time) / income_scale
-  for alt in pt:
-    - >-
-      p.b_cost * (
-          od[alt].fare
-          + p.wtp_ivt[alt] * od[alt].ivt
-          + p.wtp_wait * od[alt].wait
-          + p.wtp_xfer * od[alt].transfers
-        ) / income_scale
-    - p.b_pass * person.has_transit_pass
-  walk:
-    - p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
-  bike:
-    - p.b_bike_dist * od.dist
+  - >-
+    p.b_cost * (cost + p.wtp_auto_time * car_time + p.wtp_ivt[alt] * ivt
+      + p.wtp_wait * wait + p.wtp_xfer * transfers) / income_scale
+  - p.b_one_car[alt] * (hh.cars == 1)
+  - p.b_pass * transit_pass
+  - p.b_walk_dist[alt] * boxcox(od.dist, p.lambda_walk)
+  - p.b_bike_dist[alt] * od.dist
 
 availability:
   drive_alone: person.licensed_adult and hh.cars > 0

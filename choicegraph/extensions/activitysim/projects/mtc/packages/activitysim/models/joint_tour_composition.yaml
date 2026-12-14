@@ -31,28 +31,24 @@ alternatives:
 - children
 - mixed
 utilities:
-  all:
-  - p.coef_tour_purpose_is_discretionary[alt] * (chooser.tour_type == 'disc')
-  - p.coef_number_of_full_time_workers[alt] * chooser.num_full_max3
-  - p.coef_number_of_part_time_workers[alt] * chooser.num_part_max3
-  - p.coef_number_of_non_workers[alt] * chooser.num_nonwork_max3
-  - p.coef_low_income_households[alt] * (chooser.income_in_thousands < 30)
-  - p.coef_household_has_more_cars_than_workers[alt] * chooser.more_cars_than_workers
-  - p.coef_household_in_suburban_area[alt] * (not (chooser.home_is_urban or chooser.home_is_rural))
-  - p.coef_asc[alt]
-  - p.coef_tour_purpose_is_eating_out[alt] * (chooser.tour_type == 'eat')
-  - p.coef_number_of_children_too_young_for_school[alt] * chooser.num_preschool_max3
-  - p.coef_number_of_pre_driving_age_children[alt] * chooser.num_school_max3
-  - p.coef_number_of_driving_age_children[alt] * chooser.num_driving_max3
-  adults:
-    - p.coef_number_of_university_students * chooser.num_univ_max3
-    - p.coef_medium_income_households * (chooser.income_in_thousands >= 30 and chooser.income_in_thousands < 60)
-    - p.coef_household_in_urban_area * chooser.home_is_urban
-    - p.coef_log_max_overlap_of_adults_time_windows * chooser.log_time_window_overlap_adult
-  children:
-    - p.coef_log_max_overlap_of_childrens_time_windows * chooser.log_time_window_overlap_child
-  mixed:
-    - p.coef_log_max_overlap_of_time_windows * chooser.log_time_window_overlap_adult_child
+- p.coef_tour_purpose_is_discretionary[alt] * (chooser.tour_type == 'disc')
+- p.coef_number_of_full_time_workers[alt] * chooser.num_full_max3
+- p.coef_number_of_part_time_workers[alt] * chooser.num_part_max3
+- p.coef_number_of_non_workers[alt] * chooser.num_nonwork_max3
+- p.coef_low_income_households[alt] * (chooser.income_in_thousands < 30)
+- p.coef_household_has_more_cars_than_workers[alt] * chooser.more_cars_than_workers
+- p.coef_household_in_suburban_area[alt] * (not (chooser.home_is_urban or chooser.home_is_rural))
+- p.coef_asc[alt]
+- p.coef_tour_purpose_is_eating_out[alt] * (chooser.tour_type == 'eat')
+- p.coef_number_of_children_too_young_for_school[alt] * chooser.num_preschool_max3
+- p.coef_number_of_pre_driving_age_children[alt] * chooser.num_school_max3
+- p.coef_number_of_driving_age_children[alt] * chooser.num_driving_max3
+- p.coef_number_of_university_students[alt] * chooser.num_univ_max3
+- p.coef_medium_income_households[alt] * (chooser.income_in_thousands >= 30 and chooser.income_in_thousands < 60)
+- p.coef_household_in_urban_area[alt] * chooser.home_is_urban
+- p.coef_log_max_overlap_of_adults_time_windows[alt] * chooser.log_time_window_overlap_adult
+- p.coef_log_max_overlap_of_childrens_time_windows[alt] * chooser.log_time_window_overlap_child
+- p.coef_log_max_overlap_of_time_windows[alt] * chooser.log_time_window_overlap_adult_child
 availability:
   adults: not (chooser.num_travel_active_adults < 2)
   children: not (chooser.num_travel_active_children < 2)

@@ -23,11 +23,10 @@ prepare:
     hh_cars: household.cars
   python: steps.luck
   adds: [lucky]
+attributes:
+  go: {is_go: 1}
 utilities:
-  stay:
-    - 0
-  go:
-    - p.big * (chooser.lucky_adult + chooser.hh_cars - 1.5)
+  - is_go * p.big * (chooser.lucky_adult + chooser.hh_cars - 1.5)
 coefficients: coef.csv
 """
 
@@ -106,7 +105,7 @@ def test_prepare_only_adds_columns(tmp_path):
     ],
 )
 def test_prepare_syntax(tmp_path, block, message):
-    model = MODEL.split("prepare:")[0] + block + "\nutilities:\n  stay:\n    - 0\n  go:\n    - 0\n"
+    model = MODEL.split("prepare:")[0] + block + "\nutilities:\n  - 0\n"
     with pytest.raises(SpecError, match=message):
         choicegraph.open(make(tmp_path, model)).simulate()
 

@@ -29,15 +29,14 @@ prepare:
 
 alternatives: [zone]
 utilities:
-  zone:
-    - p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
-    - p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
-    - p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
-    - p.mostly_free[chooser.parking_segment] * (alt.PROPFREE > 0.749)
-    - p.share_free[chooser.parking_segment] * alt.PROPFREE
-    - p.long_term[chooser.parking_segment] * log(alt.PARKLNG + 1)
-    - p.cost[chooser.parking_segment] * (chooser.parking_hours * alt.PARKRATE)
-    - p.in_cbd[chooser.parking_segment] * (alt.areatype == 1)
-    - p.far_from_destination[chooser.parking_segment] * ((vd.SOV_FREE_DISTANCE > 0.5) * (alt.zone_id != chooser.destination))
+  - p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
+  - p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
+  - p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
+  - p.mostly_free[chooser.parking_segment] * (alt.PROPFREE > 0.749)
+  - p.share_free[chooser.parking_segment] * alt.PROPFREE
+  - p.long_term[chooser.parking_segment] * log(alt.PARKLNG + 1)
+  - p.cost[chooser.parking_segment] * (chooser.parking_hours * alt.PARKRATE)
+  - p.in_cbd[chooser.parking_segment] * (alt.areatype == 1)
+  - p.far_from_destination[chooser.parking_segment] * ((vd.SOV_FREE_DISTANCE > 0.5) * (alt.zone_id != chooser.destination))
 availability:
   zone: alt.PARKING_ZONE == 1               # ALTERNATIVE_FILTER_COLUMN_NAME (is_parking_zone)

@@ -53,13 +53,12 @@ unit: persons
 filter: chooser.female and chooser.partnered == 1
 alternatives: [together, she_leaves, he_leaves]
 coefficients: coef.csv
+attributes:
+  she_leaves: {is_she_leaves: 1}
+  he_leaves: {is_he_leaves: 1}
 utilities:
-  together:
-    - 0
-  she_leaves:
-    - '{SHE}'
-  he_leaves:
-    - '{HE}'
+  - is_she_leaves * {SHE}
+  - is_he_leaves * {HE}
 """
 
 LEAVE = """
@@ -68,11 +67,10 @@ unit: persons
 filter: chooser.with_parent == 1 and chooser.age >= 18
 alternatives: [stay, leave]
 coefficients: coef.csv
+attributes:
+  leave: {is_leave: 1}
 utilities:
-  stay:
-    - 0
-  leave:
-    - p.asc
+  - is_leave * p.asc
 """
 
 

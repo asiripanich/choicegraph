@@ -45,9 +45,8 @@ shadow_price:
   target: {TARGET}
 alternatives: [zone]
 utilities:
-  zone:
-    - log(1 + {TARGET})
-    - p.pull * dest.pull
+  - log(1 + {TARGET})
+  - p.pull * dest.pull
 availability:
   zone: {TARGET} > 0
 """
@@ -59,9 +58,8 @@ alternatives_from: zones
 coefficients: workplace_location.csv
 alternatives: [zone]
 utilities:
-  zone:
-    - log(1 + {TARGET})
-    - p.pull * dest.pull
+  - log(1 + {TARGET})
+  - p.pull * dest.pull
 availability:
   zone: {TARGET} > 0
 """
@@ -191,7 +189,7 @@ def test_target_formula_reads_parameters_by_segment():
             "alternatives_from": "zones",
             "shadow_price": {"segment": "chooser.seg", "target": "p.size[chooser.seg] * dest.jobs1"},
             "alternatives": ["zone"],
-            "utilities": {"zone": ["log(1 + dest.jobs1)"]},
+            "utilities": ["log(1 + dest.jobs1)"],
         }
     )
     coefs = pl.DataFrame({"name": ["size", "size"], "index": ["1", "2"], "value": [1.0, 0.5]})

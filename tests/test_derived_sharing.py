@@ -7,6 +7,8 @@ import time
 
 import numpy as np
 
+from per_alternative import per_alternative
+
 from choicegraph import compile_model, parse_spec
 from test_return_leg import OD, ctx  # noqa: F401  (fixture)
 
@@ -22,9 +24,8 @@ def _chain_spec():
             "model": "chain",
             "unit": "tours",
             "od": OD,
-            "attributes": derived,
             "alternatives": ["a", "b"],
-            "utilities": {"a": [f"p.b * x{DEPTH} / {2**DEPTH}"], "b": ["0 * p.b"]},
+            **per_alternative({"a": [f"p.b * x{DEPTH} / {2**DEPTH}"], "b": ["0 * p.b"]}, derived),
         }
     )
 
@@ -43,9 +44,10 @@ def test_local_used_twice_matches_writing_it_out(ctx):
             "model": "s",
             "unit": "tours",
             "od": OD,
-            "attributes": {"d": "od.asym * 2", "e": "d + chooser.home_zone"},
             "alternatives": ["a", "b"],
-            "utilities": {"a": ["p.b * (d + e)"], "b": ["p.b * e"]},
+            **per_alternative(
+                {"a": ["p.b * (d + e)"], "b": ["p.b * e"]}, {"d": "od.asym * 2", "e": "d + chooser.home_zone"}
+            ),
         }
     )
     plain = parse_spec(
@@ -54,10 +56,11 @@ def test_local_used_twice_matches_writing_it_out(ctx):
             "unit": "tours",
             "od": OD,
             "alternatives": ["a", "b"],
-            "utilities": {
-                "a": ["p.b * (od.asym * 2 + od.asym * 2 + chooser.home_zone)"],
-                "b": ["p.b * (od.asym * 2 + chooser.home_zone)"],
-            },
+            "utilities": [
+                "is_a * p.b * (od.asym * 2 + od.asym * 2 + chooser.home_zone)",
+                "is_b * p.b * (od.asym * 2 + chooser.home_zone)",
+            ],
+            "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}},
         }
     )
     a = compile_model(shared, {"b": 0.5}).bind(ctx).utilities()

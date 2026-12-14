@@ -236,12 +236,10 @@ CHOICE_SPEC = obj(
                 obj({"grid": ANY_MAP, "columns": ANY_MAP}),
             ]
         },
-        "base": {"type": ["string", "integer"]},
         "sets": {"type": "object", "additionalProperties": {"type": "array"}},
         "utilities": {
-            "type": "object",
-            "additionalProperties": _UTILITY,
-            "description": "one utility per alternative or set, and all: for terms they share",
+            **_UTILITY,
+            "description": "one list of terms for every alternative; p.name[alt] is a CSV column per alternative",
         },
         "availability": EXPRS,
         "attributes": {

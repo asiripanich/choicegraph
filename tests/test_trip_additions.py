@@ -25,10 +25,11 @@ def _table_model(rows):
             "model": "t",
             "unit": "trips",
             "alternatives": ["a", "b"],
-            "utilities": {
-                "a": ["log(max(p.share['a', chooser.k1, chooser.k2], 1e-300))"],
-                "b": ["log(max(p.share['b', chooser.k1, chooser.k2], 1e-300))"],
-            },
+            "utilities": [
+                "is_a * log(max(p.share['a', chooser.k1, chooser.k2], 1e-300))",
+                "is_b * log(max(p.share['b', chooser.k1, chooser.k2], 1e-300))",
+            ],
+            "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}},
         }
     )
     return compile_model(spec, coefficients=_coefs(rows))
@@ -76,7 +77,8 @@ def test_allow_stranded_keeps_rows_without_alternatives():
             "unit": "trips",
             "alternatives": [5, 6, 7],
             "sets": {"h": [5, 6, 7]},
-            "utilities": {"for a in h": ["p.b * a"]},
+            "attributes": {"for a in h": {"minutes": "a"}},
+            "utilities": ["p.b * minutes"],
             "availability": {"for a in h": "chooser.earliest <= a and a <= chooser.latest"},
         }
     )
@@ -119,7 +121,7 @@ def test_dp_is_the_second_leg_of_a_detour():
             "alternatives_from": "zones",
             "alternatives": ["z"],
             "od": {"orig": "chooser.origin", "primary": "chooser.primary", "period": "chooser.per"},
-            "utilities": {"z": ["p.b * (od.DIST + dp.DIST)", "log(alt.size)"]},
+            "utilities": ["p.b * (od.DIST + dp.DIST)", "log(alt.size)"],
         }
     )
     m = compile_model(spec, coefficients=_coefs([("b", "", -1.0)]))
@@ -146,7 +148,8 @@ def test_dp_without_alternatives_from_uses_od_dest():
                 "primary": "chooser.primary",
                 "period": "chooser.per",
             },
-            "utilities": {"x": ["p.b * dp.DIST"], "y": ["p.b * od.DIST"]},
+            "utilities": ["is_x * p.b * dp.DIST", "is_y * p.b * od.DIST"],
+            "attributes": {"x": {"is_x": 1}, "y": {"is_y": 1}},
         }
     )
     m = compile_model(spec, coefficients=_coefs([("b", "", 1.0)]))

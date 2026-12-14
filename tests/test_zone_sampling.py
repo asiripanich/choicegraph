@@ -33,7 +33,7 @@ def _dest(utility, sample=None, logsums=None):
         "od": OD,
         "alternatives_from": "zones",
         "alternatives": ["zone"],
-        "utilities": {"zone": utility},
+        "utilities": utility,
     }
     if sample is not None:
         raw["sample"] = {"size": sample, "spec": "place_sample.yaml"}
@@ -51,7 +51,7 @@ def _sampler():
                 "od": OD,
                 "alternatives_from": "zones",
                 "alternatives": ["zone"],
-                "utilities": {"zone": PLACE},
+                "utilities": PLACE,
             }
         ),
         {"b_dist": -0.3},
@@ -66,7 +66,8 @@ def _mode():
                 "unit": "tours",
                 "od": {**OD, "dest": "chooser.dest_zone"},
                 "alternatives": ["walk", "car"],
-                "utilities": {"walk": ["p.b_walk * od.dist"], "car": ["p.b_time * od.car_time"]},
+                "utilities": ["is_walk * p.b_walk * od.dist", "is_car * p.b_time * od.car_time"],
+                "attributes": {"walk": {"is_walk": 1}, "car": {"is_car": 1}},
             }
         ),
         {"b_walk": -1.0, "b_time": -0.1},
@@ -118,7 +119,7 @@ def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
                 "model": "m",
                 "unit": "tours",
                 "alternatives": ["a", "b"],
-                "utilities": {"a": ["0"], "b": ["0"]},
+                "utilities": [0],
                 "sample": {"size": 3, "spec": "s.yaml"},
             }
         )
@@ -129,11 +130,11 @@ def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
 def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers(tmp_path):
     (tmp_path / "place.yaml").write_text(
         "model: place\nunit: tours\nalternatives_from: zones\nalternatives: [zone]\n"
-        "utilities: {zone: [log(dest.jobs)]}\nsample: {size: 30, spec: place_sample.yaml}\n"
+        "utilities: [log(dest.jobs)]\nsample: {size: 30, spec: place_sample.yaml}\n"
     )
     (tmp_path / "place_sample.yaml").write_text(
         "model: place_sample\nunit: persons\nalternatives_from: zones\nalternatives: [zone]\n"
-        "utilities: {zone: [log(dest.jobs)]}\n"
+        "utilities: [log(dest.jobs)]\n"
     )
     with pytest.raises(SpecError, match="must choose among zones for tours"):
         load_sample_spec(load_spec(tmp_path / "place.yaml"))
@@ -157,9 +158,7 @@ def test_a_project_step_draws_its_sample(tmp_path):
         "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
         "  persons: {key: person_id, attrs: [], links: {work_zone: {to: zones}}}\n"
     )
-    zone = (
-        "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: [log(dest.jobs)]}\ncoefficients: coef.csv\n"
-    )
+    zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: [log(dest.jobs)]\ncoefficients: coef.csv\n"
     (pkg / "models" / "place.yaml").write_text(
         "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone
     )

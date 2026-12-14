@@ -52,13 +52,12 @@ INDIV = """
 model: cdap_indiv
 unit: persons
 alternatives: [M, N, H]
+attributes:
+  M: {is_M: 1}
+  N: {is_N: 1}
 utilities:
-  M:
-    - p.b_m * chooser.x
-  N:
-    - p.asc_n
-  H:
-    - 0
+  - is_M * p.b_m * chooser.x
+  - is_N * p.asc_n
 coefficients: cdap.csv
 """
 

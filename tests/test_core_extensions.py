@@ -48,13 +48,8 @@ def test_project_file_replaces_the_extensions_file(ext_project):
     local = proj / "packages" / "travel" / "models"
     local.mkdir(parents=True)
     coef = pl.read_csv(ext / "models" / "tour_mode.csv")
-    col = "value" if "value" in coef.columns else coef.columns[-1]
-    name = coef.columns[0]
     coef = coef.with_columns(
-        pl.when((pl.col(name) == "asc") & pl.col("index").str.ends_with("/bike"))
-        .then(pl.col(col) - 5.0)
-        .otherwise(pl.col(col))
-        .alias(col)
+        pl.when(pl.col("name") == "asc").then(pl.col("bike") - 5.0).otherwise(pl.col("bike")).alias("bike")
     )
     coef.write_csv(local / "tour_mode.csv")
     over = choicegraph.open(proj, households=300)

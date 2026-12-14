@@ -5,8 +5,5 @@ filter: chooser.age >= 18 and chooser.age <= 70 and chooser.partnered == 0
 alternatives: [stay_single, search]
 coefficients: demography.csv
 utilities:
-  stay_single:
-    - 0
-  search:
-    - p.asc_search
-    - p.b_age_search * (chooser.age - 30)
+- p.asc_search[alt]
+- p.b_age_search[alt] * (chooser.age - 30)

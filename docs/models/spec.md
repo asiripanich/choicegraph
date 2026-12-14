@@ -11,22 +11,20 @@ od: {orig: chooser.home_zone, dest: chooser.dest_zone, period: chooser.period}
 coefficients: tour_mode.csv
 
 alternatives: [drive_alone, shared_ride, train, bus, ferry, walk, bike]
-base: drive_alone
 sets:
   pt: [train, bus, ferry]
   auto: [drive_alone, shared_ride]
 
+attributes:
+  drive_alone: {cost: od.car_cost + dest.parking_cost, car_time: od.car_time}
+  shared_ride: {cost: 0.5 * od.car_cost, car_time: od.car_time}
+  for alt in pt: {cost: "od[alt].fare", ivt: "od[alt].ivt", wait: "od[alt].wait"}
+
 utilities:
-  all:
-    - p.asc[hh.income_group, alt]
-  drive_alone:
-    - p.b_cost * (od.car_cost + dest.parking_cost + p.wtp_auto_time * od.car_time) / income_scale
-    - p.b_one_car * (hh.cars == 1)
-  for alt in pt:
-    - p.b_cost * (od[alt].fare + p.wtp_ivt[alt] * od[alt].ivt + p.wtp_wait * od[alt].wait) / income_scale
-    - p.b_pass * person.has_transit_pass
-  walk:
-    - p.b_walk_dist * boxcox(od.dist, p.lambda_walk)
+  - p.asc[hh.income_group, alt]
+  - p.b_cost * (cost + p.wtp_auto_time * car_time + p.wtp_ivt[alt] * ivt + p.wtp_wait * wait)
+  - p.b_one_car[alt] * (hh.cars == 1)
+  - p.b_walk_dist[alt] * boxcox(od.dist, p.lambda_walk)
 
 availability:
   drive_alone: person.licensed_adult and hh.cars > 0
@@ -46,7 +44,6 @@ nests:
 | `type` | `mnl`, `nested_logit` or `joint` (see [group choices](group-and-scheduling.md)) |
 | `unit` | the entity that chooses |
 | `coefficients` | the CSV of parameter values, beside the spec |
-| `base` | the alternative whose `[alt]` coefficients in `utilities: all:` are 0 (see below) |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
 | `logsums` | the models whose logsums the utilities read, each by its spec file beside this one: `logsums: {tour_mode: tour_mode.yaml}`; one spec may serve under two names (`logsums: {mode_out: trip_mode.yaml, mode_back: trip_mode.yaml}`) |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
@@ -55,36 +52,54 @@ nests:
 
 ## Utilities
 
-Each alternative's utility under `utilities:`, and the shared terms under `all:`, is
-a list with one term per item. The utility is the sum of the items:
+`utilities:` is one list of terms, the same for every alternative. An
+alternative's utility is the sum of the terms that enter it.
 
 ```yaml
 utilities:
-  walk:
-    - p.asc_walk
-    - p.b_walk_dist * od.dist
-  for alt in pt:
-    - >-
-      p.b_cost * (od[alt].fare + p.wtp_ivt[alt] * od[alt].ivt
-                  + p.wtp_wait * od[alt].wait)
-    - p.b_pass * person.has_transit_pass
-  car:
-    - 0
+  - p.asc[alt]                        # a coefficient per alternative
+  - p.b_time * time                   # one coefficient; time is an attribute
+  - p.b_workers[alt] * hh.workers
+  - p.b_income[hh.income_band, alt]
 ```
+
+`p.name[alt]` reads a different coefficient for each alternative, from that
+alternative's column of the [coefficients CSV](coefficients.md). **A blank cell
+leaves the term out of that alternative**, so a term for only some alternatives is
+a term with only their cells filled, and a base alternative is one whose cells are
+blank. Data that differs by alternative goes in [`attributes:`](#attributes),
+which also leave out a term that comes to 0.
+
+`alt` is only the last index of a parameter. A test on which alternative it is, or
+a skim named by it, is written as an attribute.
 
 - A term may hold a sum inside brackets or a function, as the fare term above does,
   but not at its top: `p.asc + p.b * x` is two terms, so two items. A spec that puts
   two in one item stops with the file and line of that item.
 - A long term stays one item. YAML's `>-` lets it run over several lines.
 - To subtract, put the minus on the term: `- -p.b_cost * od.toll`.
-- A utility of 0 is `- 0`.
-- Write the lists as block lists (`- term` lines): in YAML's `[...]` form, the
+- Write the list as a block list (`- term` lines): in YAML's `[...]` form, the
   brackets of `p.asc[alt]` break the list.
-- `utility:` in a choice among entities, and `match: reply:`, take the same list.
+- `utility:` in a choice among entities, and `match: reply:`, take the same kind of
+  list.
+- A model with `alternatives_from:` has one utility for every row of its table, so
+  it takes no `[alt]`.
 - Shadow pricing is not a term in the list. A destination model with a
   `shadow_price:` block gets each zone's price added to its utility when it runs.
 - `availability:` conditions, `derived:` names and `prepare:` formulas are single
   expressions, not lists.
+
+Each term is worked out once where it is the same for every alternative, then
+multiplied by each alternative's coefficient. Explain output names a term at each
+alternative as `term @ alternative`: the choice log's reasons, which
+`choicegraph explain` lists, by coefficient (`b_workers[alt] @ two`), and
+`BoundModel.explain` by whole term (`b_workers[alt] * hh.workers @ two`). Each line
+traces to its CSV row. No alternative may be named `alt`, `name`, `index`, `value`
+or `note`, which are CSV columns.
+
+`choicegraph spec show SPEC` prints the joined model: one row per term, one column
+per alternative, with the coefficient's value in each cell and a blank where the
+term does not enter.
 
 ## Nests
 
@@ -181,67 +196,27 @@ stream, so they depend only on the chooser.
 
 | name | reads |
 |---|---|
-| `p.name`, `p.name[hh.income_group, alt]` | a parameter from the coefficients CSV, indexed by alternative or data; the CSV gives one value per key, `low/bus` |
+| `p.name`, `p.name[hh.income_group, alt]` | a parameter from the coefficients CSV, indexed by data (a row per key) and by alternative (a column each) |
 | `chooser.x` | a column of the chooser |
 | `hh.x`, `person.x` | a column of a linked entity, by the short name its entity declares with `as:` |
 | `dest.x` | a column of the destination zone |
 | `alt.x` | a column of the alternatives table, in a model with `alternatives_from:` |
 | `od.x`, `do.x` | a skim on the outbound or return leg (below) |
-| `od[alt].x` | the skim `<alt>_x`, inside a template |
+| `od[alt].x` | the skim `<alt>_x`, inside `for alt in <set>` |
 | `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
 | `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
 | `c.name` | a named constant (planned, see [constants](inputs.md#constants)) |
 
 Functions: `log`, `exp`, `min`, `max`, `where`, `clip`, `clamp`, `abs`, `sqrt` and
 `boxcox`. Use `and`, `or` and `not` for conditions; a comparison such as
-`hh.cars == 1` counts as 1 or 0 in a utility.
+`hh.cars == 1` counts as 1 or 0 in a utility. `x in [6, 7, 8]` and `x not in [...]`
+test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
 
-## Shared terms: `all:`
+## `for alt in`
 
-Many models give every alternative the same variables with its own coefficients:
-a constant, household size, income. Write those once under `all:`, a list of terms
-added to every alternative's own list. Inside it, `alt` names each alternative in
-turn, so `p.asc[alt]` reads the row `asc,walk` for walk and `asc,bus` for bus:
-
-```yaml
-alternatives: [zero, one, two, three]
-base: zero
-utilities:
-  all:
-    - p.asc[alt]
-    - p.b_workers[alt] * hh.workers
-    - p.b_income[hh.income_band, alt]
-    - p.b_density * dest.density      # one coefficient, the same for every alternative
-  three:
-    - p.b_large_home * hh.rooms    # added to three's shared terms
-```
-
-- An alternative with no entry of its own gets the shared terms only.
-- `base: zero` makes every `[alt]` coefficient 0 for `zero`, even where a `*` row
-  in the CSV would match it, so the CSV needs no rows for it. Terms without `[alt]`
-  still count for the base.
-- Each shared variable is worked out once and multiplied by each alternative's
-  coefficient.
-- Explain output names a shared term at each alternative as `term @ alternative`:
-  the choice log's reasons, which `choicegraph explain` lists, by coefficient
-  (`b_workers[alt] @ two`), and `BoundModel.explain` by whole term
-  (`b_workers[alt] * hh.workers @ two`). Each line traces to its CSV row.
-- `alt` means the alternative only inside `all:` (and in a template's
-  `for alt in ...`). `alt.x` is a column of an alternatives table, which a list of
-  named alternatives does not have.
-- No alternative may be named `all`. A model with `alternatives_from:` has one
-  utility for every alternative already, so it takes no `all:`.
-
-Several keys go in the order the spec writes them, so `p.asc[chooser.purpose, alt]`
-reads rows like `asc,work/walk`, `asc,*/bike` and `asc,school|shop/*`; see
-[coefficients](coefficients.md) for how rows match. `choicegraph coefficients
-SPEC asc` prints such a parameter as a table of keys by alternatives.
-
-## Templates
-
-`for alt in pt:` writes one utility, or one availability rule, for every
-alternative in the set `pt`. Inside it, `alt` is the alternative's name, so
-`p.wtp_ivt[alt]` and `od[alt].ivt` pick that alternative's parameter and skim.
+`for alt in pt:` writes one availability condition, or one block of attributes, for
+every alternative in the set `pt`. Inside it, `alt` is the alternative's name, so
+`od[alt].ivt` picks that alternative's skim.
 
 ## Willingness-to-pay space
 
@@ -363,9 +338,8 @@ attributes:
     time: od[alt].ivt + wait_weight * od[alt].wait
     cost: od[alt].fare
 utilities:
-  all:
-    - p.b_time * time
-    - p.b_cost * cost
+  - p.b_time * time
+  - p.b_cost * cost
 ```
 
 - A name with an expression is the same for every alternative. A mapping under an
@@ -393,8 +367,7 @@ A model with `alternatives_from:` has one utility for every alternative, so its
 values per chooser and alternative.
 
 :::{note}
-**Planned for the grammar: named constants (`c.name`), extra terms
-for one member of a template, skim sets by mode and leg, `bands()` and `cut()`,
-aggregates over related rows such as `count(members, worker)`, `in`, and errors
+**Planned for the grammar: named constants (`c.name`), skim sets by mode and leg, `bands()` and `cut()`,
+aggregates over related rows such as `count(members, worker)`, and errors
 that name the alternative and line with a "did you mean" suggestion.
 :::
