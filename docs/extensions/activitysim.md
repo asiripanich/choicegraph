@@ -312,6 +312,8 @@ averages them onto the households. Its settings, ActivitySim's
 ```yaml
   - python: disaggregate.accessibility
     skims: [DIST]
+    reads: [zones, households]
+    writes: [households.workplace_location_accessibility, households.school_location_accessibility]
     with:
       templates:                       # FROM_TEMPLATES: one row per made-up household, person and tour
         households: models/proto_households.csv
@@ -716,6 +718,8 @@ tour ended.
 
 ```yaml
 - python: trips.trip_purpose_and_destination
+  reads: [trips, log]
+  writes: [trips, log]
   with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
 ```
 

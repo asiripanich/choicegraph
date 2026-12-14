@@ -68,6 +68,7 @@ steps numbered in run order, then the entities with link arcs between them.
 | blue (`--io`) | the model's chooser |
 | orange (`--io`) | where the alternatives come from |
 | green (`--io`) | what a step writes: a link, a column or new rows |
+| slate (`--io`) | a table a python step reads (`reads:`) |
 
 With `--packages`, the graph shows one package:
 

@@ -8,9 +8,10 @@ Nodes are entities, models, python steps, published measures and the skims.
 Edges are the links between entities, who chooses (chooser) from what
 (alternatives), what a step writes (a view column, a moved link, an update),
 what a package publishes and who reads it, and the run order inside each
-package. Python steps are read with `ast`, not run: calls such as
-step.attach("buildings", ...), step.publish("travel.logsum", ...) and
-world.update("buildings", ...) become edges.
+package. A python step's edges are what it names under reads: and writes: in
+package.yaml; its code is read with `ast`, not run, and calls such as
+step.table("firms") or world.update("buildings", ...) that touch something it does
+not name are problems.
 
 The SVG is laid out here (lanes per package in run order, entities on the
 right, inputs on the left), so drawing needs no Graphviz and no network.
@@ -28,6 +29,7 @@ from typing import TYPE_CHECKING
 from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
+from .contract import LOG, contract
 from .decl import Declarations, PackageDecl, StepDecl, load_package, step_model
 from .extensions import find_kind, package_roots
 
@@ -35,7 +37,7 @@ if TYPE_CHECKING:
     from ..joint import JointSpec
 
 ZONE_NS = {"orig", "dest"}
-_WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove"}
+_WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
 _LINKS = {"link": "link", "unlink": "unlink"}
 
 
@@ -53,7 +55,7 @@ class Node:
 class Edge:
     src: str
     dst: str
-    kind: str  # link | chooser | alternatives | writes | publishes | reads | skims | next
+    kind: str  # link | chooser | alternatives | writes | publishes | reads | uses | skims | next
     label: str = ""
     dashed: bool = False
 
@@ -113,6 +115,9 @@ class _Scan:
     world_skims: bool = False  # touches world.skims or world._skims
     strings: set[str] = field(default_factory=set)
     doc: str = ""
+    params: list[str] = field(default_factory=list)  # the function's arguments
+    log_reads: bool = False  # step.log other than step.log.record
+    log_records: bool = False  # step.log.record
 
 
 def _kind_writes(step: StepDecl) -> dict[str, list[str]]:
@@ -138,7 +143,13 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
         return out
     out.found = True
     out.doc = (ast.get_docstring(func) or "").split("\n\n")[0].replace("\n", " ")
+    out.params = [a.arg for a in func.args.args]
+    logs = records = 0
     for node in ast.walk(func):
+        if isinstance(node, ast.Attribute) and node.attr == "log" and isinstance(node.value, ast.Name):
+            logs += 1
+        if isinstance(node, ast.Attribute) and node.attr == "record" and isinstance(node.value, ast.Attribute):
+            records += node.value.attr == "log"
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             out.strings.add(node.value)
         if (
@@ -160,10 +171,11 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
             out.links.append((arg, _LINKS[verb]))
         elif verb == "publish":
             out.publishes.append(arg)
-        elif verb in ("table", "view"):
+        elif verb in ("table", "view", "raw", "measure"):
             out.reads.append(arg)
         elif verb in ("matrix", "lookup"):
             out.skims.append(arg)
+    out.log_records, out.log_reads = records > 0, logs > records
     return out
 
 
@@ -245,6 +257,11 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
                 for ent, verb in s.writes:
                     if verb == "attach":
                         made.setdefault(ent, set()).update(s.strings)
+            if "reads" in step.options:  # a python step or a then: hook: the columns it names
+                for col in step.options.get("writes") or []:
+                    ent, dot, rest = col.partition(".")
+                    if dot and ent in decl.entities:
+                        made.setdefault(ent, set()).add(rest)
             if step.kind == "model" and "as" in step.options:
                 spec = step.options["as"]
                 column = spec if isinstance(spec, str) else next(iter(spec))
@@ -282,9 +299,9 @@ def _add_step(
         s = scans[(pkg.name, step.target)]
         detail = [step.options.get("description") or s.doc or "python step"]
         node = g.add(Node(sid, "python", step.label, pkg.name, i + 1, detail))
-        _python_edges(g, decl, pkg, sid, s, where)
-        if s.reads:
-            node.detail.append("reads " + ", ".join(dict.fromkeys(s.reads)))
+        named = _python_edges(g, decl, sid, step, s, where)
+        if named:
+            node.detail.append("reads " + ", ".join(named))
         declared = step.options.get("skims") or []
         if s.world_skims:
             g.problems.append(
@@ -463,29 +480,59 @@ def _add_step(
                 )
             g.edge(sid, _eid(link.source), "writes", link.name, dashed=True)
     if "then" in opts:
-        _python_edges(g, decl, pkg, sid, scans[(pkg.name, opts["then"])], where)
+        named = _python_edges(g, decl, sid, step, scans[(pkg.name, opts["then"])], where)
+        if named:
+            detail.append(f"then {opts['then']} reads " + ", ".join(named))
 
 
-def _python_edges(g: SystemGraph, decl: Declarations, pkg: PackageDecl, sid: str, s: _Scan, where: str) -> None:
-    for ent, verb in dict.fromkeys(s.writes):
-        if ent not in decl.entities:
-            g.problems.append(f"{where}: writes {ent!r}, which is not a declared entity")
-        g.edge(sid, _eid(ent), "writes", verb, dashed=True)
-    for name, verb in dict.fromkeys(s.links):
-        link = decl.links.get(name)
-        if link is None:
-            g.problems.append(
-                f"{where}: sets link {name!r}, which is not declared; name a link by its "
-                f"entity and name, such as persons.household"
-            )
-            continue
-        g.edge(sid, _eid(link.source), "writes", name, dashed=True)
-    for m in dict.fromkeys(s.publishes):
-        if m.split(".")[0] != pkg.name:
-            g.problems.append(f"{where}: publishes {m}, but a package publishes only its own measures")
-        elif m not in decl.measures:
-            g.problems.append(f"{where}: publishes {m}; declare it under publishes: in package.yaml")
+def _python_edges(g: SystemGraph, decl: Declarations, sid: str, step: StepDecl, s: _Scan, where: str) -> list[str]:
+    """Edges for what a python step or a then: hook names under reads: and writes:, and
+    problems where its names don't fit the declarations or its code touches more. The
+    names it reads, for the step's box."""
+    c, problems = contract(decl, step, where)
+    g.problems.extend(problems)
+    for name in sorted(c.reads):
+        if name in decl.entities:
+            g.edge(_eid(name), sid, "uses", "reads")
+        elif name in decl.measures:
+            g.edge(f"m:{name}", sid, "reads", name.split(".")[-1])
+    for ent in sorted(c.rows):
+        g.edge(sid, _eid(ent), "writes", "rows", dashed=True)
+    for ent, cols in sorted(c.columns.items()):
+        g.edge(sid, _eid(ent), "writes", ", ".join(sorted(cols)), dashed=True)
+    for name in sorted(c.links):
+        link = decl.links[name]
+        g.edge(sid, _eid(link.source), "writes", link.name, dashed=True)
+    for m in sorted(c.measures):
         g.edge(sid, f"m:{m}", "publishes", "publishes")
+
+    # what the code touches (read with ast), against what the step names
+    def miss(what: str) -> None:
+        g.problems.append(f"{c.where}: its code {what}, which is not under {'reads' if 'reads' in what else 'writes'}:")
+
+    for ent, verb in dict.fromkeys(s.writes):
+        if verb in ("add", "remove") and ent not in c.rows:
+            miss(f"{'adds' if verb == 'add' else 'removes'} rows of {ent}")
+        elif verb in ("update", "attach") and ent not in c.rows and ent not in c.columns:
+            miss(f"writes columns of {ent}")
+    for name, _verb in dict.fromkeys(s.links):
+        if not c.may_link(name):
+            miss(f"sets link {name}")
+    for m in dict.fromkeys(s.publishes):
+        if m not in c.measures:
+            miss(f"publishes {m}")
+    for name in dict.fromkeys(s.reads):
+        if name not in c.reads:
+            miss(f"reads {name}")
+    if s.log_reads and LOG not in c.reads:
+        miss("reads the choice log (log)")
+    if s.log_records and not c.log:
+        miss("records choices (log)")
+    if step.kind == "python" and s.params and s.params[0] in decl.entities:  # a table step
+        for p in s.params:
+            if p not in c.reads:
+                miss(f"reads {p}, an argument of the table step")
+    return sorted(c.reads)
 
 
 def _check_logsums(g, decl, where, model: ChoiceModel, made, aliases, detail, seen=()) -> None:
@@ -641,6 +688,7 @@ def to_mermaid(g: SystemGraph) -> str:
         "writes": "-.->",
         "publishes": "==>",
         "reads": "-->",
+        "uses": "-->",
         "skims": "-->",
         "next": "-->",
     }
@@ -701,6 +749,7 @@ def to_dot(g: SystemGraph) -> str:
         "writes": "#2f855a",
         "publishes": "#6b46c1",
         "reads": "#6b46c1",
+        "uses": "#4a5568",
         "skims": "#777777",
         "next": "#333333",
     }
@@ -730,6 +779,7 @@ _EDGE = {
     "writes": "#2f855a",
     "publishes": "#6b46c1",
     "reads": "#6b46c1",
+    "uses": "#4a5568",
     "skims": "#888888",
     "next": "#555555",
 }
@@ -930,13 +980,13 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     if io:  # steps to entities, spread along the entity's left side
         per_ent: dict[str, list[Edge]] = {}
         for e in g.edges:
-            if e.kind in ("chooser", "alternatives", "writes") and e.src in pos and e.dst in pos:
-                per_ent.setdefault(e.src if e.kind == "chooser" else e.dst, []).append(e)
+            if e.kind in ("chooser", "uses", "alternatives", "writes") and e.src in pos and e.dst in pos:
+                per_ent.setdefault(e.src if e.kind in ("chooser", "uses") else e.dst, []).append(e)
         for ent, es in per_ent.items():
-            es.sort(key=lambda e: pos[e.dst if e.kind == "chooser" else e.src][1])
+            es.sort(key=lambda e: pos[e.dst if e.kind in ("chooser", "uses") else e.src][1])
             for k, e in enumerate(es):
-                if e.kind == "chooser":
-                    curve(anchor(ent, "l", k, len(es)), anchor(e.dst, "r", 0, 3), "chooser", False, e.label)
+                if e.kind in ("chooser", "uses"):
+                    curve(anchor(ent, "l", k, len(es)), anchor(e.dst, "r", 0, 3), e.kind, False, e.label)
                 else:
                     slot = 1 if e.kind == "alternatives" else 2
                     curve(anchor(e.src, "r", slot, 3), anchor(ent, "l", k, len(es)), e.kind, e.dashed, e.label)
@@ -996,7 +1046,12 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
 
     # legend
     ly = height - 34
-    items = [("chooser", "chooses", False), ("alternatives", "from", False), ("writes", "writes", True)] if io else []
+    items = (
+        [("chooser", "chooses", False), ("uses", "step reads", False), ("alternatives", "from", False)]
+        + [("writes", "writes", True)]
+        if io
+        else []
+    )
     items += [
         ("reads", "reads / publishes", False),
         ("next", "next step", False),

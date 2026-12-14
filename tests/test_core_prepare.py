@@ -125,7 +125,8 @@ def garages(step):
 '''
     )
     (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n  - python: steps.garages\n  - model: models/go.yaml\n    as: going\n"
+        "package: travel\nsteps:\n  - python: steps.garages\n    reads: [households]\n    writes: [households.garage]\n"
+        "  - model: models/go.yaml\n    as: going\n"
     )
     assert not describe(root).problems
     cg = choicegraph.open(root)

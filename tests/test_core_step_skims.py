@@ -32,7 +32,8 @@ def project(tmp_path, name="dist", declared="[dist]", target="far_tours"):
     pkg = proj / "packages" / "travel"
     (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEP.replace("{name}", name))
     text = (pkg / "package.yaml").read_text()
-    extra = f"  - python: steps.{target}\n" + (f"    skims: {declared}\n" if declared else "")
+    extra = f"  - python: steps.{target}\n    reads: [tours]\n    writes: [tours.far]\n"
+    extra += f"    skims: {declared}\n" if declared else ""
     (pkg / "package.yaml").write_text(
         text.replace("  - model: models/tour_mode.yaml", extra + "  - model: models/tour_mode.yaml")
     )

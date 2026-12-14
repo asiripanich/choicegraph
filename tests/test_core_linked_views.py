@@ -24,7 +24,11 @@ def test_a_household_column_attached_this_year_reaches_a_tour_model(tmp_path):
     (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEP)
     y = (pkg / "package.yaml").read_text()
     (pkg / "package.yaml").write_text(
-        y.replace("  - model: models/tour_mode.yaml", "  - python: steps.no_cars\n  - model: models/tour_mode.yaml")
+        y.replace(
+            "  - model: models/tour_mode.yaml",
+            "  - python: steps.no_cars\n    reads: [households]\n    writes: [households.cars]\n"
+            "  - model: models/tour_mode.yaml",
+        )
     )
     p = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
     (proj / "project.yaml").write_text(p)

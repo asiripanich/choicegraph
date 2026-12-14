@@ -94,6 +94,8 @@ TEMPLATES = {
 STEP = """
   - python: disaggregate.accessibility
     skims: [DIST]
+    reads: [zones, households]
+    writes: [households.work_access, households.shop_access, households.other_access]
     with:
       templates: {{households: models/hh.csv, persons: models/per.csv, tours: models/tours.csv}}
       origins: {{link: households.home_zone, size: {size}, weight: pop}}
@@ -226,8 +228,12 @@ def test_python_steps_take_with_but_not_kind(tmp_path):
 
     pkg = tmp_path / "p"
     pkg.mkdir()
-    (pkg / "package.yaml").write_text("package: p\nsteps:\n  - python: m.f\n    with: {a: 1}\n")
+    (pkg / "package.yaml").write_text(
+        "package: p\nsteps:\n  - python: m.f\n    reads: []\n    writes: []\n    with: {a: 1}\n"
+    )
     assert load_package(pkg).steps[0].options["with"] == {"a": 1}
-    (pkg / "package.yaml").write_text("package: p\nsteps:\n  - python: m.f\n    kind: x\n")
+    (pkg / "package.yaml").write_text(
+        "package: p\nsteps:\n  - python: m.f\n    reads: []\n    writes: []\n    kind: x\n"
+    )
     with pytest.raises(SpecError, match="kind: is for model steps"):
         load_package(pkg)

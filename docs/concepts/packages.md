@@ -40,9 +40,15 @@ publishes:
   logsum: {key: zones, by: [purpose]}
 steps:
   - python: steps.make_tours
+    reads: [persons]
+    writes: [tours]
   - model: models/tour_mode.yaml
   - python: steps.accessibility
+    reads: [log, tours, zones]
+    writes: [travel.logsum]
 ```
+
+A python step names what it reads and writes; see [python steps](../models/steps.md).
 
 A model step logs its choices and can then:
 

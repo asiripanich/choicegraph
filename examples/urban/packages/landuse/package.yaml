@@ -6,6 +6,10 @@ steps:
     as: {relocating: move}
   - python: steps.vacant_floorspace
     description: floorspace not used by firms that stay
+    reads: [firms, buildings]
+    writes: [buildings.vacant_floorspace]
   - model: models/firm_location.yaml
     link: building
     then: steps.post_rents
+    reads: [buildings]
+    writes: [buildings.price]

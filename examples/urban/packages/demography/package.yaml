@@ -4,12 +4,20 @@ reads: [travel.logsum]
 steps:
   - model: models/survival.yaml
     then: steps.deaths
+    reads: []
+    writes: [persons]
   - model: models/birth.yaml
     then: steps.births
+    reads: [persons]
+    writes: [persons]
   - python: steps.start_work
     description: people turning 22 join the labour force
+    reads: [persons]
+    writes: [persons.worker, persons.has_licence]
   - model: models/household_move.yaml
     as: {moving: move}
   - python: steps.vacant_dwellings
+    reads: [households, zones]
+    writes: [zones.vacant_dwellings]
   - model: models/residential_location.yaml
     link: home_zone

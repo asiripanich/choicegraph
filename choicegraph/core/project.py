@@ -27,12 +27,14 @@ Each package runs its steps in order. A model step logs every choice, then
     as: relocating     makes the choice a column of the chooser for the rest
                        of the year (a view of the log, not a stored column)
     link: building     moves the chooser to the chosen entity (a dated link)
-    then: steps.fn     calls fn(step, result) to apply anything else
+    then: steps.fn     calls fn(step, result) to apply anything else; the step's
+                       reads: and writes: say what fn may touch (core.contract)
 """
 
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -60,6 +62,7 @@ from .choice import (
     run_named,
 )
 from . import expr as cexpr
+from .contract import LOG, Contract, contract
 from .decl import Declarations, PackageDecl, StepDecl, load_package, step_model
 from .extensions import find_kind, package_roots
 from .log import ChoiceLog
@@ -269,7 +272,7 @@ class Project:
         for step in pkg.steps:
             ctx = StepContext(self, pkg, step, year, mode)
             if step.kind == "python":
-                pkg.function(step.target)(ctx)
+                self._run_python(replace(ctx, contract=self.contract(step)))
                 continue
             result = self._run_model(ctx)
             if result is not None:
@@ -446,8 +449,69 @@ class Project:
                 )
                 self.world.link(link.id, moved["key"].to_numpy(), moved["new"].to_numpy(), year)
         if "then" in step.options:
-            ctx.package.function(step.options["then"])(ctx, result)
+            ctx.package.function(step.options["then"])(replace(ctx, contract=self.contract(step)), result)
         return result
+
+    def contract(self, step: StepDecl) -> Contract:
+        """What a python step or a then: hook may touch, from its reads: and writes:."""
+        pkg = self.declarations.packages[step.package]
+        where = f"{pkg.name}.steps[{next(i for i, s in enumerate(pkg.steps) if s is step)}]"
+        c, problems = contract(self.declarations, step, where)
+        if problems:
+            raise SpecError("\n  ".join(problems))
+        return c
+
+    def _run_python(self, ctx: "StepContext") -> None:
+        """A python step: a table step when its first argument names a table it reads,
+        otherwise a step-object step that gets the step."""
+        fn = ctx.package.function(ctx.step.target)
+        c = ctx.contract
+        assert c is not None
+        params = list(inspect.signature(fn).parameters)
+        if not params or params[0] not in self.declarations.entities or params[0] not in c.reads:
+            fn(ctx)
+            return
+        wrong = [p for p in params if p not in self.declarations.entities or p not in c.reads]
+        if wrong:
+            raise SpecError(f"{c.where}: a table step takes the tables under reads:; {wrong} are not among them")
+        out = fn(**{p: ctx.table(p) for p in params})
+        if isinstance(out, pl.DataFrame):
+            tables = c.written()
+            if len(tables) != 1 or c.measures or c.log:
+                raise SpecError(
+                    f"{c.where}: returns one table, but writes: names {tables or 'none'}; a table step that "
+                    f"writes columns of several tables returns {{table: frame}}"
+                )
+            out = {tables[0]: out}
+        if not isinstance(out, dict) or not all(isinstance(v, pl.DataFrame) for v in out.values()):
+            raise SpecError(f"{c.where}: a table step returns a frame, or {{table: frame}}")
+        for table, df in out.items():
+            self._write_table(ctx, c, table, df)
+
+    def _write_table(self, ctx: "StepContext", c: Contract, table: str, df: pl.DataFrame) -> None:
+        """A table step's columns: declared ones are stored from this year, others last the year."""
+        ent = self.declarations.entities.get(table)
+        if ent is None or table not in c.written():
+            raise SpecError(f"{c.where}: returns columns of {table!r}, which is not under writes:")
+        if ent.key not in df.columns:
+            raise SpecError(f"{c.where}: returns {table} without its key column {ent.key!r}")
+        if table in c.rows:  # written whole: its stored columns, and the new ones
+            have = set(ctx.table(table).columns)
+            keep = [col for col in df.columns if col in ent.attrs or col not in have]
+        else:
+            wanted = c.columns[table]
+            missing = sorted(wanted - set(df.columns))
+            if missing:
+                raise SpecError(
+                    f"{c.where}: writes {', '.join(f'{table}.{m}' for m in missing)} but does not return it"
+                )
+            keep = [col for col in df.columns if col in wanted]
+        stored = [col for col in keep if col in ent.attrs or col == "weight"]
+        temporary = [col for col in keep if col not in stored]
+        if stored:
+            self.world.update(table, df.select(ent.key, *stored), ctx.year)
+        if temporary:
+            self.attach(table, ctx.year, df.select(ent.key, *temporary))
 
     def _prepare(self, model: ChoiceModel, ctx: "StepContext", snap) -> pl.DataFrame:
         """The choosers with the columns in the model's prepare: block, for this run only."""
@@ -690,13 +754,18 @@ class StepContext:
     step: StepDecl
     year: int
     mode: str
+    contract: Contract | None = None  # what a python step or then: hook may touch; None for a model
 
     @property
     def world(self) -> World:
+        if self.contract is not None:
+            return DeclaredWorld(self.project.world, self.contract)  # type: ignore[return-value]
         return self.project.world
 
     @property
     def log(self) -> ChoiceLog:
+        if self.contract is not None:
+            return DeclaredLog(self.project.log, self.contract)  # type: ignore[return-value]
         return self.project.log
 
     @property
@@ -704,6 +773,8 @@ class StepContext:
         return self.world.snapshot(self.year)
 
     def table(self, entity: str) -> pl.DataFrame:
+        if self.contract is not None:
+            self.contract.read(entity)
         return self.project.view(entity, self.year)
 
     def choosers(self, model: ChoiceModel) -> pl.DataFrame:
@@ -714,10 +785,12 @@ class StepContext:
     def skims(self) -> "DeclaredSkims":
         """The skims this step names under skims: in package.yaml, and no others."""
         return DeclaredSkims(
-            self.world._skims, self.step.options.get("skims") or [], f"{self.package.name}.{self.step.label}"
+            self.project.world._skims, self.step.options.get("skims") or [], f"{self.package.name}.{self.step.label}"
         )
 
     def attach(self, entity: str, df: pl.DataFrame) -> None:
+        if self.contract is not None:
+            self.contract.columns_of(entity, df, self.project.declarations.entities[entity].key, "attaches")
         self.project.attach(entity, self.year, df)
 
     def timetable(self, owner: str, alternatives: str) -> Timetable:
@@ -741,6 +814,8 @@ class StepContext:
         )
 
     def publish(self, measure: str, df: pl.DataFrame) -> None:
+        if self.contract is not None:
+            self.contract.publish(measure)
         if measure.split(".")[0] != self.package.name:
             raise DataError(f"package {self.package.name} cannot publish {measure}; a package publishes its own")
         self.world.publish(measure, df, self.year)
@@ -750,6 +825,106 @@ class StepContext:
         return self.project.streams.step(f"{self.package.name}.{name}@{self.year}").uniform(np.asarray(keys, np.int64))[
             :, 0
         ]
+
+
+class DeclaredWorld:
+    """A python step's window on the world: only what its reads: and writes: name."""
+
+    def __init__(self, world: World, c: Contract):
+        self._w, self._c = world, c
+
+    def __getattr__(self, name: str):  # decl, zones, draw: nothing that reads or writes a table
+        if name.startswith("_"):
+            raise SpecError(f"{self._c.where}: reaches into the world's {name}; use the step's calls")
+        return getattr(self._w, name)
+
+    def _key(self, table: str) -> str:
+        return self._w._entity(table).key
+
+    def add(self, name: str, df: pl.DataFrame, year: int) -> None:
+        self._c.rows_of(name, "adds")
+        self._w.add(name, df, year)
+
+    def new_keys(self, name: str, n: int) -> np.ndarray:
+        self._c.rows_of(name, "makes keys for")
+        return self._w.new_keys(name, n)
+
+    def remove(self, name: str, keys, year: int) -> None:
+        self._c.rows_of(name, "removes")
+        self._w.remove(name, keys, year)
+
+    def update(self, name: str, df: pl.DataFrame, year: int) -> None:
+        self._c.columns_of(name, df, self._key(name), "updates")
+        self._w.update(name, df, year)
+
+    def link(self, name: str, sources, targets, year: int) -> None:
+        self._c.link(name)
+        self._w.link(name, sources, targets, year)
+
+    def unlink(self, name: str, sources, year: int) -> None:
+        self._c.link(name)
+        self._w.unlink(name, sources, year)
+
+    def publish(self, measure: str, df: pl.DataFrame, year: int) -> None:
+        self._c.publish(measure)
+        self._w.publish(measure, df, year)
+
+    def measure(self, measure: str, year: int) -> pl.DataFrame | None:
+        self._c.read(measure)
+        return self._w.measure(measure, year)
+
+    def history(self, name: str) -> pl.DataFrame:
+        self._c.read(name)
+        return self._w.history(name)
+
+    def link_history(self, name: str) -> pl.DataFrame:
+        self._c.read(name.partition(".")[0])
+        return self._w.link_history(name)
+
+    def snapshot(self, year: int) -> "DeclaredSnapshot":
+        return DeclaredSnapshot(self._w.snapshot(year), self._c)
+
+
+class DeclaredSnapshot:
+    """A year of the world, read through a python step's reads:."""
+
+    def __init__(self, snap, c: Contract):
+        self._s, self._c = snap, c
+
+    def __getattr__(self, name: str):
+        return getattr(self._s, name)
+
+    def table(self, name: str) -> pl.DataFrame:
+        self._c.read(name)
+        return self._s.table(name)
+
+    def raw(self, name: str) -> pl.DataFrame:
+        self._c.read(name)
+        return self._s.raw(name)
+
+    def columns(self, name: str, need: set[str]) -> pl.DataFrame:
+        self._c.read(name)
+        return self._s.columns(name, need)
+
+    def links(self, name: str) -> pl.DataFrame:
+        self._c.read(name.partition(".")[0])
+        return self._s.links(name)
+
+
+class DeclaredLog:
+    """The choice log for a python step: read with log under reads:, recorded to
+    with log under writes:."""
+
+    def __init__(self, log: ChoiceLog, c: Contract):
+        self._l, self._c = log, c
+
+    def record(self, *args, **kw):
+        self._c.record()
+        return self._l.record(*args, **kw)
+
+    def __getattr__(self, name: str):
+        self._c.read(LOG)
+        return getattr(self._l, name)
 
 
 class DeclaredSkims:

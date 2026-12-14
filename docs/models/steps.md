@@ -8,18 +8,46 @@ use Polars.
 steps:
   - python: steps.make_tours
     reads: [persons]
-    writes: [tours, person]
+    writes: [tours]
   - python: steps.number_tours
     reads: [tours]
     writes: [tours.tour_num, tours.tour_count]
   - model: models/tour_mode.yaml
   - python: steps.accessibility
-    reads: [tours, zones, choices.tour_mode]
+    reads: [log, tours, zones]
     writes: [travel.logsum]
 ```
 
-`reads:` and `writes:` say what a step may touch. They are checked against the
-code before a run and enforced while it runs, and `choicegraph graph` draws them.
+`reads:` and `writes:` say what a step may touch, and every python step has both
+(`[]` for none):
+
+| name | under `reads:` | under `writes:` |
+|---|---|---|
+| a table, `tours` | its rows and columns | its rows, every column and every link it holds |
+| a column, `tours.tour_num` | | that column |
+| a link, `tours.person` | | that link |
+| a measure, `travel.logsum` | the measure | publishing it (the step's own package only) |
+| `log` | the choice log | recording choices in the log |
+
+A column needs no declaration: a column the entity declares is stored, any other
+lasts the year, like `step.attach`.
+
+`choicegraph lint` checks the names against the declarations, and reads the step's
+code (with `ast`, not running it) for calls that touch something it does not name,
+such as `step.table("firms")` with no `firms` under `reads:`. While the step runs,
+`step.table`, `step.world`, `step.snapshot`, `step.log`, `step.attach` and
+`step.publish` refuse anything else. `choicegraph graph` draws the names: lines
+from the tables it reads, and to what it writes.
+
+A model step with a `then:` hook names the hook's reads and writes the same way;
+the model's own reads come from its spec:
+
+```yaml
+  - model: models/birth.yaml
+    then: steps.births
+    reads: [persons]
+    writes: [persons]
+```
 
 ## Table steps
 
@@ -38,8 +66,9 @@ def number_tours(tours: pl.DataFrame) -> pl.DataFrame:
 ```
 
 The tables named in `reads:` are passed in by name, and only the `writes:` columns
-(plus the key) are kept from what comes back. A table step needs no choicegraph
-objects, so you can test it like any function.
+(plus the key) are kept from what comes back. A table step that writes columns of
+two tables returns `{table: frame}`. A table step needs no choicegraph objects, so
+you can test it like any function.
 
 ## Step-object steps
 
@@ -66,8 +95,11 @@ def make_tours(step):
 | `step.publish(measure, table)` | publish a measure for other packages |
 | `step.log` | the choice log |
 
-choicegraph tells the two forms apart by the first argument's name: `step`, or a
-table name.
+choicegraph tells the two forms apart by the first argument's name: a table under
+`reads:` makes a table step, anything else (`step`) a step-object step.
+
+`step.project` (below) reaches past `reads:` and `writes:`; it is there for steps
+that score made-up rows, not for reading or writing this world.
 
 ## Options
 
@@ -88,8 +120,3 @@ Two more calls on the project serve steps that score made-up rows:
 |---|---|
 | `sandbox()` | a project with the same packages, seed and skims and an empty world, to add made-up rows to and run steps on, leaving this world and its log alone |
 | `logsums(model_step, year, sample=None)` | each chooser's logsum over a model step's alternatives (`key`, `logsum`), with nothing chosen or logged; `sample` sets a destination model's sample size for the call (0 for every zone) |
-
-:::{note}
-**Planned:** `reads:` and `writes:`, their checks, and table steps. Today every
-Python step is a step-object step, and `lint` reads its source to see what it uses.
-:::

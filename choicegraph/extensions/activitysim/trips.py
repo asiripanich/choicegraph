@@ -104,7 +104,7 @@ def _try(ctx, step, n: int, keys: pl.Series, column: str | None) -> None:
     """Run a model step again on the given trips, log it as <model>.retry<n>, and keep the
     purpose column (column) or let the stops kind set the zones."""
     project = ctx.project
-    sub = _Only(project, project.declarations.packages[step.package], step, ctx.year, ctx.mode, keys)
+    sub = _Only(project, project.declarations.packages[step.package], step, ctx.year, ctx.mode, keys=keys)
     model, compiled = project.model(step)
     real = project.streams
     project.streams = _Streams(real, n)
