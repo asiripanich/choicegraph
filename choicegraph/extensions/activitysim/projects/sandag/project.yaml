@@ -24,5 +24,6 @@ options:
     vehicle_types: packages/activitysim/models/vehicle_type_data.csv
     tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
     subtour_alts: packages/activitysim/models/atwork_subtour_frequency_alternatives.csv
+    stop_alts: packages/activitysim/models/stop_frequency_alternatives.csv
 run:
   base: [sandag, activitysim]

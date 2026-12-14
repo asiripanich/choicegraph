@@ -57,3 +57,11 @@ steps:
     spec: models/atwork_subtour_scheduling.yaml
   - use: activitysim.atwork_subtour_mode_choice
     spec: models/tour_mode_choice.yaml
+  - stage: Trips
+    use: activitysim.stop_frequency
+    spec: models/stop_frequency.yaml
+    with: {counts: stop_alts}
+  - python: escorting.trips
+    description: the school escort trips in place of the escorted half tours' trips
+    reads: [escort_bundles, households, tours, trips]
+    writes: [trips, tours.stop_frequency]

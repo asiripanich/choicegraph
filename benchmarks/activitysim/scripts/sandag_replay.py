@@ -98,10 +98,11 @@ LINKS = {  # table: {reference column: link}
     "vehicles": {"household_id": "household"},
     "tours": {"person_id": "person", "destination": "destination", "parent_tour_id": "parent_tour"},
     "tour_participants": {"tour_id": "tour", "person_id": "person"},
+    "escort_bundles": {"household_id": "household", "chauf_id": "chauffeur", "chauf_tour_id": "chauffeur_tour"},
     "trips": {"tour_id": "tour", "person_id": "person", "origin": "origin", "destination": "destination"},
 }
 TABLES = {"tour_participants": "joint_tour_participants"}  # ActivitySim's name, where it differs
-ROWS = ("vehicles", "tours", "tour_participants", "trips")  # tables whose rows models make
+ROWS = ("vehicles", "tours", "tour_participants", "escort_bundles", "trips")  # tables whose rows models make
 
 
 class _Draws:
@@ -170,7 +171,7 @@ class Replay:
             stored = [c for c in df.columns if c in e.attrs or c == e.key]
             rows = df.select(stored)
             if name in ROWS:
-                rows = {"vehicles": self._vehicles, "trips": self._trips}.get(name, lambda d: d)(df)
+                rows = self._rows[name](df) if name in self._rows else df
                 if name == "tours":
                     rows = self._tours(df, step)
                 rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
@@ -185,6 +186,15 @@ class Replay:
                 if column in df.columns:
                     to = df.filter(pl.col(column) > 0)
                     world.link(f"{name}.{link}", to[e.key].to_numpy(), to[column].to_numpy(), YEAR)
+
+    @property
+    def _rows(self):
+        return {"vehicles": self._vehicles, "trips": self._trips, "escort_bundles": self._bundles}
+
+    @staticmethod
+    def _bundles(df: pl.DataFrame) -> pl.DataFrame:
+        df = df.with_columns(pl.col(pl.Categorical).cast(pl.String))
+        return df.rename({"school_escort_direction": "direction"})
 
     @staticmethod
     def _vehicles(df: pl.DataFrame) -> pl.DataFrame:
@@ -202,9 +212,17 @@ class Replay:
         )
 
     def _tours(self, df: pl.DataFrame, step: str) -> pl.DataFrame:
-        """What a mile costs in each tour's vehicles: the mean of its type, as in ABM3."""
+        """What a mile costs in each tour's vehicles: the mean of its type, as in ABM3. And which
+        way a pure escort tour takes children, as escorting.tours notes it."""
         vehicles = self.ref.table("vehicles", step, before=True)
         df = df.with_columns(pl.col(pl.Categorical).cast(pl.String))
+        if "school_esc_inbound" in df.columns:
+            df = df.with_columns(
+                school_escort_direction=pl.coalesce(
+                    pl.when(pl.col("tour_type") == "escort", pl.col(c) == "pure_escort").then(pl.lit(way))
+                    for c, way in (("school_esc_outbound", "outbound"), ("school_esc_inbound", "inbound"))
+                )
+            )
         if vehicles is None or "vehicle_occup_1" not in df.columns:
             return df
         kinds = vehicles.group_by(pl.col("vehicle_type").cast(pl.String)).agg(pl.col("auto_operating_cost").mean())
@@ -215,6 +233,12 @@ class Replay:
             .alias(c.replace(".", "_") + "_auto_operating_cost")
             for c in ("vehicle_occup_1", "vehicle_occup_2", "vehicle_occup_3.5")
         )
+
+    def python(self, target: str) -> None:
+        """Run a Python step of the project."""
+        pkg = self.packages["activitysim"]
+        step = next(s for s in pkg.steps if s.kind == "python" and s.target == target)
+        self.cg._run_step(pkg, step, YEAR, "micro")
 
     def run(self, label: str, draws) -> None:
         """Run a step whole, as the project runs it, with draws(stream name, ids, k) in place of
@@ -411,6 +435,32 @@ def tour_destination(step_name: str, logsum: str = "destination_logsum", samples
     return check
 
 
+def stops(run: Replay, model: str) -> tuple[int, int]:
+    """Stop frequency: the stops each tour makes, and the trips made from them, with the school
+    escort trips in place of the escorted half tours' own."""
+    step = "stop_frequency"
+    run.before(step)
+    run.run(model, lambda name, ids, k: uniform("tours", step, ids)[:, None])
+    run.python("escorting.trips")
+    ours = run.cg.view("tours", YEAR).select("tour_id", ours=pl.col("stop_frequency").cast(pl.String))
+    tours = run.ref.table("tours", step).select("tour_id", pl.col("stop_frequency").cast(pl.String))
+    differ = tours.join(ours, on="tour_id", how="left").filter(pl.col("ours").ne_missing(pl.col("stop_frequency")))
+    columns = ["tour", "direction", "trip_num", "trip_count", "school_escort", "escort_participants"]
+    ends = [pl.when("school_escort").then(c).fill_null(0).cast(pl.Int64) for c in ("origin", "destination")]
+    people = pl.col("escort_participants").fill_null("")
+    trips = run._trips(run.ref.table("trips", step)).rename({"tour_id": "tour"})
+    # a child picked up at school who went there alone starts the trip home at home, not at school,
+    # in ActivitySim (create_escortee_trips looks for the trip before it)
+    astray = pl.col("school_escort") & (pl.col("origin") == pl.col("destination"))
+    print(f"  {trips.filter(astray).height} trips home from school start at home in ActivitySim, put right here")
+    schools = run.ref.table("tours", step).select(tour="tour_id", school="destination")
+    trips = trips.join(schools, on="tour").with_columns(origin=pl.when(astray).then("school").otherwise("origin"))
+    made = run.cg.world.snapshot(YEAR).table("trips")
+    made, trips = (set(t.with_columns(people).select(*columns, *ends).iter_rows()) for t in (made, trips))
+    print(f"  {len(trips)} trips made, {len(trips ^ made)} not the same")
+    return tours.height, differ.height + len(trips ^ made)
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -428,6 +478,7 @@ CHECKS = {
     "atwork_subtour_destination": tour_destination("atwork_subtour_destination"),
     "atwork_subtour_scheduling": schedule("atwork_subtour_scheduling"),
     "atwork_subtour_mode_choice": mode("atwork_subtour_mode_choice"),
+    "stop_frequency": stops,
 }
 
 

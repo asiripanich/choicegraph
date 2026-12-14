@@ -213,6 +213,7 @@ entities:
       transit_to_work_available: where(work_zone > 0, skim('WALK_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) > 0, False)
       # annotate_persons_mtf.csv and annotate_persons_nmtf.csv: the person's tours, a joint
       # one counted for its first participant
+      num_tours: count(tours, tour_num > 0)
       num_work_tours: count(tours, tour_type == 'work')
       num_non_mand: count(tours, tour_category == 'non_mandatory')
       num_escort_tours: count(tours, tour_type == 'escort')
@@ -252,3 +253,8 @@ entities:
       used_vehicle_1: tour_mode == 'DRIVEALONE' or tour_mode == 'PNR_LOC' or tour_mode == 'PNR_PRM' or tour_mode == 'PNR_MIX'
       used_vehicle_2: tour_mode == 'SHARED2' or tour_mode == 'KNR_LOC' or tour_mode == 'KNR_PRM' or tour_mode == 'KNR_MIX'
       vehicle_op_cost: where(used_vehicle_1, vehicle_occup_1_auto_operating_cost, where(used_vehicle_2, vehicle_occup_2_auto_operating_cost, where(tour_mode == 'SHARED3', vehicle_occup_3_5_auto_operating_cost, None)))
+      # stop_frequency_annotate_tours_preprocessor.csv
+      primary_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
+      used_transit_by_car: tour_mode == 'PNR_LOC' or tour_mode == 'PNR_PRM' or tour_mode == 'PNR_MIX' or tour_mode == 'KNR_LOC' or tour_mode == 'KNR_PRM' or tour_mode == 'KNR_MIX' or tour_mode == 'TNC_LOC' or tour_mode == 'TNC_PRM' or tour_mode == 'TNC_MIX'
+      escorts_out: where(school_esc_outbound == 'ride_share' or school_esc_outbound == 'pure_escort', True, False)
+      escorts_back: where(school_esc_inbound == 'ride_share' or school_esc_inbound == 'pure_escort', True, False)
