@@ -53,6 +53,9 @@ SKIMS_SCHEMA = {
     "skims_year": pl.Int32,  # the catalog entry the year read (null: the entry for every year)
     "store": pl.String,  # the store folder, or "in memory"
     "digest": pl.String,  # the store's manifest digest (null in memory)
+    "version": pl.String,  # the skim version written during the run and laid over the store (null: none)
+    "version_digest": pl.String,
+    "iteration": pl.Int32,  # the version's iteration (1, 2, ... in a demand-supply loop)
 }
 REASON_SCHEMA = {
     "run": pl.String,

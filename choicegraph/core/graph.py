@@ -112,6 +112,7 @@ class _Scan:
     publishes: list[str] = field(default_factory=list)
     reads: list[str] = field(default_factory=list)
     skims: list[str] = field(default_factory=list)  # names passed to .matrix / .lookup
+    skim_writes: list[str] = field(default_factory=list)  # names added to a step.write_skims() writer
     world_skims: bool = False  # touches world.skims, skims_for or skim_catalog
     strings: set[str] = field(default_factory=set)
     doc: str = ""
@@ -145,6 +146,16 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
     out.doc = (ast.get_docstring(func) or "").split("\n\n")[0].replace("\n", " ")
     out.params = [a.arg for a in func.args.args]
     logs = records = 0
+    writers = {  # names bound by `with step.write_skims() as w`
+        item.optional_vars.id
+        for node in ast.walk(func)
+        if isinstance(node, ast.With)
+        for item in node.items
+        if isinstance(item.context_expr, ast.Call)
+        and isinstance(item.context_expr.func, ast.Attribute)
+        and item.context_expr.func.attr == "write_skims"
+        and isinstance(item.optional_vars, ast.Name)
+    }
     for node in ast.walk(func):
         if isinstance(node, ast.Attribute) and node.attr == "log" and isinstance(node.value, ast.Name):
             logs += 1
@@ -165,7 +176,9 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
         if not (isinstance(first, ast.Constant) and isinstance(first.value, str)):
             continue
         verb, arg = node.func.attr, first.value
-        if verb in _WRITES:
+        if verb == "add" and isinstance(node.func.value, ast.Name) and node.func.value.id in writers:
+            out.skim_writes.append(arg)
+        elif verb in _WRITES:
             out.writes.append((arg, _WRITES[verb]))
         elif verb in _LINKS:
             out.links.append((arg, _LINKS[verb]))
@@ -505,6 +518,10 @@ def _python_edges(g: SystemGraph, decl: Declarations, sid: str, step: StepDecl, 
         g.edge(sid, _eid(link.source), "writes", link.name, dashed=True)
     for m in sorted(c.measures):
         g.edge(sid, f"m:{m}", "publishes", "publishes")
+    if c.skims:  # a skim version: the models after it read these
+        if "skims" not in g.nodes:
+            g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
+        g.edge(sid, "skims", "writes", ", ".join(sorted(c.skims)), dashed=True)
 
     # what the code touches (read with ast), against what the step names
     def miss(what: str) -> None:
@@ -524,6 +541,9 @@ def _python_edges(g: SystemGraph, decl: Declarations, sid: str, step: StepDecl, 
     for name in dict.fromkeys(s.reads):
         if name not in c.reads:
             miss(f"reads {name}")
+    for name in dict.fromkeys(s.skim_writes):
+        if name not in c.skims:
+            miss(f"writes skim {name} (skims.{name})")
     if s.log_reads and LOG not in c.reads:
         miss("reads the choice log (log)")
     if s.log_records and not c.log:

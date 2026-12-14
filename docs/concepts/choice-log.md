@@ -52,7 +52,8 @@ $ choicegraph explain runs/urban firm_location --year 2031 --where chosen_zone=4
 same table.
 
 `log.skims` says which skims each model read in each run and year: the catalog
-year, the store folder and its digest (see [the skims catalog](../skims.md)). It
+year, the store folder and its digest, and any skim version a step wrote that
+year with its digest and iteration (see [the skims catalog](../skims.md)). It
 is saved next to the choices as `skims.parquet`.
 
 ## Planned

@@ -100,6 +100,7 @@ def cmd_run(args) -> int:
             ProjectDecl.load(args.project),
             _packages(args.packages),
             run_id=args.run_id,
+            run_dir=args.out,
             **_pairs(args.option, "--option"),
         )
         last = [None]
