@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import choicegraph.rng as rng
-from choicegraph.rng import RandomStreams, alt_keys, pick, pick_counts, pick_with_errors
+from choicegraph.rng import NestKeys, RandomStreams, alt_keys, nest_keys, pick, pick_counts, pick_with_errors
 
 
 def _corr(a, b):
@@ -108,3 +108,75 @@ def test_error_term_kernel_gives_the_numpy_answer(monkeypatch):
     kidx, kmargin = pick_with_errors(U, ids, keys, s)
     assert (kidx == idx).all()
     np.testing.assert_allclose(kmargin, margin, rtol=0, atol=1e-12)
+
+
+# ---------------------------------------------------------------- nested error terms
+# auto{da, sr}, transit{bus, rail{lrt, hvy}}, walk at the root; columns da sr bus lrt hvy walk
+PARENT, LEAF = [-1, -1, 1], [0, 0, 1, 2, 2, -1]
+MU = [0.72, 0.6, 0.3]
+
+
+def _nested_shares(u):
+    """The nested logit probabilities of the tree above, written out."""
+    m_auto, m_transit, m_rail = MU
+    rail = m_rail * np.logaddexp(u[3] / m_rail, u[4] / m_rail)
+    transit = m_transit * np.logaddexp(u[2] / m_transit, rail / m_transit)
+    auto = m_auto * np.logaddexp(u[0] / m_auto, u[1] / m_auto)
+    root = np.logaddexp.reduce([auto, transit, u[5]])
+    p_auto, p_transit = np.exp(auto - root), np.exp(transit - root)
+    p_rail = p_transit * np.exp((rail - transit) / m_transit)
+    return np.array(
+        [
+            p_auto * np.exp((u[0] - auto) / m_auto),
+            p_auto * np.exp((u[1] - auto) / m_auto),
+            p_transit * np.exp((u[2] - transit) / m_transit),
+            p_rail * np.exp((u[3] - rail) / m_rail),
+            p_rail * np.exp((u[4] - rail) / m_rail),
+            np.exp(u[5] - root),
+        ]
+    )
+
+
+def _nests(n):
+    return NestKeys(PARENT, np.tile(MU, (n, 1)), nest_keys(["auto", "transit", "rail"]), LEAF)
+
+
+def test_nested_error_terms_choose_with_the_nested_logit_shares():
+    s = RandomStreams(5).step("m")
+    n = 160_000
+    u = np.array([0.4, -0.2, 0.1, 0.5, 0.3, -0.6])
+    keys = alt_keys(["da", "sr", "bus", "lrt", "hvy", "walk"])
+    idx, margin = pick_with_errors(np.tile(u, (n, 1)), np.arange(n), keys, s, _nests(n))
+    shares = np.bincount(idx, minlength=6) / n
+    assert np.abs(shares - _nested_shares(u)).max() < 0.0045  # about 3.5 standard errors
+    assert (margin > 0).all()
+    # with every scale at 1 the nests do nothing: the plain logit choices
+    flat = NestKeys(PARENT, np.ones((n, 3)), nest_keys(["auto", "transit", "rail"]), LEAF)
+    plain = pick_with_errors(np.tile(u, (n, 1)), np.arange(n), keys, s)[0]
+    assert (pick_with_errors(np.tile(u, (n, 1)), np.arange(n), keys, s, flat)[0] == plain).all()
+    # a better bus pulls choosers only to bus, and mostly from its own nest
+    better = u.copy()
+    better[2] += 0.4
+    moved = pick_with_errors(np.tile(better, (n, 1)), np.arange(n), keys, s, _nests(n))[0]
+    went = moved != idx
+    assert went.any() and (moved[went] == 2).all()
+    from_rail = np.isin(idx[went], [3, 4]).mean()
+    assert from_rail > (shares[3] + shares[4]) / (1 - shares[2]) + 0.05  # more than rail's share of the rest
+
+
+@pytest.mark.slow
+def test_nested_error_term_kernel_gives_the_numpy_answer(monkeypatch):
+    s = RandomStreams(6).step("m")
+    n = 4_000
+    U = np.random.default_rng(0).normal(size=(n, 6))
+    U[np.random.default_rng(1).random(U.shape) < 0.2] = -np.inf
+    mu = np.random.default_rng(2).uniform(0.2, 1.0, size=(n, 3))
+    mu[:, 2] *= mu[:, 1]  # rail sits in transit: no larger than it
+    mu[::7] = 1.0
+    nests = NestKeys(PARENT, mu, nest_keys(["auto", "transit", "rail"]), LEAF)
+    keys = alt_keys(["da", "sr", "bus", "lrt", "hvy", "walk"])
+    idx, margin = pick_with_errors(U, np.arange(n), keys, s, nests)
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 0)
+    kidx, kmargin = pick_with_errors(U, np.arange(n), keys, s, nests)
+    assert (kidx == idx).all()
+    np.testing.assert_allclose(kmargin, margin, rtol=0, atol=1e-9)

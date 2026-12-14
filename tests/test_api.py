@@ -176,6 +176,52 @@ def test_eet_choices_do_not_depend_on_the_order_of_the_alternatives(ctx):
     assert len(set(listed)) == 3 and (listed == turned).all()
 
 
+def test_eet_on_a_nested_model_follows_its_probabilities(ctx, mode):
+    """Each chooser has their own probabilities, so compare the chosen counts with their
+    sum, each within five standard errors."""
+    b = mode.bind(ctx)
+    assert b.spec.nests
+    P = b.probabilities()
+    chosen = b.choose(RandomStreams(3), "eet")
+    assert (P[np.arange(b.n), [b.alt_names.index(c) for c in chosen]] > 0).all()  # only what is available
+    for j, alt in enumerate(b.alt_names):
+        se = np.sqrt((P[:, j] * (1 - P[:, j])).sum())
+        assert abs((chosen == alt).sum() - P[:, j].sum()) < 5 * se + 1e-9, alt
+
+
+def test_eet_reads_nests_inside_nests_parents_first(ctx):
+    """rail is listed before transit, the nest that holds it."""
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["walk", "lrt", "car", "bus", "hvy"],
+            "utilities": ["p.asc"],
+            "nests": {"rail": ["lrt", "hvy"], "transit": ["bus", "rail"], "auto": ["car"]},
+        }
+    )
+    coefs = pl.DataFrame(
+        {
+            "name": ["asc", "mu", "mu", "mu"],
+            "index": ["*", "rail", "transit", "auto"],
+            "value": [0.0, 0.3, 0.6, 0.8],
+        }
+    )
+    b = compile_model(spec, coefs).bind(ctx)
+    nk = b._nest_keys()
+    names = {float(m): n for m, n in zip([0.3, 0.6, 0.8], ["rail", "transit", "auto"])}
+    order = [names[m] for m in nk.mu[0].tolist()]
+    assert order.index("transit") < order.index("rail")
+    assert [(-1 if p < 0 else order[p]) for p in nk.parent] == [{"rail": "transit"}.get(n, -1) for n in order]
+    held = dict(zip(b.alt_names, [(-1 if k < 0 else order[k]) for k in nk.leaf]))
+    assert held == {"walk": -1, "lrt": "rail", "car": "auto", "bus": "transit", "hvy": "rail"}
+    P = b.probabilities()
+    chosen = b.choose(RandomStreams(8), "eet")
+    for j, alt in enumerate(b.alt_names):
+        se = np.sqrt((P[:, j] * (1 - P[:, j])).sum())
+        assert abs((chosen == alt).sum() - P[:, j].sum()) < 5 * se, alt
+
+
 def test_choosers_with_no_alternative_are_reported(ctx):
     spec = parse_spec(
         {
