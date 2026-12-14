@@ -124,6 +124,7 @@ class ChoiceLog:
         self._skims: dict[tuple[str, int, str], dict] = {}  # (run, year, model) -> skims read
         self._loops: dict[tuple[str, int, str], list[dict]] = {}  # (run, year, loop) -> a row per iteration
         self._demand: dict[tuple[str, int, str], pl.DataFrame] = {}  # (run, year, name) -> a loop's final matrices
+        self.logged: set[str] = set()  # models recorded since a loop's iteration began
         self.folder: Path | None = None  # where choices are streamed to (None: in memory)
 
     def stream_to(self, folder: str | Path) -> None:
@@ -166,6 +167,7 @@ class ChoiceLog:
         ):
             raise ValueError(f"model {model!r} is logged with different options or chooser than before")
         changed = have != info
+        self.logged.add(model)
         self.models[model] = info
         n = len(keys)
         part = pl.DataFrame(
@@ -209,6 +211,19 @@ class ChoiceLog:
             self._skims[(run, year, model)] = used
         if self.folder is not None:
             self._write_meta(models=changed)
+        self._frame = self._reason_frame = None
+
+    def forget(self, run: str, year: int, model: str) -> None:
+        """Drop a model's choices in a year: a loop's last iteration did not run it. With
+        keep_iterations they stay, beside the iterations that did."""
+        if self.keep_iterations:
+            return
+        for k in [k for k in self._parts if (k[0], k[1], k[3]) == (run, year, model)]:
+            del self._parts[k]
+        self._skims.pop((run, year, model), None)
+        if self.folder is not None:
+            self._drop_partitions(year, 0, model)
+            self._write_meta(models=False)
         self._frame = self._reason_frame = None
 
     def record_loop(self, *, run: str, year: int, loop: str, iteration: int, reported: dict, **row) -> None:

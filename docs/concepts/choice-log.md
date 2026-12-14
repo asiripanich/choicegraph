@@ -79,27 +79,25 @@ project.log.where(model="firm_location", year=2031, chosen_zone=412).explain()
 
 A filter on an attribute of the chosen option, such as `chosen_zone`, is read from
 the world as of that year. The same works from the command line, here on the
-[MTC starter project](../extensions/activitysim.md):
+[MTC starter project](../extensions/activitysim/index.md):
 
 ```console
 $ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13
 58 persons chose zone_id 13; top reasons: log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RET... +0.065, sample_correction -0.065
 ```
 
-A filter named after an entity the choosers link to, such as `household=165` (the
-link's name) or `households=[165, 166]` (the entity's), keeps the choices of that
+A filter named after an entity the choosers link to, such as `household=1` (the
+link's name) or `households=[1, 2]` (the entity's), keeps the choices of that
 household, its persons and their tours, through the links as of each choice's year.
 When a query covers ten choices or fewer, `explain` lists each one with the option it
 chose and its probability, and for one choice it says so in the first line:
 
-```console
-$ choicegraph explain runs/urban tour_mode --year 2026 --where household=165 --top 3
-3 tours made the tour_mode choice; top reasons: b_cost*wtp_auto_time -0.9, b_cost*wtp_wait +0.52, b_cost +0.51
-  tour_id 584 chose shared_ride (p 0.489)
-  tour_id 585 chose shared_ride (p 0.431)
-  tour_id 586 chose bike (p 0.36)
-$ choicegraph explain runs/urban tour_mode --year 2026 --where key=584 --top 2
-tour_id 584 chose shared_ride (p 0.489); top reasons: b_cost*wtp_auto_time -0.99, asc[hh.income_group,alt] @ shared_ride -0.97
+```{literalinclude} ../_generated/showcase/explain-household.txt
+:language: console
+```
+
+```{literalinclude} ../_generated/showcase/explain-tour.txt
+:language: console
 ```
 
 Reasons of 1 or more print with one decimal and smaller ones with two significant

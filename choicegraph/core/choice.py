@@ -610,6 +610,7 @@ def run_named(
         correction = bound.sample_correction()
         fixed, extra["sample_correction"] = fixed - correction, (correction, True)
     if shadow is not None:
+        assert bound._sp_term is not None  # binding with shadow prices sets it
         extra["shadow_price"] = (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)
     w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
     names, ids = _term_names(compiled), bound.ids.astype(np.int64)

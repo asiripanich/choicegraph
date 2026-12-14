@@ -1,0 +1,11 @@
+# One year of travel, with demand and supply repeated until they agree.
+# The people, zones, base skims and mode choice are those of examples/urban.
+name: travel_loop
+packages: [travel]
+base_year: 2025
+seed: 42
+data: ../urban/data.py:build
+options:
+  households: 3000
+run:
+  base: [travel]         # no years: the run is 2025 only

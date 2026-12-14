@@ -137,6 +137,19 @@ class World:
         the name and the key, so dropping or adding rows changes no one else's draw."""
         return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
+    # ---------------------------------------------------------------- loops
+    def checkpoint(self) -> tuple[dict, dict, dict]:
+        """The rows, links and last keys as they stand, for restore. Frames are never
+        changed in place, so this copies no data."""
+        return dict(self._rows), dict(self._links), dict(self._max_key)
+
+    def restore(self, checkpoint: tuple[dict, dict, dict]) -> None:
+        """Back to a checkpoint, as if nothing had been added, updated, linked or removed
+        since. Measures and skims stay: a loop's next iteration reads the last one's."""
+        rows, links, keys = checkpoint
+        self._rows, self._links, self._max_key = dict(rows), dict(links), dict(keys)
+        self._changed()
+
     # ---------------------------------------------------------------- writes
     def _changed(self) -> None:
         self._snapshots.clear()
@@ -215,6 +228,8 @@ class World:
         """New versions of existing entities from `year`; columns not in df keep their values."""
         e = self._entity(name)
         df = self._conform(name, df, partial=True)
+        if not df.height and name not in self._rows:
+            return  # a model with no choosers, over a table nothing was ever added to
         rows = self._rows[name]
         keys = df[e.key].implode()
         active = (pl.col(_FROM) <= year) & (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)

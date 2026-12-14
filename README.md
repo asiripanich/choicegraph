@@ -18,8 +18,9 @@ What it has today:
 - **A general core** (`choicegraph.core`): declared, weighted entities with dated
   links and time as a column, a choice log that every model writes to (outputs
   are views of it, `explain()` says why), capacity balancing for any chooser
-  (shadow, price or target), and packages that run on one world year by year.
-  See `examples/urban`.
+  (shadow, price or target), and loops that repeat demand and supply until they
+  agree. `examples/travel_loop` runs one year; `examples/urban` adds land use and
+  demography and runs year after year.
 - **A `choicegraph` command:** `lint`, `graph` (draws the model system as HTML,
   SVG, Mermaid, DOT or JSON), `run` and `explain`.
 
@@ -113,11 +114,11 @@ uv run python examples/urban/choice_log_tour.py   # the choice log on a smaller 
 ## The command line
 
 ```
-choicegraph lint    examples/urban                    # declarations, models, links, measures; no data loaded
-choicegraph graph   examples/urban                    # Mermaid text to stdout
-choicegraph graph   examples/urban -o urban.html      # an interactive page: stages open into steps
-choicegraph run     examples/urban --out runs/urban   # the run order in project.yaml, saved for later queries
-choicegraph explain runs/urban firm_location --year 2031 --where chosen_zone=412
+choicegraph lint    examples/travel_loop                    # declarations, models, links, measures; no data loaded
+choicegraph graph   examples/travel_loop                    # Mermaid text to stdout
+choicegraph graph   examples/travel_loop -o travel.html     # an interactive page: stages open into steps
+choicegraph run     examples/travel_loop --out runs/travel  # one year, demand and supply until they agree
+choicegraph explain runs/travel tour_mode --shares
 ```
 
 Inside the repository, `uv run choicegraph ...` runs the command from the project's environment.
