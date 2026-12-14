@@ -5,10 +5,9 @@ from pathlib import Path
 
 import polars as pl
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "activitysim_mtc"
-sys.path.insert(0, str(EXAMPLE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks" / "activitysim" / "scripts"))
 
-from asim_mtc.importer import share_terms  # noqa: E402
+from asim_importer import share_terms  # noqa: E402
 
 COEFS = pl.DataFrame(
     {

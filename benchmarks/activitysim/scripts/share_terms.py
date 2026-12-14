@@ -5,7 +5,7 @@
 Each spec and its coefficients CSV are rewritten in place; the rest of the spec file
 (comments, prepare:, availability ...) is kept as written. A spec that already has
 `all:` or `base:`, or writes its utilities with `for alt in`, is left alone. See
-`share_terms` in examples/activitysim_mtc/asim_mtc/importer.py for which terms move.
+`share_terms` in asim_importer.py beside this script for which terms move.
 """
 
 from __future__ import annotations
@@ -17,8 +17,7 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "examples" / "activitysim_mtc"))
-from asim_mtc import importer as imp  # noqa: E402
+import asim_importer as imp
 
 
 class _Literal(str):

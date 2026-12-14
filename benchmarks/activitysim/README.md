@@ -72,7 +72,7 @@ Full numbers, including min and max per setup, are in `results/summary.csv`. Raw
 - `choicegraph_spec/`: the MTC-lite tour mode model for the `choicegraph` package (used by `scripts/bench_stm.sh`).
 - `activitysim_configs/`: the ActivitySim configs used (lite model, step settings).
 - `scripts/`: everything needed to rebuild inputs and rerun both frameworks.
-- `results/`: timings, probability checks and the chart. The per-tour probability Parquet files are not kept in git; rerunning `bench_stm.sh` writes them again.
+- `results/`: timings, probability checks and the chart, and `mtc_port_parity.md`, the record of a retired port of the whole MTC example. The per-tour probability Parquet files are not kept in git; rerunning `bench_stm.sh` writes them again.
 
 ## Getting the data
 

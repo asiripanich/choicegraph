@@ -1,9 +1,0 @@
-Label,Description,Expression,Coefficient
-"Distance, piecewise linear from 0 to 1 miles","","@skims['DIST'].clip(0,1)",seg_non_mandatory_tour_destination_0
-"Distance, piecewise linear from 1 to 2 miles","","@(skims['DIST']-1).clip(0,1)",seg_non_mandatory_tour_destination_1
-"Distance, piecewise linear from 2 to 5 miles","","@(skims['DIST']-2).clip(0,3)",seg_non_mandatory_tour_destination_2
-"Distance, piecewise linear from 5 to 15 miles","","@(skims['DIST']-5).clip(0,10)",seg_non_mandatory_tour_destination_3
-"Distance, piecewise linear for 15+ miles","",@(skims['DIST']-15.0).clip(0),seg_non_mandatory_tour_destination_4
-Size variable,"",@np.log1p(df['size_term']),1.0
-No attractions,"",@df['size_term']==0,-999.0
-Mode choice logsum,"",mode_choice_logsum,coef_mode_logsum

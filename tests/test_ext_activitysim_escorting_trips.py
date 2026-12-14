@@ -12,7 +12,7 @@ from choicegraph.core.project import Project, ProjectDecl
 from choicegraph.extensions.activitysim.escorting import _bundle_trips
 
 MTC = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/mtc"
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples/activitysim_mtc/activitysim/prototype_mtc"
+EXAMPLE = MTC / "prototype_mtc"
 
 # home 1, schools 10 and 20, work 30; chauffeur 5 on tour 50; children 7 and 8 on school tours 70 and 80
 BASE = {

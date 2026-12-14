@@ -10,20 +10,18 @@ orig., alt. ...). --constants reads CONSTANTS from an ActivitySim model yaml. A 
 that gives several alternatives coefficients of their own becomes one `utilities: all:`
 term with an `[alt]` coefficient (--no-share keeps it in each alternative). Rows the
 importer cannot convert are printed, so they can be written by hand. The importer
-itself is examples/activitysim_mtc/asim_mtc/importer.py (expression translation,
+itself is asim_importer.py beside this script (expression translation,
 unavailable cells, templates, nests).
 """
 
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "examples" / "activitysim_mtc"))
-from asim_mtc import importer as imp  # noqa: E402
+import asim_importer as imp
 
 
 def main(argv=None):

@@ -1,8 +1,12 @@
-# Parity with ActivitySim
+# Parity of the first MTC port with ActivitySim
 
-Run on 2026-12-12 with ActivitySim 1.6.0 and the code in this folder. To reproduce:
-`./run_activitysim.sh chain`, `./run_activitysim.sh steps`, then
-`python -m asim_mtc.chain check` and `python -m asim_mtc.parity` (see the README).
+A record of a port that has been retired. It was replaced by the starter project in
+`choicegraph/extensions/activitysim/projects/mtc`, whose own comparison is in
+`mtc_full_parity.json` and its README. This file is kept for the fractional
+(segment-weighted) comparison, which has not been repeated there. The code, specs and
+commands named below are in git history at commit `4e7a8d1`, in `examples/activitysim_mtc`.
+
+Run on 2026-12-12 with ActivitySim 1.6.0.
 
 **Headline.** In micro simulation, 168 of 169 key metrics of whole runs match ActivitySim
 within its own run-to-run spread or a small tolerance. The one that differs is the share of
