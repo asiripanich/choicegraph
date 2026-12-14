@@ -64,7 +64,7 @@ entities:
   households:
     key: household_id
     attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, bldgsz, unittype, poverty, ebike_draw,
-            auto_ownership, av_ownership, transponder_ownership,           # models' choices
+            auto_ownership, av_ownership, transponder_ownership, has_joint_tour,           # models' choices
             # disaggregate.accessibility: the logsums of a household with 0, 1 and 2 cars
             workplace_location_accessibility_0, workplace_location_accessibility_1, workplace_location_accessibility_2,
             shopping_accessibility_0, shopping_accessibility_1, shopping_accessibility_2,
@@ -127,10 +127,31 @@ entities:
       # members of each type, for persons' has_* columns
       n_preschool: count(members, ptype == 8)
       n_driving_kid: count(members, ptype == 6)
+      # annotate_households_cdap.csv
+      n_preschool_at_home: count(members, ptype == 8 and cdap_activity == 'H')
+      n_school_kid_at_home: count(members, ptype == 7 and cdap_activity == 'H')
+      num_under16_not_at_school: count(members, under16_not_at_school)
+      num_travel_active: count(members, travel_active)
+      num_travel_active_adults: count(members, adult and travel_active)
+      num_travel_active_preschoolers: count(members, ptype == 8 and travel_active)
+      num_travel_active_children: num_travel_active - num_travel_active_adults
+      num_travel_active_non_preschoolers: num_travel_active - num_travel_active_preschoolers
+      participates_in_jtf_model: has_joint_tour == 1
+      # joint and non-mandatory tours: joint_tour_frequency_composition_annotate_households_preprocessor.csv
+      point_person: sum(members, where(PNUM == 1, person_id, 0))   # joint tours belong to person 1
+      num_travel_active_full_time_workers: count(members, ptype == 1 and travel_active)
+      num_travel_active_part_time_workers: count(members, ptype == 2 and travel_active)
+      num_travel_active_university_students: count(members, ptype == 3 and travel_active)
+      num_travel_active_non_workers: count(members, ptype == 4 and travel_active)
+      num_travel_active_retirees: count(members, ptype == 5 and travel_active)
+      num_travel_active_driving_age_students: count(members, ptype == 6 and travel_active)
+      num_travel_active_pre_driving_age_school_kids: count(members, ptype == 7 and travel_active)
+      num_travel_active_pre_school_kids: count(members, ptype == 8 and travel_active)
   persons:
     key: person_id
     attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2, time_factor_work_draw, time_factor_nonwork_draw,
-            work_from_home, is_external_worker, transit_pass_subsidy, transit_pass_ownership, free_parking_at_work, telecommute_frequency, is_telecommuting]   # models' choices
+            work_from_home, is_external_worker, transit_pass_subsidy, transit_pass_ownership, free_parking_at_work, telecommute_frequency, is_telecommuting, cdap_activity,   # models' choices
+            workplace_modechoice_logsum]   # workplace_location: the mode choice logsum to the work zone
     derived:                                    # annotate_persons.csv
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
@@ -192,6 +213,12 @@ entities:
       work_auto_savings: where(is_worker and local_bus_to_work_available, min(roundtrip_bus_time_to_work - roundtrip_auto_time_to_work, 0), 0)
       exp_daily_work: where(work_zone >= 0, work_zone.exp_daily, 0)
       toll_dist_work: where(work_zone >= 0, skim('SOV_TR_H_TOLLDIST', 'AM', home_zone_id, work_zone), 0)
+      # annotate_persons_cdap.csv; cdap counts driving-age students as adults
+      cdap_adult: ptype < 7
+      travel_active: cdap_activity != 'H'
+      under16_not_at_school: (ptype == 7 or ptype == 8) and (cdap_activity == 'N' or cdap_activity == 'H')
+      has_preschool_kid_at_home: household.n_preschool_at_home - (ptype == 8 and cdap_activity == 'H') > 0
+      has_school_kid_at_home: household.n_school_kid_at_home - (ptype == 7 and cdap_activity == 'H') > 0
       # transit_pass_subsidy_preprocessor.csv
       transit_to_work_available: where(work_zone > 0, skim('WALK_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) > 0, False)
   vehicles:                                     # vehicle_type_choice keeps its choice here
@@ -216,3 +243,31 @@ entities:
       used_vehicle_1: tour_mode == 'DRIVEALONE' or tour_mode == 'PNR_LOC' or tour_mode == 'PNR_PRM' or tour_mode == 'PNR_MIX'
       used_vehicle_2: tour_mode == 'SHARED2' or tour_mode == 'KNR_LOC' or tour_mode == 'KNR_PRM' or tour_mode == 'KNR_MIX'
       vehicle_op_cost: where(used_vehicle_1, vehicle_occup_1_auto_operating_cost, where(used_vehicle_2, vehicle_occup_2_auto_operating_cost, where(tour_mode == 'SHARED3', vehicle_occup_3_5_auto_operating_cost, None)))
+  jtfc_alts:                                    # joint_tour_frequency_composition_alternatives.csv
+    key: alt
+    attrs: []
+    derived:                                    # up to two tours: each one's purpose, and its party
+      shopping: (purpose1 == 5) + (purpose2 == 5)
+      othmaint: (purpose1 == 6) + (purpose2 == 6)
+      eatout: (purpose1 == 7) + (purpose2 == 7)
+      social: (purpose1 == 8) + (purpose2 == 8)
+      othdiscr: (purpose1 == 9) + (purpose2 == 9)
+      num_joint_tours: shopping + othmaint + eatout + social + othdiscr
+      adult_parties: (party1 == 1) + (party2 == 1)
+      children_parties: (party1 == 2) + (party2 == 2)
+      mixed_parties: (party1 == 3) + (party2 == 3)
+      children_shopping: (purpose1 == 5 and party1 == 2) + (purpose2 == 5 and party2 == 2)
+      children_othmaint: (purpose1 == 6 and party1 == 2) + (purpose2 == 6 and party2 == 2)
+      children_eatout: (purpose1 == 7 and party1 == 2) + (purpose2 == 7 and party2 == 2)
+      children_social: (purpose1 == 8 and party1 == 2) + (purpose2 == 8 and party2 == 2)
+      children_othdiscr: (purpose1 == 9 and party1 == 2) + (purpose2 == 9 and party2 == 2)
+      mixed_shopping: (purpose1 == 5 and party1 == 3) + (purpose2 == 5 and party2 == 3)
+      mixed_othmaint: (purpose1 == 6 and party1 == 3) + (purpose2 == 6 and party2 == 3)
+      mixed_eatout: (purpose1 == 7 and party1 == 3) + (purpose2 == 7 and party2 == 3)
+      mixed_social: (purpose1 == 8 and party1 == 3) + (purpose2 == 8 and party2 == 3)
+      mixed_othdiscr: (purpose1 == 9 and party1 == 3) + (purpose2 == 9 and party2 == 3)
+  tdd_alts:                                     # tour_departure_and_duration_alternatives.csv
+    key: tdd
+    attrs: [start, end]                         # half hours, 1 (from 3:00) to 48
+    derived:
+      duration: end - start

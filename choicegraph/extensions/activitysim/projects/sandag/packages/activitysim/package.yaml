@@ -41,6 +41,9 @@ steps:
     spec: models/telecommute_frequency.yaml
   - use: activitysim.telecommute_status
     spec: models/telecommute_status.yaml
+  - stage: Joint tours
+    use: activitysim.joint_tour_frequency_composition
+    spec: models/joint_tour_frequency_composition.yaml
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml

@@ -28,6 +28,7 @@ import polars as pl
 
 import choicegraph
 from choicegraph.core.project import StepContext
+from choicegraph.engine import SAMPLE_KEY
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
@@ -55,9 +56,9 @@ def normals(channel: str, step: str, ids, n: int, skip: int = 0) -> np.ndarray:
     preprocessor at once (assign.py), one after the other from the same seeded generator."""
     prng, base = np.random.RandomState(), _hash32(channel) + _hash32(step)
     out = np.empty((len(ids), n))
-    for k, i in enumerate(ids):
+    for k, (i, done) in enumerate(zip(ids, np.broadcast_to(skip, len(ids)), strict=True)):
         prng.seed((base + int(i)) % (1 << 32))
-        prng.rand(skip)
+        prng.rand(done)
         out[k] = prng.normal(size=n)
     return out
 
@@ -155,14 +156,27 @@ class Replay:
                 rows = self._vehicles(df) if name == "vehicles" else self._tours(df, step)
                 rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
                 rows = rows.select([e.key, *e.attrs])
-                have = world.snapshot(YEAR).raw(name).height
-                (world.update if have else world.add)(name, rows, YEAR)
+                world.add(name, rows, YEAR)  # in place of those an earlier check made
             else:
                 world.update(name, rows, YEAR)
             for column, link in LINKS[name].items():
                 if column in df.columns:
                     to = df.filter(pl.col(column) > 0)
                     world.link(f"{name}.{link}", to[e.key].to_numpy(), to[column].to_numpy(), YEAR)
+        self._participants(step)
+
+    def _participants(self, step: str) -> None:
+        """Who goes on each joint tour, once ActivitySim has chosen them."""
+        df, world = self.ref.table("joint_tour_participants", step, before=True), self.cg.world
+        if df is None:
+            return
+        world.add("tour_participants", df.select("participant_id", "participant_num"), YEAR)
+        for source, column, target in (
+            ("tour_participants.tour", "participant_id", "tour_id"),
+            ("tour_participants.person", "participant_id", "person_id"),
+            ("tours.participants", "tour_id", "person_id"),
+        ):
+            world.link(source, df[column].to_numpy(), df[target].to_numpy(), YEAR)
 
     @staticmethod
     def _vehicles(df: pl.DataFrame) -> pl.DataFrame:
@@ -186,9 +200,10 @@ class Replay:
             for c in ("vehicle_occup_1", "vehicle_occup_2", "vehicle_occup_3.5")
         )
 
-    def bind(self, label: str, draws=None):
+    def bind(self, label: str, draws=None, picks=None, only=None):
         """A model bound to the tables as they are. draws: chooser columns in place of random ones,
-        worked out from the choosers' ids."""
+        worked out from the choosers' ids. picks: from the bound sample model, the sample and the
+        random columns that go with it. only: these choosers."""
         pkg = self.packages["activitysim"]
         step = next(s for s in pkg.steps if s.label == label)
         model, compiled = self.cg.model(step)
@@ -197,7 +212,18 @@ class Replay:
         if draws is not None:
             ids = choosers[self.cg.declarations.entities[model.choosers].key].to_numpy()
             choosers = choosers.with_columns(pl.Series(name, v) for name, v in draws(ids).items())
-        bound = compiled.bind(snap.context(model.choosers, choosers=choosers, table=ctx.table), choosers)
+        data = snap.context(model.choosers, choosers=choosers, table=ctx.table)
+        if model.alternatives_from and model.alternatives_from not in data.tables:
+            e = self.cg.declarations.entities[model.alternatives_from]
+            data = data.with_table(e.name, ctx.table(e.name), e.key)
+        if picks is not None or only is not None:
+            choosers = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
+        if only is not None:
+            choosers = choosers.filter(pl.col(self.cg.declarations.entities[model.choosers].key).is_in(only))
+        if picks is not None:
+            counts, prob, columns = picks(compiled.submodels[SAMPLE_KEY].bind(data, choosers, apply_filter=False))
+            choosers, picks = choosers.with_columns(pl.Series(n, v) for n, v in columns.items()), (counts, prob)
+        bound = compiled.bind(data, choosers, picks=picks)
         return model, np.asarray(bound.ids), bound
 
 
@@ -222,6 +248,39 @@ def plain(step_name: str, column: str, label: str | None = None, table: str = "p
     return check
 
 
+def two_zone_picks(zones: pl.DataFrame, sample, size: np.ndarray, closed: np.ndarray, rand, draws: int = 30):
+    """ActivitySim's sample for a destination model with two zone levels, from the sample model
+    bound by choicegraph: draw large zones by their summed size, then in each a small zone by its
+    size. size and closed (by shadow pricing) are (choosers, small zones); rand(i, n) gives n
+    uniform draws of chooser i. Returns the times each small zone was drawn, the probability
+    ActivitySim corrects for, and how many draws each chooser used."""
+    taz, at = np.unique(zones["TAZ"].to_numpy(), return_inverse=True)
+    order = np.lexsort((zones["zone_id"].to_numpy(), at))  # small zones by large zone, then number
+    U = sample.utilities() - np.log1p(size)  # what distance adds is the same across a large zone
+    counts, prob, used = np.zeros(size.shape, dtype=np.int64), np.ones(size.shape), np.zeros(len(size), dtype=int)
+    for i in range(len(size)):
+        total = np.bincount(at, weights=size[i], minlength=len(taz))
+        open_size = np.where(closed[i], 0, size[i])
+        left = np.bincount(at, weights=open_size, minlength=len(taz))
+        kept = np.flatnonzero(total > 0)
+        dist = np.full(len(taz), -np.inf)
+        dist[at[size[i] > 0]] = U[i, size[i] > 0]
+        u = np.where(left[kept] > 0, dist[kept] + np.log1p(total[kept]), -np.inf)
+        p = np.exp(u - u.max())
+        p /= p.sum()
+        n = min(draws, len(kept))
+        used[i] = 2 * n
+        r = rand(i, 2 * n)
+        drawn = np.sort(np.searchsorted(np.cumsum(p), r[:n], side="right").clip(max=len(kept) - 1))
+        for k, u2 in zip(drawn, r[n:], strict=True):
+            small = order[(at[order] == kept[k]) & (size[i][order] > 0)]
+            q = open_size[small] / left[kept[k]]
+            j = int(np.argmax(np.cumsum(q) - u2 > 0))
+            counts[i, small[j]] += 1
+            prob[i, small[j]] = p[k] * q[j]
+    return counts, prob, used
+
+
 def mode(step_name: str):
     """A check of a tour mode choice: the logsums and the choices."""
 
@@ -241,6 +300,25 @@ def mode(step_name: str):
     return check
 
 
+# ---------------------------------------------------------------- joint and non-mandatory tours
+def numbered(step_name: str, column: str, table: str):
+    """A check of a model that chooses a row of an alternatives table. The rows must be in the
+    order ActivitySim had them, and the same people must choose."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        _, ids, bound = run.bind(model)
+        if (np.diff(bound.alt_ids) <= 0).any():
+            raise SystemExit(f"{model}: the alternatives are not in file order")
+        ours = bound.alt_ids[choose(bound.probabilities(), uniform(table, step_name, ids))]
+        key = run.cg.declarations.entities[table].key
+        theirs = run.ref.table(table, step_name).select(key, pl.col(column).fill_null(0))
+        got = theirs.join(pl.DataFrame({key: ids, "ours": ours}), on=key, how="left")
+        return len(ids), got.filter(pl.col("ours").fill_null(0) != pl.col(column)).height
+
+    return check
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -252,6 +330,9 @@ CHECKS = {
     "free_parking": plain("free_parking", "free_parking_at_work", "free"),
     "telecommute_frequency": plain("telecommute_frequency", "telecommute_frequency"),
     "telecommute_status": plain("telecommute_status", "is_telecommuting", "telecommuting"),
+    "joint_tour_frequency_composition": numbered(
+        "joint_tour_frequency_composition", "joint_tour_frequency_composition", "households"
+    ),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 
