@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run CI's checks (.github/workflows/tests.yml) in Linux Docker containers.
+# CI lints on Python 3.13; here lint runs on 3.11, so only 3.11 and 3.12 are used.
 #
-#     scripts/container_checks.sh              # all three jobs
-#     scripts/container_checks.sh 3.11         # one job: 3.13 is lint, 3.11 and 3.12 are tests
+#     scripts/container_checks.sh              # both versions
+#     scripts/container_checks.sh 3.11         # one of them: 3.11 also lints, 3.12 also measures coverage
 #
 # Each job runs on a copy of the checkout (tracked and new files, not ignored ones),
 # so it sees what CI would see and writes nothing back. Extra pytest options go in
@@ -12,15 +13,14 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 jobs=("$@")
-[ ${#jobs[@]} -gt 0 ] || jobs=(3.13 3.11 3.12)
+[ ${#jobs[@]} -gt 0 ] || jobs=(3.11 3.12)
 
 # Keep these in step with tests.yml.
 steps_for() {
   case "$1" in
-    3.13) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" ;;
+    3.11) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
     3.12) printf '%s\n' "pytest -q -rs --runslow --cov ${PYTEST_ARGS:-}" ;;
-    3.11) printf '%s\n' "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
-    *) echo "no CI job runs Python $1 (choose 3.11, 3.12 or 3.13)" >&2; return 1 ;;
+    *) echo "choose Python 3.11 or 3.12, not $1" >&2; return 1 ;;
   esac
 }
 
