@@ -46,6 +46,9 @@ steps:
     spec: models/joint_tour_frequency_composition.yaml
   - use: activitysim.external_joint_tour_identification
     spec: models/external_tour_identification.yaml
+  - use: activitysim.joint_tour_participation
+    spec: models/joint_tour_participation.yaml
+    with: {force: true}   # FORCE_PARTICIPATION
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml

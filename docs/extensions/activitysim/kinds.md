@@ -280,6 +280,9 @@ reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM
   with: {participate: participate, max_iterations: 5000}   # the alternative that means going
 ```
 
+With `force: true`, a tour whose party still doesn't fit after `max_iterations` draws takes
+every candidate who could go (a probability above 0), in place of an error.
+
 ## start_end
 
 Each tour's start and end, from a spec whose alternatives are named `<start>_<end>`

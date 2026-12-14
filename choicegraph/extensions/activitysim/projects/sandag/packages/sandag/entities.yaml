@@ -147,6 +147,7 @@ entities:
       num_travel_active_driving_age_students: count(members, ptype == 6 and travel_active)
       num_travel_active_pre_driving_age_school_kids: count(members, ptype == 7 and travel_active)
       num_travel_active_pre_school_kids: count(members, ptype == 8 and travel_active)
+      num_hh_joint_tours: sum(members, num_joint_tours_led)
   persons:
     key: person_id
     attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2, time_factor_work_draw, time_factor_nonwork_draw,
@@ -221,6 +222,8 @@ entities:
       has_school_kid_at_home: household.n_school_kid_at_home - (ptype == 7 and cdap_activity == 'H') > 0
       # transit_pass_subsidy_preprocessor.csv
       transit_to_work_available: where(work_zone > 0, skim('WALK_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) > 0, False)
+      # joint and non-mandatory tours
+      num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person: its point person, then participant 1
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG, vehicle_year]

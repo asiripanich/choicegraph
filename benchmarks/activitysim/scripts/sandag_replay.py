@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -29,6 +30,7 @@ import polars as pl
 import choicegraph
 from choicegraph.core.project import StepContext
 from choicegraph.engine import SAMPLE_KEY
+from choicegraph.extensions.activitysim.participation import candidates, fits
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
@@ -319,6 +321,33 @@ def numbered(step_name: str, column: str, table: str):
     return check
 
 
+def participation(run: Replay, model: str) -> tuple[int, int]:
+    """Who goes on each joint tour: every candidate draws, and those of the tours whose party does
+    not fit draw again, each time with ActivitySim's next draw."""
+    step_name = "joint_tour_participation"
+    run.before(step_name)
+    world = run.cg.world
+    cand = candidates(SimpleNamespace(project=run.cg, table=world.snapshot(YEAR).table))
+    ids = cand["participant_id"].to_numpy()
+    world.add("tour_participants", cand.select("participant_id", pl.lit(None).alias("participant_num")), YEAR)
+    world.link("tour_participants.tour", ids, cand["tour_id"].to_numpy(), YEAR)
+    world.link("tour_participants.person", ids, cand["person_id"].to_numpy(), YEAR)
+    _, bound_ids, bound = run.bind(model)
+    cand = pl.DataFrame({"participant_id": bound_ids}).join(cand, on="participant_id", maintain_order="left")
+    tour, adult, party = (cand[c].to_numpy() for c in ("tour_id", "adult", "composition"))
+    p = bound.probabilities()
+    going, todo, rounds = np.zeros(len(tour), dtype=bool), np.unique(tour), 0
+    while todo.size:
+        again = np.isin(tour, todo)
+        u = uniform("joint_tour_participants", step_name, bound_ids[again], skip=rounds)
+        going[again] = choose(p[again], u) == 0
+        todo, rounds = todo[~fits(tour, adult, party, going, todo)], rounds + 1
+    theirs = run.ref.table("joint_tour_participants", step_name)["participant_id"].to_numpy()
+    free = ((p > 0) & (p < 1)).all(axis=1)
+    print(f"  {free.sum()} candidates were free to go or stay; {rounds} rounds of draws")
+    return len(tour), int((going != np.isin(bound_ids, theirs)).sum())
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -336,6 +365,7 @@ CHECKS = {
     "external_joint_tour_identification": plain(
         "external_joint_tour_identification", "is_external_tour", "external", "tours"
     ),
+    "joint_tour_participation": participation,
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 
