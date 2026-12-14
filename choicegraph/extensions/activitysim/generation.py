@@ -83,7 +83,6 @@ def generation(step, model, compiled):
         year=step.year,
         streams=step.project.streams,
         kind=step.mode,
-        explain=step.step.options.get("explain", True),
         entity=entity,
     )
     if entity is None:

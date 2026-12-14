@@ -70,12 +70,14 @@ from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
+from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
 from .store import World
 
 if TYPE_CHECKING:
     from ..joint import JointSpec
 
 KINDS = ("micro", "fractional")
+REASONS_OPTION = "log.reasons"  # the run option that sets log: reasons: for one run
 
 
 @dataclass
@@ -92,6 +94,7 @@ class ProjectDecl:
     years: tuple[int, int] | None = None  # first and last simulated year
     chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
+    reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -126,6 +129,7 @@ class ProjectDecl:
                 parse_years(run.get("years"), base_year),
                 chunk_mb(raw.get("chunk_mb"), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
+                _parse_log(raw.get("log"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -133,6 +137,15 @@ class ProjectDecl:
         for name in packages or self.packages:
             decl.add(load_package(package_roots(self.root, name)))
         return decl
+
+
+def _parse_log(raw, where: str) -> Reasons:
+    """The log: block of project.yaml: reasons: (all, none, 1%, {households: [...]})."""
+    if raw is None:
+        return AUTO
+    if not isinstance(raw, dict) or set(raw) - {"reasons"}:
+        raise SpecError(f"{where}: log: takes reasons: (all, none, a percent such as 1%, or {{households: [ids]}})")
+    return parse_reasons(raw.get("reasons"), f"{where}: log")
 
 
 def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
@@ -236,6 +249,10 @@ class Project:
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
+        # --option log.reasons=all sets whose reasons are kept for this run, over project and models
+        override = data_options.pop(REASONS_OPTION, None)
+        self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
+        self._auto: Reasons | None = None  # log: reasons: auto, as all or a sample for this world
         self.options = {**decl.options, **data_options}
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build and decl.data:
@@ -302,6 +319,27 @@ class Project:
             i += 1
         return out
 
+    def reasons_setting(self, step: StepDecl) -> Reasons:
+        """Whose reasons a model step logs: --option log.reasons, else the model's own
+        reasons:, else project.yaml's log: reasons:, with auto settled on this world."""
+        model = self.model(step)[0]
+        own = (
+            model.spec.reasons
+            if isinstance(model, EntityChoice)
+            else model.reasons
+            if isinstance(model, ChoiceModel)
+            else None
+        )
+        setting = self.reasons_override or own or self.decl.reasons
+        if setting.mode == "auto":
+            if self._auto is None:
+                self._auto = resolve_auto(setting, self.world, self.decl.base_year)
+            setting = self._auto
+        return setting
+
+    def reasons_scope(self, step: StepDecl, year: int) -> Scope:
+        return Scope(self.reasons_setting(step), self.world, year)
+
     def _run_step(self, pkg: PackageDecl, step: StepDecl, year: int, mode: str) -> ChoiceResult | None:
         ctx = StepContext(self, pkg, step, year, mode)
         if step.kind == "python":
@@ -310,7 +348,10 @@ class Project:
         if step.kind == OD_MATRICES:
             self._run_od(ctx)
             return None
-        with chunked(step.options.get("chunk_mb", self.decl.chunk_mb)):  # a step's own budget wins
+        with (
+            chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
+            logging_reasons(self.reasons_scope(step, year)),
+        ):
             return self._run_model(ctx)
 
     def _run_loop(self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str) -> list[ChoiceResult]:
@@ -419,7 +460,6 @@ class Project:
     def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:
         step, year = ctx.step, ctx.year
         model, compiled = self.model(step)
-        explain = step.options.get("explain", True)
         snap = self.world.snapshot(year)
         if "kind" in step.options:  # an extension's model kind runs the project's spec
             result = find_kind(step.options["kind"])(ctx, model, compiled)
@@ -445,7 +485,6 @@ class Project:
                 year=year,
                 streams=self.streams,
                 kind=ctx.mode,
-                explain=explain,
                 table=ctx.table,
             )
         elif isinstance(model, EntityChoice):
@@ -459,7 +498,6 @@ class Project:
                 year=year,
                 streams=self.streams,
                 kind=ctx.mode,
-                explain=explain,
                 table=ctx.table,
             )
         elif model.sequence is not None and model.sequence.timetable is None:
@@ -485,7 +523,6 @@ class Project:
                     year=year,
                     streams=self.streams,
                     kind=ctx.mode,
-                    explain=explain,
                     entity=entity,
                 )
         self.log.record(
@@ -702,7 +739,6 @@ class Project:
             alts,
             year=ctx.year,
             streams=self.streams,
-            explain=ctx.step.options.get("explain", True),
             members=members,
             last=last,
         )
@@ -729,7 +765,6 @@ class Project:
             if model.alternatives_table is None and model.alternatives_from in self.declarations.entities
             else None
         )
-        explain = ctx.step.options.get("explain", True)
         parts = []
         for r in sorted(first[seq.rounds].drop_nulls().unique().to_list()):
             snap = self.world.snapshot(year)  # what the rounds before stored
@@ -737,9 +772,7 @@ class Project:
             data = snap.context(chooser, choosers=choosers, table=ctx.table)
             if entity is not None and entity not in data.tables:  # alternatives from a table like vehicle_types
                 data = data.with_table(entity, ctx.table(entity), self.declarations.entities[entity].key)
-            res = run_named(
-                compiled, data, choosers, year=year, streams=self.streams, kind="micro", explain=explain, entity=entity
-            )
+            res = run_named(compiled, data, choosers, year=year, streams=self.streams, kind="micro", entity=entity)
             if len(res.keys) == 0:
                 continue
             if seq.keep:

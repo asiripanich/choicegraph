@@ -24,6 +24,37 @@ A second table, the **reasons**, holds for each chosen option and utility term t
 term's value at the chosen option minus its probability-weighted mean over all
 options. That is what `explain` reads.
 
+## Whose reasons are kept
+
+Reasons come to about five rows per choice, so a run with 20 million trips would keep
+about 600 million. `log: reasons:` in `project.yaml` chooses whose reasons are kept;
+choices and probabilities are logged for everyone either way.
+
+```yaml
+log:
+  reasons: all                         # every chooser
+  # reasons: 1%                        # a fixed sample of households
+  # reasons: {households: [1001, 1002]} # these households
+  # reasons: none                      # no reasons
+```
+
+A sample or a list of households keeps every chooser linked to those households:
+their persons, the persons' tours, and so on through the links the packages declare,
+in every model and year. The sample is keyed by household alone, not by the project's
+`seed`, so the same households are explained in every run and scenario and two runs
+can be compared household by household. A chooser with no link to households, such
+as a firm, is sampled on its own key; a list of households keeps none of them.
+
+Without `log: reasons:`, a run whose base year has at most 100,000 households keeps
+everyone's reasons, and a bigger run keeps a 1% sample.
+
+A model's spec can set its own `reasons:` with the same values, which wins for that
+model. `choicegraph run --option log.reasons=all` sets it for one run, over both
+(`=1%`, `=none`, or `="{households: [1001]}"` work too).
+
+When reasons cover only some of the choices asked about, `explain` says so: "(from
+the 33 of 163 choices whose reasons were kept)".
+
 ## Views
 
 `log.view("tour_mode", year=2031)` gives one row per tour with its chosen mode and
@@ -69,4 +100,6 @@ Designed, not built yet:
 
 - Models that run in rounds (scheduling, trip destination) record each round under
   its own name in the same year.
+- `explain` rebuilds the reasons of a chooser whose reasons were not kept, from the
+  saved world, in place of storing them.
 :::

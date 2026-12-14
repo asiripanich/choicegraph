@@ -386,6 +386,7 @@ class LogQuery:
             )
         else:
             terms = pl.DataFrame(schema={"term": pl.String, "mean": pl.Float64})
+        explained = reasons.select("run", "year", "model", "key", "option").unique()
         models = df["model"].unique().to_list()
         chooser = self.log.models[models[0]].chooser if len(models) == 1 else "choosers"
         what = self._describe()
@@ -393,8 +394,10 @@ class LogQuery:
         text = f"{count} {chooser} chose {what}" if what else f"{count} {chooser} made the {', '.join(models)} choice"
         if terms.height:
             text += "; top reasons: " + ", ".join(f"{t} {v:+.1f}" for t, v in terms.head(top).iter_rows())
+            if explained.height < df.height:  # log: reasons: kept a sample or chosen households
+                text += f" (from the {explained.height:,} of {df.height:,} choices whose reasons were kept)"
         elif n:
-            text += " (no reasons were logged for these choices)"
+            text += " (no reasons were kept for these choices; see log: reasons: in project.yaml)"
         return Explanation(text, terms, n)
 
     def _describe(self) -> str:

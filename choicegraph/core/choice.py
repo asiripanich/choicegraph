@@ -33,7 +33,7 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -62,6 +62,7 @@ from ..spec import (
 from . import expr as cexpr
 from .capacity import Capacity, CapacityResult, balance
 from .match import Match, stable_match
+from .reasons import keep_mask
 
 _TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 ALT = "_alt"
@@ -254,6 +255,7 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
         "coefficients",
         "parameters",
         "description",
+        "reasons",
     }
     if unknown:
         raise SpecError(f"{name}: unknown keys {sorted(unknown)}")
@@ -284,6 +286,10 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
             f"{name}.match.reply",
         )
         match = Match(match.reply, match.by, reply, tuple(reply_measures))
+    if "reasons" in raw:
+        from .reasons import parse_reasons
+
+        spec = replace(spec, reasons=parse_reasons(raw["reasons"], name))
     model = EntityChoice(spec, chooser, cfilter, alts, afilter, measures, cap, source, match)
     model.inline_parameters = coefficients if isinstance(coefficients, dict) else None
     return model
@@ -403,13 +409,16 @@ class ChoiceResult:
 
 
 def _reasons(X, beta, fixed, P, rows, cols, names, extra: dict | None = None) -> pl.DataFrame:
-    """Per logged row, each term's value at the option minus its expected value."""
-    EX = np.einsum("njk,nj->nk", X, P)  # expected data per chooser
+    """Per logged row, each term's value at the option minus its expected value.
+    Only the choosers in rows are summed over, so a sampled log costs a sample's work."""
+    need, inv = np.unique(rows, return_inverse=True)
+    Pn = P[need]
+    EX = np.einsum("njk,nj->nk", X[need], Pn)[inv]  # expected data per logged row's chooser
     at = X[rows, cols, :]
-    r = (at - EX[rows]) * beta[rows]
+    r = (at - EX) * beta[rows]
     cols_out = {n: r[:, k] for k, n in enumerate(names)}
     if fixed is not None and np.any(fixed):
-        cols_out["fixed"] = fixed[rows, cols] - np.einsum("nj,nj->n", fixed, P)[rows]
+        cols_out["fixed"] = fixed[rows, cols] - np.einsum("nj,nj->n", fixed[need], Pn)[inv]
     for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant, or shadow prices
         if by_alt and np.ndim(vals) == 2:  # per chooser and alternative
             v = vals[rows, cols] - np.einsum("nj,nj->n", P[rows], vals[rows])
@@ -453,7 +462,6 @@ def _finish(
     beta,
     fixed,
     names,
-    explain,
     option_values,
     extra=None,
     redraw=None,
@@ -472,10 +480,12 @@ def _finish(
     else:
         raise ValueError("mode must be 'micro' or 'fractional'")
     reasons = None
-    if explain:
-        r = _reasons(X, beta, fixed, P, rows, j, names, extra)
+    keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (log: reasons:)
+    rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
+    if len(rr):
+        r = _reasons(X, beta, fixed, P, rr, jr, names, extra)
         reasons = r.with_columns(
-            key=pl.Series(bound_ids[rows]).gather(r["row"]), option=pl.Series(option_values[j]).gather(r["row"])
+            key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(option_values[jr]).gather(r["row"])
         ).drop("row")
     return ChoiceResult(
         model, chooser, bound_ids[rows], option_values[j], P[rows, j], LS[rows], weight, kind, reasons=reasons, **kw
@@ -535,7 +545,6 @@ def run_named(
     year: int,
     streams: RandomStreams,
     kind: str = "micro",
-    explain: bool = True,
     weight: str = "weight",
     entity: str | None = None,
     redraw=None,
@@ -575,7 +584,6 @@ def run_named(
                         year=year,
                         streams=streams,
                         kind=kind,
-                        explain=explain,
                         weight=weight,
                         entity=entity,
                         redraw=redraw,
@@ -608,7 +616,6 @@ def run_named(
             bound.beta,
             bound.fixed,
             names,
-            explain,
             alt_ids,
             extra,
             redraw=redraw,
@@ -631,7 +638,6 @@ def run_named(
         bound.beta,
         bound.fixed,
         names,
-        explain,
         np.arange(len(labels)),
         extra,
         labels=labels,
@@ -676,7 +682,6 @@ def run_entity(
     year: int,
     streams: RandomStreams,
     kind: str = "micro",
-    explain: bool = True,
     table=None,
 ) -> ChoiceResult:
     """A choice among entities, with capacity balancing when the spec asks for it."""
@@ -744,7 +749,6 @@ def run_entity(
         bound.beta,
         bound.fixed,
         names,
-        explain,
         alt_ids,
         extra,
         alternatives=model.alternatives,
@@ -767,7 +771,6 @@ def run_match(
     year: int,
     streams: RandomStreams,
     kind: str = "micro",
-    explain: bool = True,
     table=None,
 ) -> ChoiceResult:
     """A choice among entities with match:, solved as a stable matching (core/match.py).
@@ -846,10 +849,12 @@ def run_match(
             P = ex / ex.sum(axis=1, keepdims=True)
             LS = (top + np.log(ex.sum(axis=1, keepdims=True)))[:, 0]
         reasons = None
-        if explain:
-            r = _reasons(bound.X, bound.beta, bound.fixed, np.nan_to_num(P), rows, cols, names)
+        keep = keep_mask(model.chooser, a_ids[rows])  # whose reasons the log keeps (log: reasons:)
+        rr, cr = (rows, cols) if keep is None else (rows[keep], cols[keep])
+        if len(rr):
+            r = _reasons(bound.X, bound.beta, bound.fixed, np.nan_to_num(P), rr, cr, names)
             reasons = r.with_columns(
-                key=pl.Series(a_ids[rows]).gather(r["row"]), option=pl.Series(b_ids[cols]).gather(r["row"])
+                key=pl.Series(a_ids[rr]).gather(r["row"]), option=pl.Series(b_ids[cr]).gather(r["row"])
             ).drop("row")
         w = bound.choosers["weight"].to_numpy().astype(float)
         parts.append(

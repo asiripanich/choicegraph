@@ -68,7 +68,6 @@ def participation(step, model, compiled):
         year=step.year,
         streams=step.project.streams,
         kind="micro",
-        explain=step.step.options.get("explain", True),
         redraw=redraw,
     )
     _keep_participants(step, cand, result.keys[result.options == yes])
