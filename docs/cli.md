@@ -138,6 +138,9 @@ $ choicegraph run examples/urban --packages travel --years 2025 --mode fractiona
 | `--no-base` | skip the base-year packages |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
+
+With `--out` the folder also holds the world, the choice log and each package's
+[summaries](models/summaries.md) as `summaries/<name>.csv`.
 | `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
 | `-q` | no progress output |
 
@@ -205,13 +208,13 @@ One row per alternative and one column per name in the spec's
 
 ```console
 $ choicegraph schema examples/urban --vscode
-wrote 5 schemas to examples/urban/.choicegraph/schemas
+wrote 6 schemas to examples/urban/.choicegraph/schemas
 set yaml.schemas in examples/urban/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
-`--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`, model specs, and an
-extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
+`--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
+`summaries.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.

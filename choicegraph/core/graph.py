@@ -229,7 +229,11 @@ def _schema_problems(root: Path, decl: Declarations, names: list[str]) -> list[s
             roots = package_roots(root, name)
         except SpecError:
             continue  # reported when the package is loaded
-        for fname, kind in (("package.yaml", "package"), ("entities.yaml", "entities")):
+        for fname, kind in (
+            ("package.yaml", "package"),
+            ("entities.yaml", "entities"),
+            ("summaries.yaml", "summaries"),
+        ):
             found = next((r / fname for r in roots if (r / fname).exists()), None)
             if found is not None:
                 files.append((found, kind))
@@ -358,6 +362,10 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
             readers = [e for e in g.edges if e.kind == "reads" and e.src == f"m:{r}" and e.dst.startswith(f"s:{name}:")]
             if not readers:
                 g.problems.append(f"package {name} lists {r} under reads but no model in it reads it")
+    for name in names:
+        pkg = decl.packages.get(name)
+        if pkg is not None:
+            _check_summaries(g, decl, pkg, made)
     for m in decl.measures.values():
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
@@ -663,6 +671,26 @@ def _add_od_step(
             g.problems.append(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
     if o.get("mode") and o["mode"] not in made.get(MODELS, set()):
         g.problems.append(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
+
+
+def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made: dict[str, set[str]]) -> None:
+    """summaries.yaml: its tables are declared, its columns are there after the run
+    and its Python functions exist."""
+    for s in pkg.summaries.values():
+        where = f"{pkg.name}/summaries.yaml: summaries.{s.name}"
+        for table in s.reads or [s.table]:
+            if table not in decl.entities:
+                g.problems.append(f"{where}: {table!r} is not a declared table")
+        if s.function is not None:
+            if not _scan_function(pkg, s.function).found:
+                g.problems.append(f"{where}: python function {s.function!r} not found in the package folder")
+        elif s.table in decl.entities:
+            known = _known(decl, s.table) | made.get(s.table, set()) | made.get("*", set())
+            for col in s.columns():
+                if col not in known:
+                    g.problems.append(
+                        f"{where}: reads {s.table}.{col}, which {s.table} does not declare and no step makes"
+                    )
 
 
 def _python_edges(
