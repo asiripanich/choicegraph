@@ -264,6 +264,15 @@ def test_a_run_starts_from_a_saved_run(tmp_path, method):
     assert cg.view("persons", 2025).equals(base.view("persons", 2025))
 
 
+def test_a_run_without_its_world_still_keeps_its_prices(tmp_path):
+    proj = make(tmp_path, WITH.format("ctramp", ""))
+    base = choicegraph.open(proj, **{"outputs.saved_run": False})
+    base.simulate()
+    folder = base.save(tmp_path / "runs" / "base")
+    assert not (folder / "world").exists()
+    assert (folder / "shadow_prices" / "workplace_location_2025.parquet").exists()
+
+
 def test_saved_prices_for_some_zones_and_segments(tmp_path):
     proj = make(tmp_path, WITH.format("ctramp", ", max_iterations_saved: 1"))
     _, base = counts(proj)

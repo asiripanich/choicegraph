@@ -36,6 +36,7 @@ from __future__ import annotations
 import importlib.util
 import inspect
 import json
+import shutil
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -81,6 +82,7 @@ from .decl import (
 from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
+from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .reasons import AUTO, Reasons, Scope, link_path, logging_reasons, parse_reasons, resolve_auto
 from .store import World
@@ -90,6 +92,7 @@ if TYPE_CHECKING:
     from ..joint import JointSpec
 
 KINDS = ("micro", "fractional")
+SAVED_RUN_OPTION = "outputs.saved_run"  # the run option that sets outputs: saved_run: for one run
 REASONS_OPTION = "log.reasons"  # the run option that sets log: reasons: for one run
 
 
@@ -109,6 +112,7 @@ class ProjectDecl:
     skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
     reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
+    outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -145,6 +149,7 @@ class ProjectDecl:
                 parse_catalog(raw.get("skims"), "project.yaml"),
                 _parse_log(raw.get("log"), "project.yaml"),
                 _parse_method(raw.get("method"), "project.yaml"),
+                parse_outputs(raw.get("outputs"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -278,6 +283,10 @@ class Project:
         # --option log.reasons=all sets whose reasons are kept for this run, over project and models
         override = data_options.pop(REASONS_OPTION, None)
         self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
+        saved_run = data_options.pop(SAVED_RUN_OPTION, None)  # --option outputs.saved_run=false
+        self.outputs = decl.outputs
+        if saved_run is not None:
+            self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
         self._auto: Reasons | None = None  # log: reasons: auto, as all or a sample for this world
         self.options = {**decl.options, **data_options}
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
@@ -909,10 +918,12 @@ class Project:
                 new = have.select(e.key, *rest).update(new, on=e.key, how="full")
             self.attach(model.choosers, year, new)
 
-    def view(self, entity: str, year: int) -> pl.DataFrame:
-        """The entity as of `year`, with the columns that this year's choices made."""
+    def view(self, entity: str, year: int, derived: set[str] | None = None) -> pl.DataFrame:
+        """The entity as of `year`, with the columns that this year's choices made.
+        derived: the derived columns to work out (None: all of them); others may be there."""
         e = self.declarations.entities[entity]
-        df = self.world.snapshot(year).table(entity)
+        snap = self.world.snapshot(year)
+        df = snap.table(entity) if derived is None else snap.columns(entity, derived)
         for column, (model, label) in self._views.get((year, entity), {}).items():
             v = self.log.view(model, year=year, run=self.run_id, name=column).select("key", column)
             if label is not None:  # as: {relocating: move} -> True / False
@@ -956,13 +967,19 @@ class Project:
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path) -> Path:
         """The world, the choice log and the view columns, so a run can be
-        queried later (choicegraph explain) without running it again, and the
-        run's summaries as summaries/<name>.csv. Shadow prices go in
-        shadow_prices/<model>_<year>.parquet, for a later run to start from."""
+        queried later (choicegraph explain) without running it again, the run's
+        summaries as summaries/<name>.csv and the tables outputs: names. With
+        outputs: saved_run: false, the world and the choices are left out. Shadow
+        prices always go in shadow_prices/<model>_<year>.parquet, for a later run to start from."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
-        self.world.save(folder / "world")
-        self.log.save(folder / "log")
+        if self.outputs.saved_run:
+            self.world.save(folder / "world")
+            self.log.save(folder / "log")
+        else:
+            if (folder / "world").exists():  # an earlier run's, which this one replaces
+                shutil.rmtree(folder / "world")
+            self.log.save_record(folder / "log")
         views = [
             {"year": y, "entity": e, "column": c, "model": m, "label": label}
             for (y, e), cols in self._views.items()
@@ -974,6 +991,7 @@ class Project:
                     "project": str(self.decl.root.resolve()),
                     "packages": self.packages,
                     "run_id": self.run_id,
+                    "saved_run": self.outputs.saved_run,
                     "options": self.options,
                     "sample_rates": self.world.sample_rates,
                     "views": views,
@@ -986,6 +1004,7 @@ class Project:
             if result.shadow is not None:
                 (folder / "shadow_prices").mkdir(exist_ok=True)
                 result.shadow.write_parquet(folder / "shadow_prices" / f"{model}_{year}.parquet")
+        write_tables(self, self.outputs, folder)
         tables = self.summaries()
         if tables:
             (folder / "summaries").mkdir(exist_ok=True)
@@ -998,6 +1017,11 @@ class Project:
         """A saved run, ready to query. Skims are not saved, so it cannot run on."""
         folder = Path(folder)
         meta = json.loads((folder / "run.json").read_text())
+        if not meta["saved_run"]:
+            raise DataError(
+                f"{folder} was run with outputs: saved_run: false, so it has no world or choices to read; "
+                f"its tables, summaries and matrices are in the folder"
+            )
         project = cls(ProjectDecl.load(meta["project"]), meta["packages"], meta["run_id"], build=False)
         project.world = World.load(folder / "world", project.declarations)
         project.world.sample_rates = meta["sample_rates"]

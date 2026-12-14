@@ -371,6 +371,18 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
         pkg = decl.packages.get(name)
         if pkg is not None:
             _check_summaries(g, decl, pkg, made)
+    if set(names) == set(pdecl.packages):  # some of the packages may not have every table
+        for table, columns in pdecl.outputs.tables.items():
+            if table not in decl.entities:
+                g.problems.append(f"project.yaml: outputs.tables: {table!r} is not a declared table")
+                continue
+            known = _known(decl, table) | made.get(table, set()) | made.get("*", set())
+            for col in columns or ():
+                if col not in known:
+                    g.problems.append(
+                        f"project.yaml: outputs.tables.{table}: no column {col!r}; {table} does not declare it "
+                        f"and no step makes it"
+                    )
     for m in decl.measures.values():
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")

@@ -155,7 +155,8 @@ $ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode
 | `--no-base` | skip the base-year packages |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
-| `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
+| `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
+| `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |
 | `-q` | no progress output |
 
 With `--out` the folder holds the world, the choice log and each package's
