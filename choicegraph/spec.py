@@ -196,6 +196,14 @@ class Alternative:
 
 
 @dataclass(frozen=True)
+class Key:
+    """A name under keys: for a data reference that indexes coefficients."""
+
+    ref: Ref
+    values: tuple[str, ...] | None = None  # every value the data takes, if declared
+
+
+@dataclass(frozen=True)
 class Nest:
     name: str
     scale: str  # key into ChoiceModel.effective (0 < mu <= 1)
@@ -357,6 +365,7 @@ class ChoiceModel:
     # ---- introspection used by the engine and by tooling -----------------
     # the utilities: items as written
     written: tuple[str, ...] = field(default=(), compare=False, repr=False)
+    keys: dict[str, Key] = field(default_factory=dict, compare=False)
 
     @property
     def kind(self) -> str:
@@ -551,7 +560,41 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
 
 
 # ================================================================ parsing
-def _parse_shadow_price(raw, where: str, locals_, used: set[str]) -> ShadowPrice | None:
+def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
+    """keys: {name: ns.column} or {name: {from: ns.column, values: [...]}}."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}.keys: give a mapping, such as {{purpose: chooser.tour_purpose}}")
+    out: dict[str, Key] = {}
+    for name, body in raw.items():
+        at = f"{where}.keys.{name}"
+        name = str(name)
+        if not name.isidentifier() or name in (ALT, PARAM, *NAMESPACES):
+            raise SpecError(f"{at}: not a valid key name")
+        if name in attributes:
+            raise SpecError(f"{at}: {name!r} is an attribute too; give the key or the attribute another name")
+        values = None
+        if isinstance(body, dict):
+            if set(body) != {"from", "values"}:
+                raise SpecError(f"{at}: write a data reference, or from: and values:")
+            body, listed = body["from"], body["values"]
+            if not (isinstance(listed, list) and listed and all(isinstance(v, str | int | float) for v in listed)):
+                raise SpecError(f"{at}.values: give a list of the values the data takes")
+            values = tuple(str(v) for v in listed)
+            if len(set(values)) != len(values):
+                raise SpecError(f"{at}.values: a value is listed twice")
+        ref = _parse_ref(body, at)
+        if ref.ns in ("dest", "orig", "od", "do", "logsum", "alt"):
+            raise SpecError(f"{at}: a key indexes a coefficient per chooser, so it reads the chooser, not {ref}")
+        twice = [n for n, k in out.items() if k.ref == ref and values and k.values]
+        if twice:
+            raise SpecError(f"{at}: keys.{twice[0]} declares values for {ref} already")
+        out[name] = Key(ref, values)
+    return out
+
+
+def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str, Key]) -> ShadowPrice | None:
     if raw is None:
         return None
     if not isinstance(raw, dict) or "target" not in raw:
@@ -559,7 +602,7 @@ def _parse_shadow_price(raw, where: str, locals_, used: set[str]) -> ShadowPrice
     unknown = set(raw) - {"target", "segment"}
     if unknown:
         raise SpecError(f"{where}.shadow_price: unknown keys {sorted(unknown)}")
-    tree = _parse_expr(raw["target"], f"{where}.shadow_price.target", locals_, None, used)
+    tree = _parse_expr(raw["target"], f"{where}.shadow_price.target", locals_, None, used, keys=keys)
     if not any(r.ns == "dest" for r in _refs(tree)):
         raise SpecError(f"{where}.shadow_price.target must read the zone's columns (dest.<name>), e.g. dest.jobs")
     if any(r.ns in SKIM_NS or r.ns in ("orig", "logsum", "alt") for r in _refs(tree)):
@@ -622,6 +665,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     attributes.check_all()
     used: set[str] = set()  # attributes the utilities, availability and filter read
     shared_names = attributes.view(None)  # filter and shadow_price: the same for every alternative
+    keys = _parse_keys(raw.get("keys"), attributes.names, where)
 
     availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability")
 
@@ -634,7 +678,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         items: list[ast.AST | None] = []
         for i, t in enumerate(written):
             item_where = f"{where}.utilities[{i}]" + (f" @ {alt}" if by_name else "")
-            item = _parse_expr(t, item_where, names, (ALT, alt) if by_name else None, used, terms=True)
+            item = _parse_expr(t, item_where, names, (ALT, alt) if by_name else None, used, terms=True, keys=keys)
             items.append(None if _is_zero(item) else item)  # 0: an attribute the alternative lacks
         avail = None
         if alt in availability:
@@ -651,7 +695,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
             body = {"scale": body, "members": nest_name}
         members = body["members"]
         members = sets[members] if isinstance(members, str) else list(members)
-        s_tree = _parse_expr(body["scale"], f"{where}.nests.{nest_name}", {}, None, set())
+        s_tree = _parse_expr(body["scale"], f"{where}.nests.{nest_name}", {}, None, set(), keys=keys)
         if _has_data_outside_params(s_tree) or not _param_names(s_tree):
             raise SpecError(f"{where}.nests.{nest_name}: the scale must be a parameter, e.g. p.mu_{nest_name}")
         key = _coef_key(s_tree)
@@ -694,7 +738,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     if isinstance(alt_from, dict):  # the spec builds its own alternatives table
         alt_from = alts[0]
         alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
-    shadow_price = _parse_shadow_price(raw.get("shadow_price"), name, shared_names, used)
+    shadow_price = _parse_shadow_price(raw.get("shadow_price"), name, shared_names, used, keys)
     prepare = _parse_prepare(raw.get("prepare"), f"{where}.prepare")
     if prepare:
         clash = sorted(attributes.names & (set(prepare.derived) | set(prepare.adds)))
@@ -719,6 +763,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         logsums=_parse_logsums(raw.get("logsums"), f"{where}.logsums"),
         prepare=prepare,
         written=tuple(str(t) for t in written),
+        keys=keys,
         sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
         reasons=_parse_model_reasons(raw.get("reasons"), where),
     )
@@ -1265,8 +1310,9 @@ def _expand_block(block: dict, alts: list, sets: dict, where: str) -> dict:
 class _Expand(ast.NodeTransformer):
     """Substitute loop variables and local names; rewrite od[alt].field and do[alt].field."""
 
-    def __init__(self, locals_, loop, used, terms=False):
+    def __init__(self, locals_, loop, used, terms=False, keys=None):
         self.locals, self.loop, self.used, self.terms = locals_, loop, used, terms
+        self.keys = keys or {}
 
     def visit_Name(self, node):
         if self.terms and node.id == ALT:
@@ -1306,6 +1352,9 @@ class _Expand(ast.NodeTransformer):
 
     def visit_Subscript(self, node):
         idx = _index_nodes(node)
+        if _is_param_leaf(node) and any(isinstance(i, ast.Name) and i.id in self.keys for i in idx):
+            idx = [_key_ref(self.keys[i.id]) if isinstance(i, ast.Name) and i.id in self.keys else i for i in idx]
+            node.slice = ast.Tuple(idx, ast.Load()) if len(idx) > 1 else idx[0]
         marks = [isinstance(i, ast.Name) and i.id == ALT for i in idx]
         if not (self.terms and _is_param_leaf(node) and any(marks)):
             return self.generic_visit(node)
@@ -1328,7 +1377,11 @@ class _Expand(ast.NodeTransformer):
         return ast.Constant(int(value) if number else value)
 
 
-def _parse_expr(source, where, locals_, loop, used, terms: bool = False) -> ast.AST:
+def _key_ref(key: Key) -> ast.AST:
+    return ast.Attribute(ast.Name(key.ref.ns, ast.Load()), key.ref.name, ast.Load())
+
+
+def _parse_expr(source, where, locals_, loop, used, terms: bool = False, keys=None) -> ast.AST:
     """source as a checked tree, with loop variables and attributes put in. terms: an
     item of utilities:, where alt only indexes a coefficient."""
     text = " ".join(str(source).split())
@@ -1340,7 +1393,7 @@ def _parse_expr(source, where, locals_, loop, used, terms: bool = False) -> ast.
     if isinstance(locals_, _View):
         locals_.dropped = False
     try:
-        body = _Expand(locals_, loop, used, terms).visit(tree.body)
+        body = _Expand(locals_, loop, used, terms, keys).visit(tree.body)
     except SpecError as exc:
         raise SpecError(f"{where}: {exc}") from None
     if getattr(locals_, "dropped", False):

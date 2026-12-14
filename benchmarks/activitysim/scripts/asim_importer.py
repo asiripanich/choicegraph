@@ -559,7 +559,10 @@ def import_spec(
             cells.append((label, tree, row))
 
     listed = alts if not (interaction or alternatives_from) else []
-    utilities, rows_out = _terms_and_rows(cells, listed, coefs, template, segment)
+    key = segment.split(".")[1] if segment else None  # the name the coefficients index by
+    if key in (derived or {}):
+        key = segment
+    utilities, rows_out = _terms_and_rows(cells, listed, coefs, template, key)
 
     def fmt(terms) -> list:
         """The utility as written: one term per item."""
@@ -573,6 +576,9 @@ def import_spec(
     if od:
         out["od"] = od
     out["coefficients"] = f"{model}.csv"
+    segments = sorted({k for v in (template or {}).values() for k in v})
+    if segments and key != segment:
+        out["keys"] = {key: {"from": segment, "values": segments}}
     if derived:  # keep only what the utilities reach
         text = " ".join(map(str, fmt(utilities))) + " " + " ".join(ast.unparse(t) for a in alts for t in unavail[a])
         keep: set[str] = set()
@@ -621,7 +627,7 @@ def import_spec(
             if depth > 0:
                 pname = f"nest_scale_{name}"
                 if templated:
-                    flat[name] = {"scale": f"p.{pname}[{segment}]", "members": members}
+                    flat[name] = {"scale": f"p.{pname}[{key}]", "members": members}
                     for sg in segs:
                         v = 1.0
                         for c in here:
@@ -644,7 +650,7 @@ def import_spec(
     return Imported(out, coef_df, skipped, rows)
 
 
-def _terms_and_rows(cells, listed, coefs, template, segment) -> tuple[list[ast.AST], list[dict]]:
+def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST], list[dict]]:
     """One term and the coefficient rows for each spec row. `listed` are the
     alternatives that can have a column of their own (none for a table of alternatives
     or an interaction spec, which has one Coefficient column)."""
@@ -689,7 +695,6 @@ def _terms_and_rows(cells, listed, coefs, template, segment) -> tuple[list[ast.A
             return coefs[target] if isinstance(target, str) else float(target)
         return coefs[coef]
 
-    by = segment.split(".") if segment else None
     terms, rows_out, written = [], [], set()
 
     def term(par, data, factor):
@@ -703,7 +708,7 @@ def _terms_and_rows(cells, listed, coefs, template, segment) -> tuple[list[ast.A
     for label, tree, factor, those in groups:
         first = next(iter(those.values()))
         keyed = any(isinstance(c, str) and c in template for c in those.values())
-        keys = [ast.Attribute(ast.Name(by[0], ast.Load()), by[1], ast.Load())] if keyed else []
+        keys = [ast.Name(key, ast.Load())] if keyed else []
         if plain(those) and not isinstance(first, str) and len(set(those.values())) == 1:  # the same number
             term(ast.Constant(first), tree, factor)
             continue

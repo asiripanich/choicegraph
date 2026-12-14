@@ -10,6 +10,8 @@ sets:
   pt: [train, bus, ferry]
   auto: [drive_alone, shared_ride]
 
+keys:
+  income_group: person.income_group
 attributes:
   vot: "clamp(person.value_of_time, 5.0, 150.0)"
   drive_alone: {cost: od.sov_cost, car_time: od.sov_time}
@@ -22,7 +24,7 @@ attributes:
     transit_pass: person.has_transit_pass
 
 utilities:
-  - p.asc[person.income_group, alt]
+  - p.asc[income_group, alt]
   - >-
     p.b_cost * (cost + p.wtp_auto_time * car_time + p.wtp_ivt[alt] * ivt
       + p.wtp_wait * wait + p.wtp_xfer * transfers)

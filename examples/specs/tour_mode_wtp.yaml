@@ -13,6 +13,8 @@ sets:
   pt: [train, bus, ferry]
   auto: [drive_alone, shared_ride]
 
+keys:
+  income_group: hh.income_group
 attributes:
   income_scale: clamp(hh.income_k / 100, 0.3, 3.0)
   # money, and the time and transfers that are valued in dollars
@@ -26,7 +28,7 @@ attributes:
     transit_pass: person.has_transit_pass
 
 utilities:
-  - p.asc[hh.income_group, alt]
+  - p.asc[income_group, alt]
   # money in dollars, time valued in dollars per minute, all scaled by income
   - >-
     p.b_cost * (cost + p.wtp_auto_time * car_time + p.wtp_ivt[alt] * ivt

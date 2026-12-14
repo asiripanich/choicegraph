@@ -101,6 +101,30 @@ or `note`, which are CSV columns.
 per alternative, with the coefficient's value in each cell and a blank where the
 term does not enter.
 
+## Keys
+
+A coefficient indexed by data names the column each time: `p.b_ivt[chooser.tour_purpose]`.
+`keys:` gives it a name once:
+
+```yaml
+keys:
+  purpose: chooser.tour_purpose
+  autos: {from: hh.autos, values: [none, deficient, sufficient]}
+utilities:
+  - p.b_ivt[purpose] * time
+  - p.asc[autos, purpose, alt]
+```
+
+- A key is a data reference of the chooser (`chooser.x`, or a linked entity's
+  `hh.x`). Its name stands for it inside a parameter's `[...]`, in utilities, nest
+  scales and `shadow_price:`, and nowhere else.
+- With `values:`, the list of every value the data takes, `choicegraph lint` checks
+  the coefficients file before any data is read: each value needs a matching row,
+  with a cell for every alternative that has the term, and no row may name another
+  value. A `*` row covers the values it matches.
+- Without `values:`, a missing row is found when the model runs.
+- A key and an attribute can't share a name.
+
 ## Nests
 
 `nests:` makes the model a nested logit. Each nest names a scale parameter and its
@@ -205,6 +229,7 @@ stream, so they depend only on the chooser.
 | `od[alt].x` | the skim `<alt>_x`, inside `for alt in <set>` |
 | `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
 | `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
+| `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
 | `c.name` | a named constant (planned, see [constants](inputs.md#constants)) |
 
 Functions: `log`, `exp`, `min`, `max`, `where`, `clip`, `clamp`, `abs`, `sqrt` and

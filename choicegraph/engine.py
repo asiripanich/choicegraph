@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ast
 import functools
+import itertools
 import copy
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -332,6 +333,18 @@ class CompiledModel:
         self._memo[memo_key] = best
         return best
 
+    def _index_values(self, node: ast.expr) -> tuple:
+        """What one index of a parameter can be before data is read: the constant, the
+        values its key declares, or (None,) for a value only the data knows."""
+        if isinstance(node, ast.Constant):
+            return (str(node.value),)
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            ref = Ref(node.value.id, node.attr)
+            for key in self.spec.keys.values():
+                if key.ref == ref and key.values:
+                    return key.values
+        return (None,)
+
     def _check_resolves(self) -> None:
         """Every parameter the spec indexes by alternatives only has a row for each
         alternative it is used at, and one indexed by data has rows that can match
@@ -344,19 +357,20 @@ class CompiledModel:
             elts = []
             if isinstance(node, ast.Subscript):
                 elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-            fixed = [str(e.value) if isinstance(e, ast.Constant) else None for e in elts]
-            if all(f is not None for f in fixed):
-                try:
-                    self.parameter(name, tuple(fixed))
-                except SpecError:
-                    missing.append(f"{name}[{', '.join(map(str, fixed))}]")
-                continue
-            ok = any(
-                p == (ANY,) or (len(p) == len(fixed) and all(f is None or x in (ANY, f) for x, f in zip(p, fixed)))
-                for p, _ in self._patterns[name]
-            )
-            if not ok:
-                missing.append(f"{name}[{', '.join(f if f is not None else '?' for f in fixed)}]")
+            choices = [self._index_values(e) for e in elts]
+            for fixed in itertools.product(*choices):  # each declared value of a key
+                if all(f is not None for f in fixed):
+                    try:
+                        self.parameter(name, fixed)
+                    except SpecError:
+                        missing.append(f"{name}[{', '.join(map(str, fixed))}]")
+                    continue
+                ok = any(
+                    p == (ANY,) or (len(p) == len(fixed) and all(f is None or x in (ANY, f) for x, f in zip(p, fixed)))
+                    for p, _ in self._patterns[name]
+                )
+                if not ok:
+                    missing.append(f"{name}[{', '.join(f if f is not None else '?' for f in fixed)}]")
         if missing:
             raise SpecError(
                 f"{self.spec.name}: no row in the coefficients file for {', '.join(sorted(set(missing)))}; "
@@ -537,6 +551,7 @@ def compile_model(
         raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
     declared = spec
     spec = prune(spec, _blank_cells(spec, table, needed))
+    _check_key_values(spec, table)
     plain = table.filter((pl.col("index") == "") & (pl.col(ALT_COLUMN) == ""))
     fixed = dict(zip(plain["name"].to_list(), plain["value"].to_list()))
     check_nest_scales(spec, {n.scale: np.array([fixed[n.scale]]) for n in spec.nests if n.scale in fixed})
@@ -586,6 +601,37 @@ def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> se
                 )
             filled.setdefault(name, set()).add(column)
     return {(name, alt) for name, have in filled.items() for alt in alts if alt not in have}
+
+
+def _check_key_values(spec: ChoiceModel, table: pl.DataFrame) -> None:
+    """A coefficient indexed by a key with declared values: no row names another value."""
+    declared = {k.ref: (name, k.values) for name, k in spec.keys.items() if k.values}
+    if not declared:
+        return
+    reads: dict[str, set[tuple]] = {}  # parameter -> the refs of its index, in each place it is read
+    for node in _param_nodes(spec):
+        if not isinstance(node, ast.Subscript):
+            continue
+        elts = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+        refs = tuple(
+            Ref(e.value.id, e.attr) if isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name) else None
+            for e in elts
+        )
+        reads.setdefault(_param_name(node), set()).add(refs)
+    where = Path(spec.coefficients).name if spec.coefficients else f"{spec.name} coefficients"
+    for name, index, _, column in table.iter_rows():
+        places = reads.get(name, set())
+        for pattern in index_patterns(index, f"{where}: {name}"):
+            keys = (*pattern, column) if column else pattern
+            for i, value in enumerate(keys):
+                at = {refs[i] if len(refs) == len(keys) else None for refs in places}
+                ref = at.pop() if len(at) == 1 else None
+                if ref in declared and value != ANY and value not in declared[ref][1]:
+                    key, values = declared[ref]
+                    raise SpecError(
+                        f"{where}: row {name},{index} names {value!r}, which is not one of keys.{key}.values: "
+                        f"{list(values)}"
+                    )
 
 
 def check_nest_scales(spec: ChoiceModel, scales: dict[str, np.ndarray]) -> None:

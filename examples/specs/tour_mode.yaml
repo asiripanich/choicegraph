@@ -1,5 +1,5 @@
 # Tour mode choice. Reads like the utility equations in a model report.
-# p.name is a parameter (see coefficients/tour_mode.csv); p.name[chooser.purpose]
+# p.name is a parameter (see coefficients/tour_mode.csv); p.name[purpose]
 # takes a value per tour purpose. Dotted names are data, provided and validated
 # by the data layer.
 model: tour_mode
@@ -10,6 +10,8 @@ coefficients: ../coefficients/tour_mode.csv
 
 alternatives: [car_driver, car_passenger, pt, walk]
 
+keys:
+  purpose: {from: chooser.purpose, values: [work, education]}
 attributes:
   car_driver:
     b_ivt: od.car_time
@@ -23,12 +25,12 @@ attributes:
     b_wait: od.pt_wait
 
 utilities:
-- p.b_ivt[chooser.purpose] * b_ivt
+- p.b_ivt[purpose] * b_ivt
 - p.b_cost * b_cost
 - p.b_cars * b_cars
 - p.b_wait * b_wait
 - p.asc[alt]
-- p.asc_2[chooser.purpose, alt]
+- p.asc_2[purpose, alt]
 - p.b_walk_dist[alt] * od.dist
 
 availability:

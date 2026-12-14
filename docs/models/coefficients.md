@@ -43,6 +43,8 @@ In an index:
   that give the same index.
 - An index that no row matches is an error, also for a parameter that should be 0.
 
+A key with declared [`values:`](spec.md#keys) is checked in full by lint.
+
 `choicegraph lint` checks these: rows that tie, and a row for every alternative a
 parameter is read at. Keys that come from data (an income group) are checked when
 the model runs, as only then are their values known. `choicegraph coefficients

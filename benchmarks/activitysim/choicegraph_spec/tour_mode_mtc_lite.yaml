@@ -16,8 +16,10 @@ sets:
   nonmotorized: [WALK, BIKE]
   transit: [WALK_LOC, WALK_HVY]
 
-attributes:
+keys:
   purpose: chooser.tour_purpose   # school tours by university students are 'univ' (set in the data layer)
+  autos: {from: hh.autos, values: [none, deficient, sufficient]}
+attributes:
   joint: chooser.tour_category == 'joint'
   indiv: chooser.tour_category != 'joint'
   cost_time: 0.6 / person.value_of_time          # cents -> in-vehicle minutes
@@ -69,8 +71,8 @@ utilities:
   - p.age010_trn[purpose] * boards_young
   - p.mode_asc[purpose, alt]
   - p.cbd_asc[purpose] * cbd
-  - p.asc[hh.autos, purpose, alt] * indiv
-  - p.joint_asc[hh.autos, purpose, alt] * joint
+  - p.asc[autos, purpose, alt] * indiv
+  - p.joint_asc[autos, purpose, alt] * joint
 
 availability:
   DRIVEALONEFREE: >

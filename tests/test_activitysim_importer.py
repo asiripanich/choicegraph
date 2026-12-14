@@ -59,8 +59,19 @@ def test_segments_share_a_term_and_get_a_row_each(tmp_path, segments):
         got = _import(tmp_path, {**COEFS, "coef_ivt": ivt})
         specs[seg], tables[seg] = got.yaml, got.coefficients
     utilities, table = asim_segments.merge(specs, tables, "chooser.purpose")
-    assert utilities[:2] == ["p.coef_ivt[chooser.purpose] * chooser.time", "p.asc[chooser.purpose, alt]"]
+    assert utilities[:2] == ["p.coef_ivt[purpose] * chooser.time", "p.asc[purpose, alt]"]
     ivt = table.filter(pl.col("name") == "coef_ivt")
     assert ivt["index"].to_list() == list(segments) and ivt["value"].to_list() == [-0.1, -0.2]
-    merged = parse_spec({**specs["work"], "utilities": utilities})
+    keys = asim_segments.segment_key("chooser.purpose", list(segments))
+    merged = parse_spec({**specs["work"], "keys": keys, "utilities": utilities})
     assert compile_model(merged, table)
+
+
+def test_a_coefficient_template_becomes_a_key(tmp_path):
+    template = {"coef_ivt": {"work": "coef_ivt", "school": -0.3}}
+    got = _import(tmp_path, template=template, segment="chooser.purpose")
+    assert got.yaml["keys"] == {"purpose": {"from": "chooser.purpose", "values": ["school", "work"]}}
+    assert got.yaml["utilities"][0] == "p.coef_ivt[purpose] * chooser.time"
+    ivt = got.coefficients.filter(pl.col("name") == "coef_ivt")
+    assert dict(zip(ivt["index"], ivt["value"], strict=True)) == {"school": -0.3, "work": -0.1}
+    assert compile_model(parse_spec(got.yaml), got.coefficients)
