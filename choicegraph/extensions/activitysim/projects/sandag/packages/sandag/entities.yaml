@@ -211,6 +211,18 @@ entities:
       toll_dist_work: where(work_zone >= 0, skim('SOV_TR_H_TOLLDIST', 'AM', home_zone_id, work_zone), 0)
       # transit_pass_subsidy_preprocessor.csv
       transit_to_work_available: where(work_zone > 0, skim('WALK_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) > 0, False)
+      # annotate_persons_mtf.csv and annotate_persons_nmtf.csv: the person's tours, a joint
+      # one counted for its first participant
+      num_work_tours: count(tours, tour_type == 'work')
+      num_non_mand: count(tours, tour_category == 'non_mandatory')
+      num_escort_tours: count(tours, tour_type == 'escort')
+      num_eatout_tours: count(tours, tour_type == 'eatout')
+      num_shop_tours: count(tours, tour_type == 'shopping')
+      num_maint_tours: count(tours, tour_type == 'othmaint')
+      num_discr_tours: count(tours, tour_type == 'othdiscr')
+      # atwork_subtour_frequency_annotate_tours_preprocessor.csv: joint tours gone on, by purpose
+      num_joint_discr: count(joint_tours, tour.tour_type == 'othdiscr')
+      num_joint_maint_shop_eat: count(joint_tours, tour.tour_type == 'othmaint' or tour.tour_type == 'shopping' or tour.tour_type == 'eatout')
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG, vehicle_year]

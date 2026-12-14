@@ -316,6 +316,7 @@ CHECKS = {
     "telecommute_status": plain("telecommute_status", "is_telecommuting", "telecommuting"),
     "vehicle_allocation": vehicles,
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
+    "atwork_subtour_frequency": plain("atwork_subtour_frequency", "atwork_subtour_frequency", None, "tours"),
 }
 
 

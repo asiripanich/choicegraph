@@ -47,3 +47,7 @@ steps:
     with: {levels: [1, 2, 3.5], keep: [auto_operating_cost]}   # what a mile costs, for mode choice
   - use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml
+  - stage: At-work subtours
+    use: activitysim.atwork_subtour_frequency
+    spec: models/atwork_subtour_frequency.yaml
+    with: {counts: subtour_alts}
