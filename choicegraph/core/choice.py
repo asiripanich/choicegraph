@@ -30,6 +30,9 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -472,6 +475,51 @@ def _finish(
     )
 
 
+# A model step's memory budget in MB (project.yaml chunk_mb:, or the step's own),
+# set by the project around the whole step, so every kind that runs run_named chunks.
+CHUNK_MB: ContextVar[float | None] = ContextVar("chunk_mb", default=None)
+_WORKING_COPIES = 4  # the design array, plus utilities, products and explain's sums
+
+
+@contextmanager
+def chunked(mb: float | None) -> Iterator[None]:
+    """Run what is inside with model steps chunked to `mb` megabytes (None: one chunk)."""
+    token = CHUNK_MB.set(mb)
+    try:
+        yield
+    finally:
+        CHUNK_MB.reset(token)
+
+
+def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, **bind) -> int:
+    """How many choosers fit in `mb` megabytes: one chooser's design array (alternatives x
+    terms, float64) is measured on the first chooser, and a chunk holds a few working
+    copies of it."""
+    X = compiled.bind(ctx, choosers.head(1), **bind).X
+    per = max(int(np.prod(X.shape[1:])), 1) * X.itemsize * _WORKING_COPIES
+    return max(int(mb * 2**20) // per, 1)
+
+
+def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:
+    """Chunks of one model's choices as one result (same alternatives in every chunk)."""
+    first = parts[0]
+    reasons = [p.reasons for p in parts if p.reasons is not None]
+    return ChoiceResult(
+        first.model,
+        first.chooser,
+        np.concatenate([p.keys for p in parts]),
+        np.concatenate([p.options for p in parts]),
+        np.concatenate([p.prob for p in parts]),
+        np.concatenate([p.logsum for p in parts]),
+        np.concatenate([p.weight for p in parts]),
+        first.kind,
+        labels=first.labels,
+        alternatives=first.alternatives,
+        reasons=pl.concat(reasons) if reasons else None,
+        alt_ids=first.alt_ids,
+    )
+
+
 def run_named(
     compiled: CompiledModel,
     ctx,
@@ -500,10 +548,36 @@ def run_named(
     shadow_price block, added to the utilities of the model and its sample model
     and explained as the term shadow_price. stream: the name the draws come from,
     when a kind runs the model more than once (each shadow price iteration).
+
+    Inside chunked(mb), the choosers run in chunks that fit mb megabytes. Every draw is
+    keyed by chooser, so the choices are the same for any chunk size.
     """
     sname = stream or compiled.spec.name
     sampled = getattr(compiled.spec, "sample", None)
     draws = streams.step(f"{sname}.sample@{year}") if sampled else None
+    mb = CHUNK_MB.get()
+    if mb and choosers.height > 1:
+        rows = chunk_rows(compiled, ctx, choosers, mb, draws=draws, shadow=shadow)
+        if rows < choosers.height:
+            with chunked(None):
+                parts = [
+                    run_named(
+                        compiled,
+                        ctx,
+                        choosers.slice(i, rows),
+                        year=year,
+                        streams=streams,
+                        kind=kind,
+                        explain=explain,
+                        weight=weight,
+                        entity=entity,
+                        redraw=redraw,
+                        shadow=shadow,
+                        stream=stream,
+                    )
+                    for i in range(0, choosers.height, rows)
+                ]
+            return _concat_results(parts)
     bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow)
     P, LS = bound.probabilities(), bound.logsums()
     extra = None

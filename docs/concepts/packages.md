@@ -19,6 +19,12 @@ run:
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.
 
+`chunk_mb: 500` caps the memory each model step uses: the step runs its choosers in
+chunks that fit 500 MB, measured from one chooser's alternatives and terms. Every
+draw is keyed by chooser, so the choices are the same for any chunk size. A model
+step can set its own `chunk_mb:` (a number, or `null` to run in one chunk). Without
+it a step runs all its choosers at once.
+
 ## Packages
 
 A package is a part of the model system with its own entities, models and steps:
@@ -58,7 +64,8 @@ A model step logs its choices and can then:
   count and compare with),
 - `link: building` move the chooser to the chosen entity, as a dated link (a
   destination model, `alternatives_from: zones`, chooses an entity too: `link: work_zone`),
-- `then: steps.post_rents` call a Python function with the result.
+- `then: steps.post_rents` call a Python function with the result,
+- `chunk_mb: 200` run in chunks that fit 200 MB, in place of the project's `chunk_mb:`.
 
 Packages share entities through the world. Land use and travel can both declare
 `zones`, each listing the attributes it reads.

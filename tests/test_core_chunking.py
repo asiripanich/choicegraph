@@ -1,0 +1,120 @@
+"""chunk_mb: model steps run their choosers in chunks that fit a memory budget, and
+the choices are the same for any chunk size, because every draw is keyed by chooser."""
+
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.core import choice
+from choicegraph.core.project import ProjectDecl
+from choicegraph.spec import SpecError
+
+URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+ZONE = "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: log(dest.jobs)}\ncoefficients: coef.csv\n"
+
+
+def _project(tmp_path, chunk=None, step_chunk=None):
+    """A sampled destination model then a plain mode choice, on 2,000 persons."""
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True, exist_ok=True)
+    head = "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [travel]}\n"
+    (tmp_path / "project.yaml").write_text(head + ("" if chunk is None else f"chunk_mb: {chunk}\n"))
+    (tmp_path / "data.py").write_text(
+        "import polars as pl\n\ndef build(world, year, **_):\n"
+        "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}), year)\n"
+        "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 2001)), "
+        "'age': [20 + i % 50 for i in range(2000)]}), year)\n"
+    )
+    (pkg / "entities.yaml").write_text(
+        "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
+        "  persons: {key: person_id, attrs: [age], links: {work_zone: {to: zones}}}\n"
+    )
+    (pkg / "models" / "place.yaml").write_text(
+        "model: place\nunit: persons\nsample: {size: 3, spec: place_sample.yaml}\n" + ZONE
+    )
+    (pkg / "models" / "place_sample.yaml").write_text("model: place_sample\nunit: persons\n" + ZONE)
+    (pkg / "models" / "mode.yaml").write_text(
+        "model: mode\nunit: persons\nalternatives: [walk, car]\n"
+        "utilities: {walk: p.b_age * chooser.age, car: '0'}\ncoefficients: coef.csv\n"
+    )
+    (pkg / "models" / "coef.csv").write_text("name,value\nb_age,-0.02\n")
+    own = "" if step_chunk is None else f"\n    chunk_mb: {step_chunk}"
+    (pkg / "package.yaml").write_text(
+        "package: travel\nsteps:\n  - model: models/place.yaml\n    link: work_zone" + own + "\n"
+        "  - model: models/mode.yaml\n"
+    )
+    return tmp_path
+
+
+def _choices(root):
+    cg = choicegraph.open(root)
+    cg.run("travel", 2025)
+    return cg.log.frame.sort("model", "key").select("model", "key", "option", "prob", "logsum")
+
+
+def _count_chunks(monkeypatch):
+    seen: list[int] = []
+    concat = choice._concat_results
+
+    def counting(parts):
+        seen.append(len(parts))
+        return concat(parts)
+
+    monkeypatch.setattr(choice, "_concat_results", counting)
+    return seen
+
+
+def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
+    whole = _choices(_project(tmp_path / "whole"))
+    seen = _count_chunks(monkeypatch)
+    small = _choices(_project(tmp_path / "small", chunk=0.001))
+    assert seen and min(seen) > 10  # both models ran in many chunks
+    assert small.equals(whole)
+
+
+def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypatch):
+    seen = _count_chunks(monkeypatch)
+    _choices(_project(tmp_path / "off", chunk=0.001, step_chunk="null"))
+    assert len(seen) == 1  # only mode chunked; place ran whole
+    seen.clear()
+    _choices(_project(tmp_path / "own", step_chunk=0.001))
+    assert len(seen) == 1  # only place chunked; mode has no budget
+
+
+def test_a_budget_above_the_choosers_runs_one_chunk(tmp_path, monkeypatch):
+    seen = _count_chunks(monkeypatch)
+    _choices(_project(tmp_path, chunk=1000))
+    assert seen == []
+
+
+@pytest.mark.parametrize("bad", ["0", "-5", "lots", "true"])
+def test_chunk_mb_is_a_number_above_zero(tmp_path, bad):
+    root = _project(tmp_path, chunk=bad)
+    with pytest.raises(SpecError, match="chunk_mb: is a memory budget in megabytes"):
+        ProjectDecl.load(root)
+
+
+def test_chunk_mb_is_for_model_steps(tmp_path):
+    root = _project(tmp_path)
+    (root / "packages" / "travel" / "package.yaml").write_text(
+        "package: travel\nsteps:\n  - python: steps.go\n    reads: []\n    writes: []\n    chunk_mb: 10\n"
+    )
+    with pytest.raises(SpecError, match="chunk_mb: is for model steps"):
+        ProjectDecl.load(root).declarations()
+
+
+def test_chunk_mb_is_read_from_project_yaml(tmp_path):
+    assert ProjectDecl.load(_project(tmp_path, chunk=250)).chunk_mb == 250.0
+    assert ProjectDecl.load(_project(tmp_path / "none")).chunk_mb is None
+
+
+def test_urban_city_chunked_matches_whole():
+    def run(mb):
+        cg = choicegraph.open(URBAN, households=300, firms=200)
+        with choice.chunked(mb):
+            cg.simulate(years="2026")
+        return cg.log.frame.sort("year", "model", "key").select(pl.exclude("^_.*$"))
+
+    assert run(0.005).equals(run(None))
