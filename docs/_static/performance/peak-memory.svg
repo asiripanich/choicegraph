@@ -2,15 +2,15 @@
 <rect width="720" height="142" rx="6" fill="#fff"/>
 <text x="16.0" y="24.0" text-anchor="start" font-weight="600">Peak resident memory</text>
 <text x="222.0" y="55.0" text-anchor="end" font-weight="400">choicegraph</text>
-<rect x="230" y="43" width="404.5" height="17" rx="3" fill="#257de0"/>
-<path d="M634.5 51.5H640.0" stroke="#222" stroke-width="1.5"/>
-<text x="647.0" y="56.0" text-anchor="start" font-weight="400">4.39 GB</text>
+<rect x="230" y="43" width="264.4" height="17" rx="3" fill="#257de0"/>
+<path d="M490.6 51.5H494.4" stroke="#222" stroke-width="1.5"/>
+<text x="501.4" y="56.0" text-anchor="start" font-weight="400">0.69 GB</text>
 <text x="222.0" y="85.0" text-anchor="end" font-weight="400">ActivitySim</text>
-<rect x="230" y="73" width="77.4" height="17" rx="3" fill="#f47230"/>
-<path d="M307.4 81.5H307.4" stroke="#222" stroke-width="1.5"/>
-<text x="314.4" y="86.0" text-anchor="start" font-weight="400">0.84 GB</text>
+<rect x="230" y="73" width="298.9" height="17" rx="3" fill="#f47230"/>
+<path d="M528.9 81.5H528.9" stroke="#222" stroke-width="1.5"/>
+<text x="535.9" y="86.0" text-anchor="start" font-weight="400">0.78 GB</text>
 <text x="222.0" y="115.0" text-anchor="end" font-weight="400">ActivitySim with sharrow</text>
-<rect x="230" y="103" width="98.6" height="17" rx="3" fill="#00b894"/>
-<path d="M328.6 111.5H330.4" stroke="#222" stroke-width="1.5"/>
-<text x="337.4" y="116.0" text-anchor="start" font-weight="400">1.07 GB</text>
+<rect x="230" y="103" width="410.0" height="17" rx="3" fill="#00b894"/>
+<path d="M640.0 111.5H640.0" stroke="#222" stroke-width="1.5"/>
+<text x="647.0" y="116.0" text-anchor="start" font-weight="400">1.07 GB</text>
 </svg>

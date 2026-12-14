@@ -7,55 +7,54 @@ and [whether the two simulate the same thing](#parity-with-activitysim).
 ## Run time and memory
 
 Every model for all 5,000 households of prototype_mtc, on one thread of an idle Linux
-cloud machine. choicegraph is quicker than ActivitySim and slower than ActivitySim with
-sharrow, and it uses four to five times the memory of either.
+cloud machine. choicegraph is the quickest of the three and uses the least memory: it
+takes about a third of ActivitySim's time, and 0.41 of its time with sharrow.
 
 | one thread | total time | peak memory |
 | --- | --- | --- |
-| choicegraph | 83.9 s | 4.39 GB |
-| ActivitySim | 98.2 s | 0.84 GB |
-| ActivitySim with sharrow | 72.1 s | 1.07 GB |
+| choicegraph | 35.4 s | 0.69 GB |
+| ActivitySim | 111.4 s | 0.78 GB |
+| ActivitySim with sharrow | 86.2 s | 1.07 GB |
 
 Each figure is the median of three runs, after one warm-up run, with choicegraph at
-commit `5cb4dff`. This is one small model on one machine, so treat it as a reading of
+commit `319700d`. This is one small model on one machine, so treat it as a reading of
 this setup rather than of a full region.
 
 ```{image} _static/performance/total-time.svg
-:alt: Total run time. choicegraph 83.9 s, ActivitySim 98.2 s, ActivitySim with sharrow 72.1 s.
+:alt: Total run time. choicegraph 35.4 s, ActivitySim 111.4 s, ActivitySim with sharrow 86.2 s.
 :width: 100%
 ```
 
 ```{image} _static/performance/peak-memory.svg
-:alt: Peak resident memory. choicegraph 4.39 GB, ActivitySim 0.84 GB, ActivitySim with sharrow 1.07 GB.
+:alt: Peak resident memory. choicegraph 0.69 GB, ActivitySim 0.78 GB, ActivitySim with sharrow 1.07 GB.
 :width: 100%
 ```
 
 ```{image} _static/performance/memory-over-time.svg
-:alt: Resident memory over one run of each setup. choicegraph rises and falls in spikes, to a peak of 4.4 GB near the end. The two ActivitySim runs stay near or below 1.1 GB.
+:alt: Resident memory over one run of each setup. choicegraph stays below 0.7 GB and finishes first. ActivitySim stays below 0.8 GB, and with sharrow near or below 1.1 GB.
 :width: 100%
 ```
 
 ### Time by stage
 
 ```{image} _static/performance/time-by-stage.svg
-:alt: Seconds in each model stage. choicegraph is quicker than ActivitySim on long-term choices, daily pattern and mandatory tours, tour mode, trips and writing outputs, and slower to start and on the other stages.
+:alt: Seconds in each model stage. choicegraph is quicker than both ActivitySim setups at every stage except start-up, where both are quicker, and vehicles, where sharrow is quicker.
 :width: 100%
 ```
 
 The two engines split the work into different steps, so the stages group them.
-choicegraph takes about 12 s to start, against about 3 s for ActivitySim.
+choicegraph takes about 7 s to start, against about 3 s for ActivitySim.
 
 ### Sharrow's first run
 
 The sharrow figures are for runs with its code already compiled. Compiling took about
-35 minutes, ran out of memory once at 14.3 GB, and finished on a second run that peaked
-at 6.7 GB.
+40 minutes, ran out of memory once at 14.3 GB, and finished on a second run.
 
 ### Memory on macOS
 
-On a Mac, choicegraph's memory can look much higher than here: macOS keeps large freed
-blocks cached for reuse, and they count in the footprint Activity Monitor shows. On an
-Apple M3 Pro the peak was 15.6 GB, and 4.1 GB with that cache off:
+On a Mac, the footprint that Activity Monitor shows includes large freed blocks that
+macOS keeps cached for reuse. In a run of the same commit on an Apple M3 Pro it peaked
+at 0.76 GB, and at 0.38 GB with that cache off:
 
 ```bash
 MallocLargeCache=0 choicegraph run PROJECT
@@ -63,16 +62,18 @@ MallocLargeCache=0 choicegraph run PROJECT
 
 ### How it was measured
 
-- **Machine:** Intel Xeon (Sapphire Rapids) at 2.3 GHz, 4 vCPU, 15.6 GB RAM, no swap,
+- **Machine:** Intel Xeon (model 207) at 2.1 GHz, 4 vCPU, 15.6 GB RAM, no swap,
   Linux, with nothing else running.
 - **Versions:** Python 3.13 and numba 0.68.1 for both; ActivitySim 1.6.0 with sharrow
   2.16.2 and openmatrix 0.3.5. openmatrix 0.4.0 breaks sharrow, and ActivitySim 1.6.0
   needs `numpy.NaN` put back under numpy 2.
 - **Models:** ActivitySim ran prototype_mtc's specs plus the models the starter project
   takes from prototype_mtc_extended, written by
-  `benchmarks/activitysim/scripts/mtc_reference_configs.py`.
-- **Settings:** one process, one thread, no chunking, shadow pricing on. The three
-  setups took turns, one run at a time.
+  `benchmarks/activitysim/scripts/mtc_reference_configs.py`. Neither engine ran
+  disaggregate accessibility, since no model reads it.
+- **Settings:** one process, one thread, shadow pricing on. choicegraph ran with its
+  default settings, which give each step a 256 MB memory budget, and ActivitySim with
+  chunking off. The three setups took turns, one run at a time.
 - **Timing:** the whole process, from launch to exit. Memory is resident memory (RSS).
 - **Outputs:** choicegraph logs every choice with its reasons and saves the world.
   ActivitySim saves checkpoints and writes CSV tables. With 25 zones
