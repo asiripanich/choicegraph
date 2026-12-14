@@ -7,7 +7,7 @@ alternatives_from: zones
 od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
 coefficients: trip_destination.csv
 
-derived:
+attributes:
   tour_mode_is_walk: chooser.tour_mode == 'WALK'
   tour_mode_is_bike: chooser.tour_mode == 'BIKE'
   detour_distance: od.DIST + dp.DIST

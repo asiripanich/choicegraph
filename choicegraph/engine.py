@@ -841,15 +841,15 @@ class BoundModel:
         avail = np.ones((self.n, self.J), dtype=bool)
         template = bool(self.spec.alternatives_from)
         shape = (self.n, self.J) if template else (self.n,)
-        shared: dict[str, np.ndarray] = {}  # a term all alternatives share is worked out once
+        shared: dict[tuple, np.ndarray] = {}  # a term all alternatives share is worked out once
         for j, alt in enumerate(self.spec.alternatives):
             cols = slice(None) if template else j
             for term in alt.terms:
-                value = shared.get(term.expr.source)
+                value = shared.get(term.expr.value_key)
                 if value is None:
                     value = np.broadcast_to(np.asarray(self._eval(term.expr.tree, template), dtype=float), shape)
-                    if not template:  # the same text is the same value for every alternative
-                        shared[term.expr.source] = value
+                    if not template:
+                        shared[term.expr.value_key] = value
                 if term.coef is None:
                     fixed[:, cols] += value
                 else:

@@ -13,7 +13,7 @@ sets:
   pt: [train, bus, ferry]
   auto: [drive_alone, shared_ride]
 
-derived:
+attributes:
   income_scale: clamp(hh.income_k / 100, 0.3, 3.0)
 
 utilities:

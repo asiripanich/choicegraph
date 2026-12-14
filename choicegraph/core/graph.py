@@ -74,6 +74,7 @@ class SystemGraph:
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: list[Edge] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
 
     def add(self, node: Node) -> Node:
         self.nodes.setdefault(node.id, node)
@@ -404,6 +405,10 @@ def _add_step(
             compile_any(model)
     except (SpecError, OSError, KeyError, ValueError) as exc:
         g.problems.append(f"{where} {step.label}: {exc}")
+
+    parts = [model, getattr(model, "spec", None)]
+    parts += [getattr(model, k, None) for k in ("member", "overflow", "option")]  # a joint model's
+    g.notes += [n for p in parts for n in getattr(p, "notes", ()) if n not in g.notes]
 
     spec: JointSpec | ChoiceModel
     if isinstance(model, JointModel):  # CDAP: members of a group choose together

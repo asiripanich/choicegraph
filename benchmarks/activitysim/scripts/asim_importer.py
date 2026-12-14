@@ -400,7 +400,7 @@ def import_preprocessor(
     default_ns="chooser",
     skip: set = frozenset(),
 ) -> tuple[dict, list]:
-    """An ActivitySim annotate/preprocessor CSV (Description, Target, Expression) -> derived: block.
+    """An ActivitySim annotate/preprocessor CSV (Description, Target, Expression) -> attributes: block.
 
     Each target becomes a local name; later rows may use earlier ones. Targets that are
     assigned more than once get the last definition with earlier ones inlined.
@@ -598,7 +598,7 @@ def import_spec(
             for n in frontier:
                 nxt |= set(re.findall(r"[A-Za-z_]\w*", derived[n])) & set(derived)
             frontier = nxt - keep
-        out["derived"] = {k: v for k, v in derived.items() if k in keep}
+        out["attributes"] = {k: v for k, v in derived.items() if k in keep}
     out["alternatives"] = alts
     out["utilities"] = {a: fmt(utilities[a]) for a in alts}
     avail = {}

@@ -40,8 +40,8 @@ utilities:
   run after it.
 - `choicegraph lint` checks every name and path a formula reads, and that the
   function exists.
-- A top-level `derived:` block is different: it names parts of the utilities, which
-  can read `dest.`, `od.` and `alt.`, so its values can differ by alternative.
+- The spec's [`attributes:`](spec.md#attributes) block is different: it names values the
+  utilities read, which can differ by alternative, so it can read `dest.`, `od.` and `alt.`.
 
 :::{note}
 **Planned:** `choicegraph trace tours.cars`, which will say where a column comes
