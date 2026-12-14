@@ -87,7 +87,8 @@ def commands() -> str:
             f"setup: environment from uv.lock, Python {project['requires-python']}; "
             f"add --extra ({extras}) or --group ({groups})",
         ),
-        ("uv run pytest", "quick suite; run this while developing (tiers in tests/conftest.py)"),
+        ("uv run pytest", "quick suite on every core; run this while developing (tiers in tests/conftest.py)"),
+        ("uv run pytest -n 0", "the same in one process, for pdb or a single test"),
     ]
     lines += [(f"uv run pytest {flag}", help_) for flag, help_ in _pytest_options()]
     tests = _workflow("tests.yml")

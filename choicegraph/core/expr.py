@@ -21,6 +21,7 @@ store before the expression runs, so they never reach this module.
 from __future__ import annotations
 
 import ast
+import functools
 from typing import cast
 
 import numpy as np
@@ -43,7 +44,9 @@ _BIN = {
 _CMP = {ast.Eq: "__eq__", ast.NotEq: "__ne__", ast.Lt: "__lt__", ast.LtE: "__le__", ast.Gt: "__gt__", ast.GtE: "__ge__"}
 
 
+@functools.lru_cache(maxsize=None)
 def parse(source: str, where: str = "") -> ast.AST:
+    """The checked tree of an expression. Trees are shared between callers: read them, never change them."""
     text = " ".join(str(source).split())
     try:
         tree = ast.parse(text, mode="eval").body

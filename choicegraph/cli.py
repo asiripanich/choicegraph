@@ -103,8 +103,8 @@ def cmd_run(args) -> int:
         return 1
     t = time.perf_counter()
     # choices and reasons go to disk as each step logs them, so memory holds one step;
-    # without --out they go to a folder that is deleted when the run ends
-    scratch = None if args.out else tempfile.mkdtemp(prefix="choicegraph-log-")
+    # when the run doesn't keep them, they go to a folder that is deleted when it ends
+    scratch = None
     try:
         project = Project(
             ProjectDecl.load(args.project),
@@ -113,7 +113,11 @@ def cmd_run(args) -> int:
             run_dir=args.out,
             **_pairs(args.option, "--option"),
         )
-        project.log.stream_to(Path(args.out) / "log" if args.out else Path(str(scratch)))
+        if args.out and project.outputs.saved_run:
+            project.log.stream_to(Path(args.out) / "log")
+        else:
+            scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
+            project.log.stream_to(scratch)
         last = [None]
 
         def progress(year, package):
@@ -126,7 +130,9 @@ def cmd_run(args) -> int:
         print(f"\ndone in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows")
         if args.out:
             project.save(args.out)
-            print(f"saved the world and the choice log to {args.out}")
+            kept = ["the world and the choice log"] if project.outputs.saved_run else []
+            kept += [f"{len(project.outputs.tables)} tables"] if project.outputs.tables else []
+            print(f"saved {' and '.join(kept) or 'the summaries'} to {args.out}")
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"\nstopped: {exc}")
         return 1
@@ -140,8 +146,13 @@ def cmd_explain(args) -> int:
     import polars as pl
 
     from .core.project import Project
+    from .data import DataError
 
-    project = Project.load(args.run)
+    try:
+        project = Project.load(args.run)
+    except DataError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     filters = {"model": args.model, **_pairs(args.where, "--where")}
     if args.year is not None:
         filters["year"] = args.year

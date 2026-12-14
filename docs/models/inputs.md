@@ -62,6 +62,25 @@ function) draws them with `world.draw(name, keys)`: uniform numbers between 0 an
 Changing the seed changes them, and dropping or adding rows changes no one else's
 draw.
 
+### Run on a sample
+
+An adapter that reads a big table can run on part of it with
+`world.sample(name, rows, which)`, as the ActivitySim projects' `households` option does:
+
+| `--option households=` | the households a run uses |
+| --- | --- |
+| left out, or `all` | every one |
+| `5000` | 5,000 at random |
+| `10%` | a random tenth |
+| `"[12, 15]"` | these two |
+
+The draw depends on the project's `seed` and each household's id, so runs with the same
+seed use the same households, whatever the file's order, and a bigger sample holds every
+household of a smaller one. `od_matrices` divides trips by the sampled share, so an
+assignment gets everyone's demand
+([`expand: false`](loops.md#od_matrices) turns that off). Households picked by id are
+not scaled up.
+
 ## Constants
 
 `constants.yaml` holds named numbers that aren't estimated:

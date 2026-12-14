@@ -28,7 +28,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec, reuse_loaded_specs
 from ..yaml_lines import at_file
 from . import expr as cexpr
 from .choice import EntityChoice, JointModel, compile_any, load_model
@@ -252,6 +252,11 @@ def describe(root: str | Path, packages: list[str] | None = None, options: dict 
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws."""
+    with reuse_loaded_specs():
+        return _describe(root, packages, options)
+
+
+def _describe(root: str | Path, packages: list[str] | None, options: dict | None) -> SystemGraph:
     from .project import ProjectDecl  # here to avoid an import cycle
 
     pdecl = ProjectDecl.load(root)
@@ -366,6 +371,18 @@ def describe(root: str | Path, packages: list[str] | None = None, options: dict 
         pkg = decl.packages.get(name)
         if pkg is not None:
             _check_summaries(g, decl, pkg, made)
+    if set(names) == set(pdecl.packages):  # some of the packages may not have every table
+        for table, columns in pdecl.outputs.tables.items():
+            if table not in decl.entities:
+                g.problems.append(f"project.yaml: outputs.tables: {table!r} is not a declared table")
+                continue
+            known = _known(decl, table) | made.get(table, set()) | made.get("*", set())
+            for col in columns or ():
+                if col not in known:
+                    g.problems.append(
+                        f"project.yaml: outputs.tables.{table}: no column {col!r}; {table} does not declare it "
+                        f"and no step makes it"
+                    )
     for m in decl.measures.values():
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
