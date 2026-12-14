@@ -69,9 +69,10 @@ ActivitySim's rule.
 | trip_destination | `models/trip_destination.yaml` (and `_sample`), then `trips.trip_purpose_and_destination` | Every choice is the same, and the logsums to 3e-5, once the trip mode logsums read the zones ABM3 reads: for the legs to and from a stop it takes terminal times, walks to transit and densities from where the trip starts and the half tour ends, not from the stop. Here each leg reads its own two ends (and both share one ride-hail draw), which moves 40 of 165 stops |
 | trip_scheduling | `models/trip_scheduling.yaml`, with `relative: true` | Every trip leaves in the same half hour: the 160 that draw when they leave, and the rest, which leave with their tour. School escort trips keep the time escorting gave them |
 | trip_mode_choice | `models/trip_mode_choice.yaml`, then `escorting.trip_modes` | Every choice is the same, and the logsums to 1e-6. ActivitySim then gives 5 chauffeurs the mode of the child they take; here the child takes the chauffeur's |
+| parking_location_choice | `models/parking_location_choice.yaml` | All 121 drive trips to zones that charge for parking park in the same zone. ABM3's four segments share their coefficients, so here they are one, and its two parking cost rows, the same for every zone a trip can park in, are left out |
 
-On the whole sample (55,269 households) the project runs every tour and trip model up
-to trip mode choice, in about 4 minutes and 3 GB. Parking location, writing trip matrices and
-summaries are not ported yet, and neither is the shopping and other discretionary part of the
+On the whole sample (55,269 households) the project runs every tour and trip model, through
+trip scheduling and parking location, in about 4 minutes and 3 GB. Writing trip matrices and
+summaries is not ported yet, and neither is the shopping and other discretionary part of the
 disaggregate accessibilities. The check sets each
 model's inputs from ActivitySim's saved tables, so it doesn't need them.

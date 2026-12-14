@@ -1,0 +1,5 @@
+name,index,value
+# ABM3's parking_location_choice_coeffs.csv, and the log of parking size, which has 1
+parking_size,*,1
+walk_distance,*,-11.8
+unavailable,*,-9999
