@@ -109,6 +109,11 @@ classes:
   `mode:`, for a table a step has changed since the model chose.
 - `weight: party_size` names a column that multiplies each row's count, such as
   the people on a joint tour.
+- `expand: true`, the default, divides the rows of a random sample by the share of
+  households the run drew, so a 10% run still assigns everyone's trips. It applies to
+  tables that link to the sampled one (trips, tours, persons) and not to others
+  (trucks), and does nothing in a full run. Set `expand: false` for the sample's own
+  trips, or when the rows' weights already stand for the whole population.
 - A class with `where: outbound` counts only the rows whose column `outbound` is
   true.
 - `period: {outbound: start_period, return: end_period}` adds each row twice:

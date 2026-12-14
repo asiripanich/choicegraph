@@ -47,18 +47,48 @@ runs a model itself, and the ActivitySim kinds that draw from probabilities them
 (CDAP, trip scheduling, vehicle allocation, joint tour participation, and a tour that
 chooses again when its park and ride lot is full).
 
-`chunk_mb: 500` caps the memory each model step uses: the step runs its choosers in
-chunks that fit 500 MB, measured from one chooser's alternatives and terms. Every
-draw is keyed by chooser, so the choices are the same for any chunk size. A model
-step can set its own `chunk_mb:` (a number, or `null` to run in one chunk). Without
-it a step runs all its choosers at once.
+Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
+that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` sets
+another budget, and `chunk_mb: null` runs all the choosers at once. A model step can set
+its own `chunk_mb:` in the same way. Every draw is keyed by chooser, so the choices are
+the same for any chunk size. The budget covers a step's working arrays, not the tables,
+the skims or the results, and choosers that must be drawn together, such as a joint
+tour's party, stay in one chunk even when they go over it. Choices among entities
+(`run_entity`) and matches run in one go.
 
 `log: reasons:` chooses whose reasons the choice log keeps for `explain`: `all`, a
 sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` (see
 [the choice log](choice-log.md#whose-reasons-are-kept)).
 
+`outputs:` chooses what `choicegraph run --out` keeps (see [below](#what-a-run-keeps)).
+
 `skims:` maps years to skim stores; each year reads the latest store at or before
 it (see [the skims catalog](../skims.md)).
+
+### What a run keeps
+
+`outputs:` in `project.yaml` names the tables a run writes, and their columns:
+
+```yaml
+outputs:
+  tables:
+    tours: [person, tour_type, tour_mode, destination]   # its key, and these columns
+    trips: all                                           # every column but the derived ones
+  format: csv            # default: parquet
+  saved_run: false       # default: true
+```
+
+Each table goes to `tables/<name>.parquet` in the `--out` folder, with the year first. A
+column may be an attribute, a link, a derived column or one a step made. `all` leaves out
+derived columns, because they are formulas over the others; name the ones you want. Lint
+reports a table or column that doesn't exist before anything runs.
+
+By default a run also keeps the world and the choice log, which `choicegraph explain`
+reads and which take most of the disk. `saved_run: false` leaves them out, and that run
+can't be explained or loaded again. To decide for one run, use
+`--option outputs.saved_run=false`. A study can then keep its base run whole and only the
+tables of its scenarios. Summaries, trip matrices and the record of each loop are always
+kept.
 
 ## Packages
 

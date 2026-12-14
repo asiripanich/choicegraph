@@ -422,6 +422,17 @@ class ChoiceLog:
         (folder / "models.json").write_text(json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1))
         self._write_small(folder)
 
+    def save_record(self, folder: str | Path) -> None:
+        """Only the small tables: the skims read, the loops' iterations and their final
+        matrices. An earlier run's choices and reasons in folder are removed."""
+        folder = Path(folder)
+        for kind in TABLES:
+            if (folder / kind).exists():
+                shutil.rmtree(folder / kind)
+        (folder / "models.json").unlink(missing_ok=True)
+        folder.mkdir(parents=True, exist_ok=True)
+        self._write_small(folder)
+
     @classmethod
     def load(cls, folder: str | Path) -> "ChoiceLog":
         """A saved log. It reads from folder as it is queried, so only the partitions a
@@ -562,20 +573,27 @@ class LogQuery:
         n = self.count()
         pairs = df.select("model", "year").unique().iter_rows()
         held = [self.log.reasons_for(m, int(y)) for m, y in pairs]
-        reasons = (pl.concat(held) if held else pl.DataFrame(schema=REASON_SCHEMA)).join(
-            df.select("run", "year", "model", "key", "option", "weight"),
-            on=["run", "year", "model", "key", "option"],
-            how="inner",
+        on = ["run", "year", "model", "key", "option"]
+        # a choice made in several iterations (keep_iterations) has one row here, of their total weight
+        choices = df.group_by(on).agg(pl.col("weight").mean(), over=pl.col("weight").sum(), rows=pl.len())
+        reasons = (pl.concat(held) if held else pl.DataFrame(schema=REASON_SCHEMA)).join(choices, on=on, how="inner")
+        explained = choices.join(reasons.select(on).unique(), on=on, how="semi")
+        # a choice that a term adds nothing to has no row for it, and counts as zero in the
+        # mean over the choices of the models that have the term
+        over = (
+            reasons.select("term", "model")
+            .unique()
+            .join(explained.group_by("model").agg(pl.col("over").sum()), on="model")
+            .group_by("term")
+            .agg(pl.col("over").sum())
         )
-        if reasons.height:
-            terms = (
-                reasons.group_by("term")
-                .agg(((pl.col("value") * pl.col("weight")).sum() / pl.col("weight").sum()).alias("mean"))
-                .sort(pl.col("mean").abs(), descending=True)
-            )
-        else:
-            terms = pl.DataFrame(schema={"term": pl.String, "mean": pl.Float64})
-        explained = reasons.select("run", "year", "model", "key", "option").unique()
+        terms = (
+            reasons.group_by("term")
+            .agg((pl.col("value") * pl.col("weight")).sum().alias("total"))
+            .join(over, on="term")
+            .select("term", mean=pl.col("total") / pl.col("over"))
+            .sort(pl.col("mean").abs(), descending=True)
+        )
         models = df["model"].unique().to_list()
         if not models and self.filters.get("model") in self.log.models:  # no rows, so name the model asked about
             models = [self.filters["model"]]
@@ -591,8 +609,8 @@ class LogQuery:
             text = f"{count} {chooser} made the {', '.join(models) or 'model'} choice"
         if terms.height:
             text += "; top reasons: " + ", ".join(f"{_short(t)} {_signed(v)}" for t, v in terms.head(top).iter_rows())
-            if explained.height < df.height:  # log: reasons: kept a sample or chosen households
-                text += f" (from the {explained.height:,} of {df.height:,} choices whose reasons were kept)"
+            if (n_explained := int(explained["rows"].sum())) < df.height:  # log: reasons: kept a sample or households
+                text += f" (from the {n_explained:,} of {df.height:,} choices whose reasons were kept)"
         elif n and not any(self.log.models[m].reasons for m in models):
             text += f" ({', '.join(models)} {'does' if len(models) == 1 else 'do'} not record reasons)"
         elif n:

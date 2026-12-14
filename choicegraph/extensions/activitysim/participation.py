@@ -52,7 +52,7 @@ def participation(step, model, compiled):
     step.world.link(f"{TABLE}.tour", cand["participant_id"].to_numpy(), cand["tour_id"].to_numpy(), step.year)
     step.world.link(f"{TABLE}.person", cand["participant_id"].to_numpy(), cand["person_id"].to_numpy(), step.year)
 
-    choosers = step.choosers(model)
+    choosers = step.choosers(model).sort("participant_id")  # each tour's candidates next to each other
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     labels = [str(a) for a in model.alternative_names]
     if str(opts["participate"]) not in labels:
@@ -69,6 +69,7 @@ def participation(step, model, compiled):
         streams=step.project.streams,
         kind="micro",
         redraw=redraw,
+        together="tour",  # a party is drawn again as a whole
     )
     _keep_participants(step, cand, result.keys[result.options == yes])
     return result

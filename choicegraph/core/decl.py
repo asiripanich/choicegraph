@@ -14,7 +14,7 @@ that holds its entity and link declarations):
     entities:
       buildings:
         key: bldg_id
-        attrs: [floorspace, use]
+        attrs: {floorspace: {type: float, min: 0}, use: }   # or just [floorspace, use]
         derived: {zone: parcel.zone_id}
         links: {parcel: {to: parcels}}
       firms:
@@ -43,11 +43,11 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import yaml
-
+from .._yaml import load_yaml
 from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
+from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
 from .summaries import Summary, parse_summaries
 
 WEIGHT = "weight"
@@ -57,11 +57,12 @@ WEIGHT = "weight"
 class EntityDecl:
     name: str
     key: str
-    attrs: list[str] = field(default_factory=list)
+    attrs: dict[str, ColumnDecl] = field(default_factory=dict)  # stored columns -> what they hold
     derived: dict[str, str] = field(default_factory=dict)  # name -> expression or link path
     weight: bool = False  # True: inputs must carry a weight; otherwise weight = 1
     alias: str | None = None  # namespace in specs (persons -> person)
     packages: list[str] = field(default_factory=list)
+    checks: list[CheckDecl] = field(default_factory=list)  # formulas every loaded row should meet
 
     @property
     def columns(self) -> list[str]:
@@ -205,6 +206,9 @@ class PackageDecl:
             raise SpecError(f"package {self.name}: {mod}.py has no function {fn!r}") from None
 
 
+DEFAULT_CHUNK_MB = 256.0  # the memory budget of a model step where project.yaml gives none
+
+
 def chunk_mb(value, where: str) -> float | None:
     """A memory budget in megabytes: a number above 0, or null for no chunking."""
     if value is None:
@@ -224,14 +228,21 @@ def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
     where = f"{pkg}.entities.{name}"
     if not isinstance(body, dict) or "key" not in body:
         raise SpecError(f"{where}: needs a mapping with at least 'key'")
-    unknown = set(body) - {"key", "attrs", "derived", "weight", "as", "links"}
+    unknown = set(body) - {"key", "attrs", "derived", "weight", "as", "links", "checks"}
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
     derived = {str(k): str(v) for k, v in (body.get("derived") or {}).items()}
     for k, v in derived.items():
         cexpr.parse(v, f"{where}.derived.{k}")
     return EntityDecl(
-        name, body["key"], _as_list(body.get("attrs")), derived, bool(body.get("weight", False)), body.get("as"), [pkg]
+        name,
+        body["key"],
+        parse_attrs(body.get("attrs"), f"{where}.attrs"),
+        derived,
+        bool(body.get("weight", False)),
+        body.get("as"),
+        [pkg],
+        parse_checks(body.get("checks"), f"{where}.checks"),
     )
 
 
@@ -283,19 +294,19 @@ def load_package(roots: str | Path | list) -> PackageDecl:
 
 def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
     text = path.read_text()
-    raw = yaml.safe_load(text) or {}
+    raw = load_yaml(text) or {}
     lines = key_lines(text)
     name = raw.get("package") or path.parent.name
     decl_raw = dict(raw)
     ent_path = find("entities.yaml")
     if ent_path is not None:
-        extra = yaml.safe_load(ent_path.read_text()) or {}
+        extra = load_yaml(ent_path.read_text()) or {}
         for k in ("entities",):
             clash = set(extra.get(k) or {}) & set(decl_raw.get(k) or {})
             if clash:
                 raise SpecError(f"{name}: {k} {sorted(clash)} are declared in both package.yaml and entities.yaml")
             decl_raw[k] = {**(decl_raw.get(k) or {}), **(extra.get(k) or {})}
-    if "links" in decl_raw or (ent_path is not None and "links" in (yaml.safe_load(ent_path.read_text()) or {})):
+    if "links" in decl_raw or (ent_path is not None and "links" in (load_yaml(ent_path.read_text()) or {})):
         raise SpecError(
             f"{name}: links are declared under the entity that holds them "
             f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list"
@@ -418,7 +429,7 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
     path = find("summaries.yaml")
     if path is not None:
         with at_file(path):
-            summaries = parse_summaries(yaml.safe_load(path.read_text()) or {}, f"{name}/summaries.yaml")
+            summaries = parse_summaries(load_yaml(path.read_text()) or {}, f"{name}/summaries.yaml")
     return PackageDecl(
         name,
         roots,
@@ -434,7 +445,19 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
 
 
 LOOP_KEYS = {"name", "max_iterations", "average", "until", "keep_versions", "steps", "description"}
-OD_KEYS = {"name", "from", "mode", "mode_column", "origin", "destination", "period", "weight", "classes", "description"}
+OD_KEYS = {
+    "name",
+    "from",
+    "mode",
+    "mode_column",
+    "origin",
+    "destination",
+    "period",
+    "weight",
+    "expand",
+    "classes",
+    "description",
+}
 
 
 def _loop(s: dict, where: str, first: int, loops: list[LoopDecl]) -> LoopDecl:
@@ -500,6 +523,9 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
             raise SpecError(f"{where}: od_matrices {k}: names one table, column or model")
     if "mode" in body and "mode_column" in body:
         raise SpecError(f"{where}: od_matrices takes mode: (a model) or mode_column: (a column), not both")
+    expand = body.get("expand", True)
+    if not isinstance(expand, bool):
+        raise SpecError(f"{where}: od_matrices expand: is true or false, not {expand!r}")
     name = str(body.get("name", "demand"))
     if not name.isidentifier():
         raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
@@ -520,7 +546,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
         path = find(file)
         if path is None or not key:
             raise SpecError(f"{where}: od_matrices classes: {classes!r} should name file.yaml#key in the package")
-        classes = (yaml.safe_load(path.read_text()) or {}).get(key)
+        classes = (load_yaml(path.read_text()) or {}).get(key)
         if classes is None:
             raise SpecError(f"{where}: od_matrices classes: {file} has no {key}:")
     if not isinstance(classes, dict) or not classes:
@@ -558,6 +584,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
         "mode": body.get("mode"),
         "mode_column": body.get("mode_column"),
         "weight": body.get("weight"),
+        "expand": expand,
         "legs": legs,
         "classes": mine,
         "description": body.get("description", s.get("description", "")),
@@ -626,7 +653,7 @@ class Declarations:
             have = self.entities.get(e.name)
             if have is None:
                 self.entities[e.name] = EntityDecl(
-                    e.name, e.key, list(e.attrs), dict(e.derived), e.weight, e.alias, list(e.packages)
+                    e.name, e.key, dict(e.attrs), dict(e.derived), e.weight, e.alias, list(e.packages), list(e.checks)
                 )
                 continue
             if have.key != e.key:
@@ -636,7 +663,10 @@ class Declarations:
             for k, v in e.derived.items():
                 if k in have.derived and have.derived[k] != v:
                     raise SpecError(f"entity {e.name!r}: derived {k!r} differs between packages")
-            have.attrs += [a for a in e.attrs if a not in have.attrs]
+            for a, column in e.attrs.items():
+                mine = have.attrs.get(a, column)
+                have.attrs[a] = merge(mine, column, f"entity {e.name!r}: {a} in {pkg.name} and {have.packages}")
+            have.checks += [c for c in e.checks if c not in have.checks]
             have.derived.update(e.derived)
             have.weight = have.weight or e.weight
             have.alias = have.alias or e.alias
@@ -685,8 +715,11 @@ class Declarations:
                     problems.append(f"alias {e.alias!r} is used by {aliases[e.alias]} and {e.name}")
                 aliases[e.alias] = e.name
             known = set(e.columns) | set(e.derived) | {link.name for link in self.one_links(e.name)}
-            for d, src in e.derived.items():
+            formulas = [(d, src) for d, src in e.derived.items()]
+            formulas += [(f"checks[{i}]", c.that) for i, c in enumerate(e.checks)]
+            for d, src in formulas:
                 tree = cexpr.parse(src)
+                problems += [f"{e.name}.{d}: {p}" for p in self.unknown_codes(e.name, tree)]
                 for agg in cexpr.aggregates(tree):
                     rows = agg.args[0]
                     assert isinstance(rows, ast.Name)
@@ -716,6 +749,34 @@ class Declarations:
                 if read not in self.measures:
                     problems.append(f"package {pkg.name} reads {read!r}, which no loaded package publishes")
         return problems
+
+    def unknown_codes(self, entity: str, tree: ast.AST) -> list[str]:
+        """Comparisons in a formula on `entity` of a column that has codes: with a value
+        that is not one of them (ptype == 9)."""
+        out = []
+        for node, value in cexpr.compared(tree):
+            path = ast.unparse(node)
+            hops = self.resolve_path(entity, path)
+            if hops is not None:
+                out += self.code_problem(hops[0][-1].target if hops[0] else entity, hops[1], value, path)
+        for agg in cexpr.aggregates(tree):
+            assert isinstance(agg.args[0], ast.Name)
+            try:
+                _, related = self.rows_of(entity, agg.args[0].id)
+            except SpecError:  # reported where the rows are looked up
+                continue
+            for arg in agg.args[1:]:
+                out += self.unknown_codes(related, arg)
+        return out
+
+    def code_problem(self, entity: str, column: str, value: object, written: str) -> list[str]:
+        """One line when `column` of `entity` has codes and `value` is not one of them."""
+        e = self.entities.get(entity)
+        codes = list(e.attrs[column].codes) if e is not None and column in e.attrs else []
+        if not codes or value in codes:
+            return []
+        known = ", ".join(map(str, codes[:12])) + (", ..." if len(codes) > 12 else "")
+        return [f"compares {written} with {value!r}, which is not one of the codes of {entity}.{column} ({known})"]
 
     def rows_of(self, entity: str, name: str) -> tuple[LinkDecl, str]:
         """The link behind `name` used as related rows of `entity`, and the related entity:

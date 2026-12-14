@@ -124,8 +124,8 @@ def cmd_run(args) -> int:
         return 1
     t = time.perf_counter()
     # choices and reasons go to disk as each step logs them, so memory holds one step;
-    # without --out they go to a folder that is deleted when the run ends
-    scratch = None if args.out else tempfile.mkdtemp(prefix="choicegraph-log-")
+    # when the run doesn't keep them, they go to a folder that is deleted when it ends
+    scratch = None
     try:
         project = Project(
             ProjectDecl.load(args.project),
@@ -134,7 +134,11 @@ def cmd_run(args) -> int:
             run_dir=args.out,
             **_pairs(args.option, "--option"),
         )
-        project.log.stream_to(Path(args.out) / "log" if args.out else Path(str(scratch)))
+        if args.out and project.outputs.saved_run:
+            project.log.stream_to(Path(args.out) / "log")
+        else:
+            scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
+            project.log.stream_to(scratch)
         print(f"running {project.decl.name} ({args.mode})", flush=True)
         with contextlib.nullcontext() if args.quiet else _show_steps():
             project.simulate(years=args.years, mode=args.mode, base=not args.no_base)
@@ -145,7 +149,9 @@ def cmd_run(args) -> int:
             print(f"slowest: {project.progress.slowest()}")
         if args.out:
             project.save(args.out)
-            print(f"saved the world, the choice log and steps.csv to {args.out}")
+            kept = ["the world and the choice log"] if project.outputs.saved_run else []
+            kept += [f"{len(project.outputs.tables)} tables"] if project.outputs.tables else []
+            print(f"saved {', '.join(kept + ['steps.csv'])} to {args.out}")
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
         return 1
@@ -159,8 +165,13 @@ def cmd_explain(args) -> int:
     import polars as pl
 
     from .core.project import Project
+    from .data import DataError
 
-    project = Project.load(args.run)
+    try:
+        project = Project.load(args.run)
+    except DataError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     filters = {"model": args.model, **_pairs(args.where, "--where")}
     if args.year is not None:
         filters["year"] = args.year
@@ -226,6 +237,19 @@ def cmd_spec_show(args) -> int:
                 rows[name] = [values.get(a) for a in alts]
             print(f"{spec.name} attributes (a blank reads as 0):")
             print(pl.DataFrame(rows, schema={k: pl.String for k in rows}).fill_null(""))
+    return 0
+
+
+def cmd_tables(args) -> int:
+    from .core.columns import to_markdown
+    from .core.project import ProjectDecl
+
+    text = to_markdown(ProjectDecl.load(args.project).declarations(_packages(args.packages)))
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"wrote {args.out}", file=sys.stderr)
+    else:
+        sys.stdout.write(text)
     return 0
 
 
@@ -322,6 +346,12 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("spec", help="a model's spec file")
     show.add_argument("--width", type=int, default=40, help="characters of an expression to print (default 40)")
     show.set_defaults(fn=cmd_spec_show)
+
+    tb = sub.add_parser("tables", help="describe every table as Markdown: its columns, units, ranges, codes and links")
+    tb.add_argument("project")
+    tb.add_argument("--packages")
+    tb.add_argument("-o", "--out", help="file to write; without it, the text goes to stdout")
+    tb.set_defaults(fn=cmd_tables)
 
     sc = sub.add_parser("schema", help="write JSON Schemas so editors check and complete the project's YAML")
     sc.add_argument("project")

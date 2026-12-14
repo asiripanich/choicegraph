@@ -40,8 +40,8 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 - MTC's summaries have prototype_mtc's names and numbers, in choicegraph's layout: one
   row a cell, not a column a mode or purpose, and bins as `lo` and `hi`. The trip
   preprocessor's times and costs are not ported, since no output reads them.
-- write_trip_matrices counts each trip by its chooser's weight rather than
-  dividing by the households' sample_rate, and does not move a drive trip's ends
+- write_trip_matrices divides by one sample rate for the run, not by a sample_rate
+  column that differs by household, and does not move a drive trip's ends
   to its parking zone (ActivitySim does when parking location ran; a project can
   give od_matrices its own origin and destination columns).
 - The cross-border models have not run against ActivitySim's cross-border example,
@@ -49,8 +49,8 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 - Park and ride is checked only on ActivitySim's unit test data; no example uses it.
 - Parking location: no example ships parking data. A trip with no parking zone
   available stops the run, where ActivitySim gives it -1.
-- Shadow pricing: saved prices (LOAD_SAVED_SHADOW_PRICES) and SCALE_SIZE_TABLE are
-  not supported. The ctramp method assumes the size term is log(1 + target) with a
+- Shadow pricing: the simulation method can't start from saved prices. The ctramp method
+  assumes the size term is log(1 + target) with a
   coefficient of 1.
 - Value of time is drawn by a template, not ActivitySim's random draw.
 - Disaggregate accessibility has no uniform-zone or k-means sampling of origins.

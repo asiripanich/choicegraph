@@ -118,6 +118,22 @@ def test_lint_reads_the_lookup(tmp_path):
     assert any("probabilities match on 'retired'" in p for p in bad.problems)
 
 
+def test_a_rows_total_is_added_in_column_order(tmp_path):
+    # a threaded sum's last digit depends on how the columns were grouped (pl.sum_horizontal)
+    shares = np.random.default_rng(0).random((200, 19))
+    cols = [f"h{i}" for i in range(19)]
+    table = pl.DataFrame(shares, schema=cols).with_columns(age=pl.int_range(200))
+    table.write_csv(tmp_path / "hours.csv")
+    (tmp_path / "hours.yaml").write_text(
+        "model: hours\nunit: persons\nprobabilities: {table: hours.csv, match: [age]}\n"
+    )
+    total = np.zeros(200)
+    for k in range(19):
+        total += shares[:, k]
+    rows = load_spec(tmp_path / "hours.yaml").prepare.lookup.rows
+    assert np.array_equal(rows.select(f"probability_{c}" for c in cols).to_numpy(), shares / total[:, None])
+
+
 @pytest.mark.parametrize(
     "table, message",
     [
