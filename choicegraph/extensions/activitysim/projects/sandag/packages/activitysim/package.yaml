@@ -56,6 +56,22 @@ steps:
     spec: models/mandatory_tour_scheduling_school.yaml
   - use: activitysim.mandatory_tour_scheduling
     spec: models/mandatory_tour_scheduling_univ.yaml
+  - stage: School escorting
+    python: escorting.participants
+    description: the children to escort to school and the adults who could take them, for the year
+    reads: [persons]
+    writes: [households.child1, households.child2, households.child3, households.chauf1, households.chauf2]
+  - use: activitysim.school_escorting_outbound
+    spec: models/school_escorting_outbound.yaml
+  - use: activitysim.school_escorting_inbound
+    spec: models/school_escorting_inbound.yaml
+  - use: activitysim.school_escorting_outbound_cond
+    spec: models/school_escorting_outbound_cond.yaml
+  - python: escorting.tours
+    description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
+    reads: [persons, households, tours, escort_alts, tdd_alts]
+    writes: [escort_bundles, tours]
+    with: {order: time_home_to_school}   # drop-off order: nearest school first
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml

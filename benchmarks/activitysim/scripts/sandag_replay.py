@@ -104,6 +104,7 @@ LINKS = {  # table: {reference column: link}
 
 class Replay:
     def __init__(self, repo: Path, store: Path):
+        self.paths = repo, store
         self.ref = Reference(repo)
         ids = self.ref.root / "households" / "initialize_households.parquet"
         self.cg = choicegraph.open(
@@ -158,8 +159,10 @@ class Replay:
                 rows = self._vehicles(df) if name == "vehicles" else self._tours(df, step)
                 rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
                 rows = rows.select([e.key, *e.attrs])
-                have = world.snapshot(YEAR).raw(name).height
-                (world.update if have else world.add)(name, rows, YEAR)
+                have = pl.col(e.key).is_in(world.snapshot(YEAR).raw(name)[e.key].implode())
+                for put, some in ((world.update, rows.filter(have)), (world.add, rows.filter(~have))):
+                    if some.height:
+                        put(name, some, YEAR)
             else:
                 world.update(name, rows, YEAR)
             for column, link in LINKS[name].items():
@@ -357,6 +360,68 @@ def schedule(step_name: str, skips: dict[str, int]):
     return check
 
 
+def school_escorting(run: Replay, model: str) -> tuple[int, int]:
+    """A check of school escorting: the three choices, each knowing ActivitySim's earlier ones,
+    then the bundles and the tours its choices make. It adds tours, so it runs on tables of its own."""
+    step_name = "school_escorting"
+    run = Replay(*run.paths)
+    run.before(step_name)
+    cg, pkg = run.cg, run.packages["activitysim"]
+    python = {s.target: s for s in pkg.steps if s.kind == "python"}
+    cg._run_step(pkg, python["escorting.participants"], YEAR, "micro")
+    theirs = run.ref.table("households", step_name)
+    n, differ = 0, 0
+    for k, stage in enumerate(("outbound", "inbound", "outbound_cond")):
+        _, ids, bound = run.bind(f"school_escorting_{stage}")
+        column = f"school_escorting_{stage}"
+        ours = bound.alt_ids[choose(bound.probabilities(), uniform("households", step_name, ids, skip=k))]
+        got = theirs.select("household_id", pl.col(column).cast(pl.Int64)).join(
+            pl.DataFrame({"household_id": ids, "ours": ours}), on="household_id", how="left"
+        )
+        off = got.filter(pl.col("ours").fill_null(1) != pl.col(column)).height  # 1: nobody to escort
+        escorted = got.filter(pl.col(column) > 1).height
+        print(
+            f"  {stage}: {len(ids)} households with children to escort, {escorted} escort them, {off} choose differently"
+        )
+        n, differ = n + len(ids), differ + off
+        chosen = got.filter(pl.col("ours").is_not_null())
+        link = f"households.escort_{stage}"
+        cg.world.link(link, chosen["household_id"].to_numpy(), chosen[column].to_numpy(), YEAR)
+    cg._run_step(pkg, python["escorting.tours"], YEAR, "micro")
+
+    snap = cg.world.snapshot(YEAR)
+    bundles = [
+        "direction",
+        "bundle_num",
+        "escort_type",
+        "escortees",
+        "school_destinations",
+        "school_starts",
+        "school_ends",
+    ]
+    ours = snap.table("escort_bundles").select("household", "chauffeur", *bundles)
+    theirs = run.ref.table("escort_bundles", step_name).rename({"school_escort_direction": "direction"})
+    theirs = theirs.select("household_id", "chauf_id", *bundles)
+    # tours by person, type and number, for choicegraph gives new tours ids of its own. The
+    # duration is left out: ActivitySim keeps a moved tour's old one (escorting.py)
+    tours = ["tour_type", "tour_num", "tour_count", "tour_type_num", "tour_type_count", "start", "end"]
+    tours += ["destination", "school_esc_outbound", "school_esc_inbound", "num_escortees"]
+    made = snap.table("tours").select("person", *tours)
+    for name, a, b in (
+        ("bundles", ours, theirs),
+        ("tours", made, run.ref.table("tours", step_name).select("person_id", *tours)),
+    ):
+        a, b = ({tuple(_plain(v) for v in r) for r in t.iter_rows()} for t in (a, b))
+        print(f"  {len(b)} {name}, {len(b - a)} not the same")
+        n, differ = n + len(b), differ + len(b - a) + max(len(a) - len(b), 0)
+    return n, differ
+
+
+def _plain(value):
+    """A value as both tables write it: whole numbers as integers."""
+    return int(value) if isinstance(value, float) else value
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -378,6 +443,7 @@ CHECKS = {
             "mandatory_tour_scheduling_univ": 6,
         },
     ),
+    "school_escorting": school_escorting,
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

@@ -23,6 +23,7 @@ def inputs():
     return module
 
 
+@pytest.mark.slow  # lints every ABM3 model, about 3 s
 def test_project_lints_clean():
     d = describe(SANDAG)
     assert not d.problems, d.problems
