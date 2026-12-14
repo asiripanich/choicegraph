@@ -435,6 +435,7 @@ def _reasons(bound, fixed, P, rows, cols, fixed_name: str, extra: dict | None = 
     for at_, _ in found:
         bare[at_] = False
     found.append((np.flatnonzero(bare), np.zeros(len(rows))))
+    names = _term_names(bound.compiled)  # the first term names a bare row, whichever terms the chunk has
     terms = [*cols_out, names[0] if names else fixed_name]
     return pl.DataFrame(
         {

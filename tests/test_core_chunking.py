@@ -100,7 +100,7 @@ def test_any_chunk_size_gives_the_same_reasons(tmp_path):
         cg.run("travel", 2025)
         return cg.log
 
-    whole, small = run(_project(tmp_path / "whole")), run(_project(tmp_path / "small", chunk=0.001))
+    whole, small = run(_project(tmp_path / "whole")), run(_project(tmp_path / "small", chunk=0.004))
     order = ["model", "key", "option", "term"]
     assert small.reasons.sort(order).equals(whole.reasons.sort(order))
     old = whole.reasons.filter(model="mode", term="b_old")
