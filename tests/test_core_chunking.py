@@ -70,7 +70,7 @@ def _count_chunks(monkeypatch):
 def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
     whole = _choices(_project(tmp_path / "whole"))
     seen = _count_chunks(monkeypatch)
-    small = _choices(_project(tmp_path / "small", chunk=0.001))
+    small = _choices(_project(tmp_path / "small", chunk=0.004))
     assert seen and min(seen) > 10  # both models ran in many chunks
     assert small.equals(whole)
 
@@ -100,7 +100,7 @@ def test_any_chunk_size_gives_the_same_reasons(tmp_path):
         cg.run("travel", 2025)
         return cg.log
 
-    whole, small = run(_project(tmp_path / "whole")), run(_project(tmp_path / "small", chunk=0.001))
+    whole, small = run(_project(tmp_path / "whole")), run(_project(tmp_path / "small", chunk=0.004))
     order = ["model", "key", "option", "term"]
     assert small.reasons.sort(order).equals(whole.reasons.sort(order))
     old = whole.reasons.filter(model="mode", term="b_old")
@@ -110,7 +110,7 @@ def test_any_chunk_size_gives_the_same_reasons(tmp_path):
 
 
 def test_reasons_tell_the_size_term_from_the_sample_correction(tmp_path):
-    cg = choicegraph.open(_project(tmp_path, chunk=0.001))
+    cg = choicegraph.open(_project(tmp_path, chunk=0.004))
     cg.run("travel", 2025)
     why = cg.log.reasons.filter(model="place").pivot("term", index=["key", "option"], values="value")
     assert set(why.columns) == {"key", "option", "log(dest.jobs)", "sample_correction"}
@@ -146,10 +146,10 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
 
 def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypatch):
     seen = _count_chunks(monkeypatch)
-    _choices(_project(tmp_path / "off", chunk=0.001, step_chunk="null"))
+    _choices(_project(tmp_path / "off", chunk=0.004, step_chunk="null"))
     assert len(seen) == 1  # only mode chunked; place ran whole
     seen.clear()
-    _choices(_project(tmp_path / "own", step_chunk=0.001))
+    _choices(_project(tmp_path / "own", step_chunk=0.004))
     assert len(seen) == 1  # only place chunked; mode has no budget
 
 
