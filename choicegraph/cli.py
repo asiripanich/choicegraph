@@ -76,6 +76,10 @@ def cmd_lint(args) -> int:
 
     g = describe(args.project, _packages(args.packages))
     n_models = sum(n.kind == "model" for n in g.nodes.values())
+    if g.notes:
+        print(f"{g.name}: {len(g.notes)} notes")
+        for n in g.notes:
+            print(f"  - {n}")
     if not g.problems:
         print(
             f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
@@ -174,6 +178,31 @@ def cmd_coefficients(args) -> int:
     return 0
 
 
+def cmd_spec_show(args) -> int:
+    import polars as pl
+
+    from .spec import load_spec
+
+    spec = load_spec(args.spec)
+    if not spec.attributes:
+        print(f"{spec.name}: no attributes:")
+        return 0
+    rows: dict[str, list] = {"alternative": list(spec.alternative_names)}
+    for name, values in spec.attributes.items():
+        rows[name] = [values.get(a) for a in spec.alternative_names]
+    print(f"{spec.name} attributes (a blank reads as 0):")
+    with pl.Config(
+        tbl_rows=-1,
+        tbl_cols=-1,
+        tbl_width_chars=10_000,
+        fmt_str_lengths=args.width,
+        tbl_hide_dataframe_shape=True,
+        tbl_hide_column_data_types=True,
+    ):
+        print(pl.DataFrame(rows).fill_null(""))
+    return 0
+
+
 def cmd_schema(args) -> int:
     import json
 
@@ -260,6 +289,14 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("spec", help="a model's spec file; its coefficients: CSV is read")
     c.add_argument("names", nargs="*", help="parameters to show (default: all)")
     c.set_defaults(fn=cmd_coefficients)
+
+    sp = sub.add_parser("spec", help="show how a model spec reads: spec show SPEC prints its attributes")
+    show = sp.add_subparsers(dest="what", required=True).add_parser(
+        "show", help="print the attribute grid: one row per alternative, one column per attribute"
+    )
+    show.add_argument("spec", help="a model's spec file")
+    show.add_argument("--width", type=int, default=40, help="characters of an expression to print (default 40)")
+    show.set_defaults(fn=cmd_spec_show)
 
     sc = sub.add_parser("schema", help="write JSON Schemas so editors check and complete the project's YAML")
     sc.add_argument("project")

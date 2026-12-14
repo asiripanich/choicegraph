@@ -8,7 +8,7 @@ od:
   period: AM
   back_period: PM
 coefficients: accessibility.csv
-derived:
+attributes:
   auto_time: od.SOVTOLL_TIME + do.SOVTOLL_TIME
   transit_ivt_od: od.WLK_TRN_WLK_IVT
   transit_ovt_od: od.WLK_TRN_WLK_IWAIT + od.WLK_TRN_WLK_XWAIT + od.WLK_TRN_WLK_WACC + od.WLK_TRN_WLK_WAUX + od.WLK_TRN_WLK_WEGR

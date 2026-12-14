@@ -36,7 +36,7 @@ prepare:
     is_atwork_subtour: tour_category == 'atwork'
     is_escort: tour_type == 'escort'
     free_parking_available: tour_type == 'work' and person.free_parking_at_work
-derived:
+attributes:
   work_tour_is_bike: chooser.parent_tour_mode == 'BIKE'
   work_tour_is_SOV: chooser.parent_tour_mode == 'DRIVEALONEFREE' or chooser.parent_tour_mode == 'DRIVEALONEPAY'
   is_indiv: not chooser.is_joint

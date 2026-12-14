@@ -21,7 +21,7 @@ prepare:
           where(where(outbound, tour.start, tour.end) <= 14, 'MD',
             where(where(outbound, tour.start, tour.end) <= 18, 'PM', 'EV'))))
 
-derived:
+attributes:
   tour_mode_is_walk: chooser.tour_mode == 'WALK'
   tour_mode_is_bike: chooser.tour_mode == 'BIKE'
   detour_distance: od.DIST + dp.DIST

@@ -13,6 +13,7 @@ $ choicegraph --help
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
+| [`spec show`](#spec-show) | one spec | prints the attribute grid |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 
 ## lint
@@ -42,6 +43,10 @@ The line is the deepest key the message names (`tour_mode.nests.auto` above); a
 problem that names no key gives the file alone. Errors raised while loading a
 project (`choicegraph run`, `load()`) carry the same prefix, and the error's
 `.file` and `.line` hold it for code.
+
+Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
+that is never used, that only one alternative has, or that an alternative's own entry
+overrides.
 
 ## graph
 
@@ -181,6 +186,23 @@ of its other keys that the CSV names (`*` is any other value) and one column per
 alternative, each cell the value the model uses; the base alternative reads 0 and
 an empty cell has no row. Other parameters print their CSV rows. Give no names to
 print every parameter.
+
+## spec show
+
+```console
+$ choicegraph spec show mode.yaml
+mode attributes (a blank reads as 0):
+┌─────────────┬──────────────┬──────────────┐
+│ alternative ┆ time         ┆ cost         │
+╞═════════════╪══════════════╪══════════════╡
+│ car         ┆ od.car_time  ┆ od.car_cost  │
+│ bus         ┆ od.bus_ivt   ┆ od.bus_fare  │
+└─────────────┴──────────────┴──────────────┘
+```
+
+One row per alternative and one column per name in the spec's
+[`attributes:`](models/spec.md#attributes), with the loop variable filled in.
+`--width N` sets how many characters of each expression are printed.
 
 ## schema
 

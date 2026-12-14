@@ -17,7 +17,7 @@ prepare:
   derived:
     # the skim period of the hour the trip leaves (network_los.yaml periods)
     trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
-derived:
+attributes:
   is_joint: chooser.number_of_participants > 1
   is_indiv: chooser.number_of_participants == 1
   ivot: 1.0 / chooser.value_of_time

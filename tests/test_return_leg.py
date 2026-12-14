@@ -214,14 +214,14 @@ def test_old_names_are_errors_in_templates_and_refs():
 
 def test_local_names_cannot_shadow_namespaces():
     for name in ("od", "do", "skim"):
-        with pytest.raises(SpecError, match="not a valid local name"):
+        with pytest.raises(SpecError, match="not a valid attribute name"):
             parse_spec(
                 {
                     "model": "m",
                     "unit": "tours",
                     "od": OD,
                     "alternatives": ["a"],
-                    "derived": {name: "od.asym"},
+                    "attributes": {name: "od.asym"},
                     "utilities": {"a": ["p.b * od.asym"]},
                 }
             )
