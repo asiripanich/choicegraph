@@ -24,10 +24,10 @@ tables:
       cars: {type: int, min: 0, max: 6}
       zone_id: int
     links: {home_zone: zone_id}     # this column fills the home_zone link
-skims:
-  store: data/skims                 # a skim store, converted once from OMX
-  zones: zones
 ```
+
+Skims are not inputs here: `skims:` in `project.yaml` names the store each year
+reads (see [the skims catalog](../skims.md)).
 
 Files are read as they are; the schema is a check, not a transformation. A check
 before the run reports, by file and column, a missing column, a wrong type, values

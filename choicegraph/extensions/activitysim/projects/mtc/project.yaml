@@ -6,9 +6,11 @@ packages: [mtc, activitysim]
 base_year: 2025
 seed: 0
 data: inputs.py:build
+skims:                             # year -> skim store; {option} reads the options below
+  2025: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
   data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
-  skim_store: skims              # float32 skim store made from skims.omx on first run
+  skim_store: skims              # float32 skim store, made from skims.omx on first run
   households: null               # null: all; a number: the first n households
   alternatives:                  # ActivitySim's alternatives files, each read into the table it names
     vehicle_types: packages/activitysim/models/vehicle_type_data.csv                      # from prototype_mtc_extended

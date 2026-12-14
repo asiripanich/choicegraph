@@ -1,0 +1,167 @@
+"""The skims catalog: which skims a model reads in each simulated year.
+
+project.yaml maps years to skim stores. A year reads the store of the latest
+year at or before it, so a 2031 run with stores for 2026 and 2036 reads 2026's:
+
+    skims:
+      2026: skims/2026_base
+      2036: {store: skims/2036, omx: assign/2036.omx}   # converted on first use
+
+A single path serves every year (`skims: skims/base`). Paths are relative to the
+project folder and may name project options in braces (`{data_dir}/skims.omx`),
+so `choicegraph run --option data_dir=...` moves them. Stores are opened once,
+when a year first needs them, and never edited.
+
+An input adapter can still add skims it builds in memory with
+`world.use_skims(skims, year=...)`; these sit in the same catalog.
+"""
+
+from __future__ import annotations
+
+import string
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import cast
+
+from ..data import DataError, Skims
+from ..spec import SpecError
+
+EVERY_YEAR = None  # the key of an entry that serves every year without one of its own
+
+
+@dataclass
+class SkimSource:
+    """One catalog entry: a store folder (opened lazily), or skims held in memory."""
+
+    store: Path | None = None
+    omx: list[Path] = field(default_factory=list)  # converted into store when it has no manifest
+    skims: Skims | None = None  # in-memory skims, or the store once opened
+    digest: str | None = None  # the store's digest, once read
+
+    def open(self) -> Skims:
+        if self.skims is None:
+            from ..skimstore import SkimStore, convert_omx
+
+            assert self.store is not None
+            if not (self.store / "manifest.json").exists():
+                if not self.omx:
+                    raise DataError(f"skims: {self.store} is not a skim store (no manifest.json) and names no omx:")
+                convert_omx([str(p) for p in self.omx], self.store)
+            self.skims = SkimStore(self.store)
+        return self.skims
+
+    def describe(self) -> tuple[str, str | None]:
+        """(store, digest) for the choice log; in-memory skims have no digest."""
+        if self.store is None:
+            return "in memory", None
+        if self.digest is None:
+            from ..skimstore import store_digest
+
+            self.open()
+            self.digest = store_digest(self.store)
+        return str(self.store), self.digest
+
+
+class SkimCatalog:
+    def __init__(self) -> None:
+        self._sources: dict[int | None, SkimSource] = {}
+
+    def __bool__(self) -> bool:
+        return bool(self._sources)
+
+    def add(self, year: int | None, source: SkimSource) -> None:
+        self._sources[year] = source
+
+    def copy(self) -> SkimCatalog:
+        out = SkimCatalog()
+        out._sources = dict(self._sources)  # sources are shared, so a store opens once
+        return out
+
+    def years(self) -> list[int]:
+        return sorted(y for y in self._sources if y is not None)
+
+    def entry(self, year: int) -> tuple[int | None, SkimSource] | None:
+        """(the catalog year that serves `year`, its source), or None when no entry does."""
+        before = [y for y in self.years() if y <= year]
+        if before:
+            return before[-1], self._sources[before[-1]]
+        if EVERY_YEAR in self._sources:
+            return EVERY_YEAR, self._sources[EVERY_YEAR]
+        return None
+
+    def for_year(self, year: int) -> Skims | None:
+        """The skims of `year`. A year before the catalog's first gets skims that raise
+        when read, so models that read no skims still run in it."""
+        found = self.entry(year)
+        if found is not None:
+            return found[1].open()
+        if self._sources:
+            return cast(Skims, MissingSkims(f"skims: no store at or before {year}; skims: starts in {self.years()[0]}"))
+        return None
+
+    def record(self, year: int) -> dict | None:
+        """What the choice log keeps about the skims a year reads."""
+        found = self.entry(year)
+        if found is None:
+            return None
+        store, digest = found[1].describe()
+        return {"skims_year": found[0], "store": store, "digest": digest}
+
+
+class MissingSkims:
+    """Stands in for the skims of a year the catalog doesn't reach: any read raises."""
+
+    def __init__(self, message: str):
+        self._message = message
+
+    def __getattr__(self, name: str):
+        raise DataError(self._message)
+
+
+def parse_catalog(raw, where: str) -> dict[int | None, tuple[str, list[str]]]:
+    """project.yaml's skims: as {year (None: every year): (store, [omx, ...])}, unformatted."""
+    if raw is None:
+        return {}
+    if isinstance(raw, str):
+        return {EVERY_YEAR: _entry(raw, f"{where}: skims")}
+    if not isinstance(raw, dict) or not raw:
+        raise SpecError(f"{where}: skims must be a store folder or a mapping of years to stores")
+    out: dict[int | None, tuple[str, list[str]]] = {}
+    for year, entry in raw.items():
+        if isinstance(year, bool) or not isinstance(year, int):
+            raise SpecError(f"{where}: skims: {year!r} is not a year; write years as whole numbers (2026:)")
+        out[year] = _entry(entry, f"{where}: skims.{year}")
+    return out
+
+
+def _entry(entry, where: str) -> tuple[str, list[str]]:
+    if isinstance(entry, str):
+        return entry, []
+    if isinstance(entry, dict):
+        unknown = set(entry) - {"store", "omx"}
+        if unknown:
+            raise SpecError(f"{where} has unknown keys {sorted(unknown)}; allowed: store, omx")
+        if not isinstance(entry.get("store"), str):
+            raise SpecError(f"{where}: store: names the skim store folder")
+        omx = entry.get("omx") or []
+        omx = [omx] if isinstance(omx, str) else list(omx)
+        if not all(isinstance(p, str) for p in omx):
+            raise SpecError(f"{where}: omx: is a file or a list of files")
+        return entry["store"], omx
+    raise SpecError(f"{where}: give a store folder, or store: and omx:")
+
+
+def build_catalog(spec: dict[int | None, tuple[str, list[str]]], root: Path, options: dict) -> SkimCatalog:
+    """Fill each path's {option} from the project's options and open nothing yet."""
+
+    def path(text: str, year) -> Path:
+        names = {n for _, n, _, _ in string.Formatter().parse(text) if n}
+        missing = sorted(names - set(options))
+        if missing:
+            raise SpecError(f"skims.{year}: {text!r} names options {missing} that the project does not set")
+        return root / text.format(**{n: options[n] for n in names})
+
+    cat = SkimCatalog()
+    for year, (store, omx) in spec.items():
+        cat.add(year, SkimSource(path(store, year), [path(p, year) for p in omx]))
+    return cat

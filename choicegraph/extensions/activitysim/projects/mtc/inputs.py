@@ -1,7 +1,8 @@
 """Input adapter: ActivitySim's prototype_mtc input files into the world.
 
 Does what ActivitySim's input_table_list in settings.yaml does: reads the three
-CSV files, renames and keeps the same columns, and loads the skims. The alternatives files
+CSV files and renames and keeps the same columns. The skims come from skims: in
+project.yaml. The alternatives files
 that project.yaml lists under alternatives (kept with the specs in packages/activitysim/models)
 go into their tables through the extension's read_alternatives. Zones keep
 their TAZ numbers (1..25), which is how the skims are numbered too.
@@ -13,7 +14,6 @@ import numpy as np
 import polars as pl
 
 from choicegraph.extensions.activitysim.inputs import read_alternatives
-from choicegraph.skimstore import SkimStore, convert_omx
 
 LAND_USE = {"TAZ": "zone_id", "COUNTY": "county_id"}
 HOUSEHOLDS = {
@@ -31,7 +31,6 @@ def build(
     year,
     *,
     data_dir,
-    skim_store,
     alternatives,
     households=None,
     **_,
@@ -45,11 +44,6 @@ def build(
         return df.select([c for c in df.columns if c in e.columns]).with_columns(
             pl.lit(None).alias(a) for a in e.attrs if a not in df.columns
         )
-
-    store = root / skim_store
-    if not (store / "manifest.json").exists():
-        convert_omx(data / "skims.omx", store)
-    world.use_skims(SkimStore(store), "zones")
 
     lu = pl.read_csv(data / "land_use.csv").rename(LAND_USE)
     world.add("zones", keep("zones", lu), year)

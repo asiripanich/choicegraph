@@ -63,6 +63,7 @@ from .choice import (
     run_named,
 )
 from . import expr as cexpr
+from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
 from .decl import Declarations, PackageDecl, StepDecl, chunk_mb, load_package, step_model
 from .extensions import find_kind, package_roots
@@ -88,6 +89,7 @@ class ProjectDecl:
     each_year: list[str] = field(default_factory=list)  # packages run every year, in order
     years: tuple[int, int] | None = None  # first and last simulated year
     chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
+    skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -118,6 +120,7 @@ class ProjectDecl:
             each,
             parse_years(run.get("years"), base_year),
             chunk_mb(raw.get("chunk_mb"), str(path)),
+            parse_catalog(raw.get("skims"), str(path)),
         )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -223,6 +226,7 @@ class Project:
         self._chains: dict[tuple, dict] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self.options = {**decl.options, **data_options}
+        self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build and decl.data:
             options = {**decl.options, **data_options}
             _load_function(decl.root, decl.data)(self.world, decl.base_year, packages=self.packages, **options)
@@ -288,7 +292,7 @@ class Project:
         run this project's steps on made-up rows (ActivitySim's proto population) without
         touching this world or its log."""
         p = Project(self.decl, self.packages, run_id=f"{self.run_id}.sandbox", build=False, **self.options)
-        p.world.use_skims(self.world._skims, self.world.zones)
+        p.world.skim_catalog, p.world.zones = self.world.skim_catalog.copy(), self.world.zones
         return p
 
     def logsums(self, step: StepDecl, year: int, sample: int | None = None) -> pl.DataFrame:
@@ -543,7 +547,7 @@ class Project:
                 for path in sorted(cexpr.paths(tree)):
                     df = df.with_columns(snap.path_values(model.choosers, df, path, ctx.table).alias(path))
                     tmp.append(path)
-                df = df.with_columns(cexpr.to_polars(tree, ctx.year, self.world._skims).alias(n)).drop(tmp)
+                df = df.with_columns(cexpr.to_polars(tree, ctx.year, self.world.skims_for(ctx.year)).alias(n)).drop(tmp)
         if p.python and not set(p.adds) & set(df.columns):
             df = self._prepare_python(model, ctx, df)
         if p.lookup is not None:
@@ -789,7 +793,9 @@ class StepContext:
     def skims(self) -> "DeclaredSkims":
         """The skims this step names under skims: in package.yaml, and no others."""
         return DeclaredSkims(
-            self.project.world._skims, self.step.options.get("skims") or [], f"{self.package.name}.{self.step.label}"
+            self.project.world.skims_for(self.year),
+            self.step.options.get("skims") or [],
+            f"{self.package.name}.{self.step.label}",
         )
 
     def attach(self, entity: str, df: pl.DataFrame) -> None:

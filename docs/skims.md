@@ -76,8 +76,39 @@ what models read, and the operating system can drop those pages under pressure.
 - One zone system per store. Ids that aren't in the store raise an error that
   names them.
 
-:::{note}
-**Planned:** a skims catalog that maps each scenario and year to a store, using
-the latest year at or before the simulation year, with the store's digest recorded
-in the choice log.
-:::
+## The skims catalog
+
+`skims:` in `project.yaml` says which store each simulated year reads. A year
+reads the store of the latest year at or before it:
+
+```yaml
+skims:
+  2026: skims/2026_base
+  2036: {store: skims/2036, omx: assign/2036.omx}   # converted to the store on first use
+```
+
+| Simulated year | Reads |
+|---|---|
+| 2026 to 2035 | `skims/2026_base` |
+| 2036 onwards | `skims/2036` |
+| before 2026 | nothing: a model that reads skims stops with an error naming the year |
+
+- One path serves every year: `skims: skims/base`.
+- Paths are relative to the project folder. A path may name a project option in
+  braces, such as `"{data_dir}/skims.omx"`, so `choicegraph run --option
+  data_dir=...` moves it. The ActivitySim starter projects work this way.
+- With `omx:` (a file or a list of files), a store that doesn't exist yet is made
+  from the OMX files the first time a year needs it. Without it, a missing store
+  is an error.
+- A store opens only when a year first needs it, and is never edited.
+- An input adapter that builds skims in memory adds them with
+  `world.use_skims(skims, year=...)`. With no year they serve every year that has
+  no entry of its own.
+- The choice log records, for each run, year and model, the catalog year, the
+  store and its digest, so any result traces back to the exact skims it read:
+
+```python
+project.log.skims  # run, year, model, skims_year, store, digest
+```
+
+Scenarios will be able to swap `skims:` entries once scenario files are built.
