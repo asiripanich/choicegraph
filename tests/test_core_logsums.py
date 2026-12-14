@@ -20,7 +20,9 @@ alternatives: [zone]
 alternatives_from: zones
 logsums: {tour_mode: tour_mode.yaml}
 utilities:
-  zone: p.b_ls * logsum.tour_mode + p.b_cbd * dest.is_cbd
+  zone:
+    - p.b_ls * logsum.tour_mode
+    - p.b_cbd * dest.is_cbd
 coefficients: tour_destination.csv
 """
 
@@ -114,7 +116,7 @@ def test_logsum_inputs_can_fix_a_column_the_submodel_reads(tmp_path):
 def test_logsum_inputs_with_a_sample_reads_each_drawn_zone(tmp_path):
     sampled = DEST.replace("logsums:", "sample: {size: 3, spec: dest_sample.yaml}\nlogsums:")
     sample = "model: dest_sample\nunit: tours\nalternatives: [zone]\nalternatives_from: zones\n"
-    sample += "utilities:\n  zone: p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
+    sample += "utilities:\n  zone:\n    - p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
     frames = []
     for name, spec in (
         ("plain", sampled),

@@ -9,21 +9,25 @@ coefficients: ../coefficients/stm_tour_mode.csv
 alternatives: [car_driver, car_passenger, pt, walk, bike]
 
 utilities:
-  car_driver: >
-    p.b_ivt[chooser.purpose] * od.CAR_TIME
-    + p.b_cost * (od.CAR_DIST * 0.2 + od.CAR_TOLL) / hh.income_k
-    + p.b_cars * hh.cars
-  car_passenger: >
-    p.asc_car_passenger[chooser.purpose]
-    + p.b_ivt[chooser.purpose] * od.CAR_TIME
-  pt: >
-    p.asc_pt[chooser.purpose]
-    + p.b_ivt[chooser.purpose] * od.PT_IVT
-    + p.b_wait * (od.PT_WAIT + od.PT_ACC + od.PT_EGR)
-    + p.b_xfer * od.PT_XFERS
-    + p.b_cost * od.PT_FARE / hh.income_k
-  walk: p.asc_walk + p.b_walk * od.WALK_TIME
-  bike: p.asc_bike + p.b_bike * od.BIKE_TIME
+  car_driver:
+    - p.b_ivt[chooser.purpose] * od.CAR_TIME
+    - p.b_cost * (od.CAR_DIST * 0.2 + od.CAR_TOLL) / hh.income_k
+    - p.b_cars * hh.cars
+  car_passenger:
+    - p.asc_car_passenger[chooser.purpose]
+    - p.b_ivt[chooser.purpose] * od.CAR_TIME
+  pt:
+    - p.asc_pt[chooser.purpose]
+    - p.b_ivt[chooser.purpose] * od.PT_IVT
+    - p.b_wait * (od.PT_WAIT + od.PT_ACC + od.PT_EGR)
+    - p.b_xfer * od.PT_XFERS
+    - p.b_cost * od.PT_FARE / hh.income_k
+  walk:
+    - p.asc_walk
+    - p.b_walk * od.WALK_TIME
+  bike:
+    - p.asc_bike
+    - p.b_bike * od.BIKE_TIME
 
 availability:
   car_driver: person.licensed_adult and hh.cars > 0

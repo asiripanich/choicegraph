@@ -18,7 +18,7 @@ from choicegraph.spec import load_sample_spec, load_spec  # noqa: E402
 from toy_data import build_context  # noqa: E402
 
 OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
-PLACE = "log(dest.jobs) + p.b_dist * od.dist"
+PLACE = ["log(dest.jobs)", "p.b_dist * od.dist"]
 
 
 @pytest.fixture(scope="module")
@@ -66,7 +66,7 @@ def _mode():
                 "unit": "tours",
                 "od": {**OD, "dest": "chooser.dest_zone"},
                 "alternatives": ["walk", "car"],
-                "utilities": {"walk": "p.b_walk * od.dist", "car": "p.b_time * od.car_time"},
+                "utilities": {"walk": ["p.b_walk * od.dist"], "car": ["p.b_time * od.car_time"]},
             }
         ),
         {"b_walk": -1.0, "b_time": -0.1},
@@ -86,7 +86,7 @@ def test_with_the_same_model_each_zone_is_chosen_as_often_as_it_was_drawn(ctx):
 
 
 def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
-    utility = PLACE + " + p.theta * logsum.mode"
+    utility = [*PLACE, "p.theta * logsum.mode"]
     coefs = {"b_dist": -0.3, "theta": 0.6}
     subs = {"mode": _mode()}
     sampled = compile_model(
@@ -118,7 +118,7 @@ def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
                 "model": "m",
                 "unit": "tours",
                 "alternatives": ["a", "b"],
-                "utilities": {"a": "0", "b": "0"},
+                "utilities": {"a": ["0"], "b": ["0"]},
                 "sample": {"size": 3, "spec": "s.yaml"},
             }
         )
@@ -129,11 +129,11 @@ def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
 def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers(tmp_path):
     (tmp_path / "place.yaml").write_text(
         "model: place\nunit: tours\nalternatives_from: zones\nalternatives: [zone]\n"
-        "utilities: {zone: log(dest.jobs)}\nsample: {size: 30, spec: place_sample.yaml}\n"
+        "utilities: {zone: [log(dest.jobs)]}\nsample: {size: 30, spec: place_sample.yaml}\n"
     )
     (tmp_path / "place_sample.yaml").write_text(
         "model: place_sample\nunit: persons\nalternatives_from: zones\nalternatives: [zone]\n"
-        "utilities: {zone: log(dest.jobs)}\n"
+        "utilities: {zone: [log(dest.jobs)]}\n"
     )
     with pytest.raises(SpecError, match="must choose among zones for tours"):
         load_sample_spec(load_spec(tmp_path / "place.yaml"))
@@ -157,7 +157,9 @@ def test_a_project_step_draws_its_sample(tmp_path):
         "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
         "  persons: {key: person_id, attrs: [], links: {work_zone: {to: zones}}}\n"
     )
-    zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: log(dest.jobs)}\ncoefficients: coef.csv\n"
+    zone = (
+        "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: [log(dest.jobs)]}\ncoefficients: coef.csv\n"
+    )
     (pkg / "models" / "place.yaml").write_text(
         "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone
     )

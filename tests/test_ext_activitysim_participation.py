@@ -40,8 +40,10 @@ model: joint_tour_participation
 unit: tour_participants
 alternatives: [participate, not_participate]
 utilities:
-  participate: p.b * person.x
-  not_participate: 0
+  participate:
+    - p.b * person.x
+  not_participate:
+    - 0
 coefficients: coef.csv
 """
 

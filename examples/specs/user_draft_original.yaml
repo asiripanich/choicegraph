@@ -1,4 +1,4 @@
-# The draft as received, unchanged. It does not load: see user_draft.yaml.
+# The draft as received, with each utility rewritten as one term per item. It does not load: see user_draft.yaml.
 model: tour_mode_choice
 type: nested_logit
 unit: tours
@@ -13,23 +13,24 @@ derived:
 
 utilities:
   # Clean WTP-space non-linear expression (impossible in flat term/coef pairs)
-  drive_alone: >
-    p.asc_da[person.income_group]
-    + p.b_cost * (od.sov_cost + p.wtp_auto_time * od.sov_time)
-    + p.b_low_auto * (household.autos == 1)
+  drive_alone:
+    - p.asc_da[person.income_group]
+    - p.b_cost * (od.sov_cost + p.wtp_auto_time * od.sov_time)
+    - p.b_low_auto * (household.autos == 1)
 
   # Set-scoped template: eliminates copy-paste across PT submodes
-  for alt in pt: >
-    p.asc[alt, person.income_group]
-    + p.b_cost * (
-        od[alt].fare
-        + p.wtp_ivt[alt] * od[alt].ivt
-        + p.wtp_wait * od[alt].wait
-        + p.wtp_xfer * od[alt].transfers
-      )
-    + p.b_pass * person.has_transit_pass
+  for alt in pt:
+    - p.asc[alt, person.income_group]
+    - >-
+      p.b_cost * (
+          od[alt].fare
+          + p.wtp_ivt[alt] * od[alt].ivt
+          + p.wtp_wait * od[alt].wait
+          + p.wtp_xfer * od[alt].transfers
+        )
+    - p.b_pass * person.has_transit_pass
 
   # Box-Cox non-linear distance decay for walking
-  walk: >
-    p.asc_walk[person.income_group]
-    + p.b_walk_dist * boxcox(od.walk_dist, p.lambda_walk)
+  walk:
+    - p.asc_walk[person.income_group]
+    - p.b_walk_dist * boxcox(od.walk_dist, p.lambda_walk)

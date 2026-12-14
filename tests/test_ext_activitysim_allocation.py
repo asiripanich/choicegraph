@@ -38,9 +38,14 @@ availability:
   veh_num1: chooser.cars >= 1
   veh_num2: chooser.cars >= 2
 utilities:
-  veh_num1: 30 * (chooser.occup < 1.5) + 15
-  veh_num2: 30 * (chooser.occup >= 1.5) + 15
-  non_hh_veh: 0
+  veh_num1:
+    - 30 * (chooser.occup < 1.5)
+    - 15
+  veh_num2:
+    - 30 * (chooser.occup >= 1.5)
+    - 15
+  non_hh_veh:
+    - 0
 """
 
 DATA = """

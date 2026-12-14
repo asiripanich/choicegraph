@@ -24,7 +24,7 @@ def _chain_spec():
             "od": OD,
             "derived": derived,
             "alternatives": ["a", "b"],
-            "utilities": {"a": f"p.b * x{DEPTH} / {2**DEPTH}", "b": "0 * p.b"},
+            "utilities": {"a": [f"p.b * x{DEPTH} / {2**DEPTH}"], "b": ["0 * p.b"]},
         }
     )
 
@@ -45,7 +45,7 @@ def test_local_used_twice_matches_writing_it_out(ctx):
             "od": OD,
             "derived": {"d": "od.asym * 2", "e": "d + chooser.home_zone"},
             "alternatives": ["a", "b"],
-            "utilities": {"a": "p.b * (d + e)", "b": "p.b * e"},
+            "utilities": {"a": ["p.b * (d + e)"], "b": ["p.b * e"]},
         }
     )
     plain = parse_spec(
@@ -55,8 +55,8 @@ def test_local_used_twice_matches_writing_it_out(ctx):
             "od": OD,
             "alternatives": ["a", "b"],
             "utilities": {
-                "a": "p.b * (od.asym * 2 + od.asym * 2 + chooser.home_zone)",
-                "b": "p.b * (od.asym * 2 + chooser.home_zone)",
+                "a": ["p.b * (od.asym * 2 + od.asym * 2 + chooser.home_zone)"],
+                "b": ["p.b * (od.asym * 2 + chooser.home_zone)"],
             },
         }
     )

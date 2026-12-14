@@ -24,7 +24,11 @@ utilities:
   - p.coef_3plusAutos[alt] * (household.auto_ownership >= 3)
   - p.coef_DistanceToWork[alt] * chooser.distance_to_work
   - p.coef_temp_calib[alt]
-  No_Telecommute: '0'
-  1_day_week: '0'
-  2_3_days_week: '0'
-  4_days_week: '0'
+  No_Telecommute:
+    - 0
+  1_day_week:
+    - 0
+  2_3_days_week:
+    - 0
+  4_days_week:
+    - 0

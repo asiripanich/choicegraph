@@ -49,7 +49,14 @@ def ctx():
 
 def _model(ctx, utilities, **extra):
     spec = parse_spec(
-        {"model": "rt", "unit": "tours", "od": OD, "alternatives": list(utilities), "utilities": utilities, **extra}
+        {
+            "model": "rt",
+            "unit": "tours",
+            "od": OD,
+            "alternatives": list(utilities),
+            "utilities": {a: [u] for a, u in utilities.items()},  # one term each
+            **extra,
+        }
     )
     return compile_model(spec, {"b": 1.0})
 
@@ -86,7 +93,7 @@ def test_return_leg_works_in_set_templates(ctx):
             "od": OD,
             "alternatives": ["train", "bus"],
             "sets": {"pt": ["train", "bus"]},
-            "utilities": {"for alt in pt": "p.b * (od[alt].asym + 1000000 * do[alt].asym)"},
+            "utilities": {"for alt in pt": ["p.b * (od[alt].asym + 1000000 * do[alt].asym)"]},
         }
     )
     U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
@@ -103,7 +110,7 @@ def test_missing_return_skim_is_reported(ctx):
             "unit": "tours",
             "od": OD,
             "alternatives": ["a", "b"],
-            "utilities": {"a": "p.b * do.nope", "b": "0 * p.b"},
+            "utilities": {"a": ["p.b * do.nope"], "b": ["0 * p.b"]},
         }
     )
     problems = ctx.check(ctx.table("tours"), set(spec.requires()))
@@ -132,7 +139,7 @@ def test_destination_choice_reads_every_leg_for_each_destination(ctx):
                 "alternatives_from": "zones",
                 "od": od,
                 "alternatives": ["zone"],
-                "utilities": {"zone": f"p.b * {ns}.asym"},
+                "utilities": {"zone": [f"p.b * {ns}.asym"]},
             }
         )
         U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
@@ -147,7 +154,7 @@ def test_kernel_refuses_return_leg_mode_models():
                 "unit": "tours",
                 "od": OD,
                 "alternatives": ["car", "pt"],
-                "utilities": {"car": "p.b * od.car_time", "pt": "p.b * do.pt_ivt"},
+                "utilities": {"car": ["p.b * od.car_time"], "pt": ["p.b * do.pt_ivt"]},
             }
         ),
         {"b": -0.1},
@@ -176,7 +183,7 @@ def test_old_names_are_errors_that_name_the_new_one(utility, old, new):
                 "unit": "tours",
                 "od": OD,
                 "alternatives": ["a", "z"],
-                "utilities": {"a": utility, "z": "0 * p.b"},
+                "utilities": {"a": [utility], "z": ["0 * p.b"]},
             }
         )
 
@@ -190,7 +197,7 @@ def test_old_names_are_errors_in_templates_and_refs():
                 "od": OD,
                 "alternatives": ["train", "bus"],
                 "sets": {"pt": ["train", "bus"]},
-                "utilities": {"for alt in pt": "p.b * (od[alt].asym + skim_back[alt].asym)"},
+                "utilities": {"for alt in pt": ["p.b * (od[alt].asym + skim_back[alt].asym)"]},
             }
         )
     with pytest.raises(SpecError, match=r"'skim\.' was renamed"):
@@ -200,7 +207,7 @@ def test_old_names_are_errors_in_templates_and_refs():
                 "unit": "tours",
                 "od": {**OD, "dest": "skim.asym"},
                 "alternatives": ["a", "z"],
-                "utilities": {"a": "p.b * od.asym", "z": "0 * p.b"},
+                "utilities": {"a": ["p.b * od.asym"], "z": ["0 * p.b"]},
             }
         )
 
@@ -215,6 +222,6 @@ def test_local_names_cannot_shadow_namespaces():
                     "od": OD,
                     "alternatives": ["a"],
                     "derived": {name: "od.asym"},
-                    "utilities": {"a": "p.b * od.asym"},
+                    "utilities": {"a": ["p.b * od.asym"]},
                 }
             )

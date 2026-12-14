@@ -24,19 +24,20 @@ derived:
 
 alternatives: [zone]
 utilities:
-  zone: >
-    p.distance_inbound[chooser.primary_purpose] * ((not chooser.is_joint and not chooser.outbound) * detour_distance)
-    + p.distance_outbound[chooser.primary_purpose] * ((not chooser.is_joint and chooser.outbound) * detour_distance)
-    + p.distance_joint_sample[chooser.primary_purpose] * (chooser.is_joint * detour_distance)
-    + p.prox_home_outbound[chooser.primary_purpose] * (chooser.outbound * od.DIST)
-    + p.prox_home_inbound[chooser.primary_purpose] * ((not chooser.outbound) * od.DIST)
-    + p.prox_dest_outbound[chooser.primary_purpose] * (chooser.outbound * dp.DIST)
-    + log(1 + p.size_TOTHH[chooser.purpose] * dest.TOTHH + p.size_RETEMPN[chooser.purpose] * dest.RETEMPN
-             + p.size_FPSEMPN[chooser.purpose] * dest.FPSEMPN + p.size_HEREMPN[chooser.purpose] * dest.HEREMPN
-             + p.size_OTHEMPN[chooser.purpose] * dest.OTHEMPN + p.size_AGREMPN[chooser.purpose] * dest.AGREMPN
-             + p.size_MWTEMPN[chooser.purpose] * dest.MWTEMPN + p.size_AGE0519[chooser.purpose] * dest.AGE0519
-             + p.size_HSENROLL[chooser.purpose] * dest.HSENROLL + p.size_COLLFTE[chooser.purpose] * dest.COLLFTE
-             + p.size_COLLPTE[chooser.purpose] * dest.COLLPTE)
+  zone:
+    - p.distance_inbound[chooser.primary_purpose] * ((not chooser.is_joint and not chooser.outbound) * detour_distance)
+    - p.distance_outbound[chooser.primary_purpose] * ((not chooser.is_joint and chooser.outbound) * detour_distance)
+    - p.distance_joint_sample[chooser.primary_purpose] * (chooser.is_joint * detour_distance)
+    - p.prox_home_outbound[chooser.primary_purpose] * (chooser.outbound * od.DIST)
+    - p.prox_home_inbound[chooser.primary_purpose] * ((not chooser.outbound) * od.DIST)
+    - p.prox_dest_outbound[chooser.primary_purpose] * (chooser.outbound * dp.DIST)
+    - >-
+      log(1 + p.size_TOTHH[chooser.purpose] * dest.TOTHH + p.size_RETEMPN[chooser.purpose] * dest.RETEMPN
+        + p.size_FPSEMPN[chooser.purpose] * dest.FPSEMPN + p.size_HEREMPN[chooser.purpose] * dest.HEREMPN
+        + p.size_OTHEMPN[chooser.purpose] * dest.OTHEMPN + p.size_AGREMPN[chooser.purpose] * dest.AGREMPN
+        + p.size_MWTEMPN[chooser.purpose] * dest.MWTEMPN + p.size_AGE0519[chooser.purpose] * dest.AGE0519
+        + p.size_HSENROLL[chooser.purpose] * dest.HSENROLL + p.size_COLLFTE[chooser.purpose] * dest.COLLFTE
+        + p.size_COLLPTE[chooser.purpose] * dest.COLLPTE)
 availability:
   zone: >
     attractions > 0

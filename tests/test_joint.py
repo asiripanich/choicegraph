@@ -33,7 +33,7 @@ MEMBERS = pl.DataFrame(
 
 def member_model(alts=("M", "N", "H")):
     util = {"M": "p.b_m * chooser.x", "N": "p.asc_n", "H": "0"}
-    util = {a: util.get(a, "0") for a in alts}
+    util = {a: [util.get(a, "0")] for a in alts}
     spec = parse_spec({"model": "mem", "unit": "persons", "alternatives": list(alts), "utilities": util})
     return compile_model(spec, coefficients=coefs(b_m=1.5, asc_n=-0.3))
 

@@ -45,9 +45,9 @@ CSV = coefs(
     ("b_cost", "", -0.1),
 )
 WRITTEN = {
-    "car": "p.b_cost * (hh.cars + 1) * 2",
-    "bus": "p.asc[hh.income_group, 'bus'] + p.b_cars['bus'] * hh.cars + p.b_cost * (hh.cars + 1) * 2",
-    "walk": "p.asc[hh.income_group, 'walk'] + p.b_cars['walk'] * hh.cars + p.b_cost * (hh.cars + 1) * 2",
+    "car": ["p.b_cost * (hh.cars + 1) * 2"],
+    "bus": ["p.asc[hh.income_group, 'bus']", "p.b_cars['bus'] * hh.cars", "p.b_cost * (hh.cars + 1) * 2"],
+    "walk": ["p.asc[hh.income_group, 'walk']", "p.b_cars['walk'] * hh.cars", "p.b_cost * (hh.cars + 1) * 2"],
 }
 
 
@@ -106,7 +106,7 @@ def test_shared_term_is_worked_out_once(ctx, monkeypatch):
 
 
 def test_alternatives_only_in_all_need_no_own_utility():
-    m = spec({"all": "p.asc[alt]", "walk": "p.b * hh.cars"})
+    m = spec({"all": ["p.asc[alt]"], "walk": ["p.b * hh.cars"]})
     assert [a.name for a in m.alternatives] == ALTS
     assert len(m.alternatives[2].terms) == 2
 
@@ -150,11 +150,14 @@ def test_two_rows_giving_one_index_are_an_error():
 @pytest.mark.parametrize(
     ("raw", "message"),
     [
-        ({"alternatives": ["all", "bus"], "utilities": {"bus": "1"}}, "no alternative may be named 'all'"),
-        ({"base": "car", "utilities": {"car": "1", "bus": "1", "walk": "1"}}, "has no all:"),
+        ({"alternatives": ["all", "bus"], "utilities": {"bus": ["1"]}}, "no alternative may be named 'all'"),
+        ({"base": "car", "utilities": {"car": ["1"], "bus": ["1"], "walk": ["1"]}}, "has no all:"),
         ({"base": "tram", "utilities": {"all": ["p.asc[alt]"]}}, "'tram' is not one of the alternatives"),
         ({"utilities": {"all": ["p.asc[alt]"]}, "availability": {"all": "hh.cars > 0"}}, "all: is for utilities"),
-        ({"utilities": {"all": [{"x": 1}]}}, "write a list of terms"),
+        ({"utilities": {"all": [{"x": 1}]}}, "each item is one term"),
+        ({"utilities": {"all": "p.asc[alt]"}}, "write the utility as a list with one term per item"),
+        ({"utilities": {"all": ["p.asc[alt]"], "car": ["p.b * hh.cars + p.c"]}}, r"car\[0\]: write one term per item"),
+        ({"utilities": {"all": ["p.asc[alt]"], "car": []}}, "write the utility as a list"),
         ({"utilities": {"all": ["p.b * alt.size"]}}, "alt. reads the table"),
     ],
 )
@@ -165,14 +168,14 @@ def test_spec_errors(raw, message):
 
 def test_alt_is_only_bound_inside_all():
     with pytest.raises(SpecError, match="alt names each alternative only inside utilities: all:"):
-        spec({"car": "p.asc[alt]", "bus": "1", "walk": "1"})
+        spec({"car": ["p.asc[alt]"], "bus": ["1"], "walk": ["1"]})
 
 
 def test_coefficient_table_by_key_and_alternative(tmp_path, capsys):
     (tmp_path / "m.csv").write_text("name,index,value\nasc,low/bus|walk,0.4\nasc,*/bus,-0.3\nasc,*/walk,0.6\nb,,1\n")
     (tmp_path / "m.yaml").write_text(
         "model: m\nunit: tours\ncoefficients: m.csv\nalternatives: [car, bus, walk]\nbase: car\n"
-        "utilities:\n  all:\n    - p.asc[hh.income_group, alt]\n  car: p.b * hh.cars\n"
+        "utilities:\n  all:\n    - p.asc[hh.income_group, alt]\n  car:\n    - p.b * hh.cars\n"
     )
     assert cli(["coefficients", str(tmp_path / "m.yaml"), "asc"]) == 0
     out = capsys.readouterr().out

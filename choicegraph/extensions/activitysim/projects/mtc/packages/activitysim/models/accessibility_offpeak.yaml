@@ -17,21 +17,23 @@ derived:
   walk_distance: od.DISTWALK + do.DISTWALK
 alternatives: [auOpRetail, auOpTotal, trOpRetail, trOpTotal, nmRetail, nmTotal]
 utilities:
-  auOpRetail: |-
-    dest.RETEMPN * exp(auto_time * p.dispersion_auto)
-  auOpTotal: |-
-    dest.TOTEMP * exp(auto_time * p.dispersion_auto)
-  trOpRetail: |-
-    dest.RETEMPN * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
-    * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
-    * exp(max(transit_ivt_od + p.ovt_weight * transit_ovt_od
-              + transit_ivt_do + p.ovt_weight * transit_ovt_do, 0) / p.transit_scale * p.dispersion_transit)
-  trOpTotal: |-
-    dest.TOTEMP * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
-    * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
-    * exp(max(transit_ivt_od + p.ovt_weight * transit_ovt_od
-              + transit_ivt_do + p.ovt_weight * transit_ovt_do, 0) / p.transit_scale * p.dispersion_transit)
-  nmRetail: |-
-    dest.RETEMPN * (walk_distance <= p.max_walk_distance) * exp(walk_distance * p.dispersion_walk)
-  nmTotal: |-
-    dest.TOTEMP * (walk_distance <= p.max_walk_distance) * exp(walk_distance * p.dispersion_walk)
+  auOpRetail:
+    - dest.RETEMPN * exp(auto_time * p.dispersion_auto)
+  auOpTotal:
+    - dest.TOTEMP * exp(auto_time * p.dispersion_auto)
+  trOpRetail:
+    - >-
+      dest.RETEMPN * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
+        * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
+        * exp(max(transit_ivt_od + p.ovt_weight * transit_ovt_od
+                  + transit_ivt_do + p.ovt_weight * transit_ovt_do, 0) / p.transit_scale * p.dispersion_transit)
+  trOpTotal:
+    - >-
+      dest.TOTEMP * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0)
+        * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0)
+        * exp(max(transit_ivt_od + p.ovt_weight * transit_ovt_od
+                  + transit_ivt_do + p.ovt_weight * transit_ovt_do, 0) / p.transit_scale * p.dispersion_transit)
+  nmRetail:
+    - dest.RETEMPN * (walk_distance <= p.max_walk_distance) * exp(walk_distance * p.dispersion_walk)
+  nmTotal:
+    - dest.TOTEMP * (walk_distance <= p.max_walk_distance) * exp(walk_distance * p.dispersion_walk)

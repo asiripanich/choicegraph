@@ -13,7 +13,7 @@ from choicegraph.core.project import ProjectDecl
 from choicegraph.spec import SpecError
 
 URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
-ZONE = "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: log(dest.jobs)}\ncoefficients: coef.csv\n"
+ZONE = "alternatives_from: zones\nalternatives: [zone]\nutilities: {zone: [log(dest.jobs)]}\ncoefficients: coef.csv\n"
 
 
 def _project(tmp_path, chunk=None, step_chunk=None):
@@ -38,7 +38,7 @@ def _project(tmp_path, chunk=None, step_chunk=None):
     (pkg / "models" / "place_sample.yaml").write_text("model: place_sample\nunit: persons\n" + ZONE)
     (pkg / "models" / "mode.yaml").write_text(
         "model: mode\nunit: persons\nalternatives: [walk, car]\n"
-        "utilities: {walk: p.b_age * chooser.age, car: '0'}\ncoefficients: coef.csv\n"
+        "utilities: {walk: [p.b_age * chooser.age], car: ['0']}\ncoefficients: coef.csv\n"
     )
     (pkg / "models" / "coef.csv").write_text("name,value\nb_age,-0.02\n")
     own = "" if step_chunk is None else f"\n    chunk_mb: {step_chunk}"
@@ -91,7 +91,7 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
     (root / "data.py").write_text((root / "data.py").read_text().replace("2001", "101").replace("2000", "100"))
     (root / "packages" / "travel" / "models" / "mode.yaml").write_text(
         "model: mode\nunit: persons\nalternatives: [walk, car]\n"
-        "utilities: {walk: p.b_age * (60 / (chooser.age - 20)) + log(chooser.age - 20), car: '0'}\n"
+        "utilities: {walk: [p.b_age * (60 / (chooser.age - 20)), log(chooser.age - 20)], car: ['0']}\n"
         "availability: {walk: chooser.age > 20}\ncoefficients: coef.csv\n"
     )
     cg = choicegraph.open(root)

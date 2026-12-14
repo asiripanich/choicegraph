@@ -7,10 +7,11 @@ filter: chooser.work_zone >= 0 and not chooser.work_from_home
 coefficients: free_parking.csv
 alternatives: [free, pay]
 utilities:
-  free: |-
-    p.coef_income_very_high * (chooser.income >= 100000)
-    + p.coef_income_high * (chooser.income >= 60000 and chooser.income < 100000)
-    + p.coef_hh_size_4_up * (household.hhsize > 3)
-    + p.coef_more_autos_than_workers * (household.auto_ownership > household.num_workers)
-    + p.coef_fewer_autos_than_workers * (household.auto_ownership < household.num_workers)
-  pay: '0'
+  free:
+    - p.coef_income_very_high * (chooser.income >= 100000)
+    - p.coef_income_high * (chooser.income >= 60000 and chooser.income < 100000)
+    - p.coef_hh_size_4_up * (household.hhsize > 3)
+    - p.coef_more_autos_than_workers * (household.auto_ownership > household.num_workers)
+    - p.coef_fewer_autos_than_workers * (household.auto_ownership < household.num_workers)
+  pay:
+    - 0

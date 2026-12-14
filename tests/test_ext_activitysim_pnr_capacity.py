@@ -50,7 +50,9 @@ od: {orig: chooser.origin, dest: chooser.destination, via: alt, period: chooser.
 coefficients: lots.csv
 alternatives: [zone]
 utilities:
-  zone: p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME) + p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
+  zone:
+    - p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
+    - p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
 availability:
   zone: alt.pnr_spaces > 0 and alt.pnr_lot_full == 0
 """
@@ -62,8 +64,12 @@ od: {orig: chooser.origin, dest: chooser.destination, via: chooser.pnr_zone, per
 coefficients: modes.csv
 alternatives: [DRIVE, PNR]
 utilities:
-  DRIVE: p.drive * od.DRIVE_TIME
-  PNR: p.pnr + p.drive * ov.DRIVE_TIME + p.transit * vd.TRANSIT_TIME
+  DRIVE:
+    - p.drive * od.DRIVE_TIME
+  PNR:
+    - p.pnr
+    - p.drive * ov.DRIVE_TIME
+    - p.transit * vd.TRANSIT_TIME
 availability:
   PNR: chooser.pnr_zone > 0
 """

@@ -56,9 +56,15 @@ utilities:
   - p.coefficient_walk_accessibility_to_retail_for_work_taz[alt] * chooser.nmRetail
   - p.coefficient_dummy_for_worker_or_student_with_non_mandatory_tour[alt] * ((chooser.is_worker or chooser.is_student) * chooser.num_non_mand)
   - p.coefficient_at_work_sub_tour_asc[alt]
-  no_subtours: '0'
-  eat: '0'
-  business1: '0'
-  maint: '0'
-  business2: '0'
-  eat_business: '0'
+  no_subtours:
+    - 0
+  eat:
+    - 0
+  business1:
+    - 0
+  maint:
+    - 0
+  business2:
+    - 0
+  eat_business:
+    - 0
