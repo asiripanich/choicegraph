@@ -92,7 +92,7 @@ class Roads:
                 "beta": self.beta,
                 "fixed": fixed,
                 "cost": time + fixed,
-                **(sums or {}),
+                **{f"sum_{k}": v for k, v in (sums or {}).items()},  # so that a skim named cost stays its own
             }
         )
         g.prepare_graph(self.zones.astype(np.int64))
@@ -158,7 +158,7 @@ def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndar
     """Each of `sums` (link values) added up along the class's cheapest paths at `time`."""
     g = roads.graph(cls, time, sums)
     g.set_graph("cost")
-    g.set_skimming(["cost", *sums])
+    g.set_skimming(["cost", *(f"sum_{name}" for name in sums)])
     skims = g.compute_skims(cores=cores).results.skims
     cost = np.array(skims.matrix["cost"])
     away = ~np.eye(len(roads.zones), dtype=bool)
@@ -168,7 +168,7 @@ def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndar
         raise DataError(f"class {cls.name}: no open path for {int(stuck.sum())} zone pairs, such as {pairs}")
     out = {}
     for name in sums:
-        m = np.array(skims.matrix[name])
+        m = np.array(skims.matrix[f"sum_{name}"])
         if len(m) > 1:
             np.fill_diagonal(m, np.where(away, m, np.inf).min(axis=1) / 2)
         out[name] = m
@@ -203,6 +203,17 @@ def assign_roads(step: StepContext) -> None:
 
     demand = step.matrices(opts["matrices"]) if "matrices" in opts else None
     if demand is not None:
+        summed = next(
+            s.options["classes"]
+            for package in step.project.declarations.packages.values()
+            for s in package.steps
+            if s.kind == "od_matrices" and s.target == opts["matrices"]
+        )
+        strange = sorted(set(opts["classes"]) - set(summed))
+        if strange:
+            raise DataError(
+                f"{where}: od_matrices.{opts['matrices']} has no classes {strange}; it has {sorted(summed)}"
+            )
         strange = sorted({p for c, p in demand.keys() if c in opts["classes"]} - set(opts["periods"]))
         if strange:
             raise DataError(f"{where}: the matrices hold trips in periods {strange}, which periods: does not list")

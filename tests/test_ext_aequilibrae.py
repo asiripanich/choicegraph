@@ -58,8 +58,9 @@ def test_two_routes_share_the_traffic_until_they_take_the_same_time():
     assert done.gap <= 1e-6
     assert done.time == pytest.approx(r.time * (1 + r.alpha * done.volumes["car"] / r.capacity))
     length = np.array([0.1, 3, 0.1, 0.1, 2, 7])
-    out = skim(r, c, done.time, {"time": done.time, "length": length}, cores=1)
+    out = skim(r, c, done.time, {"time": done.time, "length": length, "cost": length}, cores=1)
     assert out["time"][1, 0] == pytest.approx(20, abs=0.02)
+    assert (out["cost"] == out["length"]).all()  # a column of links may have any name
     assert out["time"][0, 1] == 4 and out["length"][0, 1] == 7
     assert out["time"][0, 0] == 2  # within a zone: half the time to the nearest other one
 
@@ -233,6 +234,14 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
     zones = cg.world.skim_catalog.base(2025).zone_ids.tolist()
     demand = cg.log.demand.filter(pl.col("origin") != pl.col("destination"))["trips"].sum()
     assert links.filter(pl.col("from_node").is_in(zones))["volume"].sum() == pytest.approx(demand, rel=1e-6)
+
+
+@needs_aequilibrae
+def test_a_class_the_matrices_do_not_have_is_refused(tmp_path):
+    proj = project(tmp_path, capacity=15.0, loop=LOOP.replace("              car: {cost", "              cars: {cost"))
+    cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
+    with pytest.raises(DataError, match=r"od_matrices.demand has no classes \['cars'\]; it has \['car'\]"):
+        cg.run("travel", 2025)
 
 
 def test_a_links_file_without_a_declared_column_is_refused(tmp_path):
