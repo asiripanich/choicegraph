@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 from choicegraph.core.decl import Declarations, load_package
-from choicegraph.core.store import World
+from choicegraph.core.store import World, child_keys
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
@@ -107,3 +107,58 @@ def test_declarations_must_fit_together(tmp_path):
     decl = Declarations()
     decl.add(load_package(d))
     assert any("link firms.zone: clashes" in p for p in decl.check())
+
+
+# ===================================================================== keys of new rows
+def test_keys_made_from_parents_depend_on_nothing_else():
+    assert child_keys([7, 7, 9, 7]).tolist() == [7001, 7002, 9001, 7003]  # numbered as they come
+    assert child_keys([9, 7], [2, 5], maker=3).tolist() == [9302, 7305]
+    assert child_keys([], maker=1).tolist() == []
+    # parent 7's rows keep their keys when parent 8 turns up between them
+    assert child_keys([7, 8, 8, 7]).tolist()[::3] == child_keys([7, 7]).tolist()
+
+
+@pytest.mark.parametrize(
+    "parents, ordinals, maker, msg",
+    [
+        ([1], [0], 0, "numbered 1 to 99"),
+        ([1], [100], 0, "numbered 1 to 99"),
+        ([1] * 100, None, 0, "numbered 1 to 99"),
+        ([1, 1], [2, 2], 0, "same parent and ordinal"),
+        ([1, 2], [1], 0, "2 parents but 1 ordinals"),
+        ([1], None, 10, "more than 10 steps"),
+        ([2**62], None, 0, "leave no room"),
+        ([-1], None, 0, "leave no room"),
+    ],
+)
+def test_keys_made_from_parents_errors(parents, ordinals, maker, msg):
+    with pytest.raises(DataError, match=msg):
+        child_keys(parents, ordinals, maker)
+
+
+def test_new_keys_counts_on_or_follows_parents(world):
+    assert world.new_keys("firms", 2).tolist() == [3, 4]
+    assert world.new_keys("firms", parents=[3, 3, 1], maker=2).tolist() == [3201, 3202, 1201]
+    assert world.new_keys("firms", parents=[3], ordinals=[40]).tolist() == [3040]
+    with pytest.raises(DataError, match="a count or parents"):
+        world.new_keys("firms")
+    with pytest.raises(DataError, match="asked for 2 keys and given 1 parents"):
+        world.new_keys("firms", 2, parents=[3])
+
+
+def test_rows_added_again_in_their_first_year_replace_the_earlier_ones(world):
+    world.add("firms", pl.DataFrame({"firm_id": [1001, 1002], "employees": [1.0, 2.0]}), 2026)
+    world.link("firms.building", [1001, 1002], [2, 2], 2026)
+    world.add("firms", pl.DataFrame({"firm_id": [1002, 1003], "employees": [7.0, 8.0]}), 2026)  # the step ran again
+    world.link("firms.building", [1003], [3], 2026)
+    f = world.snapshot(2026).table("firms").sort("firm_id")
+    assert f.select("firm_id", "employees", "building").rows() == [
+        (1, 5.0, 1),
+        (2, 9.0, 3),
+        (1001, 1.0, 2),
+        (1002, 7.0, None),  # the earlier row went with its link
+        (1003, 8.0, 3),
+    ]
+    assert world.snapshot(2025).table("firms").height == 2
+    with pytest.raises(DataError, match="firms: 1 keys already exist"):  # a row from an earlier year stays
+        world.add("firms", pl.DataFrame({"firm_id": [1002], "employees": [0.0]}), 2027)

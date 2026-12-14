@@ -29,6 +29,13 @@ def more_tours(step):
     step.world.add("tours", step.table("tours").head(0), step.year)
 
 
+def second_tours(step):
+    t = step.table("tours").unique("person", keep="first", maintain_order=True)
+    keys = step.new_keys("tours", t["person"])
+    step.world.add("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"), step.year)
+    step.world.link("tours.person", keys, t["person"].to_numpy(), step.year)
+
+
 def relink(step):
     t = step.table("tours")
     step.world.unlink("tours.person", t["tour_id"].to_numpy(), step.year + 1)
@@ -110,6 +117,7 @@ def test_a_measure_of_another_package_is_not_written(tmp_path):
         ("sneaky_read", "[tours]", "[]", "reads 'households', which is not under reads:"),
         ("renumber", "[tours]", "[tours.purpose]", r"updates tours.period, not under writes:"),
         ("more_tours", "[tours]", "[tours.period]", "adds rows of 'tours'"),
+        ("second_tours", "[tours]", "[tours.period]", "makes keys for rows of 'tours'"),
         ("relink", "[tours]", "[tours.period]", "sets link tours.person"),
         ("peek", "[]", "[]", "reads the choice log"),
     ],
@@ -143,6 +151,17 @@ def test_a_step_that_names_what_it_touches_runs_and_draws(tmp_path):
     assert any(e.kind == "writes" and e.src == step and e.label == "period" for e in g.edges)
     make = next(n.id for n in g.nodes.values() if n.label == "make_tours")
     assert any(e.kind == "writes" and e.src == make and e.label == "rows" for e in g.edges)
+
+
+def test_keys_made_from_parents_carry_the_steps_digit(tmp_path):
+    # make_tours is the first step that adds tours (digit 0), second_tours the next (1):
+    # a person's tours are person * 1000 + digit * 100 + 1, whoever else has tours
+    cg = run(project(tmp_path, "second_tours", "[tours]", "[tours]"))
+    t = cg.view("tours", 2025)
+    assert t.height and t.height % 2 == 0
+    assert sorted(t["tour_id"]) == sorted(p * 1000 + d * 100 + 1 for p in t["person"].unique() for d in (0, 1))
+    cg.run("travel", 2025)  # the year again: the same keys, the rows replaced
+    assert sorted(cg.view("tours", 2025)["tour_id"]) == sorted(t["tour_id"])
 
 
 # ---------------------------------------------------------------- table steps

@@ -89,6 +89,36 @@ def test_micro_makes_a_row_per_count(tmp_path):
     assert cg.view("tours", 2026).height == 0  # lasts: year
 
 
+def test_a_rows_key_is_its_choosers_key_and_its_place_among_the_types(tmp_path):
+    # person * 1000 + the step's digit * 100 + the row's number: work tours take 1 to 49,
+    # school tours 50 to 98, so a person's work tour has one key whatever else is made
+    cg = choicegraph.open(make(tmp_path))
+    cg.simulate()
+    tours = cg.view("tours", 2025)
+    place = {"work": 1, "school": 50}
+    assert tours.height and all(
+        key == person * 1000 + place[kind]
+        for key, person, kind in tours.select("tour_id", "person", "tour_type").rows()
+    )
+    # a second step that makes tours takes the next digit, and a re-run makes the same keys
+    root = make(tmp_path / "two")
+    pkg = root / "packages" / "travel"
+    step = (pkg / "package.yaml").read_text().split("steps:\n")[1]
+    (pkg / "package.yaml").write_text("package: travel\nsteps:\n" + step + step.replace("mtf.yaml", "again.yaml"))
+    (pkg / "models" / "again.yaml").write_text(SPEC.replace("mandatory_tour_frequency", "again"))
+    two = choicegraph.open(root)
+    two.simulate()
+    digits = two.view("tours", 2025).select(digit=pl.col("tour_id") % 1000 // 100)["digit"]
+    assert set(digits) == {0, 1}
+
+
+def test_a_chooser_with_more_rows_of_a_type_than_the_keys_hold_is_refused(tmp_path):
+    root = make(tmp_path)
+    (root / "packages" / "travel" / "models" / "counts.csv").write_text(COUNTS.replace("work1,1,0", "work1,50,0"))
+    with pytest.raises(choicegraph.data.DataError, match="99 rows a chooser, shared evenly by the types"):
+        choicegraph.open(root).simulate()
+
+
 def test_links_follow_the_choosers_links_by_type(tmp_path):
     # tours get a destination from the person's work or school zone, and unscheduled
     # columns the tours declare (start) start empty

@@ -100,7 +100,7 @@ measures, the function takes a `step`:
 ```python
 def make_tours(step):
     persons = step.table("persons").filter(pl.col("worker"))
-    keys = step.world.new_keys("tours", persons.height)
+    keys = step.new_keys("tours", persons["person_id"])
     tours = pl.DataFrame({"tour_id": keys, "purpose": "work", "weight": persons["weight"]})
     step.world.add("tours", tours, step.year)
     step.world.link("tours.person", keys, persons["person_id"].to_numpy(), step.year)
@@ -112,10 +112,31 @@ def make_tours(step):
 | `step.table(name)` | the entity as of this year, with derived columns |
 | `step.world.add / update / remove` | add, change or end entity rows from a year |
 | `step.world.link / unlink` | open or close links, named by entity and link: `tours.person` |
-| `step.world.new_keys(name, n)` | fresh keys for new rows |
+| `step.new_keys(name, parents)` | keys for new rows made from parent rows, one per parent key |
+| `step.world.new_keys(name, n)` | the next unused keys, for new rows with no parent |
 | `step.draw(name, keys)` | keyed random numbers, one per key |
 | `step.publish(measure, table)` | publish a measure for other packages |
 | `step.log` | the choice log |
+
+### Keys of new rows
+
+Rows made from other rows (a person's tours, a tour's trips) take their keys from
+`step.new_keys(name, parents)`. A key is the parent's key, a digit for the step and the
+row's number under its parent: person 123's second tour from the step with digit 3 is
+`123302`. It depends on nothing else, so a tour keeps its key from run to run whatever
+other tours are made. Random draws are keyed by chooser, so that is what lets a scenario's
+tours draw the numbers the base run's tours drew, and lets two runs' logs be compared key
+by key.
+
+- Pass `ordinals` (1 to 99) when a row's number means something, such as the second work
+  tour; left out, a parent's rows are numbered in the order given.
+- The step's digit is its place among the steps that may add rows of the table, in the
+  order package.yaml lists them. Ten steps may make rows of one table this way.
+- A key is 1000 times its parent's, so int64 keys hold three levels below parent keys of
+  up to ten million (tours, their subtours, their trips).
+
+`step.world.new_keys(name, n)` gives the next unused keys. They depend on how many rows
+came before, so use them only for rows with no parent, such as a new household.
 
 choicegraph tells the two forms apart by the first argument's name: a table under
 `reads:` makes a table step, anything else (`step`) a step-object step.
