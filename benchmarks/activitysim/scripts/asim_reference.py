@@ -5,7 +5,8 @@
         [--python /home/user/asimenv/bin/python] [--jobs 2] [--skip MODEL ...]
 
 Each seed k runs in OUT/runK with rng_base_seed k * 390451572 (spread apart, since
-neighbouring seeds give correlated runs) and every household, keeping the example's
+neighbouring seeds give correlated runs), taken modulo 2**32 - 1 because ActivitySim
+refuses larger seeds (from seed 12 on), and every household, keeping the example's
 models list up to and including --upto, then write_tables. A run that already has
 its final_ tables is skipped, so the runs are made once and kept. ActivitySim 1.6.0's
 school escorting uses numpy's removed np.NaN, so each run sets it back before starting.
@@ -64,7 +65,7 @@ def main(argv=None):
             yaml.safe_dump(
                 {
                     "inherit_settings": True,
-                    "rng_base_seed": k * 390451572,
+                    "rng_base_seed": (k * 390451572) % (2**32 - 1),
                     "households_sample_size": 0,
                     "models": keep + ["write_tables"],
                     "output_tables": {"h5_store": False, "action": "include", "prefix": "final_", "tables": o.tables},

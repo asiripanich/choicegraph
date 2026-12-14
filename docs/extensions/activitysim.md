@@ -102,7 +102,7 @@ the tour frequency alternatives. Specs choose among a table with
 ## Coverage of ActivitySim 1.6.0
 
 Every step ActivitySim 1.6.0 registers, and where it is here. "Full parity" means the
-10-seed comparison of the starter MTC project with ActivitySim on every model (see the
+40-seed comparison of the starter MTC project with ActivitySim on every model (see the
 project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 
 | ActivitySim step | Here | Checked against ActivitySim |
@@ -162,10 +162,11 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 - The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile
   (costPerMile) rather than the allocated vehicle's operating cost, and it leaves out
   prototype_mtc_extended's re-estimated non-mandatory scheduling and size terms.
-- Full parity left three cells over 3 standard errors: high school distance, the
-  share of part-time workers with a mandatory pattern, and escort tours per
-  household. The CDAP specs are the same files, so the part-time worker gap is not
-  explained yet.
+- Full parity over 40 seeds leaves seven cells over 3 standard errors (about 1
+  expected). Only high school distance is large (8 se) and it is not explained yet;
+  the others are TNC and walk trip shares, non-mandatory tours by TNC and with no
+  stops, and one school zone share. The part-time worker gap seen over 10 seeds was
+  chance: CDAP probabilities match ActivitySim's to 5e-8.
 - Trip scheduling ports only the `choose_most_initial` departure mode, not
   `drop_and_cleanup`, the stop duration and relative modes or logic version 2.
 
@@ -592,7 +593,7 @@ indexed by `chooser.ptype` in place of ActivitySim's eight segment files, and th
 `windows.person_windows`: the person's longest run of free hours, counting the joint
 tours they go on. Over 4 seeds the share of choosers with a non-mandatory tour was 48.3%
 here and 47.6% in ActivitySim (about 2 se), and tours per chooser 0.669 and 0.658; the
-spec, coefficients, chooser columns and windows match ActivitySim's, so the 10-seed run
+spec, coefficients, chooser columns and windows match ActivitySim's, so the full parity run
 at the end rechecks it.
 
 `activitysim.non_mandatory_tour_destination` then picks each non-mandatory tour's
