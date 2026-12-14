@@ -7,30 +7,32 @@ steps:
   - use: activitysim.accessibility
     spec: models/accessibility_offpeak.yaml
   # prototype_mtc_extended's disaggregate accessibility (disaggregate_accessibility.yaml):
-  # location logsums of a made-up population in every zone, onto the households
-  - python: disaggregate.accessibility
-    description: destination choice logsums of made-up households in each zone, averaged onto the households
-    skims: [DIST]
-    reads: [zones, households]
-    writes:
-      - households.workplace_location_accessibility
-      - households.school_location_accessibility
-      - households.shopping_accessibility
-      - households.othdiscr_accessibility
-    with:
-      templates:
-        households: models/proto_households.csv
-        persons: models/proto_persons.csv
-        tours: models/proto_tours.csv
-      origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
-      destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
-      columns:
-        workplace_location_accessibility: {step: workplace_location}
-        school_location_accessibility: {step: school_location}
-        shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
-        othdiscr_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr}}
-      merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
-      nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
+  # location logsums of a made-up population in every zone, onto the households. No model in
+  # this list reads them, and the step's time grows with the square of the number of zones, so
+  # it is off. Uncomment it for a model that does, such as SANDAG ABM3's specs:
+  # - python: disaggregate.accessibility
+  #   description: destination choice logsums of made-up households in each zone, averaged onto the households
+  #   skims: [DIST]
+  #   reads: [zones, households]
+  #   writes:
+  #     - households.workplace_location_accessibility
+  #     - households.school_location_accessibility
+  #     - households.shopping_accessibility
+  #     - households.othdiscr_accessibility
+  #   with:
+  #     templates:
+  #       households: models/proto_households.csv
+  #       persons: models/proto_persons.csv
+  #       tours: models/proto_tours.csv
+  #     origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+  #     destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
+  #     columns:
+  #       workplace_location_accessibility: {step: workplace_location}
+  #       school_location_accessibility: {step: school_location}
+  #       shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
+  #       othdiscr_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr}}
+  #     merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
+  #     nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
   # prototype_mtc_extended's shadow_pricing.yaml
   - stage: Long-term choices
     use: activitysim.school_location

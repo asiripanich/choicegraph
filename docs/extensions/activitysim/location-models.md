@@ -174,12 +174,15 @@ averages them onto the households. Its settings, ActivitySim's
   origin zone whose households match it on `merge_on`, or stays empty with no match.
   The households must declare the columns.
 
-The MTC project runs it after zone accessibility with prototype_mtc_extended's templates
-(24 households, every origin zone). Its made-up households take the middle draw of the
+The MTC project holds the step after zone accessibility, with prototype_mtc_extended's
+templates (24 households, every origin zone), but leaves it commented out: no model in its
+list reads the columns, and the time the step takes grows with the square of the number of
+zones when `destinations:` is a share. Uncomment it in package.yaml for a model that reads
+them, as SANDAG ABM3's specs do. Its made-up households take the middle draw of the
 value of time (`vot_draw` 0), where ActivitySim draws one each. With ActivitySim's
 draws put in, and every destination scored, the logsums of all 600 made-up households
 matched ActivitySim 1.6.0's to 1e-7 for work, shopping and other discretionary tours,
 after taking prototype_mtc_extended's 10% off employment for external workers (the MTC
 project keeps prototype_mtc's full employment). Given the same made-up logsums, the
 values merged onto all 5,000 households matched ActivitySim's to 1e-14, the 164 left
-empty included. No MTC model reads the columns yet; SANDAG ABM3's specs do.
+empty included.

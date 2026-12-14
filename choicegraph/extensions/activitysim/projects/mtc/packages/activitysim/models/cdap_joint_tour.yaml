@@ -3,7 +3,7 @@
 # member by member, to the patterns that come with a J. The household terms (no
 # dependency in ActivitySim's file) sit on the first ranked member, the same on M, N
 # and H, so each household counts them once. Two terms are left out: shopping
-# accessibility (disaggregate accessibility is not built yet) and the work tour mode
+# accessibility (disaggregate accessibility, which package.yaml leaves off) and the work tour mode
 # choice logsum for members with M (the work location logsum is not kept).
 model: cdap_joint_tour
 type: mnl
