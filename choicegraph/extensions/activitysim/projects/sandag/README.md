@@ -56,6 +56,8 @@ ActivitySim's rule.
 | joint_tour_scheduling | `models/joint_tour_scheduling.yaml` | Every tour starts and ends at the same time with ActivitySim's draws (19 tours), and the utilities equal those of ABM3's own spec for made-up tours of every type and party at all 1,176 times |
 | non_mandatory_tour_frequency | `models/non_mandatory_tour_frequency.yaml` | Everybody (147) chooses the same combination, and the extra tours drawn next and the numbering give the same 214 tours; the utilities equal those of ABM3's own spec for 1,600 made-up persons |
 | external_non_mandatory_identification | `models/external_tour_identification.yaml` | Every choice is the same (127 non-mandatory tours, 1 of them external) |
+| non_mandatory_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sample of zones and draws, every tour goes to the same zone (117 tours, escorting children to school apart) and its logsum is within 4e-7 |
+| external_non_mandatory_destination | `models/external_tour_destination.yaml` | The one external tour leaves by the same station, with the sample correction taken out as for external_joint_tour_destination |
 
 The whole project does not run end to end yet: the shopping and other discretionary part of
 the disaggregate accessibilities, the joint and non-mandatory tours and the models after them

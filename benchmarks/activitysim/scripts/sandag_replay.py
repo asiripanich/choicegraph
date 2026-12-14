@@ -818,6 +818,8 @@ CHECKS = {
     "external_non_mandatory_identification": plain(
         "external_non_mandatory_identification", "is_external_tour", "external", "tours"
     ),
+    "non_mandatory_tour_destination": tour_destination("non_mandatory_tour_destination"),
+    "external_non_mandatory_destination": tour_destination("external_non_mandatory_destination", external=True),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 
