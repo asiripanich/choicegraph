@@ -21,6 +21,14 @@ import yaml
 
 from .spec import SpecError
 
+_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)  # libyaml reads the same YAML several times faster
+
+
+def read_yaml(path: str | Path):
+    """A YAML file's content."""
+    return yaml.load(Path(path).read_text(), _Loader)  # noqa: S506 - both are safe loaders
+
+
 _TOKEN = re.compile(r"\[(\d+)\]|([^.\[\]]+)")
 
 
