@@ -51,9 +51,11 @@ from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from ..timetable import Timetable
 from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
+    METHODS,
     ChoiceResult,
     EntityChoice,
     JointModel,
+    choosing,
     chunked,
     compile_any,
     load_model,
@@ -96,6 +98,7 @@ class ProjectDecl:
     chunk_mb: float | None = None  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> (store, [omx, ...]), unformatted
     reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
+    method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -131,6 +134,7 @@ class ProjectDecl:
                 chunk_mb(raw.get("chunk_mb"), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
                 _parse_log(raw.get("log"), "project.yaml"),
+                _parse_method(raw.get("method"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -138,6 +142,15 @@ class ProjectDecl:
         for name in packages or self.packages:
             decl.add(load_package(package_roots(self.root, name)))
         return decl
+
+
+def _parse_method(raw: object, where: str) -> str:
+    """method: of project.yaml: monte_carlo (the default) or eet."""
+    if raw is None:
+        return METHODS[0]
+    if raw not in METHODS:
+        raise SpecError(f"{where}: method: is {' or '.join(METHODS)}, got {raw!r}")
+    return str(raw)
 
 
 def _parse_log(raw, where: str) -> Reasons:
@@ -355,6 +368,7 @@ class Project:
             return None
         with (
             chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
+            choosing(self.decl.method),
             logging_reasons(self.reasons_scope(step, year)),
         ):
             return self._run_model(ctx)
@@ -575,6 +589,7 @@ class Project:
             alternatives=result.alternatives,
             kind=result.kind,
             reasons=result.reasons,
+            margin=result.margin,
         )
         self.results[(year, result.model)] = result
         if "as" in step.options:

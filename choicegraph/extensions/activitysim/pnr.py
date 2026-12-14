@@ -222,6 +222,7 @@ class _Capacity:
             alternatives=res.alternatives,
             kind=res.kind,
             reasons=res.reasons,
+            margin=res.margin,
         )
         chosen = pl.DataFrame({self.key: res.keys.astype(np.int64), self.link.name: res.options.astype(np.int64)})
         return pl.DataFrame({self.key: keys.cast(pl.Int64)}).join(chosen, on=self.key, how="left")
@@ -249,6 +250,10 @@ def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
     if reasons is not None and again.reasons is not None:
         kept = reasons.filter(~pl.col("key").is_in(pl.Series(again.keys).implode()))
         reasons = pl.concat([kept, again.reasons], how="vertical_relaxed")
+    margin = final.margin
+    if margin is not None:  # method: eet: a tour that chose again drew from probabilities, so it has no margin
+        margin = margin.copy()
+        margin[rows] = np.nan if again.margin is None else again.margin
     return ChoiceResult(
         final.model,
         final.chooser,
@@ -260,4 +265,5 @@ def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
         final.kind,
         labels=final.labels,
         reasons=reasons,
+        margin=margin,
     )

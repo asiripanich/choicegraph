@@ -124,6 +124,7 @@ def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:
         labels=res.labels,
         alternatives=res.alternatives,
         reasons=reasons,
+        margin=res.margin[keep] if res.margin is not None else None,
     )
 
 

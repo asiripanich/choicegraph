@@ -7,7 +7,9 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.graph import describe
+from choicegraph.extensions.activitysim.location import _merge
 from choicegraph.spec import SpecError
 
 ENTITIES = """
@@ -200,3 +202,41 @@ def test_target_formula_reads_parameters_by_segment():
     )
     bound = compile_model(spec, coefs).bind(ctx)
     np.testing.assert_allclose(bound.shadow_target_rows(("1", "2", "3")), [[10, 20, 30], [5, 10, 15], [0, 0, 0]])
+
+
+# ---------------------------------------------------------------- method: eet
+def _with_eet(proj):
+    (proj / "project.yaml").write_text((proj / "project.yaml").read_text() + "method: eet\n")
+    return proj
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("method", ["ctramp", "simulation"])
+def test_error_terms_with_shadow_prices_log_each_final_choices_margin(tmp_path, method):
+    with_ = f"{{shadow_pricing: {{method: {method}, max_iterations: 3, target_threshold: 0}}}}"
+    _, cg = counts(_with_eet(make(tmp_path, with_)))
+    log = cg.log.frame.filter(pl.col("model") == "workplace_location").sort("key")
+    assert log.height == 1000 and log["margin"].null_count() == 0 and (log["margin"] > 0).all()
+    # in chunks: the same choices and the same margins
+    small = _with_eet(make(tmp_path / "chunked", with_))
+    (small / "project.yaml").write_text((small / "project.yaml").read_text() + "chunk_mb: 0.0005\n")
+    _, chunked = counts(small)
+    assert chunked.log.frame.filter(pl.col("model") == "workplace_location").sort("key").equals(log)
+    # saved and read back
+    cg.save(tmp_path / "saved")
+    back = choicegraph.load(tmp_path / "saved").log.frame.filter(pl.col("model") == "workplace_location")
+    assert back.sort("key").select("key", "option", "margin").equals(log.select("key", "option", "margin"))
+
+
+def test_a_chooser_who_chose_again_takes_the_new_choices_margin():
+    def res(keys, options, margin):
+        n = len(keys)
+        one = np.ones(n)
+        return ChoiceResult("m", "persons", np.array(keys), np.array(options), one, one, one, "micro", margin=margin)
+
+    merged = _merge(
+        res([1, 2, 3], [10, 20, 30], np.array([0.1, 0.2, 0.3])), res([3, 1], [31, 11], np.array([3.0, 1.0]))
+    )
+    assert merged.options.tolist() == [11, 20, 31] and merged.margin.tolist() == [1.0, 0.2, 3.0]
+    plain = _merge(res([1, 2], [10, 20], None), res([2], [21], None))  # Monte Carlo: no margin
+    assert plain.margin is None
