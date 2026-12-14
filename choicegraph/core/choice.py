@@ -38,8 +38,8 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import yaml
 
+from .._yaml import load_yaml
 from ..data import DataError
 from ..engine import CompiledModel, compile_model
 from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
@@ -59,6 +59,7 @@ from ..spec import (
     _param_key,
     _parse_expr,
     load_spec,
+    reused,
     utility_terms,
 )
 from . import expr as cexpr
@@ -348,11 +349,11 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
     A spec error names the file and line it points at."""
     path = Path(path)
     with at_file(path):
-        return _load_model(path, filter, name)
+        return reused("model", path, filter, name, lambda: _load_model(path, filter, name))
 
 
 def _load_model(path: Path, filter: str | None, name: str | None):
-    raw = yaml.safe_load(path.read_text())
+    raw = load_yaml(path.read_text())
     if (filter is not None or name is not None) and (
         raw.get("type") == "joint" or ("chooser" in raw and "utility" in raw)
     ):

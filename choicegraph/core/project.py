@@ -42,8 +42,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
-import yaml
 
+from .._yaml import load_yaml
 from ..data import DataError
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
@@ -107,7 +107,7 @@ class ProjectDecl:
         if not path.exists():
             raise SpecError(f"{root}: no project.yaml")
         with at_file(path):
-            raw = yaml.safe_load(path.read_text()) or {}
+            raw = load_yaml(path.read_text()) or {}
             packages = list(raw.get("packages") or [])
             run = raw.get("run") or {}
             unknown = set(run) - {"base", "years", "each_year"}

@@ -39,6 +39,7 @@ import numpy as np
 import polars as pl
 import yaml
 
+from .._yaml import load_yaml
 from ..rng import StepStream, _key
 from ..spec import SpecError
 
@@ -77,7 +78,7 @@ def parse_reasons(value, where: str) -> Reasons:
         return AUTO
     if isinstance(value, str) and value.lstrip().startswith("{"):  # --option log.reasons={households: [1]}
         try:
-            value = yaml.safe_load(value)
+            value = load_yaml(value)
         except yaml.YAMLError as e:
             raise SpecError(f"{where}: reasons: {value!r} is not a mapping such as {{households: [1001]}}") from e
     if value is True or value == "all":
