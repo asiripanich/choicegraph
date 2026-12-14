@@ -1,0 +1,55 @@
+# SANDAG ABM3 on choicegraph
+
+SANDAG's resident model (ABM3), as ActivitySim runs it in
+[ActivitySim/sandag-abm3-example](https://github.com/ActivitySim/sandag-abm3-example),
+on that repository's small sample: 55,269 households in 874 small zones (MAZs) and 385
+large ones (TAZs). It shows the models that SANDAG has and the other starter projects
+don't. Every spec, coefficients file and constant here is this project's own; the
+models themselves come from the activitysim extension.
+
+| File | What it holds |
+|---|---|
+| `project.yaml` | Packages, base year, seed, where the input data is and which skims to use |
+| `inputs.py` | Reads the land use, household and person CSV files, and writes the skims between large zones and between pairs of small zones |
+| `packages/sandag/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns |
+| `packages/activitysim/package.yaml` | The models to run, in order |
+| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
+
+## Run it
+
+```
+git clone https://github.com/ActivitySim/sandag-abm3-example /tmp/sandag
+git -C /tmp/sandag checkout 68b23d4
+choicegraph run choicegraph/extensions/activitysim/projects/sandag --option data_dir=/tmp/sandag/data
+```
+
+## Two zone systems
+
+SANDAG's road and transit skims are between large zones; its walk and bike values are
+between pairs of small zones near each other. On the first run `inputs.py` writes each at
+its own level (1 GB for the sample), and choicegraph looks small zones up in both
+([two zone levels](../../../../../docs/two-zone.md)). A pair's own value comes first, then
+the value between its large zones, then 0 for a skim the large zones don't have:
+ActivitySim's rule.
+
+## Models so far
+
+| ActivitySim step | Here | Checked against the repository's own ActivitySim results (100 households) |
+|---|---|---|
+| initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/sandag/entities.yaml` | Every column kept matches on all 874 zones, 100 households and 173 persons, except the three random ones (e-bike, two time factors) |
+| compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 11 columns match on all 874 zones |
+| compute_disaggregate_accessibility | the `disaggregate.accessibility` step, `models/proto_*.csv` | Work part only so far. Both sides sample 100 destinations with their own draws: over the 100 households the three columns differ by 0.01 or less on average (standard deviation 0.06) and correlate at 0.993 or more |
+| av_ownership, auto_ownership_simulate, work_from_home, external_worker_identification, transit_pass_subsidy, transit_pass_ownership, transponder_ownership, free_parking, telecommute_frequency, telecommute_status | `models/<name>.yaml` | Every choice is the same with ActivitySim's own random draws (`benchmarks/activitysim/scripts/sandag_replay.py`) |
+| school_location, workplace_location | `models/<name>.yaml`, `models/<name>_sample.yaml` | Every choice is the same, when the check also draws its sample in ActivitySim's two steps (large zones, then small zones within them) and follows its shadow pricing. choicegraph itself samples small zones directly |
+| external_workplace_location | `models/external_workplace_location.yaml` | Written, not checked: the saved run has no external worker |
+| tour_mode_choice_simulate | `models/tour_mode_choice.yaml` | Every choice and logsum is the same. ABM3 later gives 7 escorted children's school tours their chauffeur's mode, as `escorting.tour_modes` does here |
+| vehicle_type_choice, adjust_auto_operating_cost | `models/vehicle_type_choice.yaml`, the `vehicles.scale_operating_cost` step | Every vehicle's type and cost per mile is the same |
+| cdap_simulate | `models/cdap.yaml` and the three specs it names | Every person's pattern and every household's joint tour pick is the same with ActivitySim's draws |
+| mandatory_tour_frequency | `models/mandatory_tour_frequency.yaml` | Every person's choice is the same with ActivitySim's draws, and so are the tours made |
+| mandatory_tour_scheduling | `models/mandatory_tour_scheduling_work.yaml`, `_school.yaml`, `_univ.yaml` | Every tour starts and ends at the same time with ActivitySim's draws |
+| school_escorting | `models/school_escorting_outbound.yaml`, `_inbound.yaml`, `_outbound_cond.yaml` | Every choice is the same with ActivitySim's draws, and so are the bundles and tours made; the sample has only 6 households with children to escort |
+
+The whole project does not run end to end yet: the shopping and other discretionary part of
+the disaggregate accessibilities, the joint and non-mandatory tours and the models after them
+are still to come. The check sets each
+model's inputs from ActivitySim's saved tables, so it doesn't need them.

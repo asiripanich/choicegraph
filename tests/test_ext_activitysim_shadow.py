@@ -156,7 +156,8 @@ def test_ctramp_term_is_the_size_factor():
     [
         ("{shadow_pricing: {method: fancy}}", "one of"),
         ("{shadow_pricing: {tolerance: 1}}", "unknown"),
-        ("{other: 1}", "shadow_pricing: only"),
+        ("{other: 1}", "shadow_pricing: and keep: only"),
+        ("{keep: {reach: mode}}", "not one of the spec's logsums"),
         ("{shadow_pricing: {damping: 2}}", "damping"),
         ("{shadow_pricing: {scale_targets: 2}}", "scale_targets"),
     ],
@@ -165,6 +166,37 @@ def test_option_errors(tmp_path, with_, msg):
     cg = choicegraph.open(make(tmp_path, with_))
     with pytest.raises(SpecError, match=msg):
         cg.simulate()
+
+
+MODE = """
+model: mode
+unit: persons
+od: {orig: chooser.home, dest: chooser.destination}
+coefficients: workplace_location.csv
+alternatives: [bus, car]
+utilities:
+  - is_car * p.pull * dest.pull * chooser.seg
+attributes:
+  car: {is_car: 1}
+"""
+
+
+def test_keep_stores_a_logsum_at_the_zone_each_chose(tmp_path):
+    """The mode logsum is log(1 + exp(1.5 x pull x seg)), so it differs by zone and by person."""
+    proj = make(tmp_path, "{shadow_pricing: {method: simulation}, keep: {reach: mode}}")
+    models = proj / "packages" / "work" / "models"
+    (models / "mode.yaml").write_text(MODE)
+    extra = "logsums: {mode: mode.yaml}\nprepare: {derived: {home: 1, destination: 1}}\nalternatives: [zone]"
+    text = SPEC.replace("alternatives: [zone]", extra) + "  # the logsum\n"
+    (models / "workplace_location.yaml").write_text(
+        text.replace("availability:", "  - 0.1 * logsum.mode\navailability:")
+    )
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    p = cg.view("persons", 2025)
+    there = (p["work_zone"] == 5).to_numpy()
+    assert 0 < there.sum() < len(p)
+    assert np.allclose(p["reach"].to_numpy(), np.log1p(np.exp(1.5 * there * p["seg"].to_numpy())))
 
 
 def test_simulation_needs_micro(tmp_path):

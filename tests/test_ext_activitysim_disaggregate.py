@@ -107,7 +107,7 @@ STEP = """
       columns:
         work_access: {{step: work_place}}
         shop_access: {{step: shop_place, where: {{tour_type: shopping}}}}
-        other_access: {{step: shop_place, where: {{tour_type: other}}}}
+        other_access: {{step: shop_place, where: {{cars: 1}}}}   # a column of the household
       merge_on: [cars]
       nearest: {{skim: DIST, period: MD}}
   - model: models/work_place.yaml

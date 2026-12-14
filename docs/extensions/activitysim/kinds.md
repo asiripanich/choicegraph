@@ -228,6 +228,10 @@ options and their defaults are ActivitySim's names in lower case: `method`
 `target_threshold` (20), `percent_tolerance` (5), `fail_threshold` (10), `damping`
 (1), `daysim_absolute_tolerance` (50) and `daysim_percent_tolerance` (10).
 
+`with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}` also stores, on each
+chooser, that logsum of the spec's `logsums:` at the zone chosen
+(`MODE_CHOICE_LOGSUM_COLUMN_NAME`), for a later model to read.
+
 - ctramp multiplies each zone's size term by a factor that starts at 1 and becomes
   factor × (1 + (target / modelled − 1) × damping). The spec's size term must be
   log(1 + target) with coefficient 1, as in ActivitySim's specs; the factor then

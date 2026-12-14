@@ -67,7 +67,7 @@ def test_vis_network_is_the_file_its_note_names():
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", ["mtc", "mwcog"])
+@pytest.mark.parametrize("name", ["mtc", "mwcog", "sandag"])
 def test_starter_projects_draw_in_every_format(name):
     g = describe(EXTENSION / "projects" / name)
     for draw in FORMATS.values():

@@ -1,0 +1,42 @@
+# SANDAG ABM3's mandatory_tour_frequency.csv: how many work and school tours each person with
+# a mandatory day makes. Most coefficients have a row per person type.
+#
+# Two terms of ABM3's never apply, so they are left out. The travel times to work are written
+# `ptype==1 * time`, which Python reads as ptype == time; and the university students' income
+# term compares income in thousands of dollars with 60000.
+model: mandatory_tour_frequency
+type: mnl
+unit: persons
+filter: chooser.cdap_activity == 'M'
+coefficients: mandatory_tour_frequency.csv
+alternatives: [work1, work2, school1, school2, work_and_school]
+keys:
+  person_type: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
+attributes:
+  can_work: chooser.is_worker and not (chooser.work_from_home == True)
+utilities:
+- p.asc[person_type, alt]
+- p.asc_adjustment[person_type, alt]
+- p.female[person_type, alt] * chooser.female
+- p.full_time_18_to_35[alt] * (chooser.ptype == 1 and 17 < chooser.age <= 35)
+- p.university_over_35[alt] * (chooser.ptype == 3 and chooser.age > 35)
+# distances in miles
+- p.work_within_half_mile[person_type, alt] * (chooser.distance_to_work <= 0.5)
+- p.work_half_to_3_miles[person_type, alt] * (0.5 < chooser.distance_to_work <= 3)
+- p.school_half_to_2_miles[person_type, alt] * (0.5 < chooser.distance_to_school <= 2)
+- >-
+  p.either_within_half_mile[person_type, alt]
+  * (chooser.distance_to_work <= 0.5 or chooser.distance_to_school <= 0.5)
+- >-
+  p.either_a_short_drive[person_type, alt]
+  * (0.5 < chooser.distance_to_work <= 3 or 0.5 < chooser.distance_to_school <= 2)
+- p.no_cars[person_type, alt] * (household.auto_ownership == 0)
+- p.fewer_cars_than_drivers[person_type, alt] * (household.auto_ownership < household.num_drivers)
+- p.young_children[person_type, alt] * household.num_young_children
+- p.non_family[person_type, alt] * household.non_family
+availability:
+  work1: can_work
+  work2: can_work
+  school1: chooser.is_student
+  school2: chooser.is_student
+  work_and_school: can_work and chooser.is_student

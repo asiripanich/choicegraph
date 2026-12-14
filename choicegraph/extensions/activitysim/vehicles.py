@@ -1,4 +1,6 @@
-"""ActivitySim's initialize_vehicles: one vehicles row per car each household owns.
+"""Steps on the vehicles table: initialize_vehicles and scale_operating_cost.
+
+initialize_vehicles is ActivitySim's: one vehicles row per car each household owns.
 
 A project lists it as a python step after auto ownership, naming the households
 column that holds the number of cars:
@@ -11,6 +13,16 @@ household_id * 10 + vehicle_num as in ActivitySim, linked to the household
 (vehicles.household). Columns the project declares on vehicles beyond
 vehicle_num start empty, for vehicle_type_choice to fill. The rows last for the
 year, since next year's auto ownership makes them again.
+
+scale_operating_cost is SANDAG ABM3's adjust_auto_operating_cost: after vehicle_type_choice, it
+multiplies every vehicle's operating cost by one number, so that their mean is the cost per mile
+the skims were built with:
+
+    - python: vehicles.scale_operating_cost
+      description: scale what a mile costs in each vehicle to the mean the skims assume
+      reads: [vehicles]
+      writes: [vehicles.auto_operating_cost]
+      with: {mean: 32.5}
 """
 
 from __future__ import annotations
@@ -45,3 +57,14 @@ def initialize_vehicles(ctx) -> None:
     ctx.world.add("vehicles", df, ctx.year)
     ctx.world.link("vehicles.household", df["vehicle_id"].to_numpy(), parent, ctx.year)
     ctx.world.remove("vehicles", df["vehicle_id"].to_numpy(), ctx.year + 1)
+
+
+def scale_operating_cost(ctx) -> None:
+    mean = (ctx.step.options.get("with") or {}).get("mean")
+    if not isinstance(mean, int | float) or mean <= 0:
+        raise SpecError(f"{ctx.package.name}.vehicles.scale_operating_cost: with: needs mean:, above 0")
+    key = ctx.project.declarations.entities["vehicles"].key
+    cost = ctx.table("vehicles").select(key, "auto_operating_cost")
+    if cost.height:
+        scaled = pl.col("auto_operating_cost") * (mean / pl.col("auto_operating_cost").mean())
+        ctx.world.update("vehicles", cost.with_columns(scaled), ctx.year)
