@@ -1,8 +1,86 @@
 # Performance and parity
 
 How choicegraph's [MTC starter project](extensions/activitysim/index.md) compares with
-ActivitySim 1.6.0. Run time and memory will be added once they have been measured on an
-otherwise idle machine.
+ActivitySim 1.6.0: [how long a run takes and how much memory it uses](#run-time-and-memory),
+and [whether the two simulate the same thing](#parity-with-activitysim).
+
+## Run time and memory
+
+Every model for all 5,000 households of prototype_mtc, on one thread of an idle Linux
+cloud machine. choicegraph is quicker than ActivitySim and slower than ActivitySim with
+sharrow, and it uses four to five times the memory of either.
+
+| one thread | total time | peak memory |
+| --- | --- | --- |
+| choicegraph | 83.9 s | 4.39 GB |
+| ActivitySim | 98.2 s | 0.84 GB |
+| ActivitySim with sharrow | 72.1 s | 1.07 GB |
+
+Each figure is the median of three runs, after one warm-up run, with choicegraph at
+commit `5cb4dff`. This is one small model on one machine, so treat it as a reading of
+this setup rather than of a full region.
+
+```{image} _static/performance/total-time.svg
+:alt: Total run time. choicegraph 83.9 s, ActivitySim 98.2 s, ActivitySim with sharrow 72.1 s.
+:width: 100%
+```
+
+```{image} _static/performance/peak-memory.svg
+:alt: Peak resident memory. choicegraph 4.39 GB, ActivitySim 0.84 GB, ActivitySim with sharrow 1.07 GB.
+:width: 100%
+```
+
+```{image} _static/performance/memory-over-time.svg
+:alt: Resident memory over one run of each setup. choicegraph rises and falls in spikes, to a peak of 4.4 GB near the end. The two ActivitySim runs stay near or below 1.1 GB.
+:width: 100%
+```
+
+### Time by stage
+
+```{image} _static/performance/time-by-stage.svg
+:alt: Seconds in each model stage. choicegraph is quicker than ActivitySim on long-term choices, daily pattern and mandatory tours, tour mode, trips and writing outputs, and slower to start and on the other stages.
+:width: 100%
+```
+
+The two engines split the work into different steps, so the stages group them.
+choicegraph takes about 12 s to start, against about 3 s for ActivitySim.
+
+### Sharrow's first run
+
+The sharrow figures are for runs with its code already compiled. Compiling took about
+35 minutes, ran out of memory once at 14.3 GB, and finished on a second run that peaked
+at 6.7 GB.
+
+### Memory on macOS
+
+On a Mac, choicegraph's memory can look much higher than here: macOS keeps large freed
+blocks cached for reuse, and they count in the footprint Activity Monitor shows. On an
+Apple M3 Pro the peak was 15.6 GB, and 4.1 GB with that cache off:
+
+```bash
+MallocLargeCache=0 choicegraph run PROJECT
+```
+
+### How it was measured
+
+- **Machine:** Intel Xeon (Sapphire Rapids) at 2.3 GHz, 4 vCPU, 15.6 GB RAM, no swap,
+  Linux, with nothing else running.
+- **Versions:** Python 3.13 and numba 0.68.1 for both; ActivitySim 1.6.0 with sharrow
+  2.16.2 and openmatrix 0.3.5. openmatrix 0.4.0 breaks sharrow, and ActivitySim 1.6.0
+  needs `numpy.NaN` put back under numpy 2.
+- **Models:** ActivitySim ran prototype_mtc's specs plus the models the starter project
+  takes from prototype_mtc_extended, written by
+  `benchmarks/activitysim/scripts/mtc_reference_configs.py`.
+- **Settings:** one process, one thread, no chunking, shadow pricing on. The three
+  setups took turns, one run at a time.
+- **Timing:** the whole process, from launch to exit. Memory is resident memory (RSS).
+- **Outputs:** choicegraph logs every choice with its reasons and saves the world.
+  ActivitySim saves checkpoints and writes CSV tables. With 25 zones
+  the [skims](skims.md) are tiny, so a real region would change both time and memory.
+  The outputs of the timed runs were not compared; parity is checked separately.
+
+The figures, with ranges, stage times and memory samples, are in
+[`mtc_time_memory.json`](https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_time_memory.json).
 
 ## Parity with ActivitySim
 

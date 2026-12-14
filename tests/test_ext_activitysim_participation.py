@@ -126,6 +126,19 @@ def test_a_run_is_reproducible(tmp_path):
     )
 
 
+def test_chunks_keep_each_party_whole(tmp_path):
+    def run(root, mb):
+        make(root)
+        with (root / "project.yaml").open("a") as f:
+            f.write(mb)
+        cg = choicegraph.open(root)
+        cg.simulate()
+        return cg.log.frame.sort("model", "key"), cg.view("tour_participants", 2025).sort("participant_id")
+
+    whole, small = run(tmp_path / "whole", ""), run(tmp_path / "small", "chunk_mb: 0.000001\n")  # one tour a chunk
+    assert small[0].equals(whole[0]) and small[1].equals(whole[1])
+
+
 def test_with_names_the_alternative_that_means_going(tmp_path):
     with pytest.raises(SpecError, match="participate"):
         choicegraph.open(make(tmp_path, with_="{participate: going, max_iterations: 10}")).simulate()
