@@ -124,6 +124,23 @@ entities:
       # transponder_ownership_preprocessor.csv
       total_hh_toll_dist: sum(members, toll_dist_work)
       has_new_vehicle: count(vehicles, vehicle_year >= 2029) > 0      # hhTR_Vehyear
+      # vehicle_allocation: each vehicle's body, fuel, age and range by its number
+      body_type_1: sum(vehicles, where(vehicle_num == 1, body_code, 0))
+      fuel_type_1: sum(vehicles, where(vehicle_num == 1, fuel_code, 0))
+      age_1: sum(vehicles, where(vehicle_num == 1, age, 0))
+      Range_1: sum(vehicles, where(vehicle_num == 1, Range, 0))
+      body_type_2: sum(vehicles, where(vehicle_num == 2, body_code, 0))
+      fuel_type_2: sum(vehicles, where(vehicle_num == 2, fuel_code, 0))
+      age_2: sum(vehicles, where(vehicle_num == 2, age, 0))
+      Range_2: sum(vehicles, where(vehicle_num == 2, Range, 0))
+      body_type_3: sum(vehicles, where(vehicle_num == 3, body_code, 0))
+      fuel_type_3: sum(vehicles, where(vehicle_num == 3, fuel_code, 0))
+      age_3: sum(vehicles, where(vehicle_num == 3, age, 0))
+      Range_3: sum(vehicles, where(vehicle_num == 3, Range, 0))
+      body_type_4: sum(vehicles, where(vehicle_num == 4, body_code, 0))
+      fuel_type_4: sum(vehicles, where(vehicle_num == 4, fuel_code, 0))
+      age_4: sum(vehicles, where(vehicle_num == 4, age, 0))
+      Range_4: sum(vehicles, where(vehicle_num == 4, Range, 0))
       # members of each type, for persons' has_* columns
       n_preschool: count(members, ptype == 8)
       n_driving_kid: count(members, ptype == 6)
@@ -198,6 +215,8 @@ entities:
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG, vehicle_year]
     derived:
+      body_code: where(body_type == 'Car' or body_type == 'Car-AV', 1, where(body_type == 'Motorcycle', 2, where(body_type == 'Pickup' or body_type == 'Pickup-AV', 3, where(body_type == 'SUV' or body_type == 'SUV-AV', 4, where(body_type == 'Van' or body_type == 'Van-AV', 5, -1)))))
+      fuel_code: where(fuel_type == 'BEV', 1, where(fuel_type == 'Diesel', 2, where(fuel_type == 'Gas', 3, where(fuel_type == 'Hybrid', 4, where(fuel_type == 'PEV', 5, -1)))))
       is_av: body_type == 'Car-AV' or body_type == 'Van-AV' or body_type == 'SUV-AV' or body_type == 'Pickup-AV'
   vehicle_types:                                # vehicle_type_data.csv
     key: vehicle_type_id

@@ -92,6 +92,14 @@ def test_each_level_writes_the_chosen_vehicle_type_or_non_hh_veh(tmp_path):
     assert by_level["vehicle_allocation_3_5"] == [0, 1, 2]
 
 
+def test_keep_writes_columns_of_the_chosen_vehicle(tmp_path):
+    cg = choicegraph.open(make(tmp_path, with_="{levels: [1, 2], keep: [age]}"))
+    cg.simulate()
+    tours = cg.view("tours", 2025).sort("tour_id")
+    assert tours["vehicle_occup_1_age"].to_list() == [3, 12, None]  # none from outside the household
+    assert tours["vehicle_occup_2_age"].to_list() == [7, 12, None]
+
+
 def test_the_alternatives_must_be_the_vehicles_by_number_then_non_hh_veh(tmp_path):
     spec = SPEC.replace("[veh_num1, veh_num2, non_hh_veh]", "[veh_num2, veh_num1, non_hh_veh]")
     with pytest.raises(SpecError, match="the alternatives must be"):

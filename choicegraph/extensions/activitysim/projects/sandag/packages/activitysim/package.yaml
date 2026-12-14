@@ -42,5 +42,8 @@ steps:
   - use: activitysim.telecommute_status
     spec: models/telecommute_status.yaml
   - stage: Tour mode
-    use: activitysim.tour_mode_choice
+    use: activitysim.vehicle_allocation
+    spec: models/vehicle_allocation.yaml
+    with: {levels: [1, 2, 3.5], keep: [auto_operating_cost]}   # what a mile costs, for mode choice
+  - use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml

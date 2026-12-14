@@ -23,6 +23,7 @@ def inputs():
     return module
 
 
+@pytest.mark.slow  # the whole project's specs
 def test_project_lints_clean():
     d = describe(SANDAG)
     assert not d.problems, d.problems

@@ -93,8 +93,25 @@ LINKS = {  # table: {reference column: link}
     "households": {},
     "persons": {"workplace_zone_id": "work_zone", "school_zone_id": "school_zone"},
     "vehicles": {"household_id": "household"},
-    "tours": {"person_id": "person", "destination": "destination"},
+    "tours": {"person_id": "person", "destination": "destination", "parent_tour_id": "parent_tour"},
+    "tour_participants": {"tour_id": "tour", "person_id": "person"},
+    "trips": {"tour_id": "tour", "person_id": "person", "origin": "origin", "destination": "destination"},
 }
+TABLES = {"tour_participants": "joint_tour_participants"}  # ActivitySim's name, where it differs
+ROWS = ("vehicles", "tours", "tour_participants", "trips")  # tables whose rows models make
+
+
+class _Draws:
+    """Random numbers worked out by a function of the stream's name, the ids and how many."""
+
+    def __init__(self, draws, name: str = ""):
+        self.draws, self.name = draws, name
+
+    def step(self, name: str) -> _Draws:
+        return _Draws(self.draws, name)
+
+    def uniform(self, ids, k=1) -> np.ndarray:
+        return self.draws(self.name, ids, k)
 
 
 class Replay:
@@ -142,19 +159,23 @@ class Replay:
         """Set the tables to what they were in ActivitySim just before a step: the columns
         choicegraph stores, the links and the rows made so far. Columns it derives are left to it."""
         world = self.cg.world
-        for name in ("households", "persons", "vehicles", "tours"):
-            df = self.ref.table(name, step, before=True)
+        for name in LINKS:
+            df = self.ref.table(TABLES.get(name, name), step, before=True)
             if df is None:
                 continue
             e = self.cg.declarations.entities[name]
             stored = [c for c in df.columns if c in e.attrs or c == e.key]
             rows = df.select(stored)
-            if name in ("vehicles", "tours"):
-                rows = self._vehicles(df) if name == "vehicles" else self._tours(df, step)
+            if name in ROWS:
+                rows = {"vehicles": self._vehicles, "trips": self._trips}.get(name, lambda d: d)(df)
+                if name == "tours":
+                    rows = self._tours(df, step)
                 rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
                 rows = rows.select([e.key, *e.attrs])
-                have = world.snapshot(YEAR).raw(name).height
-                (world.update if have else world.add)(name, rows, YEAR)
+                new = ~pl.col(e.key).is_in(world.snapshot(YEAR).raw(name)[e.key].to_list())
+                for put, some in ((world.add, rows.filter(new)), (world.update, rows.filter(~new))):
+                    if some.height:
+                        put(name, some, YEAR)
             else:
                 world.update(name, rows, YEAR)
             for column, link in LINKS[name].items():
@@ -167,6 +188,14 @@ class Replay:
         kind = pl.col("vehicle_type").cast(pl.String).str.split("_")
         return df.with_columns(
             body_type=kind.list.get(0), age=kind.list.get(1).cast(pl.Int64), fuel_type=kind.list.get(2)
+        )
+
+    @staticmethod
+    def _trips(df: pl.DataFrame) -> pl.DataFrame:
+        return df.with_columns(
+            pl.col(pl.Categorical).cast(pl.String),
+            direction=pl.when("outbound").then(pl.lit("out")).otherwise(pl.lit("in")),
+            school_escort=pl.col("school_escort_direction").cast(pl.String).ne("null").fill_null(False),
         )
 
     def _tours(self, df: pl.DataFrame, step: str) -> pl.DataFrame:
@@ -183,6 +212,17 @@ class Replay:
             .alias(c.replace(".", "_") + "_auto_operating_cost")
             for c in ("vehicle_occup_1", "vehicle_occup_2", "vehicle_occup_3.5")
         )
+
+    def run(self, label: str, draws) -> None:
+        """Run a step whole, as the project runs it, with draws(stream name, ids, k) in place of
+        choicegraph's random numbers: k draws for each id, one row an id."""
+        pkg = self.packages["activitysim"]
+        step = next(s for s in pkg.steps if s.label == label)
+        streams, self.cg.streams = self.cg.streams, _Draws(draws)
+        try:
+            self.cg._run_step(pkg, step, YEAR, "micro")
+        finally:
+            self.cg.streams = streams
 
     def bind(self, label: str, draws=None):
         """A model bound to the tables as they are. draws: chooser columns in place of random ones,
@@ -239,6 +279,30 @@ def mode(step_name: str):
     return check
 
 
+def vehicles(run: Replay, model: str) -> tuple[int, int]:
+    """Vehicle allocation: the vehicle of each tour at each occupancy level, one draw a level,
+    and what a mile costs in it."""
+    step = "vehicle_allocation"
+    run.before(step)
+    levels = {"1": "1", "2": "2", "3_5": "3.5"}
+
+    def draws(name, ids, k):
+        skip = list(levels).index(name.removeprefix(f"{model}_").split("@")[0])
+        return uniform("tours", step, ids, skip)[:, None]
+
+    run.run(model, draws)
+    ours = run.cg.view("tours", YEAR).select("tour_id", pl.col("^vehicle_occup_.*$"))
+    theirs = run._tours(run.ref.table("tours", step), step)
+    n = differ = 0
+    for k, level in levels.items():
+        a, b = f"vehicle_occup_{k}", f"vehicle_occup_{level}"
+        got = ours.select("tour_id", ours=a, cost=f"{a}_auto_operating_cost")
+        got = got.join(theirs.select("tour_id", b, theirs_cost=f"{a}_auto_operating_cost"), on="tour_id")
+        off = (pl.col("cost").fill_null(0) - pl.col("theirs_cost").fill_null(0)).abs() > 1e-6
+        n, differ = n + got.height, differ + got.filter(pl.col("ours").ne_missing(pl.col(b)) | off).height
+    return n, differ
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -250,6 +314,7 @@ CHECKS = {
     "free_parking": plain("free_parking", "free_parking_at_work", "free"),
     "telecommute_frequency": plain("telecommute_frequency", "telecommute_frequency"),
     "telecommute_status": plain("telecommute_status", "is_telecommuting", "telecommuting"),
+    "vehicle_allocation": vehicles,
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 
