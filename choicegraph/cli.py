@@ -151,7 +151,7 @@ def cmd_run(args) -> int:
             project.save(args.out)
             kept = ["the world and the choice log"] if project.outputs.saved_run else []
             kept += [f"{len(project.outputs.tables)} tables"] if project.outputs.tables else []
-            print(f"saved {', '.join(kept + ['steps.csv'])} to {args.out}")
+            print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {args.out}")
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
         return 1
