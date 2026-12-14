@@ -24,6 +24,7 @@ uv run choicegraph run PROJECT                                     # run the pro
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
 uv run choicegraph coefficients SPEC NAMES                         # print a spec's coefficients: by key and alternative for p.name[..., alt]
 uv run choicegraph spec WHAT                                       # show how a model spec reads: spec show SPEC prints its terms and attributes
+uv run choicegraph tables PROJECT                                  # describe every table as Markdown: its columns, units, ranges, codes and links
 uv run choicegraph schema PROJECT                                  # write JSON Schemas so editors check and complete the project's YAML
 uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
 ```

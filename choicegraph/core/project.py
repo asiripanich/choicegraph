@@ -70,6 +70,7 @@ from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, LoopDecl, PackageDecl, StepDecl, chunk_mb, load_package, step_model
 from .extensions import find_kind, package_roots
 from ..yaml_lines import at_file
+from .checks import check_inputs
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
 from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
@@ -274,6 +275,7 @@ class Project:
         if build and decl.data:
             options = {**decl.options, **data_options}
             _load_function(decl.root, decl.data)(self.world, decl.base_year, packages=self.packages, **options)
+            check_inputs(self.world, decl.base_year)
 
     # ---------------------------------------------------------------- models
     def model(self, step: StepDecl):
