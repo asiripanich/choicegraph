@@ -20,12 +20,14 @@ CDF). Large problems run that search on all cores, one binary search per draw.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterable, Sequence
 
 import numpy as np
 
 _GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1 = np.uint64(0xBF58476D1CE4E5B9)
 _M2 = np.uint64(0x94D049BB133111EB)
+_BELOW_ONE = 1.0 - 2.0**-53  # the largest draw
 
 
 def _mix(x: np.ndarray) -> np.ndarray:
@@ -66,7 +68,8 @@ class StepStream:
         with np.errstate(over="ignore"):
             x = _mix(ids[:, None] * _GOLDEN ^ self.key) + draws[None, :] * _M1
         bits = _mix(x) >> np.uint64(11)  # top 53 bits
-        return (bits.astype(np.float64) + 0.5) / float(1 << 53)
+        # the highest bits round to 1.0, whose error term would be infinite: keep below 1
+        return np.minimum((bits.astype(np.float64) + 0.5) / float(1 << 53), _BELOW_ONE)
 
     def gumbel(self, ids, k: int | np.ndarray) -> np.ndarray:
         """Standard Gumbel draws for explicit error terms; k as in uniform."""
@@ -129,14 +132,14 @@ class NestKeys:
     keys:   each nest's draw key (nest_keys).
     leaf:   the nest holding each column of the utilities, -1 at the root."""
 
-    def __init__(self, parent, mu, keys, leaf):
+    def __init__(self, parent: Sequence[int], mu: np.ndarray, keys: np.ndarray, leaf: Sequence[int]):
         self.parent = np.asarray(parent, dtype=np.int64)
         self.mu = np.ascontiguousarray(mu, dtype=np.float64)
         self.keys = np.asarray(keys, dtype=np.uint64)
         self.leaf = np.asarray(leaf, dtype=np.int64)
 
 
-def nest_keys(names) -> np.ndarray:
+def nest_keys(names: Iterable[str]) -> np.ndarray:
     """The draw key of each nest, a hash of its name. The key after it is the nest's too
     (a nest takes two draws), so nests and alternatives are hashed apart."""
     return np.array([_key("nest", x) for x in names], dtype=np.uint64)

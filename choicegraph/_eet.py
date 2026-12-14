@@ -23,6 +23,7 @@ _GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1 = np.uint64(0xBF58476D1CE4E5B9)
 _M2 = np.uint64(0x94D049BB133111EB)
 _INV53 = 1.0 / float(1 << 53)
+_BELOW_ONE = 1.0 - 2.0**-53  # the largest draw, as in rng
 
 
 @numba.njit(inline="always")
@@ -36,7 +37,7 @@ def _mix(x):
 @numba.njit(inline="always")
 def unit(row_key, alt_key):
     """Uniform(0,1) of one chooser and one alternative, as StepStream.uniform gives it."""
-    return (np.float64(_mix(row_key + alt_key * _M1) >> np.uint64(11)) + 0.5) * _INV53
+    return min((np.float64(_mix(row_key + alt_key * _M1) >> np.uint64(11)) + 0.5) * _INV53, _BELOW_ONE)
 
 
 @numba.njit(parallel=True, cache=True, nogil=True)
