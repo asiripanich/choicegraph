@@ -28,6 +28,7 @@ steps:
 | a link, `tours.person` | | that link |
 | a measure, `travel.logsum` | the measure | publishing it (the step's own package only) |
 | `log` | the choice log | recording choices in the log |
+| a skim, `skims.CAR_TIME` | | writing it into a skim version with `step.write_skims()` (see [skim versions](../skims.md#skim-versions)) |
 
 A column needs no declaration: a column the entity declares is stored, any other
 lasts the year, like `step.attach`.

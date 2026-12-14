@@ -92,7 +92,7 @@ $ choicegraph run examples/urban --packages travel --years 2025 --mode fractiona
 | `--no-base` | skip the base-year packages |
 | `--option name=value` | a data option, repeatable |
 | `--run-id` | the run's id in the choice log |
-| `--out folder` | save the world and the choice log for `explain` and later queries |
+| `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
 | `-q` | no progress output |
 
 `run` lints first and runs nothing if lint finds a problem.

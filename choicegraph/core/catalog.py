@@ -14,14 +14,23 @@ when a year first needs them, and never edited.
 
 An input adapter can still add skims it builds in memory with
 `world.use_skims(skims, year=...)`; these sit in the same catalog.
+
+During a run, a step that declares `skims.NAME` under writes: (a road assignment
+in a demand-supply loop) writes a skim version for the year: a store holding only
+the matrices it changed, under runs/<run>/skims/<year>/iter_NN/. The year then
+reads the newest version laid over its catalog store (SkimStack). By default the
+newest two versions are kept on disk (the final one and the one before it).
 """
 
 from __future__ import annotations
 
+import shutil
 import string
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
+
+import numpy as np
 
 from ..data import DataError, Skims
 from ..spec import SpecError
@@ -62,9 +71,21 @@ class SkimSource:
         return str(self.store), self.digest
 
 
+@dataclass
+class SkimVersion:
+    """Skims a step wrote during a run, for one year."""
+
+    iteration: int
+    folder: Path
+    digest: str
+    store: Skims  # the opened SkimStore
+
+
 class SkimCatalog:
     def __init__(self) -> None:
         self._sources: dict[int | None, SkimSource] = {}
+        self._versions: dict[int, list[SkimVersion]] = {}  # year -> versions, oldest first
+        self._stacks: dict[tuple[int, int], Skims] = {}  # (year, iteration) -> stack, so stores warm once
 
     def __bool__(self) -> bool:
         return bool(self._sources)
@@ -75,7 +96,36 @@ class SkimCatalog:
     def copy(self) -> SkimCatalog:
         out = SkimCatalog()
         out._sources = dict(self._sources)  # sources are shared, so a store opens once
+        out._versions = {y: list(v) for y, v in self._versions.items()}
         return out
+
+    # ---------------------------------------------------------------- versions
+    def versions(self, year: int) -> list[SkimVersion]:
+        return list(self._versions.get(year, []))
+
+    def next_iteration(self, year: int) -> int:
+        have = self._versions.get(year)
+        return have[-1].iteration + 1 if have else 1
+
+    def add_version(self, year: int, folder: Path, keep: int | None = 2) -> SkimVersion:
+        """Lay the store just written in `folder` over the year's skims. Keep the newest
+        `keep` versions on disk and delete older ones (None keeps every version)."""
+        from ..skimstore import SkimStore, store_digest
+
+        version = SkimVersion(self.next_iteration(year), Path(folder), store_digest(folder), SkimStore(folder))
+        base = self.base(year)
+        if base is not None and not np.array_equal(np.asarray(base.zone_ids), version.store.zone_ids):
+            raise DataError(f"skim version {folder} has other zone ids than the skims of {year}")
+        self._versions.setdefault(year, []).append(version)
+        if keep is not None:
+            old, self._versions[year] = self._versions[year][:-keep], self._versions[year][-keep:]
+            for v in old:
+                shutil.rmtree(v.folder)  # a version this catalog wrote, under the run folder
+        return version
+
+    def base(self, year: int) -> Skims | None:
+        found = self.entry(year)
+        return None if found is None else found[1].open()
 
     def years(self) -> list[int]:
         return sorted(y for y in self._sources if y is not None)
@@ -92,6 +142,16 @@ class SkimCatalog:
     def for_year(self, year: int) -> Skims | None:
         """The skims of `year`. A year before the catalog's first gets skims that raise
         when read, so models that read no skims still run in it."""
+        versions = self._versions.get(year)
+        if versions:
+            newest = versions[-1]
+            key = (year, newest.iteration)
+            if key not in self._stacks:
+                from ..skimstore import SkimStack, SkimStore
+
+                self._stacks = {k: v for k, v in self._stacks.items() if k[0] != year}
+                self._stacks[key] = SkimStack(self.base(year), cast(SkimStore, newest.store))
+            return self._stacks[key]
         found = self.entry(year)
         if found is not None:
             return found[1].open()
@@ -102,10 +162,18 @@ class SkimCatalog:
     def record(self, year: int) -> dict | None:
         """What the choice log keeps about the skims a year reads."""
         found = self.entry(year)
-        if found is None:
+        versions = self._versions.get(year)
+        if found is None and not versions:
             return None
-        store, digest = found[1].describe()
-        return {"skims_year": found[0], "store": store, "digest": digest}
+        out: dict = {"skims_year": None, "store": None, "digest": None}
+        if found is not None:
+            store, digest = found[1].describe()
+            out = {"skims_year": found[0], "store": store, "digest": digest}
+        newest = versions[-1] if versions else None
+        out["version"] = None if newest is None else str(newest.folder)
+        out["version_digest"] = None if newest is None else newest.digest
+        out["iteration"] = None if newest is None else newest.iteration
+        return out
 
 
 class MissingSkims:

@@ -112,3 +112,46 @@ project.log.skims  # run, year, model, skims_year, store, digest
 ```
 
 Scenarios will be able to swap `skims:` entries once scenario files are built.
+
+## Skim versions
+
+A step can write skims during a run, such as a road assignment writing congested
+times inside a demand and supply loop. It names each skim under `writes:` and
+writes them into a **skim version**:
+
+```yaml
+  - python: assign.roads
+    reads: [links]
+    writes: [skims.CAR_TIME, skims.CAR_DIST]
+```
+
+```python
+def roads(step):
+    ...
+    with step.write_skims() as w:
+        w.add("CAR_TIME", "AM", congested_minutes)
+```
+
+```text
+ catalog store for the year      CAR_TIME, CAR_DIST, WALK_TIME, transit ...
+        ^
+        |  matrices the version doesn't hold come from here
+ skim version (newest)           CAR_TIME, CAR_DIST
+        ^
+        |  od.CAR_TIME reads here
+ models after the step
+```
+
+- A version is an ordinary store holding only the matrices the step wrote, under
+  `<run folder>/skims/<year>/iter_01/`, `iter_02/` and so on. The run folder is
+  `choicegraph run --out`, or `runs/<run id>` in the project folder.
+- Models after the step read the newest version laid over the year's store: a
+  matrix the version holds comes from it, any other from the store. Both must
+  have the same zone ids. A version serves only its own year.
+- Each store prefetches the matrices it serves, so the first model after a new
+  version reads the new files.
+- The run keeps the newest two versions of each year (the final one and the one
+  before it) and deletes older ones.
+- The choice log adds the version, its digest and its iteration to each model's
+  record in `log.skims`.
+- `choicegraph lint` checks that a step writes only the skims it names.

@@ -210,9 +210,13 @@ class Project:
         packages: list[str] | None = None,
         run_id: str = "run",
         build: bool = True,
+        run_dir: str | Path | None = None,
         **data_options,
     ):
         self.decl = decl
+        # where the run writes files while it runs (skim versions); runs/<run_id> by default
+        self.run_dir = Path(run_dir) if run_dir is not None else decl.root / "runs" / run_id
+        self.keep_versions: int | None = 2  # skim versions kept per year: the final one and the one before
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
@@ -798,6 +802,23 @@ class StepContext:
             f"{self.package.name}.{self.step.label}",
         )
 
+    def write_skims(self, zone_ids=None) -> "SkimVersionWriter":
+        """A new skim version for this year, holding the skims this step names as
+        skims.NAME under writes:. Models after the step read it laid over the
+        year's skims:
+
+            with step.write_skims() as w:
+                w.add("CAR_TIME", "AM", congested_minutes)
+        """
+        cat = self.project.world.skim_catalog
+        base = cat.base(self.year)
+        if zone_ids is None:
+            if base is None:
+                raise DataError(f"{self.package.name}.{self.step.label}: no skims this year; pass zone_ids")
+            zone_ids = base.zone_ids
+        folder = self.project.run_dir / "skims" / str(self.year) / f"iter_{cat.next_iteration(self.year):02d}"
+        return SkimVersionWriter(self, folder, zone_ids)
+
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         if self.contract is not None:
             self.contract.columns_of(entity, df, self.project.declarations.entities[entity].key, "attaches")
@@ -935,6 +956,32 @@ class DeclaredLog:
     def __getattr__(self, name: str):
         self._c.read(LOG)
         return getattr(self._l, name)
+
+
+class SkimVersionWriter:
+    """Writes a skim version for a step (StepContext.write_skims), one matrix at a
+    time; on leaving the `with` block the version joins the year's skims."""
+
+    def __init__(self, ctx: StepContext, folder: Path, zone_ids):
+        from ..skimstore import SkimStoreWriter
+
+        self._ctx = ctx
+        self._w = SkimStoreWriter(folder, zone_ids, overwrite=True, source={"written_by": ctx.step.label})
+
+    def add(self, name: str, period: str | None, array) -> None:
+        if self._ctx.contract is not None:
+            self._ctx.contract.write_skim(name)
+        self._w.add(name, period, array)
+
+    def __enter__(self) -> "SkimVersionWriter":
+        return self
+
+    def __exit__(self, exc_type, *_) -> None:
+        if exc_type is not None:
+            return
+        folder = self._w.close()
+        p = self._ctx.project
+        p.world.skim_catalog.add_version(self._ctx.year, folder, keep=p.keep_versions)
 
 
 class DeclaredSkims:
