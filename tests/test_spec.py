@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 from per_alternative import per_alternative
 
 from choicegraph import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
-from choicegraph.engine import BRANCH_ID  # noqa: E402
+from choicegraph.engine import _FUNCS, BRANCH_ID  # noqa: E402
 from choicegraph.fused import compile_fused  # noqa: E402
 from bench_fused import numpy_path  # noqa: E402
 from run_fractional import CARS, TOURS, car, freq  # noqa: E402
@@ -206,3 +206,11 @@ def test_kernel_runs_the_wtp_model_and_matches_numpy():
     assert kinds[("walk", "b_walk_dist[alt] @ walk")] == "od"  # boxcox with fixed lambda
     assert kinds[("bus", "b_cost*wtp_ivt[alt] @ bus")] == "mixed"  # skim / income
     assert kinds[("train", "asc[hh.income_group,alt] @ train")] == "segment"
+
+
+def test_min_and_max_take_any_number_of_values():
+    """numpy's own take a third argument as the array to write to, not as a value."""
+    a, b, c = np.array([3.0, 5.0]), np.array([4.0, 1.0]), np.array([2.0, 9.0])
+    assert _FUNCS["min"](a, b, c).tolist() == [2, 1]
+    assert _FUNCS["max"](a, b, c).tolist() == [4, 9]
+    assert c.tolist() == [2, 9]

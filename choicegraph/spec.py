@@ -38,6 +38,9 @@ import copy
 import functools
 import operator
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -419,6 +422,36 @@ class ChoiceModel:
 
 
 # ---------------------------------------------------------------- entry points
+_loaded: ContextVar[dict | None] = ContextVar("choicegraph_loaded_specs", default=None)
+
+
+@contextmanager
+def reuse_loaded_specs() -> Iterator[None]:
+    """Inside the block, a spec file loaded again with the same filter and name gives
+    the model it gave the first time, rather than reading and parsing it again. A
+    project's lint reads the same spec for several steps, logsums and samples; this
+    halves its time. Only for code that reads models and changes none of them."""
+    if _loaded.get() is not None:
+        yield
+        return
+    token = _loaded.set({})
+    try:
+        yield
+    finally:
+        _loaded.reset(token)
+
+
+def reused(kind: str, path: Path, filter: str | None, name: str | None, load):
+    """load(), or what it gave before for the same file inside reuse_loaded_specs."""
+    cache = _loaded.get()
+    if cache is None:
+        return load()
+    key = (kind, path.resolve(), filter, name)
+    if key not in cache:
+        cache[key] = load()
+    return cache[key]
+
+
 def load_spec(path: str | Path, filter: str | None = None, name: str | None = None) -> ChoiceModel:
     """The spec at path. filter: an extra chooser filter (an extension model's, which
     says which of its choosers choose), joined to the spec's own filter with and.
@@ -428,13 +461,13 @@ def load_spec(path: str | Path, filter: str | None = None, name: str | None = No
 
     path = Path(path)
     with at_file(path):
-        return _load_spec(path, filter, name)
+        return reused("spec", path, filter, name, lambda: _load_spec(path, filter, name))
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    import yaml
+    from ._yaml import load_yaml
 
-    raw = yaml.safe_load(path.read_text())
+    raw = load_yaml(path.read_text())
     if filter is not None:
         own = raw.get("filter")
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
@@ -1119,14 +1152,14 @@ def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
         _fix_locations(data)
         shown = None if key is None else key.split(AT)[0]
         attribute = getattr(data, "_local_key", None)
-        d_text = attribute[0] if attribute else _unparse(data)
+        source = _unparse(data)
+        bare = d_text = attribute[0] if attribute else source
         if not attribute and isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
             d_text = f"({d_text})"  # b * (x + 1), not b * x + 1
-        bare = attribute[0] if attribute else _unparse(data)
         text = bare if shown is None else (shown if not attribute and _is_one(data) else f"{shown} * {d_text}")
         if alt is not None:
             text = f"{text}{AT}{alt}"
-        terms.append(Term(key, Expr(_unparse(data), data), text))
+        terms.append(Term(key, Expr(source, data), text))
     return terms
 
 
