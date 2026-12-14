@@ -26,9 +26,9 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
+from choicegraph.core.choice import METHOD, ChoiceResult
 from choicegraph.engine import SAMPLE_KEY
-from choicegraph.rng import pick, pick_counts
+from choicegraph.rng import alt_keys, pick, pick_counts, pick_with_errors
 from choicegraph.spec import SpecError
 
 _OPTS = {"origins": None, "origin": "origin", "destination": "destination", "home": None}
@@ -119,7 +119,13 @@ def od(step, model, compiled):
     P = _softmax(U)
     top = U.max(axis=1)
     logsum = top + np.log(np.exp(U - top[:, None]).sum(axis=1))
-    j = pick(P, step.project.streams.step(f"{model.name}@{step.year}").uniform(ids)[:, 0])
+    draws = step.project.streams.step(f"{model.name}@{step.year}")
+    margin = None
+    if METHOD.get() == "eet":  # an error per tour and pair, keyed by the pair's origin and destination
+        pairs = np.char.add(np.char.add(np.repeat(origins, J).astype(str), "_"), np.tile(alt_ids, O).astype(str))
+        j, margin = pick_with_errors(U, ids, alt_keys(pairs.astype(object)), draws)
+    else:
+        j = pick(P, draws.uniform(ids)[:, 0])
     o, d = origins[j // J], alt_ids[j % J]
     prob = P[np.arange(n), j]
 
@@ -130,7 +136,16 @@ def od(step, model, compiled):
         _move_home(step, home, ids, o)
     labels, options = np.unique(np.char.add(np.char.add(o.astype(str), "_"), d.astype(str)), return_inverse=True)
     return ChoiceResult(
-        model.name, model.choosers, ids, options.ravel(), prob, logsum, np.ones(n), "micro", labels=labels.tolist()
+        model.name,
+        model.choosers,
+        ids,
+        options.ravel(),
+        prob,
+        logsum,
+        np.ones(n),
+        "micro",
+        labels=labels.tolist(),
+        margin=margin,
     )
 
 
