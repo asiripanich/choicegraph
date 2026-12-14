@@ -67,3 +67,9 @@ steps:
     writes: [trips, tours.stop_frequency]
   - use: activitysim.trip_purpose
     spec: models/trip_purpose.yaml
+  - use: activitysim.trip_mode_choice
+    spec: models/trip_mode_choice.yaml
+  - python: escorting.trip_modes
+    description: escorted children's school escort trips take their chauffeur's trip mode
+    reads: [escort_bundles, trips]
+    writes: [trips.trip_mode]

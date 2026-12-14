@@ -186,6 +186,20 @@ class Replay:
                 if column in df.columns:
                     to = df.filter(pl.col(column) > 0)
                     world.link(f"{name}.{link}", to[e.key].to_numpy(), to[column].to_numpy(), YEAR)
+        self._link_bundles(step)
+
+    def _link_bundles(self, step: str) -> None:
+        """The school escort trips' bundle: the one of their tour and direction."""
+        bundles, trips = (self.ref.table(t, step, before=True) for t in ("escort_bundles", "trips"))
+        if bundles is None or trips is None:
+            return
+        tours = pl.concat_list(
+            pl.col("chauf_tour_id").cast(pl.Int64), pl.col("school_tour_ids").str.split("_").cast(pl.List(pl.Int64))
+        )
+        bundles = bundles.select("bundle_id", pl.col("school_escort_direction").cast(pl.String), tour_id=tours)
+        trips = trips.select("trip_id", "tour_id", pl.col("school_escort_direction").cast(pl.String))
+        trips = trips.join(bundles.explode("tour_id"), on=["tour_id", "school_escort_direction"])
+        self.cg.world.link("trips.bundle", trips["trip_id"].to_numpy(), trips["bundle_id"].to_numpy(), YEAR)
 
     @property
     def _rows(self):
@@ -476,6 +490,30 @@ def purpose(run: Replay, model: str) -> tuple[int, int]:
     return len(ids), got.filter(pl.col("ours") != pl.col("purpose")).height
 
 
+def trip_mode(run: Replay, model: str) -> tuple[int, int]:
+    """Trip mode choice: the logsums and the choices."""
+    step = "trip_mode_choice"
+    run.before(step)
+    spec, ids, bound = run.bind(model, draws=lambda ids: wait_draws("trips", step, ids))
+    names = np.array([str(a.name) for a in spec.alternatives])
+    ours = names[choose(bound.probabilities(), uniform("trips", step, ids, skip=6))]
+    theirs = run.ref.table("trips", step).with_columns(pl.col(pl.Categorical).cast(pl.String))
+    got = pl.DataFrame({"trip_id": ids, "ours": ours, "logsum": bound.logsums()}).join(theirs, on="trip_id")
+    off = (got["logsum"] - got["mode_choice_logsum"]).abs()
+    print(f"  logsums differ by at most {off.max():.2g}, by over 0.001 for {(off > 1e-3).sum()}")
+    # ABM3 then means to give escorted children their chauffeur's mode, but its merge does the
+    # reverse: some chauffeurs' trips take the child's. Here escorting.trip_modes does what was meant
+    ride = ["bundle", "origin", "destination", "escort_participants"]
+    got = got.join(run.cg.view("trips", YEAR).select("trip_id", "bundle"), on="trip_id")
+    child = pl.col("escort_participants") == pl.col("person_id").cast(pl.String)
+    kids = got.filter(child).select(*ride, child="ours").unique(ride)
+    got = got.join(kids, on=ride, how="left")
+    differ = got.filter((pl.col("ours") != pl.col("trip_mode")) | (off > 1e-3))
+    swapped = differ.filter(~child & (pl.col("trip_mode") == pl.col("child"))).height
+    print(f"  {swapped} chauffeurs' trips take the child's mode in ActivitySim, not counted")
+    return len(ids), differ.height - swapped
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -495,6 +533,7 @@ CHECKS = {
     "atwork_subtour_mode_choice": mode("atwork_subtour_mode_choice"),
     "stop_frequency": stops,
     "trip_purpose": purpose,
+    "trip_mode_choice": trip_mode,
 }
 
 
