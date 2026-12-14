@@ -517,15 +517,17 @@ def _finish(
         raise ValueError("mode must be 'micro' or 'fractional'")
     keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (log: reasons:)
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
+    # (choosers, columns) when each chooser holds alternatives of their own (two zone levels)
+    value = lambda r, c: option_values[c] if option_values.ndim == 1 else option_values[r, c]
     r = _reasons(X, beta, fixed, P, rr, jr, names, fixed_name, extra)
     reasons = r.with_columns(
-        key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(option_values[jr]).gather(r["row"])
+        key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(value(rr, jr)).gather(r["row"])
     ).drop("row")
     return ChoiceResult(
         model,
         chooser,
         bound_ids[rows],
-        option_values[j],
+        value(rows, j),
         P[rows, j],
         LS[rows],
         weight,
@@ -675,7 +677,7 @@ def run_named(
             stream=sname,
             errors=bound.pick_with_errors,
             alternatives=entity,
-            alt_ids=alt_ids,
+            alt_ids=bound.every_alt_id.astype(np.int64),
         )
     labels = [str(a) for a in bound.alt_names]
     return _finish(

@@ -108,6 +108,25 @@ A sample spec that doesn't split this way (a pair skim, or a term that multiplie
 destination column by a skim) is scored in full, as with one zone level, and says so in a
 warning. At a region's size that is too slow, so the spec should be changed.
 
+With the zones table in order of large zone, the draws are also the same ones, number for
+number, as scoring every small zone gives. In another order each zone is drawn as often,
+by other random numbers.
+
+Scoring the large zones for a block of choosers keeps within about 64 MB, plus one row of
+25,000 for each group in the block. A model that holds only drawn zones refuses what needs
+all of them (`attractions()`, `branch()`, `design_matrix()`).
+
+## Not covered yet
+
+- Destination models without `sample:`, and fractional runs, still score every small zone.
+  The compiled kernel's output matrices are between small zones too.
+- The park and ride origin-destination kind (`activitysim.od`) draws its own sample and
+  scores every small zone.
+- Blending pair values with large-zone values by distance.
+- No region-sized model has been run. A trial of the sampling step alone, with 25,000 small
+  zones in 5,000 large ones and one skim, drew 30 zones for 2,000 choosers in under 2
+  seconds and stayed below 0.4 GB.
+
 ## Alternatives rejected
 
 - **Copy the large skims out to small zones.** 25 times the memory, above.
