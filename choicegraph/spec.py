@@ -335,12 +335,23 @@ class Sample:
     gains min(log(pick_count / prob), 60) for each drawn alternative, the correction
     for sampling, and the model's logsums are worked out for drawn pairs only.
     cap_at_available: draw no more often than the alternatives the sample model
-    makes available to the chooser. correction: false leaves the correction out."""
+    makes available to the chooser. correction: false leaves the correction out.
+
+    method: poisson decides each alternative on its own draw instead: it is in the
+    chooser's sample with the probability it had of being drawn at least once in the
+    chooser's draws, 1 - (1 - prob) ** draws, and the utility gains -log of that. The draw belongs
+    to the chooser and the alternative, so a zone stays in or out of a chooser's sample
+    when other zones change. Left out, the method is replacement (the draws above), or
+    poisson in a project that runs with method: eet."""
 
     size: int
     spec: str  # path, resolved relative to the spec file
     cap_at_available: bool = False
     correction: bool = True
+    method: str | None = None  # replacement, poisson, or None: the run's default
+
+
+SAMPLE_METHODS = ("replacement", "poisson")
 
 
 @dataclass(frozen=True)
@@ -1200,6 +1211,7 @@ def _parse_sample(raw, where: str) -> Sample | None:
         "spec",
         "cap_at_available",
         "correction",
+        "method",
     }:
         raise SpecError(f"{where}: expected size: and spec:, e.g. sample: {{size: 30, spec: x_sample.yaml}}")
     size, spec = raw["size"], str(raw["spec"])
@@ -1211,7 +1223,10 @@ def _parse_sample(raw, where: str) -> Sample | None:
     for name, flag in flags.items():
         if not isinstance(flag, bool):
             raise SpecError(f"{where}.{name}: expected true or false; got {flag!r}")
-    return Sample(size, spec, **flags)
+    method = raw.get("method")
+    if method is not None and method not in SAMPLE_METHODS:
+        raise SpecError(f"{where}.method: expected {' or '.join(SAMPLE_METHODS)}; got {method!r}")
+    return Sample(size, spec, method=method, **flags)
 
 
 def _parse_logsums(raw, where: str) -> dict:
