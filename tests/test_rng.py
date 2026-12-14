@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import choicegraph.rng as rng
-from choicegraph.rng import RandomStreams, pick, pick_counts
+from choicegraph.rng import RandomStreams, alt_keys, pick, pick_counts, pick_with_errors
 
 
 def _corr(a, b):
@@ -45,3 +45,66 @@ def test_parallel_kernel_gives_the_numpy_answer(monkeypatch):
     monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 0)
     assert np.array_equal(pick(P, U[:, 0]), want_one)
     assert np.array_equal(pick_counts(P, U), want_many)
+
+
+# ---------------------------------------------------------------- explicit error terms
+def test_a_draw_belongs_to_its_chooser_and_its_key_and_to_nothing_else():
+    s = RandomStreams(3).step("m")
+    ids = np.arange(50)
+    assert (s.uniform(ids, 4) == s.uniform(ids, np.arange(4))).all()  # a count is the keys 0 to k - 1
+    all_, some = s.uniform(ids, np.array([7, 900, 12, 5])), s.uniform(ids[::-1], np.array([12, 7]))
+    assert (some[::-1] == all_[:, [2, 0]]).all()  # whatever the other columns, their order and the rows
+    names = alt_keys(["drive", "walk", "bike"])
+    assert names.dtype == np.uint64 and len(set(names.tolist())) == 3
+    assert (alt_keys(["bike", "drive"]) == names[[2, 0]]).all()  # a name's key is its own
+    assert alt_keys(np.array([17, 4])).tolist() == [17, 4]  # a table's rows keep their ids
+
+
+def test_error_terms_choose_with_the_logit_shares():
+    s = RandomStreams(1).step("m")
+    n = 200_000
+    u = np.array([0.0, 1.0, -0.5, -np.inf, 0.3])
+    idx, margin = pick_with_errors(np.tile(u, (n, 1)), np.arange(n), alt_keys(list("abcde")), s)
+    shares = np.bincount(idx, minlength=5) / n
+    expected = np.exp(u) / np.exp(u).sum()
+    assert shares[3] == 0 and np.abs(shares - expected).max() < 0.004  # about 3.5 standard errors
+    assert (margin > 0).all() and np.isfinite(margin).all()
+    one, m1 = pick_with_errors(np.zeros((3, 1)), np.arange(3), alt_keys(["a"]), s)
+    assert one.tolist() == [0, 0, 0] and np.isinf(m1).all()
+    lone, m2 = pick_with_errors(np.array([[-np.inf, 2.0, -np.inf]]), [9], alt_keys(list("abc")), s)
+    assert lone.tolist() == [1] and np.isinf(m2).all()
+
+
+def test_error_terms_keep_a_choice_when_other_alternatives_come_and_go():
+    s = RandomStreams(2).step("m")
+    n, keys = 5_000, alt_keys(np.arange(100, 140))
+    U = np.random.default_rng(0).normal(size=(n, 40))
+    full, margin = pick_with_errors(U, np.arange(n), keys, s)
+    # a sample of the alternatives that holds the winner picks the winner
+    kept = np.random.default_rng(1).random((n, 40)) < 0.3
+    kept[np.arange(n), full] = True
+    sampled, m = pick_with_errors(np.where(kept, U, -np.inf), np.arange(n), keys, s)
+    assert (sampled == full).all() and (m >= margin).all()
+    # the columns in another order, and the rows: the same alternative wins
+    order, rows = np.random.default_rng(2).permutation(40), np.random.default_rng(3).permutation(n)
+    again, _ = pick_with_errors(U[rows][:, order], rows, keys[order], s)
+    assert (order[again] == full[rows]).all()
+    # a better alternative 5 only pulls choosers to itself
+    better = U.copy()
+    better[:, 5] += 0.5
+    moved = pick_with_errors(better, np.arange(n), keys, s)[0]
+    assert (moved != full).any() and (moved[moved != full] == 5).all()
+
+
+@pytest.mark.slow
+def test_error_term_kernel_gives_the_numpy_answer(monkeypatch):
+    s = RandomStreams(4).step("m")
+    U = np.random.default_rng(0).normal(size=(3_000, 30))
+    U[np.random.default_rng(1).random(U.shape) < 0.2] = -np.inf
+    U[7] = -np.inf  # a row with nothing available
+    ids, keys = np.arange(3_000) * 11, alt_keys(np.arange(30))
+    idx, margin = pick_with_errors(U, ids, keys, s)
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 0)
+    kidx, kmargin = pick_with_errors(U, ids, keys, s)
+    assert (kidx == idx).all()
+    np.testing.assert_allclose(kmargin, margin, rtol=0, atol=1e-12)

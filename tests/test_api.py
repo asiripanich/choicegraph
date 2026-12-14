@@ -28,14 +28,14 @@ def mode():
     return compile_model(load_spec(SPECS / "tour_mode.yaml"))
 
 
-def mnl_spec(pt_asc_name="asc_pt"):
+def mnl_spec(pt_asc_name="asc_pt", alternatives=("car", "pt", "walk")):
     """The mode model without the nest, written inline as a dict."""
     return parse_spec(
         {
             "model": "tour_mode_mnl",
             "unit": "tours",
             "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
-            "alternatives": ["car", "pt", "walk"],
+            "alternatives": list(alternatives),
             **per_alternative(
                 {
                     "car": ["p.b_ivt * od.car_time", "p.b_cost * od.car_cost / hh.income_k"],
@@ -166,6 +166,14 @@ def test_eet_only_moves_people_toward_the_improved_alternative(ctx):
     mc_b, mc_p = base.choose(s), better.choose(s)
     mc_moved = mc_b != mc_p
     assert (mc_p[mc_moved] != "walk").any()  # spurious switches between unchanged modes
+
+
+def test_eet_choices_do_not_depend_on_the_order_of_the_alternatives(ctx):
+    """An error term is keyed by the alternative's name, not its place in the spec."""
+    s = RandomStreams(11)
+    listed = compile_model(mnl_spec(), MNL_COEFS).bind(ctx).choose(s, "eet")
+    turned = compile_model(mnl_spec(alternatives=("walk", "car", "pt")), MNL_COEFS).bind(ctx).choose(s, "eet")
+    assert len(set(listed)) == 3 and (listed == turned).all()
 
 
 def test_choosers_with_no_alternative_are_reported(ctx):

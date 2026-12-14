@@ -30,7 +30,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .rng import RandomStreams, StepStream, pick, pick_counts
+from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
 from .shadow import ALL, ShadowPrices, scale_targets
 from .spec import SCALE, ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
 
@@ -1294,8 +1294,9 @@ class BoundModel:
             idx = pick(self.probabilities(), stream.uniform(self.ids)[:, 0])
         elif method == "eet":
             if self.spec.nests:
-                raise NotImplementedError("explicit error terms for nested logit need nested draws (not in prototype)")
-            idx = np.argmax(self.utilities() + stream.gumbel(self.ids, self.J), axis=1)
+                raise NotImplementedError("explicit error terms for nested logit are not built yet")
+            keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)
+            idx = pick_with_errors(self.utilities(), self.ids, keys, stream)[0]
         else:
             raise ValueError(f"unknown method {method!r}")
         return np.asarray(self.alt_names)[idx]
