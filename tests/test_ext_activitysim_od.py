@@ -181,3 +181,16 @@ def test_a_poisson_sample_is_refused(tmp_path):
     path.write_text(path.read_text().replace("spec: od_sample.yaml}", "spec: od_sample.yaml, method: poisson}"))
     with pytest.raises(SpecError, match="draws its origin and destination pairs with replacement"):
         run(proj)
+
+
+def test_a_pair_is_keyed_by_its_two_zone_ids():
+    from choicegraph.extensions.activitysim.od import _pair_keys
+
+    o, d = np.array([1, 1, 2, 2, 4_000_000_000]), np.array([2, 3, 1, 3, 7])
+    keys = _pair_keys(o, d, "m")
+    assert len(set(keys.tolist())) == 5 and keys[0] == (1 << 32) + 2
+    assert (_pair_keys(o[::-1], d[::-1], "m") == keys[::-1]).all()  # a pair's key ignores the others
+    with pytest.raises(SpecError, match="between 0 and 2"):
+        _pair_keys(np.array([-1]), np.array([2]), "m")
+    with pytest.raises(SpecError, match="whole numbers"):
+        _pair_keys(np.array(["a"]), np.array(["b"]), "m")

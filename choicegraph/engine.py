@@ -32,6 +32,7 @@ import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
 from .rng import (
+    PARALLEL_PICK_MIN,
     NestKeys,
     RandomStreams,
     StepStream,
@@ -907,11 +908,22 @@ class BoundModel:
             )
 
     def _poisson_sample(self, draws: StepStream, Q: np.ndarray, k: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        with np.errstate(divide="ignore"):  # Q of 1: log(0), and q comes out 1
-            q = -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0)))  # 1 - (1 - Q) ** k; exact for small Q
-        q = np.where(Q >= 1.0, 1.0, q)
-        take = draws.uniform(self.ids, alt_keys(self.alt_ids)) < q
-        empty = np.flatnonzero(~take.any(axis=1) & (Q > 0).any(axis=1))
+        keys = alt_keys(self.alt_ids)
+        if Q.size >= PARALLEL_PICK_MIN:  # compiled, on all cores: the same draws without (n, J) temporaries
+            from . import _eet
+
+            take, q = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape)
+            Q64 = np.ascontiguousarray(Q, dtype=np.float64)
+            ids = np.asarray(self.ids).astype(np.uint64)
+            flags = np.empty(len(Q), dtype=np.uint8)
+            _eet.poisson_take(Q64, np.asarray(k, dtype=np.int64), ids, keys, draws.key, take, q, flags)
+            empty = np.flatnonzero(flags)
+        else:
+            with np.errstate(divide="ignore"):  # Q of 1: log(0), and q comes out 1
+                q = -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0)))  # 1 - (1 - Q) ** k; exact for small Q
+            q = np.where(Q >= 1.0, 1.0, q)
+            take = (draws.uniform(self.ids, keys) < q).astype(np.int64)
+            empty = np.flatnonzero(~take.any(axis=1) & (Q > 0).any(axis=1))
         if len(empty):  # rare: no draw passed. Take the k most likely, as if they were certain
             order = np.argsort(-Q[empty], axis=1, kind="stable")
             top = (np.arange(self.J)[None, :] < k[empty, None]) & (np.take_along_axis(Q[empty], order, axis=1) > 0)
@@ -919,7 +931,7 @@ class BoundModel:
             np.put_along_axis(fallback, order, top, axis=1)
             take[empty] = fallback
             q[empty] = np.where(fallback, 1.0, q[empty])
-        return take.astype(np.int64), q
+        return take, q
 
     def _warm_skims(self) -> None:
         """Ask a lazy skim store to read, up front, the skims this step declares

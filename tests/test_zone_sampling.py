@@ -347,3 +347,32 @@ def test_explain_draws_the_sample_the_runs_method_drew(ctx):
         table = bound.explain(bound.ids[i])
         shown = set(table.filter((pl.col("term") == "= utility") & pl.col("available"))["alternative"])
         assert shown == {str(a) for a, n in zip(bound.alt_names, bound.picks[i]) if n}
+
+
+@pytest.mark.slow  # compiles the Numba kernel
+def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
+    """Past PARALLEL_PICK_MIN cells the poisson sample runs compiled, with the same draws."""
+    import choicegraph.engine as engine
+    from choicegraph import _eet
+    from choicegraph.rng import alt_keys
+
+    model, draws = _poisson(ctx, method="poisson")
+    small = model.bind(ctx, draws=draws)
+    monkeypatch.setattr(engine, "PARALLEL_PICK_MIN", 1)
+    large = model.bind(ctx, draws=draws)
+    assert (large.picks == small.picks).all() and np.allclose(large.pick_prob, small.pick_prob, rtol=1e-12, atol=0)
+    # the kernel against StepStream.uniform, with zones certain, impossible and very unlikely
+    rng = np.random.default_rng(4)
+    Q = rng.dirichlet(np.ones(50), size=400)
+    Q[:, 0], Q[:5, 1], Q[5:10, 2] = 0.0, 1.0, 1e-18
+    k = rng.integers(1, 40, size=400)
+    ids, keys = np.arange(400, dtype=np.uint64) * 7919, alt_keys(np.arange(50) + 100)
+    Q[10] = 0.0  # a chooser with nothing possible is not empty-handed
+    take, q, empty = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape), np.empty(400, dtype=np.uint8)
+    _eet.poisson_take(Q, k, ids, keys, draws.key, take, q, empty)
+    with np.errstate(divide="ignore"):
+        expected = np.where(Q >= 1.0, 1.0, -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0))))
+    assert np.allclose(q[5:10, 2], k[5:10] * 1e-18, rtol=1e-12)  # kept exact for very unlikely zones
+    assert np.allclose(q, expected, rtol=1e-12, atol=0) and (q[:, 0] == 0).all() and (q[:5, 1] == 1).all()
+    assert np.array_equal(take, (draws.uniform(ids, keys) < q).astype(np.int64))
+    assert np.array_equal(empty, ~take.any(axis=1) & (Q > 0).any(axis=1))
