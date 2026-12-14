@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -533,6 +534,21 @@ class ActivitySimStreams:
         return self.draw(np.asarray(ids))[:, None]
 
 
+class EachOnesNextDraw:
+    """ActivitySim's draws for a step that draws more than once: each row's first, then its next."""
+
+    def __init__(self, channel: str, step_name: str):
+        self.name, self.done = (channel, step_name), Counter()
+
+    def step(self, name: str):
+        return self
+
+    def uniform(self, ids, k: int = 1) -> np.ndarray:
+        u = [uniform(*self.name, [i], skip=self.done[i])[0] for i in np.asarray(ids).tolist()]
+        self.done.update(np.asarray(ids).tolist())
+        return np.array(u)[:, None]
+
+
 def schedule(step_name: str, skips: dict[str, int]):
     """A check of a tour scheduling step, whose specs run one after the other on the same time
     windows. skips: each spec's name, with how many draws a tour has used before its choice: six
@@ -650,6 +666,43 @@ def numbered(step_name: str, column: str, table: str):
     return check
 
 
+def non_mandatory_frequency(run: Replay, model: str) -> tuple[int, int]:
+    """Everybody's non-mandatory tours: the combination each person chooses, the extra tours they
+    draw next, and how all their tours are numbered then. It adds tours, so it runs on tables of its own."""
+    run = Replay(*run.paths)
+    # a person's tours are numbered in the order they were made, which is the order of choicegraph's
+    # ids but not of ActivitySim's: the earlier tours get ids in the order of ActivitySim's table
+    earlier, table = run.ref.table("tours", model, before=True)["tour_id"].to_list(), run.ref.table
+    number = {t: i + 1 for i, t in enumerate(earlier)}
+
+    def in_order(name: str, step: str, before: bool = False) -> pl.DataFrame | None:
+        df = table(name, step, before)
+        if before and df is not None and "tour_id" in df.columns:
+            df = df.with_columns(pl.col("tour_id").replace_strict(number))
+        return df
+
+    run.ref.table = in_order
+    run.before(model)
+    cg, pkg = run.cg, run.packages["activitysim"]
+    at = next(i for i, s in enumerate(pkg.steps) if s.label == model)
+    _, ids, bound = run.bind(model)
+    if (np.diff(bound.alt_ids) <= 0).any():
+        raise SystemExit(f"{model}: the alternatives are not in file order")
+    ours = bound.alt_ids[choose(bound.probabilities(), uniform("persons", model, ids))]
+    got = run.ref.table("persons", model).select("person_id", pl.col(model).alias("theirs"))
+    got = got.join(pl.DataFrame({"person_id": ids, "ours": ours}), on="person_id", how="left")
+    off = got.filter(pl.col("ours").fill_null(0) != pl.col("theirs")).height
+    cg.streams = EachOnesNextDraw("persons", model)
+    for step in pkg.steps[at : at + 2]:
+        cg._run_step(pkg, step, YEAR, "micro")
+    columns = ["tour_category", "tour_type", "tour_num", "tour_count", "tour_type_num", "tour_type_count"]
+    made = cg.world.snapshot(YEAR).table("tours").select("person", *columns)
+    ref = run.ref.table("tours", model).select("person_id", *columns)
+    a, b = ({tuple(map(str, r)) for r in t.iter_rows()} for t in (made, ref))
+    print(f"  {len(ids)} persons choose, {off} differ; {made.height} and {ref.height} tours, {len(a ^ b)} not the same")
+    return len(ids) + ref.height, off + len(a ^ b) + abs(made.height - ref.height)
+
+
 def participation(run: Replay, model: str) -> tuple[int, int]:
     """Who goes on each joint tour: every candidate draws, and those of the tours whose party does
     not fit draw again, each time with ActivitySim's next draw."""
@@ -761,6 +814,7 @@ CHECKS = {
     "joint_tour_destination": tour_destination("joint_tour_destination"),
     "external_joint_tour_destination": tour_destination("external_joint_tour_destination", external=True),
     "joint_tour_scheduling": schedule("joint_tour_scheduling", {"joint_tour_scheduling": 0}),
+    "non_mandatory_tour_frequency": non_mandatory_frequency,
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

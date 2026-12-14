@@ -243,6 +243,14 @@ entities:
       transit_to_work_available: where(work_zone > 0, skim('WALK_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('WALK_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_LOC_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_PRM_TOTALIVTT', 'AM', home_zone_id, work_zone) + skim('PNROUT_MIX_TOTALIVTT', 'AM', home_zone_id, work_zone) > 0, False)
       # joint and non-mandatory tours
       num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person: its point person, then participant 1
+      num_joint_tours: count(joint_tours)                           # joint tours this person goes on
+      has_mandatory_tour: num_mand > 0
+      has_joint_tour: num_joint_tours > 0
+      # annotate_persons_nmtf.csv
+      num_escort_tours: count(tours, tour_type == 'escort')
+      num_non_escort_tours: count(tours, tour_category == 'non_mandatory' and tour_type != 'escort')
+      num_add_shop_maint_tours: max(count(tours, tour_type == 'shopping' or tour_type == 'othmaint') - 1, 0)
+      num_add_soc_discr_tours: max(count(tours, tour_type == 'social' or tour_type == 'othdiscr') - 1, 0)
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
     attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG, vehicle_year]
