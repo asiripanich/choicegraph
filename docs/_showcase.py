@@ -62,6 +62,12 @@ def build(docs: Path, root: Path) -> None:
         command("graph", "graph", project, "-o", "travel.html")
         command("coefficients", "coefficients", f"{project}/packages/travel/models/tour_mode.yaml", "asc")
         command("run", "run", project, "--out", "runs/travel")
+        lines = (out / "run.txt").read_text().splitlines()
+        first = next(i for i, line in enumerate(lines) if line.startswith("  pass 1 done")) + 1
+        last = max(i for i, line in enumerate(lines) if ", pass " in line)
+        (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n")
+        steps = (runs / "travel" / "steps.csv").read_text().splitlines()
+        (out / "steps.txt").write_text("\n".join(["$ head -5 runs/travel/steps.csv", *steps[:5]]) + "\n")
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS})"])  # fmt: skip
         command("explain-shares", "explain", "runs/travel", "tour_mode", "--shares")
         one_year = cg.load(runs / "travel")
@@ -75,7 +81,7 @@ def build(docs: Path, root: Path) -> None:
         loops = one_year.log.loops
 
         # three packages, year after year
-        command("run-years", "run", "examples/urban", "--out", "runs/urban")
+        command("run-years", "run", "examples/urban", "--out", "runs/urban", "-q")
         command("explain-zone", "explain", "runs/urban", "firm_location", "--year", str(LATER_YEAR), "--where", "chosen_zone=412")  # fmt: skip
         shares = _mode_shares(cg.load(runs / "urban"), runs / "urban")
 

@@ -36,7 +36,12 @@ from __future__ import annotations
 import ast
 import copy
 import functools
+import operator
+import os
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -429,6 +434,36 @@ class ChoiceModel:
 
 
 # ---------------------------------------------------------------- entry points
+_loaded: ContextVar[dict | None] = ContextVar("choicegraph_loaded_specs", default=None)
+
+
+@contextmanager
+def reuse_loaded_specs() -> Iterator[None]:
+    """Inside the block, a spec file loaded again with the same filter and name gives
+    the model it gave the first time, rather than reading and parsing it again. A
+    project's lint reads the same spec for several steps, logsums and samples; this
+    halves its time. Only for code that reads models and changes none of them."""
+    if _loaded.get() is not None:
+        yield
+        return
+    token = _loaded.set({})
+    try:
+        yield
+    finally:
+        _loaded.reset(token)
+
+
+def reused(kind: str, path: Path, filter: str | None, name: str | None, load):
+    """load(), or what it gave before for the same file inside reuse_loaded_specs."""
+    cache = _loaded.get()
+    if cache is None:
+        return load()
+    key = (kind, path.resolve(), filter, name)
+    if key not in cache:
+        cache[key] = load()
+    return cache[key]
+
+
 def load_spec(path: str | Path, filter: str | None = None, name: str | None = None) -> ChoiceModel:
     """The spec at path. filter: an extra chooser filter (an extension model's, which
     says which of its choosers choose), joined to the spec's own filter with and.
@@ -438,13 +473,39 @@ def load_spec(path: str | Path, filter: str | None = None, name: str | None = No
 
     path = Path(path)
     with at_file(path):
-        return _load_spec(path, filter, name)
+        return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name))
+
+
+def _kept_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
+    """The spec, parsed once while the file and the probabilities table it reads stay the same."""
+    key = (str(path.resolve()), filter, name)
+    found = _PARSED.get(key)
+    if found is None or any(_version(f) != v for f, v in found[1]):
+        model = _load_spec(path, filter, name)
+        files = [path]
+        if model.prepare is not None and model.prepare.lookup is not None:
+            files.append(Path(model.prepare.lookup.table))
+        found = _PARSED[key] = (model, [(f, _version(f)) for f in files])
+    model = copy.copy(found[0])  # callers may point their copy at other coefficients
+    object.__setattr__(model, "_parsed", (key, tuple(found[1])))
+    return model
+
+
+_PARSED: dict[tuple, tuple] = {}  # (path, filter, name) -> the model and the files it came from
+
+
+def _version(path: str | Path) -> tuple[int, int] | None:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    import yaml
+    from ._yaml import load_yaml
 
-    raw = yaml.safe_load(path.read_text())
+    raw = load_yaml(path.read_text())
     if filter is not None:
         own = raw.get("filter")
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
@@ -558,7 +619,9 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
             raise SpecError(f"{where}: alternative {a!r} must be a name, as it becomes the column probability_{a}")
         if not df.schema[a].is_numeric() or df[a].null_count() or (df[a] < 0).any():
             raise SpecError(f"{where}: column {a} of {file.name} must hold numbers of 0 or more in every row")
-    total = df.select(pl.sum_horizontal(alts)).to_series()
+    # one column after another: pl.sum_horizontal adds in an order that depends on its
+    # threads, so a total's last digit, and the probabilities, could change between runs
+    total = functools.reduce(operator.add, [df[c].cast(pl.Float64) for c in alts])
     if (total <= 0).any():
         raise SpecError(f"{where}: row {int((total <= 0).arg_true()[0]) + 2} of {file.name} has no probability above 0")
     rows = df.select(*given, *[(pl.col(a) / total).alias(f"probability_{a}") for a in alts])
@@ -1127,14 +1190,14 @@ def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
         _fix_locations(data)
         shown = None if key is None else key.split(AT)[0]
         attribute = getattr(data, "_local_key", None)
-        d_text = attribute[0] if attribute else _unparse(data)
+        source = _unparse(data)
+        bare = d_text = attribute[0] if attribute else source
         if not attribute and isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
             d_text = f"({d_text})"  # b * (x + 1), not b * x + 1
-        bare = attribute[0] if attribute else _unparse(data)
         text = bare if shown is None else (shown if not attribute and _is_one(data) else f"{shown} * {d_text}")
         if alt is not None:
             text = f"{text}{AT}{alt}"
-        terms.append(Term(key, Expr(_unparse(data), data), text))
+        terms.append(Term(key, Expr(source, data), text))
     return terms
 
 
@@ -1518,7 +1581,8 @@ def _unparse(body: ast.AST) -> str:
         fields = {f: ([collapse(x) for x in v] if isinstance(v, list) else collapse(v)) for f, v in ast.iter_fields(n)}
         return type(n)(**fields, **{a: getattr(n, a) for a in n._attributes if hasattr(n, a)})
 
-    return ast.unparse(collapse(body))
+    shared = any(n is not body and getattr(n, "_local_key", None) is not None for n in _walk_own(body))
+    return ast.unparse(collapse(body) if shared else body)
 
 
 def _walk_own(body: ast.AST):

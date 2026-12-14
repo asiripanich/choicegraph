@@ -21,6 +21,7 @@ store before the expression runs, so they never reach this module.
 from __future__ import annotations
 
 import ast
+import functools
 from typing import cast
 
 import numpy as np
@@ -43,7 +44,9 @@ _BIN = {
 _CMP = {ast.Eq: "__eq__", ast.NotEq: "__ne__", ast.Lt: "__lt__", ast.LtE: "__le__", ast.Gt: "__gt__", ast.GtE: "__ge__"}
 
 
+@functools.lru_cache(maxsize=None)
 def parse(source: str, where: str = "") -> ast.AST:
+    """The checked tree of an expression. Trees are shared between callers: read them, never change them."""
     text = " ".join(str(source).split())
     try:
         tree = ast.parse(text, mode="eval").body
@@ -131,6 +134,23 @@ def paths(tree: ast.AST) -> set[str]:
         if isinstance(n, ast.Attribute) and id(n) not in inner:
             out.add(ast.unparse(n))
             inner |= {id(c) for c in ast.walk(n.value)}
+    return out
+
+
+def compared(tree: ast.AST) -> list[tuple[ast.AST, object]]:
+    """(column or link path, value) for every == or != in an expression that compares one
+    with a written-out value, aggregates' insides excluded."""
+    skip = _outside_aggregates(tree)
+    out: list[tuple[ast.AST, object]] = []
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Compare) or id(n) in skip:
+            continue
+        sides = [n.left, *n.comparators]
+        for op, a, b in zip(n.ops, sides, sides[1:]):
+            if isinstance(op, (ast.Eq, ast.NotEq)):
+                for name, value in ((a, b), (b, a)):
+                    if isinstance(name, (ast.Name, ast.Attribute)) and isinstance(value, ast.Constant):
+                        out.append((name, value.value))
     return out
 
 

@@ -22,12 +22,14 @@ from __future__ import annotations
 import ast
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
 import numpy as np
 import polars as pl
+import yaml
 
 from ..data import DataContext, DataError, Skims
 from ..rng import RandomStreams
@@ -40,6 +42,7 @@ FOREVER = 2**31 - 1
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000
 KEY_ROWS = 100
+_PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
 _FROM, _TO = "_from", "_to"
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 
@@ -90,6 +93,34 @@ def child_keys(parents, ordinals=None, maker: int = 0, where: str = "new rows") 
     return keys
 
 
+def parse_sample(which, where: str) -> int | float | tuple[int, ...] | None:
+    """A sample setting: None (every row), a count, a share (10% as 0.1) or keys.
+    Text is read as YAML, as --option gives it: "[12, 15]"."""
+    value = which
+    if isinstance(value, str):
+        share = _PERCENT.match(value)
+        if share:
+            rate = float(share.group(1)) / 100
+            if not 0 < rate <= 1:
+                raise DataError(f"{where}: {which} must be above 0% and at most 100%")
+            return rate
+        try:
+            value = yaml.safe_load(value)
+        except yaml.YAMLError:
+            pass  # refused below, as text
+    if value is None or value == "all":
+        return None
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    if isinstance(value, (list, tuple)) and value:
+        if all(isinstance(k, int) and not isinstance(k, bool) for k in value):
+            return tuple(value)
+    raise DataError(
+        f"{where}: takes a number of rows above 0, a percent such as 10%, a list of ids such as [12, 15], "
+        f"or all; got {which!r}"
+    )
+
+
 class World:
     def __init__(
         self, decl: Declarations, skims: Skims | None = None, zones: str = "zones", streams: RandomStreams | None = None
@@ -108,6 +139,12 @@ class World:
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
         self._snapshots: dict[int, Snapshot] = {}
+        # Derived columns outlive a snapshot: each is kept with the version of every table
+        # column and link it read, and worked out again only when one of those has changed.
+        self._versions: dict[str, int] = {}
+        self._derived: dict[tuple[str, str], tuple] = {}  # (entity, column) -> year, stamp, skims, values
+        self._reads: dict[tuple[str, str], frozenset[str]] = {}
+        self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
 
     # ---------------------------------------------------------------- skims
     def use_skims(self, skims: Skims, zones: str = "zones", year: int | None = EVERY_YEAR) -> None:
@@ -137,6 +174,37 @@ class World:
         the name and the key, so dropping or adding rows changes no one else's draw."""
         return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
+    def sample(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
+        """The rows of an input table that a run uses, for an input adapter:
+
+            hh = world.sample("households", hh, households)   # the project's option
+
+        which: None or all (every row); a number (that many rows at random); a share such
+        as 10%; or a list of keys (those rows). The rows drawn depend on the project's
+        seed and their keys alone, not on the file's order, and a bigger sample holds
+        every row of a smaller one. Rows keep the order of df.
+
+        A random sample's share of df is kept in sample_rates, and od_matrices divides by
+        it. Rows picked by key stand for themselves: their rate is 1."""
+        key = self._entity(name).key
+        self.sample_rates.pop(name, None)
+        wanted = parse_sample(which, f"sample of {name}")
+        if wanted is None:
+            return df
+        if isinstance(wanted, tuple):
+            kept = df.filter(pl.col(key).is_in(pl.Series(wanted, dtype=pl.Int64).implode()))
+            missing = sorted(set(wanted) - set(kept[key].to_list()))
+            if missing:
+                raise DataError(f"sample of {name}: the input has no {key} {missing[:5]}")
+            return kept
+        n = wanted if isinstance(wanted, int) else max(1, round(wanted * df.height))
+        if n >= df.height:
+            return df
+        keys = df[key].to_numpy()
+        first = np.lexsort((keys, self.draw(f"sample.{name}", keys)))[:n]
+        self.sample_rates[name] = n / df.height
+        return df[np.sort(first)]
+
     # ---------------------------------------------------------------- loops
     def checkpoint(self) -> tuple[dict, dict, dict]:
         """The rows, links and last keys as they stand, for restore. Frames are never
@@ -148,11 +216,62 @@ class World:
         since. Measures and skims stay: a loop's next iteration reads the last one's."""
         rows, links, keys = checkpoint
         self._rows, self._links, self._max_key = dict(rows), dict(links), dict(keys)
+        self._derived.clear()  # any column may differ now
         self._changed()
 
     # ---------------------------------------------------------------- writes
-    def _changed(self) -> None:
+    def _changed(self, *what: str) -> None:
+        """what: the columns (persons.age), rows (rows:persons) and links (link:persons.household)
+        written. Name everything written: derived columns that read none of it are kept."""
         self._snapshots.clear()
+        for w in what:
+            self._versions[w] = self._versions.get(w, 0) + 1
+
+    def derived_reads(self, name: str, d: str) -> frozenset[str]:
+        """Everything stored that derived column d of an entity is worked out from, through
+        other derived columns, aggregates and link paths."""
+        if (name, d) in self._reads:
+            return self._reads[name, d]
+        out: set[str] = set()
+        seen: set[tuple[str, str]] = set()
+
+        def expression(entity: str, tree: ast.AST) -> None:
+            for n in cexpr.names(tree):
+                column(entity, n)
+            for p in cexpr.paths(tree):
+                resolved = self.decl.resolve_path(entity, p)
+                if resolved is not None:
+                    hops, last = resolved
+                    out.update(f"link:{h.id}" for h in hops)
+                    column(hops[-1].target if hops else entity, last)
+
+        def column(entity: str, c: str) -> None:
+            if (entity, c) in seen:
+                return
+            seen.add((entity, c))
+            out.add(f"rows:{entity}")
+            e = self._entity(entity)
+            link = self.decl.link(entity, c)
+            if link is not None:
+                out.add(f"link:{link.id}")
+            elif c not in e.derived:
+                out.add(f"{entity}.{c}")
+            else:
+                tree = cexpr.parse(e.derived[c], f"{entity}.{c}")
+                expression(entity, tree)
+                for agg in cexpr.aggregates(tree):
+                    assert isinstance(agg.args[0], ast.Name)
+                    via, related = self.decl.rows_of(entity, agg.args[0].id)
+                    out.update((f"link:{via.id}", f"rows:{related}"))
+                    for arg in agg.args[1:]:
+                        expression(related, arg)
+
+        column(name, d)
+        self._reads[name, d] = frozenset(out)
+        return self._reads[name, d]
+
+    def _stamp(self, name: str, d: str) -> tuple:
+        return tuple(self._versions.get(r, 0) for r in sorted(self.derived_reads(name, d)))
 
     def _entity(self, name: str):
         try:
@@ -201,7 +320,7 @@ class World:
         self._rows[name] = rows if current is None else pl.concat([current, rows], how="vertical_relaxed")
         if df.height:
             self._max_key[name] = max(self._max_key.get(name, 0), int(df[e.key].max()))
-        self._changed()
+        self._changed(f"rows:{name}")
 
     def new_keys(self, name: str, n: int | None = None, *, parents=None, ordinals=None, maker: int = 0) -> np.ndarray:
         """Keys for new entities.
@@ -241,8 +360,10 @@ class World:
         # close the old versions; a version that started this year is replaced instead
         rows = rows.filter(~(active & (pl.col(_FROM) == year)))
         rows = rows.with_columns(pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
+        before = self._rows[name][e.key]
         self._rows[name] = pl.concat([rows, new], how="vertical_relaxed")
-        self._changed()
+        moved = [] if before.equals(self._rows[name][e.key]) else [f"rows:{name}"]  # rows changed or changed order
+        self._changed(*(f"{name}.{c}" for c in df.columns if c != e.key), *moved)
 
     def remove(self, name: str, keys, year: int) -> None:
         """End entities (a death, a demolition) and every link that touches them."""
@@ -267,7 +388,9 @@ class World:
                 self._links[lname] = lf.with_columns(
                     pl.when(cond & (pl.col(_TO) > year)).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO)
                 )
-        self._changed()
+        self._changed(
+            f"rows:{name}", *(f"link:{n}" for n, k in self.decl.links.items() if name in (k.source, k.target))
+        )
 
     def link(self, name: str, sources, targets, year: int) -> None:
         """Start links from `year`; `name` is the link's entity and name, persons.household.
@@ -305,7 +428,7 @@ class World:
             }
         )
         self._links[name] = new if current is None else pl.concat([current, new], how="vertical_relaxed")
-        self._changed()
+        self._changed(f"link:{name}")
 
     def unlink(self, name: str, sources, year: int) -> None:
         if name not in self._links:
@@ -318,7 +441,7 @@ class World:
             .otherwise(pl.col(_TO))
             .alias(_TO)
         )
-        self._changed()
+        self._changed(f"link:{name}")
 
     def publish(self, measure: str, df: pl.DataFrame, year: int) -> None:
         """A measure other packages read, such as travel.logsum by zone and purpose."""
@@ -437,42 +560,56 @@ class Snapshot:
                 lf = self.links(link.id).select(pl.col("source").alias(e.key), pl.col("target").alias(link.name))
                 df = df.join(lf, on=e.key, how="left", maintain_order="left")
             self._partial[name] = df
+        have = set(self._partial[name].columns)
+        kept = [k for d in sorted(set(need) & set(e.derived) - have) if (k := self._kept(name, d)) is not None]
+        if kept:
+            self._partial[name] = self._partial[name].with_columns(kept)
         for d in sorted(set(need) & set(e.derived)):
             self._derive(name, d)
         return self._partial[name]
+
+    def _kept(self, name: str, d: str) -> pl.Series | None:
+        """Derived column d as an earlier snapshot worked it out, if nothing it read has changed."""
+        found = self.world._derived.get((name, d))
+        if found is None or (name, d) in self._building:
+            return None
+        year, stamp, skims, values = found
+        same = year == self.year and skims is self.world.skims_for(self.year) and stamp == self.world._stamp(name, d)
+        return values if same else None
 
     def _derive(self, name: str, d: str) -> None:
         """Add derived column d (and the derived columns it reads) to the entity's partial table."""
         if d in self._partial[name].columns:
             return
+        kept = self._kept(name, d)
+        if kept is not None:
+            self._partial[name] = self._partial[name].with_columns(kept)
+            return
         if (name, d) in self._building:
             raise DataError(f"{name}: derived attribute {d!r} depends on itself in a loop")
         self._building.add((name, d))
         try:
-            e = self.world._entity(name)
-            tree = cexpr.parse(e.derived[d], f"{name}.{d}")
-            for n in sorted(cexpr.names(tree) & set(e.derived)):
-                self._derive(name, n)
-            df = self._partial[name]
-            tmp = []
-            for agg in cexpr.aggregates(tree):
-                col = ast.unparse(agg)
-                if col not in df.columns:
-                    df = df.with_columns(self._aggregate(name, df, agg).alias(col))
-                    tmp.append(col)
-            for p in sorted(cexpr.paths(tree)):
-                df = df.with_columns(self.path_values(name, df, p).alias(p))
-                tmp.append(p)
-            # a path or aggregate may have added columns to this table meanwhile
-            got = self._partial[name]
-            extra = [c for c in got.columns if c not in df.columns]
-            if extra:
-                df = df.with_columns(got.select(extra))
-            self._partial[name] = df.with_columns(
-                cexpr.to_polars(tree, self.year, self.world.skims_for(self.year)).alias(d)
-            ).drop(tmp)
+            values = self.formula(name, self.world._entity(name).derived[d])
+            self._partial[name] = self._partial[name].with_columns(values.alias(d))
+            world = self.world
+            world._derived[name, d] = (self.year, world._stamp(name, d), world.skims_for(self.year), values.alias(d))
         finally:
             self._building.discard((name, d))
+
+    def formula(self, name: str, source: str) -> pl.Series:
+        """A formula's value for every row of raw(name), working out the derived columns it reads."""
+        e = self.world._entity(name)
+        tree = cexpr.parse(source, name)
+        self.columns(name, cexpr.names(tree) & set(e.derived))
+        df = self._partial[name]
+        for agg in cexpr.aggregates(tree):
+            col = ast.unparse(agg)
+            if col not in df.columns:
+                df = df.with_columns(self._aggregate(name, df, agg).alias(col))
+        for p in sorted(cexpr.paths(tree)):
+            df = df.with_columns(self.path_values(name, df, p).alias(p))
+        value = cexpr.to_polars(tree, self.year, self.world.skims_for(self.year))
+        return df.with_columns(value.alias("_value"))["_value"]
 
     def _aggregate(self, name: str, df: pl.DataFrame, agg) -> pl.Series:
         """count/sum/any/mean over related rows, aligned to the rows of df."""
