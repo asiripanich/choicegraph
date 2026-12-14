@@ -42,6 +42,7 @@ zones, and a store between all of them would be thousands of gigabytes.
 | vehicle_type_choice | `models/vehicle_type_choice.yaml` | Written, not checked yet |
 | vehicle_allocation | `models/vehicle_allocation.yaml` | Every vehicle and its cost per mile is the same, at all three occupancies |
 | atwork_subtour_frequency | `models/atwork_subtour_frequency.yaml` | Every choice is the same |
+| atwork_subtour_destination | `models/atwork_subtour_destination.yaml` | Every choice is the same, with ActivitySim's own sample of zones. Logsums differ by at most 0.0003, as ABM3 takes the start of the subtour from the home zone for some columns |
 
 The whole project does not run end to end yet: the models above read work places and
 destination choice logsums, whose models come next (tour mode choice, then school, workplace
