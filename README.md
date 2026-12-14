@@ -115,7 +115,7 @@ uv run python examples/urban/choice_log_tour.py   # the choice log on a smaller 
 ```
 choicegraph lint    examples/urban                    # declarations, models, links, measures; no data loaded
 choicegraph graph   examples/urban                    # Mermaid text to stdout
-choicegraph graph   examples/urban -o urban.html      # drawing, lint result and Mermaid in one page
+choicegraph graph   examples/urban -o urban.html      # an interactive page: stages open into steps
 choicegraph run     examples/urban --out runs/urban   # the run order in project.yaml, saved for later queries
 choicegraph explain runs/urban firm_location --year 2031 --where chosen_zone=412
 ```

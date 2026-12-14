@@ -94,6 +94,19 @@ def stops(step, model, compiled):
     return combine(parts, model)
 
 
+def writes(model, options) -> dict[str, list[str]]:
+    """Where the next trip starts and which stops found no zone, for lint and the graph."""
+    return {model.choosers: [options["next"], "failed"]}
+
+
+def reads(model, options) -> dict[str, list[str]]:
+    leg = options["leg"]
+    return {model.choosers: [options["round"], *(leg if isinstance(leg, list) else [leg])]}
+
+
+stops.writes, stops.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+
+
 def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:
     """The result's rows where keep is true (the stops that found a zone)."""
     reasons = res.reasons

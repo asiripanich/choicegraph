@@ -107,3 +107,19 @@ Most kinds make a choice, which the step logs like any model's. A kind can also
 work out columns without choosing anything, such as zone accessibility: the step
 then logs nothing, and `graph` and `lint` show the columns it writes, so later
 steps can read them.
+
+A kind that reads or writes more than its spec says tells `graph` and `lint` so,
+with functions of the step's model and `with:` options:
+
+| on a kind | is |
+|---|---|
+| `writes` | `(model, options)` to `{table: [names]}`: columns and links, or `"*"` for new rows |
+| `reads` | the same, for what the kind reads that the spec doesn't name |
+| `chooses` | `False` for a kind that works out columns and chooses nothing |
+
+```python
+def run(project, step, year): ...
+
+
+run.writes = lambda model, options: {"tours": ["*"]}
+```

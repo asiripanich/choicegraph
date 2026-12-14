@@ -79,6 +79,13 @@ def test_problems_name_the_key_and_what_is_wrong(data, kind, expected):
     assert any(expected in p for p in found), found
 
 
+def test_every_form_of_step_takes_a_stage():
+    od = {"from": "trips", "origin": "o", "destination": "d", "classes": "c"}
+    for step in ({"model": "a.yaml"}, {"python": "s.f"}, {"use": "x.y", "spec": "a.yaml"}, {"od_matrices": od}):
+        assert problems({"steps": [{**step, "stage": "Trips"}]}, "package") == []
+        assert problems({"steps": [{**step, "stage": 3}]}, "package") != []
+
+
 def test_lint_reports_an_unknown_key_by_file_and_line(tmp_path, monkeypatch):
     root = tmp_path / "urban"
     shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("output*", "__pycache__"))

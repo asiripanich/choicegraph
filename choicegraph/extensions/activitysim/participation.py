@@ -74,6 +74,18 @@ def participation(step, model, compiled):
     return result
 
 
+def writes(model, options) -> dict[str, list[str]]:
+    """The participants and what it sets on their tours, for lint and the graph."""
+    return {TABLE: ["*"], "tours": ["number_of_participants", "person", "participants"]}
+
+
+def reads(model, options) -> dict[str, list[str]]:
+    return {"tours": ["tour_category", "composition", "person"], "persons": ["adult", "PNUM", "household"]}
+
+
+participation.writes, participation.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+
+
 def candidates(step) -> pl.DataFrame:
     """participant_id, tour_id, person_id, adult, composition: each eligible member of each joint tour."""
     decl = step.project.declarations

@@ -47,24 +47,48 @@ project (`choicegraph run`, `load()`) carry the same prefix, and the error's
 
 ```console
 $ choicegraph graph examples/urban                    # Mermaid text to stdout
-$ choicegraph graph examples/urban -o urban.html      # drawing, lint result and Mermaid in one page
+$ choicegraph graph examples/urban -o urban.html      # an interactive page to explore
 $ choicegraph graph examples/urban -o urban.svg       # also .dot, .json, .mmd, .md
 $ choicegraph graph examples/urban --packages travel -o travel.svg
 $ choicegraph graph examples/urban --io -o urban-io.svg
 ```
 
-The format follows the file's extension, or `--format`. The SVG layout is built
-in, so it needs no Graphviz or network.
+The format follows the file's extension, or `--format`. No format needs Graphviz or a
+network: the SVG layout is built in, and the HTML page carries the library that draws it
+([vis-network](https://visjs.github.io/vis-network/)).
+
+### The interactive page
+
+`-o page.html` writes one file, about 700 KB, that opens in any browser.
+<a href="graphs/urban.html">Open the example city's</a>.
+
+An arrow says the second step reads what the first writes; hover over it for the
+columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
+than 15 steps opens with one box per stage.
+
+| to | do |
+|---|---|
+| see the steps of a stage | double-click it, or Open in the panel |
+| see what feeds a step and what it feeds | click it; the panel names the columns, and each name there is a link |
+| find a step or a table | type its name in the search box |
+| see the tables, measures and skims a step touches | Show tables, then click the step |
+| see every arrow | Show implied arrows: those left out because a longer path already joins the two steps |
+
+Dashed orange arrows point back in the run order: a measure read the year after it is
+published, or a skim or measure read in the next iteration of a [loop](models/loops.md).
+Other columns carried from one year to the next have no arrow, and neither does what a
+`prepare: python:` function reads besides the columns it is given.
+
+The graph runs left to right in a wide window and top to bottom in a narrow one.
 
 ```{image} _generated/graphs/urban.svg
 :alt: The example city: inputs on the left, one lane per package with steps numbered in run order, entities on the right
 :width: 100%
 ```
 
-*The example city. <a href="graphs/urban.html">Open the interactive page</a> and hover over
-a box for its full detail.*
+*The example city as an SVG.*
 
-### Reading a graph
+### Reading the SVG
 
 Left to right: inputs (skims, published measures), one lane per package with its
 steps numbered in run order, then the entities with link arcs between them.

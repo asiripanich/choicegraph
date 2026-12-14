@@ -9,7 +9,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core import expr as cexpr
-from choicegraph.core.graph import describe
+from choicegraph.core.graph import describe, to_html, to_svg
 from choicegraph.spec import SpecError
 
 URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
@@ -50,6 +50,8 @@ def test_graph_shows_skims_an_entity_reads(project):
     assert not g.problems, g.problems
     edge = next(e for e in g.edges if e.kind == "skims" and e.dst.endswith("tours"))
     assert edge.label == "car_time@AM, car_time@IP, dist@AM"
+    assert "derived from skims: car_time@AM, car_time@IP, dist@AM" in to_svg(g)
+    assert "derived from skims" in to_html(g)
 
 
 def test_missing_destination_gives_null():
