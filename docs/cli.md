@@ -119,12 +119,13 @@ choices to disk as it goes, so memory holds one step's choices at a time (see
 ```console
 $ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13
 $ choicegraph explain runs/mtc tour_mode_choice --shares
+$ choicegraph explain runs/urban tour_mode --year 2026 --where household=165
 ```
 
 | option | meaning |
 |---|---|
 | `--year` | one year |
-| `--where name=value` | a filter on the log or the chosen option's attributes, repeatable |
+| `--where name=value` | a filter on the log, the chosen option's attributes, or an entity the choosers link to (`household=165`), repeatable |
 | `--top` | how many reasons to list (default 2) |
 | `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
 

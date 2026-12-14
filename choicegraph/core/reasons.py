@@ -158,21 +158,44 @@ class Scope:
         return np.unique(np.concatenate(out)) if out else np.empty(0, np.int64)
 
     def _linked(self, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
-        """Every row of entity this year, with the key it reaches through the links in hops."""
-        snap = self.world.snapshot(self.year)
-        decl = self.world.decl
-        key = decl.entities[entity].key
-        t = snap.table(entity)
-        cur = t.select(pl.col(key).alias("_row"), pl.col(key).alias("_at"))
-        source = entity
-        for name in hops:
-            link = decl.link(source, name)
-            assert link is not None
-            k = decl.entities[source].key
-            step = snap.table(source).select(pl.col(k).alias("_at"), pl.col(name).alias("_next"))
-            cur = cur.join(step, on="_at", how="left").drop("_at").rename({"_next": "_at"})
-            source = link.target
-        return cur["_row"].to_numpy().astype(np.int64), cur["_at"].cast(pl.Int64)
+        return _linked(self.world, self.year, entity, hops)
+
+
+def _linked(world: World, year: int, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
+    """Every row of entity in year, with the key it reaches through the links in hops."""
+    snap = world.snapshot(year)
+    decl = world.decl
+    key = decl.entities[entity].key
+    t = snap.table(entity)
+    cur = t.select(pl.col(key).alias("_row"), pl.col(key).alias("_at"))
+    source = entity
+    for name in hops:
+        link = decl.link(source, name)
+        assert link is not None
+        k = decl.entities[source].key
+        step = snap.table(source).select(pl.col(k).alias("_at"), pl.col(name).alias("_next"))
+        cur = cur.join(step, on="_at", how="left").drop("_at").rename({"_next": "_at"})
+        source = link.target
+    return cur["_row"].to_numpy().astype(np.int64), cur["_at"].cast(pl.Int64)
+
+
+def link_target(decl, name: str) -> str | None:
+    """The entity a name points at: an entity (households) or a link named after one (household)."""
+    if name in decl.entities:
+        return name
+    targets = {link.target for link in decl.links.values() if link.name == name and not link.many}
+    return targets.pop() if len(targets) == 1 else None
+
+
+def linked_keys(world: World, year: int, entity: str, target: str, ids) -> np.ndarray | None:
+    """Keys of entity in year that reach one of these target ids through links to one row
+    (persons of household 165, tours of its persons). None when entity has no such path."""
+    hops = _path(world.decl, entity, target) if entity in world.decl.entities else None
+    if hops is None:
+        return None
+    keys, roots = _linked(world, year, entity, hops)
+    hit = roots.is_in(pl.Series(list(ids), dtype=pl.Int64).implode()).fill_null(False).to_numpy()
+    return keys[hit]
 
 
 def _path(decl, entity: str, target: str) -> list[str] | None:

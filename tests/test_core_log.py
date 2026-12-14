@@ -101,7 +101,11 @@ def test_where_and_explain(world):
     assert q.frame["key"].to_list() == [2, 3]
     e = q.explain()
     assert e.count == 2
-    assert e.text == "2 tours chose walk; top reasons: time -1.0, cost +0.5"
+    assert e.text == (
+        "2 tours chose walk; top reasons: time -1.0, cost +0.5\n  tour_id 2 chose walk (p 0.4)\n  tour_id 3 chose walk (p 0.6)"
+    )
+    one = log.where(model="tour_mode", year=2026, key=4).explain()
+    assert one.text == "tour_id 4 chose bus (p 0.3); top reasons: time -1.0, cost +0.5"
     assert str(log.where(model="tour_mode").explain()).startswith("4 tours made the tour_mode choice")
 
 
@@ -130,7 +134,8 @@ def test_explain_tells_a_model_without_reasons_from_reasons_not_kept(world, tmp_
     _tours(log, "mode", reasons=none_kept)
     for held in (log, ChoiceLog.load(tmp_path / "log")):
         text = held.where(model="cdap").explain().text
-        assert text == "1 tours made the cdap choice (cdap does not record reasons)"
+        name = "tour_id" if held is log else "key"  # a log read alone has no world to name the key
+        assert text == f"{name} 1 chose a (p 0.5) (cdap does not record reasons)"
         assert "no reasons were kept for these choices; see log: reasons:" in held.where(model="mode").explain().text
 
 
@@ -195,3 +200,82 @@ def test_save_and_load(world, tmp_path):
     assert again.frame.equals(log.frame)
     assert again.reasons.equals(log.reasons)
     assert again.models == log.models
+
+
+@pytest.fixture
+def family(tmp_path):
+    root = tmp_path / "f"
+    root.mkdir()
+    (root / "package.yaml").write_text("""package: f
+entities:
+  households: {key: hh_id}
+  persons: {key: person_id, links: {household: {to: households, dated: true}}}
+  tours: {key: tour_id, links: {person: {to: persons}}}
+  firms: {key: firm_id}
+""")
+    decl = Declarations()
+    decl.add(load_package(root))
+    w = World(decl)
+    w.add("households", pl.DataFrame({"hh_id": [1, 2]}), 2025)
+    w.add("persons", pl.DataFrame({"person_id": [10, 11, 12]}), 2025)
+    w.link("persons.household", [10, 11, 12], [1, 1, 2], 2025)
+    w.link("persons.household", [11], [2], 2027)  # person 11 moves to household 2
+    w.add("tours", pl.DataFrame({"tour_id": [100, 101, 102]}), 2025)
+    w.link("tours.person", [100, 101, 102], [10, 11, 12], 2025)
+    log = ChoiceLog(w)
+    for year in (2026, 2027):
+        for model, chooser, keys in (
+            ("move", "households", [1, 2]),
+            ("survival", "persons", [10, 11, 12]),
+            ("tour_mode", "tours", [100, 101, 102]),
+            ("firm_location", "firms", [7]),
+        ):
+            n = len(keys)
+            log.record(
+                run="run",
+                year=year,
+                model=model,
+                chooser=chooser,
+                keys=keys,
+                options=[0] * n,
+                prob=[0.25] * n,
+                logsum=[0.0] * n,
+                weight=[1.0] * n,
+                labels=["a", "b"],
+            )
+    return log
+
+
+def test_household_filter_follows_links_to_persons_and_tours(family):
+    keys = {
+        m: family.where(model=m, year=2026, household=1).frame["key"].to_list()
+        for m in ("move", "survival", "tour_mode")
+    }
+    assert keys == {"move": [1], "survival": [10, 11], "tour_mode": [100, 101]}
+    assert family.where(model="tour_mode", year=2027, household=1).frame["key"].to_list() == [100]  # 11 moved
+    assert family.where(model="tour_mode", year=2026, households=[1, 2]).frame.height == 3  # entity name, a list
+    text = family.where(model="tour_mode", household=1).explain().text
+    assert text.splitlines()[1:] == [
+        "  2026: tour_id 100 chose a (p 0.25)",
+        "  2026: tour_id 101 chose a (p 0.25)",
+        "  2027: tour_id 100 chose a (p 0.25)",
+    ]
+
+
+def test_household_filter_needs_choosers_that_link_to_households(family):
+    with pytest.raises(ValueError, match="firm_location: its choosers \\(firms\\) do not link to households"):
+        family.where(model="firm_location", household=1)
+    with pytest.raises(KeyError, match="such as household"):
+        family.where(model="move", parcel=1)
+
+
+def test_explain_lists_each_choice_only_for_a_few(family):
+    from choicegraph.core import log as log_module
+
+    q = family.where(model="survival", year=2026)
+    assert len(q.explain().text.splitlines()) == 4
+    old, log_module.EACH = log_module.EACH, 2
+    try:
+        assert len(q.explain().text.splitlines()) == 1
+    finally:
+        log_module.EACH = old
