@@ -257,8 +257,10 @@ def describe(root: str | Path, packages: list[str] | None = None) -> SystemGraph
             detail.append("weighted rows")
         if e.alias:
             detail.append(f"in specs: {e.alias}")
-        g.add(Node(_eid(e.name), "entity", e.name, detail=detail))
         used = sorted({f"{n}@{p}" for src in e.derived.values() for n, p in cexpr.skims_used(cexpr.parse(src))})
+        if used:
+            detail.append("derived from skims: " + ", ".join(used))
+        g.add(Node(_eid(e.name), "entity", e.name, detail=detail))
         if used:  # derived columns that read skims (skim(...))
             g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
             g.edge("skims", _eid(e.name), "skims", ", ".join(used))
@@ -940,7 +942,9 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     LANE_H = LANE_HEAD + 8 + SH + PAD
     TOP = 70
     IN_X, IN_W, IN_H = 20, 200, 70  # inputs column
-    feeds = [e for e in g.edges if e.kind in ("reads", "skims", "publishes")]
+    in_lane = {n.id for n in g.nodes.values() if n.kind in ("model", "python")}
+    # a skims line can also end at an entity (derived columns that read skims); its box says so instead
+    feeds = [e for e in g.edges if e.kind in ("reads", "skims", "publishes") and in_lane & {e.src, e.dst}]
     LANE_X = IN_X + IN_W + 40 + 9 * max(len(feeds), 1)
     steps = {p: [n for n in g.nodes.values() if n.package == p and n.kind in ("model", "python")] for p in g.packages}
     n_max = max([len(v) for v in steps.values()] + [1])
