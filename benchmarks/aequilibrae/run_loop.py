@@ -50,7 +50,7 @@ def build(world, year, *, links, data_dir, **options):
 """
 
 
-def make_project(work: Path, links: Path, scale: float, iterations: int) -> Path:
+def make_project(work: Path, links: Path, scale: float, iterations: int, *, sample: bool) -> Path:
     proj = work / "project"
     shutil.rmtree(proj, ignore_errors=True)
     shutil.copytree(STARTER, proj, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
@@ -74,6 +74,14 @@ def make_project(work: Path, links: Path, scale: float, iterations: int) -> Path
     skims = [f"skims.{name}" for c in settings["classes"].values() for name in c["skims"].values()]
     doc = yaml.safe_load((package / "package.yaml").read_text())
     steps = doc["steps"]
+    if sample:
+        # The simulation method closes a zone for good once its share of the workers or students
+        # passes its share of the target. A sample has a handful of choosers per zone, so most zones
+        # close and the last open ones fill: on 30,000 households two zones near Gilroy drew 10 to 15
+        # times their share of jobs, and their one-lane roads kept the peak assignments from settling.
+        for s in steps:
+            if s.get("use") in ("activitysim.school_location", "activitysim.workplace_location"):
+                s.pop("with", None)
     first = next(i for i, s in enumerate(steps) if s.get("use") == FIRST)
     after = next(i for i, s in enumerate(steps) if s.get("od_matrices", {}).get("name") == AFTER)
     inside = [{k: v for k, v in s.items() if k != "stage"} for s in steps[first:after]]
@@ -143,7 +151,8 @@ def main() -> None:
     example = pl.read_csv(data / "households.csv").height
     all_households = pl.read_csv(data / "land_use.csv")["TOTHH"].sum()
     scale = all_households / example  # od_matrices has scaled --households up to the example's
-    proj = make_project(work, work / "links.parquet", scale * args.traffic, args.iterations)
+    sample = scale > 1 or (households or example) < example
+    proj = make_project(work, work / "links.parquet", scale * args.traffic, args.iterations, sample=sample)
     problems = describe(proj).problems
     if problems:
         raise SystemExit("\n".join(problems))

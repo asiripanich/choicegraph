@@ -115,13 +115,16 @@ def equilibrium(
     roads: Roads, classes: list[RoadClass], *, algorithm: str, gap: float, max_iterations: int, cores: int
 ) -> Loaded:
     """Assign the classes together until no driver could save time on another path."""
-    if not any(c.demand.sum() > 0 for c in classes):
-        return Loaded(roads.time.copy(), {c.name: np.zeros(len(roads.time)) for c in classes})
+    n = len(roads.time)
+    volumes = {c.name: np.zeros(n) for c in classes}
+    driven = [c for c in classes if c.demand.sum() > 0]  # a class with no trips costs a path search each iteration
+    if not driven:
+        return Loaded(roads.time.copy(), volumes)
     from aequilibrae.matrix import AequilibraeMatrix
     from aequilibrae.paths import TrafficAssignment, TrafficClass
 
     loaded = []
-    for c in classes:
+    for c in driven:
         m = AequilibraeMatrix()
         m.create_empty(zones=len(roads.zones), matrix_names=["trips"], memory_only=True)
         m.index[:] = roads.zones
@@ -146,9 +149,7 @@ def equilibrium(
     a.rgap_target = gap
     a.execute(log_specification=False)
     report = a.report()
-    n = len(roads.time)
-    volumes = {}
-    for c, tc in zip(classes, loaded, strict=True):
+    for c, tc in zip(driven, loaded, strict=True):
         v = tc.results.get_load_results()["trips_ab"]
         volumes[c.name] = v.reindex(np.arange(1, n + 1), fill_value=0.0).to_numpy(np.float64)
     last = report.iloc[-1]
