@@ -121,3 +121,26 @@ def test_the_filter_must_pick_the_trips_that_draw(tmp_path):
 def test_with_takes_first_hour_and_max_iterations(tmp_path):
     with pytest.raises(SpecError, match="with: takes first_hour"):
         choicegraph.open(make(tmp_path, with_="{first: 8}")).simulate()
+
+
+# relative mode: an offset from the trip before; the row depends on the half hours left
+RELATIVE = SPEC.replace("    kind: \"'any'\"", "    left: min(latest - earliest, 2)").replace(
+    "probabilities:\n  table: probs.csv\n  match: [kind]",
+    'alternatives: ["0", "1", "2"]\nprobabilities:\n  table: rel.csv\n  match: [direction, left]',
+)
+REL = "direction,left,0,1,2\nout,0,1,0,0\nout,1,0,1,0\nout,2,0,1,0\nin,0,1,0,0\nin,1,0,1,0\nin,2,0,0,1\n"
+
+
+def test_relative_mode_draws_how_long_after_the_trip_before(tmp_path):
+    proj = make(tmp_path, with_="{first_hour: 0, relative: true}")
+    models = proj / "packages" / "travel" / "models"
+    (models / "ts.yaml").write_text(RELATIVE)
+    (models / "rel.csv").write_text(REL)
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    d = dict(cg.view("trips", 2025).select("trip_id", "depart").iter_rows())
+    # out: 11 leaves at the tour's start (8); 12 has 8 to the subtour's start (10), 2 left: +1
+    assert (d[11], d[12]) == (8, 9)
+    # back: from the last trip out (9, in place of the subtour's end), 5 left: +2, then +2
+    assert (d[13], d[14], d[15]) == (11, 13, 14)
+    assert (d[21], d[22], d[31], d[32]) == (10, 12, 9, 9)

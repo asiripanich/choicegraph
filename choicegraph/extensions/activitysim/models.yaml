@@ -394,7 +394,9 @@ models:
       the hours the trips before it and the tour's at-work subtours leave free. A trip
       whose window has no share fails, and its direction draws again (with: max_iterations).
       School escort trips (escorting.trips) keep the hour escorting gave them, and the
-      tour's other direction is scheduled without them.
+      tour's other direction is scheduled without them. With relative: true (SANDAG's ABM3)
+      each trip instead draws how long after the trip before it leaves, from a row that
+      may depend on its window (the earliest and latest columns the kind gives it).
     choosers: trips
     filter: >
       tour.tour_category != 'atwork' and not chooser.school_escort

@@ -757,9 +757,10 @@ class Project:
         if temporary:
             self.attach(table, ctx.year, df.select(ent.key, *temporary))
 
-    def _prepare(self, model: ChoiceModel, ctx: "StepContext", snap) -> pl.DataFrame:
-        """The choosers with the columns in the model's prepare: block, for this run only."""
-        df = ctx.table(model.choosers)
+    def _prepare(self, model: ChoiceModel, ctx: "StepContext", snap, df: pl.DataFrame | None = None) -> pl.DataFrame:
+        """The choosers (df, or the whole table) with the columns in the model's prepare:
+        block, for this run only."""
+        df = ctx.table(model.choosers) if df is None else df
         p = model.prepare
         if p is None:
             return df
@@ -1048,9 +1049,10 @@ class StepContext:
         maker = self.project.key_maker(self.step, entity)
         return self.project.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=maker)
 
-    def choosers(self, model: ChoiceModel) -> pl.DataFrame:
-        """The model's choosers with the columns of its prepare: block, for a model kind."""
-        return self.project._prepare(model, self, self.snapshot)
+    def choosers(self, model: ChoiceModel, df: pl.DataFrame | None = None) -> pl.DataFrame:
+        """The model's choosers with the columns of its prepare: block, for a model kind:
+        all of them, or the rows of df, which may carry columns the kind works out."""
+        return self.project._prepare(model, self, self.snapshot, df)
 
     @property
     def skims(self) -> "DeclaredSkims":
