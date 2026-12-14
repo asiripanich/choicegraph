@@ -81,6 +81,7 @@ def test_each_level_writes_the_chosen_vehicle_type_or_non_hh_veh(tmp_path):
     # level 1 is declared, so it is stored
     assert tours["vehicle_occup_1"].to_list() == ["Car_3_Gas", "Van_12_Hybrid", "non_hh_veh"]
     log = cg.log.frame
+    assert "does not record reasons" in cg.log.where(model=log["model"][0]).explain().text
     by_level = {m: sorted(log.filter(pl.col("model") == m)["option"].to_list()) for m in log["model"].unique()}
     assert by_level["vehicle_allocation_1"] == [0, 0, 2]
     # 2 and 3.5 pick the second vehicle where the household has one, else the first

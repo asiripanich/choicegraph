@@ -105,6 +105,48 @@ def test_where_and_explain(world):
     assert str(log.where(model="tour_mode").explain()).startswith("4 tours made the tour_mode choice")
 
 
+def _tours(log, model, year=2026, reasons=None):
+    log.record(
+        run="run",
+        year=year,
+        model=model,
+        chooser="tours",
+        keys=[1],
+        options=[0],
+        prob=[0.5],
+        logsum=[0.1],
+        weight=[1.0],
+        labels=["a", "b"],
+        reasons=reasons,
+    )
+
+
+def test_explain_tells_a_model_without_reasons_from_reasons_not_kept(world, tmp_path):
+    none_kept = pl.DataFrame(schema={"key": pl.Int64, "option": pl.Int64, "term": pl.String, "value": pl.Float64})
+    log = ChoiceLog(world)
+    log.stream_to(tmp_path / "log")
+    _tours(log, "cdap")
+    _tours(log, "mode", year=2025)  # a year whose step gave no reasons does not make it a model without them
+    _tours(log, "mode", reasons=none_kept)
+    for held in (log, ChoiceLog.load(tmp_path / "log")):
+        text = held.where(model="cdap").explain().text
+        assert text == "1 tours made the cdap choice (cdap does not record reasons)"
+        assert "no reasons were kept for these choices; see log: reasons:" in held.where(model="mode").explain().text
+
+
+def test_explain_shows_small_values_and_shortens_long_expressions(world):
+    log = ChoiceLog(world)
+    size = "log(1 + " + " + ".join(f"p.size_{i} * dest.jobs_{i}" for i in range(9)) + ")"
+    name = "coef_alternative_specific_constant_for_one_out_stop[chooser.primary_purpose]"  # names stay whole
+    terms = {name: 12.34, size: 0.5, "small": 0.0263, "tiny": -0.00012}
+    why = pl.DataFrame({"key": 1, "option": 0, "term": list(terms), "value": list(terms.values())})
+    _tours(log, "place", reasons=why)
+    e = log.where(model="place").explain(top=4)
+    short = "log(1 + p.size_0 * dest.jobs_0 + p.size_1 * dest.jobs_1 +..."
+    assert e.text.endswith(f"top reasons: {name} +12.3, {short} +0.5, small +0.026, tiny -0.00012")
+    assert size in e.terms["term"].to_list()
+
+
 def test_chosen_attribute_reads_the_world_as_of_the_year(world):
     log = ChoiceLog(world)
     log.record(

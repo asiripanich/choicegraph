@@ -117,8 +117,8 @@ choices to disk as it goes, so memory holds one step's choices at a time (see
 ## explain
 
 ```console
-$ choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
-$ choicegraph explain runs/base tour_mode --year 2031 --shares
+$ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13
+$ choicegraph explain runs/mtc tour_mode_choice --shares
 ```
 
 | option | meaning |
@@ -126,7 +126,11 @@ $ choicegraph explain runs/base tour_mode --year 2031 --shares
 | `--year` | one year |
 | `--where name=value` | a filter on the log or the chosen option's attributes, repeatable |
 | `--top` | how many reasons to list (default 2) |
-| `--shares` | weighted shares by option instead of reasons |
+| `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
+
+A model the run does not have, or a filter that does not apply, is an error: `explain`
+says what it can use (the run's models, or the filters) and exits 1. See
+[the choice log](concepts/choice-log.md#explain) for how to read the reasons.
 
 ## coefficients
 

@@ -1,6 +1,7 @@
 """chunk_mb: model steps run their choosers in chunks that fit a memory budget, and
 the choices are the same for any chunk size, because every draw is keyed by chooser."""
 
+import math
 from pathlib import Path
 
 import polars as pl
@@ -72,6 +73,41 @@ def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
     small = _choices(_project(tmp_path / "small", chunk=0.001))
     assert seen and min(seen) > 10  # both models ran in many chunks
     assert small.equals(whole)
+
+
+def test_reasons_tell_the_size_term_from_the_sample_correction(tmp_path):
+    cg = choicegraph.open(_project(tmp_path, chunk=0.001))
+    cg.run("travel", 2025)
+    why = cg.log.reasons.filter(model="place").pivot("term", index=["key", "option"], values="value")
+    assert set(why.columns) == {"key", "option", "log(dest.jobs)", "sample_correction"}
+    # log(dest.jobs) at the chosen zone, less its mean over the (at most 3) zones drawn
+    assert why["log(dest.jobs)"].abs().max() < math.log(5) and why["log(dest.jobs)"].std() > 0.1
+
+
+@pytest.mark.filterwarnings("ignore:divide by zero")
+def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(tmp_path, monkeypatch):
+    # walk divides by zero at age 20, where it is unavailable, so those choosers have car only
+    root = _project(tmp_path)
+    (root / "data.py").write_text((root / "data.py").read_text().replace("2001", "101").replace("2000", "100"))
+    (root / "packages" / "travel" / "models" / "mode.yaml").write_text(
+        "model: mode\nunit: persons\nalternatives: [walk, car]\n"
+        "utilities: {walk: p.b_age * (60 / (chooser.age - 20)) + log(chooser.age - 20), car: '0'}\n"
+        "availability: {walk: chooser.age > 20}\ncoefficients: coef.csv\n"
+    )
+    cg = choicegraph.open(root)
+    cg.run("travel", 2025)
+    why = cg.log.reasons.filter(model="mode")
+    assert why["value"].is_finite().all() and why["value"].abs().max() > 0
+    assert set(why["term"]) == {"b_age", "log(chooser.age - 20)"}
+    assert (why.filter(pl.col("key") % 50 == 1)["value"] == 0).all()
+
+    # a chunk whose choosers all have one alternative still counts as explained
+    (root / "project.yaml").write_text((root / "project.yaml").read_text() + "chunk_mb: 0.00001\n")
+    seen = _count_chunks(monkeypatch)
+    small = choicegraph.open(root)
+    small.run("travel", 2025)
+    assert max(seen) == 100  # one chooser each
+    assert "reasons were kept" not in small.log.where(model="mode").explain().text
 
 
 def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypatch):

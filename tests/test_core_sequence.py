@@ -83,6 +83,15 @@ def test_rounds_fill_windows_across_steps(tmp_path):
     assert (windows.windows[windows.rows([2])] > 0).sum() > 0
 
 
+def test_a_round_whose_reasons_are_not_kept_leaves_the_others(tmp_path):
+    # only tour 10 (round 1) is kept, so round 2 keeps none
+    cg = choicegraph.open(make(tmp_path), **{"log.reasons": {"tours": [10]}})
+    cg.simulate()
+    assert cg.log.reasons["key"].unique().to_list() == [10]
+    assert "(from the 1 of 4 choices" in cg.log.where(model="work_schedule").explain().text
+    assert "see log: reasons:" in cg.log.where(model="other_schedule").explain().text
+
+
 def test_a_later_step_continues_the_chain(tmp_path):
     # person 1: work tours 10 and 11 in the first step, then tour 12 in the second; its
     # end_previous is tour 11's end, so with a large penalty it starts after tour 11 ends
