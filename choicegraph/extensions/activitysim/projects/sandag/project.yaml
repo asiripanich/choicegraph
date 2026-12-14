@@ -22,5 +22,8 @@ options:
     maz_maz_bike.csv: [BIKE_LOGSUM, BIKE_TIME]
   alternatives:                    # table: file, kept with the specs
     vehicle_types: packages/activitysim/models/vehicle_type_data.csv
+    mtf_alts: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv
+    tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
+    escort_alts: packages/activitysim/models/school_escorting_alts.csv
 run:
   base: [sandag, activitysim]

@@ -1,0 +1,20 @@
+# SANDAG ABM3's cdap_fixed_relative_proportions.csv, for members beyond the first five: fixed
+# shares by person type, with their own shares for workers who work from home and for
+# preschool children with no school. The coefficients are the logs of the shares.
+# A 0 under M only fills the cell: availability rules M out there.
+model: cdap_extra
+type: mnl
+unit: persons
+coefficients: cdap.csv
+alternatives: [M, N, H]
+keys:
+  person_type: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
+attributes:
+  works_from_home: (chooser.ptype == 1 or chooser.ptype == 2) and chooser.work_from_home == True
+  no_preschool: chooser.ptype == 8 and not (chooser.school_zone >= 0)
+utilities:
+- p.log_share[person_type, alt] * (not works_from_home and not no_preschool)
+- p.log_share_works_from_home[person_type, alt] * works_from_home
+- p.log_share_no_preschool[alt] * no_preschool
+availability:
+  M: not (chooser.ptype == 4 or chooser.ptype == 5 or works_from_home or no_preschool)
