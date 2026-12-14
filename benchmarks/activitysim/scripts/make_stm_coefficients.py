@@ -26,10 +26,10 @@ def by_purpose(new, old, column="value", prefix=""):
             rows.setdefault((new, f"{prefix}{p}"), {})[column] = v
 
 
-def fixed(new, old):
+def fixed(new, old, index=""):
     vals = {C[p][old] for p in purposes}
     assert len(vals) == 1, old
-    rows[new, ""] = {"value": vals.pop()}
+    rows[new, index] = {"value": vals.pop()}
 
 
 by_purpose("ivt", "coef_ivt")
@@ -56,9 +56,9 @@ for alt, stem in stems.items():
         by_purpose("joint_asc", f"joint_{stem}_ASC_{suffix}", alt, f"{a}/")
 for n in ["walk", "bike", "trn"]:
     fixed(f"topology_{n}", f"coef_topology_{n}_multiplier")
-fixed("mu_auto", "coef_nest_AUTO")
-fixed("mu_nonmotorized", "coef_nest_NONMOTORIZED")
-fixed("mu_transit", "coef_nest_TRANSIT")
+fixed("mu", "coef_nest_AUTO", "auto")
+fixed("mu", "coef_nest_NONMOTORIZED", "nonmotorized")
+fixed("mu", "coef_nest_TRANSIT", "transit")
 rows["key_ivt_adj", ""] = {  # only heavy rail has a key-mode IVT discount
     "WALK_LOC": 0.0,
     "WALK_HVY": float(ms["CONSTANTS"]["ivt_hvy_multiplier"]) - 1,

@@ -45,5 +45,5 @@ availability:
   bike: od.dist <= 12
 
 nests:
-  auto: p.mu_auto
-  pt: p.mu_pt
+  auto: auto
+  pt: pt

@@ -231,56 +231,13 @@ availability:
   DRIVE_COM: |-
     not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.outbound and (not drive_commuter_available_outbound)) and not (inbound and (not drive_commuter_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_ride_hail)
 nests:
-  DRIVEALONE:
-    scale: p.nest_scale_DRIVEALONE
-    members:
-    - DRIVEALONEFREE
-    - DRIVEALONEPAY
-  SHAREDRIDE2:
-    scale: p.nest_scale_SHAREDRIDE2
-    members:
-    - SHARED2FREE
-    - SHARED2PAY
-  SHAREDRIDE3:
-    scale: p.nest_scale_SHAREDRIDE3
-    members:
-    - SHARED3FREE
-    - SHARED3PAY
-  AUTO:
-    scale: p.nest_scale_AUTO
-    members:
-    - DRIVEALONE
-    - SHAREDRIDE2
-    - SHAREDRIDE3
-  NONMOTORIZED:
-    scale: p.nest_scale_NONMOTORIZED
-    members:
-    - WALK
-    - BIKE
-  WALKACCESS:
-    scale: p.nest_scale_WALKACCESS
-    members:
-    - WALK_LOC
-    - WALK_LRF
-    - WALK_EXP
-    - WALK_HVY
-    - WALK_COM
-  DRIVEACCESS:
-    scale: p.nest_scale_DRIVEACCESS
-    members:
-    - DRIVE_LOC
-    - DRIVE_LRF
-    - DRIVE_EXP
-    - DRIVE_HVY
-    - DRIVE_COM
-  TRANSIT:
-    scale: p.nest_scale_TRANSIT
-    members:
-    - WALKACCESS
-    - DRIVEACCESS
-  RIDEHAIL:
-    scale: p.nest_scale_RIDEHAIL
-    members:
-    - TAXI
-    - TNC_SINGLE
-    - TNC_SHARED
+  root: [AUTO, NONMOTORIZED, TRANSIT, RIDEHAIL]
+  DRIVEALONE: [DRIVEALONEFREE, DRIVEALONEPAY]
+  SHAREDRIDE2: [SHARED2FREE, SHARED2PAY]
+  SHAREDRIDE3: [SHARED3FREE, SHARED3PAY]
+  AUTO: [DRIVEALONE, SHAREDRIDE2, SHAREDRIDE3]
+  NONMOTORIZED: [WALK, BIKE]
+  WALKACCESS: [WALK_LOC, WALK_LRF, WALK_EXP, WALK_HVY, WALK_COM]
+  DRIVEACCESS: [DRIVE_LOC, DRIVE_LRF, DRIVE_EXP, DRIVE_HVY, DRIVE_COM]
+  TRANSIT: [WALKACCESS, DRIVEACCESS]
+  RIDEHAIL: [TAXI, TNC_SINGLE, TNC_SHARED]

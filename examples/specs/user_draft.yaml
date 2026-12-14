@@ -36,6 +36,6 @@ utilities:
 availability:                                      # added
   for alt in pt: od[alt].ivt < 999
 
-nests:                                             # added: scales were missing
-  auto: p.mu_auto
-  pt: p.mu_pt
+nests:
+  auto: auto
+  pt: pt

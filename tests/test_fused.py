@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,8 +50,9 @@ def _mode_variant(availability=None, **alts):
 
 
 def _compile(spec):
-    names = spec.parameter_names()
-    return compile_model(spec, {n: (0.5 if n.startswith("mu") else -0.1) for n in names})
+    values = {n: -0.1 for n in spec.parameter_names() if n != "mu"}
+    rows = [(n, "", v) for n, v in values.items()] + [("mu", nest, 0.5) for nest in (n.name for n in spec.nests)]
+    return compile_model(spec, pl.DataFrame(rows, schema=["name", "index", "value"], orient="row"))
 
 
 def test_non_separable_mixed_term_is_refused():
@@ -73,10 +75,7 @@ def test_deep_nests_are_refused():
         "alternatives": ["a", "b", "c"],
         "utilities": ["is_a * p.k_a * od.dist", "is_b * p.k_b * od.dist", "is_c * p.k_c * od.dist"],
         "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}, "c": {"is_c": 1}},
-        "nests": {
-            "inner": {"scale": "p.mu_i", "members": ["a", "b"]},
-            "outer": {"scale": "p.mu_o", "members": ["inner", "c"]},
-        },
+        "nests": {"inner": ["a", "b"], "outer": ["inner", "c"]},
     }
     with pytest.raises(FusedSpecError, match="deeper than one level"):
         compile_fused(dest, _compile(parse_spec(raw)))

@@ -625,20 +625,16 @@ def import_spec(
             here = path + [coef]
             members = [walk(ch, here, depth + 1) for ch in node["alternatives"]]
             if depth > 0:
-                pname = f"nest_scale_{name}"
-                if templated:
-                    flat[name] = {"scale": f"p.{pname}[{key}]", "members": members}
-                    for sg in segs:
-                        v = 1.0
-                        for c in here:
-                            v *= value(c, sg)
-                        rows_out.append({"name": pname, "index": str(sg), "value": v})
-                else:
+                by_segment = set()
+                for sg in segs if templated else [None]:
                     v = 1.0
                     for c in here:
-                        v *= value(c)
-                    flat[name] = {"scale": f"p.{pname}", "members": members}
-                    rows_out.append({"name": pname, "index": "", "value": v})
+                        v *= value(c, sg)
+                    by_segment.add(v)
+                if len(by_segment) > 1:
+                    raise NotImplementedError(f"nest {name}: its scale differs by segment, and a nest has one p.mu row")
+                flat[name] = members
+                rows_out.append({"name": "mu", "index": name, "value": by_segment.pop()})
             return name
 
         walk(nests, [])

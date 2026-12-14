@@ -32,7 +32,7 @@ import polars as pl
 from .data import PeriodGroups, DataContext, DataError, Skims
 from .rng import RandomStreams, StepStream, pick, pick_counts
 from .shadow import ALL, ShadowPrices, scale_targets
-from .spec import ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
+from .spec import SCALE, ALT, SKIM_NS, VIA_NS, ChoiceModel, Nest, Ref, SpecError, _param_name, _walk_own, prune
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -552,12 +552,11 @@ def compile_model(
     declared = spec
     spec = prune(spec, _blank_cells(spec, table, needed))
     _check_key_values(spec, table)
-    plain = table.filter((pl.col("index") == "") & (pl.col(ALT_COLUMN) == ""))
-    fixed = dict(zip(plain["name"].to_list(), plain["value"].to_list()))
-    check_nest_scales(spec, {n.scale: np.array([fixed[n.scale]]) for n in spec.nests if n.scale in fixed})
     warnings = list(spec.notes)
     warnings += [f"{spec.name}: coefficient {c!r} is in the file but unused" for c in sorted(have - needed)]
-    return CompiledModel(spec, table, dict(submodels or {}), warnings, declared=declared)
+    model = CompiledModel(spec, table, dict(submodels or {}), warnings, declared=declared)
+    check_nest_scales(spec, {n.scale: np.array([model.parameter(SCALE, (n.name,))]) for n in spec.nests})
+    return model
 
 
 def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> set[tuple[str, str]]:
@@ -637,8 +636,7 @@ def _check_key_values(spec: ChoiceModel, table: pl.DataFrame) -> None:
 def check_nest_scales(spec: ChoiceModel, scales: dict[str, np.ndarray]) -> None:
     """Nest scales are absolute, each relative to the root (the Daly form): every scale
     is in (0, 1], and a nest inside another nest has a scale no larger than its parent's.
-    `scales` holds the values of the scales known so far, per chooser or as one value;
-    a scale not given (one that varies by segment, at compile time) is not checked."""
+    `scales` holds each scale's value, per chooser or as one value."""
     for nest in spec.nests:
         mu = scales.get(nest.scale)
         if mu is not None and ((mu <= 0) | (mu > 1)).any():

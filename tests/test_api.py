@@ -104,13 +104,11 @@ def test_probabilities_sum_to_one_and_respect_availability(ctx, mode):
 
 
 def test_nest_scale_of_one_equals_mnl(ctx, mode):
-    coefs = mode.coefficients.with_columns(
-        value=pl.when(pl.col("name") == "mu_car").then(1.0).otherwise(pl.col("value"))
-    )
+    coefs = mode.coefficients.with_columns(value=pl.when(pl.col("name") == "mu").then(1.0).otherwise(pl.col("value")))
     nl = mode.with_coefficients(coefs).bind(ctx)
     flat = compile_model(
         parse_spec({**_raw(SPECS / "tour_mode.yaml"), "type": "mnl", "nests": None}),
-        coefs.filter(pl.col("name") != "mu_car"),
+        coefs.filter(pl.col("name") != "mu"),
     ).bind(ctx)
     assert np.allclose(nl.probabilities(), flat.probabilities())
     assert np.allclose(nl.logsums(), flat.logsums())

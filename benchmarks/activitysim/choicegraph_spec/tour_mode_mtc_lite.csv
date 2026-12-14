@@ -105,7 +105,7 @@ asc,none/work,,,-0.5831269,5.7672157,3.1940088,5.0354166,5.0354166
 topology_walk,,15.0,,,,,,
 topology_bike,,20.0,,,,,,
 topology_trn,,2.2,,,,,,
-mu_auto,,0.72,,,,,,
-mu_nonmotorized,,0.72,,,,,,
-mu_transit,,0.72,,,,,,
+mu,auto,0.72,,,,,,
+mu,nonmotorized,0.72,,,,,,
+mu,transit,0.72,,,,,,
 key_ivt_adj,,,,,,,0.0,-0.19999999999999996

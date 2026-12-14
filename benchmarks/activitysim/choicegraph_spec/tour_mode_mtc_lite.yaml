@@ -86,6 +86,7 @@ availability:
   WALK_HVY: od.WALK_HVY_TOTIVT > 0 and do.WALK_HVY_TOTIVT > 0 and hvy_key_ivt > 0
 
 nests:
-  auto: p.mu_auto
-  nonmotorized: p.mu_nonmotorized
-  transit: p.mu_transit
+  root: [auto, nonmotorized, transit]
+  auto: auto
+  nonmotorized: nonmotorized
+  transit: transit

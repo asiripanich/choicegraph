@@ -38,4 +38,4 @@ availability:
   bike: od.BIKE_TIME > 0
 
 nests:
-  car: {scale: p.mu_car, members: [car_driver, car_passenger]}
+  car: [car_driver, car_passenger]
