@@ -561,6 +561,24 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
     return max(int(mb * 2**20) // per, 1)
 
 
+def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator[pl.DataFrame]:
+    """The choosers, `rows` at a time. Choosers next to each other with the same value of the
+    column `together` stay in one chunk, which goes over `rows` when they alone do."""
+    n = choosers.height
+    if together is None:
+        starts = np.arange(n)
+    else:
+        starts = np.flatnonzero(choosers[together].rle_id().diff().fill_null(1).to_numpy())
+    i = 0
+    while i < n:
+        k = int(np.searchsorted(starts, i + rows, side="right")) - 1  # the last cut that fits
+        end = n if i + rows >= n else int(starts[k])
+        if end <= i:  # one group larger than a chunk
+            end = int(starts[k + 1]) if k + 1 < len(starts) else n
+        yield choosers.slice(i, end - i)
+        i = end
+
+
 def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:
     """Chunks of one model's choices as one result (same alternatives in every chunk)."""
     first = parts[0]
@@ -593,6 +611,7 @@ def run_named(
     weight: str = "weight",
     entity: str | None = None,
     redraw=None,
+    together: str | None = None,
     shadow=None,
     stream: str | None = None,
 ) -> ChoiceResult:
@@ -603,7 +622,10 @@ def run_named(
     like a choice among entities, so a step can move each chooser with link:.
 
     redraw(P, choices, ids) -> choices lets a model kind draw some micro choices
-    again, from the same probabilities, before they are logged and explained.
+    again, from the same probabilities, before they are logged and explained. A redraw
+    that looks at several choosers at once needs them in one chunk: together names the
+    chooser column they share (a joint tour's candidates: tour), with their rows next to
+    each other.
 
     shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
     shadow_price block, added to the utilities of the model and its sample model
@@ -628,7 +650,7 @@ def run_named(
                     run_named(
                         compiled,
                         ctx,
-                        choosers.slice(i, rows),
+                        part,
                         year=year,
                         streams=streams,
                         kind=kind,
@@ -638,7 +660,7 @@ def run_named(
                         shadow=shadow,
                         stream=stream,
                     )
-                    for i in range(0, choosers.height, rows)
+                    for part in _chunks(choosers, rows, together)
                 ]
             return _concat_results(parts)
     bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow)

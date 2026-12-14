@@ -75,6 +75,15 @@ def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
     assert small.equals(whole)
 
 
+def test_choosers_of_one_group_stay_in_one_chunk():
+    df = pl.DataFrame({"tour": [1, 1, 2, 2, 2, 2, 3, 4, 4]})
+    parts = [c["tour"].to_list() for c in choice._chunks(df, 3, "tour")]
+    assert parts == [[1, 1], [2, 2, 2, 2], [3, 4, 4]]  # tour 2 alone is over 3 rows
+    assert [c.height for c in choice._chunks(df, 1, "tour")] == [2, 4, 1, 2]
+    assert [c.height for c in choice._chunks(df, 100, "tour")] == [9]
+    assert [c.height for c in choice._chunks(df, 4, None)] == [4, 4, 1]
+
+
 def test_reasons_tell_the_size_term_from_the_sample_correction(tmp_path):
     cg = choicegraph.open(_project(tmp_path, chunk=0.001))
     cg.run("travel", 2025)
