@@ -14,6 +14,7 @@ $ choicegraph --help
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
+| [`tables`](#tables) | YAML only | describes every table: its columns, units, ranges, codes and links |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 
 ```{raw} html
@@ -155,14 +156,44 @@ $ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode
 | `--no-base` | skip the base-year packages |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
-| `--out folder` | save the world and the choice log for `explain` and later queries; skim versions a run writes go here too |
-| `-q` | no progress output |
+| `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
+| `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |
+| `-q` | no row per step, only the start and the result |
 
 With `--out` the folder holds the world, the choice log and each package's
 [summaries](models/summaries.md) as `summaries/<name>.csv`:
 
 ```{literalinclude} _generated/showcase/run-folder.txt
 :language: text
+```
+
+Each step prints one row when it ends: the time of day, its number in the package, how long
+it took, the choice rows it logged, and the memory held. A step that is still going after
+10 seconds prints `running`. In a [loop](models/loops.md), each pass has a heading and ends
+with how far demand moved.
+
+- `memory` is the run's own. It leaves out the parts of files that are in memory, which are
+  mostly [skims](skims.md) that runs on one machine share, so it is close to what each
+  further run adds.
+- `peak` is the most the run has held so far. It counts those files.
+- Both are shown on macOS and Linux. On macOS, `memory` and `peak` can be several times too
+  high, because the system keeps memory that the run has freed and still counts it. Start
+  the run with `MallocLargeCache=0` in front to see what it really uses.
+
+With `--out`, the same rows go to `steps.csv`, `-q` or not, so you can compare time and
+memory between scenarios:
+
+```{literalinclude} _generated/showcase/steps.txt
+:language: text
+```
+
+A Python script that calls `cg.run()` prints nothing by default. To see the same rows, turn
+on Python's logging first (`cg.progress.frame()` holds them as a table either way):
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 ```
 
 `run` lints first and runs nothing if lint finds a problem. It writes each step's
@@ -242,6 +273,17 @@ and one column per alternative: the values of the coefficients the term reads th
 blank where the term does not enter. The second has one column per name in the
 spec's [`attributes:`](models/spec.md#attributes), with the loop variable filled
 in. `--width N` sets how many characters of each term or expression are printed.
+
+## tables
+
+```console
+$ choicegraph tables examples/urban --out tables.md
+```
+
+Writes a Markdown section for each table, from what
+[`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds): type,
+unit, range or codes, whether it may be missing and what it means, then its links, derived
+columns and checks. Without `--out` the text goes to the terminal.
 
 ## schema
 

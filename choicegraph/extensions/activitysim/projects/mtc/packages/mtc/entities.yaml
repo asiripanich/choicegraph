@@ -17,8 +17,24 @@ entities:
       is_cbd: area_type == 1
   households:
     key: household_id
-    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership, joint_tour_frequency, joint_tour_frequency_composition,   # the last three: models' choices
-            workplace_location_accessibility, school_location_accessibility, shopping_accessibility, othdiscr_accessibility]   # disaggregate.accessibility, off by default
+    attrs:
+      income:               {type: float, unit: dollars per year, description: can be below zero}
+      hhsize:               {type: int, min: 1, unit: persons}
+      HHT:                  {description: "census household type: 1 to 3 families, 4 and above non-families"}
+      auto_ownership_input: {type: int, min: 0, unit: cars, description: the input's cars; auto_ownership replaces it}
+      num_workers:          {type: int, min: 0, unit: persons}
+      vot_draw:             {type: float, description: a standard normal draw for the value of time}
+      # models' choices, empty until they run
+      auto_ownership:
+      joint_tour_frequency:
+      joint_tour_frequency_composition:
+      # disaggregate.accessibility, off by default
+      workplace_location_accessibility:
+      school_location_accessibility:
+      shopping_accessibility:
+      othdiscr_accessibility:
+    checks:
+      - {that: hhsize == count(members), level: warn, says: a household has as many persons as hhsize}
     derived:                                    # annotate_households.csv
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
@@ -147,7 +163,27 @@ entities:
       Range_4: sum(vehicles, where(vehicle_num == 4, Range, 0))
   persons:
     key: person_id
-    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, free_parking_at_work, cdap_activity, mandatory_tour_frequency, non_mandatory_tour_frequency]   # the last four: models' choices
+    attrs:
+      age:            {type: int, min: 0, max: 120, unit: years}
+      PNUM:           {type: int, min: 1, description: the person's number in the household}
+      sex:            {codes: {1: male, 2: female}}
+      pemploy:        {codes: {1: full-time, 2: part-time, 3: not employed, 4: child under 16}}
+      pstudent_input: {codes: {1: grade or high school, 2: university, 3: not a student}, description: corrected below as pstudent}
+      ptype:
+        codes:
+          1: full-time worker
+          2: part-time worker
+          3: university student
+          4: non-worker
+          5: retired
+          6: driving-age student
+          7: school child
+          8: preschool child
+      # models' choices, empty until they run
+      free_parking_at_work:
+      cdap_activity:  {codes: {M: mandatory, N: non-mandatory, H: home}, missing: ok}
+      mandatory_tour_frequency:
+      non_mandatory_tour_frequency:
     derived:                                    # annotate_persons.csv
       household_income: household.income                     # summaries.yaml
       age_16_to_19: 16 <= age <= 19

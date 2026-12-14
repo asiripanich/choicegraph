@@ -37,28 +37,67 @@ alternative with the highest utility plus a random error, and the error belongs 
 chooser and the alternative. A scenario that improves one alternative then moves choosers
 only to that alternative, where the default (`monte_carlo`, one draw against the running
 probabilities) also shuffles some choosers between the alternatives that did not change.
-The shares are the same either way, and so is the run time. The log's `margin` column
-says how far ahead of the runner-up each choice came. The setting covers model steps
-with named alternatives or alternatives from a table: mode, frequency and location
-models, sampled and shadow priced ones, models that run in rounds (`sequence:`) and trip
-destinations. These still use the default, and log no margin: choices among entities
-(`run_entity`, with or without capacity), matches and joint models, a python step that
-runs a model itself, and the ActivitySim kinds that draw from probabilities themselves
-(CDAP, trip scheduling, vehicle allocation, joint tour participation, and a tour that
-chooses again when its park and ride lot is full).
+The shares are the same either way, and so is the run time. A location model step that
+samples its zones then takes a Poisson sample unless its spec names a method (see
+`sample:` in the spec reference). The log's `margin` column
+says how far ahead of the runner-up each choice came. The setting covers every micro choice a model step
+makes from utilities: models with named alternatives or alternatives from a table (mode,
+frequency and location models, sampled and shadow priced ones, models that run in rounds
+with `sequence:`, trip destinations), choices among entities with or without capacity,
+joint models such as CDAP (an error per group and combination of its members'
+alternatives), and the ActivitySim kinds for vehicle allocation, joint tour participation,
+origin and destination pairs and the hours of a leg's stops. A model that runs more than
+once in a year keeps one stream, so only what changed moves a chooser: shadow price
+iterations, and a tour that chooses a lot and a mode again when its park and ride lot is
+full, which then takes the best lot left. A joint tour's candidates who must choose again
+until the party fits do draw new errors each time, since the same ones would give the
+same party. These still draw the default way, and log no margin: a match (it has its own
+error per pair), a choice drawn from a table of probabilities (trip scheduling, the
+extra tours of a tour frequency) and a python step that runs a model
+itself.
 
-`chunk_mb: 500` caps the memory each model step uses: the step runs its choosers in
-chunks that fit 500 MB, measured from one chooser's alternatives and terms. Every
-draw is keyed by chooser, so the choices are the same for any chunk size. A model
-step can set its own `chunk_mb:` (a number, or `null` to run in one chunk). Without
-it a step runs all its choosers at once.
+Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
+that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` sets
+another budget, and `chunk_mb: null` runs all the choosers at once. A model step can set
+its own `chunk_mb:` in the same way. Every draw is keyed by chooser, so the choices are
+the same for any chunk size. The budget covers a step's working arrays, not the tables,
+the skims or the results, and choosers that must be drawn together, such as a joint
+tour's party, stay in one chunk even when they go over it. Choices among entities
+(`run_entity`) and matches run in one go.
 
 `log: reasons:` chooses whose reasons the choice log keeps for `explain`: `all`, a
 sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` (see
 [the choice log](choice-log.md#whose-reasons-are-kept)).
 
+`outputs:` chooses what `choicegraph run --out` keeps (see [below](#what-a-run-keeps)).
+
 `skims:` maps years to skim stores; each year reads the latest store at or before
 it (see [the skims catalog](../skims.md)).
+
+### What a run keeps
+
+`outputs:` in `project.yaml` names the tables a run writes, and their columns:
+
+```yaml
+outputs:
+  tables:
+    tours: [person, tour_type, tour_mode, destination]   # its key, and these columns
+    trips: all                                           # every column but the derived ones
+  format: csv            # default: parquet
+  saved_run: false       # default: true
+```
+
+Each table goes to `tables/<name>.parquet` in the `--out` folder, with the year first. A
+column may be an attribute, a link, a derived column or one a step made. `all` leaves out
+derived columns, because they are formulas over the others; name the ones you want. Lint
+reports a table or column that doesn't exist before anything runs.
+
+By default a run also keeps the world and the choice log, which `choicegraph explain`
+reads and which take most of the disk. `saved_run: false` leaves them out, and that run
+can't be explained or loaded again. To decide for one run, use
+`--option outputs.saved_run=false`. A study can then keep its base run whole and only the
+tables of its scenarios. Summaries, trip matrices and the record of each loop are always
+kept.
 
 ## Packages
 
