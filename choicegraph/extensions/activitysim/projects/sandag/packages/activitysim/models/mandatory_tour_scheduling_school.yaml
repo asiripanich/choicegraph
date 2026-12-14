@@ -1,0 +1,59 @@
+# SANDAG ABM3's tour_scheduling_school.csv: the half hours (1 to 48) a tour to grade or high
+# school starts and ends in. Terms whose coefficients are 0 are left out; one is the tour mode
+# choice logsum's, so this model has none. Kept from ABM3 because its coefficients were
+# calibrated with it: the age groups' length terms look at when the tour starts, not at its
+# length, to tell short from long.
+model: mandatory_tour_scheduling_school
+type: mnl
+unit: tours
+filter: chooser.tour_type == 'school' and not person.is_university
+sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
+alternatives_from: tdd_alts
+coefficients: mandatory_tour_scheduling_school.csv
+prepare:
+  derived:
+    age: person.age
+attributes:
+  leaves_early: max(9 - alt.start, 0)
+  leaves_late: max(alt.start - 9, 0)
+  returns_early: max(29 - alt.end, 0)
+  returns_late: max(alt.end - 29, 0)
+  from_8_hours: abs(alt.duration - 16)
+alternatives: [tdd]
+utilities:
+- p.age_0_to_5_leaves_early * (chooser.age <= 5) * leaves_early
+- p.age_13_to_15_leaves_early * (13 <= chooser.age <= 15) * leaves_early
+- p.age_13_to_15_leaves_late * (13 <= chooser.age <= 15) * leaves_late
+- p.age_16_to_17_leaves_late * (16 <= chooser.age <= 17) * leaves_late
+- p.age_1_to_5_length_start_before_16 * (0 < chooser.age <= 5 and alt.start < 16) * from_8_hours
+- p.age_1_to_5_length_start_after_16 * (0 < chooser.age <= 5 and alt.start > 16) * from_8_hours
+- p.age_13_to_15_length_start_after_16 * (13 <= chooser.age <= 15 and alt.start > 16) * from_8_hours
+- p.age_16_to_17_length_start_after_16 * (16 <= chooser.age <= 17 and alt.start > 16) * from_8_hours
+- p.drive_time_leaves_early * person.roundtrip_auto_time_to_school * leaves_early
+- p.drive_time_leaves_late * person.roundtrip_auto_time_to_school * leaves_late
+- p.drive_time_returns_early * person.roundtrip_auto_time_to_school * returns_early
+- p.drive_time_returns_late * person.roundtrip_auto_time_to_school * returns_late
+- p.all_adults_full_time_leaves_late * person.is_all_adults_full_time_workers * leaves_late
+- p.all_adults_full_time_returns_early * person.is_all_adults_full_time_workers * returns_early
+- p.start_before_7 * (alt.start < 7)
+- p.start_7 * (alt.start == 7)
+- p.start_8 * (alt.start == 8)
+- p.start_10 * (alt.start == 10)
+- p.start_after_9 * (alt.start > 9)
+- p.start_after_11_sqrt * sqrt(max(alt.start - 11, 0))
+- p.end_25 * (alt.end == 25)
+- p.end_28 * (alt.end == 28)
+- p.end_29 * (alt.end == 29)
+- p.end_30 * (alt.end == 30)
+- p.end_after_30 * (alt.end > 30)
+- p.end_after_31_each * max(alt.end - 31, 0)
+- p.length_under_13_each * max(13 - alt.duration, 0)
+- p.length_under_14 * (alt.duration < 14)
+- p.length_14 * (alt.duration == 14)
+- p.length_15 * (alt.duration == 15)
+- p.length_17 * (alt.duration == 17)
+- p.length_18 * (alt.duration == 18)
+- p.length_over_18 * (alt.duration > 18)
+- p.length_over_19_each * max(alt.duration - 19, 0)
+availability:
+  tdd: tt.fits

@@ -234,6 +234,19 @@ entities:
       age: 1 + 2022 - vehicle_year              # FLEET_YEAR 2022
       is_av: body_type == 'Car-AV' or body_type == 'Van-AV' or body_type == 'SUV-AV' or body_type == 'Pickup-AV'
       body: where(body_type == 'Car-AV', 'Car', where(body_type == 'Van-AV', 'Van', where(body_type == 'SUV-AV', 'SUV', where(body_type == 'Pickup-AV', 'Pickup', body_type))))
+  tdd_alts:                                     # tour_departure_and_duration_alternatives.csv
+    key: tdd
+    attrs: [start, end]
+    derived:
+      duration: end - start
+      # skim periods of network_los.yaml, from half hours (1 to 48)
+      out_period: where(start <= 6, 'EA', where(start <= 12, 'AM', where(start <= 25, 'MD', where(start <= 32, 'PM', 'EV'))))
+      in_period: where(end <= 6, 'EA', where(end <= 12, 'AM', where(end <= 25, 'MD', where(end <= 32, 'PM', 'EV'))))
+      # the mode choice logsum's duration: from the out period's representative start to the in
+      # period's representative end (tour_departure_and_duration_segments.csv), the same for every purpose
+      logsum_duration: |-
+        where(in_period == 'EA', 6, where(in_period == 'AM', 10, where(in_period == 'MD', 24, where(in_period == 'PM', 27, 35))))
+        - where(out_period == 'EA', 1, where(out_period == 'AM', 9, where(out_period == 'MD', 13, where(out_period == 'PM', 25, 33))))
   tours:
     key: tour_id
     # vehicle_allocation: what a mile costs in the vehicle for driving alone, for two people and for more

@@ -307,6 +307,56 @@ def generated(step_name: str):
     return check
 
 
+class ActivitySimStreams:
+    """ActivitySim's draws in place of choicegraph's random streams, so that a whole step of
+    choicegraph's, round after round, makes ActivitySim's choices."""
+
+    def __init__(self, channel: str, step_name: str, skip: int):
+        self.draw = lambda ids: uniform(channel, step_name, ids, skip)
+
+    def step(self, name: str):
+        return self
+
+    def uniform(self, ids, k: int = 1) -> np.ndarray:
+        return self.draw(np.asarray(ids))[:, None]
+
+
+def schedule(step_name: str, skips: dict[str, int]):
+    """A check of a tour scheduling step, whose specs run one after the other on the same time
+    windows. skips: each spec's name, with how many draws a tour has used before its choice: six
+    for the ride-hail waits where the spec has a mode choice logsum."""
+
+    def check(run: Replay, model: str) -> tuple[int, int]:
+        run.before(step_name)
+        cg, pkg = run.cg, run.packages["activitysim"]
+        cg._timetables.clear()
+        cg._chains.clear()
+        theirs, streams = run.ref.table("tours", step_name).select("tour_id", "start", "end"), cg.streams
+        n, differ = 0, 0
+        for name, skip in skips.items():
+            step = next(s for s in pkg.steps if s.label == name)
+            spec, compiled = cg.model(step)
+            ctx, snap = StepContext(cg, pkg, step, YEAR, "micro"), cg.world.snapshot(YEAR)
+            choosers = cg._prepare(spec, ctx, snap)
+            if skip:
+                draws = wait_draws("tours", step_name, choosers["tour_id"].to_numpy())
+                choosers = choosers.with_columns(pl.Series(c, v) for c, v in draws.items())
+            data = snap.context(spec.choosers, choosers=choosers, table=ctx.table)
+            cg.streams = ActivitySimStreams("tours", step_name, skip)
+            try:
+                result = cg._run_rounds(spec, compiled, snap, data, ctx, choosers)
+            finally:
+                cg.streams = streams
+            times = ctx.table("tdd_alts")[result.options].select(our_start="start", our_end="end")
+            got = times.with_columns(tour_id=pl.Series(result.keys)).join(theirs, on="tour_id")
+            off = got.filter((pl.col("our_start") != pl.col("start")) | (pl.col("our_end") != pl.col("end"))).height
+            print(f"  {name}: {got.height} tours, {off} at other times")
+            n, differ = n + got.height, differ + off
+        return n, differ
+
+    return check
+
+
 CHECKS = {
     "av_ownership": plain("av_ownership", "av_ownership", "owns_av", "households"),
     "auto_ownership": plain("auto_ownership_simulate", "auto_ownership", None, "households"),
@@ -320,6 +370,14 @@ CHECKS = {
     "telecommute_status": plain("telecommute_status", "is_telecommuting", "telecommuting"),
     "cdap": cdap,
     "mandatory_tour_frequency": generated("mandatory_tour_frequency"),
+    "mandatory_tour_scheduling": schedule(
+        "mandatory_tour_scheduling",
+        {
+            "mandatory_tour_scheduling_work": 6,
+            "mandatory_tour_scheduling_school": 6,
+            "mandatory_tour_scheduling_univ": 6,
+        },
+    ),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 
