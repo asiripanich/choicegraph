@@ -1,0 +1,120 @@
+# Two zone levels
+
+Some models choose among **small zones** (SANDAG and ARC call them MAZs) while most of
+their skims are between **large zones** (TAZs), each holding several small ones. Walk and
+bike skims are between small zones, but only for pairs near each other. This page says how
+choicegraph reads such skims, and why it does it this way.
+
+## Using it
+
+```yaml
+skims:
+  2022: {store: skims/large, small_zones: skims/small}
+```
+
+- `store:` is an ordinary [skim store](skims.md), between large zones.
+- `small_zones:` is a folder that says which large zone each small zone is in, and holds
+  the skims between near pairs of small zones.
+
+Specs don't change. The model's zones are the small ones, and `od.X`, `do.X` and the other
+legs take small zones whichever level X is stored at.
+
+```python
+from choicegraph.twozone import SmallZonesWriter
+
+with SmallZonesWriter("skims/small", zones["zone_id"], zones["TAZ"]) as w:
+    w.add_pairs(walk["OMAZ"], walk["DMAZ"], {"DISTWALK": walk["DISTWALK"]})
+    w.add_pairs(bike["OMAZ"], bike["DMAZ"], {"BIKE_TIME": bike["BIKE_TIME"]})
+```
+
+### Which value a pair of small zones gets
+
+1. The pair's own value, when the pair is listed (and its value is not NaN).
+2. Otherwise the value between the two large zones, when the store has a skim of that name.
+3. Otherwise 0.
+
+This is ActivitySim's rule for two zones. Pair skims have no period. A name held both as
+a pair skim and by period in the store is refused, since ActivitySim ignores the pairs
+there and choicegraph would not know which is meant.
+
+ActivitySim can also blend: with `max_blend_distance`, a listed pair's value becomes
+`f x large + (1 - f) x pair`, where `f = min(distance / max_blend_distance, 1)`. SANDAG has
+it switched off and choicegraph doesn't have it.
+
+### Whole matrices
+
+A step that needs a whole matrix works between large zones: `step.skims.whole.matrix(...)`.
+`matrix()` on the skims themselves raises, because a full matrix between small zones is what
+this design avoids; `block(name, period, origins, destinations)` reads part of one.
+`od_matrices:` sums trips to large zones, and `step.write_skims()` writes between them, so a
+road assignment in a loop works at the large level.
+
+## Memory
+
+With 25,000 small and 5,000 large zones, float32:
+
+| | one matrix | SANDAG's 1,755 matrices |
+|---|---|---|
+| between large zones | 0.1 GB | 176 GB on disk |
+| copied out to small zones | 2.5 GB | 4,400 GB |
+
+The large store is memory mapped: a run holds only the pages it touches, the operating
+system drops them under pressure, and scenarios that read the same store share one copy.
+A step reading 60 matrices touches at most 6 GB. Copied out it would be 150 GB.
+
+Pairs take 4 bytes for the destination and 4 for each skim, plus 8 bytes per small zone.
+The row numbers left in the sample's CSV files show that the region has at least 10.1
+million walk pairs and 4.9 million bike pairs, so two skims each take about 0.18 GB.
+
+## How it works
+
+`TwoZoneSkims` (`choicegraph/twozone.py`) stands where a `SkimStore` would. It turns small
+zones into positions of large ones, reads the store, and lays the pairs over the answer.
+Pairs are rows sorted by origin and destination: where each origin starts, the
+destinations, and one array per skim. A lookup is a binary search in one origin's row.
+
+Both evaluation paths go through it. The NumPy engine calls `lookup()`. The compiled kernel
+reads a few origins at a time with `block()`.
+
+## Sampling destinations
+
+Drawing a sample scores every alternative for every chooser. Among 25,000 small zones that
+is 25,000 numbers a chooser, most of them the same: zones in one large zone have the same
+large-zone skims.
+
+ActivitySim draws a large zone from a model with summed sizes, then a small zone inside it
+in proportion to size. That is a different model from the sample spec applied to small
+zones whenever the size enters as anything but `log(size)`; SANDAG's is `log(1 + size)`.
+The sampling correction uses the probability it really drew with, so it remains valid.
+
+choicegraph draws from the sample spec itself. When every term reads either large-zone
+skims or columns of the destination, never both, the utility of small zone `j` in large
+zone `T` is `A(chooser, T) + B(group, j)`. `B` varies only with the few chooser values its
+terms read (a purpose, a shadow price segment). Then
+
+```text
+P(T)     is proportional to  exp(A(chooser, T)) x S(group, T),   S = sum over j in T of exp(B(group, j))
+P(j | T) = exp(B(group, j)) / S(group, T)
+P(j)     = P(T) x P(j | T)
+```
+
+which is exactly the probability the sample spec gives `j`, found from 5,000 numbers a
+chooser in place of 25,000. One uniform number makes each draw: it picks the large zone, and
+what is left of it picks the small zone.
+
+The main model then scores only the zones drawn: 30 numbers a chooser and term, not 25,000.
+
+A sample spec that doesn't split this way (a pair skim, or a term that multiplies a
+destination column by a skim) is scored in full, as with one zone level, and says so in a
+warning. At a region's size that is too slow, so the spec should be changed.
+
+## Alternatives rejected
+
+- **Copy the large skims out to small zones.** 25 times the memory, above.
+- **Give every skim a level in the spec** (`maz.DISTWALK`). Specs would have to know how
+  skims are stored, and could not be shared with a one-zone model.
+- **A dense small-zone matrix for walk and bike only.** 2.5 GB each, over 97% of it empty.
+- **One 8-byte key per pair** in place of rows by origin. Twice the index, and a search over
+  millions of keys where a row holds hundreds.
+- **ActivitySim's presample.** It is a valid sample, but of another model, and needs the size
+  terms named apart from the spec.

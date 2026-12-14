@@ -1,0 +1,255 @@
+"""Two zone levels: skims between large zones, and a few between near pairs of small
+zones, read as if every one had been copied out to all pairs of small zones."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "examples")]
+
+from choicegraph import DataContext, SkimStore, SkimStoreWriter, compile_model, parse_spec
+from choicegraph.core.catalog import build_catalog, parse_catalog
+from choicegraph.core.matrices import sum_trips
+from choicegraph.data import PARALLEL_GATHER_MIN, DataError, PeriodGroups
+from choicegraph.fused import _kernel, compile_fused
+from choicegraph.skimstore import store_digest, sync_store
+from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, _compiled_overlay
+
+LARGE = np.array([70, 10, 40, 20])
+SMALL = np.array([301, 105, 222, 110, 190, 404, 250, 333, 127, 180, 290, 111])
+LARGE_OF = np.array([10, 20, 10, 40, 70, 20, 10, 40, 70, 70, 10, 20])
+PERIODS = ("AM", "PM")
+
+
+def write_large(folder, scale=1.0, zones=LARGE):
+    rng = np.random.default_rng(3)
+    with SkimStoreWriter(folder, zones) as w:
+        w.add("DISTWALK", None, rng.uniform(0.5, 9, (4, 4)))
+        w.add("DIST", None, rng.uniform(1, 30, (4, 4)))
+        for p in PERIODS:
+            w.add("TIME", p, scale * rng.uniform(2, 60, (4, 4)))
+    return folder
+
+
+def write_small(folder):
+    """Two pair lists: DISTWALK also has a large-zone skim, BIKE has none."""
+    rng = np.random.default_rng(4)
+    o, d = np.nonzero(rng.random((12, 12)) < 0.3)
+    mixed = rng.permutation(len(o))
+    walk = rng.uniform(0, 3, len(o))
+    walk[0] = np.nan  # a listed pair this skim lacks
+    b = rng.permutation(144)[:40]
+    with SmallZonesWriter(folder, SMALL, LARGE_OF) as w:
+        w.add_pairs(SMALL[o[mixed]], SMALL[d[mixed]], {"DISTWALK": walk, "MINUTES": walk * 20})
+        w.add_pairs(SMALL[b // 12], SMALL[b % 12], {"BIKE": rng.uniform(0.1, 20, 40)})
+    return folder
+
+
+@pytest.fixture(scope="module")
+def folders(tmp_path_factory):
+    root = tmp_path_factory.mktemp("twozone")
+    return write_large(root / "large"), write_small(root / "small")
+
+
+@pytest.fixture(scope="module")
+def two(folders):
+    return TwoZoneSkims(SkimStore(folders[0]), SmallZones.open(folders[1]))
+
+
+@pytest.fixture(scope="module")
+def copied(folders, two):
+    """The same skims as an ordinary store between small zones, made by looping over pairs."""
+    at = [LARGE.tolist().index(z) for z in LARGE_OF]
+    large = SkimStore(folders[0])
+    folder = folders[0].parent / "copied"
+    with SkimStoreWriter(folder, SMALL) as w:
+        for name in sorted(two.names()):
+            for period in PERIODS if name == "TIME" else (None,):
+                m = np.zeros((12, 12), np.float32)
+                if name in large.names():
+                    m = np.array(large.matrix(name, period or "ALL")[np.ix_(at, at)])
+                pairs = two.small.pairs.get(name)
+                for i in range(12) if pairs else ():
+                    for k in range(pairs.start[i], pairs.start[i + 1]):
+                        if not np.isnan(pairs.values[k]):
+                            m[i, pairs.dest[k]] = pairs.values[k]
+                w.add(name, period, m)
+    return SkimStore(folder)
+
+
+def test_a_pair_reads_its_own_value_then_the_large_zones_then_zero(tmp_path):
+    large = SkimStore(write_large(tmp_path / "large"))
+    with SmallZonesWriter(tmp_path / "small", [1, 2, 3], [10, 10, 40]) as w:
+        w.add_pairs([2, 1, 1], [1, 3, 2], {"DISTWALK": [0.25, np.nan, 0.5], "BIKE": [4.0, 5.0, 6.0]})
+    s = TwoZoneSkims(large, SmallZones.open(tmp_path / "small"))
+    between = large.lookup("DISTWALK", np.array([10, 10]), np.array([40, 10]), "AM")
+    got = s.lookup("DISTWALK", np.array([2, 1, 1, 3]), np.array([1, 2, 3, 3]), "AM")
+    assert got[:3].tolist() == [0.25, 0.5, between[0]]  # listed, listed, listed as missing
+    assert s.lookup("DISTWALK", [1], [1], "AM")[0] == between[1]  # not listed
+    assert s.lookup("BIKE", np.array([1, 3]), np.array([3, 1]), "AM").tolist() == [5.0, 0.0]
+    with pytest.raises(DataError, match="no such skim"):
+        s.lookup("TRAM", [1], [1], "AM")
+    with pytest.raises(DataError, match="no whole matrix"):
+        s.matrix("DIST", "AM")
+
+
+def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
+    rng = np.random.default_rng(0)
+    o, d = rng.choice(SMALL, (50, 7)), rng.choice(SMALL, (50, 7))
+    p = rng.choice(PERIODS, 50)
+    labels, codes = np.unique(p, return_inverse=True)
+    grouped = PeriodGroups(labels, codes)
+    for name in copied.names():
+        for period in ("AM", np.broadcast_to(p[:, None], o.shape)):
+            assert np.array_equal(two.lookup(name, o, d, period), copied.lookup(name, o, d, period))
+        one = lambda s: s.lookup(name, o, d, grouped.broadcast(o.shape))  # noqa: B023, E731
+        assert np.array_equal(one(two), one(copied))
+        every = np.arange(12)
+        assert np.array_equal(two.block(name, "PM", slice(3, 8)), copied.block(name, "PM", slice(3, 8)))
+        assert np.array_equal(two.block(name, "AM", every[::-1], every[2:5]), copied.matrix(name, "AM")[::-1, 2:5])
+    assert two.names() == copied.names() and two.periods() == copied.periods()
+
+
+def test_the_search_for_large_lookups_finds_the_same_pairs(two, copied, monkeypatch):
+    search = _compiled_overlay().py_func  # as plain Python; the slow test below compiles it
+    monkeypatch.setattr("choicegraph.twozone._compiled_overlay", lambda: search)
+    monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
+    o, d = np.repeat(SMALL, 12), np.tile(SMALL, 12)
+    for name in ("DISTWALK", "BIKE", "MINUTES"):
+        assert np.array_equal(two.lookup(name, o, d, "AM"), copied.lookup(name, o, d, "AM"))
+
+
+@pytest.mark.slow
+def test_large_lookups_run_the_compiled_search(two, copied):
+    rng = np.random.default_rng(1)
+    o, d = rng.choice(SMALL, (2, PARALLEL_GATHER_MIN + 1))
+    for name in ("DISTWALK", "BIKE"):
+        assert np.array_equal(two.lookup(name, o, d, "AM"), copied.lookup(name, o, d, "AM"))
+
+
+OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
+
+
+def models():
+    mode = {
+        "model": "mode",
+        "unit": "tours",
+        "od": {**OD, "dest": "chooser.dest_zone"},
+        "alternatives": ["walk", "car", "bike"],
+        "availability": {"walk": "od.DISTWALK < 4", "bike": "od.BIKE > 0"},
+        "utilities": [
+            "is_walk * p.b_walk * od.DISTWALK",
+            "is_car * p.b_time * od.TIME",
+            "is_bike * p.b_bike * od.BIKE",
+        ],
+        "attributes": {"walk": {"is_walk": 1}, "car": {"is_car": 1}, "bike": {"is_bike": 1}},
+    }
+    dest = {
+        "model": "place",
+        "unit": "tours",
+        "od": OD,
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "utilities": ["log(dest.jobs)", "p.b_dist * od.DISTWALK * chooser.slow", "p.theta * logsum.mode"],
+        "logsums": {"mode": "mode.yaml"},
+    }
+    mode = compile_model(parse_spec(mode), {"b_walk": -0.6, "b_time": -0.05, "b_bike": -0.2})
+    return mode, compile_model(parse_spec(dest), {"b_dist": -0.1, "theta": 0.7}, {"mode": mode})
+
+
+def context(skims, n=60):
+    rng = np.random.default_rng(5)
+    tours = pl.DataFrame(
+        {
+            "tour_id": np.arange(n),
+            "home_zone": rng.choice(SMALL, n),
+            "dest_zone": rng.choice(SMALL, n),
+            "period": rng.choice(PERIODS, n),
+            "slow": rng.choice([0.5, 1.0], n),
+            "w": np.ones(n),
+        }
+    )
+    zones = pl.DataFrame({"zone_id": SMALL[::-1], "jobs": rng.uniform(1, 90, 12)})
+    return DataContext({"tours": tours, "zones": zones}, {"tours": "tour_id", "zones": "zone_id"}, skims=skims)
+
+
+def test_a_model_gives_the_same_utilities_as_with_skims_copied_out(two, copied):
+    mode, dest = models()
+    for model in (mode, dest):
+        a, b = model.bind(context(two)), model.bind(context(copied))
+        assert np.array_equal(a.utilities(), b.utilities())
+        assert np.array_equal(a.probabilities(), b.probabilities())
+
+
+def test_the_return_leg_reads_the_other_direction(two, copied):
+    raw = {
+        "model": "back",
+        "unit": "tours",
+        "od": {**OD, "back_period": "PM"},
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "utilities": ["p.b * do.DISTWALK", "p.b * do.BIKE", "p.b * do.TIME"],
+    }
+    model = compile_model(parse_spec(raw), {"b": -0.1})
+    assert np.array_equal(model.bind(context(two)).utilities(), model.bind(context(copied)).utilities())
+
+
+def test_the_kernel_gives_the_same_answers(two, copied, monkeypatch):
+    # the kernel's own code, run as plain Python: test_fused.py compiles it
+    monkeypatch.setattr("choicegraph.fused._kernel", _kernel.py_func)
+    _, dest = models()
+    fused = compile_fused(dest, dest.submodels["mode"])
+    P = fused.destination_probabilities(context(two), block=5)
+    assert np.array_equal(P, fused.destination_probabilities(context(copied), block=5))
+    assert np.allclose(P, dest.bind(context(two)).probabilities(), rtol=1e-12, atol=1e-14)
+    a, b = fused.run(context(two), "w"), fused.run(context(copied), "w")
+    assert a.keys() == b.keys() and all(np.array_equal(a[k], b[k]) for k in a)
+
+
+def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
+    large, small = folders
+    spec = parse_catalog({2022: {"store": "{at}/large", "small_zones": "{at}/small"}}, "p")
+    cat = build_catalog(spec, tmp_path, {"at": str(large.parent)})
+    before = cat.for_year(2022)
+    assert isinstance(before, TwoZoneSkims) and before.whole.zone_ids.tolist() == LARGE.tolist()
+    assert cat.record(2022)["digest"] == f"{store_digest(large)}+{store_digest(small)}"
+    with SkimStoreWriter(tmp_path / "v1", LARGE) as w:
+        w.add("TIME", "AM", np.full((4, 4), 99.0))
+    cat.add_version(2022, tmp_path / "v1")
+    after = cat.for_year(2022)
+    get = lambda s, name, p: s.lookup(name, SMALL, SMALL[::-1], p)  # noqa: E731
+    assert (get(after, "TIME", "AM") == 99).all()
+    for name, p in (("TIME", "PM"), ("DISTWALK", "AM"), ("BIKE", "AM")):
+        assert np.array_equal(get(after, name, p), get(before, name, p))
+    after.warm({"TIME", "BIKE"}, ["AM"])  # pair skims have nothing to prefetch
+
+
+def test_trips_between_small_zones_are_summed_between_the_large_ones(two):
+    trips = pl.DataFrame({"id": [1, 2, 3], "o": [301, 222, 110], "d": [105, 404, 190]})  # 10 to 20 twice, 40 to 70
+    options = {"from": "trips", "classes": {"all": {"modes": None, "occupancy": None}}, "legs": [("o", "d", None)]}
+    out = sum_trips("t", "demand", trips, "id", options, None, two.zone_ids, whole=(two.whole.zone_ids, two.large_at))
+    (m,) = out.cells.values()
+    want = np.zeros((4, 4))
+    want[1, 3], want[2, 0] = 2, 1
+    assert out.zone_ids.tolist() == LARGE.tolist() and np.array_equal(m, want)
+
+
+def test_small_zones_are_checked(folders, tmp_path):
+    large = SkimStore(folders[0])
+    w = SmallZonesWriter(tmp_path / "s", [1, 2], [10, 20])
+    with pytest.raises(DataError, match="listed more than once"):
+        w.add_pairs([1, 1], [2, 2], {"BIKE": [1.0, 2.0]})
+    with pytest.raises(DataError, match="not in skim zone system"):
+        w.add_pairs([1], [9], {"BIKE": [1.0]})
+    w.add_pairs([1], [2], {"TIME": [1.0]})
+    with pytest.raises(DataError, match="added twice"):
+        w.add_pairs([1], [2], {"TIME": [1.0]})
+    copy = sync_store(w.close(), tmp_path / "copy")
+    with pytest.raises(DataError, match=r"\['TIME'\] are between pairs of small zones and, by period"):
+        TwoZoneSkims(large, SmallZones.open(copy))
+    SmallZonesWriter(tmp_path / "t", [1], [99]).close()
+    with pytest.raises(DataError, match="not in skim zone system"):
+        TwoZoneSkims(large, SmallZones.open(tmp_path / "t"))
