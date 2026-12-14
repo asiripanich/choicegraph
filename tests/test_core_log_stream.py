@@ -98,6 +98,8 @@ def test_keep_iterations_keeps_each(tmp_path):
     log = log_with_iterations(tmp_path, keep=True)
     assert iterations(tmp_path / "log") == ["iteration=0", "iteration=1", "iteration=2"]
     assert log.count() == 6
+    log.world = None  # the stand-in world above has no entities to name
+    assert log.where(model="mode").explain().terms["mean"].to_list() == [1.0]  # of 0, 1 and 2
 
 
 def test_save_load_and_a_new_run_in_an_old_folder(tmp_path):

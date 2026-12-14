@@ -22,12 +22,14 @@ from __future__ import annotations
 import ast
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
 import numpy as np
 import polars as pl
+import yaml
 
 from ..data import DataContext, DataError, Skims
 from ..rng import RandomStreams
@@ -40,6 +42,7 @@ FOREVER = 2**31 - 1
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000
 KEY_ROWS = 100
+_PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
 _FROM, _TO = "_from", "_to"
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 
@@ -90,6 +93,34 @@ def child_keys(parents, ordinals=None, maker: int = 0, where: str = "new rows") 
     return keys
 
 
+def parse_sample(which, where: str) -> int | float | tuple[int, ...] | None:
+    """A sample setting: None (every row), a count, a share (10% as 0.1) or keys.
+    Text is read as YAML, as --option gives it: "[12, 15]"."""
+    value = which
+    if isinstance(value, str):
+        share = _PERCENT.match(value)
+        if share:
+            rate = float(share.group(1)) / 100
+            if not 0 < rate <= 1:
+                raise DataError(f"{where}: {which} must be above 0% and at most 100%")
+            return rate
+        try:
+            value = yaml.safe_load(value)
+        except yaml.YAMLError:
+            pass  # refused below, as text
+    if value is None or value == "all":
+        return None
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    if isinstance(value, (list, tuple)) and value:
+        if all(isinstance(k, int) and not isinstance(k, bool) for k in value):
+            return tuple(value)
+    raise DataError(
+        f"{where}: takes a number of rows above 0, a percent such as 10%, a list of ids such as [12, 15], "
+        f"or all; got {which!r}"
+    )
+
+
 class World:
     def __init__(
         self, decl: Declarations, skims: Skims | None = None, zones: str = "zones", streams: RandomStreams | None = None
@@ -113,6 +144,7 @@ class World:
         self._versions: dict[str, int] = {}
         self._derived: dict[tuple[str, str], tuple] = {}  # (entity, column) -> year, stamp, skims, values
         self._reads: dict[tuple[str, str], frozenset[str]] = {}
+        self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
 
     # ---------------------------------------------------------------- skims
     def use_skims(self, skims: Skims, zones: str = "zones", year: int | None = EVERY_YEAR) -> None:
@@ -141,6 +173,37 @@ class World:
         time drawn per household). Each key's draw depends only on the project's seed,
         the name and the key, so dropping or adding rows changes no one else's draw."""
         return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
+
+    def sample(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
+        """The rows of an input table that a run uses, for an input adapter:
+
+            hh = world.sample("households", hh, households)   # the project's option
+
+        which: None or all (every row); a number (that many rows at random); a share such
+        as 10%; or a list of keys (those rows). The rows drawn depend on the project's
+        seed and their keys alone, not on the file's order, and a bigger sample holds
+        every row of a smaller one. Rows keep the order of df.
+
+        A random sample's share of df is kept in sample_rates, and od_matrices divides by
+        it. Rows picked by key stand for themselves: their rate is 1."""
+        key = self._entity(name).key
+        self.sample_rates.pop(name, None)
+        wanted = parse_sample(which, f"sample of {name}")
+        if wanted is None:
+            return df
+        if isinstance(wanted, tuple):
+            kept = df.filter(pl.col(key).is_in(pl.Series(wanted, dtype=pl.Int64).implode()))
+            missing = sorted(set(wanted) - set(kept[key].to_list()))
+            if missing:
+                raise DataError(f"sample of {name}: the input has no {key} {missing[:5]}")
+            return kept
+        n = wanted if isinstance(wanted, int) else max(1, round(wanted * df.height))
+        if n >= df.height:
+            return df
+        keys = df[key].to_numpy()
+        first = np.lexsort((keys, self.draw(f"sample.{name}", keys)))[:n]
+        self.sample_rates[name] = n / df.height
+        return df[np.sort(first)]
 
     # ---------------------------------------------------------------- loops
     def checkpoint(self) -> tuple[dict, dict, dict]:

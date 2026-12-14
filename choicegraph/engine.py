@@ -30,7 +30,17 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .rng import NestKeys, RandomStreams, StepStream, alt_keys, nest_keys, pick, pick_counts, pick_with_errors
+from .rng import (
+    NestKeys,
+    RandomStreams,
+    StepStream,
+    alt_keys,
+    error_terms,
+    nest_keys,
+    pick,
+    pick_counts,
+    pick_with_errors,
+)
 from .shadow import ALL, ShadowPrices, scale_targets
 from .spec import (
     SCALE,
@@ -61,11 +71,17 @@ def _boxcox(x, lam):
         return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
 
 
+def _of_any(op: np.ufunc) -> Callable[..., Any]:
+    """min and max of any number of values. numpy's take two: a third would be the array
+    they write their result to, so it would be left out of the result and overwritten."""
+    return lambda *values: functools.reduce(op, values)
+
+
 _FUNCS: dict[str, Callable[..., Any]] = {
     "log": np.log,
     "exp": np.exp,
-    "min": np.minimum,
-    "max": np.maximum,
+    "min": _of_any(np.minimum),
+    "max": _of_any(np.maximum),
     "where": np.where,
     "clip": np.clip,
     "clamp": np.clip,
@@ -766,6 +782,7 @@ class BoundModel:
         self.ids = choosers[self.id_col].to_numpy()
         self.n = choosers.height
         self._cache: dict[tuple, Any] = {}
+        self._draws = draws  # kept so explain can draw one chooser's sample again
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None
@@ -1507,14 +1524,27 @@ class BoundModel:
         long = pl.DataFrame({**cols, "weight": W}).filter(pl.col("weight") > 0)
         return long.group_by(by).agg(pl.col("weight").sum()).sort(by)
 
-    def explain(self, chooser_id) -> pl.DataFrame:
-        """Term-by-term utility breakdown for one chooser."""
+    def explain(self, chooser_id, errors: StepStream | None = None) -> pl.DataFrame:
+        """Term-by-term utility breakdown for one chooser.
+
+        errors: the stream a choice with explicit error terms drew from (pick_with_errors).
+        Each available alternative then gets two more rows: its error term, and
+        "= utility + error", which is highest for the alternative the chooser took."""
+        # a sample is keyed by chooser, so the chooser alone draws the sample they had
         one = self.compiled.bind(
-            self.ctx, self.choosers.filter(pl.col(self.id_col) == chooser_id), apply_filter=False, shadow=self.shadow
+            self.ctx,
+            self.choosers.filter(pl.col(self.id_col) == chooser_id),
+            apply_filter=False,
+            shadow=self.shadow,
+            draws=self._draws,
         )
         rows = []
         template = bool(self.spec.alternatives_from)
         U, P = one.utilities()[0], one.probabilities()[0]
+        E = None
+        if errors is not None:
+            keys = alt_keys(one.alt_ids if self.spec.alternatives_from else one.alt_names)
+            E = error_terms(one.ids, keys, errors, one._nest_keys())[0]
         for j, alt_name in enumerate(one.alt_names):
             alt = self.spec.alternatives[0 if template else j]
             for term in alt.terms:
@@ -1561,6 +1591,20 @@ class BoundModel:
                     "probability": float(P[j]),
                 }
             )
+            if E is not None and np.isfinite(U[j]):
+                for label, amount in (("error term", float(E[j])), ("= utility + error", float(U[j] + E[j]))):
+                    rows.append(
+                        {
+                            "alternative": str(alt_name),
+                            "term": label,
+                            "coefficient": None,
+                            "beta": None,
+                            "x": None,
+                            "contribution": amount,
+                            "available": None,
+                            "probability": None,
+                        }
+                    )
         return pl.DataFrame(rows)
 
     def design_matrix(self, choices: pl.DataFrame | None = None) -> pl.DataFrame:

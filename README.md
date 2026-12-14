@@ -100,6 +100,8 @@ Tests are sized for quick development: the default run skips tests marked `slow`
 (they compile the Numba kernels) and `benchmark` (they need data from outside the
 repository). CI runs `--runslow`. The ActivitySim parity check is a benchmark test:
 `CHOICEGRAPH_BENCH_DATA=<folder with x1/ and skims_stm/> uv run pytest --runbenchmark tests/test_activitysim_parity.py`.
+Tests run on every core with pytest-xdist (`-n auto` in `pyproject.toml`); add
+`-n 0` to run them in one process, for `pdb` or a single test.
 Keep new tests to well under a second; mark anything slower.
 
 ## Running an example
