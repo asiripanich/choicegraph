@@ -1490,12 +1490,18 @@ class BoundModel:
             raise ValueError(f"unknown method {method!r}")
         return np.asarray(self.alt_names)[idx]
 
-    def pick_with_errors(self, stream: StepStream) -> tuple[np.ndarray, np.ndarray]:
+    def pick_with_errors(self, stream: StepStream, rows: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
         """Explicit error terms: each chooser's column with the highest utility plus error,
         and the margin it won by (rng.pick_with_errors). An error is keyed by the chooser
-        and by the alternative: a row of a table by its id, a named one by its name."""
+        and by the alternative: a row of a table by its id, a named one by its name.
+        rows: only these choosers (positions or a mask), as when a few draw again."""
         keys = alt_keys(self.alt_ids if self.spec.alternatives_from else self.alt_names)
-        return pick_with_errors(self.utilities(), self.ids, keys, stream, self._nest_keys())
+        U, ids, nests = self.utilities(), self.ids, self._nest_keys()
+        if rows is not None:
+            U, ids = U[rows], ids[rows]
+            if nests is not None:
+                nests = NestKeys(nests.parent, nests.mu[rows], nests.keys, nests.leaf)
+        return pick_with_errors(U, ids, keys, stream, nests)
 
     def simulate(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> pl.DataFrame:
         return pl.DataFrame({self.id_col: self.ids, self.spec.name: self.choose(streams, method)})

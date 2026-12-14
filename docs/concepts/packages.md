@@ -40,14 +40,21 @@ probabilities) also shuffles some choosers between the alternatives that did not
 The shares are the same either way, and so is the run time. A location model step that
 samples its zones then takes a Poisson sample unless its spec names a method (see
 `sample:` in the spec reference). The log's `margin` column
-says how far ahead of the runner-up each choice came. The setting covers model steps
-with named alternatives or alternatives from a table: mode, frequency and location
-models, sampled and shadow priced ones, models that run in rounds (`sequence:`) and trip
-destinations. These still use the default, and log no margin: choices among entities
-(`run_entity`, with or without capacity), matches and joint models, a python step that
-runs a model itself, and the ActivitySim kinds that draw from probabilities themselves
-(CDAP, trip scheduling, vehicle allocation, joint tour participation, and a tour that
-chooses again when its park and ride lot is full).
+says how far ahead of the runner-up each choice came. The setting covers every micro choice a model step
+makes from utilities: models with named alternatives or alternatives from a table (mode,
+frequency and location models, sampled and shadow priced ones, models that run in rounds
+with `sequence:`, trip destinations), choices among entities with or without capacity,
+joint models such as CDAP (an error per group and combination of its members'
+alternatives), and the ActivitySim kinds for vehicle allocation, joint tour participation,
+origin and destination pairs and the hours of a leg's stops. A model that runs more than
+once in a year keeps one stream, so only what changed moves a chooser: shadow price
+iterations, and a tour that chooses a lot and a mode again when its park and ride lot is
+full, which then takes the best lot left. A joint tour's candidates who must choose again
+until the party fits do draw new errors each time, since the same ones would give the
+same party. These still draw the default way, and log no margin: a match (it has its own
+error per pair), a choice drawn from a table of probabilities (trip scheduling, the
+extra tours of a tour frequency) and a python step that runs a model
+itself.
 
 Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
 that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` sets

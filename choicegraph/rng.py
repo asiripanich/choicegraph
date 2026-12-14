@@ -132,7 +132,9 @@ class NestKeys:
     keys:   each nest's draw key (nest_keys).
     leaf:   the nest holding each column of the utilities, -1 at the root."""
 
-    def __init__(self, parent: Sequence[int], mu: np.ndarray, keys: np.ndarray, leaf: Sequence[int]):
+    def __init__(
+        self, parent: Sequence[int] | np.ndarray, mu: np.ndarray, keys: np.ndarray, leaf: Sequence[int] | np.ndarray
+    ):
         self.parent = np.asarray(parent, dtype=np.int64)
         self.mu = np.ascontiguousarray(mu, dtype=np.float64)
         self.keys = np.asarray(keys, dtype=np.uint64)

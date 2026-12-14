@@ -1,11 +1,13 @@
 """The 10-seed parity check of the starter MTC project against ActivitySim, every model.
 
-    python benchmarks/activitysim/scripts/mtc_full_parity.py run SEED OUT DATA SKIMS
+    python benchmarks/activitysim/scripts/mtc_full_parity.py run SEED OUT DATA SKIMS [--method eet]
     python benchmarks/activitysim/scripts/mtc_full_parity.py compare ASIM OURS [--json FILE]
 
 `run` runs the starter project once on every household, with the given seed, and
 writes each entity's table to OUT/runSEED (parquet), with the shadow pricing fit.
 DATA is prototype_mtc's data folder, SKIMS a folder for the float32 skim store.
+--method eet runs it with explicit error terms, to set beside ActivitySim's runs with
+use_explicit_error_terms (asim_reference.py --eet).
 
 `compare` reads ActivitySim's runs in ASIM/runK (from asim_reference.py on
 prototype_mtc_extended, every model to trip_mode_choice, independent seeds) and ours
@@ -32,12 +34,13 @@ import polars as pl
 ENTITIES = ("households", "persons", "tours", "trips", "vehicles", "tour_participants")
 
 
-def run(seed: int, out: Path, data: str, skims: str) -> None:
+def run(seed: int, out: Path, data: str, skims: str, method: str | None = None) -> None:
     import choicegraph
     from choicegraph.core.project import Project, ProjectDecl
 
     mtc = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
-    p = Project(replace(ProjectDecl.load(mtc), seed=seed), data_dir=data, skim_store=skims)
+    decl = replace(ProjectDecl.load(mtc), seed=seed)
+    p = Project(replace(decl, method=method) if method else decl, data_dir=data, skim_store=skims)
     t = time.time()
     p.simulate()
     d = out / f"run{seed}"
@@ -316,13 +319,14 @@ def main(argv=None):
     r.add_argument("out", type=Path)
     r.add_argument("data")
     r.add_argument("skims")
+    r.add_argument("--method", choices=["monte_carlo", "eet"])
     c = sub.add_parser("compare")
     c.add_argument("asim", type=Path)
     c.add_argument("ours", type=Path)
     c.add_argument("--json", type=Path)
     o = a.parse_args(argv)
     if o.cmd == "run":
-        run(o.seed, o.out, o.data, o.skims)
+        run(o.seed, o.out, o.data, o.skims, o.method)
         return
     rep = compare(o.asim, o.ours)
     for m, s in rep["models"].items():
