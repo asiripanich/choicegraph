@@ -18,6 +18,7 @@ NAMED = {
     "package.yaml": "package",
     "entities.yaml": "entities",
     "models.yaml": "extension_models",
+    "summaries.yaml": "summaries",
 }
 
 

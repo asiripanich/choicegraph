@@ -48,6 +48,7 @@ import yaml
 from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
+from .summaries import Summary, parse_summaries
 
 WEIGHT = "weight"
 
@@ -147,6 +148,7 @@ class PackageDecl:
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
     loops: list[LoopDecl] = field(default_factory=list)
+    summaries: dict[str, Summary] = field(default_factory=dict)  # summaries.yaml, by name
 
     def loop_at(self, index: int) -> LoopDecl | None:
         """The loop whose first step is steps[index]."""
@@ -390,8 +392,22 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
+    summaries = {}
+    path = find("summaries.yaml")
+    if path is not None:
+        with at_file(path):
+            summaries = parse_summaries(yaml.safe_load(path.read_text()) or {}, f"{name}/summaries.yaml")
     return PackageDecl(
-        name, roots, entities, links, steps, _as_list(raw.get("reads")), publishes, raw.get("description", ""), loops
+        name,
+        roots,
+        entities,
+        links,
+        steps,
+        _as_list(raw.get("reads")),
+        publishes,
+        raw.get("description", ""),
+        loops,
+        summaries,
     )
 
 
@@ -579,6 +595,10 @@ class Declarations:
     def add(self, pkg: PackageDecl) -> None:
         if pkg.name in self.packages:
             raise SpecError(f"package {pkg.name!r} is loaded twice")
+        for other in self.packages.values():
+            clash = sorted(set(other.summaries) & set(pkg.summaries))
+            if clash:
+                raise SpecError(f"summaries {clash} are in both {other.name} and {pkg.name}; names must differ")
         self.packages[pkg.name] = pkg
         for e in pkg.entities.values():
             have = self.entities.get(e.name)
