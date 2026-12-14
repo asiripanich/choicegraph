@@ -47,11 +47,14 @@ runs a model itself, and the ActivitySim kinds that draw from probabilities them
 (CDAP, trip scheduling, vehicle allocation, joint tour participation, and a tour that
 chooses again when its park and ride lot is full).
 
-`chunk_mb: 500` caps the memory each model step uses: the step runs its choosers in
-chunks that fit 500 MB, measured from one chooser's alternatives and terms. Every
-draw is keyed by chooser, so the choices are the same for any chunk size. A model
-step can set its own `chunk_mb:` (a number, or `null` to run in one chunk). Without
-it a step runs all its choosers at once.
+Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
+that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` sets
+another budget, and `chunk_mb: null` runs all the choosers at once. A model step can set
+its own `chunk_mb:` in the same way. Every draw is keyed by chooser, so the choices are
+the same for any chunk size. The budget covers a step's working arrays, not the tables,
+the skims or the results, and choosers that must be drawn together, such as a joint
+tour's party, stay in one chunk even when they go over it. Choices among entities
+(`run_entity`) and matches run in one go.
 
 `log: reasons:` chooses whose reasons the choice log keeps for `explain`: `all`, a
 sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` (see

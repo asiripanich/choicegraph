@@ -41,7 +41,11 @@ AS = {
     "type": ["string", "object", "null"],
     "description": "the column the choice is written to, or {alternative: column} for yes/no flags",
 }
-CHUNK_MB = {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "memory budget in MB, or null"}
+CHUNK_MB = {
+    "type": ["number", "null"],
+    "exclusiveMinimum": 0,
+    "description": "memory budget in MB (256 by default), or null for none",
+}
 
 
 def obj(props: dict, required: tuple = (), description: str = "") -> dict:
