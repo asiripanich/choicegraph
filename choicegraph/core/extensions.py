@@ -85,8 +85,7 @@ import importlib
 import importlib.metadata
 from pathlib import Path
 
-
-from ..yaml_lines import read_yaml
+import yaml
 
 from ..spec import SpecError
 
@@ -158,7 +157,7 @@ def extension_model(name: str) -> dict:
     if folder is None:
         raise SpecError(f"use {name!r}: no installed extension {ext!r} (installed: {sorted(installed())})")
     path = folder / "models.yaml"
-    models = (read_yaml(path) or {}).get("models") or {} if path.exists() else {}
+    models = (yaml.safe_load(path.read_text()) or {}).get("models") or {} if path.exists() else {}
     if model not in models:
         raise SpecError(f"use {name!r}: extension {ext} has no model {model!r} (models: {sorted(models)})")
     body = models[model]

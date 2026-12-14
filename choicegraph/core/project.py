@@ -42,6 +42,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
+import yaml
 
 from ..data import DataError
 from ..rng import RandomStreams
@@ -66,7 +67,7 @@ from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, LoopDecl, PackageDecl, StepDecl, chunk_mb, load_package, step_model
 from .extensions import find_kind, package_roots
-from ..yaml_lines import at_file, read_yaml
+from ..yaml_lines import at_file
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import Msa, OdMatrices, sum_trips
 from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
@@ -103,7 +104,7 @@ class ProjectDecl:
         if not path.exists():
             raise SpecError(f"{root}: no project.yaml")
         with at_file(path):
-            raw = read_yaml(path) or {}
+            raw = yaml.safe_load(path.read_text()) or {}
             packages = list(raw.get("packages") or [])
             run = raw.get("run") or {}
             unknown = set(run) - {"base", "years", "each_year"}

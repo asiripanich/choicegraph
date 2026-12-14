@@ -38,12 +38,13 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
+import yaml
 
 from ..data import DataError
 from ..engine import CompiledModel, compile_model
 from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
 from ..rng import RandomStreams, pick
-from ..yaml_lines import at_file, read_yaml
+from ..yaml_lines import at_file
 from ..spec import (
     AT,
     FUNCTIONS,
@@ -351,7 +352,7 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
 
 
 def _load_model(path: Path, filter: str | None, name: str | None):
-    raw = read_yaml(path)
+    raw = yaml.safe_load(path.read_text())
     if (filter is not None or name is not None) and (
         raw.get("type") == "joint" or ("chooser" in raw and "utility" in raw)
     ):
@@ -515,9 +516,7 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
     and a few numbers per alternative) is measured on the first chooser. Logsum models
     score their pairs in blocks of their own (engine.LOGSUM_ROWS)."""
     one = compiled.bind(ctx, choosers.head(1), **bind)
-    held = sum(
-        v.size for v in one._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (1,) and any(v.strides)
-    )
+    held = sum(np.size(v) for v in one._cache.values() if isinstance(v, np.ndarray))
     per = 8 * (held + one.J * _WORKING_COPIES)
     return max(int(mb * 2**20) // per, 1)
 

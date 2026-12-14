@@ -355,7 +355,7 @@ class FusedDestinationMode:
 
         # coefficient groups: rows with identical effective coefficients share od sums
         m_names, d_names = self.mode.coef_names, self.dest.coef_names
-        both = np.hstack([mb.beta, pre.beta])
+        both = np.hstack([mb._coefficient_matrix(), pre._coefficient_matrix()])
         uniq, grp = np.unique(both, axis=0, return_inverse=True)
         grp = grp.ravel().astype(np.int64)
         beta_m, beta_d = uniq[:, : len(m_names)], uniq[:, len(m_names) :]

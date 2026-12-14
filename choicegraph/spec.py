@@ -36,7 +36,6 @@ from __future__ import annotations
 import ast
 import copy
 import functools
-import os
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -428,35 +427,13 @@ def load_spec(path: str | Path, filter: str | None = None, name: str | None = No
 
     path = Path(path)
     with at_file(path):
-        # the parse is kept while the file, and the probabilities table it reads, stay the same
-        key = (str(path.resolve()), filter, name)
-        found = _PARSED.get(key)
-        if found is None or any(_version(f) != v for f, v in found[1]):
-            model = _load_spec(path, filter, name)
-            files = [path]
-            if model.prepare is not None and model.prepare.lookup is not None:
-                files.append(Path(model.prepare.lookup.table))
-            found = _PARSED[key] = (model, [(f, _version(f)) for f in files])
-        model = copy.copy(found[0])  # callers may point their copy at other coefficients
-        object.__setattr__(model, "_parsed", (key, tuple(found[1])))
-        return model
-
-
-_PARSED: dict[tuple, tuple] = {}  # (path, filter, name) -> the model and the files it came from
-
-
-def _version(path: str | Path) -> tuple[int, int] | None:
-    try:
-        st = os.stat(path)
-    except OSError:
-        return None
-    return st.st_mtime_ns, st.st_size
+        return _load_spec(path, filter, name)
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    from .yaml_lines import read_yaml
+    import yaml
 
-    raw = read_yaml(path)
+    raw = yaml.safe_load(path.read_text())
     if filter is not None:
         own = raw.get("filter")
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
@@ -1527,8 +1504,7 @@ def _unparse(body: ast.AST) -> str:
         fields = {f: ([collapse(x) for x in v] if isinstance(v, list) else collapse(v)) for f, v in ast.iter_fields(n)}
         return type(n)(**fields, **{a: getattr(n, a) for a in n._attributes if hasattr(n, a)})
 
-    shared = any(n is not body and getattr(n, "_local_key", None) is not None for n in _walk_own(body))
-    return ast.unparse(collapse(body) if shared else body)
+    return ast.unparse(collapse(body))
 
 
 def _walk_own(body: ast.AST):
