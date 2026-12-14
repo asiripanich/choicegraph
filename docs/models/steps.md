@@ -50,6 +50,27 @@ the model's own reads come from its spec:
     writes: [persons]
 ```
 
+## Stages
+
+A long run order reads better in named parts. `stage:` on a step of any kind starts
+one, and it runs until the next `stage:`:
+
+```yaml
+steps:
+  - stage: Long-term choices
+    use: activitysim.school_location
+    spec: models/school_location.yaml
+  - use: activitysim.workplace_location
+    spec: models/workplace_location.yaml
+  - stage: Vehicles
+    use: activitysim.auto_ownership
+    spec: models/auto_ownership.yaml
+```
+
+Stages only label steps: they change nothing in a run. Steps before the first
+`stage:` go by the package's name, a [loop](loops.md) is a stage of its own, and a
+package names each stage once.
+
 ## Table steps
 
 For work on existing tables, write a plain function that takes the tables it reads

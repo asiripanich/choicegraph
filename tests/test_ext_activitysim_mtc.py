@@ -152,14 +152,14 @@ def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
     pkg = root / "packages/activitysim/package.yaml"
     text = pkg.read_text()
     old = (
-        "  - use: activitysim.joint_tour_frequency\n"
+        "    use: activitysim.joint_tour_frequency\n"
         "    spec: models/joint_tour_frequency.yaml\n"
         "    with: {counts: jtf_alts}\n"
         "  - use: activitysim.joint_tour_composition\n"
         "    spec: models/joint_tour_composition.yaml\n"
     )
     assert old in text
-    new = "  - use: activitysim.joint_tour_frequency_composition\n    spec: models/joint_tour_frequency_composition.yaml\n"
+    new = "    use: activitysim.joint_tour_frequency_composition\n    spec: models/joint_tour_frequency_composition.yaml\n"
     pkg.write_text(text.replace(old, new))
     d = describe(root)
     assert not d.problems, d.problems

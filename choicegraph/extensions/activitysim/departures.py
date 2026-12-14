@@ -75,6 +75,17 @@ def departures(step, model, compiled):
     )
 
 
+def reads(model, options) -> dict[str, list[str]]:
+    """The tours' hours and the trips' order, for the graph."""
+    return {
+        "tours": ["start", "end", "tour_category", "parent_tour", "tour_num", "tour_count"],
+        "trips": ["tour", "direction", "trip_num", "trip_count", "school_escort"],
+    }
+
+
+departures.reads = reads  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr
+
+
 def legs(step) -> pl.DataFrame:
     """trip_id, tour, outbound, trip_num, trip_count, tour_hour, earliest, latest, fixed:
     each trip with the hours its tour allows (ActivitySim's set_tour_hour)."""
