@@ -44,6 +44,8 @@ steps:
   - stage: Joint tours
     use: activitysim.joint_tour_frequency_composition
     spec: models/joint_tour_frequency_composition.yaml
+  - use: activitysim.external_joint_tour_identification
+    spec: models/external_tour_identification.yaml
   - stage: Tour mode
     use: activitysim.tour_mode_choice
     spec: models/tour_mode_choice.yaml

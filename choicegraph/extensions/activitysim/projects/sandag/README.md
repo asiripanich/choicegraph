@@ -41,6 +41,7 @@ zones, and a store between all of them would be thousands of gigabytes.
 | av_ownership, auto_ownership_simulate, work_from_home, external_worker_identification, transit_pass_subsidy, transit_pass_ownership, transponder_ownership, free_parking, telecommute_frequency, telecommute_status | `models/<name>.yaml` | Every choice is the same with ActivitySim's own random draws (`benchmarks/activitysim/scripts/sandag_replay.py`) |
 | vehicle_type_choice | `models/vehicle_type_choice.yaml` | Written, not checked yet |
 | joint_tour_frequency_composition | `models/joint_tour_frequency_composition.yaml` | Every choice is the same with ActivitySim's own random draws (14 households) |
+| external_joint_tour_identification | `models/external_tour_identification.yaml` | Every choice is the same (19 joint tours, 2 of them external) |
 
 The whole project does not run end to end yet: the models above read work places and
 destination choice logsums, whose models come next (tour mode choice, then school, workplace

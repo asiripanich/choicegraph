@@ -146,6 +146,15 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: joint}
       lasts: year
+  external_joint_tour_identification:
+    description: >
+      Which joint tours leave the region (external_joint_tour_identification, from the SANDAG
+      ABM3 example's extensions). Sets tours.is_external_tour, which a destination step can
+      filter on. Its spec can read how far the nearest station on the region's edge is, from
+      the python step external.nearest_station.
+    choosers: tours
+    filter: chooser.tour_category == 'joint'
+    as: {is_external_tour: external}
   joint_tour_composition:
     description: >
       Whether each joint tour's party is adults, children or mixed (ActivitySim's

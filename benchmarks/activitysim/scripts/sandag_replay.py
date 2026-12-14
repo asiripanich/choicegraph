@@ -333,6 +333,9 @@ CHECKS = {
     "joint_tour_frequency_composition": numbered(
         "joint_tour_frequency_composition", "joint_tour_frequency_composition", "households"
     ),
+    "external_joint_tour_identification": plain(
+        "external_joint_tour_identification", "is_external_tour", "external", "tours"
+    ),
     "tour_mode_choice": mode("tour_mode_choice_simulate"),
 }
 

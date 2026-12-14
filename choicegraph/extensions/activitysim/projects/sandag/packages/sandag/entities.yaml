@@ -236,13 +236,18 @@ entities:
   tours:
     key: tour_id
     # vehicle_allocation: what a mile costs in the vehicle for driving alone, for two people and for more
-    attrs: [vehicle_occup_1_auto_operating_cost, vehicle_occup_2_auto_operating_cost, vehicle_occup_3_5_auto_operating_cost]
+    # is_external_tour: joint and non-mandatory tours that leave the region
+    attrs: [vehicle_occup_1_auto_operating_cost, vehicle_occup_2_auto_operating_cost, vehicle_occup_3_5_auto_operating_cost,
+            is_external_tour]
     derived:
       # annotate_tours_tour_mode_choice.csv's selected_vehicle: what a mile costs in the vehicle
       # the tour used, for its at-work subtours; none when it used no vehicle
       used_vehicle_1: tour_mode == 'DRIVEALONE' or tour_mode == 'PNR_LOC' or tour_mode == 'PNR_PRM' or tour_mode == 'PNR_MIX'
       used_vehicle_2: tour_mode == 'SHARED2' or tour_mode == 'KNR_LOC' or tour_mode == 'KNR_PRM' or tour_mode == 'KNR_MIX'
       vehicle_op_cost: where(used_vehicle_1, vehicle_occup_1_auto_operating_cost, where(used_vehicle_2, vehicle_occup_2_auto_operating_cost, where(tour_mode == 'SHARED3', vehicle_occup_3_5_auto_operating_cost, None)))
+      # joint and non-mandatory tours: a tour only to take children to or from school, not one
+      # that takes them on the way
+      is_pure_escort: where(tour_category == 'non_mandatory' and (school_esc_outbound == 'pure_escort' or school_esc_inbound == 'pure_escort'), True, False)
   jtfc_alts:                                    # joint_tour_frequency_composition_alternatives.csv
     key: alt
     attrs: []
