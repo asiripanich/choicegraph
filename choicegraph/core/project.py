@@ -65,9 +65,10 @@ from .choice import (
 from . import expr as cexpr
 from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
-from .decl import Declarations, PackageDecl, StepDecl, chunk_mb, load_package, step_model
+from .decl import OD_MATRICES, Declarations, LoopDecl, PackageDecl, StepDecl, chunk_mb, load_package, step_model
 from .extensions import find_kind, package_roots
-from .log import ChoiceLog
+from .log import LOOP_COLUMNS, ChoiceLog
+from .matrices import Msa, OdMatrices, sum_trips
 from .reasons import AUTO, Reasons, Scope, logging_reasons, parse_reasons, resolve_auto
 from .store import World
 
@@ -242,6 +243,8 @@ class Project:
         self._timetables: dict[tuple, object] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
         self._chains: dict[tuple, dict] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[tuple[int, str], ChoiceResult] = {}
+        self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
+        self._loop: _LoopState | None = None  # the loop running now
         # --option log.reasons=all sets whose reasons are kept for this run, over project and models
         override = data_options.pop(REASONS_OPTION, None)
         self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
@@ -296,19 +299,19 @@ class Project:
         pkg = self.declarations.packages.get(package)
         if pkg is None:
             raise KeyError(f"package {package!r} is not loaded; loaded: {self.packages}")
-        out = []
-        for step in pkg.steps:
-            ctx = StepContext(self, pkg, step, year, mode)
-            if step.kind == "python":
-                self._run_python(replace(ctx, contract=self.contract(step)))
+        self._matrices = {k: v for k, v in self._matrices.items() if k[0] == year}  # a year's own sums
+        out: list[ChoiceResult] = []
+        i = 0
+        while i < len(pkg.steps):
+            loop = pkg.loop_at(i)
+            if loop is not None:
+                out += self._run_loop(pkg, loop, year, mode)
+                i = loop.last + 1
                 continue
-            with (
-                chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
-                logging_reasons(self.reasons_scope(step, year)),
-            ):
-                result = self._run_model(ctx)
+            result = self._run_step(pkg, pkg.steps[i], year, mode)
             if result is not None:
                 out.append(result)
+            i += 1
         return out
 
     def reasons_setting(self, step: StepDecl) -> Reasons:
@@ -331,6 +334,86 @@ class Project:
 
     def reasons_scope(self, step: StepDecl, year: int) -> Scope:
         return Scope(self.reasons_setting(step), self.world, year)
+
+    def _run_step(self, pkg: PackageDecl, step: StepDecl, year: int, mode: str) -> ChoiceResult | None:
+        ctx = StepContext(self, pkg, step, year, mode)
+        if step.kind == "python":
+            self._run_python(replace(ctx, contract=self.contract(step)))
+            return None
+        if step.kind == OD_MATRICES:
+            self._run_od(ctx)
+            return None
+        with (
+            chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
+            logging_reasons(self.reasons_scope(step, year)),
+        ):
+            return self._run_model(ctx)
+
+    def _run_loop(self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str) -> list[ChoiceResult]:
+        """Run the loop's steps until the demand they sum stops changing or max_iterations.
+        Draws are keyed by step and chooser, not by iteration, so a chooser draws the same
+        numbers each time and choices move only when utilities move. The log keeps the last
+        iteration's choices (a re-run replaces a model's rows), one summary row per
+        iteration (log.loops) and the final averaged matrices (log.demand)."""
+        keep, state = self.keep_versions, _LoopState(loop)
+        self.keep_versions, self._loop = loop.keep_versions, state
+        out: list[ChoiceResult] = []
+        try:
+            for k in range(1, loop.max_iterations + 1):
+                state.begin(k)
+                out = []
+                for step in pkg.steps[loop.first : loop.last + 1]:
+                    result = self._run_step(pkg, step, year, mode)
+                    if result is not None:
+                        out.append(result)
+                change = state.change()
+                done = loop.demand_change is not None and change is not None and change < loop.demand_change
+                self.log.record_loop(
+                    run=self.run_id,
+                    year=year,
+                    loop=loop.name,
+                    iteration=k,
+                    demand_change=change,
+                    trips=state.trips(),
+                    skim_change=state.skim_change,
+                    converged=done,
+                    reported=state.reported,
+                )
+                if done:
+                    break
+        finally:
+            self.keep_versions, self._loop = keep, None
+        for name, msa in state.msa.items():
+            if msa.average is not None:
+                self.log.record_demand(self.run_id, year, msa.average)
+        return out
+
+    def _run_od(self, ctx: "StepContext") -> None:
+        step, year = ctx.step, ctx.year
+        o = step.options
+        where = f"{ctx.package.name}.{step.label}"
+        skims = self.world.skims_for(year)
+        if skims is None:
+            raise DataError(f"{where}: needs the year's skims for its zone order; the project has none for {year}")
+        table = o["from"]
+        if table not in self.declarations.entities:
+            raise SpecError(f"{where}: from: {table!r} is not a declared table")
+        key = self.declarations.entities[table].key
+        modes = None
+        if o.get("mode"):
+            model = o["mode"]
+            if model not in self.log.models:
+                raise DataError(f"{where}: mode model {model!r} has no choices in the log; run it before this step")
+            df = self.log.frame.filter(
+                (pl.col("model") == model) & (pl.col("year") == year) & (pl.col("run") == self.run_id)
+            )
+            if not df.height:
+                raise DataError(f"{where}: mode model {model!r} made no choices in {year}")
+            modes = self.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
+        raw = sum_trips(where, step.target, ctx.table(table), key, o, modes, np.asarray(skims.zone_ids))
+        if self._loop is not None and step.options.get("loop") == self._loop.loop.name:
+            raw = self._loop.add(raw)  # what later steps read: the average over the iterations
+        self._matrices[(year, step.target)] = raw
 
     def sandbox(self) -> "Project":
         """A project with the same packages, seed and skims and an empty world: a place to
@@ -852,6 +935,29 @@ class StepContext:
         folder = self.project.run_dir / "skims" / str(self.year) / f"iter_{cat.next_iteration(self.year):02d}"
         return SkimVersionWriter(self, folder, zone_ids)
 
+    def matrices(self, name: str) -> OdMatrices:
+        """The matrices an od_matrices step summed this year (inside a loop, their average
+        over the iterations so far), named under reads: as od_matrices.NAME."""
+        if self.contract is not None:
+            self.contract.read(f"od_matrices.{name}")
+        m = self.project._matrices.get((self.year, name))
+        if m is None:
+            raise DataError(
+                f"{self.package.name}.{self.step.label}: no od_matrices step has summed {name!r} in {self.year}"
+            )
+        return m
+
+    def report(self, **numbers: float) -> None:
+        """Numbers for this loop iteration's summary row in log.loops, such as the
+        assignment's final gap and vehicle hours: step.report(gap=3e-5, vehicle_hours=1.2e5)."""
+        state = self.project._loop
+        if state is None:
+            raise SpecError(f"{self.package.name}.{self.step.label}: report() is for a step inside a loop:")
+        for k, v in numbers.items():
+            if not k.isidentifier() or k in LOOP_COLUMNS:
+                raise SpecError(f"{self.step.label}: report() takes plain names other than {sorted(LOOP_COLUMNS)}")
+            state.reported[k] = float(v)
+
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         if self.contract is not None:
             self.contract.columns_of(entity, df, self.project.declarations.entities[entity].key, "attaches")
@@ -1004,6 +1110,13 @@ class SkimVersionWriter:
     def add(self, name: str, period: str | None, array) -> None:
         if self._ctx.contract is not None:
             self._ctx.contract.write_skim(name)
+        state = self._ctx.project._loop
+        if state is not None and period is not None:  # how far this skim moved, for the loop's summary
+            now = self._ctx.project.world.skims_for(self._ctx.year)
+            if now is not None and name in now.names() and period in now.periods():
+                moved = np.abs(np.asarray(array, np.float64) - now.matrix(name, period))
+                if moved.size:
+                    state.skim_change = max(state.skim_change or 0.0, float(np.nanmax(moved)))
         self._w.add(name, period, array)
 
     def __enter__(self) -> "SkimVersionWriter":
@@ -1060,6 +1173,40 @@ class DeclaredSkims:
 def open(root: str | Path, packages: list[str] | None = None, **options) -> Project:  # noqa: A001
     """Load a project folder: its packages, its base-year data and an empty log."""
     return Project(ProjectDecl.load(root), packages, **options)
+
+
+class _LoopState:
+    """What one running loop keeps between its iterations."""
+
+    def __init__(self, loop: LoopDecl):
+        self.loop = loop
+        self.msa: dict[str, Msa] = {}
+        self.iteration = 0
+        self.begin(0)
+
+    def begin(self, k: int) -> None:
+        self.iteration = k
+        self.moved = self.base = 0.0
+        self.skim_change: float | None = None
+        self.reported: dict[str, float] = {}
+
+    def add(self, raw: OdMatrices) -> OdMatrices:
+        msa = self.msa.setdefault(raw.name, Msa())
+        moved, base = msa.add(raw)
+        self.moved += moved
+        self.base += base
+        assert msa.average is not None
+        return msa.average
+
+    def change(self) -> float | None:
+        """Sum of |this iteration's trips - the previous average| over the previous
+        average's total trips, across the loop's matrices; None on the first iteration."""
+        if self.iteration < 2 or not self.msa:
+            return None
+        return self.moved / self.base if self.base else 0.0
+
+    def trips(self) -> float:
+        return sum(m.average.total() for m in self.msa.values() if m.average is not None)
 
 
 def load(folder: str | Path) -> Project:

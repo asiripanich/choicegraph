@@ -10,7 +10,8 @@ names are checked against the declarations before a run (`choicegraph lint`), th
 step's code is checked against the names (read with ast, not run), and the step
 gets a window on the world that refuses anything else while it runs.
 
-reads:   a table (persons), a measure (travel.logsum) or log, the choice log
+reads:   a table (persons), a measure (travel.logsum), log, the choice log, or
+         matrices an od_matrices step sums (od_matrices.demand)
 writes:  a table (tours: its rows, every column and every link it holds),
          a column (tours.tour_num), a link (tours.person), a measure of the
          step's own package (travel.logsum), log (choices recorded by the step)
@@ -27,7 +28,7 @@ from dataclasses import dataclass, field
 import polars as pl
 
 from ..spec import SpecError
-from .decl import Declarations, StepDecl
+from .decl import OD_MATRICES, Declarations, StepDecl
 
 LOG = "log"
 SKIMS = "skims"  # writes: skims.CAR_TIME
@@ -106,10 +107,17 @@ def contract(decl: Declarations, step: StepDecl, where: str) -> tuple[Contract, 
     label = f"{where} {step.label}" + (f" then {step.options['then']}" if step.kind == "model" else "")
     reads: set[str] = set()
     for name in step.options.get("reads") or []:
+        head, _, rest = name.partition(".")
         if name == LOG or name in decl.entities or name in decl.measures:
             reads.add(name)
+        elif head == OD_MATRICES:
+            if not any(st.kind == OD_MATRICES and st.target == rest for p in decl.packages.values() for st in p.steps):
+                problems.append(f"{label}: reads {name}, but no od_matrices step is named {rest!r}")
+            reads.add(name)
         else:
-            problems.append(f"{label}: reads {name!r}, which is not a table, a declared measure or log")
+            problems.append(
+                f"{label}: reads {name!r}, which is not a table, a declared measure, od_matrices.NAME or log"
+            )
     rows: set[str] = set()
     columns: dict[str, set[str]] = {}
     links: set[str] = set()
