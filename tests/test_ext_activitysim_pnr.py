@@ -73,7 +73,7 @@ def make(tmp_path):
     (pkg / "models" / "park_and_ride_lot_choice.yaml").write_text(SPEC)
     (pkg / "models" / "park_and_ride_lot_choice.csv").write_text(COEFS)
     (pkg / "package.yaml").write_text(
-        "package: trips\nskims: [DRIVE_TIME, TRANSIT_TIME]\nsteps:\n"
+        "package: trips\nsteps:\n"
         "  - use: activitysim.park_and_ride_lot_choice\n    spec: models/park_and_ride_lot_choice.yaml\n"
     )
     return tmp_path

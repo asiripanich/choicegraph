@@ -66,7 +66,7 @@ def make(tmp_path):
     for f in SPEC.iterdir():
         shutil.copy(f, pkg / "models" / f.name)
     (pkg / "package.yaml").write_text(
-        "package: trips\nskims: [SOV_FREE_DISTANCE]\nsteps:\n"
+        "package: trips\nsteps:\n"
         "  - use: activitysim.parking_location_choice\n    spec: models/parking_location_choice.yaml\n"
     )
     return tmp_path

@@ -1,0 +1,525 @@
+"""JSON Schemas for choicegraph's YAML files, and the check that lint runs with them.
+
+Five kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+a model spec (any YAML a step names with ``model:`` or ``spec:``) and an extension's
+``models.yaml``. Editors that read JSON Schema check and complete these files as you
+type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
+
+The schemas name every key the loaders read, so a key they don't know (a typo such as
+``nestz:``) is a lint problem with its file and line. Values that need more than a
+shape (expressions, alternatives, file names) are still checked by the loaders.
+
+:func:`check` runs a small checker that knows the parts of JSON Schema used here
+(type, properties, additionalProperties, required, enum, items, anyOf, if/then/else,
+minimum, $ref to $defs), so choicegraph needs no schema library.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import yaml
+
+from .spec import SpecError
+
+DRAFT = "http://json-schema.org/draft-07/schema#"
+KINDS = ("project", "package", "entities", "model", "extension_models")
+
+# ---------------------------------------------------------------- building blocks
+STR = {"type": "string"}
+NUM = {"type": "number"}
+INT = {"type": "integer"}
+BOOL = {"type": "boolean"}
+NAMES = {"anyOf": [STR, {"type": "array", "items": STR}], "description": "a name, or a list of names"}
+EXPR = {"type": ["string", "number", "boolean"], "description": "an expression"}
+EXPRS = {"type": "object", "additionalProperties": EXPR}
+ANY_MAP = {"type": "object"}
+AS = {
+    "type": ["string", "object", "null"],
+    "description": "the column the choice is written to, or {alternative: column} for yes/no flags",
+}
+CHUNK_MB = {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "memory budget in MB, or null"}
+
+
+def obj(props: dict, required: tuple = (), description: str = "") -> dict:
+    """A mapping that takes exactly these keys."""
+    out: dict = {"type": "object", "properties": props, "additionalProperties": False}
+    if required:
+        out["required"] = list(required)
+    if description:
+        out["description"] = description
+    return out
+
+
+def described(schema: dict, text: str) -> dict:
+    return {**schema, "description": text}
+
+
+REASONS = {
+    "anyOf": [
+        {"enum": ["all", "none", True, False]},
+        {
+            "type": "string",
+            "pattern": r"^\s*\d+(\.\d+)?\s*%\s*$",
+            "description": "all, none, or a percent such as 1%",
+        },
+        {"type": "object", "additionalProperties": {"type": ["integer", "array"], "items": INT}},
+    ],
+    "description": "whose reasons the choice log keeps: all, none, a percent such as 1%, or {households: [ids]}",
+}
+
+# ---------------------------------------------------------------- project.yaml
+_SKIM_ENTRY = {
+    "anyOf": [
+        described(STR, "the skim store folder"),
+        obj(
+            {
+                "store": described(STR, "the skim store folder"),
+                "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
+            },
+            ("store",),
+        ),
+    ]
+}
+PROJECT = obj(
+    {
+        "name": STR,
+        "packages": described({"type": "array", "items": STR}, "the packages, in the order they are read"),
+        "base_year": INT,
+        "seed": INT,
+        "data": described(STR, "the base-year data: a folder, or file.py:function"),
+        "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
+        "run": obj(
+            {
+                "base": {"type": "array", "items": STR},
+                "years": described(
+                    {"type": ["string", "integer", "array"]},
+                    "years after the base year: 2026-2040, 2031 or [2026, 2040]",
+                ),
+                "each_year": {"type": "array", "items": STR},
+            }
+        ),
+        "chunk_mb": CHUNK_MB,
+        "skims": {
+            "anyOf": [STR, {"type": "object", "additionalProperties": _SKIM_ENTRY}],
+            "description": "a skim store, or years to stores; each year reads the latest at or before it",
+        },
+        "log": obj({"reasons": REASONS}),
+    }
+)
+
+# ---------------------------------------------------------------- package.yaml and entities.yaml
+ENTITY = obj(
+    {
+        "key": described({"type": ["string", "array"]}, "the key column"),
+        "attrs": NAMES,
+        "derived": EXPRS,
+        "weight": described(BOOL, "rows carry a weight column (fractional mode)"),
+        "as": STR,
+        "links": {
+            "type": "object",
+            "additionalProperties": obj(
+                {
+                    "to": described(STR, "the entity the link points to"),
+                    "dated": BOOL,
+                    "many": BOOL,
+                    "back": described(STR, "the name of the rows that point here"),
+                },
+                ("to",),
+            ),
+        },
+    },
+    ("key",),
+)
+ENTITIES = {"type": "object", "additionalProperties": ENTITY}
+
+_STEP_COMMON = {
+    "description": STR,
+    "as": AS,
+    "link": STR,
+    "then": STR,
+    "with": described(ANY_MAP, "the kind's options"),
+    "choosers": STR,
+    "reads": NAMES,
+    "writes": NAMES,
+}
+MODEL_STEP = obj(
+    {"model": described(STR, "the spec file"), "kind": STR, "chunk_mb": CHUNK_MB, **_STEP_COMMON}, ("model",)
+)
+PYTHON_STEP = obj(
+    {"python": described(STR, "module.function in the package folder"), "skims": NAMES, **_STEP_COMMON},
+    ("python",),
+)
+USE_STEP = obj(
+    {
+        "use": described(STR, "<extension>.<model>"),
+        "spec": described(STR, "the project's spec file for it"),
+        "description": STR,
+        "with": ANY_MAP,
+        "chunk_mb": CHUNK_MB,
+    },
+    ("use", "spec"),
+)
+OD_STEP = obj(
+    {
+        "od_matrices": obj(
+            {
+                "name": STR,
+                "from": STR,
+                "mode": STR,
+                "origin": STR,
+                "destination": STR,
+                "period": {"anyOf": [STR, obj({"outbound": STR, "return": STR}, ("outbound", "return"))]},
+                "classes": STR,
+                "description": STR,
+            },
+            ("from", "origin", "destination", "classes"),
+        ),
+        "description": STR,
+    },
+    ("od_matrices",),
+)
+STEP = {"anyOf": [MODEL_STEP, PYTHON_STEP, USE_STEP, OD_STEP]}
+LOOP_STEP = obj(
+    {
+        "loop": obj(
+            {
+                "name": STR,
+                "max_iterations": {"type": "integer", "minimum": 1},
+                "average": obj({"matrices": {"enum": ["msa"]}}),
+                "until": obj({"demand_change": {"type": "number", "exclusiveMinimum": 0}}),
+                "keep_versions": {"anyOf": [{"type": "integer", "minimum": 1}, {"enum": ["all"]}]},
+                "steps": {"type": "array", "items": STEP},
+                "description": STR,
+            },
+            ("name", "max_iterations", "steps"),
+        )
+    },
+    ("loop",),
+)
+PACKAGE = obj(
+    {
+        "package": STR,
+        "description": STR,
+        "reads": described(NAMES, "measures this package reads from others"),
+        "publishes": {"type": "object", "additionalProperties": obj({"key": STR, "by": NAMES}, ("key",))},
+        "entities": ENTITIES,
+        "steps": {"type": "array", "items": {"anyOf": [*STEP["anyOf"], LOOP_STEP]}},
+    }
+)
+ENTITIES_FILE = obj({"entities": ENTITIES})
+
+# ---------------------------------------------------------------- model specs
+_UTILITY = {"anyOf": [EXPR, {"type": "array", "items": EXPR}]}
+CHOICE_SPEC = obj(
+    {
+        "model": described(STR, "the model's name"),
+        "unit": described(STR, "the table of choosers"),
+        "type": {"enum": ["mnl", "nested_logit"]},
+        "alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
+        "alternatives_from": {
+            "anyOf": [
+                described(STR, "the table the alternatives are rows of"),
+                obj({"grid": ANY_MAP, "columns": ANY_MAP}),
+            ]
+        },
+        "base": {"type": ["string", "integer"]},
+        "sets": {"type": "object", "additionalProperties": {"type": "array"}},
+        "utilities": {
+            "type": "object",
+            "additionalProperties": _UTILITY,
+            "description": "one utility per alternative or set, and all: for terms they share",
+        },
+        "availability": EXPRS,
+        "derived": EXPRS,
+        "coefficients": described(STR, "the coefficients CSV"),
+        "filter": EXPR,
+        "nests": {
+            "type": "object",
+            "additionalProperties": {
+                "anyOf": [STR, obj({"scale": STR, "members": NAMES}, ("scale", "members"))],
+            },
+        },
+        "od": {"type": "object", "additionalProperties": {"type": ["string", "number"]}},
+        "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
+        "logsums": {"type": "object", "additionalProperties": STR},
+        "sequence": obj(
+            {
+                "rounds": {},
+                "timetable": {},
+                "previous_by": {},
+                "carry": {},
+                "keep": {},
+                "inside": {},
+            },
+            ("rounds",),
+        ),
+        "sample": obj({"size": INT, "spec": STR}, ("size", "spec")),
+        "shadow_price": obj({"target": STR, "segment": STR}, ("target",)),
+        "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
+        "probabilities": obj(
+            {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},
+            ("table", "match"),
+        ),
+        "reasons": REASONS,
+    },
+    ("model", "unit"),
+    "a choice model: alternatives and their utilities, or a probabilities table",
+)
+ENTITY_SPEC = obj(
+    {
+        "model": STR,
+        "chooser": described(STR, "the choosing entity, optionally with a filter"),
+        "alternatives": STR,
+        "utility": _UTILITY,
+        "available": EXPR,
+        "capacity": obj(
+            {"supply": STR, "demand": STR, "balance": STR, "price": {}, "damping": NUM, "tol": NUM, "max_iter": INT},
+            ("supply",),
+        ),
+        "match": obj({"reply": EXPR, "by": NAMES}),
+        "coefficients": STR,
+        "parameters": {"type": "object", "additionalProperties": NUM},
+        "description": STR,
+        "reasons": REASONS,
+    },
+    ("model", "chooser", "alternatives", "utility"),
+    "a choice among another entity's rows (chooser: and utility:)",
+)
+JOINT_SPEC = obj(
+    {
+        "model": STR,
+        "type": {"enum": ["joint"]},
+        "group": STR,
+        "member": STR,
+        "member_alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
+        "member_model": described(STR, "the spec file beside this one"),
+        "order": {},
+        "member_type": STR,
+        "max_members": INT,
+        "max_cardinality": INT,
+        "interactions": {
+            "type": "array",
+            "items": obj(
+                {"alt": {"type": ["string", "integer"]}, "coef": STR, "types": {"type": "array"}, "all_members": INT}
+            ),
+        },
+        "interactions_min_group": INT,
+        "overflow_model": STR,
+        "constraint": STR,
+        "group_option": obj(
+            {
+                "label": STR,
+                "requires": STR,
+                "member_model": STR,
+                "terms": {"type": "array", "items": obj({"when": STR, "coef": STR}, ("when", "coef"))},
+                "skip_all_members": BOOL,
+            },
+            ("label",),
+        ),
+        "coefficients": STR,
+    },
+    ("model", "type", "group", "member", "member_alternatives", "member_model"),
+    "one alternative for every member of a group at once (type: joint)",
+)
+MODEL = {
+    "if": {"type": "object", "properties": {"type": {"const": "joint"}}, "required": ["type"]},
+    "then": JOINT_SPEC,
+    "else": {
+        "if": {"type": "object", "required": ["chooser"]},
+        "then": ENTITY_SPEC,
+        "else": CHOICE_SPEC,
+    },
+}
+
+# ---------------------------------------------------------------- an extension's models.yaml
+EXTENSION_MODELS = obj(
+    {
+        "models": {
+            "type": "object",
+            "additionalProperties": obj(
+                {
+                    "description": STR,
+                    "choosers": STR,
+                    "filter": STR,
+                    "as": AS,
+                    "link": STR,
+                    "kind": STR,
+                    "with": ANY_MAP,
+                },
+                ("choosers",),
+            ),
+        }
+    }
+)
+
+_BODIES = {
+    "project": PROJECT,
+    "package": PACKAGE,
+    "entities": ENTITIES_FILE,
+    "model": MODEL,
+    "extension_models": EXTENSION_MODELS,
+}
+TITLES = {
+    "project": "choicegraph project.yaml",
+    "package": "choicegraph package.yaml",
+    "entities": "choicegraph entities.yaml",
+    "model": "choicegraph model spec",
+    "extension_models": "choicegraph extension models.yaml",
+}
+
+
+def schema(kind: str) -> dict:
+    """The JSON Schema for one kind of file."""
+    return {"$schema": DRAFT, "title": TITLES[kind], **_BODIES[kind]}
+
+
+# ---------------------------------------------------------------- checking
+_TYPES = {
+    "object": dict,
+    "array": list,
+    "string": str,
+    "boolean": bool,
+    "null": type(None),
+}
+
+
+def _is(value, t: str) -> bool:
+    if t == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if t == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, _TYPES[t])
+
+
+def _kind_of(value) -> str:
+    for t in ("null", "boolean", "integer", "number", "string", "array", "object"):
+        if _is(value, t):
+            return {"object": "a mapping", "array": "a list", "null": "empty"}.get(t, f"a {t}")
+    return type(value).__name__
+
+
+def _path(path: tuple) -> str:
+    out = ""
+    for p in path:
+        out += f"[{p}]" if isinstance(p, int) else (f".{p}" if out else str(p))
+    return out
+
+
+def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
+    """(path, problem) for each way value breaks schema s."""
+    if "if" in s:
+        branch = s["then"] if not _problems(value, s["if"], path) else s.get("else", {})
+        return _problems(value, branch, path)
+    if "anyOf" in s:
+        tries = [_problems(value, b, path) for b in s["anyOf"]]
+        if any(not t for t in tries):
+            return []
+        # report the form whose required keys (or type) the value has, else name the forms
+        fits = [t for b, t in zip(s["anyOf"], tries, strict=True) if _fits(value, b)]
+        if len(fits) == 1:
+            return fits[0]
+        return [(path, s.get("description") or f"{_kind_of(value)} is not one of the forms this key takes")]
+    out: list[tuple[tuple, str]] = []
+    if "const" in s and value != s["const"]:
+        return [(path, f"must be {s['const']!r}")]
+    if "enum" in s and not any(value == e and type(value) is type(e) for e in s["enum"]):
+        return [(path, f"{value!r} is not one of {[e for e in s['enum']]}")]
+    types = s.get("type")
+    if types is not None:
+        types = [types] if isinstance(types, str) else types
+        if not any(_is(value, t) for t in types):
+            names = " or ".join({"object": "a mapping", "array": "a list"}.get(t, f"a {t}") for t in types)
+            return [(path, f"expected {names}, got {_kind_of(value)}")]
+    if _is(value, "number"):
+        if "minimum" in s and value < s["minimum"]:
+            out.append((path, f"must be {s['minimum']} or more"))
+        if "exclusiveMinimum" in s and value <= s["exclusiveMinimum"]:
+            out.append((path, f"must be above {s['exclusiveMinimum']}"))
+    if isinstance(value, str) and "pattern" in s:
+        import re
+
+        if not re.match(s["pattern"], value):
+            out.append((path, s.get("description") or f"{value!r} is not in the expected form"))
+    if isinstance(value, dict):
+        props = s.get("properties") or {}
+        for k in s.get("required") or []:
+            if k not in value:
+                out.append((path, f"needs {k}:"))
+        extra = s.get("additionalProperties", True)
+        for k, v in value.items():
+            k = str(k)
+            if k in props:
+                out += _problems(v, props[k], (*path, k))
+            elif extra is False:
+                allowed = ", ".join(sorted(props))
+                out.append(((*path, k), f"unknown key {k!r}; {_path(path) or 'the file'} takes {allowed}"))
+            elif isinstance(extra, dict):
+                out += _problems(v, extra, (*path, k))
+    if isinstance(value, list) and isinstance(s.get("items"), dict):
+        for i, v in enumerate(value):
+            out += _problems(v, s["items"], (*path, i))
+    return out
+
+
+def _fits(value, s: dict) -> bool:
+    """Whether value is the form s describes, before its details are checked."""
+    if "required" in s and isinstance(value, dict):
+        return all(k in value for k in s["required"])
+    t = s.get("type")
+    return t is not None and any(_is(value, x) for x in ([t] if isinstance(t, str) else t))
+
+
+def problems(data, kind: str) -> list[str]:
+    """How data, a parsed YAML file of this kind, breaks its schema: one line each,
+    starting with the key's dotted path."""
+    data = {} if data is None else data
+    return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, _BODIES[kind], ())]
+
+
+def check(path: str | Path, kind: str) -> list[str]:
+    """The schema problems of one file, each starting with file:line."""
+    from .yaml_lines import located
+
+    path = Path(path)
+    try:
+        data = yaml.safe_load(path.read_text())
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f"{path}:{mark.line + 1}" if mark is not None else str(path)
+        return [f"{where}: not valid YAML: {getattr(exc, 'problem', exc)}"]
+    return [str(located(SpecError(p), [path])) for p in problems(data, kind)]
+
+
+# ---------------------------------------------------------------- writing for editors
+GLOBS = {
+    "project": ["**/project.yaml"],
+    "package": ["**/package.yaml"],
+    "entities": ["**/entities.yaml"],
+    "model": ["**/models/**/*.yaml"],
+    "extension_models": [],
+}
+
+
+def write(folder: str | Path) -> dict[str, Path]:
+    """Write every kind's schema as <kind>.schema.json into folder."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for kind in KINDS:
+        f = folder / f"{kind}.schema.json"
+        f.write_text(json.dumps(schema(kind), indent=2) + "\n")
+        out[kind] = f
+    return out
+
+
+def vscode_settings(project: str | Path, files: dict[str, Path]) -> dict:
+    """The yaml.schemas setting of VS Code's YAML extension for these schema files."""
+    project = Path(project).resolve()
+    out = {}
+    for kind, f in files.items():
+        if GLOBS[kind]:
+            f = f.resolve()
+            out[f.relative_to(project).as_posix() if f.is_relative_to(project) else str(f)] = GLOBS[kind]
+    return {"yaml.schemas": out}
