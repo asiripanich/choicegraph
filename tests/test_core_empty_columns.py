@@ -15,9 +15,7 @@ model: {name}
 unit: {unit}
 filter: chooser.{column} {op} 'joint'
 alternatives: [go, stay]
-utilities:
-  go: [p.asc]
-  stay: [p.asc]
+utilities: [p.asc]
 coefficients: coef.csv
 """
 
