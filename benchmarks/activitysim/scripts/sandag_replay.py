@@ -50,22 +50,24 @@ def uniform(channel: str, step: str, ids, skip: int = 0) -> np.ndarray:
     return out
 
 
-def normal(channel: str, step: str, ids, skip: int = 0) -> np.ndarray:
-    """One standard normal draw per row, as ActivitySim's lognormal_for_df makes it."""
+def normals(channel: str, step: str, ids, n: int, skip: int = 0) -> np.ndarray:
+    """n standard normal draws per row, (rows, n): ActivitySim makes all the lognormal draws of a
+    preprocessor at once (assign.py), one after the other from the same seeded generator."""
     prng, base = np.random.RandomState(), _hash32(channel) + _hash32(step)
-    out = np.empty(len(ids))
+    out = np.empty((len(ids), n))
     for k, i in enumerate(ids):
         prng.seed((base + int(i)) % (1 << 32))
         prng.rand(skip)
-        out[k] = prng.normal()
+        out[k] = prng.normal(size=n)
     return out
 
 
 def wait_draws(channel: str, step: str, ids, skip: int = 0) -> dict[str, np.ndarray]:
     """The ride-hail draws of ABM3's mode choice preprocessor: taxi, ride-hail, then shared
-    ride-hail, each at the origin and the destination (choicegraph has no use for the last two)."""
+    ride-hail, each at the origin and the destination (choicegraph has no use for the last two).
+    The six move the offset of later draws on by six."""
     names = ("orig_taxi_draw", "dest_taxi_draw", "orig_tnc_draw", "dest_tnc_draw")
-    return {name: normal(channel, step, ids, skip + k) for k, name in enumerate(names)}
+    return dict(zip(names, normals(channel, step, ids, 6, skip).T, strict=False))
 
 
 def choose(probabilities: np.ndarray, u: np.ndarray) -> np.ndarray:
