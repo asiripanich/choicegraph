@@ -36,6 +36,7 @@ from __future__ import annotations
 import ast
 import copy
 import functools
+import operator
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -547,7 +548,9 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
             raise SpecError(f"{where}: alternative {a!r} must be a name, as it becomes the column probability_{a}")
         if not df.schema[a].is_numeric() or df[a].null_count() or (df[a] < 0).any():
             raise SpecError(f"{where}: column {a} of {file.name} must hold numbers of 0 or more in every row")
-    total = df.select(pl.sum_horizontal(alts)).to_series()
+    # one column after another: pl.sum_horizontal adds in an order that depends on its
+    # threads, so a total's last digit, and the probabilities, could change between runs
+    total = functools.reduce(operator.add, [df[c].cast(pl.Float64) for c in alts])
     if (total <= 0).any():
         raise SpecError(f"{where}: row {int((total <= 0).arg_true()[0]) + 2} of {file.name} has no probability above 0")
     rows = df.select(*given, *[(pl.col(a) / total).alias(f"probability_{a}") for a in alts])
