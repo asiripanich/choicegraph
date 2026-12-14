@@ -62,6 +62,10 @@ def build(docs: Path, root: Path) -> None:
         command("graph", "graph", project, "-o", "travel.html")
         command("coefficients", "coefficients", f"{project}/packages/travel/models/tour_mode.yaml", "asc")
         command("run", "run", project, "--out", "runs/travel")
+        lines = (out / "run.txt").read_text().splitlines()
+        (out / "run-short.txt").write_text(
+            "\n".join([*lines[:12], "...", *lines[-3:]]) + "\n"
+        )  # the first iteration, the end
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS})"])  # fmt: skip
         command("explain-shares", "explain", "runs/travel", "tour_mode", "--shares")
         one_year = cg.load(runs / "travel")

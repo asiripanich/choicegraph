@@ -5,9 +5,10 @@ sees nothing until it asks. `choicegraph run` shows them; a script does the same
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
-An end line gives the step's seconds and, from the operating system, the memory the process
-holds now and the most it has held so far. Both count pages of memory-mapped skims that are
-in memory, which other runs on the machine share.
+An end line gives the step's seconds and, from the operating system, three sizes: the memory
+that is the run's own; the same with the parts of files that are in memory, which are mostly
+memory-mapped skims that other runs on the machine share; and the most of the two together
+so far (the system keeps no peak of the first).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import NamedTuple
 
 logger = logging.getLogger("choicegraph.run")
 
@@ -31,32 +33,40 @@ class _MacUsage(ctypes.Structure):  # rusage_info_v0 in macOS's sys/resource.h
     ]
 
 
-def memory() -> tuple[int | None, int | None]:
-    """(bytes of memory the process holds now, the most it has held); None where unknown."""
+class Memory(NamedTuple):
+    """Bytes the process holds; None where the system doesn't say."""
+
+    own: int | None = None  # without the files mapped into memory
+    total: int | None = None  # with them
+    peak: int | None = None  # the most total has been
+
+
+def memory() -> Memory:
     if sys.platform == "win32":
-        return None, None
+        return Memory()
     import os
     import resource
 
-    now = None
+    own = total = None
     if sys.platform == "darwin":
         usage = _MacUsage()
         if ctypes.CDLL(None).proc_pid_rusage(os.getpid(), 0, ctypes.byref(usage)) == 0:
-            now = int(usage.resident)
+            own, total = int(usage.footprint), int(usage.resident)
     else:
         try:
             with open("/proc/self/statm") as f:
-                now = int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+                _, resident, shared = (int(x) * os.sysconf("SC_PAGE_SIZE") for x in f.read().split()[:3])
+            own, total = resident - shared, resident
         except OSError:  # a Unix without /proc
             pass
     unit = 1 if sys.platform == "darwin" else 1024  # ru_maxrss is in bytes on macOS, KB elsewhere
-    return now, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit
+    return Memory(own, total, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * unit)
 
 
 def _memory_text() -> str:
-    now, peak = memory()
-    parts = [f"{n / 1e9:.2f} GB {what}" for n, what in ((now, "in memory"), (peak, "peak")) if n is not None]
-    return "".join(f", {p}" for p in parts)
+    m = memory()
+    sizes = ((m.own, "own memory"), (m.total, "with mapped files"), (m.peak, "peak"))
+    return "".join(f", {n / 1e9:.2f} GB {what}" for n, what in sizes if n is not None)
 
 
 @contextmanager

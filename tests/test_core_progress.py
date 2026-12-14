@@ -1,11 +1,13 @@
 """The progress log: a line when a step starts and one when it ends."""
 
 import logging
+import mmap
 import re
 import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import choicegraph
@@ -67,5 +69,18 @@ def test_nothing_is_printed_until_asked(capsys):
 
 @pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="memory is read on macOS and Linux")
 def test_memory_is_in_bytes():
-    now, peak = memory()
-    assert 10e6 < now < 1e12 and 10e6 < peak < 1e12
+    m = memory()
+    assert all(10e6 < n < 1e12 for n in m)
+
+
+@pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="memory is read on macOS and Linux")
+def test_mapped_files_are_not_own_memory(tmp_path):
+    size = 200_000_000
+    with open(tmp_path / "skim", "wb") as f:
+        f.write(bytes(size))
+    before = memory()
+    mapped = np.memmap(tmp_path / "skim", dtype=np.uint8, mode="r")
+    assert mapped[:: mmap.PAGESIZE].sum() == 0  # touch every page
+    after = memory()
+    assert after.total - before.total > 0.8 * size
+    assert after.own - before.own < 0.2 * size

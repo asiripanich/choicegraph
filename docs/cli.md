@@ -168,8 +168,9 @@ With `--out` the folder holds the world, the choice log and each package's
 Each step prints a line when it starts and one when it ends, with:
 
 - its time, and the rows it logged if it makes choices,
-- the memory the process holds now and the most it has held so far (macOS and Linux). Both
-  count the parts of the skim files that are in memory, which runs on one machine share,
+- on macOS and Linux, the run's own memory, the same with mapped files, and the peak so far.
+  Mapped files are mostly [skims](skims.md), which runs on one machine share, so the first
+  number is what each further run adds. The peak counts mapped files too,
 - inside a [loop](models/loops.md), the iteration. Each iteration ends with a line of its
   own that says how far demand moved.
 
