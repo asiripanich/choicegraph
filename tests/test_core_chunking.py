@@ -75,6 +75,40 @@ def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
     assert small.equals(whole)
 
 
+def test_choosers_of_one_group_stay_in_one_chunk():
+    df = pl.DataFrame({"tour": [1, 1, 2, 2, 2, 2, 3, 4, 4]})
+    parts = [c["tour"].to_list() for c in choice._chunks(df, 3, "tour")]
+    assert parts == [[1, 1], [2, 2, 2, 2], [3, 4, 4]]  # tour 2 alone is over 3 rows
+    assert [c.height for c in choice._chunks(df, 1, "tour")] == [2, 4, 1, 2]
+    assert [c.height for c in choice._chunks(df, 100, "tour")] == [9]
+    assert [c.height for c in choice._chunks(df, 4, None)] == [4, 4, 1]
+
+
+def test_any_chunk_size_gives_the_same_reasons(tmp_path):
+    def run(root):
+        # old is 0 for most persons, so for every person of many chunks
+        mode = root / "packages" / "travel" / "models" / "mode.yaml"
+        mode.write_text(
+            mode.read_text().replace(
+                "utilities: [walks * p.b_age * chooser.age]",
+                "utilities: [walks * p.b_age * chooser.age, walks * p.b_old * (chooser.age > 68)]",
+            )
+        )
+        coef = mode.with_name("coef.csv")
+        coef.write_text(coef.read_text() + "b_old,-1\n")
+        cg = choicegraph.open(root)
+        cg.run("travel", 2025)
+        return cg.log
+
+    whole, small = run(_project(tmp_path / "whole")), run(_project(tmp_path / "small", chunk=0.001))
+    order = ["model", "key", "option", "term"]
+    assert small.reasons.sort(order).equals(whole.reasons.sort(order))
+    old = whole.reasons.filter(model="mode", term="b_old")
+    assert 0 < old.height <= 40  # only the persons it moves have a row
+    terms = whole.where(model="mode").explain().terms
+    assert terms.filter(term="b_old")["mean"].item() == pytest.approx(old["value"].sum() / 2000)  # over every person
+
+
 def test_reasons_tell_the_size_term_from_the_sample_correction(tmp_path):
     cg = choicegraph.open(_project(tmp_path, chunk=0.001))
     cg.run("travel", 2025)
