@@ -158,7 +158,9 @@ def _log_stable(alpha: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.where(one, 0.0, out)
 
 
-def error_terms(ids, keys: np.ndarray, stream: StepStream, nests: NestKeys | None = None) -> np.ndarray:
+def error_terms(
+    ids: np.ndarray | Sequence[int], keys: np.ndarray, stream: StepStream, nests: NestKeys | None = None
+) -> np.ndarray:
     """The error term of every row and column, (n, J): what pick_with_errors adds to the
     utilities. For looking at a few choosers (explain); a pick of many never builds it."""
     ids = np.asarray(ids).astype(np.uint64)

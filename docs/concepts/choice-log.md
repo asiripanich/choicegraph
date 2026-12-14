@@ -103,10 +103,12 @@ chose and its probability, and for one choice it says so in the first line:
 
 A choice made with error terms (`method: eet`) also says how far ahead of the runner-up
 it came, as in `tour_id 584 chose shared_ride (p 0.489, ahead by 0.31)`. A small margin
-marks a chooser who a small change to the utilities would move. For the error terms
-themselves, bind the model and ask for one chooser with the stream the step drew from:
-`bound.explain(584, errors=streams.step("tour_mode@2026"))` adds each alternative's
-error term and its utility plus error, which is highest for the alternative chosen.
+marks a chooser who a small change to the utilities would move. The engine can show the
+error terms themselves. On a model bound to its choosers (`compile_model(...).bind(...)`),
+`bound.explain(584, errors=stream)` adds each alternative's error term and its utility
+plus error, which is highest for the alternative chosen. `stream` is the one the choice
+drew from: for a project step, `project.streams.step("tour_mode@2026")`, the model's name
+and the year.
 
 Reasons of 1 or more print with one decimal and smaller ones with two significant
 digits. Each is named after its coefficient, apart from:

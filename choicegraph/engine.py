@@ -741,6 +741,7 @@ class BoundModel:
         self.ids = choosers[self.id_col].to_numpy()
         self.n = choosers.height
         self._cache: dict[tuple, Any] = {}
+        self._draws = draws  # kept so explain can draw one chooser's sample again
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None
@@ -1413,8 +1414,13 @@ class BoundModel:
         errors: the stream a choice with explicit error terms drew from (pick_with_errors).
         Each available alternative then gets two more rows: its error term, and
         "= utility + error", which is highest for the alternative the chooser took."""
+        # a sample is keyed by chooser, so the chooser alone draws the sample they had
         one = self.compiled.bind(
-            self.ctx, self.choosers.filter(pl.col(self.id_col) == chooser_id), apply_filter=False, shadow=self.shadow
+            self.ctx,
+            self.choosers.filter(pl.col(self.id_col) == chooser_id),
+            apply_filter=False,
+            shadow=self.shadow,
+            draws=self._draws,
         )
         rows = []
         template = bool(self.spec.alternatives_from)

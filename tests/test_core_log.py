@@ -114,8 +114,15 @@ def test_explain_says_how_far_ahead_an_error_term_choice_came(world):
     log = ChoiceLog(world)
     _modes(log, margin=[0.25, np.inf, np.nan, 1.5])  # one option only, then no margin
     assert log.frame["margin"].to_list() == [0.25, np.inf, None, 1.5]
-    assert log.where(model="tour_mode", key=4).explain().text.startswith("tour_id 4 chose bus (p 0.3, ahead by 1.5);")
-    lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
+    _modes(log, year=2027, margin=[0.139, 1005.4, 12.34, 1e-4])
+    lines = log.where(model="tour_mode", year=2027, option="walk").explain().text.splitlines()[1:]
+    assert lines == ["  tour_id 2 chose walk (p 0.4, ahead by 1,005)", "  tour_id 3 chose walk (p 0.6, ahead by 12.3)"]
+    assert (
+        log.where(model="tour_mode", year=2026, key=4)
+        .explain()
+        .text.startswith("tour_id 4 chose bus (p 0.3, ahead by 1.5);")
+    )
+    lines = log.where(model="tour_mode", year=2026, option="walk").explain().text.splitlines()[1:]
     assert lines == ["  tour_id 2 chose walk (p 0.4)", "  tour_id 3 chose walk (p 0.6)"]
 
 

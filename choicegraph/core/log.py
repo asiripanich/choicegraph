@@ -616,7 +616,9 @@ class LogQuery:
             if alts is not None and world is not None and alts in world.decl.entities:
                 label = f"{world.decl.entities[alts].key} {label}"  # chose zone_id 423
             where = " ".join(str(x) for x, show in ((model, many_models), (year, many_years)) if show)
-            ahead = "" if margin is None or not np.isfinite(margin) else f", ahead by {margin:.3g}"
+            ahead = ""
+            if margin is not None and np.isfinite(margin):  # 0.139, 12.3, 1,005: no exponents
+                ahead = f", ahead by {margin:,.0f}" if margin >= 1000 else f", ahead by {margin:.3g}"
             lines.append(f"{where + ': ' if where else ''}{name} {key} chose {label} (p {prob:.3g}{ahead})")
         return lines
 
