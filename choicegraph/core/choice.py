@@ -414,6 +414,8 @@ class ChoiceResult:
 def _reasons(X, beta, fixed, P, rows, cols, names, fixed_name: str, extra: dict | None = None) -> pl.DataFrame:
     """Per logged row, each term's value at the option minus its expected value.
     Only the choosers in rows are summed over, so a sampled log costs a sample's work.
+    A term that adds nothing to a row is left out of it, whatever it does in other rows,
+    so the rows do not depend on which choosers run together (chunked).
     fixed_name: what to call fixed, the terms without a coefficient (_fixed_name)."""
     need, inv = np.unique(rows, return_inverse=True)
     Pn = P[need]
@@ -431,16 +433,22 @@ def _reasons(X, beta, fixed, P, rows, cols, names, fixed_name: str, extra: dict 
         else:
             v = vals[cols] - P[rows] @ vals if by_alt else vals
         cols_out[n] = cols_out.get(n, 0) + v
-    n = len(rows)
-    # choosers with one alternative each have zeros only: kept, so they count as explained
-    keep = {k: v for k, v in cols_out.items() if np.any(np.abs(v) > 0)} or cols_out or {fixed_name: np.zeros(n)}
+    found = [(np.flatnonzero(v), v) for v in cols_out.values()]
+    # a chooser with one alternative has zeros only: it keeps one, so it counts as explained
+    bare = np.ones(len(rows), dtype=bool)
+    for at_, _ in found:
+        bare[at_] = False
+    found.append((np.flatnonzero(bare), np.zeros(len(rows))))
+    terms = [*cols_out, names[0] if names else fixed_name]
     return pl.DataFrame(
         {
-            "row": np.tile(np.arange(n), len(keep)),
+            "row": np.concatenate([at_ for at_, _ in found]),
             # gathered from the few names: string views share one buffer, where a numpy
             # string array would hold n copies at the longest name's width
-            "term": pl.Series(list(keep), dtype=pl.String).gather(np.repeat(np.arange(len(keep)), n)),
-            "value": np.concatenate(list(keep.values())),
+            "term": pl.Series(terms, dtype=pl.String).gather(
+                np.repeat(np.arange(len(terms)), [len(at_) for at_, _ in found])
+            ),
+            "value": np.concatenate([v[at_] for at_, v in found]),
         }
     )
 

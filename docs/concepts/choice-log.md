@@ -23,7 +23,8 @@ fractional run:
 
 A second table, the **reasons**, holds for each chosen option and utility term the
 term's value at the chosen option minus its probability-weighted mean over all
-options. That is what `explain` reads.
+options. A term that adds nothing to a choice has no row for it. That is what `explain`
+reads, and it counts a missing term as zero.
 
 ## Whose reasons are kept
 
