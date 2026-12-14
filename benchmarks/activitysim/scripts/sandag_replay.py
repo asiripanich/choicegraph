@@ -1005,7 +1005,8 @@ def purpose(run: Replay, model: str) -> tuple[int, int]:
 def _redo(bound, values: dict) -> None:
     """Work out a bound model's utilities again with these values in place of what it read."""
     bound._cache = dict(values)
-    bound.X, bound.fixed, bound.avail = bound._design()
+    bound._U0 = None
+    bound.fixed, bound.avail = bound._accumulate()
 
 
 def mode_logsums_of_abm3(bound, on: dict[str, np.ndarray]) -> None:
