@@ -107,7 +107,24 @@ def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed():
     )
     kernels, refused = find([dest, object()])  # a model with no sub-models, such as a joint model's, is skipped
     assert [k.models for k in kernels] == [["tour_mode", "again"]]
-    assert list(refused) == ["odd"] and "dp.dist" in refused["odd"]
+    assert list(refused) == ["work_destination", "odd"] and "dp.dist" in refused["odd"]
+    assert "logsum" in refused["work_destination"]  # its own utilities read the logsum: NumPy until B3
+
+
+def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model():
+    table = parse_spec(
+        {"model": "pick", "unit": "tours", "od": OD, "alternatives_from": "zones", "alternatives": ["zone"],
+         "utilities": ["p.b * dest.jobs"]}
+    )  # fmt: skip
+    nested = compile_model(
+        load_spec(SPECS / "work_destination.yaml"), submodels={"@sample": compile_model(table, {"b": 0.1})}
+    )
+    own = compile_model(table, {"b": 0.1})
+    kernels, refused = find([own, nested])
+    assert [k.models for k in kernels] == [["pick", "work_destination@sample"]] and kernels[
+        0
+    ].what == "utilities over a table"
+    assert list(refused) == ["work_destination"]
 
 
 @pytest.mark.slow
@@ -143,16 +160,18 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     assert cli(["compile", str(MTC), "--list"]) == 0
     out = capsys.readouterr().out
     assert "tour_mode_choice: 21 alternatives" in out and "trip_mode_out, trip_mode_back: 21 alternatives" in out
+    assert "vehicle_type_choice: utilities over a table" in out and "non_mandatory_tour_frequency: utilities" in out
 
     from choicegraph import compile_kernels
 
     def pretend(kernels, processes=None):
-        assert processes == 2 and len(kernels) == 2
+        assert processes == 2 and len(kernels) == 12
         for k in kernels:
             yield compile_kernels.Result(k, 1.5, True)
 
     monkeypatch.setattr(compile_kernels, "compile_all", pretend)
     assert cli(["compile", str(MTC), "--processes", "2"]) == 0
     out = capsys.readouterr().out
-    assert "2 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
-    assert "2 of 2 kernels compiled" in out
+    assert "12 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
+    assert "vehicle_type_choice: compiled in 1.5 s" in out and "trip_destination@sample: compiled" in out
+    assert "12 of 12 kernels compiled" in out

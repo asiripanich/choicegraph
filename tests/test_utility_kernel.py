@@ -9,6 +9,7 @@ import sys
 import types
 from pathlib import Path
 
+import numba
 import numpy as np
 import polars as pl
 import pytest
@@ -22,7 +23,7 @@ from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
 from choicegraph.kernel_report import KernelRefused, collecting  # noqa: E402
 from choicegraph.logsum_plan import NotPlanned  # noqa: E402
 from choicegraph.utility_numba import source  # noqa: E402
-from choicegraph.utility_plan import plan_utilities  # noqa: E402
+from choicegraph.utility_plan import plan_utilities, utility_inputs  # noqa: E402
 from test_utility_plan import CASES, COEFS, OD, _drawn, _model, _spec, ctx  # noqa: E402, F401
 from test_zone_sampling import PLACE, _dest, _mode, _sampler  # noqa: E402
 
@@ -296,3 +297,25 @@ def test_the_compiled_kernel_gives_the_engines_utilities(ctx, monkeypatch, name)
     model = _model(CASES[name], availability="dest.jobs > 1000")
     _equal(*_both(model, ctx))
     _equal(*_both(model, ctx, drawn=_drawn(40, 8)))
+
+
+# ---------------------------------------------------------------- the compile command
+def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
+    """Numba compiles for types: a kernel warmed by `choicegraph compile` for other types
+    than a run's would compile again in the run."""
+    model = _model(CASES["outbound"])
+    plan = plan_utilities(model.spec)
+    seen: list = []
+    monkeypatch.setattr(utility_numba, "_compile_once", lambda c, name, m, args: seen.append(args) or (0.0, False))
+    monkeypatch.setattr(utility_numba, "_load", _plain)
+    utility_numba.warm(plan)
+    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
+    shape = bound.n, bound.J
+    utility_numba.kernel(plan)(
+        utility_inputs(plan, bound), np.empty(shape), np.empty(shape), np.empty(shape, dtype=bool)
+    )
+    warm_args, run_args = seen[0], seen[1]  # the warm-up, and the first part of the run
+    assert plan.legs and len(warm_args[8]) == len(run_args[8]) == len(plan.legs)
+    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9:])]  # noqa: E731
+    assert types_of(warm_args) == types_of(run_args)
+    assert str(numba.typeof(warm_args[8][0])) == "readonly array(float32, 2d, C)"  # a skim store's
