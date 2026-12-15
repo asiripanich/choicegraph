@@ -296,7 +296,7 @@ def test_a_value_over_a_nullable_column_plans_and_matches_numpy(ctx, plain):
     with_flag = DataContext(
         {**ctx.tables, "tours": tours.with_columns(flag)}, ctx.ids, ctx.relations, ctx.skims, ctx.zones
     )
-    m = _model({"a": "p.b * (not chooser.flag) * od.asym", "z": "p.b * where(not chooser.flag, do.asym, 2)"})
+    m = _model(["is_a * p.b * (not chooser.flag) * od.asym", "is_z * p.b * where(not chooser.flag, do.asym, 2)"], **A_Z)
     tours = with_flag.table("tours")
     zone_ids, row, zone = _every_pair(with_flag, tours.height)
     got = m.kernel_logsums(with_flag, tours, row, zone_ids, zone)
@@ -312,30 +312,27 @@ def test_a_null_itself_is_refused_where_it_would_read_as_a_number(ctx):
     with_flag = DataContext(
         {**ctx.tables, "tours": tours.with_columns(flag)}, ctx.ids, ctx.relations, ctx.skims, ctx.zones
     )
-    m = _model({"a": "p.b * where(chooser.flag, od.dist, 1)", "z": "p.b * 0"})
+    m = _model(["is_a * p.b * where(chooser.flag, od.dist, 1)", "is_z * p.b * 0"], **A_Z)
     zone_ids, row, zone = _every_pair(with_flag, with_flag.table("tours").height)
     assert m.kernel_logsums(with_flag, with_flag.table("tours"), row, zone_ids, zone) is None
 
 
 def test_text_in_a_value_is_still_refused():
-    m = _model({"a": "p.b * where(od.dist > 1, chooser.purpose, 'x')", "z": "p.b * 0"})
+    m = _model(["is_a * p.b * where(od.dist > 1, chooser.purpose, 'x')", "is_z * p.b * 0"], **A_Z)
     with pytest.raises(NotPlanned, match="not a number|text"):
         plan_logsums(m.spec)
 
 
 def test_two_names_for_one_spec_share_one_source():
     def plan(name):
-        return plan_logsums(
-            parse_spec(
-                {
-                    "model": name,
-                    "unit": "tours",
-                    "od": OD,
-                    "alternatives": ["a", "z"],
-                    **per_alternative({"a": ["p.b * od.dist"], "z": ["0 * p.b"]}),
-                }
-            )
-        )
+        spec = {
+            "model": name,
+            "unit": "tours",
+            "od": OD,
+            "utilities": ["is_a * p.b * od.dist", "is_z * p.b * 0"],
+            **A_Z,
+        }
+        return plan_logsums(parse_spec(spec))
 
     one, two = plan("trip_mode_out"), plan("trip_mode_back")
     assert one.model != two.model
