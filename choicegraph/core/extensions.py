@@ -29,9 +29,9 @@ Model kinds
 An extension can also supply model kinds: library code that runs a model step
 whose spec the project owns, for choices YAML alone cannot run (sampled
 destination choice with size terms, choices that make rows). The extension
-module lists them in ``KINDS``::
+module lists them in ``KINDS``, each a ``Kind``::
 
-    KINDS = {"location": location.run}
+    KINDS = {"location": Kind(run=location, plain=True)}
 
 and a project's step names one as ``<extension>.<kind>``::
 
@@ -39,14 +39,14 @@ and a project's step names one as ``<extension>.<kind>``::
       kind: activitysim.location
       with: {shadow_pricing: {method: simulation}}   # the kind's own options
 
-A kind is called as ``run(step, model, compiled)`` with the step context, the
-parsed spec and the compiled model, and returns the ChoiceResult that the
-project logs (and applies ``as:``, ``link:`` and ``then:`` to) like any model's.
+A kind's ``run(step, model, compiled)`` gets the step context, the parsed spec and
+the compiled model, and returns the ChoiceResult that the project logs (and applies
+``as:``, ``link:`` and ``then:`` to) like any model's.
 
 A kind that chooses nothing (zone accessibility, say) writes its columns with
-``step.attach`` and returns None; the step then logs nothing. Such a kind says
-which columns it writes, for lint and the graph, with a ``writes(model)``
-attribute on its function that returns ``{entity: [column, ...]}``.
+``step.attach`` and returns None; the step then logs nothing. It is declared with
+``chooses=False``, and says which columns it writes, for lint and the graph, with
+``writes(model, options)``, which returns ``{entity: [column, ...]}``.
 
 Spec types
 ----------
@@ -95,8 +95,10 @@ from __future__ import annotations
 
 import importlib
 import importlib.metadata
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .._yaml import load_yaml
 from ..spec import SpecError
@@ -106,6 +108,49 @@ if TYPE_CHECKING:
 
 GROUP = "choicegraph.packages"
 _BUILTIN = Path(__file__).resolve().parent.parent / "extensions"
+
+
+Touches = Callable[[Any, dict[str, Any]], dict[str, list[str]]]
+
+
+@dataclass(frozen=True)
+class Kind:
+    """A model kind: code that runs a model step whose spec the project owns.
+
+    `run(step, model, compiled)` returns the ChoiceResult to log, or None for a kind
+    that only writes columns (then `chooses` is False). `writes(model, options)` and
+    `reads(model, options)` name what the kind touches besides its spec and its choice,
+    as `{entity: [column or link, ...]}` (`"*"` for new rows), given the parsed spec and
+    the step's `with:` options; lint, the graph and key numbering use them. `plain` says
+    the kind makes one plain choice per chooser, so `cg.model` may score it alone."""
+
+    run: Callable[..., Any]
+    writes: Touches | None = None
+    reads: Touches | None = None
+    chooses: bool = True
+    plain: bool = False
+
+    def touches(self, side: str, model: Any, options: dict[str, Any]) -> dict[str, list[str]]:
+        """What the kind says it `reads` or `writes` for this model and these options, or {}
+        when it says nothing. A kind that fails, or answers in the wrong shape, is a spec
+        error naming the kind, never silence."""
+        says = getattr(self, side)
+        if says is None:
+            return {}
+        what = f"{side}() of kind {getattr(self.run, '__name__', self.run)!r}"
+        try:
+            found = says(model, options)
+        except SpecError:
+            raise
+        except Exception as exc:  # a kind is the extension's code: report whatever it raised
+            raise SpecError(f"{what} failed: {type(exc).__name__}: {exc}") from exc
+        ok = isinstance(found, dict) and all(
+            isinstance(k, str) and isinstance(v, (list, tuple)) and all(isinstance(c, str) for c in v)
+            for k, v in found.items()
+        )
+        if not ok:
+            raise SpecError(f"{what} returned {found!r}; it returns {{entity: [column, ...]}}")
+        return {k: list(v) for k, v in found.items()}
 
 
 def installed() -> dict[str, Path]:
@@ -156,14 +201,19 @@ def _extension_attr(what: str, name: str, attr: str, example: str) -> tuple[str,
     return part, getattr(mod, attr, {}) or {}
 
 
-def find_kind(name: str):
-    """The callable of a model kind named `<extension>.<kind>`."""
+def find_kind(name: str) -> Kind:
+    """The Kind of a model kind named `<extension>.<kind>`."""
     kind, kinds = _extension_attr("kind", name, "KINDS", "activitysim.location")
     if kind not in kinds:
         raise SpecError(
             f"kind {name!r}: extension {name.partition('.')[0]} has no kind {kind!r} (kinds: {sorted(kinds)})"
         )
-    return kinds[kind]
+    found = kinds[kind]
+    if not isinstance(found, Kind):
+        raise SpecError(
+            f"kind {name!r}: KINDS[{kind!r}] of extension {name.partition('.')[0]} is a {type(found).__name__}, not a Kind"
+        )
+    return found
 
 
 def find_spec_type(name: str) -> type[ExtensionModel]:

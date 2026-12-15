@@ -82,10 +82,11 @@ steps:
     with: {shadow_pricing: {method: simulation}}   # the kind's own options
 ```
 
-The extension module lists its kinds in `KINDS = {"location": run}`; each is called as
-`run(step, model, compiled)` and returns the choice result, which is logged and used by
-`as:`, `link:` and `then:` like any model's. `choicegraph graph` shows the kind on the
-model's box and lint reports a kind that no installed extension has.
+The extension module lists its kinds in `KINDS = {"location": Kind(run=location)}`; a
+`Kind` is `run(step, model, compiled)`, which returns the choice result (logged and used by
+`as:`, `link:` and `then:` like any model's), and optionally `writes`, `reads`, `chooses` and
+`plain`. `choicegraph graph` shows the kind on the model's box, and lint reports a kind that
+no installed extension has, or whose `writes` or `reads` fails.
 
 ## Running the tests
 

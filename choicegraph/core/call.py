@@ -472,7 +472,7 @@ def open_call(project: Project, name: str, year: int | None, sample: int | str |
     pkg, step = project.step(name)
     model, compiled = project.compiled(step)
     kind = step.options.get("kind")
-    plain_kind = kind is None or getattr(find_kind(kind), "plain", False)  # a kind may say it is one
+    plain_kind = kind is None or find_kind(kind).plain
     entity = None
     if isinstance(model, EntityChoice):
         if model.match is not None:
