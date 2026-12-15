@@ -108,7 +108,7 @@ def test_steps_after_a_model_that_wrote_what_it_reads_are_named(loop, tmp_path):
     cg.simulate()
     with pytest.warns(UserWarning, match=r"persons\.age \(written by s:travel:\d\)"):
         m = cg.model("tour_mode")
-        m.choosers
+        assert m.choosers.height > 0  # the warning comes with the first read of the tables
     assert len(m.warnings) == 1
 
 
