@@ -3,21 +3,17 @@ alternative, blank cells, and the index rules (* per key, a|b lists, work/walk k
 most specific row wins)."""
 
 import ast
-import sys
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "examples")]
 
-from choicegraph import SpecError, compile_model, load_coefficients, parse_spec  # noqa: E402
-from choicegraph.cli import main as cli  # noqa: E402
-from choicegraph.engine import BoundModel  # noqa: E402
-from choicegraph.spec import Ref  # noqa: E402
-from toy_data import build_context  # noqa: E402
+from choicegraph import SpecError, compile_model, load_coefficients, parse_spec
+from choicegraph.cli import main as cli
+from choicegraph.engine import BoundModel
+from choicegraph.spec import Ref
+from toy_data import build_context
 
 ALTS = ["car", "bus", "walk"]
 TERMS = ["p.asc[hh.income_group, alt]", "p.b_cars[alt] * hh.cars", "p.b_cost * (hh.cars + 1) * 2"]

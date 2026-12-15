@@ -6,30 +6,12 @@ period and on the return direction at the outbound period, so it needs all four 
 import numpy as np
 import pytest
 
-from per_alternative import per_alternative
-
 from choicegraph import SpecError, compile_model, parse_spec
-from test_return_leg import OD, _expected, ctx  # noqa: F401  (fixture)
-
-
-def _model(utilities, **extra):
-    spec = parse_spec(
-        {
-            "model": "legs",
-            "unit": "tours",
-            "od": OD,
-            "alternatives": list(utilities),
-            **per_alternative({a: [u] for a, u in utilities.items()}),
-            **extra,
-        }
-    )
-    return compile_model(spec, {"b": 1.0})
+from test_return_leg import OD, _expected, ctx, leg_model  # noqa: F401  (fixture)
 
 
 def test_all_four_legs(ctx):
-    m = _model(
-        {"od": "p.b * od.asym", "do": "p.b * do.asym", "od_back": "p.b * od_back.asym", "do_out": "p.b * do_out.asym"}
-    )
+    m = leg_model({"od": "od.asym", "do": "do.asym", "od_back": "od_back.asym", "do_out": "do_out.asym"})
     U = m.bind(ctx).utilities()
     assert np.array_equal(U[:, 0], _expected(ctx, "home_zone", "dest_zone", "period"))
     assert np.array_equal(U[:, 1], _expected(ctx, "dest_zone", "home_zone", "back_period"))
@@ -38,17 +20,17 @@ def test_all_four_legs(ctx):
 
 
 def test_unknown_skim_on_a_new_leg_is_reported(ctx):
-    m = _model({"a": "p.b * od_back.no_such_matrix", "b": "0 * p.b"})
+    m = leg_model({"a": "od_back.no_such_matrix", "b": "0"})
     assert any("no_such_matrix" in p for p in ctx.check(ctx.table("tours"), m.spec.requires()))
 
 
 def test_mixed_shape_and_or(ctx):
     # chooser column (n,) combined with a scalar comparison and an (n,) one: reduce must broadcast
-    m = _model(
+    m = leg_model(
         {
-            "a": "p.b * where(chooser.home_zone > 2 and 1 > 0 or chooser.dest_zone == 1, 1, 0)",
-            "b": "p.b * where(chooser.home_zone > 2 and 1 > 0, 1, 0)",
-            "c": "0 * p.b",
+            "a": "where(chooser.home_zone > 2 and 1 > 0 or chooser.dest_zone == 1, 1, 0)",
+            "b": "where(chooser.home_zone > 2 and 1 > 0, 1, 0)",
+            "c": "0",
         }
     )
     U = m.bind(ctx).utilities()
@@ -79,4 +61,4 @@ def test_alt_reads_the_alternatives_table(ctx):
 
 def test_alt_needs_alternatives_from(ctx):
     with pytest.raises(SpecError, match="alternatives_from"):
-        _model({"a": "p.b * alt.anything", "b": "0 * p.b"}).bind(ctx).utilities()
+        leg_model({"a": "alt.anything", "b": "0"}).bind(ctx).utilities()

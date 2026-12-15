@@ -157,7 +157,7 @@ $ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode
 | `--packages a,b` | run a subset of packages |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments |
 | `--no-base` | skip the base-year packages |
-| `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
+| `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--run-id` | the run's id in the choice log |
 | `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |

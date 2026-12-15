@@ -7,7 +7,6 @@ import time
 
 import numpy as np
 
-from per_alternative import per_alternative
 
 from choicegraph import compile_model, parse_spec
 from test_return_leg import OD, ctx  # noqa: F401  (fixture)
@@ -25,7 +24,8 @@ def _chain_spec():
             "unit": "tours",
             "od": OD,
             "alternatives": ["a", "b"],
-            **per_alternative({"a": [f"p.b * x{DEPTH} / {2**DEPTH}"], "b": ["0 * p.b"]}, derived),
+            "attributes": {"a": {"is_a": 1}, **derived},
+            "utilities": [f"is_a * p.b * x{DEPTH} / {2**DEPTH}"],
         }
     )
 
@@ -45,9 +45,13 @@ def test_local_used_twice_matches_writing_it_out(ctx):
             "unit": "tours",
             "od": OD,
             "alternatives": ["a", "b"],
-            **per_alternative(
-                {"a": ["p.b * (d + e)"], "b": ["p.b * e"]}, {"d": "od.asym * 2", "e": "d + chooser.home_zone"}
-            ),
+            "attributes": {
+                "a": {"is_a": 1},
+                "b": {"is_b": 1},
+                "d": "od.asym * 2",
+                "e": "d + chooser.home_zone",
+            },
+            "utilities": ["is_a * p.b * (d + e)", "is_b * p.b * e"],
         }
     )
     plain = parse_spec(

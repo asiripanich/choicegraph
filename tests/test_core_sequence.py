@@ -91,7 +91,7 @@ def test_a_round_whose_reasons_are_not_kept_leaves_the_others(tmp_path):
     cg.simulate()
     assert cg.log.reasons["key"].unique().to_list() == [10]
     assert "(from the 1 of 4 choices" in cg.log.where(model="work_schedule").explain().text
-    assert "see log: reasons:" in cg.log.where(model="other_schedule").explain().text
+    assert "rerun with --option log.reasons=" in cg.log.where(model="other_schedule").explain().text
 
 
 def test_a_later_step_continues_the_chain(tmp_path):

@@ -239,7 +239,8 @@ zone it reads each skim once and works out the utilities in the order the NumPy 
 does, so the logsums are the engine's, and on the full MTC region they take about 0.7
 microseconds a pair on one core, where NumPy took about 6. The kernel is compiled once
 on a machine (about 10 s for a 21-mode nested logit) and kept in `~/.cache/choicegraph`,
-or the folder `CHOICEGRAPH_CACHE` names. A logsum model the kernel does not cover is
+or the folder `CHOICEGRAPH_CACHE` names, for the user alone (see [install](../install.md)).
+A logsum model the kernel does not cover is
 scored with NumPy as before: one with `alternatives_from:`, a `sample:` or `logsums:`
 of its own, legs through a third zone (`dp.`, `ov.` and the like), or
 [two zone levels](../two-zone.md). So is a model with fewer than 4,096 pairs to score.

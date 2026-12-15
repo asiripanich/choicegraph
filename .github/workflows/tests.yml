@@ -53,7 +53,7 @@ jobs:
         os: [ubuntu-latest]   # no longer picks the runner; it stays so the job names don't change
         python-version: ["3.11", "3.12"]   # 3.11 is the floor in pyproject.toml
     env:
-      NUMBA_CACHE_DIR: ${{ github.workspace }}/.numba_cache
+      CHOICEGRAPH_CACHE: ${{ github.workspace }}/.choicegraph_cache
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -67,7 +67,7 @@ jobs:
       - name: Cache Numba compiled kernels
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: .numba_cache
+          path: .choicegraph_cache
           key: numba-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('choicegraph/**/*.py', 'uv.lock') }}
 
       - name: Install

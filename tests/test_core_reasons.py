@@ -41,7 +41,7 @@ def households_of(cg, entity, keys):
 @pytest.mark.parametrize(
     "value, want",
     [
-        (None, Reasons("auto")),
+        (None, Reasons("none")),
         ("all", Reasons("all")),
         (True, Reasons("all")),
         ("none", Reasons("none")),
@@ -58,10 +58,41 @@ def test_parse_reasons(value, want):
     assert parse_reasons(value, "x") == want
 
 
-@pytest.mark.parametrize("value", ["0%", "150%", "some", 1, {"households": ["a"]}, {"households": []}, {}, "{x"])
+@pytest.mark.parametrize(
+    "value", ["0%", "150%", "some", "auto", 1, {"households": ["a"]}, {"households": []}, {}, "{x"]
+)
 def test_parse_reasons_rejects(value):
     with pytest.raises(SpecError, match="reasons"):
         parse_reasons(value, "x")
+
+
+def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
+    root = tmp_path / "urban"
+    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
+    text = (root / "project.yaml").read_text()
+    assert "log:\n  reasons: all" in text  # the example keeps reasons for its tutorials
+    (root / "project.yaml").write_text(text.replace("log:\n  reasons: all", "# no log:"))
+    cg = run(root)
+    assert cg.log.frame.height > 0
+    assert cg.log.reasons.height == 0
+    why = (
+        cg.log.where(model="tour_mode", year=2026, key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
+    )
+    assert "no reasons were kept" in why and "rerun with --option log.reasons=all" in why
+    again = run(root, **{"log.reasons": "all"})
+    assert again.log.reasons.height > 0
+    assert again.log.frame.sort("model", "year", "key").equals(
+        cg.log.frame.sort("model", "year", "key")
+    )  # same choices
+
+
+def test_the_hint_names_the_households_asked_about(tmp_path):
+    root = tmp_path / "urban"
+    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
+    (root / "project.yaml").write_text((root / "project.yaml").read_text().replace("log:\n  reasons: all", "# no log:"))
+    cg = run(root)
+    text = cg.log.where(model="household_move", year=2026, key=7).explain().text
+    assert '--option log.reasons="{households: [7]}"' in text
 
 
 def test_none_keeps_choices_but_no_reasons():
@@ -111,7 +142,6 @@ def test_household_ids_keep_everything_linked_to_them():
 def test_model_reasons_win_over_project_and_option_wins_over_both(tmp_path):
     root = tmp_path / "urban"
     shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
-    (root / "project.yaml").write_text((root / "project.yaml").read_text() + "log:\n  reasons: all\n")
     spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(
         spec.read_text().replace("coefficients: tour_mode.csv\n", "coefficients: tour_mode.csv\nreasons: none\n")
@@ -126,13 +156,8 @@ def test_model_reasons_win_over_project_and_option_wins_over_both(tmp_path):
 def test_log_block_only_takes_reasons(tmp_path):
     root = tmp_path / "urban"
     shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
-    (root / "project.yaml").write_text((root / "project.yaml").read_text() + "log:\n  explain: yes\n")
+    (root / "project.yaml").write_text(
+        (root / "project.yaml").read_text().replace("  reasons: all ", "  explain: yes ", 1)
+    )
     with pytest.raises(SpecError, match="log: takes reasons"):
         choicegraph.open(root, **SMALL)
-
-
-def test_auto_explains_small_runs_and_samples_big_ones(monkeypatch):
-    cg = choicegraph.open(URBAN, **SMALL)
-    assert R.resolve_auto(R.AUTO, cg.world, 2025) == Reasons("all")
-    monkeypatch.setattr(R, "AUTO_ALL", 100)
-    assert R.resolve_auto(R.AUTO, cg.world, 2025) == Reasons("sample", R.AUTO_SHARE)
