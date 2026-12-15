@@ -165,7 +165,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [*copied, *parent, *(options.get("extend") or {}).get("by", [])]}
 
 
-KIND = Kind(run=generation, writes=writes, reads=reads)
+KIND = Kind(run=generation, writes=writes, reads=reads, plain=True)
 
 
 def _link(opts) -> tuple[str, str | None]:
