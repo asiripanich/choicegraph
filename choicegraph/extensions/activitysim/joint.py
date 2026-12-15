@@ -83,7 +83,8 @@ import polars as pl
 from ..._yaml import load_yaml
 from ...core.choice import METHOD, ChoiceModel, ChoiceResult, ExtensionModel
 from ...data import DataContext, DataError
-from ...engine import _BINOPS, CompiledModel, _as_coef_table, _logsumexp, _num, compile_model
+from ...engine import CompiledModel, _as_coef_table, _logsumexp, compile_model
+from ...expressions import apply_numpy
 from ...rng import RandomStreams, StepStream, alt_keys, pick, pick_with_errors
 from ...schema import BOOL, INT, STR, described, obj
 from ...spec import SpecError, load_spec
@@ -673,42 +674,15 @@ class BoundJoint:
                 if node.value.id == "group":
                     return first[node.attr].to_numpy()[:, None]
                 raise SpecError(f"{sp.name}.constraint: member.<col> only inside n()")
-            if isinstance(node, ast.Call):
-                if node.func.id == "where":
-                    return np.where(*[ev(a) for a in node.args])
+            if isinstance(node, ast.Call) and node.func.id == "n":  # the count of members who chose an alternative
                 chosen = c["alts"] == alt_ix[str(node.args[0].value)]  # (J, s)
                 if len(node.args) == 1:
                     return np.broadcast_to(chosen.sum(axis=1)[None, :], (len(c["groups"]), len(c["alts"])))
                 col = node.args[1].attr
                 flag = self.modelled[col].to_numpy()[c["rows"]].astype(float)  # (G, s)
                 return flag @ chosen.T.astype(float)
-            if isinstance(node, ast.BoolOp):
-                f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
-                out = ev(node.values[0])
-                for v in node.values[1:]:
-                    out = f(out, ev(v))
-                return out
-            if isinstance(node, ast.UnaryOp):
-                v = ev(node.operand)
-                return np.logical_not(v) if isinstance(node.op, ast.Not) else -_num(v)
-            if isinstance(node, ast.BinOp):
-                ops = {ast.Add: _BINOPS[ast.Add], ast.Sub: _BINOPS[ast.Sub], ast.Mult: _BINOPS[ast.Mult]}
-                return ops[type(node.op)](ev(node.left), ev(node.right))
-            if isinstance(node, ast.Compare):
-                ops = {
-                    ast.Eq: np.equal,
-                    ast.NotEq: np.not_equal,
-                    ast.Lt: np.less,
-                    ast.LtE: np.less_equal,
-                    ast.Gt: np.greater,
-                    ast.GtE: np.greater_equal,
-                }
-                left, out = ev(node.left), True
-                for op, comp in zip(node.ops, node.comparators):
-                    right = ev(comp)
-                    out = np.logical_and(out, ops[type(op)](left, right))
-                    left = right
-                return out
+            if isinstance(node, ast.Call | ast.BoolOp | ast.UnaryOp | ast.BinOp | ast.Compare):
+                return apply_numpy(node, ev)  # the operators every evaluator shares: expressions.py
             raise SpecError(f"{sp.name}.constraint: unsupported {type(node).__name__}")
 
         src = src or sp.constraint

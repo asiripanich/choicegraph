@@ -15,17 +15,17 @@ LOOP, URBAN = EXAMPLES / "travel_loop", EXAMPLES / "urban"
 
 
 @pytest.fixture(scope="module")
-def full_run():
+def full_run(tmp_path_factory):
     """The travel loop run to the end: the choices a call must reproduce."""
-    cg = choicegraph.open(LOOP, households=150)
+    cg = choicegraph.open(LOOP, households=150, run_dir=tmp_path_factory.mktemp("full_run"))
     cg.simulate()
     return cg
 
 
 @pytest.fixture()
-def stopped():
+def stopped(tmp_path):
     """A fresh project stopped before tour_mode, a step inside the loop."""
-    cg = choicegraph.open(LOOP, households=150)
+    cg = choicegraph.open(LOOP, households=150, run_dir=tmp_path)
     cg.run_until("tour_mode")
     return cg
 

@@ -35,6 +35,7 @@ import numpy as np
 import polars as pl
 
 from .data import DataContext, DataError
+from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from .spec import ChoiceModel, Ref, _index_nodes, _is_param_leaf
 
 # legs a kernel reads: namespace -> (from the origin to the destination?, at the return period?)
@@ -42,9 +43,6 @@ LEGS = {"od": (True, False), "do": (False, True), "od_back": (True, True), "do_o
 _NOT_ROW = {"alt", "logsum", "dp", "ov", "vd", "dv", "vo"}
 
 CONST, ROW, ZONE, PAIR = "const", "row", "zone", "pair"
-_BIN = {ast.Add: "add", ast.Sub: "sub", ast.Mult: "mul", ast.Div: "div", ast.Pow: "pow"}
-_CMP = {ast.Eq: "eq", ast.NotEq: "ne", ast.Lt: "lt", ast.LtE: "le", ast.Gt: "gt", ast.GtE: "ge"}
-_CALLS = {"log": 1, "exp": 1, "abs": 1, "sqrt": 1, "boxcox": 2, "where": 3}
 
 Value = tuple  # ("const", 1.0) | ("row", k) | ("zone", k) | ("skim", k) | ("coef", k) | (op, *values)
 
@@ -184,41 +182,51 @@ class _Planner:
                 self.plan.legs.append(leg)
             return ("skim", self._leg[leg])
         if isinstance(node, ast.BinOp):
-            return (_BIN[type(node.op)], v(node.left), v(node.right))
+            return self._scalar(BINARY[type(node.op)], [v(node.left), v(node.right)], node)
         if isinstance(node, ast.UnaryOp):
-            if isinstance(node.op, ast.Not):
-                return ("not", v(node.operand))
-            return ("neg", v(node.operand)) if isinstance(node.op, ast.USub) else v(node.operand)
+            if isinstance(node.op, ast.UAdd):
+                return v(node.operand)
+            return self._scalar(UNARY[type(node.op)], [v(node.operand)], node)
         if isinstance(node, ast.BoolOp):
-            return ("and" if isinstance(node.op, ast.And) else "or", *[v(x) for x in node.values])
+            return self._scalar(BOOLEAN[type(node.op)], [v(x) for x in node.values], node)
         if isinstance(node, ast.Compare):
             parts, left = [], node.left
             for op, right in zip(node.ops, node.comparators):
                 parts.append(self._compare(op, left, right))
                 left = right
-            return parts[0] if len(parts) == 1 else ("and", *parts)
+            return parts[0] if len(parts) == 1 else (BOOLEAN[ast.And].name, *parts)
         if isinstance(node, ast.Call):
             assert isinstance(node.func, ast.Name)
-            name, args = node.func.id, [v(a) for a in node.args]
-            if name in ("min", "max") and args:
-                out = args[0]
-                for a in args[1:]:  # the engine reduces them pairwise, left to right
-                    out = (name, out, a)
-                return out
-            if name in ("clip", "clamp") and len(args) == 3:
-                return ("min", ("max", args[0], args[1]), args[2])
-            if _CALLS.get(name) == len(args):
-                return (name, *args)
+            fn = FUNCTIONS.get(node.func.id)
+            if fn is not None:
+                return self._scalar(fn, [v(a) for a in node.args], node)
         raise NotPlanned(f"{ast.unparse(node)}: not read by a logsum kernel")
+
+    def _scalar(self, op: Op, args: list[Value], node: ast.AST) -> Value:
+        """An operation as a value. An operation on any number of values is applied to
+        them pairwise, left to right, as the engine does; one the registry writes in
+        others (clip) is written in them."""
+        if not op.takes(len(args)):
+            raise NotPlanned(f"{ast.unparse(node)}: {op.name} takes {op.args} values")
+        if op.lower is not None:
+            return op.lower(*args, make=lambda name, *a: (name, *a))
+        if op.scalar is None:
+            raise NotPlanned(f"{ast.unparse(node)}: {op.name} has no form for a kernel")
+        if op.args[1] is None and op.args[0] == 1:  # min and max
+            out = args[0]
+            for a in args[1:]:
+                out = (op.name, out, a)
+            return out
+        return (op.name, *args)
 
     def _compare(self, op: ast.cmpop, left: ast.AST, right: ast.AST) -> Value:
         if isinstance(op, (ast.In, ast.NotIn)):
             if not isinstance(right, ast.List) or not right.elts:
                 raise NotPlanned("in needs a list of numbers")
-            same = [("eq", self.value(left), ("const", _number(e))) for e in right.elts]
-            hit: Value = same[0] if len(same) == 1 else ("or", *same)
-            return hit if isinstance(op, ast.In) else ("not", hit)
-        return (_CMP[type(op)], self.value(left), self.value(right))
+            same = [(COMPARE[ast.Eq].name, self.value(left), ("const", _number(e))) for e in right.elts]
+            hit: Value = same[0] if len(same) == 1 else (BOOLEAN[ast.Or].name, *same)
+            return hit if isinstance(op, ast.In) else (UNARY[ast.Not].name, hit)
+        return self._scalar(COMPARE[type(op)], [self.value(left), self.value(right)], left)
 
     def _slot(self, index: dict[str, int], trees: list[ast.AST], node: ast.AST) -> int:
         key = ast.dump(node)  # trees that read alike have one value

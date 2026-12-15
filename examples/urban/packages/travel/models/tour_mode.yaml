@@ -16,7 +16,7 @@ sets:
 keys:
   income_group: hh.income_group
 attributes:
-  income_scale: clamp(hh.income_k / 100, 0.3, 3.0)
+  income_scale: clip(hh.income_k / 100, 0.3, 3.0)
   # money, and the time and transfers that are valued in dollars
   drive_alone: {cost: od.car_cost + dest.parking_cost, car_time: od.car_time}
   shared_ride: {cost: 0.5 * od.car_cost, car_time: od.car_time}

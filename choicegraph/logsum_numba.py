@@ -30,12 +30,11 @@ import numba
 import numpy as np
 
 from . import _cache
+from .expressions import OPERATIONS
 from .logsum_plan import LogsumInputs, LogsumPlan, Value
 
 TOP = -1  # the scope of a value more than one alternative reads
 _ATOMS = ("const", "row", "zone", "coef")
-_INFIX = {"add": "+", "sub": "-", "mul": "*", "div": "/", "pow": "**"}
-_COMPARE = {"eq": "==", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
 _MAX_DEPTH = 24  # brackets inside one another in a line of the source, well under Python's limit
 
 _HEADER = '''"""Written by choicegraph.logsum_numba for the model {model!r}; do not edit."""
@@ -84,8 +83,8 @@ class _Writer:
         self.scopes[v].add(scope)
         if v[0] == "skim":
             return
-        if v[0] in ("min", "max", "boxcox"):  # their source names an operand more than once
-            self.forced.update(c for c in v[1:] if c[0] not in _ATOMS)
+        # an operand its source names more than once is worked out once, under a name
+        self.forced.update(v[1 + k] for k in OPERATIONS[v[0]].reads_twice if v[1 + k][0] not in _ATOMS)
         for child in v[1:]:
             self._count(child, scope, edge=new)
 
@@ -128,27 +127,9 @@ class _Writer:
         return text, depth
 
     def _op(self, kind: str, a: list[str]) -> str:
-        if kind in _INFIX:
-            return f"({a[0]} {_INFIX[kind]} {a[1]})"
-        if kind in _COMPARE:
-            return f"(1.0 if {a[0]} {_COMPARE[kind]} {a[1]} else 0.0)"
-        if kind == "neg":
-            return f"(-{a[0]})"
-        if kind == "not":
-            return f"(1.0 if {a[0]} == 0.0 else 0.0)"
-        if kind in ("and", "or"):
-            return "(1.0 if (" + f" {kind} ".join(f"{x} != 0.0" for x in a) + ") else 0.0)"
-        if kind == "where":
-            return f"({a[1]} if {a[0]} != 0.0 else {a[2]})"
-        if kind == "min":  # numpy's minimum and maximum: a NaN on either side gives NaN
-            return f"({a[0]} if ({a[0]} <= {a[1]} or {a[0]} != {a[0]}) else {a[1]})"
-        if kind == "max":
-            return f"({a[0]} if ({a[0]} >= {a[1]} or {a[0]} != {a[0]}) else {a[1]})"
-        if kind == "boxcox":
-            return f"(np.log({a[0]}) if abs({a[1]}) < 1e-12 else ({a[0]} ** {a[1]} - 1.0) / {a[1]})"
-        if kind == "abs":
-            return f"abs({a[0]})"
-        return f"np.{kind}({a[0]})"  # log, exp, sqrt
+        scalar = OPERATIONS[kind].scalar
+        assert scalar is not None  # the plan holds only what has a form
+        return scalar(a)
 
     # ---- the loop body ---------------------------------------------------
     def body(self) -> list[str]:
