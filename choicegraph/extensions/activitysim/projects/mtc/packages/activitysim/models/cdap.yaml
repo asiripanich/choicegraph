@@ -4,7 +4,7 @@
 # person types (ptype) share the alternative, or when all members of a household of that
 # size do. Members beyond max_members take cdap_extra (cdap_fixed_relative_proportions.csv).
 model: cdap
-type: joint
+type: activitysim.joint
 group: household
 member: person_id
 order: cdap_rank                  # filled by the activitysim.cdap kind

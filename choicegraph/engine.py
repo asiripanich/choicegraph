@@ -5,14 +5,13 @@ Generic and stateless: contains no model-specific code. The flow is
     compiled = compile_model(spec, coefficients, submodels)   # checks spec + coefficients
     bound    = compiled.bind(ctx)                              # checks data, builds design
     bound.utilities() / probabilities() / logsums()
-    bound.simulate(streams) / enumerate(weights) / explain(id) / design_matrix()
-    bound.branch(...) / expected(...) / aggregate(...)         # fractional runs
+    bound.choose(streams) / simulate(streams) / explain(id)
 
 Utilities are linear in parameters: U[n, j] = X[n, j, :] @ beta[n, :] + fixed[n, j].
 beta varies by chooser only when a parameter is indexed by data.
 
-Tables come in and go out as Polars DataFrames; all maths is NumPy. The
-compiled production path for destination x mode lives in fused.py (Numba).
+Tables come in and go out as Polars DataFrames; all maths is NumPy. Sampled
+destination logsums have a generated Numba kernel (logsum_plan.py, logsum_numba.py).
 """
 
 from __future__ import annotations
@@ -45,7 +44,7 @@ from .rng import (
     pick_with_errors,
     sample_rows,
 )
-from .shadow import ALL, ShadowPrices, scale_targets
+from .shadow import ALL, ShadowPrices
 from .spec import (
     SAMPLE_METHODS,
     SCALE,
@@ -66,7 +65,6 @@ from .twozone import TwoZoneSkims
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
 
-BRANCH_ID = "row_id"
 LOGSUM_ROWS = 2**15  # rows a logsum sub-model scores at once: bounds its memory, changes no result
 # chooser and zone pairs from which a location model's logsums run in the compiled kernel
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
@@ -564,22 +562,8 @@ class CompiledModel:
         chunk_size: int | None = None,
         method: str = "monte_carlo",
         shadow: ShadowPrices | None = None,
-        engine: str = "auto",
-        block: int | None = None,
     ) -> pl.DataFrame:
-        """Bind and simulate in chunks. Results are identical for any chunk size.
-
-        engine="auto" runs a destination model with a mode logsum through the
-        compiled kernel (fused.py) when it can: same draws and choices, memory
-        bounded by one block of origins instead of chunk x zones x modes.
-        "numpy" forces the reference path, "fused" requires the kernel."""
-        fused = self.fused() if engine in ("auto", "fused") and method in ("monte_carlo", "eet") else None
-        if engine == "fused" and fused is None:
-            from .fused import compile_fused
-
-            compile_fused(*self._fused_pair())  # raises with the reason
-        if fused is not None:
-            return fused.simulate(ctx, streams, shadow=shadow, block=block, method=method)
+        """Bind and simulate in chunks. Results are identical for any chunk size."""
         df = ctx.table(self.spec.choosers)
         draws = streams.step(f"{self.spec.name}.sample") if self.spec.sample else None
         if not chunk_size:
@@ -633,27 +617,6 @@ class CompiledModel:
                 f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
             )
         return out
-
-    def _fused_pair(self):
-        logsums = {r.name for r in self.spec.requires() if r.ns == "logsum"}
-        if not self.spec.alternatives_from or len(logsums) != 1 or self.spec.sample:
-            from .fused import FusedSpecError
-
-            raise FusedSpecError(f"{self.spec.name}: the kernel needs a destination model with one mode logsum")
-        return self, self.submodels[logsums.pop()]
-
-    def fused(self):
-        """The compiled destination x mode kernel for this model, or None when
-        the model cannot use it (not a destination model with one mode logsum,
-        or a term the kernel does not support)."""
-        if not hasattr(self, "_fused"):
-            from .fused import FusedSpecError, compile_fused
-
-            try:
-                self._fused = compile_fused(*self._fused_pair())
-            except FusedSpecError:
-                self._fused = None
-        return self._fused
 
 
 def compile_model(
@@ -1596,21 +1559,6 @@ class BoundModel:
             return np.full(self.n, ALL, dtype=object)
         return self._resolve(sp.segment, template=False).astype(str).astype(object)
 
-    def shadow_totals(self, weight: str | None = None) -> dict:
-        """Modelled demand per shadow price segment (sum of weights)."""
-        w = np.ones(self.n) if weight is None else self._weights(weight)
-        labels = self.shadow_segments().astype(str)
-        segs = sorted(set(labels.tolist()))
-        return {s: float(w[labels == s].sum()) for s in segs}
-
-    def shadow_targets(self, weight: str | None = None, segments=None) -> tuple[tuple, np.ndarray]:
-        """(segments, targets) from the spec's target, scaled to each segment's modelled demand."""
-        totals = self.shadow_totals(weight)
-        if segments is not None:
-            totals = {str(s): totals.get(str(s), 0.0) for s in segments}
-        raw = self.shadow_target_rows(tuple(totals))
-        return tuple(totals), scale_targets(raw, totals, self.spec.shadow_price.target.source)  # type: ignore[union-attr]
-
     def shadow_target_rows(self, segments) -> np.ndarray:
         """The spec's shadow_price.target per segment and zone, shape (segments, zones),
         unscaled. The target is evaluated for one chooser of each segment, since it may
@@ -1654,40 +1602,6 @@ class BoundModel:
         else:
             out._sp_term = self._shadow_term(prices)
         return out
-
-    def attraction_matrix(self, weight: str | None = None, segments=None) -> np.ndarray:
-        """Modelled attractions, sum of weight x P(zone), shape (segments, zones)."""
-        w = np.ones(self.n) if weight is None else self._weights(weight)
-        labels = self.shadow_segments().astype(str)
-        segments = tuple(sorted(set(labels.tolist()))) if segments is None else tuple(map(str, segments))
-        P = self.probabilities()
-        A = np.zeros((len(segments), len(self.every_alt_id)))
-        for i, sgm in enumerate(segments):
-            mask = labels == sgm
-            if self.drawn is None:
-                A[i] = w[mask] @ P[mask]
-            else:  # each chooser's own zones: summed into the zones they are
-                A[i] = np.bincount(self.drawn[mask].ravel(), (w[mask, None] * P[mask]).ravel(), len(A[i]))
-        return A
-
-    def attractions(self, weight: str | None = None, by: str | None = None) -> pl.DataFrame:
-        """Modelled attractions per zone (and per `by` column, defaulting to the
-        shadow price segment): sum of weight x P(zone)."""
-        if not self.spec.alternatives_from:
-            raise SpecError(f"{self.spec.name}: attractions() needs a destination model")
-        w = np.ones(self.n) if weight is None else self._weights(weight)
-        P = self._over_all()[1]
-        if by is None and self.spec.shadow_price is not None and self.spec.shadow_price.segment is not None:
-            labels, by_name = self.shadow_segments().astype(str), "segment"
-        elif by is not None:
-            labels, by_name = self.choosers[by].cast(pl.String).to_numpy().astype(str), by
-        else:
-            return pl.DataFrame({"zone": self.every_alt_id, "attractions": w @ P})
-        frames = [
-            pl.DataFrame({by_name: sgm, "zone": self.every_alt_id, "attractions": w[labels == sgm] @ P[labels == sgm]})
-            for sgm in sorted(set(labels.tolist()))
-        ]
-        return pl.concat(frames)
 
     def _tree(self):
         nests = {n.name: n for n in self.spec.nests}
@@ -1764,10 +1678,6 @@ class BoundModel:
             [holds.get(a, -1) for a in self.alt_names],
         )
 
-    def probabilities_frame(self) -> pl.DataFrame:
-        names, P = self._over_all()
-        return pl.DataFrame({self.id_col: self.ids, **{str(a): P[:, j] for j, a in enumerate(names)}})
-
     def choose(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> np.ndarray:
         """Chosen alternative per row, as a NumPy array aligned to the choosers."""
         stream = streams.step(self.spec.name) if isinstance(streams, RandomStreams) else streams
@@ -1797,75 +1707,12 @@ class BoundModel:
     def simulate(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> pl.DataFrame:
         return pl.DataFrame({self.id_col: self.ids, self.spec.name: self.choose(streams, method)})
 
-    def enumerate(self, weights: str | None = None) -> pl.DataFrame:
-        """Sample enumeration: expected choices, no random draws."""
-        w = np.ones(self.n) if weights is None else self._weights(weights)
-        names, P = self._over_all()
-        return pl.DataFrame({"alternative": [str(a) for a in names], "expected": w @ P})
-
     # ---- fractional (sample enumeration) operations ----------------------
     def _weights(self, weight: str) -> np.ndarray:
         w = self.choosers[weight].to_numpy().astype(float)
         if (w < 0).any() or not np.isfinite(w).all():
             raise DataError(f"{self.spec.name}: weight column {weight!r} must be finite and >= 0")
         return w
-
-    def branch(self, weight: str, into: str, values: dict | None = None, min_weight: float = 0.0) -> pl.DataFrame:
-        """Split each row into one row per alternative, weight x probability.
-
-        The outcome goes in column `into` (mapped through `values` if given),
-        so later models can condition on it. The result gets a fresh ID column
-        `row_id`, and `parent_row` holds the ID of the row it came from. Rows
-        with zero weight are dropped, which loses nothing. `min_weight` also
-        drops small branches, then rescales the survivors so each parent row
-        keeps its total weight.
-        """
-        names, P = self._over_all()
-        W = self._weights(weight)[:, None] * P
-        if min_weight > 0:
-            parent = W.sum(axis=1, keepdims=True)
-            kept = np.where(W >= min_weight, W, 0.0)
-            top = np.zeros_like(W, dtype=bool)
-            top[np.arange(self.n), W.argmax(axis=1)] = True
-            kept = np.where(kept.sum(axis=1, keepdims=True) > 0, kept, np.where(top, W, 0.0))
-            W = kept * parent / kept.sum(axis=1, keepdims=True).clip(min=1e-300)
-        rows, cols = np.nonzero(W > 0)
-        labels = np.asarray(names)
-        if values is not None:
-            missing = set(names) - set(values)
-            if missing:
-                raise SpecError(f"{self.spec.name}: branch values missing for {sorted(missing)}")
-            labels = np.array([values[a] for a in names])
-        out = self.choosers[rows].with_columns(
-            pl.Series("parent_row", self.ids[rows]),
-            pl.Series(into, labels[cols]),
-            pl.Series(weight, W[rows, cols]),
-        )
-        if BRANCH_ID in out.columns:
-            out = out.drop(BRANCH_ID)
-        return out.with_columns(pl.Series(BRANCH_ID, np.arange(1, len(rows) + 1)))
-
-    def expected(self, values: dict) -> np.ndarray:
-        """Expected value per row, e.g. expected tours from a frequency model."""
-        names, P = self._over_all()
-        return P @ np.array([values[a] for a in names], dtype=float)
-
-    def aggregate(self, weight: str, by: list[str]) -> pl.DataFrame:
-        """Sum weight x probability by keys, without expanding rows in the result.
-
-        Keys are chooser columns or "alternative". fused.py does the same for
-        destination x mode in one compiled pass, straight into dense matrices.
-        """
-        names, P = self._over_all()
-        W = (self._weights(weight)[:, None] * P).ravel()
-        cols = {}
-        for k in by:
-            if k == "alternative":
-                cols[k] = np.tile(np.asarray(names), self.n)
-            else:
-                cols[k] = np.repeat(self.choosers[k].to_numpy(), len(names))
-        long = pl.DataFrame({**cols, "weight": W}).filter(pl.col("weight") > 0)
-        return long.group_by(by).agg(pl.col("weight").sum()).sort(by)
 
     def explain(self, chooser_id, errors: StepStream | None = None) -> pl.DataFrame:
         """Term-by-term utility breakdown for one chooser.
@@ -1953,54 +1800,6 @@ class BoundModel:
                         }
                     )
         return pl.DataFrame(rows)
-
-    def design_matrix(self, choices: pl.DataFrame | None = None) -> pl.DataFrame:
-        """Long (chooser x alternative) table for estimation software."""
-        names = self.compiled.coef_names
-        X = self.X.reshape(-1, len(names))
-        if self.drawn is None:
-            alternative = np.tile(np.asarray([str(a) for a in self.alt_names]), self.n)
-        else:  # each chooser's own zones
-            alternative = self.alt_ids.ravel().astype(str)
-        long = pl.DataFrame(
-            {
-                "chooser_id": np.repeat(self.ids, self.J),
-                "alternative": alternative,
-                **{c: X[:, k] for k, c in enumerate(names)},
-                "fixed": self.fixed.ravel(),
-                "available": self.avail.ravel(),
-            }
-        )
-        if self.drawn is not None:
-            assert self.picks is not None
-            long = long.filter(pl.Series(self.picks.ravel() > 0))  # not the spare places of a sample
-        if choices is not None:
-            chosen = choices.select(
-                pl.col(choices.columns[0]).alias("chooser_id"),
-                pl.col(choices.columns[1]).cast(pl.String).alias("_choice"),
-            )
-            long = (
-                long.join(chosen, on="chooser_id", how="left", maintain_order="left")
-                .with_columns(chosen=pl.col("alternative") == pl.col("_choice"))
-                .drop("_choice")
-            )
-        return long
-
-
-def od_matrices(totals: pl.DataFrame, zone_ids, orig: str, dest: str, value: str = "weight") -> dict[tuple, np.ndarray]:
-    """Turn aggregate() output into dense OD matrices, one per remaining key."""
-    zone_ids = np.asarray(zone_ids)
-    order = np.argsort(zone_ids)
-    other = [c for c in totals.columns if c not in (orig, dest, value)]
-    out: dict[tuple, np.ndarray] = {}
-    parts = totals.partition_by(other, as_dict=True, maintain_order=True) if other else {(): totals}
-    for key, part in parts.items():
-        m = np.zeros((len(zone_ids), len(zone_ids)))
-        o = order[np.searchsorted(zone_ids[order], part[orig].to_numpy())]
-        d = order[np.searchsorted(zone_ids[order], part[dest].to_numpy())]
-        np.add.at(m, (o, d), part[value].to_numpy())
-        out[tuple(key)] = m
-    return out
 
 
 def _logsumexp(a: np.ndarray) -> np.ndarray:

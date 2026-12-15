@@ -58,7 +58,7 @@ When reasons cover only some of the choices asked about, `explain` says so: "(fr
 the 33 of 163 choices whose reasons were kept)". When none were kept it points to
 `log: reasons:`.
 
-Some models record no reasons whatever the setting: joint choices (`type: joint`, such
+Some models record no reasons whatever the setting: joint choices (`type: activitysim.joint`, such
 as `cdap`) and the activitysim extension's trip scheduling, vehicle allocation and
 origin-destination kinds. `explain` says "(cdap does not record reasons)" for them.
 

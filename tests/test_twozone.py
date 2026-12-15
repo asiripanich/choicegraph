@@ -16,7 +16,6 @@ from choicegraph.core.catalog import build_catalog, parse_catalog
 from choicegraph.core.graph import describe
 from choicegraph.core.matrices import sum_trips
 from choicegraph.data import PARALLEL_GATHER_MIN, DataError, PeriodGroups
-from choicegraph.fused import _kernel, compile_fused
 from choicegraph.skimstore import store_digest, sync_store
 from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, _compiled_overlay
 
@@ -197,18 +196,6 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
     }
     model = compile_model(parse_spec(raw), {"b": -0.1})
     assert np.array_equal(model.bind(context(two)).utilities(), model.bind(context(copied)).utilities())
-
-
-def test_the_kernel_gives_the_same_answers(two, copied, monkeypatch):
-    # the kernel's own code, run as plain Python: test_fused.py compiles it
-    monkeypatch.setattr("choicegraph.fused._kernel", _kernel.py_func)
-    _, dest = models()
-    fused = compile_fused(dest, dest.submodels["mode"])
-    P = fused.destination_probabilities(context(two), block=5)
-    assert np.array_equal(P, fused.destination_probabilities(context(copied), block=5))
-    assert np.allclose(P, dest.bind(context(two)).probabilities(), rtol=1e-12, atol=1e-14)
-    a, b = fused.run(context(two), "w"), fused.run(context(copied), "w")
-    assert a.keys() == b.keys() and all(np.array_equal(a[k], b[k]) for k in a)
 
 
 def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):

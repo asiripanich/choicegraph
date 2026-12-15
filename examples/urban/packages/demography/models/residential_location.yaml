@@ -6,4 +6,4 @@ utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.size * log(dwellings)
 capacity: {supply: vacant_dwellings, balance: shadow}
-parameters: {access: 0.8, size: 1.0}
+coefficients: residential_location.csv

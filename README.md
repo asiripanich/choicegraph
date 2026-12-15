@@ -9,12 +9,12 @@ What it has today:
 
 - **Specs:** YAML, compiled to one immutable model IR
   (`p.` parameters, indexing, WTP space, set templates, derived locals and Box-Cox).
-- **Data:** Polars tables with schema checks; dense, memory-mapped skims.
+- **Data:** Polars tables; dense, memory-mapped skims.
 - **Engines:** a NumPy reference engine (utilities, probabilities, logsums,
-  simulation, explain) and a Numba kernel for destination x mode in one pass.
+  simulation, explain) and a generated Numba kernel for sampled destination logsums.
 - **Runs:** micro-simulation with keyed random streams, and fractional runs that
   apply choice probabilities to weighted population segments.
-- **Shadow pricing** for destination choice, with appraisal switches.
+- **Shadow pricing** for location choice, with appraisal switches.
 - **A general core** (`choicegraph.core`): declared, weighted entities with dated
   links and time as a column, a choice log that every model writes to (outputs
   are views of it, `explain()` says why), capacity balancing for any chooser
@@ -42,7 +42,7 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 ## Layout
 
 ```
-choicegraph/          the package (spec, data, engine, fused, rng, pipeline, shadow, cli)
+choicegraph/          the package (spec, data, engine, logsum kernels, rng, shadow, cli)
 choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
 choicegraph/extensions/  packages that ship with choicegraph (found like any installed extension)
 tests/                pytest suite
@@ -107,8 +107,6 @@ Keep new tests to well under a second; mark anything slower.
 ## Running an example
 
 ```
-uv run python examples/run_example.py
-uv run python examples/run_shadow_pricing.py
 uv run python examples/urban/run_examples.py      # the general core: a 2026-2040 land use, demography and travel loop
 uv run python examples/urban/choice_log_tour.py   # the choice log on a smaller city: what it keeps and how to query it
 ```
