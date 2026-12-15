@@ -51,7 +51,10 @@ the folder cannot be made it tries `choicegraph-<user id>` in the temporary fold
 Every choicegraph version shares the folder: a kernel written from a spec is named by
 its own text, so an upgrade that does not change it does not compile it again, and one
 not loaded for 30 days is removed. Scenarios running at once on a machine share the
-compiled kernels the same way.
+compiled kernels the same way. `choicegraph compile PROJECT` builds a project's kernels
+ahead of its runs ([compile](cli.md#compile)); scenarios that start together on a cold
+cache compile each kernel once, the others wait for it under a lock on a file beside the
+kernel's source.
 
 ## Building these docs
 
