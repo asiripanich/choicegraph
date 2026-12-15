@@ -292,8 +292,11 @@ whatever the project's method, and refuses `method: poisson`.
 | `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
 | `c.name` | a named constant (planned, see [constants](inputs.md#constants)) |
 
-Functions: `log`, `exp`, `min`, `max`, `where`, `clip`, `clamp`, `abs`, `sqrt` and
-`boxcox`; `min` and `max` take any number of values. Use `and`, `or` and `not` for conditions; a comparison such as
+Functions: `log`, `exp`, `log1p`, `sin`, `cos`, `abs`, `sqrt`, `min`, `max`, `clip`, `where` and
+`boxcox`; `min` and `max` take any number of values. The same functions work in entity
+expressions (`prepare:`, filters, derived attributes) and in the compiled kernels; they
+are one table, `choicegraph/expressions.py`, and a test runs each through every evaluator.
+Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a comparison such as
 `hh.cars == 1` counts as 1 or 0 in a utility. `x in [6, 7, 8]` and `x not in [...]`
 test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
 
