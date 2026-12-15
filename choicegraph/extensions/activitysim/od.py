@@ -27,6 +27,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import METHOD, ChoiceResult
+from choicegraph.core.extensions import Kind
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.rng import pick, pick_counts, pick_with_errors
 from choicegraph.spec import SpecError
@@ -160,7 +161,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"zones": [options["origins"]], **home}
 
 
-od.writes, od.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+KIND = Kind(run=od, writes=writes, reads=reads)
 
 
 def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:

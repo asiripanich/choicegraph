@@ -62,6 +62,7 @@ import numpy as np
 import polars as pl
 
 from ...core.choice import run_named
+from ...core.extensions import Kind
 from ...core.store import KEY_ROWS
 from ...data import DataError
 from ...spec import SpecError
@@ -164,7 +165,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [*copied, *parent, *(options.get("extend") or {}).get("by", [])]}
 
 
-generation.writes, generation.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+KIND = Kind(run=generation, writes=writes, reads=reads)
 
 
 def _link(opts) -> tuple[str, str | None]:
