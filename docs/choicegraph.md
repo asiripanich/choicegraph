@@ -312,7 +312,8 @@ entities:
 
 The expression inside reads the related rows' columns and link paths. With no
 related rows, `count` and `sum` give 0, `any` gives false and `mean` gives null.
-Lint checks the rows name and the columns read inside.
+Lint checks the rows name and the columns read inside. Aggregates over the same rows are worked
+out together, so forty counts of a household's members join and group the persons once.
 
 Derived columns are worked out one at a time, so the two tables can lean on each
 other: households can count persons by a person column while persons read

@@ -222,6 +222,17 @@ sample model's own preferences then count twice, so the choices no longer match 
 every alternative: use it only to match an ActivitySim model whose spec has no such row. The draws come from the model's own random
 stream, so they depend only on the chooser.
 
+The sample model scores every zone, but once for the choosers it scores alike: those with
+the same value of every chooser column it reads, such as the home zone and the income
+segment. The model itself then holds only the zones each chooser drew, 30 numbers a
+chooser where every zone would be 1,454 on the full MTC region. A sample model that
+reads a column almost every chooser has their own value of (a distance to work, an
+income in dollars) scores almost every chooser, which is as slow as it was before.
+A run in chunks keeps the sample model's rows from one chunk to the next, up to 128 MB of
+them, so a group is scored once in the run.
+Results by zone (`attractions()`, `branch()`, `probabilities_frame()`) are spread back
+over every zone.
+
 The logsums of the drawn pairs come from a compiled kernel: choicegraph writes one
 function for the logsum model from its spec, and Numba compiles it. For each chooser and
 zone it reads each skim once and works out the utilities in the order the NumPy engine

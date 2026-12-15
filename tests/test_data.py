@@ -51,6 +51,23 @@ def test_relations_resolve_through_id_columns_not_row_order():
     assert np.array_equal(ctx.related(tours, "hh", "cars"), ctx2.related(tours, "hh", "cars"))
 
 
+def test_positions_are_the_rows_of_the_ids_whatever_their_type():
+    ctx = build_context(n_tours=10)
+    zones = ctx.table("zones")
+    ids = zones["zone_id"].to_numpy()
+    asked = ids[[3, 0, 3, 7]]
+    for table in (zones, zones.with_columns(pl.col("zone_id").cast(pl.String))):  # small whole numbers, or not
+        c = ctx.with_table("zones", table)
+        keys = asked if table is zones else asked.astype(str)
+        assert c.positions("zones", keys).tolist() == [3, 0, 3, 7]
+        assert c.positions("zones", keys.reshape(2, 2)).tolist() == [[3, 0], [3, 7]]
+    for missing in (ids.max() + 1, -1, 10**12):
+        with pytest.raises(DataError, match="1 keys have no match in zones"):
+            ctx.positions("zones", np.array([ids[0], missing]))
+    twice = ctx.with_table("zones", pl.concat([zones, zones[:2]]))
+    assert twice.positions("zones", ids[:3]).tolist() == [0, 1, 2]  # the first row of an id
+
+
 def test_skims_round_trip_through_memory_mapped_files(tmp_path):
     ctx = build_context(n_tours=10)
     ctx.skims.save(tmp_path / "skims")

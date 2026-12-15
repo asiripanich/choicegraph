@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph import DataContext, SkimStore, SkimStoreWriter, SpecError, compile_model, parse_spec
+from choicegraph import DataContext, SkimStore, SkimStoreWriter, compile_model, parse_spec
 from choicegraph.core.choice import choosing, chunked, run_named
 from choicegraph.data import DataError
 from choicegraph.engine import SAMPLE_KEY
@@ -93,10 +93,10 @@ def spread(b, values):
 
 
 def same(two, full):
-    assert two.drawn is not None and full.drawn is None and two.J < full.J
-    assert np.array_equal(spread(two, two.picks), full.picks)
-    assert np.allclose(spread(two, two.pick_prob), np.where(full.picks > 0, full.pick_prob, 0), rtol=1e-12, atol=0)
-    assert np.allclose(spread(two, two.probabilities()), full.probabilities(), rtol=1e-11, atol=1e-15)
+    assert two.drawn is not None and full.drawn is not None and two.J < 24
+    assert np.array_equal(spread(two, two.picks), spread(full, full.picks))
+    assert np.allclose(spread(two, two.pick_prob), spread(full, full.pick_prob), rtol=1e-12, atol=0)
+    assert np.allclose(spread(two, two.probabilities()), spread(full, full.probabilities()), rtol=1e-11, atol=1e-15)
     assert np.allclose(two.logsums(), full.logsums(), rtol=1e-12)
 
 
@@ -177,11 +177,20 @@ def test_large_zones_apart_in_the_table_are_drawn_as_often(skims):
 def test_a_sample_model_that_does_not_split_scores_every_zone(skims):
     mixed = spec("place_sample", ["log(1 + dest.jobs / od.DIST)", *DIST])
     with pytest.warns(UserWarning, match="mixes od.DIST with dest.jobs"):
-        two = both(place(sampler=mixed), skims)[0]
-    assert two.drawn is None and two.J == 24
+        two, full = both(place(sampler=mixed), skims)
+    same(two, full)
 
 
-def test_what_needs_every_zone_says_so(skims):
+def test_results_by_zone_are_spread_over_every_zone(skims):
     two = both(place(), skims)[0]
-    with pytest.raises(SpecError, match="attractions\\(\\) needs every zone"):
-        two.attractions()
+    by_zone = spread(two, two.probabilities()).sum(axis=0)
+    assert np.allclose(two.attractions()["attractions"], by_zone) and by_zone.sum() == pytest.approx(80)
+    assert two.attractions()["zone"].to_list() == SMALL.tolist()
+    assert np.allclose(two.enumerate()["expected"], by_zone)
+    assert two.probabilities_frame().width == 25
+    priced = both(place(shadow=True), skims, shadow=ShadowPrices(SMALL, ("work", "shop"), np.zeros((2, 24))))[0]
+    by_segment = priced.attraction_matrix(segments=("work", "shop"))
+    purpose = priced.choosers["purpose"].to_numpy()
+    for i, name in enumerate(("work", "shop")):
+        assert np.allclose(by_segment[i], spread(priced, priced.probabilities())[purpose == name].sum(axis=0))
+    assert priced.shadow_target_rows(("work", "shop")).shape == (2, 24)

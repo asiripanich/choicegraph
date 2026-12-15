@@ -4,7 +4,16 @@ import numpy as np
 import pytest
 
 import choicegraph.rng as rng
-from choicegraph.rng import NestKeys, RandomStreams, alt_keys, nest_keys, pick, pick_counts, pick_with_errors
+from choicegraph.rng import (
+    NestKeys,
+    RandomStreams,
+    alt_keys,
+    nest_keys,
+    pick,
+    pick_counts,
+    pick_with_errors,
+    sample_rows,
+)
 
 
 def _corr(a, b):
@@ -45,6 +54,42 @@ def test_parallel_kernel_gives_the_numpy_answer(monkeypatch):
     monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 0)
     assert np.array_equal(pick(P, U[:, 0]), want_one)
     assert np.array_equal(pick_counts(P, U), want_many)
+
+
+def _sample_case():
+    g = np.random.default_rng(5)
+    Q = g.random((40, 300))
+    Q[g.random(Q.shape) < 0.4] = 0  # unavailable alternatives
+    Q[0] = 0  # no alternative at all: column 0, drawn once
+    Q /= np.where(Q.sum(axis=1, keepdims=True) > 0, Q.sum(axis=1, keepdims=True), 1)
+    row = g.integers(0, len(Q), 4_000)  # many choosers share a row
+    k = np.where(row == 0, 1, g.integers(1, 13, len(row)))
+    return Q, row, RandomStreams(1).step("s").uniform(np.arange(len(row)), 12), k
+
+
+def test_sample_rows_draws_what_pick_counts_draws_and_holds_only_that():
+    Q, row, U, k = _sample_case()
+    with np.errstate(invalid="ignore"):
+        at, counts, prob = sample_rows(Q, row, U, k)
+        want = np.stack([pick_counts(Q[row[i : i + 1]], U[i : i + 1, : k[i]])[0] for i in range(len(row))])
+    got = np.zeros_like(want)
+    np.add.at(got, (np.arange(len(row))[:, None], at), counts)
+    assert np.array_equal(got, want) and (counts.sum(axis=1) == k).all()
+    held = counts > 0
+    assert np.array_equal(prob[held], Q[row[:, None], at][held]) and not prob[~held].any() and not at[~held].any()
+    # in table order, each zone once
+    assert all((np.diff(a[h]) > 0).all() for a, h in zip(at, held, strict=True))
+
+
+@pytest.mark.slow
+def test_sample_rows_kernel_gives_the_numpy_answer(monkeypatch):
+    Q, row, U, k = _sample_case()
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 10**12)
+    with np.errstate(invalid="ignore"):
+        want = sample_rows(Q, row, U, k)
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 0)
+    for a, b in zip(sample_rows(Q, row, U, k), want, strict=True):
+        assert np.array_equal(a, b)
 
 
 # ---------------------------------------------------------------- explicit error terms

@@ -113,8 +113,8 @@ also the same ones, number for number, as scoring every small zone gives. Otherw
 is drawn as often, by other random numbers.
 
 Scoring the large zones for a block of choosers keeps within about 64 MB, plus one row of
-25,000 for each group in the block. A model that holds only drawn zones refuses what needs
-all of them (`attractions()`, `branch()`, `design_matrix()`).
+25,000 for each group in the block. A result by zone (`attractions()`, `branch()`) is spread
+back over every zone, so it holds one number for each chooser and zone.
 
 ## Not covered yet
 
