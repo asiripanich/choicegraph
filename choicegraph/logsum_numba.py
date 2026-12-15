@@ -281,6 +281,23 @@ _POOL: ThreadPoolExecutor | None = None
 _SLICE = 4096, 65536  # pairs a thread takes at a time: enough of them that quick cores take more
 
 
+def _by_origin(a: LogsumInputs) -> np.ndarray | None:
+    """The pairs in the order of their choosers' origins (None when they are in it already).
+    Pairs come chooser by chooser as a rule, so the choosers are sorted, far fewer than
+    the pairs, and each brings their run of pairs."""
+    key = a.orig[a.row]
+    if (np.diff(key) >= 0).all():
+        return None
+    if not (np.diff(a.row) >= 0).all():
+        return np.argsort(key, kind="stable")
+    count = np.bincount(a.row, minlength=len(a.orig))
+    choosers = np.argsort(a.orig, kind="stable")
+    taken = count[choosers]
+    first = np.cumsum(count) - count  # where each chooser's run of pairs starts
+    placed = np.cumsum(taken) - taken  # and where it goes
+    return np.repeat(first[choosers] - placed, taken) + np.arange(len(a.row))
+
+
 def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]:
     """The plan's kernel: inputs -> (the logsum of each pair, how many pairs have no
     alternative available; their logsum is -inf). It runs on every core Numba would use
@@ -293,13 +310,24 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
         global _POOL
         n, threads = len(a.row), numba.get_num_threads()
         out = np.empty(n)
-        args = (a.row, a.zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, out)
+        # pairs from one origin read the same row of each skim: taken one origin after another,
+        # the rows stay in the processor's cache, where pairs in any order miss at every read
+        order = _by_origin(a) if a.skims and n >= _SLICE[0] else None
+        row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
+        args = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, out)
         step = min(max(n // (8 * threads), _SLICE[0]), _SLICE[1])
         if threads == 1 or n <= step:
-            return out, int(compiled(0, n, *args))
-        if _POOL is None or _POOL._max_workers != threads:
-            _POOL = ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-logsums")
-        stranded = _POOL.map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step))
-        return out, int(sum(stranded))
+            stranded = int(compiled(0, n, *args))
+        else:
+            if _POOL is None or _POOL._max_workers != threads:
+                _POOL = ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-logsums")
+            stranded = int(
+                sum(_POOL.map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
+            )
+        if order is None:
+            return out, stranded
+        back = np.empty(n)
+        back[order] = out
+        return back, stranded
 
     return run
