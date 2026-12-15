@@ -78,6 +78,7 @@ class SystemGraph:
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: list[Edge] = field(default_factory=list)
     depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in depends.py
+    touched: list[Touched] = field(default_factory=list)  # what each step reads and writes, in run order
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
 
@@ -392,6 +393,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     for t in ran:
         g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
+    g.touched = ran
     g.depends = dependencies(decl, ran, yearly=g.years is not None)
     return g
 

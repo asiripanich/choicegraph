@@ -73,3 +73,36 @@ new call binds afresh instead; it is slower but gives the same numbers. A change
 a blank cell (a term the CSV left out) also binds afresh, as it changes the terms.
 Only models with named alternatives are rescored this way; destination models come with
 their own PR.
+
+## Saved runs and checkpoints
+
+A call works on a saved run as well as on a live project.
+
+```python
+cg.run_until("tour_mode", save="runs/before_tour_mode")  # a checkpoint
+choicegraph.load("runs/before_tour_mode").model("tour_mode").shares()
+
+choicegraph.load("runs/base").model("tour_mode", year=2026)  # a finished run
+```
+
+![Three ways to reach the tables a model saw](call-sources.svg)
+
+A **checkpoint** is a saved project stopped before a step. It holds the tables, the
+columns python steps attached, the time windows and chains that scheduling fills in, and
+the skim versions a loop wrote (as paths with digests, reopened on load), so a call on it
+is exact. Loading a project rebuilds its skims from `skims:` in project.yaml, or from its
+data adapter when that builds them in memory.
+
+A **finished run** holds the tables as the year ended, so the call does three things to
+get the model's own view back:
+
+- it scores only the rows the choice log holds for that model and year, not rows made
+  since;
+- it reads the skim version the log says the model read (a loop's last iteration sees the
+  version before it), and says so if that version is no longer on disk;
+- it warns, naming the columns and steps, when a step after the model wrote a column the
+  model reads. A model whose `prepare:` runs Python gets a softer warning, as what that
+  function reads is not known. `m.warnings` keeps the same texts.
+
+Not saved: the averaged matrices of a loop, and random streams (a draw depends only on
+the seed, the step and the chooser).

@@ -66,6 +66,7 @@ from .choice import (
     run_named,
 )
 from . import expr as cexpr
+from . import state as saved_state
 from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
 from .decl import (
@@ -393,6 +394,7 @@ class Project:
         self._matrices = {k: v for k, v in self._matrices.items() if k[0] == year}  # a year's own sums
         if (year, package) not in self._ran:
             self._ran.append((year, package))
+        self._upto = None  # a run_until stop is over once steps run another way
         self.progress.package(pkg, year)
         return pkg
 
@@ -428,14 +430,19 @@ class Project:
                 order += [(year, p) for p in self.decl.each_year if p in self.packages]
         return order
 
-    def run_until(self, name: str, year: int | None = None, mode: str = "micro") -> "Project":
+    def run_until(
+        self, name: str, year: int | None = None, mode: str = "micro", save: str | Path | None = None
+    ) -> "Project":
         """Run in run order up to the step `name` of `year` and stop before it, so the
         tables are as the step found them: cg.model(name) then scores what the step scored.
         Nothing after the step runs. Called again with a later step it carries on from there.
 
         Inside a loop the loop runs to its end (its last iteration's choices are the ones a run
         keeps) and the tables, skims and averaged matrices are put back as that iteration found
-        them before the step. A project stopped in a loop cannot go on to another step."""
+        them before the step. A project stopped in a loop cannot go on to another step.
+
+        save: also write the project as it stands to this folder (Project.save), so that
+        choicegraph.load(folder).model(name) later calls the model as it stood: a checkpoint."""
         pkg, step = self.step(name, models_only=False)
         at = pkg.steps.index(step)
         year = year if year is not None else self._default_year(pkg.name)
@@ -472,6 +479,8 @@ class Project:
             state = None
         in_loop = any(lp.first <= at <= lp.last for lp in pkg.loops)
         self._upto = (target, at, in_loop)
+        if save is not None:
+            self.save(save)
         return self
 
     def _default_year(self, package: str) -> int:
@@ -1125,6 +1134,7 @@ class Project:
                     "options": self.options,
                     "sample_rates": self.world.sample_rates,
                     "views": views,
+                    "state": saved_state.write(self, folder),
                 },
                 indent=1,
                 default=str,
@@ -1146,7 +1156,9 @@ class Project:
 
     @classmethod
     def load(cls, folder: str | Path) -> "Project":
-        """A saved run, ready to query. Skims are not saved, so it cannot run on."""
+        """A saved run, ready to query and to call a model of (cg.model). The tables, the choice
+        log, the columns steps attached, time windows and the skim versions it wrote come back;
+        it cannot run on yet."""
         folder = Path(folder)
         meta = json.loads((folder / "run.json").read_text())
         if not meta["saved_run"]:
@@ -1154,13 +1166,24 @@ class Project:
                 f"{folder} was run with outputs: saved_run: false, so it has no world or choices to read; "
                 f"its tables, summaries and matrices are in the folder"
             )
-        project = cls(ProjectDecl.load(meta["project"]), meta["packages"], meta["run_id"], build=False)
+        project = cls(
+            ProjectDecl.load(meta["project"]), meta["packages"], meta["run_id"], build=False, **meta["options"]
+        )
+        catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         project.world = World.load(folder / "world", project.declarations)
+        project.world.skim_catalog, project.world.zones = catalog, zones
+        if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
+            scratch = World(project.declarations, streams=project.streams)
+            _load_function(project.decl.root, project.decl.data)(
+                scratch, project.decl.base_year, packages=project.packages, **project.options
+            )
+            project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         project.log = ChoiceLog.load(folder / "log")
         project.log.world = project.world
         for v in meta["views"]:
             project._views.setdefault((v["year"], v["entity"]), {})[v["column"]] = (v["model"], v["label"])
+        saved_state.read(project, folder, meta)
         return project
 
 

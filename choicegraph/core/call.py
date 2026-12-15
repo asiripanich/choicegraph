@@ -15,7 +15,9 @@ row per chooser and alternative, keyed by the chooser table's own key, so it joi
 
 from __future__ import annotations
 
+import contextlib
 import functools
+import warnings
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -53,8 +55,75 @@ class ModelCall:
     ):
         self.project, self.package, self.step, self.year = project, pkg, step, year
         self.spec, self.compiled = model, compiled
+        self.warnings: list[str] = []  # what a finished run's tables cannot say exactly
 
     # ---------------------------------------------------------------- binding
+    @functools.cached_property
+    def _logged(self) -> pl.DataFrame | None:
+        """The model's choices of this run and year when the run is over, else None. A finished
+        run holds the tables as the year ended; the log says which rows chose and which skims they read."""
+        p = self.project
+        if p._upto is not None or self.spec.name not in p.log.models:
+            return None
+        keys = p.log.choices(self.spec.name, self.year).filter(pl.col("run") == p.run_id)["key"]
+        return None if not keys.len() else keys.to_frame()
+
+    @contextlib.contextmanager
+    def _skims_as_read(self):
+        """The year's skims as the model read them in the run, for a finished run."""
+        p, rec = self.project, None
+        if self._logged is not None:
+            rec = p.log.skims_read(p.run_id, self.year, self.spec.name)
+        if rec is None:
+            yield
+            return
+        catalog, wanted = p.world.skim_catalog, rec.get("iteration")
+        as_read = catalog.as_read_at(self.year, wanted)
+        if wanted and not any(v.iteration == wanted for v in as_read.versions(self.year)):
+            self._note(
+                f"{self.spec.name} read skim version {wanted} in the run, which is not on disk "
+                f"({rec.get('version')}); it is scored on the skims it has"
+            )
+        p.world.skim_catalog = as_read
+        try:
+            yield
+        finally:
+            p.world.skim_catalog = catalog
+
+    def _note(self, text: str) -> None:
+        self.warnings.append(text)
+        warnings.warn(text, stacklevel=4)
+
+    def _warn_later_columns(self) -> None:
+        """A finished run: columns that steps after the model wrote, which the model reads, hold
+        what they ended as, not what the model saw."""
+        from .depends import later_writes
+        from .graph import describe
+
+        p = self.project
+        g = describe(p.decl.root, p.packages, p.options)
+        at = next(
+            (
+                i
+                for i, t in enumerate(g.touched)
+                if t.step == f"s:{self.package.name}:{self.package.steps.index(self.step)}"
+            ),
+            None,
+        )
+        if at is None:
+            return
+        found = later_writes(p.declarations, g.touched, at)
+        found.pop(f"{self.spec.choosers} rows", None)  # more rows of the chooser table: only the logged ones are scored
+        if found:
+            shown = "; ".join(
+                f"{name} (written by {', '.join(sorted(set(steps)))})" for name, steps in sorted(found.items())
+            )
+            self._note(
+                f"{self.spec.name} is scored on the tables as the run ended, and steps after it wrote what it reads: {shown}"
+            )
+        elif self.spec.prepare is not None and self.spec.prepare.python:
+            self._note(f"{self.spec.name}: its prepare: python function may read columns that later steps wrote")
+
     @functools.cached_property
     def _bound(self) -> BoundModel:
         from .project import StepContext  # here to avoid an import cycle
@@ -62,11 +131,17 @@ class ModelCall:
         p, model = self.project, self.spec
         ctx = StepContext(p, self.package, self.step, self.year, "micro")
         snap = p.world.snapshot(self.year)
-        choosers = p._prepare(model, ctx, snap)
-        data = snap.context(model.choosers, choosers=choosers, table=ctx.table)
-        draws = p.streams.step(f"{model.name}.sample@{self.year}") if model.sample else None
-        method = "poisson" if p.decl.method == "eet" else None  # the sample a run takes under method: eet
-        return self.compiled.bind(data, choosers, draws=draws, sample_method=method)
+        if self._logged is not None:
+            self._warn_later_columns()
+        with self._skims_as_read():
+            choosers = p._prepare(model, ctx, snap)
+            if self._logged is not None:  # a finished run: the rows that chose, not the ones made since
+                key = p.declarations.entities[model.choosers].key
+                choosers = choosers.join(self._logged.rename({"key": key}), on=key, how="semi", maintain_order="left")
+            data = snap.context(model.choosers, choosers=choosers, table=ctx.table)
+            draws = p.streams.step(f"{model.name}.sample@{self.year}") if model.sample else None
+            method = "poisson" if p.decl.method == "eet" else None  # the sample a run takes under method: eet
+            return self.compiled.bind(data, choosers, draws=draws, sample_method=method)
 
     @property
     def choosers(self) -> pl.DataFrame:

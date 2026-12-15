@@ -133,6 +133,41 @@ class SkimCatalog:
                 shutil.rmtree(v.folder)  # a version this catalog wrote, under the run folder
         return version
 
+    def version_records(self) -> dict[int, list[dict]]:
+        """The versions written so far, as a saved run keeps them: year -> iteration, folder, digest."""
+        return {
+            y: [{"iteration": v.iteration, "folder": str(v.folder), "digest": v.digest} for v in vs]
+            for y, vs in self._versions.items()
+            if vs
+        }
+
+    def reopen(self, records: dict) -> list[str]:
+        """Lay the versions of version_records over this catalog again, from the folders where
+        they were written. A folder that is gone, or no longer holds what it did, is left out
+        and named in what comes back, so the caller can say the skims differ."""
+        from ..skimstore import SkimStore, store_digest
+
+        problems = []
+        for year, versions in records.items():
+            for v in versions:
+                folder = Path(v["folder"])
+                if not (folder / "manifest.json").exists():
+                    problems.append(f"{year}: skim version {v['iteration']} is gone: {folder}")
+                elif store_digest(folder) != v["digest"]:
+                    problems.append(f"{year}: skim version {v['iteration']} in {folder} has changed since the run")
+                else:
+                    self._versions.setdefault(int(year), []).append(
+                        SkimVersion(int(v["iteration"]), folder, v["digest"], SkimStore(folder))
+                    )
+        return problems
+
+    def as_read_at(self, year: int, iteration: int | None) -> SkimCatalog:
+        """A copy whose skims for `year` are those a step read at skim version `iteration`
+        (None or 0: the catalog's own, before any version was written)."""
+        out = self.copy()
+        out._versions[year] = [v for v in out._versions.get(year, []) if iteration and v.iteration <= iteration]
+        return out
+
     def base(self, year: int) -> Skims | None:
         found = self.entry(year)
         return None if found is None else found[1].open()
