@@ -9,4 +9,4 @@ utility:
   - p.rent   * price
   - p.office * (use == 'office')
 capacity: {supply: vacant_floorspace, demand: space_need, balance: price}
-parameters: {access: 0.8, rent: -0.006, office: 0.4}
+coefficients: firm_location.csv

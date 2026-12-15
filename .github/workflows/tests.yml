@@ -28,7 +28,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
-          python-version: "3.13"
+          python-version: "3.11"
           enable-cache: false   # the runner's volume keeps uv's cache
 
       - name: Install
@@ -68,7 +68,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .numba_cache
-          key: numba-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('choicegraph/fused.py', 'pyproject.toml') }}
+          key: numba-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('choicegraph/**/*.py', 'uv.lock') }}
 
       - name: Install
         run: uv sync --locked

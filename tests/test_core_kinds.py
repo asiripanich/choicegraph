@@ -16,6 +16,7 @@ URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 KIND = """
 from choicegraph.core.choice import run_named
+from choicegraph.core.extensions import Kind
 
 CALLS = []
 
@@ -32,10 +33,25 @@ def flag(step, model, compiled):
     return None
 
 
-flag.chooses = False
-flag.writes = lambda model, options: {model.choosers: ["even"]}
+def flag_writes(model, options):
+    return {model.choosers: ["even"]}
 
-KINDS = {"plain": plain, "flag": flag}
+
+def broken_writes(model, options):
+    return {model.choosers: [options["column"]]}  # a KeyError unless the step gives column:
+
+
+def odd_shape(model, options):
+    return [model.choosers]
+
+
+KINDS = {
+    "plain": Kind(run=plain),
+    "flag": Kind(run=flag, writes=flag_writes, chooses=False),
+    "broken": Kind(run=plain, writes=broken_writes),
+    "odd": Kind(run=plain, reads=odd_shape),
+    "bare": plain,
+}
 """
 
 
@@ -108,3 +124,31 @@ def test_kind_can_write_columns_instead_of_choosing(project):
     assert cg.log.frame.filter(pl.col("model") == "flag").height == 0
     tours = cg.view("tours", 2025)
     assert tours["even"].to_list() == (tours["tour_id"] % 2 == 0).to_list()
+
+
+def test_a_kind_that_fails_is_a_lint_problem_not_silence(project):
+    proj, pkg = project
+    pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.broken"))
+    problems = describe(proj).problems
+    assert any("kind fakeext.broken" in p and "writes() of kind 'plain' failed: KeyError" in p for p in problems), (
+        problems
+    )
+    pkg.write_text(pkg.read_text().replace("fakeext.broken", "fakeext.odd"))
+    problems = describe(proj).problems
+    assert any("kind fakeext.odd" in p and "returns" in p and "{entity: [column, ...]}" in p for p in problems), (
+        problems
+    )
+
+
+def test_a_kind_that_fails_is_an_error_when_keys_are_numbered(project):
+    proj, pkg = project
+    pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.broken"))
+    cg = choicegraph.open(proj, households=50)
+    step = next(st for st in cg.declarations.packages["travel"].steps if st.options.get("kind") == "fakeext.broken")
+    with pytest.raises(SpecError, match="writes.. of kind 'plain' failed: KeyError"):
+        cg._adds(step, "tours")
+
+
+def test_a_kind_must_be_a_kind(project):
+    with pytest.raises(SpecError, match="not a Kind"):
+        extensions.find_kind("fakeext.bare")

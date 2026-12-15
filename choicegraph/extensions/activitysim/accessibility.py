@@ -28,6 +28,7 @@ from dataclasses import replace
 import numpy as np
 import polars as pl
 
+from ...core.extensions import Kind
 from ...engine import CompiledModel
 from ...spec import SpecError
 
@@ -56,5 +57,4 @@ def writes(model, options) -> dict[str, list[str]]:
     return {model.choosers: [a.name for a in model.alternatives]}
 
 
-accessibility.chooses = False  # type: ignore[attr-defined]  # it works out columns; nothing is chosen
-accessibility.writes = writes  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr
+KIND = Kind(run=accessibility, writes=writes, chooses=False)

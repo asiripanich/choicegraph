@@ -66,6 +66,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.extensions import Kind
 from choicegraph.data import DataError
 from choicegraph.engine import BoundModel
 from choicegraph.shadow import ShadowPrices
@@ -109,7 +110,7 @@ def location(step, model, compiled):
     return final
 
 
-location.plain = True  # type: ignore[attr-defined]  # one zone per chooser: cg.model may score it
+KIND = Kind(run=location, plain=True)
 
 
 def _logsum_at(step, compiled, choosers, final: ChoiceResult, name: str) -> np.ndarray:
@@ -226,7 +227,7 @@ class _ShadowPricing:
             elif again:
                 some = self.choosers.filter(pl.col(self.key).is_in(pl.Series(again).implode()))
                 res = _choose(self.step, self.compiled, some, self.zones, shadow=self._prices(), stream=f"{name}_{i}")
-                final = _merge(final, res)
+                final = merge_results(final, res)
             else:  # the simulation method has no one left to move
                 break
         else:
@@ -360,8 +361,9 @@ class _ShadowPricing:
         )
 
 
-def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
-    """final with the rows of the choosers who chose again taken from again."""
+def merge_results(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
+    """final with the rows of the choosers who chose again taken from again.
+    Everything else final carries (alternatives, capacity, alt_ids, groups, shadow) stays."""
     pos = {int(k): r for r, k in enumerate(final.keys)}
     rows = np.array([pos[int(k)] for k in again.keys], np.int64)
     options, prob, logsum = final.options.copy(), final.prob.copy(), final.logsum.copy()

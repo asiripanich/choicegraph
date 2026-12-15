@@ -34,7 +34,7 @@ entities:
 
 CDAP = """
 model: cdap
-type: joint
+type: activitysim.joint
 group: household
 member: person_id
 order: cdap_rank

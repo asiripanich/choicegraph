@@ -197,7 +197,7 @@ def test_destination_sample_draws_from_the_sample_model(tmp_path):
     assert full["logsum"][0] == pytest.approx(work(1)[0])
     sampled = cg.model("work_place", 2025, sample=2).logsums()  # two draws, with the sampling correction
     assert sampled["logsum"][0] != pytest.approx(full["logsum"][0])
-    assert cg.model("work_place", 2025).logsums()["logsum"][0] == pytest.approx(
+    assert cg.model("work_place", 2025, sample="run").logsums()["logsum"][0] == pytest.approx(
         sampled["logsum"][0]
     )  # the spec's own size: 2
 
