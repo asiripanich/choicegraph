@@ -678,7 +678,7 @@ class Project:
         model, compiled = self.compiled(step)
         snap = self.world.snapshot(year)
         if "kind" in step.options:  # an extension's model kind runs the project's spec
-            result = find_kind(step.options["kind"])(ctx, model, compiled)
+            result = find_kind(step.options["kind"]).run(ctx, model, compiled)
             if result is None:  # the kind wrote columns; nothing was chosen
                 return None
         elif isinstance(model, ExtensionModel):
@@ -823,13 +823,9 @@ class Project:
             if entity in contract(self.declarations, step, "")[0].rows:
                 return True
         if step.kind == "model" and "kind" in step.options:
-            says = getattr(find_kind(step.options["kind"]), "writes", None)
-            if says is not None:
-                try:
-                    wrote = says(load_model(step.target), step.options.get("with") or {})
-                except (SpecError, OSError, KeyError, TypeError, AttributeError):
-                    return False
-                return "*" in (wrote.get(entity) or [])
+            kind = find_kind(step.options["kind"])  # a kind that fails is an error here, not "adds nothing"
+            wrote = kind.touches("writes", load_model(step.target), step.options.get("with") or {})
+            return "*" in (wrote.get(entity) or [])
         return False
 
     def contract(self, step: StepDecl) -> Contract:
