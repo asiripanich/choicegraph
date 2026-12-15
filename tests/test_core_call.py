@@ -1,5 +1,6 @@
 """cg.model(name): one model scored on the tables as they stand, and run_until to stop before it."""
 
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -14,18 +15,29 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 LOOP, URBAN = EXAMPLES / "travel_loop", EXAMPLES / "urban"
 
 
+def loop_copy(folder: Path) -> Path:
+    """A copy of the travel loop to run in: a run writes its skim versions beside project.yaml,
+    and tests (and test workers) that share the example's folder clear each other's."""
+    shutil.copytree(LOOP, folder, ignore=shutil.ignore_patterns("__pycache__", "runs"))
+    text = (folder / "project.yaml").read_text()
+    (folder / "project.yaml").write_text(
+        text.replace("data: ../urban/data.py:build", f"data: {URBAN / 'data.py'}:build")
+    )
+    return folder
+
+
 @pytest.fixture(scope="module")
-def full_run():
+def full_run(tmp_path_factory):
     """The travel loop run to the end: the choices a call must reproduce."""
-    cg = choicegraph.open(LOOP, households=150)
+    cg = choicegraph.open(loop_copy(tmp_path_factory.mktemp("full") / "loop"), households=150)
     cg.simulate()
     return cg
 
 
 @pytest.fixture()
-def stopped():
+def stopped(tmp_path):
     """A fresh project stopped before tour_mode, a step inside the loop."""
-    cg = choicegraph.open(LOOP, households=150)
+    cg = choicegraph.open(loop_copy(tmp_path / "loop"), households=150)
     cg.run_until("tour_mode")
     return cg
 
