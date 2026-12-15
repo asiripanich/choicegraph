@@ -3,19 +3,14 @@ in (0, 1], and a nest inside another has a scale no larger than its parent's. An
 ActivitySim nest coefficient is relative to its parent, so its scale here is the
 product of the coefficients down its path."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from choicegraph import SpecError, compile_model, parse_spec  # noqa: E402
-from choicegraph.engine import check_nest_scales  # noqa: E402
-from toy_data import build_context  # noqa: E402
+from choicegraph import SpecError, compile_model, parse_spec
+from choicegraph.engine import check_nest_scales
+from toy_data import build_context
 
 U = {"a": 0.4, "b": -0.2, "c": 0.1, "d": 0.0}
 

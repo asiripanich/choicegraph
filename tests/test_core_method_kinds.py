@@ -12,17 +12,17 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import test_ext_activitysim_joint_project as core_joint  # noqa: E402
-import test_ext_activitysim_allocation as allocation  # noqa: E402
-import test_ext_activitysim_leg_departures as legs  # noqa: E402
-import test_ext_activitysim_od as od  # noqa: E402
-import test_ext_activitysim_participation as participation  # noqa: E402
-import test_ext_activitysim_pnr_capacity as pnr  # noqa: E402
-import test_ext_activitysim_joint as joint  # noqa: E402
+import test_ext_activitysim_joint_project as core_joint
+import test_ext_activitysim_allocation as allocation
+import test_ext_activitysim_leg_departures as legs
+import test_ext_activitysim_od as od
+import test_ext_activitysim_participation as participation
+import test_ext_activitysim_pnr_capacity as pnr
+import test_ext_activitysim_joint as joint
 
-import choicegraph  # noqa: E402
-from choicegraph import RandomStreams  # noqa: E402
-from choicegraph.extensions.activitysim.joint import compile_joint  # noqa: E402
+import choicegraph
+from choicegraph import RandomStreams
+from choicegraph.extensions.activitysim.joint import compile_joint
 
 URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
