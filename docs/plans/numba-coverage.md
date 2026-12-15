@@ -42,7 +42,7 @@ flowchart LR
 
 ## What runs in Numba today
 
-Traced on the MTC starter project, main at `d84709c`.
+Traced on the MTC starter project, main at `d84709c` (#195 and #196, merged since, do not touch these paths).
 
 | Group | In Numba | What stops the rest |
 | --- | --- | --- |
@@ -275,6 +275,10 @@ that fills the same three arrays changes nothing downstream. Reasons come from A
   least a threshold of rows (start at 4,096; measure). A model without `od:` plans with
   no skims and no zone values.
 - Add `plan.param_slots` here (rule 3).
+- `BoundModel.rescored` (#195) reuses the term values a NumPy bind keeps. A bind scored by
+  the kernel keeps none, so `rescored` on it refreshes the row and zone values named in
+  `param_slots`, passes the new `B` and runs the kernel again. A test changes one
+  coefficient and one parameter read inside an expression, and compares with a fresh bind.
 - Tests: the three arrays equal NumPy's to 1e-12 on the fixtures of
   `tests/test_logsum_kernel.py`, with nests, unavailable alternatives, a stranded
   chooser, and a model without skims; choices unchanged under Monte Carlo and `eet`.
