@@ -118,7 +118,7 @@ def setup() -> Path:
     if "numba" in sys.modules:  # its settings were read when it was loaded
         import numba
 
-        setattr(numba.config, "CACHE_DIR", cache)
+        numba.config.CACHE_DIR = cache  # type: ignore[attr-defined]  # not in the stubs
     return folder()
 
 
