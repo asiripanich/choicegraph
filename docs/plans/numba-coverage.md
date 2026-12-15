@@ -5,6 +5,10 @@ Status: plan, 2026-12-15. Nothing here is built yet except the measurement scrip
 its own. Delete a step from this file when its pull request merges, and delete the file
 when the last one does.
 
+Decided by Em on 2026-12-15: reasons are not logged unless a run asks for them (step A0),
+and the kernel for models over an alternatives table (B2) is built before the one for
+mode choice (B1). [Order](#order) has the sequence.
+
 ## The short version
 
 - Today only two things run in Numba in an ActivitySim project: the mode choice logsums
@@ -21,6 +25,9 @@ when the last one does.
   which works out the utilities. Sampling, probabilities, picks, error terms, shadow
   prices and reasons stay in the code that exists and is tested. That keeps each step
   small and makes "same choices as before" the acceptance check for all of them.
+- A kernel gives utilities, not the value of each term, so it runs for the choosers whose
+  reasons nobody keeps. Reasons become something a run asks for (step A0), which makes
+  that every chooser of an ordinary run.
 - Plain choices with a handful of named alternatives (auto ownership, CDAP, the
   frequency models without an alternatives table, participation) stay in NumPy. Each
   takes under a second for 50,000 households, and a kernel would cost more to compile
@@ -30,19 +37,21 @@ when the last one does.
 flowchart LR
     spec[Model spec<br/>YAML] --> plan[Plan<br/>logsum_plan.py]
     plan -->|named alternatives<br/>one logsum per pair| LK[Logsum kernel<br/>exists]
-    plan -->|named alternatives<br/>utilities per row| RK[Row kernel<br/>step B1]
     plan -->|alternatives from a table<br/>utilities per chooser and row| TK[Template kernel<br/>steps B2, B3]
+    plan -->|named alternatives<br/>utilities per row| RK[Row kernel<br/>step B1]
     LK --> sub[logsum.X in the<br/>model above]
     RK --> acc[BoundModel._accumulate]
     TK --> acc
     sub --> acc
     acc --> tails[Existing engine:<br/>sample, probabilities, pick,<br/>error terms, shadow prices]
-    acc -.->|kept choosers only| why[Reasons<br/>NumPy]
+    acc -.->|only when a run asks| why[Reasons<br/>NumPy]
 ```
 
 ## What runs in Numba today
 
-Traced on the MTC starter project, main at `d84709c` (#195 and #196, merged since, do not touch these paths).
+Traced on the MTC starter project, main at `d84709c`. Main has moved since (the
+prototype API is gone, the expression registry is in); the names below were checked
+again on `0f3657b`.
 
 | Group | In Numba | What stops the rest |
 | --- | --- | --- |
@@ -54,9 +63,8 @@ Traced on the MTC starter project, main at `d84709c` (#195 and #196, merged sinc
 | Plain choices, CDAP, participation, generation, trip purpose and scheduling, Python steps | Random picks above a million cells | Nothing worth compiling; see [Where NumPy stays](#where-numpy-stays) |
 | Tour OD, park and ride, parking, external models | Nothing | The plan has no leg through a third zone and no alternatives table |
 
-`fused.py`, the hand-written destination and mode kernel, is not part of this: no
-ActivitySim model can use it (it refuses a model with `sample:`), and it is being deleted
-with the rest of the prototype API. Do not extend it.
+`fused.py`, the hand-written destination and mode kernel, was deleted with the rest of
+the prototype API (#202). No ActivitySim model could use it.
 
 ## Measurements
 
@@ -144,8 +152,9 @@ These hold for the kernel that exists. Keep them in every step.
    step B1), so a caller refreshes only those. This is agreed with the thread building
    `cg.model(name)`.
 4. **No per-term arrays.** A kernel writes utilities or logsums. Per-term values, for
-   reasons, `explain` and the design matrix, come from the NumPy engine bound on the
-   choosers that need them.
+   reasons, `explain`, the design matrix and `rescored`, come from the NumPy engine bound
+   on the choosers that need them. A bind says up front whether it will be asked for
+   them (see [Phase B](#phase-b-kernels-behind-_accumulate)).
 5. **Nothing of size choosers by all zones.** Outputs are one row per chooser or per
    pair, or choosers by the alternatives the model holds.
 6. **Skims are read where they are.** The skim store's float32 memory maps go to the
@@ -154,25 +163,70 @@ These hold for the kernel that exists. Keep them in every step.
    chooser, so a kernel changes no choice and chunk size still changes nothing.
 8. **Below a size, NumPy.** A kernel has a fixed cost per call (threads, arrays). Keep
    a threshold like `KERNEL_MIN_PAIRS` for every kernel and set it by measurement.
-9. **One table of functions.** The functions and operators a spec may use are moving to
-   one registry that the NumPy engine and the plan both read: `choicegraph/expressions.py`
-   in #208, open at the time of writing. Each `Op` there has its NumPy form, its Polars
-   form and a `scalar` form that writes the source a kernel runs, with `reads_twice` saying
-   which arguments the writer must name first. Once #208 is on main, take every scalar
-   form from it, add none to `logsum_plan._CALLS` or `logsum_numba._Writer._op`, and add a
-   new function there with its case in `tests/test_expressions.py`. Text comparisons and
-   `in` on text have no scalar form and stay "given" values (step B3).
+9. **One table of functions.** The functions and operators a spec may use are in one
+   registry that the NumPy engine and the plan both read: `choicegraph/expressions.py`
+   (#208). Each `Op` there has its NumPy form, its Polars form and a `scalar` form that
+   writes the source a kernel runs, with `reads_twice` saying which arguments the writer
+   must name first. Take every scalar form from it, keep no second list in
+   `logsum_plan` or `logsum_numba`, and add a new function there with its case in
+   `tests/test_expressions.py`. Text comparisons and `in` on text have no scalar form and
+   stay "given" values (step B3).
 
 ## Steps
 
 Sizes: S is under about 100 changed lines with tests, M under about 400, L more.
 "Parity" below always means: `compare_runs.py` reports 0 choices that differ between
 main and the branch, on the sample area with 5,000 households and on the whole region
-with 10,000, with `log.reasons=none`; and the repository's quick tests pass. Speed and
-memory are read from the same two runs. Record the table `compare_runs.py` prints in the
-pull request.
+with 10,000, with `log.reasons=none` (the default once A0 is in); and the repository's
+quick tests pass. Speed and memory are read from the same two runs. Record the table
+`compare_runs.py` prints in the pull request.
+
+### Order
+
+```mermaid
+flowchart LR
+    A0[A0 reasons off<br/>by default] --> B2
+    A1[A1 three<br/>small fixes] --> A2[A2 logsums for rows<br/>with their own ends]
+    A1 --> A6[A6 shorter<br/>compiles]
+    A4[A4 say which<br/>engine ran] --> A5[A5 compile before<br/>the scenarios]
+    A2 --> B2[B2 kernel for models<br/>over a table]
+    A4 --> B2
+    B2 --> B3[B3 values the<br/>kernel is given]
+    B2 --> B1[B1 kernel for<br/>named alternatives]
+    B2 --> A3[A3 reasons for a<br/>sample of choosers]
+```
+
+A0, A1 and A4 touch different files and can start together. A2 and A6 follow A1. B2 is
+the first kernel: its plan (the first of its two pull requests) adds code and changes
+none, so it can be written while A1, A2 and A4 are in review, and its kernel lands after
+them. B1 and B3 follow B2 one at a time, because both change `_accumulate` and the
+source writer: B3 first if scheduling is the larger step left on the run that matters,
+B1 first if mode choice is. A3 and A5 can go at any point after what they need.
 
 ### Phase A: reach and visibility, no new kernel
+
+**A0. Reasons are kept only when a run asks.** Size S. No dependency.
+
+- Today a run with no `log: reasons:` keeps every chooser's reasons up to 100,000
+  households and a 1% sample above (`core/reasons.py`: `AUTO`, `AUTO_ALL`,
+  `resolve_auto`). Working reasons out is NumPy work on every term of every chooser, and
+  a run that nobody will `explain` pays for it. Make the default `none` and remove the
+  `auto` mode; `all`, a percent, and ids stay as they are, in `project.yaml`, in a
+  model's spec and as `--option log.reasons=`.
+- `choicegraph explain` on choices with no reasons already says none were kept. Make it
+  say how to get them: the `--option log.reasons="{households: [ids]}"` line for the
+  households asked about.
+- A model run on its own, outside a project (`reasons.keep_mask` returns `None`), keeps
+  explaining everyone: that is a person looking at one model.
+- Tests that read reasons from a default run set `reasons: all` in their project. Docs:
+  `docs/concepts/choice-log.md`, `docs/cli.md`, the module text of `core/reasons.py`,
+  the schema description.
+- Acceptance: a default run of the MTC project writes no reasons table and its choices
+  equal a `log.reasons=all` run's. Sample area with 50,000 households, default settings
+  on both sides: all steps at least 10% quicker and the most memory held at least 30%
+  lower than on main. (One run each on an earlier commit of main: 101.5 s and 2.42 GB
+  with everyone's reasons, 86.7 s and 1.29 GB with none.) No change when
+  `log.reasons=none` is given on both sides.
 
 **A1. Three small fixes.** Size S. No dependency.
 
@@ -180,8 +234,8 @@ pull request.
   nulls read through `not` or `where` arrives as Python objects that are all numbers.
   Convert an object array with `astype(float)` and refuse only if that fails.
 - `BoundModel.contrasts` works every term out again even when `rows` is empty. Return
-  `{}` first. With `log.reasons=none`, or a chunk with no kept chooser, a model over an
-  alternatives table pays for its terms twice today.
+  `{}` first. With no reasons kept (the default after A0), a model over an alternatives
+  table pays for its terms twice today.
 - Take the model's name out of `logsum_numba._HEADER`, so two models with one spec share
   a kernel.
 - Tests: a row value over a nullable boolean column plans and matches NumPy; the source
@@ -209,19 +263,22 @@ After A1.
   mandatory scheduling (work) at least 2 times quicker (8.6 s to 3.8 s) and all steps at
   least 20% quicker (73 s to 54 s). Delete `spike_first_steps.py`.
 
-**A3. Reasons cost only the kept choosers.** Size M. After A1.
+**A3. Reasons for a sample of choosers, at the sample's cost.** Size M. After B2. Only
+if runs that keep a sample's reasons are in use by then; skip it otherwise.
 
-- A large run keeps the reasons of 1% of households. `contrasts` still evaluates every
-  term for every chooser of a model over an alternatives table (those values are not
-  cached), then takes the kept rows. Bind the kept choosers on their own instead (the
-  sample is keyed by chooser, so they draw the same zones) and take reasons from that.
-  When more than half are kept, keep today's path.
-- This is also what lets steps B1 to B3 skip NumPy for everyone else.
+- After A0 a run keeps reasons only when asked, for a percent of households or a list.
+  Such a run still works every term out for every chooser: `contrasts` evaluates all
+  terms of a model over an alternatives table and then takes the kept rows, and a bind
+  that will be asked for reasons does not use a kernel (see Phase B).
+- Bind the kept choosers on their own (the sample is keyed by chooser, so they draw the
+  same zones) and take reasons from that bind. The bind of everyone then promises no
+  term values and runs in the kernel. When more than half the choosers are kept, keep
+  today's path.
 - Tests: reasons for a 1% sample equal the same rows of an all-choosers run, for a
   plain model, a model over a table, a sampled destination model and a model with
   shadow prices; `_term_values` is not called on the full chooser set.
 - Acceptance: parity with `log.reasons=1%` (reasons tables equal too). Sample area with
-  50,000 households and `log.reasons=1%`: all steps within 3% of the `none` run.
+  50,000 households and `log.reasons=1%`: all steps within 5% of the default run.
 
 **A4. Say which engine ran, and why.** Size M. No dependency.
 
@@ -274,22 +331,32 @@ After A1.
 `BoundModel._accumulate` returns `fixed` and `avail` and sets `_linear`: three arrays of
 choosers by alternatives. Everything after it (utilities, the sample correction, shadow
 prices, nests, probabilities, picks, error terms, `_finish`) reads only those. A kernel
-that fills the same three arrays changes nothing downstream. Reasons come from A3.
+that fills the same three arrays changes nothing downstream.
 
-**B1. Row kernel: utilities of a model with named alternatives.** Size M. After A2, A3.
+**When a bind uses a kernel.** `CompiledModel.bind` gets a keyword `terms`, true by
+default. `terms=False` is the caller's promise that it will not ask this bind for the
+value of a term: no `contrasts`, no design matrix, no `rescored` reuse (each raises a
+clear error on such a bind). `core/choice.py` passes `terms=False` when no chooser of
+the chunk has its reasons kept (`reasons.keep_mask` is all false), which after A0 is
+every chunk of an ordinary run. `_accumulate` uses a kernel only on a `terms=False` bind
+that has a plan and enough rows. The first kernel step to land (B2) adds the keyword.
+A sample model's bind inside `_draw_sample` is always `terms=False`.
+
+**B1. Row kernel: utilities of a model with named alternatives.** Size M. After B2.
 
 - The plan is `plan_logsums`'s, and the pairs are A2's rows. The kernel differs from the
   logsum kernel in its last lines only: instead of the nest sums it writes each
   alternative's `lin`, `fix` and availability to row `q` of three output arrays.
   `logsum_numba._Writer.body` already has them as `lin` and `fix`.
-- `_accumulate` asks for it when the model has a plan, no `alternatives_from`, and at
-  least a threshold of rows (start at 4,096; measure). A model without `od:` plans with
+- `_accumulate` asks for it on a `terms=False` bind when the model has a plan, no
+  `alternatives_from`, and at least a threshold of rows (start at 4,096; measure). A model without `od:` plans with
   no skims and no zone values.
 - Add `plan.param_slots` here (rule 3).
 - `BoundModel.rescored` (#195) reuses the term values a NumPy bind keeps. A bind scored by
-  the kernel keeps none, so `rescored` on it refreshes the row and zone values named in
-  `param_slots`, passes the new `B` and runs the kernel again. A test changes one
-  coefficient and one parameter read inside an expression, and compares with a fresh bind.
+  the kernel keeps none, so `rescored` on a `terms=False` bind refreshes the row and zone
+  values named in `param_slots`, passes the new `B` and runs the kernel again, where today
+  it would raise. A test changes one coefficient and one parameter read inside an
+  expression, and compares with a fresh bind.
 - Tests: the three arrays equal NumPy's to 1e-12 on the fixtures of
   `tests/test_logsum_kernel.py`, with nests, unavailable alternatives, a stranded
   chooser, and a model without skims; choices unchanged under Monte Carlo and `eet`.
@@ -298,8 +365,9 @@ that fills the same three arrays changes nothing downstream. Reasons come from A
   mode choice at least 1.5 times quicker (3.9 s; estimate 2.2 s, since table preparation
   stays), stop frequency and tour mode choice quicker. Memory per step within 5%.
 
-**B2. Template kernel: utilities of a model over an alternatives table.** Size L. After
-A3. Split into two pull requests if it grows: the plan with its tests, then the kernel.
+**B2. Template kernel: utilities of a model over an alternatives table.** Size L. The
+first kernel to build. Two pull requests: the plan with its tests (no dependency), then
+the kernel (after A0, A1, A2 and A4).
 
 - New in the plan (`plan_utilities(spec)` beside `plan_logsums`):
   - one utility and one availability for each chooser and alternative row;
@@ -310,8 +378,8 @@ A3. Split into two pull requests if it grows: the plan with its tests, then the 
   - a model that holds only drawn rows (`BoundModel.drawn`) loops over its own columns
     and reads the alternative through `drawn[i, c]`.
 - The kernel loops over choosers, then over the chooser's alternatives, and writes
-  `linear`, `fixed` and `avail`. It runs behind `_accumulate` for a spec with
-  `alternatives_from`, so it serves a sample model (bound by `_draw_sample` on one
+  `linear`, `fixed` and `avail`. It adds the `terms` keyword described above and runs
+  behind `_accumulate` for a spec with `alternatives_from`, so it serves a sample model (bound by `_draw_sample` on one
   chooser of each group) with no other change.
 - A sub-expression the kernel cannot read (text compared with a mixed value, a
   timetable feature, `logsum.X`) raises `NotPlanned` in this step. B3 lifts that.
@@ -393,17 +461,19 @@ Run each twice and take the second, so that no kernel compiles inside the timed 
 The region sample needs about 7 GB of disk for its skim store and runs in under 2 GB of
 memory beside it.
 
-## Open points for Em
+## Decided, and still open
 
-1. **Reasons in benchmarks.** A run of up to 100,000 households keeps everyone's
-   reasons, and then NumPy has to work every term out anyway, so the kernels of phase B
-   stand aside. Benchmarks against ActivitySim should run with `log.reasons=1%`, which
-   is what a large run does by default. The alternative is a kernel that also writes
-   reasons, which would roughly double the generated code and its compile time.
-2. **Threads per scenario.** A kernel uses every core Numba is given. Several scenarios
-   on one machine need a thread count each; that belongs to the multiprocessing and
-   chunking design, and the kernels only need to keep reading `numba.get_num_threads()`.
-3. **Order.** Phase A first, since it is small, measured and makes the rest visible.
-   Then B2 before B1 if the whole-region time matters more than the sample-area time:
-   trip destination's sample model is the largest piece left on 1,454 zones, while mode
-   choice is the larger piece on 25.
+Decided by Em, 2026-12-15:
+
+1. **Reasons are not logged by default**, so that no run pays for them unasked. Step A0
+   makes the default `none`; benchmarks run with the default. A kernel that also writes
+   reasons is not planned: it would roughly double the generated code and its compile
+   time.
+2. **B2 before B1.** The whole-region time matters more: trip destination's sample model
+   is the largest piece left on 1,454 zones.
+
+Still open, and not for this plan to settle:
+
+- **Threads per scenario.** A kernel uses every core Numba is given. Several scenarios
+  on one machine need a thread count each; that belongs to the multiprocessing and
+  chunking design, and the kernels only need to keep reading `numba.get_num_threads()`.

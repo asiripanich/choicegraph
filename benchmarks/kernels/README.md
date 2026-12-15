@@ -35,8 +35,9 @@ python benchmarks/kernels/compare_runs.py MAIN1,MAIN2,MAIN3 BRANCH1,BRANCH2,BRAN
 ```
 
 Run main and the branch on the same machine, one after the other, and leave out each
-side's first run (it compiles kernels). `log.reasons=none` is what the kernels are for:
-a run that keeps everyone's reasons works every term out in NumPy.
+side's first run (it compiles kernels). `log.reasons=none` is what the kernels are for,
+and becomes the default with the plan's step A0: a run that keeps reasons works every
+term out in NumPy.
 
 ## Results
 
