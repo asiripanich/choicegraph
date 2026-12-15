@@ -70,7 +70,7 @@ shadow price or the price premium the run would settle on. Shadow prices of the
 ## Model kinds
 
 A step whose spec the project owns but whose code an extension runs (`kind:`) is called
-when the kind says it is one plain choice per chooser underneath (`Kind(plain=True)`). Three of
+when the kind says it is one plain choice per chooser underneath (`Kind(plain=True)`). Four of
 ActivitySim's are:
 
 | kind | what the call scores |
@@ -78,6 +78,7 @@ ActivitySim's are:
 | `activitysim.start_end` | the `<start>_<end>` choice; writing the tours' hours is left out |
 | `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots |
 | `activitysim.location` | the destination choice, with the shadow prices the run settled on |
+| `activitysim.generation` | the frequency choice (mandatory, non-mandatory, joint tour frequency): its probabilities and shares; the tour rows the step makes are left out and the world is not touched |
 
 `shadow=` says which prices a call on a `location` step scores with: `"run"` (the default)
 the prices the run saved, in `result.shadow` or `shadow_prices/<model>_<year>.parquet` of a
@@ -93,9 +94,9 @@ given `shadow=` is an error.
 A kind with a hook, `Kind(scores=hook)`, supplies what the call binds beyond the spec: the
 hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
 
-Kinds that make rows or draw in rounds (participation, stops, departures, tour
-generation, allocation by occupancy, origin-destination pairs) still raise the
-"no single-model scoring yet" error; a later PR takes the rounds.
+Kinds that make the rows they choose among or draw in rounds (participation, stops,
+departures, leg departures, allocation by occupancy, origin-destination pairs) and
+sequence models still raise the "no single-model scoring yet" error; a later PR takes them.
 
 ## Changing coefficients
 

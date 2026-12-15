@@ -395,3 +395,51 @@ def test_read_alternatives_keys_and_columns(tmp_path):
 def test_counts_table_rows_follow_the_spec_labels(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     assert cg.view("mtf_alts", 2025)["alt"].to_list() == ["none", "work1", "work_and_school"]
+
+
+def logged_probabilities(cg, model):
+    """The probability of each chooser's logged choice, as a run recorded it."""
+    return cg.log.choices(model, 2025).select("key", "prob").sort("key")
+
+
+def called_probability_of_choice(cg, model):
+    probs = cg.model(model).probabilities()
+    probs = probs.with_columns(option=pl.int_range(pl.len()).over("key"))
+    chosen = cg.log.choices(model, 2025).select("key", "option")
+    return chosen.join(probs, on=["key", "option"]).select("key", "prob").sort("key")
+
+
+def test_a_frequency_choice_is_called_as_the_plain_choice_it_makes_under_its_rows(tmp_path):
+    cg = choicegraph.open(make(tmp_path))
+    cg.simulate()
+    called = called_probability_of_choice(cg, "mandatory_tour_frequency")
+    assert called.height == 4 and called.equals(logged_probabilities(cg, "mandatory_tour_frequency"))
+    rows = cg.view("tours", 2025).height
+    cg.model("mandatory_tour_frequency").shares()
+    assert cg.view("tours", 2025).height == rows  # no rows were made by the call
+
+
+def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tmp_path):
+    with_ = (
+        "{makes: tours, link: person, types: [escort, shopping], lasts: year, "
+        "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
+        "type_count: tour_type_count}, set: {tour_category: non_mandatory}}"
+    )
+    root = make(tmp_path, with_)
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(ENTITIES + "  freq_alts: {key: alt, attrs: [escort, shopping]}\n")
+    (pkg / "models" / "mtf.yaml").write_text(
+        "model: non_mandatory_tour_frequency\nunit: persons\nalternatives_from: freq_alts\n"
+        "coefficients: coef.csv\nalternatives: [alt]\n"
+        "utilities:\n  - p.b_work * 10 * (alt.escort == chooser.worker) * (alt.shopping == 0)\n"
+    )
+    (root / "data.py").write_text(
+        DATA
+        + '    world.add("freq_alts", pl.DataFrame({"alt": [0, 1, 2], "escort": [0, 1, 0], "shopping": [0, 0, 1]}), year)\n'
+    )
+    cg = choicegraph.open(root)
+    cg.simulate()
+    p = cg.model("non_mandatory_tour_frequency").probabilities()
+    assert p.group_by("key").agg(pl.col("prob").sum()).select((pl.col("prob") - 1).abs().max()).item() < 1e-9
+    called = called_probability_of_choice(cg, "non_mandatory_tour_frequency")
+    assert called.equals(logged_probabilities(cg, "non_mandatory_tour_frequency"))

@@ -164,6 +164,14 @@ class ModelCall:
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
                 rows = rows.join(logged, on=self._key, how="semi", maintain_order="left")
             data = snap.context(model.choosers, choosers=rows, table=ctx.table)
+            alts = model.alternatives_from
+            if (
+                alts
+                and model.alternatives_table is None
+                and alts in p.declarations.entities
+                and alts not in data.tables
+            ):
+                data = data.with_table(alts, ctx.table(alts), p.declarations.entities[alts].key)  # as a run adds it
             problems = data.check(rows, model.requires(), set(self.compiled.submodels))
             if problems:
                 raise DataError(f"{model.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
