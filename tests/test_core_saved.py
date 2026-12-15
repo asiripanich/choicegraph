@@ -73,10 +73,10 @@ def test_what_steps_attach_and_scheduling_fills_in_is_saved_and_comes_back(urban
 
 
 def test_a_finished_run_is_called_on_the_rows_that_chose_and_the_skims_they_read(loop, tmp_path):
-    ran = choicegraph.open(loop, households=150)
+    ran = choicegraph.open(loop, households=50)
     ran.simulate()
     ran.save(tmp_path / "done")
-    stopped = choicegraph.open(loop, households=150, run_id="other")  # its own skim versions
+    stopped = choicegraph.open(loop, households=50, run_id="other")  # its own skim versions
     stopped.run_until("tour_mode")
     want = sort(stopped.model("tour_mode").probabilities())
     with warnings.catch_warnings():

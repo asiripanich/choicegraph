@@ -122,13 +122,20 @@ class Kind:
     `reads(model, options)` name what the kind touches besides its spec and its choice,
     as `{entity: [column or link, ...]}` (`"*"` for new rows), given the parsed spec and
     the step's `with:` options; lint, the graph and key numbering use them. `plain` says
-    the kind makes one plain choice per chooser, so `cg.model` may score it alone."""
+    the kind makes one plain choice per chooser, so `cg.model` may score it alone.
+
+    `scores(call, shadow)` is for a plain kind that adds terms to the project's spec when it
+    runs (shadow prices): it returns the extra keyword arguments `cg.model` binds the
+    model with, `{"shadow": ShadowPrices}`, or {} for none. `shadow` is what the caller passed:
+    "run" (the prices the run settled on), None (none) or the prices themselves. A kind with
+    a hook is scored alone like a plain one."""
 
     run: Callable[..., Any]
     writes: Touches | None = None
     reads: Touches | None = None
     chooses: bool = True
     plain: bool = False
+    scores: Callable[..., dict[str, Any]] | None = None
 
     def touches(self, side: str, model: Any, options: dict[str, Any]) -> dict[str, list[str]]:
         """What the kind says it `reads` or `writes` for this model and these options, or {}
