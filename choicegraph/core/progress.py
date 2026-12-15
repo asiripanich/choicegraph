@@ -1,13 +1,16 @@
 """A run's progress: one row per step, with its time, the rows it logged and the memory held.
 
     activitysim 2025, 44 steps
-        time      step                        seconds       rows    memory      peak
-        21:24:20   3  school_location             1.4      1,633   0.13 GB   0.71 GB
+        time      step                        seconds       rows    memory      peak  engine
+        21:24:20   3  school_location             1.4      1,633   0.13 GB   0.71 GB  kernel
 
 The rows go to the standard library's logger "choicegraph.run" at level INFO, so a script
 sees nothing until it asks. `choicegraph run` shows them; a script does the same with
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+engine says what scored the step's sub-models, a compiled kernel or NumPy, and steps.csv adds
+the rows each took and why a kernel was refused (kernel_report.py).
 
 A step still going after WAIT seconds says so once. Every row is also kept, printed or not:
 Progress.frame(), which Project.save writes as steps.csv.
@@ -49,6 +52,10 @@ SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "ended": pl.Datetime("ms"),
     "seconds": pl.Float64,
     "rows": pl.Int64,  # choice rows logged; null for a step that makes no choices
+    "engine": pl.String,  # kernel, numpy or mixed: what scored its sub-models; null if nothing was scored
+    "kernel_pairs": pl.Int64,  # rows or chooser x alternative pairs the kernels scored
+    "numpy_pairs": pl.Int64,  # the same for NumPy: no kernel, or too few rows to pay for one
+    "kernel_note": pl.String,  # why a kernel was refused, by model (kernel_report.py)
     "memory_gb": pl.Float64,
     "memory_with_files_gb": pl.Float64,
     "peak_gb": pl.Float64,
@@ -120,8 +127,8 @@ class Progress:
             return
         logger.info("%s %d, %d step%s", pkg.name, year, n, "" if n == 1 else "s")
         logger.info(
-            "    %-8s  %-*s  %7s  %9s  %8s  %8s",
-            *("time", self._width(pkg) + 5, "step", "seconds", "rows", "memory", "peak"),
+            "    %-8s  %-*s  %7s  %9s  %8s  %8s  %-6s",
+            *("time", self._width(pkg) + 5, "step", "seconds", "rows", "memory", "peak", "engine"),
         )
 
     @staticmethod
@@ -143,7 +150,8 @@ class Progress:
 
     @contextmanager
     def step(self, pkg: "PackageDecl", i: int, year: int) -> Iterator[dict]:
-        """Step i of the package. The block may set "rows" in the dict it gets."""
+        """Step i of the package. The block may set "rows", and the fields of
+        kernel_report.Report.row(), in the dict it gets."""
         name = pkg.steps[i].label
         where = f"{i + 1:>3}  {name:<{self._width(pkg)}}"
         row: dict = {"rows": None}
@@ -165,12 +173,13 @@ class Progress:
         row = {
             **{"year": year, "package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k},
             **{"ended": datetime.now(), "seconds": round(seconds, 3), "rows": row["rows"]},
+            **{k: row.get(k) for k in ("engine", "kernel_pairs", "numpy_pairs", "kernel_note")},
             **{"memory_gb": _gb(held.own), "memory_with_files_gb": _gb(held.total), "peak_gb": _gb(held.peak)},
         }
         self.rows.append(row)
         rows = "" if row["rows"] is None else f"{row['rows']:,}"
         sizes = f"{_size(row['memory_gb'])}  {_size(row['peak_gb'])}"
-        logger.info("    %s  %s  %7.1f  %9s  %s", _clock(), where, seconds, rows, sizes)
+        logger.info("    %s  %s  %7.1f  %9s  %s  %-6s", _clock(), where, seconds, rows, sizes, row["engine"] or "")
 
     def frame(self) -> pl.DataFrame:
         return pl.DataFrame(self.rows, schema=SCHEMA)

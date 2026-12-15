@@ -60,6 +60,7 @@ from .spec import (
     prune,
 )
 from .expressions import apply_numpy
+from .kernel_report import refused, scored
 from .twozone import TwoZoneSkims
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
@@ -520,20 +521,21 @@ class CompiledModel:
         from .logsum_plan import NotPlanned, inputs, plan_logsums
 
         if not hasattr(self, "_logsum_kernel"):
-            self._logsum_kernel: tuple | None = None
             try:
                 from .logsum_numba import kernel
 
                 plan = plan_logsums(self.spec)
-                self._logsum_kernel = (plan, kernel(plan))
-            except NotPlanned:
-                pass
-        if self._logsum_kernel is None:
+                self._logsum_kernel: tuple | str = (plan, kernel(plan))  # or why there is none
+            except NotPlanned as exc:
+                self._logsum_kernel = str(exc)
+        if isinstance(self._logsum_kernel, str):
+            refused(self.spec.name, self._logsum_kernel)
             return None
         plan, run = self._logsum_kernel
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
-        except NotPlanned:
+        except NotPlanned as exc:
+            refused(self.spec.name, str(exc))
             return None
         out, stranded = np.empty(len(row)), 0
         for pairs, arrays in parts:
@@ -544,6 +546,7 @@ class CompiledModel:
             raise DataError(
                 f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
             )
+        scored(self.spec.name, len(row), kernel=True)
         return out
 
 
@@ -1143,6 +1146,7 @@ class BoundModel:
     def _logsums_in_blocks(self, sub, n: int, rows_of, unit: str | None = None) -> np.ndarray:
         """Logsums of n rows of a sub-model, a block at a time; rows_of(slice) makes the rows."""
         out = np.empty(n)
+        scored(sub.spec.name, n, kernel=False)
         for i in range(0, n, LOGSUM_ROWS):
             part = slice(i, min(i + LOGSUM_ROWS, n))
             out[part] = sub.bind(self.ctx, rows_of(part), apply_filter=False, unit=unit).logsums()
@@ -1163,6 +1167,7 @@ class BoundModel:
         fixed = {col: v for col, v in given.items() if not isinstance(v, Ref)}
         choosers = self.choosers.with_columns(pl.lit(v).alias(col) for col, v in fixed.items())
         if not template:
+            scored(sub.spec.name, choosers.height, kernel=False)
             return sub.bind(self.ctx, choosers, apply_filter=False, unit=self.spec.choosers).logsums()
         if inputs:  # logsum per alternative attributes
             return self._submodel_logsum_by_inputs(sub, inputs, choosers)
