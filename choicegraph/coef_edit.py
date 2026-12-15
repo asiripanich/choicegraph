@@ -9,6 +9,11 @@ columns name, value and (optionally) index, the dict being turned into that tabl
 An override replaces the row that gives that key, however the CSV lays it out: a row that
 lists several keys (`work|school`) is split, so only the key that changed takes the new
 value. A key the CSV does not have is added, and the most specific row still wins.
+
+A model that reads the logsum of another (`logsums:`) or draws a sample of destinations
+(`sample:`) has those models' coefficients too. A change reaches one by a prefix:
+`logsum.<name>.<coefficient>` for the logsum model of that name, `sample.<coefficient>` for
+the sample model; the rest is a key as above (`logsum.mode.asc[walk]`).
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from pathlib import Path
 
 import polars as pl
 
-from .engine import ALT_COLUMN, KEY_SEP, CompiledModel, _param_name, _param_nodes, index_patterns
+from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, _param_name, _param_nodes, index_patterns
 from .spec import SpecError
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
@@ -113,6 +118,62 @@ def override(compiled: CompiledModel, changes) -> pl.DataFrame:
             out.insert(at, {"name": new["name"], "index": new["index"], "value": new["value"], "alt": new["alt"]})
         rows = out
     return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
+
+
+def _route(compiled: CompiledModel, changes) -> tuple[object, dict[str, object]]:
+    """(the changes to the model's own coefficients, the changes to each sub-model by its name):
+    a change named `logsum.<name>.<coefficient>` or `sample.<coefficient>` goes to that model."""
+    spec = compiled.spec
+    shown = {SAMPLE_KEY: "sample", **{n: f"logsum.{n}" for n in compiled.submodels if n != SAMPLE_KEY}}
+    by_prefix = {f"{v}.": k for k, v in shown.items()}
+
+    def where(name: str) -> tuple[str | None, str]:
+        for prefix, sub in by_prefix.items():
+            if name.startswith(prefix):
+                if sub not in compiled.submodels:
+                    raise SpecError(f"{spec.name}: has no sample model to change")
+                return sub, name[len(prefix) :]
+        if name.startswith("logsum.") or name.startswith("sample."):
+            head = name.removeprefix("logsum.").partition(".")[0] if name.startswith("logsum.") else "sample"
+            have = [v for k, v in shown.items()]
+            close = difflib.get_close_matches(f"logsum.{head}", have, n=1)
+            raise SpecError(
+                f"{spec.name}: no sub-model for {name!r}"
+                + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
+            )
+        return None, name
+
+    own: dict = {}
+    subs: dict[str, object] = {}
+    if isinstance(changes, dict):
+        for key, value in changes.items():
+            sub, rest = where(str(key).strip())
+            if sub is None:
+                own[key] = value
+            else:
+                subs.setdefault(sub, {})[rest] = value  # type: ignore[index]
+        return own, subs
+    if isinstance(changes, pl.DataFrame) and "name" in changes.columns:
+        routed = [where(n) for n in changes["name"].to_list()]
+        mask = pl.Series([r[0] for r in routed], dtype=pl.String)
+        for sub in sorted({r[0] for r in routed if r[0] is not None}):
+            part = changes.filter(mask == sub).with_columns(name=pl.Series([r[1] for r in routed if r[0] == sub]))
+            subs[sub] = part
+        return changes.filter(mask.is_null()), subs
+    return changes, subs
+
+
+def edit(compiled: CompiledModel, changes) -> tuple[CompiledModel, pl.DataFrame]:
+    """(the model with the changes made, its own coefficient table): changes to a sub-model
+    rebuild it, and the model that reads it, with the new values."""
+    own, subs = _route(compiled, changes)
+    table = override(compiled, own)
+    if not subs:
+        return compiled.with_coefficients(table), table
+    submodels = dict(compiled.submodels)
+    for name, part in subs.items():
+        submodels[name], _ = edit(submodels[name], part)
+    return compiled.with_coefficients(table, submodels), table
 
 
 def changed_names(old: pl.DataFrame, new: pl.DataFrame) -> set[str]:

@@ -90,7 +90,6 @@ export_omx(skims, "for_emme.omx")  # back to standard OMX
 ## Found along the way (not skim format, worth fixing next)
 
 - **Destination choice holds about 3 GB of private memory at 5,000 zones whatever the chunk size** (100 or 500 choosers gave the same). Something in the logsum step builds full zone-by-zone arrays. At 1M tours plus destination choice with chunk 500, the process was killed for memory on this 15 GB machine.
-- The fused destination x mode kernel copies each skim to float64 (`np.asarray(..., dtype=float)` in `fused.py`) and precomputes a float64 zone grid per term and period: 200 MB per term-period at 5,000 zones. This is the next memory limit after skims.
 
 ## Files
 

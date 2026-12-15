@@ -55,13 +55,12 @@ from .choice import (
     METHODS,
     ChoiceResult,
     EntityChoice,
-    JointModel,
+    ExtensionModel,
     choosing,
     chunked,
     compile_any,
     load_model,
     run_entity,
-    run_joint,
     run_match,
     run_named,
 )
@@ -93,7 +92,6 @@ from .store import World
 from .summaries import compute
 
 if TYPE_CHECKING:
-    from ..joint import JointSpec
     from .call import ModelCall
 
 KINDS = ("micro", "fractional")
@@ -200,14 +198,14 @@ def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
     return first, last
 
 
-def _overlay_coefficients(model: ChoiceModel | EntityChoice | JointModel, pkg: PackageDecl, spec_path: str) -> None:
+def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
     """A project may replace only an extension's coefficients: the file with the
     same relative path in an earlier folder of the package wins."""
     if len(pkg.roots) < 2:
         return
-    specs: list[ChoiceModel | JointSpec]
-    if isinstance(model, JointModel):
-        specs = [model.spec, *model.parts()]
+    specs: list
+    if isinstance(model, ExtensionModel):
+        specs = model.specs()
     else:
         specs = [model.spec if isinstance(model, EntityChoice) else model]
     for spec in specs:
@@ -221,7 +219,7 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | JointModel, pkg: P
 def _logsum_models(model, pkg: PackageDecl, seen: tuple[str, ...] = ()) -> dict:
     """The compiled models whose logsums a spec reads (logsums: name: file.yaml), each
     with its own logsum models and the project's coefficients overlay."""
-    if isinstance(model, (EntityChoice, JointModel)):
+    if isinstance(model, (EntityChoice, ExtensionModel)):
         return {}
     wanted = sorted({r.name for r in model.requires() if r.ns == "logsum"})
     missing = [n for n in wanted if n not in model.logsums]
@@ -352,14 +350,14 @@ class Project:
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
         return compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
 
-    def model(self, name: str, year: int | None = None, sample: int | str = "run") -> "ModelCall":
+    def model(self, name: str, year: int | None = None, sample: int | str | None = None) -> "ModelCall":
         """Score one model on the tables as they stand, with nothing drawn, logged or changed
         (core.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
 
         name is the model step's name; year defaults to the last year its package ran in.
-        sample is for a destination model: "run" its own sample, "all" every zone, or a
-        number of draws from the spec's sample model."""
+        sample is for a destination model: "all" (the default) every zone, scored in chunks,
+        "run" the sample the run draws, or a number of draws from the spec's sample model."""
         from .call import open_call  # here to avoid an import cycle
 
         return open_call(self, name, year, sample)
@@ -680,18 +678,11 @@ class Project:
         model, compiled = self.compiled(step)
         snap = self.world.snapshot(year)
         if "kind" in step.options:  # an extension's model kind runs the project's spec
-            result = find_kind(step.options["kind"])(ctx, model, compiled)
+            result = find_kind(step.options["kind"]).run(ctx, model, compiled)
             if result is None:  # the kind wrote columns; nothing was chosen
                 return None
-        elif isinstance(model, JointModel):  # CDAP: a group's members choose together
-            if model.spec.option is not None:
-                raise SpecError(
-                    f"{model.name}: group_option's pick is stored by a model kind (activitysim.cdap); "
-                    "a plain joint step would lose it"
-                )
-            members = ctx.table(model.choosers)
-            data = snap.context(model.choosers, choosers=members, table=ctx.table)
-            result = run_joint(model, compiled, data, members, year=year, streams=self.streams, kind=ctx.mode)
+        elif isinstance(model, ExtensionModel):
+            raise SpecError(f"{model.name}: {step.target} is run by a model kind; name one with kind: in the step")
         elif isinstance(model, EntityChoice) and model.match is not None:
             result = run_match(
                 model,
@@ -832,13 +823,9 @@ class Project:
             if entity in contract(self.declarations, step, "")[0].rows:
                 return True
         if step.kind == "model" and "kind" in step.options:
-            says = getattr(find_kind(step.options["kind"]), "writes", None)
-            if says is not None:
-                try:
-                    wrote = says(load_model(step.target), step.options.get("with") or {})
-                except (SpecError, OSError, KeyError, TypeError, AttributeError):
-                    return False
-                return "*" in (wrote.get(entity) or [])
+            kind = find_kind(step.options["kind"])  # a kind that fails is an error here, not "adds nothing"
+            wrote = kind.touches("writes", load_model(step.target), step.options.get("with") or {})
+            return "*" in (wrote.get(entity) or [])
         return False
 
     def contract(self, step: StepDecl) -> Contract:

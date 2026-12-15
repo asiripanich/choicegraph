@@ -196,6 +196,48 @@ class SmallZonesWriter:
             self.close()
 
 
+def write_two_zone_store(
+    folder: str | Path,
+    zones,
+    large_zones,
+    omx,
+    pairs: dict[Path, list[str]],
+    *,
+    ignore=(),
+    mapping: str | None = None,
+    overwrite: bool = False,
+) -> Path:
+    """The skims at two zone levels, from files as zone systems of this kind come.
+
+    folder/large is a store of the OMX files' skims between the large zones the model has
+    zones in (``skimstore.convert_omx``, so each matrix is checked for what float32
+    storage changed; ``ignore`` lists name patterns to leave out). folder/small holds each
+    small zone's large zone (``zones`` and ``large_zones``, one of each per small zone) and
+    the skims of each CSV in ``pairs`` ({file: its columns}), with a row per pair of small
+    zones (OMAZ, DMAZ); rows outside ``zones`` are dropped. Holds one matrix at a time.
+    """
+    import polars as pl
+
+    from .skimstore import convert_omx
+
+    folder = Path(folder)
+    zones, large_zones = np.asarray(zones), np.asarray(large_zones)
+    convert_omx(
+        [Path(p) for p in omx],
+        folder / "large",
+        zones=np.unique(large_zones),  # the large zones the model has zones in
+        exclude=ignore,
+        mapping=mapping,
+        overwrite=overwrite,
+    )
+    with SmallZonesWriter(folder / "small", zones, large_zones, overwrite=overwrite) as w:
+        for path, names in pairs.items():
+            df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names])
+            df = df.filter(pl.col("OMAZ").is_in(zones.tolist()) & pl.col("DMAZ").is_in(zones.tolist()))
+            w.add_pairs(df["OMAZ"], df["DMAZ"], {n: df[n] for n in names})
+    return folder
+
+
 class TwoZoneSkims(IndexedSkims):
     """Skims between small zones, read from skims between large zones and from pairs of
     small zones. A pair's own value comes first, then the value between the two large

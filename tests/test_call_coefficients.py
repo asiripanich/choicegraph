@@ -147,3 +147,14 @@ def test_a_filled_blank_cell_binds_again(tmp_path):
     a.save_coefficients(fresh_csv)
     assert sort(a.probabilities()).equals(sort(stopped(tmp_path / "x" / "proj").probabilities()))
     assert not sort(a.probabilities()).equals(sort(m.probabilities()))
+
+
+def test_what_is_not_known_to_be_free_of_a_changed_value_is_worked_out_again(tmp_path):
+    """A kept value the rescoring does not recognise is dropped, not trusted."""
+    m = stopped(project(tmp_path))
+    old = m._bound
+    old._cache[("mystery", 1)] = "worked out from the old coefficients"
+    old._cache[("local", "x", False)] = "a derived local may hold a parameter"
+    new = m.with_coefficients({"b_cost": -0.3})._bound
+    assert ("mystery", 1) not in new._cache and ("local", "x", False) not in new._cache
+    assert any(k[0] == "term" for k in new._cache)  # what is data alone stays
