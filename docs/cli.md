@@ -156,6 +156,8 @@ $ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode
 | `--no-base` | skip the base-year packages |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
+| `--until STEP` `--year Y` | stop before the step and save a checkpoint to `--out` ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
+| `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--out` gets the finished run and the checkpoint is left as it was. Refused when a file a saved step read changed |
 | `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
 | `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |
 | `-q` | no row per step, only the start and the result |

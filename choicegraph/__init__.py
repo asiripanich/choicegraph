@@ -30,8 +30,9 @@ __all__ = [
     "Project",
     "open",
     "load",
+    "resume",
 ]
 
 from .core.store import World  # noqa: E402  general core: dated entities and links
 from .core.log import ChoiceLog  # noqa: E402
-from .core.project import Project, load, open  # noqa: E402,A004  cg = choicegraph.open(folder)
+from .core.project import Project, load, open, resume  # noqa: E402,A004  cg = choicegraph.open(folder)
