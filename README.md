@@ -46,7 +46,7 @@ choicegraph/          the package (spec, data, engine, logsum kernels, rng, shad
 choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
 choicegraph/extensions/  packages that ship with choicegraph (found like any installed extension)
 tests/                pytest suite, with the specs and toy data it reads in tests/data and tests/toy_data.py
-examples/             the two example projects, travel_loop and urban, and their scripts
+examples/             the example projects (travel_loop, mtc_loop, urban) and their scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
 benchmarks/skims/     skim file formats: why OMX is slow, and the skim store
 ```

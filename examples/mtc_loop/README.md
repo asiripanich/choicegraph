@@ -1,0 +1,42 @@
+# MTC with a road assignment loop
+
+ActivitySim's prototype_mtc example (25 zones of downtown San Francisco, 5,000 households)
+on choicegraph's models, with AequilibraE assigning the car trips to MTC's own 2015 road
+network. The congested times go back to the models until the trips settle. It is the MTC
+starter project (`choicegraph/extensions/activitysim/projects/mtc`) with the loop added,
+so the models, specs and coefficients are the starter's.
+
+```bash
+uv sync --extra aequilibrae                       # Linux or Windows; AequilibraE has no macOS wheels
+activitysim create -e prototype_mtc -d /tmp/asim  # the example's data (ActivitySim's own installer)
+uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/network/links.parquet   # 11 MB, once
+uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
+```
+
+It takes about 100 seconds on 4 cores and peaks near 1 GB. The loop stops after three
+passes, when under 1% of the car trips moved.
+
+## What differs from the MTC starter project
+
+| File | Change |
+| --- | --- |
+| `project.yaml` | adds the `aequilibrae` package, the `links` option and `chunk_mb` |
+| `packages/mtc/entities.yaml` | adds the `links` table |
+| `inputs.py` | also reads the road network with `read_links` |
+| `packages/activitysim/package.yaml` | an `Empty roads` step first, and the models from the daily pattern to trip mode choice inside a `loop:` that ends with the assignment |
+| `packages/activitysim/supply.py` | the two assignment steps (`free_flow` and `assign`) call the extension; their settings are in `package.yaml` |
+| `packages/activitysim/road_trips.yaml` | the classes that drive, summed inside the loop |
+| the two location models | no shadow pricing: it needs more choosers per zone than a sample has |
+
+## The traffic is scaled by 120
+
+The 5,000 households are a sample of the 25 zones' households; their roads also carry the
+rest of the region's traffic, which the example doesn't have. Left alone, the sample puts
+about 350 car trips on a network of 28,000 links and the roads stay empty. So the assignment
+step takes `scale: 1169.83`, which is 9.7486 (the example's households to every household of
+the 25 zones, from `TOTHH`) times 120 (more traffic, invented to load the roads). This tests
+that the parts fit together and that times and trips respond to each other. It says nothing
+about San Francisco. For no extra traffic set `scale: 9.7486`.
+
+`benchmarks/aequilibrae/README.md` has the checks of the network against the example's
+own skims, and the whole region run.

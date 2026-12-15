@@ -1,0 +1,49 @@
+# ActivitySim's atwork_subtour_destination: atwork_subtour_destination.csv on at-work
+# subtours, from the person's workplace: distance, the atwork size term and the tour mode
+# logsum, among 30 zones drawn from the sample model.
+model: atwork_subtour_destination
+unit: tours
+filter: chooser.tour_category == 'atwork'
+alternatives_from: zones
+od: {orig: chooser.origin, period: MD}
+coefficients: atwork_subtour_destination.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: atwork_subtour_destination_sample.yaml, cap_at_available: true}   # SAMPLE_SIZE
+
+prepare:
+  derived:
+    # what the tour mode logsum reads. As for non-mandatory destinations, ActivitySim's
+    # logsum choosers carry only the person's persons_merged columns: no parent tour, so
+    # no parent tour mode and not flagged as a subtour (logsum_inputs below)
+    tour_purpose: "'atwork'"            # the logsum's segment
+    origin: person.workplace_zone_id    # ORIG_ZONE_ID
+    out_period: "'MD'"                  # OUT_PERIOD 14
+    in_period: "'MD'"                   # IN_PERIOD 14
+    age: person.age
+    value_of_time: person.value_of_time
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    density_index: person.household.home_zone.density_index
+    parent_tour_mode: "''"
+    is_mandatory: "False"
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    is_escort: "False"
+    free_parking_available: "False"
+
+alternatives: [zone]
+utilities:
+  - p.dist_0_1 * clip(od.DIST, 0, 1)
+  - p.dist_1_2 * clip(od.DIST - 1, 0, 1)
+  - p.dist_2_5 * clip(od.DIST - 2, 0, 3)
+  - p.dist_5_15 * clip(od.DIST - 5, 0, 10)
+  - p.dist_15_plus * max(od.DIST - 15, 0)
+  - log(1 + 0.742 * dest.RETEMPN + 0.258 * dest.HEREMPN)
+  - p.mode_logsum * logsum.tour_mode_choice
+# log(1 + size): the atwork size term, 0.742 RETEMPN + 0.258 HEREMPN; "No attractions"
+# (-999 where the size term is 0) is availability
+availability:
+  zone: dest.RETEMPN + dest.HEREMPN > 0
+logsum_inputs:
+  tour_mode_choice: {duration: 0, number_of_participants: 1}   # IN_PERIOD - OUT_PERIOD

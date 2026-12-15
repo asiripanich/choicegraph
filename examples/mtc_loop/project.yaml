@@ -1,0 +1,32 @@
+# ActivitySim's prototype_mtc models with a road assignment loop: the MTC starter project, with
+# AequilibraE assigning the car trips to MTC's 2015 road network and the congested times going back
+# to the models until the trips settle. README.md says how to run it and what the traffic means.
+name: mtc_loop
+packages: [mtc, aequilibrae, activitysim]
+base_year: 2025
+seed: 0
+data: inputs.py:build
+skims:                             # year -> skim store; {option} reads the options below
+  2025: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
+options:
+  data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
+  links: network/links.parquet   # the road network: python benchmarks/aequilibrae/network.py CACHE network/links.parquet
+  skim_store: skims              # float32 skim store, made from skims.omx on first run
+  households: null               # null: all; or a random 1000 or 10%, or ids: [12, 15]
+  alternatives:                  # ActivitySim's alternatives files, each read into the table it names
+    vehicle_types: packages/activitysim/models/vehicle_type_data.csv                      # from prototype_mtc_extended
+    tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
+    mtf_alts: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv
+    jtf_alts: packages/activitysim/models/joint_tour_frequency_alternatives.csv
+    nmtf_alts: packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv
+    subtour_alts: packages/activitysim/models/atwork_subtour_frequency_alternatives.csv
+    stop_alts: packages/activitysim/models/stop_frequency_alternatives.csv
+    escort_alts: packages/activitysim/models/school_escorting_alts.csv                    # from prototype_mtc_extended
+    jtfc_alts: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv  # from SANDAG ABM3
+    schedule_alts: packages/activitysim/models/trip_scheduling_choice_alternatives.csv  # every (out, back) pair within 23 hours
+chunk_mb: 256                     # a model step takes its choosers in parts this large
+run:
+  base: [mtc, aequilibrae, activitysim]
+# outputs:                         # ActivitySim's output_tables: what `choicegraph run --out` keeps
+#   tables: {households: all, persons: all, tours: all, trips: all}
+#   saved_run: false               # true keeps what `choicegraph explain` reads, at several times the disk
