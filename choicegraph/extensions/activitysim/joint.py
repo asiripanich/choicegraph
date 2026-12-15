@@ -30,10 +30,10 @@ household of 3 choosing from M/N/H has 27 joint alternatives.
   choice among the valid joint alternatives with U = sum of member utilities,
   which is what this computes exactly.
 
-Spec (YAML), `type: joint`:
+Spec (YAML), `type: activitysim.joint` (run by the `activitysim.cdap` kind):
 
     model: cdap
-    type: joint
+    type: activitysim.joint
     group: household_id          # member column with the group key
     member: person_id            # member id column
     order: cdap_rank             # members sorted by this within a group
@@ -80,11 +80,15 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from .data import DataContext, DataError
-from .engine import _BINOPS, CompiledModel, _num, _as_coef_table, _logsumexp
-from .rng import RandomStreams, StepStream, alt_keys, pick, pick_with_errors
-from .spec import SpecError
+from ..._yaml import load_yaml
+from ...core.choice import METHOD, ChoiceModel, ChoiceResult, ExtensionModel
+from ...data import DataContext, DataError
+from ...engine import _BINOPS, CompiledModel, _as_coef_table, _logsumexp, _num, compile_model
+from ...rng import RandomStreams, StepStream, alt_keys, pick, pick_with_errors
+from ...schema import BOOL, INT, STR, described, obj
+from ...spec import SpecError, load_spec
 
+TYPE = "activitysim.joint"
 UNAVAILABLE = -999.0
 MAX_JOINT_ALTERNATIVES = 1 << 16
 
@@ -135,8 +139,8 @@ class JointSpec:
 # ---------------------------------------------------------------- spec
 def parse_joint_spec(raw: dict) -> JointSpec:
     where = raw.get("model", "joint")
-    if raw.get("type") != "joint":
-        raise SpecError(f"{where}: a joint spec needs type: joint")
+    if raw.get("type") != TYPE:
+        raise SpecError(f"{where}: a joint spec needs type: {TYPE}")
     for key in ("group", "member", "member_alternatives", "member_model"):
         if not raw.get(key):
             raise SpecError(f"{where}: {key} is required")
@@ -221,13 +225,185 @@ def _parse_option(raw, alts, where: str) -> GroupOption | None:
 
 
 def load_joint_spec(path: str | Path) -> JointSpec:
-    from ._yaml import load_yaml
-
     path = Path(path)
     spec = parse_joint_spec(load_yaml(path.read_text()))
     if spec.coefficients:
         object.__setattr__(spec, "coefficients", str((path.parent / spec.coefficients).resolve()))
     return spec
+
+
+# ---------------------------------------------------------------- the model on the core
+SCHEMA = obj(
+    {
+        "model": STR,
+        "type": {"enum": [TYPE]},
+        "group": STR,
+        "member": STR,
+        "member_alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
+        "member_model": described(STR, "the spec file beside this one"),
+        "order": {},
+        "member_type": STR,
+        "max_members": INT,
+        "max_cardinality": INT,
+        "interactions": {
+            "type": "array",
+            "items": obj(
+                {"alt": {"type": ["string", "integer"]}, "coef": STR, "types": {"type": "array"}, "all_members": INT}
+            ),
+        },
+        "interactions_min_group": INT,
+        "overflow_model": STR,
+        "constraint": STR,
+        "group_option": obj(
+            {
+                "label": STR,
+                "requires": STR,
+                "member_model": STR,
+                "terms": {"type": "array", "items": obj({"when": STR, "coef": STR}, ("when", "coef"))},
+                "skip_all_members": BOOL,
+            },
+            ("label",),
+        ),
+        "coefficients": STR,
+    },
+    ("model", "type", "group", "member", "member_alternatives", "member_model"),
+    "one alternative for every member of a group at once (type: activitysim.joint)",
+)
+
+
+class JointModel(ExtensionModel):
+    """A `type: activitysim.joint` spec: one alternative for every member of a group at once.
+    Its member, overflow and group option models are spec files beside it."""
+
+    SCHEMA = SCHEMA
+
+    def __init__(
+        self,
+        spec: JointSpec,
+        member: ChoiceModel,
+        overflow: ChoiceModel | None = None,
+        option: ChoiceModel | None = None,
+    ):
+        self.spec, self.member, self.overflow, self.option = spec, member, overflow, option
+
+    @property
+    def name(self) -> str:  # type: ignore[override]  # a property here, a plain attribute on the base class
+        return self.spec.name
+
+    @property
+    def choosers(self) -> str:  # type: ignore[override]  # likewise
+        return self.member.choosers
+
+    @classmethod
+    def load(cls, path: Path) -> JointModel:
+        spec = load_joint_spec(path)
+
+        def part(ref, key):
+            file = path.parent / ref
+            if file.suffix not in (".yaml", ".yml") or not file.exists():
+                raise SpecError(
+                    f"{spec.name}: {key} names a spec file beside {path.name}, "
+                    f"e.g. {key}: cdap_indiv.yaml; {ref!r} is not one"
+                )
+            return load_spec(file)
+
+        member = part(spec.member_model, "member_model")
+        overflow = part(spec.overflow_model, "overflow_model") if spec.overflow_model else None
+        option_ref = spec.option.member_model if spec.option else None
+        option = part(option_ref, "group_option.member_model") if option_ref else None
+        for key, other in (("overflow_model", overflow), ("group_option.member_model", option)):
+            if other is not None and other.choosers != member.choosers:
+                raise SpecError(f"{spec.name}: {key} chooses for {other.choosers}, member_model for {member.choosers}")
+        return cls(spec, member, overflow, option)
+
+    def parts(self) -> list[ChoiceModel]:
+        """The member, overflow and group option models."""
+        return [self.member, *(m for m in (self.overflow, self.option) if m is not None)]
+
+    def specs(self) -> list:
+        return [self.spec, *self.parts()]
+
+    def compile(self) -> CompiledJoint:
+        return compile_joint(
+            self.spec,
+            compile_model(self.member),
+            overflow=compile_model(self.overflow) if self.overflow else None,
+            option=compile_model(self.option) if self.option else None,
+        )
+
+    def filled_by_kind(self) -> set[str]:
+        """The kind ranks the members into the column `order:` names."""
+        return {self.spec.order} if self.spec.order else set()
+
+    def check(self, known: set[str] | None, key: str | None) -> tuple[list[str], list[str], set[str]]:
+        sp = self.spec
+        detail = [f"{self.choosers} choose {', '.join(sp.member_alternatives)} together by {sp.group} (joint)"]
+        problems: list[str] = []
+        if known is not None:
+            if sp.group not in known:
+                problems.append(f"group {sp.group!r} is not a link or column of {self.choosers}")
+            if sp.member != key:
+                problems.append(f"member {sp.member!r} should be {self.choosers}'s key {key!r}")
+            for col in (sp.order, sp.member_type):
+                if col and col not in known | self.filled_by_kind():
+                    problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
+        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c}
+
+
+def run_joint(
+    model: JointModel, compiled, ctx, members: pl.DataFrame, *, year: int, streams: RandomStreams, kind: str = "micro"
+) -> ChoiceResult:
+    """Every group's members choose together; one logged row per member, keyed by member,
+    with the member's marginal probability of its alternative and the group's logsum."""
+    sp = model.spec
+    if kind != "micro":
+        raise SpecError(
+            f"{sp.name}: type: activitysim.joint draws one combination per group, so it runs in micro mode only"
+        )
+    for col in (sp.group, sp.member):
+        if col not in members.columns:
+            raise SpecError(f"{sp.name}: joint choice reads {model.choosers}.{col}, which is missing")
+    members = members.filter(pl.col(sp.group).is_not_null())
+    labels = list(sp.member_alternatives)
+    if not members.height:
+        none = np.array([], dtype=np.int64)
+        return ChoiceResult(
+            sp.name,
+            model.choosers,
+            none,
+            none,
+            none.astype(float),
+            none.astype(float),
+            none.astype(float),
+            kind,
+            labels=labels,
+        )
+    bound = compiled.bind(ctx, members)
+    eet = METHOD.get() == "eet"
+    chosen, groups = bound.choose(streams.step(f"{sp.name}@{year}"), METHOD.get())
+    P = bound.member_probabilities()
+    t = (
+        chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"), *(["margin"] if eet else []))
+        .join(P, on=[sp.group, sp.member])
+        .join(bound.logsums(), on=sp.group, how="left")
+        .join(members.select(sp.member, *(["weight"] if "weight" in members.columns else [])), on=sp.member)
+    )
+    option = t["_member_alt"].replace_strict({a: i for i, a in enumerate(labels)}, return_dtype=pl.Int64).to_numpy()
+    prob = t.select(pl.coalesce([pl.when(pl.col("_member_alt") == a).then(pl.col(a)) for a in labels]))
+    w = t["weight"].to_numpy().astype(float) if "weight" in t.columns else np.ones(t.height)
+    return ChoiceResult(
+        sp.name,
+        model.choosers,
+        t[sp.member].to_numpy().astype(np.int64),
+        option,
+        prob.to_series().to_numpy().astype(float),
+        t["logsum"].fill_null(0.0).to_numpy(),
+        w,
+        kind,
+        labels=labels,
+        groups=groups,
+        margin=t["margin"].to_numpy() if eet else None,
+    )
 
 
 # ---------------------------------------------------------------- constraint expressions

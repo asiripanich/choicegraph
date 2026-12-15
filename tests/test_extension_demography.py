@@ -44,7 +44,7 @@ utility:
   - p.age_gap * abs(chooser.age - age)
 available: household != chooser.household
 match: {}
-parameters: {asc_match: 5.0, age_gap: -0.1}
+coefficients: match.csv
 """
 
 SEPARATION = """
@@ -81,6 +81,7 @@ def project(tmp_path, steps: str, models: dict[str, str], data: str = DATA):
     (tmp_path / "data.py").write_text(data)
     (pkg / "package.yaml").write_text("package: demography\nsteps:\n" + steps)
     (pkg / "models" / "coef.csv").write_text("name,value\nasc,20.0\n")
+    (pkg / "models" / "match.csv").write_text("name,index,value\nasc_match,,5.0\nage_gap,,-0.1\n")
     for name, text in models.items():
         (pkg / "models" / f"{name}.yaml").write_text(text)
     return choicegraph.open(tmp_path)

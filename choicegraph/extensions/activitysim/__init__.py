@@ -22,7 +22,10 @@ from .od import od
 from .participation import participation
 from .pnr import mode
 from .start_end import start_end
+from .joint import JointModel
 from .stops import stops
+
+SPEC_TYPES = {"joint": JointModel}
 
 KINDS = {
     "accessibility": accessibility,
