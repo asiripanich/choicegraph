@@ -120,6 +120,25 @@ def stored(decl: Declarations, names: Names) -> Names:
     return out
 
 
+def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str, list[str]]:
+    """What steps[at] reads that a step after it in the run order writes: label -> the steps.
+    Skims, measures, matrices and the log are left out (a loop reads the last iteration's of
+    those on purpose)."""
+    out: dict[str, list[str]] = {}
+    reads = stored(decl, steps[at].reads)
+    for later in steps[at + 1 :]:
+        by_place: dict[str, set[str]] = {}
+        for where, name in later.writes:
+            by_place.setdefault(where, set()).add(name)
+        for where, name in reads:
+            if where in ("skims", "measures", "od_matrices", "log"):
+                continue
+            for wrote in by_place.get(where, ()):
+                if ALL in (wrote, name) or wrote == name:
+                    out.setdefault(label(where, wrote), []).append(later.step)
+    return out
+
+
 def dependencies(decl: Declarations, steps: list[Touched], yearly: bool) -> list[Dependency]:
     """The dependencies among `steps`, given in run order. yearly: the steps run again
     each year, so a measure published late in one year is read early in the next."""
