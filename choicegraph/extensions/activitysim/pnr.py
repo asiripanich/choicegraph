@@ -38,6 +38,7 @@ import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
 from choicegraph.core.extensions import extension_model
+from choicegraph.extensions.activitysim.location import merge_results
 from choicegraph.spec import SpecError
 
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
@@ -150,7 +151,7 @@ class _Capacity:
                 .join(lots, on=self.key, how="left", maintain_order="left")
             )
             result = _choose(self.step, self.compiled, tours, name=f"{name}_{i}")
-            final = _merge(final, result)
+            final = merge_results(final, result)
         self._write(lots)
         return final
 
@@ -240,32 +241,3 @@ class _Capacity:
         none = moved.filter(pl.col(self.link.name).is_null())[self.key]
         if none.len():
             world.unlink(self.link.id, none.to_numpy(), year)
-
-
-def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
-    """final with the rows of the tours that chose again taken from again."""
-    pos = {int(k): r for r, k in enumerate(final.keys)}
-    rows = np.array([pos[int(k)] for k in again.keys], np.int64)
-    options, prob, logsum = final.options.copy(), final.prob.copy(), final.logsum.copy()
-    options[rows], prob[rows], logsum[rows] = again.options, again.prob, again.logsum
-    reasons = final.reasons
-    if reasons is not None and again.reasons is not None:
-        kept = reasons.filter(~pl.col("key").is_in(pl.Series(again.keys).implode()))
-        reasons = pl.concat([kept, again.reasons], how="vertical_relaxed")
-    margin = final.margin
-    if margin is not None and again.margin is not None:  # method: eet
-        margin = margin.copy()
-        margin[rows] = again.margin
-    return ChoiceResult(
-        final.model,
-        final.chooser,
-        final.keys,
-        options,
-        prob,
-        logsum,
-        final.weight,
-        final.kind,
-        labels=final.labels,
-        reasons=reasons,
-        margin=margin,
-    )
