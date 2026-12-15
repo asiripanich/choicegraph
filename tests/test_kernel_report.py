@@ -64,13 +64,23 @@ def test_require_turns_a_refusal_into_an_error(ctx, plain):
             _score(m, ctx)
 
 
-def test_engine_is_mixed_when_both_scored():
+def test_engine_is_mixed_only_when_a_bind_was_refused():
+    """Rows NumPy scored because there were too few to pay are counted but do not change the label."""
     with kernel_report.collecting() as report:
         assert report.row()["engine"] is None  # nothing scored
         kernel_report.scored("a", 5, kernel=True)
-        kernel_report.scored("b", 3, kernel=False)
+        kernel_report.scored("b", 3, kernel=False)  # a small bind, or a probe: no refusal
         kernel_report.scored("b", 0, kernel=False)
-    assert report.row()["engine"] == "mixed"
+        assert report.row()["engine"] == "kernel" and report.row()["numpy_pairs"] == 3
+        kernel_report.refused("c", "no plan")
+        kernel_report.scored("c", 4, kernel=False)
+    assert report.row()["engine"] == "mixed" and report.row()["kernel_note"] == "c: no plan"
+
+
+def test_engine_is_numpy_when_no_kernel_ran():
+    with kernel_report.collecting() as report:
+        kernel_report.scored("b", 3, kernel=False)
+    assert report.row()["engine"] == "numpy" and report.row()["kernel_note"] is None
 
 
 def test_the_kernels_option():

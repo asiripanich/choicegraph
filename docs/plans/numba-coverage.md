@@ -289,41 +289,15 @@ A sample model's bind inside `_draw_sample` is always `terms=False`.
   mode choice at least 1.5 times quicker (3.9 s; estimate 2.2 s, since table preparation
   stays), stop frequency and tour mode choice quicker. Memory per step within 5%.
 
-**B2. Template kernel: utilities of a model over an alternatives table.** Size L. The
-first kernel to build. Two pull requests: the plan with its tests (no dependency), then
-the kernel (after A0, A1, A2 and A4).
-
-- **Part 1 is built** (`choicegraph/utility_plan.py`, `tests/test_utility_plan.py`): the
-  plan, `utility_data`, `utility_coefficients`, `refresh_parameters` and a reference
-  evaluator in the tests. `Leg` is now `(name, frm, to, period, partial)`, an end being
-  `alt` or an `od:` key; `plan_logsums` writes the same source as before. Checked on real
-  data (MTC 5,000 households and the 1,454-zone region, SANDAG sample): the plan's
-  values equal the engine's on every planned model. A sample model is bound on one
-  chooser of each group of like choosers, in blocks: on the region that is 827 to 1,153
-  choosers by 1,454 zones, 15 blocks for trip destination, so a kernel's threshold is
-  about a million cells, not a few choosers. Two zone skims (SANDAG) refuse at the data
-  for a model with a leg; a model without one plans. Part 2 starts from there.
-- New in the plan (`plan_utilities(spec)` beside `plan_logsums`):
-  - one utility and one availability for each chooser and alternative row;
-  - `alt.X` and `dest.X` are values per alternative row (today's zone values);
-  - a leg has two ends, each the chooser's origin, the alternative, or another zone
-    column of the chooser (`od.primary` for `dp.`, `od.via` for the via legs). This
-    replaces the four fixed legs of `LEGS`;
-  - a model that holds only drawn rows (`BoundModel.drawn`) loops over its own columns
-    and reads the alternative through `drawn[i, c]`.
-- The kernel loops over choosers, then over the chooser's alternatives, and writes
-  `linear`, `fixed` and `avail`. It adds the `terms` keyword described above and runs
-  behind `_accumulate` for a spec with `alternatives_from`, so it serves a sample model (bound by `_draw_sample` on one
-  chooser of each group) with no other change.
-- A sub-expression the kernel cannot read (text compared with a mixed value, a
-  timetable feature, `logsum.X`) raises `NotPlanned` in this step. B3 lifts that.
-- Tests: the three arrays equal NumPy's on tiny fixtures for each kind of value and
-  leg, with all rows and with drawn rows; the sample drawn is identical.
-- Acceptance: parity. The sample models, non-mandatory tour frequency and vehicle type
-  choice read `kernel`. Whole region: trip destination at least 1.5 times quicker than
-  after A2 (9.8 s; estimate 5.5 s). Sample area with 50,000 households: non-mandatory
-  tour frequency and vehicle type choice at least 1.5 times quicker than after A1
-  (5.8 s and 3.4 s in the spike; estimates 2.5 s and 2 s). Memory per step within 5%.
+**B2. Template kernel: utilities of a model over an alternatives table.** Built
+(`choicegraph/utility_plan.py`, `utility_numba.py`, `kernel_source.py`; `terms=False` on
+`bind`). The sample models, non-mandatory tour frequency, vehicle type choice and school
+escorting score in a kernel. What B3 inherits: a sub-expression the plan cannot read
+(`logsum.X`, a timetable feature, text compared across chooser and alternative) still
+raises `NotPlanned` and the whole model falls back to NumPy; a bind under
+`UTILITY_KERNEL_MIN_CELLS` (2^16) stays in NumPy because the kernel costs about 0.8 ms
+a call; and only a bind made with `terms=False` may use a kernel. Until B3, `kernels=require` fails on a
+project with destination models.
 
 **B3. Values the kernel is given.** Size M. After B2.
 
