@@ -1,4 +1,4 @@
-"""A call on a model that chooses in rounds (a `sequence:` with a timetable): the step run again on scratch state.
+"""A call on a model that chooses in rounds (a `sequence:`): the step run again on scratch state.
 
 A round sees what the rounds before it chose: the owners' time windows and the last choice of each
 chain. So the rounds cannot be scored one by one from the tables; a call runs the step's own round
@@ -11,6 +11,11 @@ choices, so they are first set back to what the earlier steps of the year left (
 empty timetable), and each round applies the logged choice in place of a draw. A call with other coefficients
 then scores the run's own history, which is what calibrating one model needs. A project stopped before the step
 (run_until) has no choices to replay and is refused; drawing the earlier rounds on scratch state was left out.
+
+A `sequence:` without a timetable (vehicle type) keeps what each round chose on the chooser rows, which the
+next round's prepare: reads. The call sets the kept columns of the logged choosers back to empty on scratch
+tables, then runs the step's own rounds, each applying its logged choice and keeping it for the next. A kept
+column the input data held before the step is put back empty too, not as it was.
 
 What is not replayed: the step's `keep:` columns (the tables are not written), and anything after the step.
 """
@@ -51,8 +56,10 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
             f"before, and this project has none for {year}. Run it past the step, or open a finished run with "
             f"choicegraph.load(folder); a call on a project stopped before the step is not supported"
         )
-    timetables, chains = dict(p._timetables), dict(p._chains)
     seq = _seq(model)
+    if seq.timetable is None:
+        return _replay_plain(call, ctx, make)
+    timetables, chains = dict(p._timetables), dict(p._chains)
     key = (year, owner_link(model, p.declarations).target, model.alternatives_from)
     if key in timetables and not seq.inside:
         timetables[key] = timetables[key].fork()  # scratch windows; the project's stay as they are
@@ -80,6 +87,39 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
             last=last,
         )
     return out
+
+
+def _replay_plain(call: ModelCall, ctx, make: Callable[[Any], Any]) -> list:
+    """The rounds of a sequence without a timetable, on tables put back after."""
+    p, model = call.project, call.spec
+    seq = _seq(model)
+    out: list = []
+    tap = Tap(see=lambda b: out.append(make(b)), logged=_logged(call))
+    mb = p.step_chunk_mb(call.step)
+    with p._scratch(), call._skims_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb):
+        _unkeep(call, seq.keep)
+        p._run_plain_rounds(model, call.compiled, ctx)
+    return out
+
+
+def _unkeep(call: ModelCall, keep) -> None:
+    """Empty the kept columns of the rows the step chose for, so a round's prepare: sees only the rounds before it."""
+    p, model, year = call.project, call.spec, call.year
+    e = p.declarations.entities[model.choosers]
+    keys = _logged(call)["key"]
+    now = p.view(model.choosers, year)
+    stored = [c for c in keep if c in e.attrs]
+    if stored:
+        alive = now.filter(pl.col(e.key).is_in(keys.implode())).select(e.key)
+        empty = alive.with_columns(*(pl.lit(None, dtype=now.schema[c]).alias(c) for c in stored))
+        if empty.height:
+            p.world.update(model.choosers, empty, year)
+    have = p._extra.get((year, model.choosers))
+    rest = [c for c in keep if c not in e.attrs and have is not None and c in have.columns]
+    if have is not None and rest:
+        hit = pl.col(e.key).is_in(keys.implode())
+        cols = (pl.when(hit).then(None).otherwise(pl.col(c)).alias(c) for c in rest)
+        p._extra[(year, model.choosers)] = have.with_columns(*cols)
 
 
 def _logged(call: ModelCall) -> pl.DataFrame:

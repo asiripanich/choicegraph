@@ -95,9 +95,8 @@ A kind with a hook, `Kind(scores=hook)`, supplies what the call binds beyond the
 hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
 
 Kinds that make the rows they choose among or draw in rounds (participation, stops,
-departures, leg departures, allocation by occupancy, origin-destination pairs) and
-a sequence without a timetable (vehicle type) still raise the "no single-model scoring yet"
-error; later PRs take them.
+departures, leg departures, allocation by occupancy, origin-destination pairs) still raise the
+"no single-model scoring yet" error; stops, departures and leg departures wait until calibration needs them.
 
 ### Models that choose in rounds
 
@@ -118,6 +117,12 @@ not touched, and calling twice gives the same answer.
   is what calibrating one model needs: a second tour has no chance on hours its logged first
   tour fills. A project stopped before the step (`run_until`) is refused with a message that says so; drawing
   the earlier rounds on scratch state is not built.
+- **A `sequence:` without a timetable** (vehicle type: each vehicle's `prepare:` counts the household's
+  vehicles chosen so far) keeps each round's choice on the chooser rows. The call empties the `keep:`
+  columns of the logged choosers on scratch tables, runs the step's rounds, each taking its logged choice and
+  keeping it for the next, and puts the tables back. A kept column that the input data held before the
+  step is emptied too, not restored to what it held. `choosers` are the rows as the run ended, without the
+  `prepare:` columns, which each round makes afresh.
 - Each call replays the rounds again: nothing is kept for re-scoring (`kept_mb` is 0), so a
   `with_coefficients` costs a replay. A round's cells are in memory one round (or chunk) at a time.
 - A forced choice of a sampled destination model would need to be in the sample the run drew;

@@ -33,6 +33,7 @@ Each package runs its steps in order. A model step logs every choice, then
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import inspect
 import json
@@ -691,6 +692,17 @@ class Project:
         self._extra = dict(extra)
         self._timetables = {k: tt.copy() for k, tt in timetables.items()}
         self._chains = {k: dict(v) for k, v in chains.items()}
+
+    @contextlib.contextmanager
+    def _scratch(self):
+        """Tables a call may write to (the rounds of a model keep what they chose on the chooser rows);
+        put back on exit. Frames are never changed in place, so this copies no data."""
+        world, views, extra = self.world.checkpoint(), dict(self._views), dict(self._extra)
+        try:
+            yield
+        finally:
+            self.world.restore(world)
+            self._views, self._extra = views, extra
 
     def _run_od(self, ctx: "StepContext") -> None:
         step, year = ctx.step, ctx.year
