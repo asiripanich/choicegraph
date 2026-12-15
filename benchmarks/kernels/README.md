@@ -11,7 +11,6 @@ records what `compare_runs.py` prints.
 | `compare_runs.py BEFORE AFTER` | Counts the choices that differ between two saved runs (exit 1 if any) and lists each step's seconds and memory; several runs a side, separated by commas, give medians |
 | `profile_steps.py run PROJECT ...` | `choicegraph run` with a profile of the steps named in `PROFILE_STEPS` |
 | `compile_profile.py KERNEL.py` | Compiles a copy of a generated kernel and prints the Numba passes that took the time |
-| `spike_first_steps.py run PROJECT ...` | The plan's steps A1 and A2 as patches at run time; delete it when A2 lands |
 
 ## The two data sets
 
@@ -42,7 +41,7 @@ term out in NumPy.
 ## Results
 
 2026-12-15, a cloud machine with 4 cores and 16 GB, Python 3.13, main at `d84709c`,
-against `spike_first_steps.py`. Medians of three runs unless noted; every choice is the same.
+as a spike of steps A1 and A2 (patches at run time; now merged and the script deleted). Medians of three runs unless noted; every choice is the same.
 
 | Run | Main | With A1 and A2 | Choices that differ |
 | --- | --- | --- | --- |
