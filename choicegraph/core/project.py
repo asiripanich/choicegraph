@@ -47,6 +47,7 @@ import polars as pl
 
 from .._yaml import load_yaml
 from ..data import DataError
+from ..kernel_report import collecting
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
 from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
@@ -99,6 +100,7 @@ if TYPE_CHECKING:
 KINDS = ("micro", "fractional")
 SAVED_RUN_OPTION = "outputs.saved_run"  # the run option that sets outputs: saved_run: for one run
 REASONS_OPTION = "log.reasons"  # the run option that sets log: reasons: for one run
+KERNELS_OPTION = "kernels"  # the run option kernels=require: a model with no kernel is an error, not NumPy
 
 
 @dataclass
@@ -180,6 +182,16 @@ def _parse_log(raw, where: str) -> Reasons:
     if not isinstance(raw, dict) or set(raw) - {"reasons"}:
         raise SpecError(f"{where}: log: takes reasons: (all, none, a percent such as 1%, or {{households: [ids]}})")
     return parse_reasons(raw.get("reasons"), f"{where}: log")
+
+
+def _parse_kernels(raw: object) -> bool:
+    """--option kernels=require: True when a model with no kernel is an error. auto (the
+    default) goes on with NumPy."""
+    if raw is None or str(raw).lower() == "auto":
+        return False
+    if str(raw).lower() == "require":
+        return True
+    raise SpecError(f"--option {KERNELS_OPTION} is require or auto, not {raw!r}")
 
 
 def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
@@ -295,6 +307,7 @@ class Project:
         # --option log.reasons=all sets whose reasons are kept for this run, over project and models
         override = data_options.pop(REASONS_OPTION, None)
         self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
+        self.kernels_required = _parse_kernels(data_options.pop(KERNELS_OPTION, None))
         saved_run = data_options.pop(SAVED_RUN_OPTION, None)  # --option outputs.saved_run=false
         self.outputs = decl.outputs
         if saved_run is not None:
@@ -550,10 +563,11 @@ class Project:
 
     def _run_logged(self, pkg: PackageDecl, i: int, year: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.progress)."""
-        with self.progress.step(pkg, i, year) as row:
+        with self.progress.step(pkg, i, year) as row, collecting(self.kernels_required) as engines:
             result = self._run_step(pkg, pkg.steps[i], year, mode)
             if result is not None:
                 row["rows"] = len(result.keys)
+            row.update(engines.row())
         return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, year: int, mode: str) -> ChoiceResult | None:

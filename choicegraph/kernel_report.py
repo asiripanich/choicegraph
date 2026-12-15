@@ -1,0 +1,98 @@
+"""Which engine scored what: the compiled kernel or the NumPy reference.
+
+A model that has no kernel, or whose data a kernel cannot read, is scored in NumPy, which
+gives the same numbers more slowly. That used to happen silently. A project wraps each model
+step in `collecting()`; the engine reports into it as it scores, and the step's row in
+`steps.csv` (core/progress.py) shows what came of it:
+
+    engine        kernel, numpy or mixed; empty for a step that scores nothing
+    kernel_pairs  rows (or chooser x alternative pairs) a kernel scored
+    numpy_pairs   rows NumPy scored, for want of a kernel or because there were too few to pay
+    kernel_note   why a kernel was refused, from the last refusal of each sub-model
+
+`collecting(require=True)` (run option `kernels=require`) turns a refusal into an error naming
+the model and the reason, for tests and benchmarks that must not fall back. A model too small
+to be worth a kernel is not a refusal.
+
+Every kernel reports through `scored`, so later kernels (utilities, not only logsums) show up
+in the same columns. Outside `collecting()` nothing is counted and nothing is required.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+
+from .data import DataError
+
+
+class KernelRefused(DataError):
+    """A kernel was asked for under `kernels=require` and the model has none."""
+
+
+@dataclass
+class Report:
+    """What the engines scored in one step: rows by kernel and by NumPy, per model."""
+
+    require: bool = False
+    kernel: dict[str, int] = field(default_factory=dict)
+    numpy: dict[str, int] = field(default_factory=dict)
+    why: dict[str, str] = field(default_factory=dict)  # model -> the text of its last refusal
+
+    @property
+    def engine(self) -> str | None:
+        k, n = sum(self.kernel.values()), sum(self.numpy.values())
+        return None if not (k or n) else "kernel" if not n else "numpy" if not k else "mixed"
+
+    @property
+    def note(self) -> str | None:
+        return "; ".join(f"{model}: {why}" for model, why in self.why.items()) or None
+
+    def row(self) -> dict:
+        """The fields a step's row in core.progress takes."""
+        return {
+            "engine": self.engine,
+            "kernel_pairs": sum(self.kernel.values()) if self.engine else None,
+            "numpy_pairs": sum(self.numpy.values()) if self.engine else None,
+            "kernel_note": self.note,
+        }
+
+
+_REPORT: ContextVar[Report | None] = ContextVar("kernel_report", default=None)
+
+
+@contextmanager
+def collecting(require: bool = False) -> Iterator[Report]:
+    """Collect what the engines score inside the block."""
+    report = Report(require)
+    token = _REPORT.set(report)
+    try:
+        yield report
+    finally:
+        _REPORT.reset(token)
+
+
+def scored(model: str, n: int, kernel: bool) -> None:
+    """n rows of `model` were scored by its kernel or, if kernel is false, by NumPy."""
+    report = _REPORT.get()
+    if report is not None and n:
+        counts = report.kernel if kernel else report.numpy
+        counts[model] = counts.get(model, 0) + int(n)
+
+
+def refused(model: str, why: str) -> None:
+    """A kernel for `model` was asked for and refused, for the reason `why`: noted, and an
+    error when the run asked for kernels=require. The caller goes on with NumPy."""
+    report = _REPORT.get()
+    if report is None:
+        return
+    report.why[model] = why
+    if report.require:
+        raise KernelRefused(f"{model}: no kernel ({why}); the run has kernels=require")
+
+
+def required() -> bool:
+    report = _REPORT.get()
+    return report is not None and report.require
