@@ -190,3 +190,10 @@ def run(project, step, year): ...
 
 run.writes = lambda model, options: {"tours": ["*"]}
 ```
+
+An extension can also add a type of spec that the core does not run. The module lists
+the classes in `SPEC_TYPES`, and a spec names one with `type: <extension>.<type>`, as
+the activitysim extension's `type: activitysim.joint` (a household's members choosing
+together) does. The class, a subclass of `core.choice.ExtensionModel`, loads and
+compiles the spec and tells `lint` and `graph` what it reads; the step runs it through
+a model kind, so `kind:` is required. The core names no extension's types.
