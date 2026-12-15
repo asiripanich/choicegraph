@@ -103,7 +103,18 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [extension_model(LOT_MODEL)["link"], "start"], "zones": [options["pnr"]["spaces"]]}
 
 
-KIND = Kind(run=mode, writes=writes, reads=reads)
+def scores(call, shadow) -> dict:
+    """A call scores the tours' mode choice on the tables as they stand: the lots the tables
+    hold (a finished run's are the last ones), and not the rounds of lot capacity."""
+    if "pnr" in (call.step.options.get("with") or {}):
+        call._note(
+            f"{call.spec.name} has park and ride lot capacity; the call scores the mode choice "
+            f"with each tour's lot as the tables hold it, not the rounds that moved tours off full lots"
+        )
+    return {}
+
+
+KIND = Kind(run=mode, writes=writes, reads=reads, plain=True, scores=scores)
 
 
 class _Capacity:
