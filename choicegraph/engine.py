@@ -23,7 +23,6 @@ import itertools
 import copy
 from contextvars import ContextVar
 import warnings
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -60,6 +59,7 @@ from .spec import (
     _walk_own,
     prune,
 )
+from .expressions import apply_numpy
 from .twozone import TwoZoneSkims
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
@@ -86,80 +86,6 @@ def keeping_sample_rows():
         yield
     finally:
         _SAMPLE_ROWS.reset(token)
-
-
-def _boxcox(x, lam):
-    x, lam = np.asarray(x, dtype=float), np.asarray(lam, dtype=float)
-    safe = np.where(np.abs(lam) < 1e-12, 1.0, lam)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
-
-
-def _of_any(op: np.ufunc) -> Callable[..., Any]:
-    """min and max of any number of values. numpy's take two: a third would be the array
-    they write their result to, so it would be left out of the result and overwritten."""
-    return lambda *values: functools.reduce(op, values)
-
-
-_FUNCS: dict[str, Callable[..., Any]] = {
-    "log": np.log,
-    "exp": np.exp,
-    "min": _of_any(np.minimum),
-    "max": _of_any(np.maximum),
-    "where": np.where,
-    "clip": np.clip,
-    "clamp": np.clip,
-    "abs": np.abs,
-    "sqrt": np.sqrt,
-    "boxcox": _boxcox,
-}
-
-
-def _num(v):
-    """True/False count as 1/0 in arithmetic. numpy would add booleans as "or"
-    (True + True is True), so a sum of conditions would count only once."""
-    a = np.asarray(v)
-    return a.astype(float) if a.dtype == bool else v
-
-
-def _arith(op):
-    return lambda a, b: op(_num(a), _num(b))
-
-
-_BINOPS = {
-    ast.Add: _arith(np.add),
-    ast.Sub: _arith(np.subtract),
-    ast.Mult: _arith(np.multiply),
-    ast.Div: _arith(np.divide),
-    ast.Pow: _arith(np.power),
-}
-
-
-def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
-    """== and != that also take a column with no values yet against text. Such a
-    column (of a table no rows were added to, say) is read as NaN floats, which
-    numpy cannot compare with text."""
-
-    def compare(a: Any, b: Any) -> Any:
-        x, y = np.asarray(a), np.asarray(b)
-        for text, other in ((x, y), (y, x)):
-            if text.dtype.kind == "U" and other.dtype.kind == "f" and np.isnan(other).all():
-                return op(x.astype(object), y.astype(object)).astype(bool)
-        return op(a, b)
-
-    return compare
-
-
-_CMPOPS: dict[type, Callable[..., Any]] = {
-    ast.Eq: _equality(np.equal),
-    ast.NotEq: _equality(np.not_equal),
-    ast.Lt: np.less,
-    ast.LtE: np.less_equal,
-    ast.Gt: np.greater,
-    ast.GtE: np.greater_equal,
-    ast.In: np.isin,
-    ast.NotIn: functools.partial(np.isin, invert=True),
-}
 
 
 # ---------------------------------------------------------------- coefficients
@@ -1335,28 +1261,8 @@ class BoundModel:
         if isinstance(node, ast.Attribute):
             assert isinstance(node.value, ast.Name)
             return self._resolve(Ref(node.value.id, node.attr), template)
-        if isinstance(node, ast.BinOp):
-            return _BINOPS[type(node.op)](ev(node.left), ev(node.right))
-        if isinstance(node, ast.UnaryOp):
-            v = ev(node.operand)
-            return (
-                np.logical_not(v)
-                if isinstance(node.op, ast.Not)
-                else (-_num(v) if isinstance(node.op, ast.USub) else v)
-            )
-        if isinstance(node, ast.BoolOp):
-            f = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
-            return functools.reduce(f, [np.asarray(ev(v)) for v in node.values])  # operands may differ in shape
-        if isinstance(node, ast.Compare):
-            left, result = ev(node.left), True
-            for op, comp in zip(node.ops, node.comparators):
-                right = ev(comp)
-                result = np.logical_and(result, _CMPOPS[type(op)](left, right))
-                left = right
-            return result
-        if isinstance(node, ast.Call):
-            assert isinstance(node.func, ast.Name)
-            return _FUNCS[node.func.id](*[ev(a) for a in node.args])
+        if isinstance(node, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare | ast.Call):
+            return apply_numpy(node, ev)  # operators and functions: one table, expressions.py
         raise SpecError(f"unsupported node {type(node).__name__}")
 
     # ---- design ----------------------------------------------------------

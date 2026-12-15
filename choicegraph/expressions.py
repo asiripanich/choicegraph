@@ -1,0 +1,296 @@
+"""The one table of functions and operators every expression evaluator reads.
+
+Specs, entity filters and derived attributes, joint constraints and the compiled logsum
+kernels all read the same small expression language. Each place that evaluates it turns
+the same names into something else, so they used to keep a table each, and the tables
+drifted. Now every function and operator is one entry here with a form for each backend:
+
+    numpy    the reference: what the NumPy engine and joint constraints compute
+    polars   a Polars expression, for entity filters and derived attributes
+    scalar   Python source for one number, for the generated Numba kernels
+
+A function that lacks a form for one backend cannot be added: `tests/test_expressions.py`
+runs every entry through every backend and compares the results, so a new function
+brings its three forms or fails the suite.
+
+`apply_numpy` and `apply_polars` evaluate one node of an expression tree from its
+children, so a caller keeps its own leaves (columns, parameters, skims) and cannot
+disagree about the operators.
+"""
+
+from __future__ import annotations
+
+import ast
+import functools
+import operator
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+import polars as pl
+
+# ---------------------------------------------------------------- numpy forms
+
+
+def _num(v: Any) -> Any:
+    """True/False count as 1/0 in arithmetic. numpy would add booleans as "or"
+    (True + True is True), so a sum of conditions would count only once."""
+    a = np.asarray(v)
+    return a.astype(float) if a.dtype == bool else v
+
+
+def _arith(op: Callable[..., Any]) -> Callable[[Any, Any], Any]:
+    return lambda a, b: op(_num(a), _num(b))
+
+
+def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
+    """== and != that also take a column with no values yet against text. Such a
+    column (of a table no rows were added to, say) is read as NaN floats, which
+    numpy cannot compare with text."""
+
+    def compare(a: Any, b: Any) -> Any:
+        x, y = np.asarray(a), np.asarray(b)
+        for text, other in ((x, y), (y, x)):
+            if text.dtype.kind == "U" and other.dtype.kind == "f" and np.isnan(other).all():
+                return op(x.astype(object), y.astype(object)).astype(bool)
+        return op(a, b)
+
+    return compare
+
+
+def _boxcox(x: Any, lam: Any) -> Any:
+    x, lam = np.asarray(x, dtype=float), np.asarray(lam, dtype=float)
+    safe = np.where(np.abs(lam) < 1e-12, 1.0, lam)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(np.abs(lam) < 1e-12, np.log(x), (np.power(x, lam) - 1.0) / safe)
+
+
+def _of_any(op: np.ufunc) -> Callable[..., Any]:
+    """min and max of any number of values. numpy's take two: a third would be the array
+    they write their result to, so it would be left out of the result and overwritten."""
+    return lambda *values: functools.reduce(op, values)
+
+
+# ---------------------------------------------------------------- polars forms
+
+
+def _pl_boxcox(x: pl.Expr, lam: pl.Expr) -> pl.Expr:
+    return pl.when(lam.abs() < 1e-12).then(x.log()).otherwise((x.pow(lam) - 1.0) / lam)
+
+
+def _pl_reduce(op: Callable[[pl.Expr, pl.Expr], pl.Expr]) -> Callable[..., pl.Expr]:
+    return lambda *values: functools.reduce(op, values)
+
+
+def _pl_min(a: pl.Expr, b: pl.Expr) -> pl.Expr:
+    """numpy's minimum: a NaN on either side gives NaN."""
+    return pl.when(a.is_nan() | b.is_nan()).then(float("nan")).otherwise(pl.min_horizontal(a, b))
+
+
+def _pl_max(a: pl.Expr, b: pl.Expr) -> pl.Expr:
+    return pl.when(a.is_nan() | b.is_nan()).then(float("nan")).otherwise(pl.max_horizontal(a, b))
+
+
+def _pl_in(left: pl.Expr, values: Sequence[Any]) -> pl.Expr:
+    return left.is_in(list(values))
+
+
+# ---------------------------------------------------------------- scalar forms
+def _t(template: str) -> Callable[[Sequence[str]], str]:
+    """Source for one number from a template over the sources of its arguments."""
+    return lambda a: template.format(*a)
+
+
+def _flag(a: Sequence[str], word: str) -> str:
+    return "(1.0 if (" + f" {word} ".join(f"{x} != 0.0" for x in a) + ") else 0.0)"
+
+
+@dataclass(frozen=True)
+class Op:
+    """One function or operator, with a form for each backend.
+
+    `args` is (fewest, most) arguments; most is None for any number, and such an
+    operation is applied to its arguments pairwise, left to right (min, max, and, or).
+    `lower` rewrites an operation with the others, for a backend that has no form of its
+    own for it (clip is min and max); it takes the arguments and `make(name, *args)`.
+    `scalar` is None where the operation has no form for one number (it needs text, or a
+    list), which a compiled kernel then refuses.
+    """
+
+    name: str
+    args: tuple[int, int | None]
+    numpy: Callable[..., Any]
+    polars: Callable[..., pl.Expr]
+    scalar: Callable[[Sequence[str]], str] | None = None
+    lower: Callable[..., Any] | None = None
+
+    def takes(self, n: int) -> bool:
+        low, high = self.args
+        return n >= low and (high is None or n <= high)
+
+    @functools.cached_property
+    def reads_twice(self) -> tuple[int, ...]:
+        """Which arguments the scalar source names more than once: a generator gives
+        such an argument a name of its own first, so it is worked out once."""
+        if self.scalar is None:
+            return ()
+        probe = [f"<{k}>" for k in range(max(self.args[0], 2))]
+        text = self.scalar(probe)
+        return tuple(k for k, p in enumerate(probe) if text.count(p) > 1)
+
+
+FUNCTIONS: dict[str, Op] = {
+    op.name: op
+    for op in (
+        Op("log", (1, 1), np.log, lambda x: x.log(), _t("np.log({0})")),
+        Op("exp", (1, 1), np.exp, lambda x: x.exp(), _t("np.exp({0})")),
+        Op("abs", (1, 1), np.abs, lambda x: x.abs(), _t("abs({0})")),
+        Op("sqrt", (1, 1), np.sqrt, lambda x: x.sqrt(), _t("np.sqrt({0})")),
+        Op("sin", (1, 1), np.sin, lambda x: x.sin(), _t("np.sin({0})")),
+        Op("cos", (1, 1), np.cos, lambda x: x.cos(), _t("np.cos({0})")),
+        Op("log1p", (1, 1), np.log1p, lambda x: x.log1p(), _t("np.log1p({0})")),
+        # numpy's minimum and maximum: a NaN on either side gives NaN
+        Op(
+            "min",
+            (1, None),
+            _of_any(np.minimum),
+            _pl_reduce(_pl_min),
+            _t("({0} if ({0} <= {1} or {0} != {0}) else {1})"),
+        ),
+        Op(
+            "max",
+            (1, None),
+            _of_any(np.maximum),
+            _pl_reduce(_pl_max),
+            _t("({0} if ({0} >= {1} or {0} != {0}) else {1})"),
+        ),
+        Op(
+            "clip",
+            (3, 3),
+            np.clip,
+            lambda x, lo, hi: _pl_min(_pl_max(x, lo), hi),
+            lower=lambda x, lo, hi, make: make("min", make("max", x, lo), hi),
+        ),
+        Op(
+            "where",
+            (3, 3),
+            np.where,
+            lambda c, a, b: pl.when(c).then(a).otherwise(b),
+            _t("({1} if {0} != 0.0 else {2})"),
+        ),
+        Op(
+            "boxcox",
+            (2, 2),
+            _boxcox,
+            _pl_boxcox,
+            _t("(np.log({0}) if abs({1}) < 1e-12 else (np.power({0}, {1}) - 1.0) / {1})"),
+        ),
+    )
+}
+
+# arithmetic: the node type of a spec's + - * / ** // %
+BINARY: dict[type, Op] = {
+    ast.Add: Op("add", (2, 2), _arith(np.add), operator.add, _t("({0} + {1})")),
+    ast.Sub: Op("sub", (2, 2), _arith(np.subtract), operator.sub, _t("({0} - {1})")),
+    ast.Mult: Op("mul", (2, 2), _arith(np.multiply), operator.mul, _t("({0} * {1})")),
+    ast.Div: Op("div", (2, 2), _arith(np.divide), operator.truediv, _t("({0} / {1})")),
+    ast.Pow: Op("pow", (2, 2), _arith(np.power), operator.pow, _t("np.power({0}, {1})")),
+    ast.FloorDiv: Op("floordiv", (2, 2), _arith(np.floor_divide), operator.floordiv, _t("({0} // {1})")),
+    ast.Mod: Op("mod", (2, 2), _arith(np.mod), operator.mod, _t("({0} % {1})")),
+}
+
+# comparisons: 1.0 or 0.0 as a number
+COMPARE: dict[type, Op] = {
+    ast.Eq: Op("eq", (2, 2), _equality(np.equal), operator.eq, _t("(1.0 if {0} == {1} else 0.0)")),
+    ast.NotEq: Op("ne", (2, 2), _equality(np.not_equal), operator.ne, _t("(1.0 if {0} != {1} else 0.0)")),
+    ast.Lt: Op("lt", (2, 2), np.less, operator.lt, _t("(1.0 if {0} < {1} else 0.0)")),
+    ast.LtE: Op("le", (2, 2), np.less_equal, operator.le, _t("(1.0 if {0} <= {1} else 0.0)")),
+    ast.Gt: Op("gt", (2, 2), np.greater, operator.gt, _t("(1.0 if {0} > {1} else 0.0)")),
+    ast.GtE: Op("ge", (2, 2), np.greater_equal, operator.ge, _t("(1.0 if {0} >= {1} else 0.0)")),
+    # in and not in take a written-out list; a kernel reads them as == joined by or
+    ast.In: Op("in", (2, 2), np.isin, _pl_in),
+    ast.NotIn: Op("not in", (2, 2), functools.partial(np.isin, invert=True), lambda a, v: ~_pl_in(a, v)),
+}
+
+UNARY: dict[type, Op] = {
+    ast.USub: Op("neg", (1, 1), lambda v: -_num(v), operator.neg, _t("(-{0})")),
+    ast.UAdd: Op("pos", (1, 1), lambda v: v, lambda v: v, _t("{0}")),
+    ast.Not: Op("not", (1, 1), np.logical_not, operator.invert, _t("(1.0 if {0} == 0.0 else 0.0)")),
+}
+
+# and, or: any number of operands, which may differ in shape
+BOOLEAN: dict[type, Op] = {
+    ast.And: Op(
+        "and",
+        (2, None),
+        lambda *v: functools.reduce(np.logical_and, [np.asarray(x) for x in v]),
+        _pl_reduce(operator.and_),
+        lambda a: _flag(a, "and"),
+    ),
+    ast.Or: Op(
+        "or",
+        (2, None),
+        lambda *v: functools.reduce(np.logical_or, [np.asarray(x) for x in v]),
+        _pl_reduce(operator.or_),
+        lambda a: _flag(a, "or"),
+    ),
+}
+
+NODES = {**BINARY, **COMPARE, **UNARY, **BOOLEAN}  # operator node type -> its entry
+OPERATIONS: dict[str, Op] = {op.name: op for op in (*FUNCTIONS.values(), *NODES.values())}
+
+
+def function_names() -> frozenset[str]:
+    """The names a spec or an entity expression may call."""
+    return frozenset(FUNCTIONS)
+
+
+# ---------------------------------------------------------------- evaluating a node
+def _chain(node: ast.Compare, ev: Callable[[ast.AST], Any], hold: Callable[[Op, Any, Any], Any], both: Callable) -> Any:
+    left, out = ev(node.left), None
+    for op, comp in zip(node.ops, node.comparators, strict=True):
+        right = ev(comp)
+        term = hold(COMPARE[type(op)], left, right)
+        out = term if out is None else both(out, term)
+        left = right
+    return out
+
+
+def apply_numpy(node: ast.AST, ev: Callable[[ast.AST], Any]) -> Any:
+    """The value of an operator or function node, given `ev` for its children. Raises
+    TypeError for a node that is not one (a column, a parameter, a constant): that is
+    the caller's to read."""
+    if isinstance(node, ast.BinOp):
+        return BINARY[type(node.op)].numpy(ev(node.left), ev(node.right))
+    if isinstance(node, ast.UnaryOp):
+        return UNARY[type(node.op)].numpy(ev(node.operand))
+    if isinstance(node, ast.BoolOp):
+        return BOOLEAN[type(node.op)].numpy(*[ev(v) for v in node.values])
+    if isinstance(node, ast.Compare):
+        return _chain(node, ev, lambda op, a, b: op.numpy(a, b), np.logical_and)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
+        return FUNCTIONS[node.func.id].numpy(*[ev(a) for a in node.args])
+    raise TypeError(f"{type(node).__name__} is not an operator or a function")
+
+
+def apply_polars(node: ast.AST, ev: Callable[[ast.AST], pl.Expr], literal: Callable[[ast.AST], Any]) -> pl.Expr:
+    """apply_numpy for Polars expressions. `literal` reads the list after in and not in."""
+    if isinstance(node, ast.BinOp):
+        return BINARY[type(node.op)].polars(ev(node.left), ev(node.right))
+    if isinstance(node, ast.UnaryOp):
+        return UNARY[type(node.op)].polars(ev(node.operand))
+    if isinstance(node, ast.BoolOp):
+        return BOOLEAN[type(node.op)].polars(*[ev(v) for v in node.values])
+    if isinstance(node, ast.Compare):
+
+        def hold(op: Op, a: pl.Expr, b: Any) -> pl.Expr:
+            return op.polars(a, b)
+
+        def child(n: ast.AST) -> Any:
+            return literal(n) if isinstance(n, ast.List) else ev(n)
+
+        return _chain(node, child, hold, operator.and_)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
+        return FUNCTIONS[node.func.id].polars(*[ev(a) for a in node.args])
+    raise TypeError(f"{type(node).__name__} is not an operator or a function")

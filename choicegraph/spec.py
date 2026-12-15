@@ -16,8 +16,9 @@ coefficient, p.name[alt], with a column per alternative in the coefficients CSV
 * od[alt].fare           -> the skim named "<alt>_fare" (also do[alt], od_back[alt] and do_out[alt])
 * bare names             -> loop variables of a template (for alt in pt) or
                             attributes declared under `attributes:`
-* functions              -> log, exp, min, max, where, clip, clamp, abs,
-                            sqrt, boxcox
+* functions              -> log, exp, log1p, sin, cos, min, max, where, clip, abs,
+                            sqrt, boxcox (the table in expressions.py, shared with
+                            entity expressions and the compiled kernels)
 
 A spec may instead draw from a table of probabilities, with `probabilities:`
 in place of `utilities:` (see Lookup).
@@ -45,6 +46,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
+
+from .expressions import function_names
 
 if TYPE_CHECKING:
     import polars as pl
@@ -92,7 +95,7 @@ OLD_NAMESPACES = {
     "skim": ("od", "origin to destination, outbound period"),
     "skim_back": ("do", "destination to origin, return period"),
 }
-FUNCTIONS = {"log", "exp", "min", "max", "where", "clip", "clamp", "abs", "sqrt", "boxcox"}
+FUNCTIONS = function_names()  # one table for every evaluator: expressions.py
 
 _ALLOWED_NODES = (
     ast.Expression,
@@ -112,6 +115,8 @@ _ALLOWED_NODES = (
     ast.Mult,
     ast.Div,
     ast.Pow,
+    ast.FloorDiv,
+    ast.Mod,
     ast.USub,
     ast.UAdd,
     ast.Not,

@@ -1,0 +1,308 @@
+"""The one table of functions and operators (choicegraph/expressions.py): every entry gives
+the same numbers in every evaluator.
+
+An evaluator reads an expression tree and gives numbers: the NumPy engine (specs, and
+joint constraints through the same `apply_numpy`), Polars (entity expressions), and the
+scalar source the generated Numba kernels run. This runs each entry through each of them
+on the same rows, edge cases included (zero, negative, infinite and NaN values), and
+fails for an entry that has no case here, so a function added to the table comes with its
+forms for every backend or the suite fails."""
+
+import ast
+import itertools
+import sys
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
+
+from choicegraph import compile_model, parse_spec  # noqa: E402
+from choicegraph.core import expr  # noqa: E402
+from choicegraph.data import DataContext  # noqa: E402
+from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY  # noqa: E402
+from choicegraph.spec import SpecError  # noqa: E402
+from test_logsum_kernel import _by_numpy, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
+
+NAN, INF = float("nan"), float("inf")
+NUMBERS = [0.0, 1.0, -1.0, 2.5, 0.5, 3.0, -0.25, NAN, INF, -INF]
+FLAGS = [False, True]
+
+# each entry: how its expression reads over arguments {0}, {1}, {2}, and the kind of each
+# argument ("n" a number, "f" a true or false value); arities below lists the counts tried
+CASES: dict[str, tuple[str, str]] = {
+    "log": ("log({0})", "n"),
+    "exp": ("exp({0})", "n"),
+    "abs": ("abs({0})", "n"),
+    "sqrt": ("sqrt({0})", "n"),
+    "sin": ("sin({0})", "n"),
+    "cos": ("cos({0})", "n"),
+    "log1p": ("log1p({0})", "n"),
+    "min": ("min({0}, {1})", "nn"),
+    "max": ("max({0}, {1})", "nn"),
+    "clip": ("clip({0}, {1}, {2})", "nnn"),
+    "where": ("where({0}, {1}, {2})", "fnn"),
+    "boxcox": ("boxcox({0}, {1})", "nn"),
+    "add": ("{0} + {1}", "nn"),
+    "sub": ("{0} - {1}", "nn"),
+    "mul": ("{0} * {1}", "nn"),
+    "div": ("{0} / {1}", "nn"),
+    "pow": ("{0} ** {1}", "nn"),
+    "floordiv": ("{0} // {1}", "nn"),
+    "mod": ("{0} % {1}", "nn"),
+    "eq": ("{0} == {1}", "nn"),
+    "ne": ("{0} != {1}", "nn"),
+    "lt": ("{0} < {1}", "nn"),
+    "le": ("{0} <= {1}", "nn"),
+    "gt": ("{0} > {1}", "nn"),
+    "ge": ("{0} >= {1}", "nn"),
+    "neg": ("-{0}", "n"),
+    "pos": ("+{0}", "n"),
+    "not": ("not {0}", "f"),
+    "and": ("{0} and {1}", "ff"),
+    "or": ("{0} or {1}", "ff"),
+}
+LIST_CASES = {"in": "{0} in [1.0, 2.5, -1.0]", "not in": "{0} not in [1.0, 2.5, -1.0]"}
+# more arguments than the template's: min, max, and, or take any number
+MANY = {
+    "min": "min({0}, {1}, {2})",
+    "max": "max({0}, {1}, {2})",
+    "and": "{0} and {1} and {2}",
+    "or": "{0} or {1} or {2}",
+}
+NAMES = "abc"
+POLARS_NAN_OPS = {
+    "eq",
+    "ne",
+    "lt",
+    "le",
+    "gt",
+    "ge",
+    "in",
+    "not in",
+}  # Polars sorts NaN as the largest value, and null is missing
+
+# the NaN rows are for what NumPy and the kernels give; entity columns hold null for missing values
+ONLY_NUMBERS = [x for x in NUMBERS if x == x]
+FINITE = [x for x in NUMBERS if abs(x) < INF]  # floor division and remainder by an infinite number differ in Polars
+POLARS_FINITE_OPS = {"floordiv", "mod"}
+
+
+def rows(kinds: str, numbers=NUMBERS) -> pl.DataFrame:
+    """Every combination of values for the arguments (a few fewer for three)."""
+    pools = [numbers if k == "n" else FLAGS for k in kinds]
+    if len(kinds) == 3:
+        pools = [p if k == "f" else [0.0, 1.0, -1.0, 2.5, NAN, INF] for p, k in zip(pools, kinds)]
+    combos = list(itertools.product(*pools))
+    return pl.DataFrame({NAMES[i]: [c[i] for c in combos] for i in range(len(kinds))})
+
+
+def expression(template: str, n: int) -> str:
+    return template.format(*NAMES[:n])
+
+
+def reference(op, df: pl.DataFrame) -> np.ndarray:
+    """The registry's NumPy form on the rows, as numbers."""
+    with np.errstate(all="ignore"):
+        got = op.numpy(*[df[c].to_numpy() for c in df.columns])
+    return np.asarray(got, dtype=float)
+
+
+def same(got, want, what: str, rtol=1e-12):
+    got, want = np.asarray(got, dtype=float), np.asarray(want, dtype=float)
+    np.testing.assert_allclose(got, want, rtol=rtol, atol=0, equal_nan=True, err_msg=what)
+
+
+# ---------------------------------------------------------------- the table itself
+def test_every_entry_has_a_case():
+    assert set(OPERATIONS) - {"in", "not in"} == set(CASES), "add a case for a new function or operator"
+    assert set(LIST_CASES) == {"in", "not in"}
+    assert all(op.takes(len(CASES[name][1])) for name, op in OPERATIONS.items() if name in CASES)
+
+
+def test_names_are_unique_and_match_their_node_types():
+    assert len(OPERATIONS) == len(FUNCTIONS) + len(NODES)
+    assert {t.__name__ for t in BINARY} == {"Add", "Sub", "Mult", "Div", "Pow", "FloorDiv", "Mod"}
+    assert {t.__name__ for t in COMPARE} >= {"Eq", "NotEq", "Lt", "LtE", "Gt", "GtE", "In", "NotIn"}
+    assert {t.__name__ for t in UNARY} == {"USub", "UAdd", "Not"} and {t.__name__ for t in BOOLEAN} == {"And", "Or"}
+
+
+def test_clamp_is_gone():
+    assert "clamp" not in FUNCTIONS
+    with pytest.raises(SpecError, match="unknown function"):
+        parse_spec({"model": "m", "unit": "rows", "alternatives": ["x", "y"], "utilities": ["clamp(chooser.a, 0, 1)"]})
+
+
+def test_what_a_source_reads_twice_is_found_from_it():
+    assert FUNCTIONS["min"].reads_twice == (0, 1)  # both sides appear twice in its source
+    assert FUNCTIONS["boxcox"].reads_twice == (0, 1)
+    assert FUNCTIONS["where"].reads_twice == ()
+    assert OPERATIONS["add"].reads_twice == ()
+
+
+# ---------------------------------------------------------------- the scalar source
+def scalar_value(op, args: list[float]) -> float:
+    """Evaluate the kernel source of an operation on one set of numbers, as float64."""
+    sources = [
+        "np.nan" if a != a else f"np.float64({'np.inf' if a == INF else '-np.inf' if a == -INF else repr(a)})"
+        for a in args
+    ]
+    with np.errstate(all="ignore"):
+        return float(eval(op.scalar(sources), {"np": np}))  # noqa: S307  our own templates
+
+
+@pytest.mark.parametrize("name", [n for n, op in OPERATIONS.items() if op.scalar is not None])
+def test_the_scalar_source_gives_numpys_numbers(name):
+    template, kinds = CASES[name]
+    df = rows(kinds)
+    if name in ("pow", "boxcox"):  # numpy's array power of -inf to a fraction is inf, its scalar power nan
+        df = df.filter(pl.col("a") != -INF)
+    want = reference(OPERATIONS[name], df)
+    got = [scalar_value(OPERATIONS[name], [float(v) for v in r]) for r in df.iter_rows()]
+    same(got, want, name)
+
+
+@pytest.mark.parametrize("name", sorted(MANY))
+def test_operations_on_any_number_of_values_reduce_left_to_right(name):
+    op = OPERATIONS[name]
+    pool = [0.0, 1.0, NAN, -1.0] if name in ("min", "max") else [False, True]
+    for args in itertools.product(pool, repeat=3):
+        pair = op.numpy(op.numpy(args[0], args[1]), args[2]) if name in ("min", "max") else op.numpy(*args)
+        assert float(np.asarray(op.numpy(*args), dtype=float)) == pytest.approx(
+            float(np.asarray(pair, dtype=float)), nan_ok=True
+        )
+        if op.scalar is not None and name in ("min", "max"):
+            left = scalar_value(op, [scalar_value(op, list(args[:2])), args[2]])
+            assert left == pytest.approx(float(np.asarray(op.numpy(*args), dtype=float)), nan_ok=True)
+
+
+# ---------------------------------------------------------------- Polars
+@pytest.mark.parametrize("name", [n for n in CASES])
+def test_polars_gives_numpys_numbers(name):
+    template, kinds = CASES[name]
+    op = OPERATIONS[name]
+    df = rows(kinds, FINITE if name in POLARS_FINITE_OPS else ONLY_NUMBERS if name in POLARS_NAN_OPS else NUMBERS)
+    got = df.select(expr.to_polars(expr.parse(expression(template, len(kinds)), name)).alias("v"))["v"]
+    want = reference(op, df)
+    same(got.cast(pl.Float64).fill_null(float("nan")).to_numpy(), want, name)
+
+
+def test_polars_reads_the_list_after_in():
+    df = pl.DataFrame({"a": [1.0, 2.5, 0.0, -1.0]})
+    for name, template in LIST_CASES.items():
+        got = df.select(expr.to_polars(expr.parse(template.format("a"), name)).alias("v"))["v"].to_list()
+        assert got == [name == "in", name == "in", name != "in", name == "in"]
+
+
+def test_min_and_max_take_any_number_of_values_in_polars():
+    df = pl.DataFrame({"a": [3.0, 1.0], "b": [2.0, 5.0], "c": [4.0, 0.0]})
+    got = df.select(
+        expr.to_polars(expr.parse("min(a, b, c)", "t")).alias("lo"),
+        expr.to_polars(expr.parse("max(a, b, c)", "t")).alias("hi"),
+    )
+    assert got["lo"].to_list() == [2.0, 0.0] and got["hi"].to_list() == [4.0, 5.0]
+
+
+# ---------------------------------------------------------------- the NumPy engine
+def bind(text: str, df: pl.DataFrame):
+    table = df.with_columns(id=pl.int_range(1, df.height + 1))
+    ctx = DataContext({"rows": table}, {"rows": "id"}, {}, None, None)
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "rows",
+            "alternatives": ["x", "y"],
+            "utilities": [f"p.one * ({text})"],
+        }
+    )
+    return compile_model(spec, {"one": 1.0}).bind(ctx)
+
+
+@pytest.mark.parametrize("name", [n for n in CASES])
+def test_the_engine_gives_the_registrys_numbers(name):
+    template, kinds = CASES[name]
+    df = rows(kinds)
+    text = template.format(*[f"chooser.{c}" for c in NAMES[: len(kinds)]])
+    with np.errstate(all="ignore"):
+        got = bind(text, df).utilities()[:, 0]
+    want = reference(OPERATIONS[name], df)
+    # p.one * -inf is -inf too, and the engine turns nothing else; a chooser of NaN stays NaN
+    same(got, want, name)
+
+
+@pytest.mark.parametrize("name", sorted(LIST_CASES))
+def test_the_engine_reads_the_list_after_in(name):
+    df = pl.DataFrame({"a": [1.0, 2.5, 0.0, -1.0, NAN]})
+    got = bind(LIST_CASES[name].format("chooser.a"), df).utilities()[:, 0]
+    want = (
+        reference(OPERATIONS[name], pl.DataFrame({"a": df["a"]}))
+        if False
+        else np.isin(df["a"].to_numpy(), [1.0, 2.5, -1.0])
+    )
+    assert got.tolist() == (want if name == "in" else ~want).astype(float).tolist()
+
+
+# ---------------------------------------------------------------- the generated kernels
+POOL = ["chooser.x", "od.asym / 10 - 1", "do.asym / 20", "2", "-0.5", "dest.is_cbd"]
+FLAG_POOL = ["(chooser.x > 0)", "(od.asym > do.asym)", "(dest.is_cbd == 1)"]
+
+
+def kernel_arguments(kinds: str) -> list[list[str]]:
+    pools = [POOL if k == "n" else FLAG_POOL for k in kinds]
+    combos = list(itertools.product(*pools))
+    return [list(c) for c in combos[:: max(1, len(combos) // 8)]]
+
+
+@pytest.mark.parametrize("name", [n for n, op in OPERATIONS.items() if op.scalar is not None or op.lower is not None])
+def test_the_kernel_reads_each_entry_as_the_engine_does(ctx, plain, name):  # noqa: F811  (fixtures)
+    template, kinds = CASES[name]
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    for args in kernel_arguments(kinds):
+        m = _model({"a": f"p.b * ({template.format(*args)})", "z": "p.b * do.dist"})
+        got = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+        assert got is not None, f"{name} has no kernel form: {args}"
+        with np.errstate(all="ignore"):
+            want = _by_numpy(m, ctx, tours, zone_ids, row, zone)
+        np.testing.assert_allclose(got, want, rtol=1e-12, atol=0, equal_nan=True, err_msg=f"{name} {args}")
+
+
+@pytest.mark.parametrize("name", sorted(LIST_CASES))
+def test_the_kernel_reads_the_list_after_in(ctx, plain, name):  # noqa: F811
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    m = _model({"a": f"p.b * od.dist * ({'dest.is_cbd'} {name} [0, 1])", "z": "p.b * do.dist"})
+    assert np.array_equal(
+        m.kernel_logsums(ctx, tours, row, zone_ids, zone), _by_numpy(m, ctx, tours, zone_ids, row, zone)
+    )
+
+
+def test_entity_expressions_and_specs_allow_the_same_functions():
+    from choicegraph.spec import FUNCTIONS as SPEC_FUNCTIONS
+
+    assert SPEC_FUNCTIONS == set(FUNCTIONS) == expr._FUNCS - {"skim"}
+    with pytest.raises(SpecError, match="unknown function"):
+        expr.parse("clamp(a, 0, 1)", "t")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", [n for n, op in OPERATIONS.items() if op.scalar is not None])
+def test_numba_compiles_the_scalar_source_to_numpys_numbers(name):
+    """The source through Numba, as the kernels run it (error_model numpy, so no exceptions)."""
+    import numba
+
+    template, kinds = CASES[name]
+    op = OPERATIONS[name]
+    args = ", ".join(NAMES[: len(kinds)])
+    text = op.scalar(list(NAMES[: len(kinds)]))
+    scope: dict = {"np": np}
+    exec(f"def f({args}):\n    return {text}\n", scope)  # noqa: S102  our own templates
+    f = numba.njit(error_model="numpy")(scope["f"])
+    df = rows(kinds)
+    if name in ("pow", "boxcox"):
+        df = df.filter(pl.col("a") != -INF)
+    got = [f(*[float(v) for v in r]) for r in df.iter_rows()]
+    same(got, reference(op, df), name, rtol=1e-12)
