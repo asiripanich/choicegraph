@@ -56,7 +56,7 @@ example project, run when these docs were built:
 
 ## Where to start
 
-- [Install](install.md) and [run an example](quickstart.md), then the larger [MTC example with a road assignment loop](mtc-loop.md).
+- [Install](install.md) and [run an example](quickstart.md).
 - Read the [concepts](concepts/index.md) for the ideas everything else builds on.
 - [Write a model](models/index.md) in YAML.
 - Look up a [command](cli.md) or the [Python API](api/index.md).
@@ -67,7 +67,6 @@ example project, run when these docs were built:
 
 install
 quickstart
-mtc-loop
 ```
 
 ```{toctree}

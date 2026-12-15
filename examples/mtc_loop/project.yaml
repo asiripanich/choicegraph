@@ -24,6 +24,8 @@ options:
     escort_alts: packages/activitysim/models/school_escorting_alts.csv                    # from prototype_mtc_extended
     jtfc_alts: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv  # from SANDAG ABM3
     schedule_alts: packages/activitysim/models/trip_scheduling_choice_alternatives.csv  # every (out, back) pair within 23 hours
+log:
+  reasons: {households: [72220]}   # keeps why this household chose what it did, for `choicegraph explain` (the docs' example)
 chunk_mb: 256                     # a model step takes its choosers in parts this large
 run:
   base: [mtc, aequilibrae, activitysim]

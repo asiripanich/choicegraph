@@ -1,0 +1,2 @@
+$ choicegraph explain runs/mtc_loop tour_mode_choice --where household=72220 --top 3
+tour_id 72220001 chose DRIVEALONEFREE (p 0.267); top reasons: ASC_auto_sufficient[chooser.tour_purpose,alt] @ WALK_LOC +0.27, transit_CBD_ASC[chooser.tour_purpose,alt] @ WALK_LOC -0.24, coef_ivt[chooser.tour_purpose] -0.079

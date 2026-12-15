@@ -13,14 +13,14 @@ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/net
 uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
 ```
 
-It takes about 100 seconds on 4 cores and peaks near 1 GB. The loop stops after three
+It takes about 90 seconds on 4 cores and peaks near 1 GB. The loop stops after three
 passes, when under 1% of the car trips moved.
 
 ## What differs from the MTC starter project
 
 | File | Change |
 | --- | --- |
-| `project.yaml` | adds the `aequilibrae` package, the `links` option and `chunk_mb` |
+| `project.yaml` | adds the `aequilibrae` package, the `links` option and `chunk_mb`, and keeps the reasons of household 72220 for `choicegraph explain` |
 | `packages/mtc/entities.yaml` | adds the `links` table |
 | `inputs.py` | also reads the road network with `read_links` |
 | `packages/activitysim/package.yaml` | an `Empty roads` step first, and the models from the daily pattern to trip mode choice inside a `loop:` that ends with the assignment |

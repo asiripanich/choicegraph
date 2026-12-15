@@ -73,7 +73,7 @@ choicegraph/extensions/demography/                   # household dynamics: partn
 choicegraph/extensions/demography/projects/toy/      # starter project on a made-up population
 docs/                                                # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
 examples/                                            # the example projects: travel_loop, mtc_loop and urban
-examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop (needs data and a download; docs/mtc-loop.md)
+examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop (needs data and a download; the docs quickstart runs it)
 examples/travel_loop/                                # one year of travel with a demand and supply loop; the docs lead with it
 examples/urban/                                      # land use, demography and travel, 2026 to 2040
 scripts/                                             # repository tooling, such as update_agents_md.py

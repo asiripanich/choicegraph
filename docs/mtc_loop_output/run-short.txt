@@ -1,0 +1,96 @@
+$ choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --option links=network/links.parquet --out runs/mtc_loop
+running mtc_loop (micro)
+activitysim 2025, 47 steps
+    time      step                                   seconds       rows    memory      peak  engine
+    15:57:48    1  free_flow                             4.6              0.25 GB   0.40 GB        
+    15:57:48    2  accessibility_peak                    0.0              0.25 GB   0.40 GB        
+    15:57:48    3  accessibility_offpeak                 0.0              0.25 GB   0.40 GB        
+    15:57:50    4  school_location                       1.8      1,633   0.29 GB   0.49 GB  kernel
+    15:57:50    5  workplace_location                    0.2      4,361   0.29 GB   0.51 GB  kernel
+    15:57:51    6  auto_ownership                        0.2      5,000   0.30 GB   0.51 GB        
+    15:57:51    7  free_parking                          0.1      4,361   0.30 GB   0.51 GB        
+    15:57:51    8  initialize_vehicles                   0.2              0.30 GB   0.51 GB        
+    15:57:52    9  vehicle_type_choice                   0.8      1,915   0.30 GB   0.54 GB        
+  demand_supply, pass 1 of at most 10
+    15:57:52   10  cdap                                  0.2      8,212   0.32 GB   0.54 GB        
+    15:57:53   11  mandatory_tour_frequency              0.9      4,278   0.31 GB   0.54 GB        
+    15:57:54   12  mandatory_tour_scheduling_work        1.1      3,498   0.37 GB   0.60 GB  mixed 
+    15:57:54   13  mandatory_tour_scheduling_school      0.6        939   0.36 GB   0.60 GB  mixed 
+    15:57:55   14  participants                          0.1              0.36 GB   0.60 GB        
+    15:57:55   15  school_escorting_outbound             0.4        429   0.36 GB   0.60 GB        
+    15:57:55   16  school_escorting_inbound              0.4        429   0.35 GB   0.60 GB        
+    15:57:56   17  school_escorting_outbound_cond        0.3        429   0.35 GB   0.60 GB        
+    15:57:56   18  tours                                 0.3              0.36 GB   0.60 GB        
+    15:57:56   19  joint_tour_frequency                  0.1      1,577   0.36 GB   0.60 GB        
+    15:57:57   20  joint_tour_composition                0.6        110   0.36 GB   0.60 GB        
+    15:57:57   21  joint_tour_participation              0.2        307   0.36 GB   0.60 GB        
+    15:57:57   22  joint_tour_destination                0.2        110   0.36 GB   0.60 GB  numpy 
+    15:57:57   23  joint_tour_scheduling                 0.1        110   0.36 GB   0.60 GB        
+    15:57:58   24  non_mandatory_tour_frequency          0.9      6,860   0.36 GB   0.60 GB        
+    15:57:58   25  number_tours                          0.1              0.37 GB   0.60 GB        
+    15:57:59   26  non_mandatory_tour_destination        0.5      4,516   0.37 GB   0.60 GB  kernel
+    15:57:59   27  non_mandatory_tour_scheduling         0.6      4,925   0.37 GB   0.60 GB        
+    15:58:00   28  vehicle_allocation                    0.4              0.37 GB   0.60 GB        
+    15:58:00   29  tour_mode_choice                      0.4      9,472   0.38 GB   0.60 GB        
+    15:58:00   30  tour_modes                            0.0              0.38 GB   0.60 GB        
+    15:58:01   31  atwork_subtour_frequency              0.3      3,498   0.38 GB   0.60 GB        
+    15:58:01   32  atwork_subtour_destination            0.3        681   0.38 GB   0.60 GB  kernel
+    15:58:01   33  atwork_subtour_scheduling             0.2        681   0.39 GB   0.60 GB        
+    15:58:01   34  atwork_subtour_mode_choice            0.4        681   0.38 GB   0.60 GB        
+    15:58:02   35  stop_frequency                        0.6     10,153   0.38 GB   0.63 GB        
+    15:58:02   36  trips                                 0.3              0.40 GB   0.63 GB        
+    15:58:03   37  trip_purpose                          0.3      3,736   0.40 GB   0.63 GB        
+    15:58:05   38  trip_destination                      2.8      3,736   0.42 GB   0.65 GB  mixed 
+    15:58:05   39  trip_purpose_and_destination          0.0              0.42 GB   0.65 GB        
+    15:58:06   40  trip_scheduling                       0.6     22,949   0.42 GB   0.65 GB        
+    15:58:07   41  trip_mode_choice                      0.8     24,256   0.53 GB   0.74 GB        
+    15:58:07   42  trip_modes                            0.0              0.53 GB   0.74 GB        
+    15:58:07   43  od_matrices.road_trips                0.1              0.53 GB   0.74 GB        
+    15:58:17   44  assign                            running
+    15:58:21   44  assign                               14.2              0.56 GB   0.77 GB        
+  pass 1 done in 29.5 s
+  ...
+  demand_supply, pass 3 of at most 10
+    15:58:48   10  cdap                                  0.4      8,212   0.57 GB   0.86 GB        
+    15:58:49   11  mandatory_tour_frequency              0.2      4,278   0.57 GB   0.86 GB        
+    15:58:50   12  mandatory_tour_scheduling_work        1.1      3,500   0.60 GB   0.86 GB  mixed 
+    15:58:50   13  mandatory_tour_scheduling_school      0.6        938   0.59 GB   0.86 GB  mixed 
+    15:58:50   14  participants                          0.1              0.59 GB   0.86 GB        
+    15:58:51   15  school_escorting_outbound             0.4        429   0.58 GB   0.86 GB        
+    15:58:51   16  school_escorting_inbound              0.4        429   0.58 GB   0.86 GB        
+    15:58:51   17  school_escorting_outbound_cond        0.3        429   0.58 GB   0.86 GB        
+    15:58:52   18  tours                                 0.3              0.59 GB   0.86 GB        
+    15:58:52   19  joint_tour_frequency                  0.2      1,577   0.59 GB   0.86 GB        
+    15:58:52   20  joint_tour_composition                0.6        110   0.59 GB   0.86 GB        
+    15:58:53   21  joint_tour_participation              0.2        307   0.59 GB   0.86 GB        
+    15:58:53   22  joint_tour_destination                0.3        110   0.59 GB   0.86 GB  numpy 
+    15:58:53   23  joint_tour_scheduling                 0.2        110   0.59 GB   0.86 GB        
+    15:58:54   24  non_mandatory_tour_frequency          1.1      6,860   0.59 GB   0.86 GB        
+    15:58:54   25  number_tours                          0.1              0.59 GB   0.86 GB        
+    15:58:55   26  non_mandatory_tour_destination        0.5      4,510   0.59 GB   0.86 GB  kernel
+    15:58:55   27  non_mandatory_tour_scheduling         0.7      4,914   0.59 GB   0.86 GB        
+    15:58:56   28  vehicle_allocation                    0.4              0.60 GB   0.86 GB        
+    15:58:56   29  tour_mode_choice                      0.3      9,462   0.60 GB   0.86 GB        
+    15:58:56   30  tour_modes                            0.0              0.60 GB   0.86 GB        
+    15:58:56   31  atwork_subtour_frequency              0.3      3,500   0.60 GB   0.86 GB        
+    15:58:57   32  atwork_subtour_destination            0.3        684   0.60 GB   0.86 GB  kernel
+    15:58:57   33  atwork_subtour_scheduling             0.2        684   0.60 GB   0.86 GB        
+    15:58:57   34  atwork_subtour_mode_choice            0.3        684   0.60 GB   0.86 GB        
+    15:58:58   35  stop_frequency                        0.6     10,146   0.60 GB   0.86 GB        
+    15:58:58   36  trips                                 0.3              0.62 GB   0.86 GB        
+    15:58:58   37  trip_purpose                          0.3      3,729   0.62 GB   0.86 GB        
+    15:59:00   38  trip_destination                      1.5      3,729   0.62 GB   0.86 GB  mixed 
+    15:59:00   39  trip_purpose_and_destination          0.0              0.62 GB   0.86 GB        
+    15:59:01   40  trip_scheduling                       0.7     22,934   0.62 GB   0.86 GB        
+    15:59:01   41  trip_mode_choice                      0.7     24,237   0.66 GB   0.86 GB        
+    15:59:01   42  trip_modes                            0.0              0.66 GB   0.87 GB        
+    15:59:01   43  od_matrices.road_trips                0.1              0.65 GB   0.87 GB        
+    15:59:11   44  assign                            running
+    15:59:15   44  assign                               13.4              0.70 GB   0.91 GB        
+  pass 3 done in 26.8 s, demand changed 0.85%
+    15:59:15   45  od_matrices.trip_matrices             0.0              0.70 GB   0.92 GB        
+    15:59:15   46  write_trip_matrices                   0.1              0.70 GB   0.92 GB        
+    15:59:15   47  trip_distances                        0.0              0.70 GB   0.92 GB        
+done in 91.7 s: 162,158 choice rows, 0.92 GB peak
+slowest: assign 41.3 s, trip_destination 5.7 s, free_flow 4.6 s
+saved the world and the choice log, with steps.csv, to runs/mtc_loop
