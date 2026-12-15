@@ -96,3 +96,27 @@ def test_eligible_tours_choose_a_lot_with_spaces(tmp_path):
         mine = chosen.filter(chosen["origin"] == home)
         got = (mine["pnr_zone"] == 1).mean()
         assert abs(got - p1) < 3 * np.sqrt(p1 * (1 - p1) / mine.height) + 1e-9, (home, got, p1)
+
+
+def test_a_second_choice_round_keeps_what_the_result_carried():
+    """pnr merges the tours that chose again through location's merge, so alternatives,
+    capacity, alt_ids, groups and shadow survive (its own copy dropped them)."""
+    import polars as pl
+
+    from choicegraph.core.choice import ChoiceResult
+    from choicegraph.extensions.activitysim import pnr
+
+    def res(keys, options, **extra):
+        one = np.ones(len(keys))
+        return ChoiceResult("m", "tours", np.array(keys), np.array(options), one, one, one, "micro", **extra)
+
+    carried = {
+        "alternatives": "zones",
+        "alt_ids": np.array([7, 8]),
+        "groups": pl.DataFrame({"g": [1]}),
+        "shadow": pl.DataFrame({"zone": [1]}),
+    }
+    merged = pnr.merge_results(res([1, 2], [0, 1], **carried), res([2], [0]))
+    assert merged.options.tolist() == [0, 0]
+    assert merged.alternatives == "zones" and merged.alt_ids.tolist() == [7, 8]
+    assert merged.groups is carried["groups"] and merged.shadow is carried["shadow"]
