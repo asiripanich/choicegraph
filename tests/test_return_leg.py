@@ -1,22 +1,14 @@
 """Return-leg skims: do.X is looked up at (dest, orig, back_period), od.X at (orig, dest, period)."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from per_alternative import per_alternative
+from choicegraph import SpecError, compile_model, parse_spec
+from choicegraph.data import DataContext, Skims
+from toy_data import build_context
 
-from choicegraph import SpecError, compile_model, parse_spec  # noqa: E402
-from choicegraph.data import DataContext, Skims  # noqa: E402
-from toy_data import build_context  # noqa: E402
-
-EX = ROOT / "examples"
 OD = {
     "orig": "chooser.home_zone",
     "dest": "chooser.dest_zone",
@@ -48,14 +40,16 @@ def ctx():
     return ctx
 
 
-def _model(ctx, utilities, **extra):
+def leg_model(values, **extra):
+    """One alternative per entry; its utility is b times the entry's expression (its own attribute x)."""
     spec = parse_spec(
         {
             "model": "rt",
             "unit": "tours",
             "od": OD,
-            "alternatives": list(utilities),
-            **per_alternative({a: [u] for a, u in utilities.items()}),
+            "alternatives": list(values),
+            "attributes": {a: {"x": expr} for a, expr in values.items()},
+            "utilities": ["p.b * x"],
             **extra,
         }
     )
@@ -71,14 +65,14 @@ def _expected(ctx, orig_col, dest_col, period_col):
 
 
 def test_return_leg_reads_dest_to_orig_at_the_return_period(ctx):
-    m = _model(ctx, {"out": "p.b * od.asym", "back": "p.b * do.asym"})
+    m = leg_model({"out": "od.asym", "back": "do.asym"})
     U = m.bind(ctx).utilities()
     assert np.array_equal(U[:, 0], _expected(ctx, "home_zone", "dest_zone", "period"))
     assert np.array_equal(U[:, 1], _expected(ctx, "dest_zone", "home_zone", "back_period"))
 
 
 def test_round_trip_is_the_sum_of_both_legs(ctx):
-    m = _model(ctx, {"trip": "p.b * (od.asym + do.asym)", "zero": "0 * p.b"})
+    m = leg_model({"trip": "od.asym + do.asym", "zero": "0"})
     U = m.bind(ctx).utilities()
     expected = _expected(ctx, "home_zone", "dest_zone", "period") + _expected(
         ctx, "dest_zone", "home_zone", "back_period"

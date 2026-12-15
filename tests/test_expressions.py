@@ -24,7 +24,7 @@ from choicegraph.core import expr  # noqa: E402
 from choicegraph.data import DataContext  # noqa: E402
 from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY  # noqa: E402
 from choicegraph.spec import SpecError  # noqa: E402
-from test_logsum_kernel import _by_numpy, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
+from test_logsum_kernel import A_Z, _by_numpy, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
 
 NAN, INF = float("nan"), float("inf")
 NUMBERS = [0.0, 1.0, -1.0, 2.5, 0.5, 3.0, -0.25, NAN, INF, -INF]
@@ -261,7 +261,7 @@ def test_the_kernel_reads_each_entry_as_the_engine_does(ctx, plain, name):  # no
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
     for args in kernel_arguments(kinds):
-        m = _model({"a": f"p.b * ({template.format(*args)})", "z": "p.b * do.dist"})
+        m = _model([f"is_a * p.b * ({template.format(*args)})", "is_z * p.b * do.dist"], **A_Z)
         got = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
         assert got is not None, f"{name} has no kernel form: {args}"
         with np.errstate(all="ignore"):
@@ -273,7 +273,7 @@ def test_the_kernel_reads_each_entry_as_the_engine_does(ctx, plain, name):  # no
 def test_the_kernel_reads_the_list_after_in(ctx, plain, name):  # noqa: F811
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
-    m = _model({"a": f"p.b * od.dist * ({'dest.is_cbd'} {name} [0, 1])", "z": "p.b * do.dist"})
+    m = _model([f"is_a * p.b * od.dist * ({'dest.is_cbd'} {name} [0, 1])", "is_z * p.b * do.dist"], **A_Z)
     assert np.array_equal(
         m.kernel_logsums(ctx, tours, row, zone_ids, zone), _by_numpy(m, ctx, tours, zone_ids, row, zone)
     )

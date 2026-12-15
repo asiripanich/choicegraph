@@ -71,11 +71,11 @@ choicegraph/extensions/aequilibrae/                  # road assignment with Aequ
 choicegraph/extensions/demography/                   # household dynamics: partner match, separation, leaving home; households.py holds the moves
 choicegraph/extensions/demography/projects/toy/      # starter project on a made-up population
 docs/                                                # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
-examples/                                            # example specs, coefficients, toy data and runnable scripts
+examples/                                            # the two example projects, travel_loop and urban
 examples/travel_loop/                                # one year of travel with a demand and supply loop; the docs lead with it
 examples/urban/                                      # land use, demography and travel, 2026 to 2040
 scripts/                                             # repository tooling, such as update_agents_md.py
-tests/                                               # pytest suite; tiers and markers in tests/conftest.py
+tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
 ```
 <!-- END GENERATED: map -->
 
