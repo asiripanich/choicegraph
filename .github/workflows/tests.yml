@@ -10,6 +10,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # Both jobs run on the self-hosted Docker runner (scripts/ci_runner/README.md), so
   # they use no GitHub Actions minutes. They wait in the queue while it is off. To go
@@ -19,9 +22,11 @@ jobs:
     runs-on: [self-hosted, linux, choicegraph]
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.13"
           enable-cache: false   # the runner's volume keeps uv's cache
@@ -50,15 +55,17 @@ jobs:
     env:
       NUMBA_CACHE_DIR: ${{ github.workspace }}/.numba_cache
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: false   # the runner's volume keeps uv's cache
 
       - name: Cache Numba compiled kernels
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .numba_cache
           key: numba-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('choicegraph/fused.py', 'pyproject.toml') }}

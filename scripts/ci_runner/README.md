@@ -2,9 +2,8 @@
 
 Runs the jobs of `.github/workflows/tests.yml` on your own machine, so they use no
 GitHub Actions minutes. Each job gets a fresh Linux container (an *ephemeral* runner):
-it registers, takes one job, deregisters and is deleted, so one run can't leak into the
-next. uv's download cache and Python builds live in Docker volumes and survive, so a
-job after the first starts quickly.
+it registers, takes one job, deregisters and is deleted. uv's download cache and Python
+builds live in Docker volumes and survive, so a job after the first starts quickly.
 
 `scripts/container_checks.sh` is the other tool: it runs the same checks by hand, when
 no runner is up.
@@ -13,20 +12,30 @@ no runner is up.
 
 1. **Docker.** Install Docker Desktop. In Settings > Resources give it at least 6 CPUs
    (if the Mac has them) and 12 GB of memory; the test suite and Numba need room.
-2. **A token that may register runners.** The repository is private, so create a
-   fine-grained personal access token at <https://github.com/settings/personal-access-tokens/new>:
-   - Repository access: only `asiripanich/choicegraph`.
-   - Repository permissions: **Administration: Read and write** (the only one needed).
-   - Expiration: as short as you like; the runner stops when it expires.
+2. **The GitHub CLI, signed in.** `gh auth status` must show your login with access to
+   the repository. That is all: no new token. `start.sh` uses the login on your machine
+   to ask GitHub for a one-hour *registration token* for every container and pipes it
+   into the container's standard input. The container never sees your login, so it is
+   not in `docker inspect`, in any environment or in reach of a job.
+3. **Two repository settings, checked once** (Settings > Actions > General, and
+   Settings > Collaborators):
+   - "Run workflows from fork pull requests" is **off**.
+   - Only you can push.
 
-   The token never goes in the repository. Keep it in your shell:
+   Anyone who can push a branch can change the workflow and run code in a container
+   on your Mac. The container limits what that code can do (below), but these two
+   settings are what keeps strangers out.
 
-   ```bash
-   export ACCESS_TOKEN=github_pat_...    # or read it from your password manager
-   ```
+### If you want a narrower token than your `gh` login
 
-   Every container uses it to ask GitHub for a one-hour registration token, then
-   forgets it before the job starts, so the job can't read it.
+Create a fine-grained token for `asiripanich/choicegraph` only, with **Administration:
+Read and write** and a short expiry. Keep it in the Keychain, and pass it for the one
+command; don't `export` it, so no other program and no shell history holds it:
+
+```bash
+security add-generic-password -s choicegraph-ci -a "$USER" -w     # asks for the token
+ACCESS_TOKEN=$(security find-generic-password -s choicegraph-ci -w) caffeinate -i scripts/ci_runner/start.sh
+```
 
 ## Start and stop
 
@@ -37,7 +46,11 @@ caffeinate -i scripts/ci_runner/start.sh # keeps the Mac awake while it runs
 ```
 
 `start.sh` builds the image, then runs one container at a time, starting a new one after
-each job. Stop it with Ctrl-C. Settings, all optional:
+each job. Ctrl-C (or closing the terminal) stops it and removes its containers; run
+`docker ps` to confirm that none is left. A runner that was killed with `kill -9`
+can leave one container, which would serve one more job: remove it with `docker rm -f`.
+
+Settings, all optional:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -45,9 +58,26 @@ each job. Stop it with Ctrl-C. Settings, all optional:
 | `RUNNER_CPUS`, `RUNNER_MEMORY` | none | Limit per container, such as `3` and `8g`. |
 | `REPO` | `asiripanich/choicegraph` | Which repository to serve. |
 | `RUNNER_LABELS` | `choicegraph` | Extra labels; the workflow asks for `self-hosted`, `linux`, `choicegraph`. |
+| `ACCESS_TOKEN` | none | A narrower token than `gh`'s login, as above. |
 
 A runner shows up in the repository's Settings > Actions > Runners while it waits or
 works, and disappears when its job ends.
+
+## What the container can and can't do
+
+- It runs as an unprivileged user with no Linux capabilities, no way to gain any, no
+  `sudo`, a process limit, and no Docker socket or folder of your Mac. On a Mac it also
+  sits inside Docker Desktop's Linux VM.
+- It is **not isolated from the network**: a job can reach the internet, your home
+  network and any service on the Mac that listens on `host.docker.internal`.
+- The two cache volumes (`choicegraph-ci-uv`, `choicegraph-ci-uv-python`) are shared
+  by every job, and the second holds the Python interpreters that the next job runs.
+  A job that wrote to them could affect later jobs; remove them with
+  `docker volume rm choicegraph-ci-uv choicegraph-ci-uv-python` if you doubt them. If
+  you started an earlier version of this runner, remove them anyway: they were created
+  owned by root.
+- The Dockerfile pins the runner version and checks its SHA-256; `tests.yml` pins the
+  actions to commit SHAs and gives the job a read-only `GITHUB_TOKEN`.
 
 ## What to know
 
@@ -57,20 +87,19 @@ works, and disappears when its job ends.
   on battery.
 - **Architecture.** On an Apple Silicon Mac the containers are `arm64`, like the
   machine; GitHub's own runners are `x86_64`. Emulating x86_64
-  (`DOCKER_DEFAULT_PLATFORM=linux/amd64`) works but is several times slower.
-- **Security.** The repository is private, so only people who can push to it start jobs.
-  The containers don't mount the Docker socket or any folder of your Mac. Don't point
-  this runner at a public repository: a stranger's pull request would run code on your
-  machine.
-- **Going back.** When Actions minutes return (the quota resets on 1 January), put
+  (`DOCKER_DEFAULT_PLATFORM=linux/amd64`, with the x64 SHA-256) works but is several
+  times slower.
+- **A wrong or expired login** makes `start.sh` stop at once with GitHub's message.
+- **Before this repository goes public,** stop the runner and set `runs-on` back to
+  `ubuntu-latest` (a stranger's pull request would otherwise run on your machine).
+- **Going back when minutes return** (the quota resets on 1 January): put
   `runs-on: ubuntu-latest` and `enable-cache: true` back in `tests.yml` and stop the
-  runner. Nothing else needs undoing; `docker volume rm choicegraph-ci-uv
-  choicegraph-ci-uv-python` frees the caches.
-- **Runner updates.** The runner version is pinned in the `Dockerfile` (`RUNNER_VERSION`);
-  GitHub refuses runners that are too old, so bump it from
-  <https://github.com/actions/runner/releases> when a job says so.
+  runner.
+- **Runner updates.** The version is pinned in the `Dockerfile` (`RUNNER_VERSION` and
+  its two SHA-256 values, from <https://github.com/actions/runner/releases>). GitHub
+  refuses runners that are too old, so bump all three when a job says so.
 
-## Trying it before the first PR
+## Trying it before relying on it
 
 1. Start the runner as above and wait for "Listening for Jobs" in its output.
 2. In the repository, open Actions > tests > Run workflow (the workflow has

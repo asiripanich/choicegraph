@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Register one ephemeral runner with GitHub, run one job, deregister, exit.
+# Register one ephemeral runner with GitHub, run one job, exit.
+#
+# Standard input: one line, a runner registration token (valid for one hour; it can
+# only register a runner on REPO). start.sh makes it on the host and pipes it in, so no
+# long-lived token ever enters the container, and the registration token is in no
+# environment, where a job could read it from /proc/1/environ.
 #
 # Environment:
-#   ACCESS_TOKEN   a token that may register runners on REPO (see README.md); used to
-#                  ask GitHub for a fresh registration token on every start
-#   RUNNER_TOKEN   instead of ACCESS_TOKEN: a registration token you made by hand
-#                  (valid for one hour, so good for a first test only)
 #   REPO           owner/name, default asiripanich/choicegraph
 #   RUNNER_LABELS  default choicegraph (GitHub adds self-hosted, Linux and X64/ARM64)
 #   RUNNER_NAME    default a name made from the host and a random suffix
@@ -15,22 +16,20 @@ repo="${REPO:-asiripanich/choicegraph}"
 labels="${RUNNER_LABELS:-choicegraph}"
 name="${RUNNER_NAME:-docker-$(hostname)-$RANDOM}"
 
-if [ -z "${RUNNER_TOKEN:-}" ]; then
-  : "${ACCESS_TOKEN:?set ACCESS_TOKEN (or RUNNER_TOKEN); see scripts/ci_runner/README.md}"
-  RUNNER_TOKEN=$(curl -fsS -X POST \
-    -H "Authorization: Bearer ${ACCESS_TOKEN}" \
-    -H "Accept: application/vnd.github+json" \
-    "https://api.github.com/repos/${repo}/actions/runners/registration-token" | jq -r .token)
+token=""
+IFS= read -r token || true
+if [ -z "$token" ]; then
+  echo "no registration token on standard input; start this image with scripts/ci_runner/start.sh" >&2
+  exit 1
 fi
-unset ACCESS_TOKEN  # jobs run as this user; keep the long-lived token out of their reach
 
 cd /home/runner/actions-runner
 ./config.sh --unattended --ephemeral --replace \
   --url "https://github.com/${repo}" \
-  --token "${RUNNER_TOKEN}" \
+  --token "${token}" \
   --name "${name}" \
   --labels "${labels}" \
   --work _work
-unset RUNNER_TOKEN
+unset token
 
 exec ./run.sh
