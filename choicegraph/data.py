@@ -3,9 +3,6 @@
 Turns raw inputs into validated, model-ready tables and exposes them to the
 engine through a read-only DataContext. Knows nothing about choice models.
 
-* Schema / Column  : the contract each table must meet, including dtypes
-* DerivedRegistry  : derived variables as Polars expressions; inputs are read
-                     from the expression itself
 * Skims            : dense OD matrices keyed by (name, period); memory-mappable
 * DataContext      : tables + ID columns + relations + skims
 
@@ -27,87 +24,6 @@ from .spec import Ref, SKIM_NS
 
 class DataError(ValueError):
     pass
-
-
-# ---------------------------------------------------------------- schemas
-_DTYPE_CHECKS = {
-    "int": lambda t: t.is_integer(),
-    "float": lambda t: t.is_float() or t.is_integer(),
-    "bool": lambda t: t == pl.Boolean,
-    "category": lambda t: t in (pl.String, pl.Categorical) or isinstance(t, (pl.Categorical, pl.Enum)),
-    "str": lambda t: t == pl.String,
-}
-
-
-@dataclass(frozen=True)
-class Column:
-    dtype: str  # "int", "float", "bool", "category", "str"
-    ge: float | None = None
-    le: float | None = None
-    nullable: bool = False
-
-
-@dataclass(frozen=True)
-class Schema:
-    table: str
-    id: str
-    columns: dict[str, Column]
-
-    def validate(self, df: pl.DataFrame) -> list[str]:
-        problems = []
-        if self.id not in df.columns:
-            problems.append(f"{self.table}: id column {self.id!r} missing")
-        elif df[self.id].is_duplicated().any():
-            problems.append(f"{self.table}: id column {self.id!r} has duplicates")
-        for name, col in self.columns.items():
-            if name not in df.columns:
-                problems.append(f"{self.table}.{name}: missing")
-                continue
-            s = df[name]
-            if not _DTYPE_CHECKS[col.dtype](s.dtype):
-                problems.append(f"{self.table}.{name}: expected {col.dtype}, found {s.dtype}")
-                continue
-            if not col.nullable and s.null_count():
-                problems.append(f"{self.table}.{name}: {s.null_count()} null values")
-            if col.ge is not None and (s < col.ge).any():
-                problems.append(f"{self.table}.{name}: values below {col.ge}")
-            if col.le is not None and (s > col.le).any():
-                problems.append(f"{self.table}.{name}: values above {col.le}")
-        return problems
-
-
-# ---------------------------------------------------------------- derived variables
-@dataclass(frozen=True)
-class Derived:
-    table: str
-    name: str
-    expr: pl.Expr
-
-    @property
-    def inputs(self) -> list[str]:
-        return self.expr.meta.root_names()
-
-
-@dataclass
-class DerivedRegistry:
-    """derived("households", "income_k", (pl.col("income") / 1000).clip(10, 250))"""
-
-    items: list[Derived] = field(default_factory=list)
-
-    def __call__(self, table: str, name: str, expr: pl.Expr) -> Derived:
-        d = Derived(table, name, expr.alias(name))
-        self.items.append(d)
-        return d
-
-    def apply(self, tables: dict[str, pl.DataFrame]) -> dict[str, pl.DataFrame]:
-        out = dict(tables)
-        for d in self.items:  # registration order = dependency order
-            df = out[d.table]
-            missing = [c for c in d.inputs if c not in df.columns]
-            if missing:
-                raise DataError(f"derived {d.table}.{d.name}: inputs {missing} not found")
-            out[d.table] = df.with_columns(d.expr)
-        return out
 
 
 # ---------------------------------------------------------------- skims

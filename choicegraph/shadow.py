@@ -23,23 +23,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from .data import DataError
 
 ALL = "*"  # segment label when the spec has no shadow_price.segment
-
-
-def scale_targets(raw: np.ndarray, totals: dict, what: str = "target") -> np.ndarray:
-    """Targets by segment (rows in the order of `totals`) and zone, each row scaled
-    to that segment's modelled demand, so targets and model agree on totals:
-    without that the shadow price loop cannot converge."""
-    raw = np.asarray(raw, float)
-    out = np.zeros_like(raw)
-    for i, total in enumerate(totals.values()):
-        if float(total) > 0:
-            if raw[i].sum() <= 0:
-                raise DataError(f"shadow price target {what!r} is zero in every zone")
-            out[i] = raw[i] / raw[i].sum() * float(total)
-    return out
 
 
 @dataclass(frozen=True)
