@@ -78,6 +78,6 @@ _draw_graphs()
 
 # Command output and charts from runs of the examples: docs/_showcase.py.
 sys.path.insert(0, str(DOCS))
-import _showcase  # noqa: E402  (after the path it is found on)
+import _showcase  # found on the path set above
 
 _showcase.build(DOCS, ROOT)

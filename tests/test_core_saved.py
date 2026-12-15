@@ -39,6 +39,8 @@ def loop(tmp_path):
         .read_text()
         .replace("data: ../urban/data.py:build", f"data: {EXAMPLES / 'urban' / 'data.py'}:build")
     )
+    package = proj / "packages" / "travel" / "package.yaml"
+    package.write_text(package.read_text().replace("../../../urban/", f"{EXAMPLES / 'urban'}/"))  # its mode model
     return proj
 
 

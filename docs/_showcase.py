@@ -60,7 +60,9 @@ def build(docs: Path, root: Path) -> None:
         project = "examples/travel_loop"
         command("lint", "lint", project)
         command("graph", "graph", project, "-o", "travel.html")
-        command("coefficients", "coefficients", f"{project}/packages/travel/models/tour_mode.yaml", "asc")
+        command(
+            "coefficients", "coefficients", "examples/urban/packages/travel/models/tour_mode.yaml", "asc"
+        )  # the loop shares it
         command("run", "run", project, "--out", "runs/travel")
         lines = (out / "run.txt").read_text().splitlines()
         first = next(i for i, line in enumerate(lines) if line.startswith("  pass 1 done")) + 1

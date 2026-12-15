@@ -45,8 +45,8 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 choicegraph/          the package (spec, data, engine, logsum kernels, rng, shadow, cli)
 choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
 choicegraph/extensions/  packages that ship with choicegraph (found like any installed extension)
-tests/                pytest suite
-examples/             example specs, coefficients, toy data and runnable scripts
+tests/                pytest suite, with the specs and toy data it reads in tests/data and tests/toy_data.py
+examples/             the two example projects, travel_loop and urban, and their scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
 benchmarks/skims/     skim file formats: why OMX is slow, and the skim store
 ```

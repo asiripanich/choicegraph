@@ -1,7 +1,7 @@
 # Tour mode choice on the toy data: willingness-to-pay space,
 # constants by income group (drive_alone's cells are blank, so it is the base),
-# attributes for what differs by mode, Box-Cox walk distance. Same name as examples/specs/tour_mode.yaml, so the work
-# destination model can use its logsum.
+# attributes for what differs by mode, Box-Cox walk distance. Its name is tour_mode, so a work
+# destination model can use its logsum; examples/travel_loop reads this file too.
 model: tour_mode
 type: nested_logit
 unit: tours

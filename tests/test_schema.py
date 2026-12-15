@@ -28,7 +28,7 @@ def _repo_files():
         if rel.startswith((".", "benchmarks/activitysim/activitysim_configs")) or "/." in rel:
             continue
         kind = NAMED.get(f.name)
-        if kind is None and ("/models/" in rel or rel.startswith(("examples/specs/", "tests/data/"))):
+        if kind is None and ("/models/" in rel or rel.startswith(("benchmarks/skims/specs/", "tests/data/"))):
             kind = "model"
         if kind is not None:
             yield f, kind
