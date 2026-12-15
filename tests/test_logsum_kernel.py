@@ -281,3 +281,55 @@ def test_pairs_are_taken_origin_by_origin():
     mixed = g.permutation(row)  # not chooser by chooser: the pairs themselves are sorted
     assert np.array_equal(logsum_numba._by_origin(pairs(mixed, orig)), np.argsort(orig[mixed], kind="stable"))
     assert logsum_numba._by_origin(pairs(row, np.sort(orig))) is None  # in order already
+
+
+# ---------------------------------------------------------------- small fixes
+def test_a_value_over_a_nullable_column_plans_and_matches_numpy(ctx, plain):
+    """A boolean column with nulls reaches an expression as objects holding numbers."""
+    tours = ctx.table("tours")
+    flag = pl.Series("flag", [None if k % 3 == 0 else bool(k % 2) for k in range(tours.height)], dtype=pl.Boolean)
+    with_flag = DataContext(
+        {**ctx.tables, "tours": tours.with_columns(flag)}, ctx.ids, ctx.relations, ctx.skims, ctx.zones
+    )
+    m = _model(["is_a * p.b * (not chooser.flag) * od.asym", "is_z * p.b * where(not chooser.flag, do.asym, 2)"], **A_Z)
+    tours = with_flag.table("tours")
+    zone_ids, row, zone = _every_pair(with_flag, tours.height)
+    got = m.kernel_logsums(with_flag, tours, row, zone_ids, zone)
+    assert got is not None
+    with np.errstate(all="ignore"):
+        want = _by_numpy(m, with_flag, tours, zone_ids, row, zone)
+    np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12, equal_nan=True)
+
+
+def test_a_null_itself_is_refused_where_it_would_read_as_a_number(ctx):
+    tours = ctx.table("tours")
+    flag = pl.Series("flag", [None if k % 3 == 0 else bool(k % 2) for k in range(tours.height)], dtype=pl.Boolean)
+    with_flag = DataContext(
+        {**ctx.tables, "tours": tours.with_columns(flag)}, ctx.ids, ctx.relations, ctx.skims, ctx.zones
+    )
+    m = _model(["is_a * p.b * where(chooser.flag, od.dist, 1)", "is_z * p.b * 0"], **A_Z)
+    zone_ids, row, zone = _every_pair(with_flag, with_flag.table("tours").height)
+    assert m.kernel_logsums(with_flag, with_flag.table("tours"), row, zone_ids, zone) is None
+
+
+def test_text_in_a_value_is_still_refused():
+    m = _model(["is_a * p.b * where(od.dist > 1, chooser.purpose, 'x')", "is_z * p.b * 0"], **A_Z)
+    with pytest.raises(NotPlanned, match="not a number|text"):
+        plan_logsums(m.spec)
+
+
+def test_two_names_for_one_spec_share_one_source():
+    def plan(name):
+        spec = {
+            "model": name,
+            "unit": "tours",
+            "od": OD,
+            "utilities": ["is_a * p.b * od.dist", "is_z * p.b * 0"],
+            **A_Z,
+        }
+        return plan_logsums(parse_spec(spec))
+
+    one, two = plan("trip_mode_out"), plan("trip_mode_back")
+    assert one.model != two.model
+    assert logsum_numba.source(one) == logsum_numba.source(two)
+    assert "trip_mode" not in logsum_numba.source(one)

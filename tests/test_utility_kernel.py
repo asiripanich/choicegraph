@@ -19,6 +19,7 @@ sys.path[:0] = [str(HERE.parent), str(HERE.parent / "examples"), str(HERE)]
 import choicegraph  # noqa: E402
 from choicegraph import RandomStreams, SpecError, compile_model, engine, parse_spec, utility_numba  # noqa: E402
 from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
+from choicegraph.kernel_report import KernelRefused, collecting  # noqa: E402
 from choicegraph.logsum_plan import NotPlanned  # noqa: E402
 from choicegraph.utility_numba import source  # noqa: E402
 from choicegraph.utility_plan import plan_utilities  # noqa: E402
@@ -150,10 +151,14 @@ def test_the_kernel_is_used_only_by_a_bind_that_promised_no_terms_and_is_big_eno
     ran = []
     real = engine.BoundModel._kernel_utilities
     monkeypatch.setattr(engine.BoundModel, "_kernel_utilities", lambda self: ran.append(real(self)) or ran[-1])
-    _bind(model, ctx, True)
+    with collecting() as report:
+        _bind(model, ctx, True)
     assert ran[-1] is None  # a bind that may be asked for terms is scored in NumPy
-    _bind(model, ctx, False)
+    assert (report.engine, report.kernel) == ("numpy", {})
+    with collecting() as report:
+        _bind(model, ctx, False)
     assert ran[-1] is not None
+    assert (report.engine, report.kernel, report.numpy) == ("kernel", {"m": 40 * 8}, {})
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 40 * 8 + 1)
     _bind(model, ctx, False)
     assert ran[-1] is None  # too few cells
@@ -167,9 +172,16 @@ def test_a_model_the_plan_refuses_falls_back_to_numpy(ctx, plain):
     )
     with pytest.raises(NotPlanned, match=r"logsum\.mode"):
         plan_utilities(model.spec)
-    assert model.utility_kernel() is None
-    bound = model.bind(ctx, terms=False)  # NumPy scores it
+    assert "logsum.mode" in model.utility_kernel()  # the reason, not a kernel
+    with collecting() as report:
+        bound = model.bind(ctx, terms=False)  # NumPy scores it, and the run is told why
     assert np.allclose(bound.probabilities(), model.bind(ctx).probabilities())
+    assert (report.engine, report.numpy["place"], report.kernel) == ("numpy", 40 * 8, {})
+    assert "logsum.mode" in report.why["place"]
+    with pytest.raises(KernelRefused, match=r"logsum\.mode"), collecting(require=True):
+        model.bind(ctx, terms=False)
+    with collecting(require=True):  # a bind that may be asked for terms never asks for a kernel
+        model.bind(ctx)
 
 
 def test_the_skims_reach_the_kernel_where_they_are(ctx, plain, monkeypatch):
@@ -197,7 +209,7 @@ def test_a_bind_without_terms_refuses_what_needs_them(ctx):
     with pytest.raises(SpecError, match="without them"):
         bound.contrasts(P, np.array([0, 1]), np.array([0, 1]))
     with pytest.raises(SpecError, match="the design array"):
-        bound.X
+        _ = bound.X
     with pytest.raises(SpecError, match="rescored"):
         bound.rescored(model, set())
     assert bound.contrasts(P, np.array([], dtype=np.int64), np.array([], dtype=np.int64)) == {}  # nothing explained

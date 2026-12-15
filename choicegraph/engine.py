@@ -60,6 +60,7 @@ from .spec import (
     prune,
 )
 from .expressions import apply_numpy
+from .kernel_report import refused, scored
 from .twozone import TwoZoneSkims
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
@@ -510,19 +511,18 @@ class CompiledModel:
                 ]
             )
 
-    def utility_kernel(self) -> tuple | None:
-        """(plan, kernel) of the utilities of this model over an alternatives table, or None
-        when its spec has no plan (utility_plan says why); asked once."""
+    def utility_kernel(self) -> tuple | str:
+        """(plan, kernel) of the utilities of this model over an alternatives table, or the
+        reason it has none (utility_plan says why); asked once."""
         if not hasattr(self, "_utility_kernel"):
-            self._utility_kernel: tuple | None = None
             try:
                 from .utility_numba import kernel
                 from .utility_plan import NotPlanned, plan_utilities
 
                 plan = plan_utilities(self.spec)
-                self._utility_kernel = (plan, kernel(plan))
-            except NotPlanned:
-                pass
+                self._utility_kernel: tuple | str = (plan, kernel(plan))
+            except NotPlanned as exc:
+                self._utility_kernel = str(exc)
         return self._utility_kernel
 
     def kernel_logsums(
@@ -541,20 +541,21 @@ class CompiledModel:
         from .logsum_plan import NotPlanned, inputs, plan_logsums
 
         if not hasattr(self, "_logsum_kernel"):
-            self._logsum_kernel: tuple | None = None
             try:
                 from .logsum_numba import kernel
 
                 plan = plan_logsums(self.spec)
-                self._logsum_kernel = (plan, kernel(plan))
-            except NotPlanned:
-                pass
-        if self._logsum_kernel is None:
+                self._logsum_kernel: tuple | str = (plan, kernel(plan))  # or why there is none
+            except NotPlanned as exc:
+                self._logsum_kernel = str(exc)
+        if isinstance(self._logsum_kernel, str):
+            refused(self.spec.name, self._logsum_kernel)
             return None
         plan, run = self._logsum_kernel
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
-        except NotPlanned:
+        except NotPlanned as exc:
+            refused(self.spec.name, str(exc))
             return None
         out, stranded = np.empty(len(row)), 0
         for pairs, arrays in parts:
@@ -565,6 +566,7 @@ class CompiledModel:
             raise DataError(
                 f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
             )
+        scored(self.spec.name, len(row), kernel=True)
         return out
 
 
@@ -1168,6 +1170,7 @@ class BoundModel:
     def _logsums_in_blocks(self, sub, n: int, rows_of, unit: str | None = None) -> np.ndarray:
         """Logsums of n rows of a sub-model, a block at a time; rows_of(slice) makes the rows."""
         out = np.empty(n)
+        scored(sub.spec.name, n, kernel=False)
         for i in range(0, n, LOGSUM_ROWS):
             part = slice(i, min(i + LOGSUM_ROWS, n))
             out[part] = sub.bind(self.ctx, rows_of(part), apply_filter=False, unit=unit).logsums()
@@ -1188,6 +1191,7 @@ class BoundModel:
         fixed = {col: v for col, v in given.items() if not isinstance(v, Ref)}
         choosers = self.choosers.with_columns(pl.lit(v).alias(col) for col, v in fixed.items())
         if not template:
+            scored(sub.spec.name, choosers.height, kernel=False)
             return sub.bind(self.ctx, choosers, apply_filter=False, unit=self.spec.choosers).logsums()
         if inputs:  # logsum per alternative attributes
             return self._submodel_logsum_by_inputs(sub, inputs, choosers)
@@ -1311,11 +1315,13 @@ class BoundModel:
 
     def _accumulate(self):
         """(fixed, available), with the utilities summed term by term into self._linear."""
-        scored = self._kernel_utilities()
-        if scored is not None:
-            linear, fixed, avail = scored
+        scored_by_kernel = self._kernel_utilities()
+        if scored_by_kernel is not None:
+            linear, fixed, avail = scored_by_kernel
         else:
             linear, fixed, avail = self._numpy_utilities()
+            if self.spec.alternatives_from:
+                scored(self.spec.name, self.n * self.J, kernel=False)
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
             avail &= self.picks > 0
             if self.corrected:
@@ -1347,24 +1353,29 @@ class BoundModel:
 
     def _kernel_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """(linear, fixed, available) from the compiled kernel of a model over an alternatives
-        table, or None for NumPy to score: the bind promised not to ask for term values, the
-        model or its data has no kernel (utility_plan says which), or it is too small to pay."""
+        table, or None for NumPy to score: the bind may be asked for term values, it is too
+        small to pay, or the model or its data has no kernel (utility_plan says which; the
+        run is told, and kernels=require makes it an error)."""
         from .utility_plan import NotPlanned, utility_inputs
 
-        if self.terms or not self.spec.alternatives_from or self.n * self.J < UTILITY_KERNEL_MIN_CELLS:
+        cells = self.n * self.J
+        if self.terms or not self.spec.alternatives_from or cells < UTILITY_KERNEL_MIN_CELLS:
             return None
         found = self.compiled.utility_kernel()
-        if found is None:
+        if isinstance(found, str):
+            refused(self.spec.name, found)
             return None
         plan, run = found
         try:
             inputs = utility_inputs(plan, self)
-        except NotPlanned:
+        except NotPlanned as exc:
+            refused(self.spec.name, str(exc))
             return None
         linear = np.empty((self.n, self.J))
         fixed = np.empty((self.n, self.J))
         avail = np.empty((self.n, self.J), dtype=bool)
         run(inputs, linear, fixed, avail)
+        scored(self.spec.name, cells, kernel=True)
         return linear, fixed, avail
 
     def _needs_terms(self, what: str) -> None:
@@ -1399,8 +1410,8 @@ class BoundModel:
         """For each coefficient, its term at alternative cols[i] for chooser rows[i] minus the
         term's expected value under P: what the choice log keeps as reasons. Coefficients
         that are zero throughout are left out."""
-        if len(rows) == 0 and not self.terms:
-            return {}  # nothing is explained: a bind that promised not to need the terms makes none
+        if len(rows) == 0:
+            return {}  # nothing is explained, so no term is needed
         self._needs_terms("the reasons of a choice")
         need, inv = np.unique(rows, return_inverse=True)
         whole = len(need) == self.n

@@ -138,7 +138,7 @@ These hold for the kernel that exists. Keep them in every step.
 
 1. **The NumPy engine is the reference.** A kernel gives the engine's numbers to
    rounding, in the engine's order of work. A model or a value the plan does not cover
-   runs in NumPy, and the run says so (step A4). Never change a result to make a kernel
+   runs in NumPy, and the run says so (the `engine` column of `steps.csv`). Never change a result to make a kernel
    possible.
 2. **Source comes from the spec's structure only.** No data, no coefficient values and
    no model name in the generated source, so one compile serves every scenario,
@@ -204,23 +204,6 @@ B1 first if mode choice is. A3 and A5 can go at any point after what they need.
 
 ### Phase A: reach and visibility, no new kernel
 
-**A1. Three small fixes.** Size S. No dependency.
-
-- `logsum_plan._as_floats` refuses any array whose type is not a number. A column with
-  nulls read through `not` or `where` arrives as Python objects that are all numbers.
-  Convert an object array with `astype(float)` and refuse only if that fails.
-- `BoundModel.contrasts` works every term out again even when `rows` is empty. Return
-  `{}` first. With no reasons kept (the default after A0), a model over an alternatives
-  table pays for its terms twice today.
-- Take the model's name out of `logsum_numba._HEADER`, so two models with one spec share
-  a kernel.
-- Tests: a row value over a nullable boolean column plans and matches NumPy; the source
-  of one spec under two names is identical; `contrasts` with no rows evaluates no term
-  (count calls to `_term_values`).
-- Acceptance: parity. `trip_mode_out` runs in the kernel on the MTC project. Sample area
-  with 50,000 households: non-mandatory tour frequency at least 10% quicker (the spike,
-  which has A2 too: 7.0 s to 5.8 s).
-
 **A2. Kernel logsums for rows that carry their own origin and destination.** Size S.
 After A1.
 
@@ -256,20 +239,7 @@ if runs that keep a sample's reasons are in use by then; skip it otherwise.
 - Acceptance: parity with `log.reasons=1%` (reasons tables equal too). Sample area with
   50,000 households and `log.reasons=1%`: all steps within 5% of the default run.
 
-**A4. Say which engine ran, and why.** Size M. No dependency.
-
-- A refusal is silent today: the `PRKCST` one went unseen until a probe traced it. Give
-  each model step in `steps.csv` and the run log an `engine` column: `kernel`, `numpy`
-  or `mixed`, with the pairs or rows each took, and a `kernel_note` with the reason a
-  plan was refused (the `NotPlanned` text), from both `plan_logsums` and `inputs`.
-- `choicegraph lint PROJECT` lists, without data, every model that has no plan and why.
-- A run option `kernels=require` (read like `log.reasons`) makes a refusal an error, for
-  tests and benchmarks.
-- Tests: a refused model shows its reason in `Progress.frame()`; `require` raises.
-- Acceptance: on the MTC project every sub-model logsum reads `kernel`, and after this
-  step each later pull request shows its model turning from `numpy` to `kernel`.
-
-**A5. Compile before the scenarios start.** Size M. After A4.
+**A5. Compile before the scenarios start.** Size M. After A4 (merged).
 
 - `choicegraph compile PROJECT` plans and compiles every kernel the project's models
   need, from the specs alone, several at once in separate processes. Scenarios then
@@ -384,7 +354,7 @@ the kernel (after A0, A1, A2 and A4).
   (`BoundModel._eval(tree, template=True)`) and the kernel reads `G[k][i, c]`. That
   covers `logsum.X` (already an array, from the logsum kernel), timetable features
   (`tt.fits`), and text compared across chooser and alternative.
-- No model over a table then falls back whole because of one term. A4's note lists the
+- No model over a table then falls back whole because of one term. The `kernel_note` of `steps.csv` lists the
   given values, so a spec author sees which expressions run in NumPy.
 - Tests: a spec with one unreadable term equals NumPy and reports the term as given.
 - Acceptance: parity. Mandatory, joint, non-mandatory and at-work scheduling and the

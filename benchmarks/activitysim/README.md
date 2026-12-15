@@ -90,7 +90,7 @@ The input data is not kept in git. To rebuild it:
 3. Export the inputs stmchoice reads:
    ```
    python scripts/export_inputs.py <pipeline_dir> inputs/x1 <capture_run_dir>
-   python scripts/convert_skims.py <asim_dir>/data/skims.omx inputs/skims_stm
+   python scripts/make_skim_store.py <asim_dir>/data/skims.omx inputs/skims_stm
    ```
    Repeat the export for `x10` and `x40`.
 

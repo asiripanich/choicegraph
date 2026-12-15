@@ -32,7 +32,7 @@ from . import _cache
 from .kernel_source import TOP, ValueWriter
 from .logsum_plan import LogsumInputs, LogsumPlan, Value
 
-_HEADER = '''"""Written by choicegraph.logsum_numba for the model {model!r}; do not edit."""
+_HEADER = '''"""Written by choicegraph.logsum_numba; do not edit."""
 import numpy as np
 from numba import njit
 
@@ -153,7 +153,7 @@ def source(plan: LogsumPlan) -> str:
         indent + "    stranded += 1",
         "    return stranded",
     ]
-    return _HEADER.format(model=plan.model) + "\n".join(lines + tail) + "\n"
+    return _HEADER + "\n".join(lines + tail) + "\n"
 
 
 # ---------------------------------------------------------------- compiling
