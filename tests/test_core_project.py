@@ -15,6 +15,25 @@ URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 
 # ===================================================================== entity choice grammar
+def test_entity_choice_values_come_from_a_coefficient_csv(tmp_path):
+    from choicegraph.core.choice import load_model, compile_any
+
+    head = "model: firm_location\nchooser: firms\nalternatives: buildings\nutility:\n  - p.rent * price\n"
+    spec = tmp_path / "firm_location.yaml"
+    spec.write_text(head)
+    with pytest.raises(SpecError, match=r"p\.rent.*coefficients: firm_location\.csv"):
+        load_model(spec)
+    spec.write_text(head + "parameters: {rent: -0.01}\n")
+    with pytest.raises(SpecError, match=r"unknown keys \['parameters'\]"):
+        load_model(spec)
+    spec.write_text(head + "coefficients: {rent: -0.01}\n")
+    with pytest.raises(SpecError, match="name a coefficient CSV file"):
+        load_model(spec)
+    spec.write_text(head + "coefficients: firm_location.csv\n")
+    (tmp_path / "firm_location.csv").write_text("name,index,value\nrent,,-0.01\n")
+    assert compile_any(load_model(spec)).parameter("rent", ()) == -0.01
+
+
 def test_entity_choice_grammar():
     m = parse_entity_choice(
         {
@@ -23,7 +42,7 @@ def test_entity_choice_grammar():
             "alternatives": "buildings[vacant > 0]",
             "utility": ["p.access * travel.logsum(zone, purpose=work)", "p.rent * price"],
             "capacity": {"supply": "vacant", "demand": "space_need", "balance": "price"},
-            "parameters": {"access": 1.0, "rent": -0.01},
+            "coefficients": "firm_location.csv",
         }
     )
     assert (m.chooser, m.chooser_filter, m.alternatives, m.alt_filter) == (

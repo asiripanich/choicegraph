@@ -94,7 +94,6 @@ class EntityChoice:
     capacity: Capacity | None = None
     source: str = ""
     match: Match | None = None
-    inline_parameters: dict[str, float] | None = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def name(self) -> str:
@@ -196,7 +195,7 @@ class _Rewrite(ast.NodeTransformer):
 
 
 def _entity_spec(
-    name: str, chooser: str, alts: str, utility, available, coefficients, where: str
+    name: str, chooser: str, alts: str, utility, available, coefficients: str | None, where: str
 ) -> tuple[ChoiceModel, list[MeasureRef]]:
     """One template alternative over the alternatives' rows: bare names read the
     alternative, chooser.x the chooser, package.measure(attr) a published measure."""
@@ -239,7 +238,7 @@ def _entity_spec(
         choosers=chooser,
         alternatives=(Alternative(ALT, tuple(terms), avail, Expr(ast.unparse(body), body)),),
         alternatives_from=alts,
-        coefficients=coefficients if isinstance(coefficients, str) else None,
+        coefficients=coefficients,
         effective=effective,
     )
     return spec, rw.measures
@@ -256,7 +255,6 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
         "capacity",
         "match",
         "coefficients",
-        "parameters",
         "description",
         "reasons",
     }
@@ -265,8 +263,8 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
     chooser, cfilter = _split_target(raw["chooser"], f"{name}.chooser")
     alts, afilter = _split_target(raw["alternatives"], f"{name}.alternatives")
     coefficients = raw.get("coefficients")
-    if raw.get("parameters"):
-        coefficients = {str(k): float(v) for k, v in raw["parameters"].items()}
+    if coefficients is not None and not isinstance(coefficients, str):
+        raise SpecError(f"{name}.coefficients: name a coefficient CSV file, e.g. coefficients: {name}.csv")
     spec, measures = _entity_spec(
         name, chooser, alts, raw["utility"], raw.get("available"), coefficients, f"{name}.utility"
     )
@@ -293,9 +291,7 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
         from .reasons import parse_reasons
 
         spec = replace(spec, reasons=parse_reasons(raw["reasons"], name))
-    model = EntityChoice(spec, chooser, cfilter, alts, afilter, measures, cap, source, match)
-    model.inline_parameters = coefficients if isinstance(coefficients, dict) else None
-    return model
+    return EntityChoice(spec, chooser, cfilter, alts, afilter, measures, cap, source, match)
 
 
 @dataclass
@@ -362,6 +358,12 @@ def _load_model(path: Path, filter: str | None, name: str | None):
         return _load_joint(path)
     if "chooser" in raw and "utility" in raw:
         model = parse_entity_choice(raw, str(path))
+        if not model.spec.coefficients and model.spec.parameter_names():
+            names = ", ".join("p." + n for n in sorted(model.spec.parameter_names()))
+            raise SpecError(
+                f"{model.name}: the utility uses {names}; give their values in a coefficient CSV: "
+                f"coefficients: {model.name}.csv (columns name, index, value)"
+            )
         if model.spec.coefficients:
             object.__setattr__(model.spec, "coefficients", str((path.parent / model.spec.coefficients).resolve()))
         return model
@@ -377,7 +379,7 @@ def compile_any(model, submodels: dict | None = None) -> CompiledModel | Compile
             option=compile_model(model.option) if model.option else None,
         )
     if isinstance(model, EntityChoice):
-        return compile_model(model.spec, getattr(model, "inline_parameters", None))
+        return compile_model(model.spec)
     return compile_model(model, submodels=submodels or None)
 
 
@@ -912,8 +914,7 @@ def run_match(
             )
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world, year)
     choosers = _with_measures(model.name, m.measures, choosers, model.chooser, world, year)
-    params = getattr(model, "inline_parameters", None) or model.spec.coefficients
-    reply = compile_model(m.spec, params)
+    reply = compile_model(m.spec, model.spec.coefficients)
     for c in (compiled, reply):
         c.allow_stranded = True  # a row may have nobody it would pair with
     stream = streams.step(f"{model.name}.match@{year}")
