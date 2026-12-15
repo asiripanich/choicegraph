@@ -679,7 +679,17 @@ def run_named(
             return _concat_results(parts)
     # with error terms a sample that names no method is a Poisson sample: a zone stays in
     # or out of a chooser's sample whatever happens to the other zones
-    bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow, sample_method="poisson" if eet else None)
+    # a chunk none of whose choosers has reasons kept asks for no term values, so a model over an
+    # alternatives table scores it in a compiled kernel (keep_mask is None outside a project: all kept)
+    keep = keep_mask(compiled.spec.choosers, choosers[ctx.id_column(compiled.spec.choosers)].to_numpy())
+    bound = compiled.bind(
+        ctx,
+        choosers,
+        draws=draws,
+        shadow=shadow,
+        sample_method="poisson" if eet else None,
+        terms=keep is None or bool(keep.any()),
+    )
     P, LS = bound.probabilities(), bound.logsums()
     fixed, extra = bound.fixed, {}
     if bound.corrected:  # a reason of its own, apart from the utility's own fixed terms
