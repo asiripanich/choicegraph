@@ -23,6 +23,7 @@ import shutil
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from .spec import SpecError
@@ -115,6 +116,8 @@ def _show_steps():
 
 
 def cmd_run(args) -> int:
+    from .core.checkpoints import find as find_checkpoint
+    from .core.checkpoints import parse as parse_checkpoint
     from .core.progress import memory
     from .core.project import Project, ProjectDecl
     from .data import DataError
@@ -146,13 +149,21 @@ def cmd_run(args) -> int:
     if args.until and (args.years or not args.out):
         print("stopped: --until saves a checkpoint to --out, and runs the years of the project (not --years)")
         return 1
-    if args.year and not args.until:
-        print("stopped: --year says the year of the step --until stops before")
+    if args.year and not (args.until or args.resume_after):
+        print("stopped: --year says the year of the step --until stops before, or --resume-after was made in")
         return 1
+    if args.resume_after and not args.resume_from:
+        print("stopped: --resume-after chooses a checkpoint of the run --from names")
+        return 1
+    if args.until and (args.checkpoint or args.checkpoint_keep):
+        print("stopped: --until saves one checkpoint; --checkpoint saves them as a whole run goes")
+        return 1
+    checkpoint = None
     if args.resume_from:
         try:
-            folder = _checkpoint_project(args.resume_from)
-        except ValueError as exc:
+            checkpoint = find_checkpoint(args.resume_from, args.resume_after, args.year)
+            folder = _checkpoint_project(checkpoint)
+        except (ValueError, SpecError) as exc:
             print(f"stopped: {exc}")
             return 1
         problems = describe(folder, None).problems
@@ -169,9 +180,10 @@ def cmd_run(args) -> int:
         mode = args.mode or "micro"
         if args.resume_from:
             into = Path(args.out) if args.out else None
-            project = Project.resume(args.resume_from, into)
+            assert checkpoint is not None
+            project = Project.resume(checkpoint, into)
             scratch = None if args.out else project.run_dir  # a temporary folder: gone when this ends
-            print(f"resuming {project.decl.name} from {args.resume_from}", flush=True)
+            print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
         else:
             project = Project(
                 ProjectDecl.load(args.project),
@@ -186,6 +198,16 @@ def cmd_run(args) -> int:
                 scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
                 project.log.stream_to(scratch)
             print(f"running {project.decl.name} ({mode})", flush=True)
+        every = parse_checkpoint(args.checkpoint, "--checkpoint") if args.checkpoint else project.decl.checkpoint
+        if args.checkpoint_keep:
+            every = replace(every, keep=args.checkpoint_keep)
+        if every.on and not args.until:
+            if args.out:
+                project.checkpoint_to(Path(args.out) / "checkpoints", every.steps, every.keep)
+            elif args.checkpoint:
+                raise SpecError("--checkpoint saves into --out/checkpoints, so --out is needed")
+            else:
+                print("project.yaml asks for checkpoints, which go into --out/checkpoints; none without --out")
         with contextlib.nullcontext() if args.quiet else _show_steps():
             if args.until:
                 project.run_until(args.until, args.year, mode=mode)
@@ -216,7 +238,7 @@ def cmd_run(args) -> int:
     return 0
 
 
-def _checkpoint_project(folder: str) -> str:
+def _checkpoint_project(folder: str | Path) -> str:
     """The project folder a saved run or checkpoint was made from."""
     try:
         return json.loads((Path(folder) / "run.json").read_text())["project"]
@@ -412,11 +434,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     r.add_argument("--year", type=int, help="with --until: the year of the step (default: its package's first year)")
     r.add_argument(
+        "--checkpoint",
+        metavar="STEPS",
+        help="save a checkpoint to --out/checkpoints after these steps as the run goes: all, none "
+        "or step names a,b (default: checkpoint: in project.yaml, else none)",
+    )
+    r.add_argument(
+        "--checkpoint-keep",
+        choices=["all", "latest"],
+        help="latest leaves only the newest checkpoint folder, for tight disks",
+    )
+    r.add_argument(
+        "--resume-after",
+        metavar="STEP",
+        help="with --from a run's folder: carry on from the checkpoint made after this step "
+        "(--year when it ran in several); left out, from the latest",
+    )
+    r.add_argument(
         "--from",
         dest="resume_from",
         metavar="FOLDER",
-        help="carry on from a checkpoint made with --until, through the rest of the run; "
-        "--out then gets the finished run and the checkpoint is left as it was",
+        help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
+        "rest of the run; --out then gets the finished run and the checkpoint is left as it was",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.set_defaults(fn=cmd_run)

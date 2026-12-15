@@ -67,6 +67,8 @@ from .choice import (
 )
 from . import expr as cexpr
 from . import resume as saved_resume
+from .checkpoints import Checkpoint, Writer
+from .checkpoints import parse as parse_checkpoint
 from . import state as saved_state
 from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
@@ -118,6 +120,7 @@ class ProjectDecl:
     reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
+    checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -155,6 +158,7 @@ class ProjectDecl:
                 _parse_log(raw.get("log"), "project.yaml"),
                 _parse_method(raw.get("method"), "project.yaml"),
                 parse_outputs(raw.get("outputs"), "project.yaml"),
+                parse_checkpoint(raw.get("checkpoint"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -288,6 +292,7 @@ class Project:
         self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
+        self._checkpoints: Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
         self._carried_shadow: Path | None = None  # a resumed checkpoint's shadow_prices/, kept in what is saved next
         self._upto: tuple[int, int, bool] | None = (
             None  # where run_until stopped: (run order position, step, in a loop)
@@ -426,9 +431,24 @@ class Project:
             if result is not None:
                 out.append(result)
             i += 1
+            if self._checkpoints is not None:
+                self._checkpoints.after(pkg, year, i)
         if loop is not None:
             out += self._run_loop(pkg, loop, year, mode, hold=stop)
         return out
+
+    def checkpoint_to(
+        self, folder: str | Path, steps: str | list[str] | tuple[str, ...] = "all", keep: str = "all"
+    ) -> "Project":
+        """Save a checkpoint into folder after each step wanted as the run goes: "all", or the
+        labels of some steps. Each is a folder choicegraph.resume reads, and a table the step did
+        not replace is linked to the checkpoint before's file, not written again (core.checkpoints).
+        keep="latest" leaves only the newest folder. "none" stops checkpointing."""
+        spec = parse_checkpoint(
+            {"steps": list(steps) if isinstance(steps, tuple) else steps, "keep": keep}, "checkpoint"
+        )
+        self._checkpoints = Writer(self, Path(folder), spec) if spec.on else None
+        return self
 
     def run_order(self) -> list[tuple[int, str]]:
         """(year, package) in the order simulate() runs them."""
@@ -1130,18 +1150,20 @@ class Project:
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
     # ---------------------------------------------------------------- storage
-    def save(self, folder: str | Path) -> Path:
+    def save(self, folder: str | Path, reuse: Any = None) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as summaries/<name>.csv, each step's time and memory as steps.csv,
         and the tables outputs: names. With outputs: saved_run: false, the world and
         the choices are left out. Shadow prices always go in
-        shadow_prices/<model>_<year>.parquet, for a later run to start from."""
+        shadow_prices/<model>_<year>.parquet, for a later run to start from.
+        reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
+        change are linked to its files and not written again."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if self.outputs.saved_run:
-            self.world.save(folder / "world")
-            self.log.save(folder / "log")
+            self.world.save(folder / "world", reuse)
+            self.log.save(folder / "log", link=reuse is not None)
         else:
             if (folder / "world").exists():  # an earlier run's, which this one replaces
                 shutil.rmtree(folder / "world")
