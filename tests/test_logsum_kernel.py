@@ -15,7 +15,7 @@ import pytest
 
 
 from choicegraph import RandomStreams, compile_model, load_spec, parse_spec
-from choicegraph import _cache, engine, logsum_numba
+from choicegraph import _cache, engine, kernel_report, logsum_numba
 from choicegraph.data import DataContext, DataError, Skims
 from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums
 from toy_data import SPECS, build_context
@@ -229,6 +229,52 @@ def test_destination_model_reads_the_kernels_logsums(ctx, plain, monkeypatch):
             )
     assert np.array_equal(scored["kernel"][0], scored["numpy"][0])
     assert np.array_equal(scored["kernel"][1], scored["numpy"][1])
+
+
+# ---------------------------------------------------------------- rows with their own destination
+def _own_ends(ctx, monkeypatch, mode, kernel_rows, require=False):
+    """The rows a model with logsum_inputs: hands to _logsums_in_blocks, scored both ways."""
+    dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
+    tours = ctx.table("tours")
+    rng = np.random.default_rng(7)
+    n = 3 * tours.height  # every tour three times, each with a destination, period and origin of its own
+    zones = ctx.table("zones")["zone_id"].to_numpy()
+    rows = pl.concat([tours] * 3).with_columns(
+        dest_zone=pl.Series(rng.choice(zones, n)),
+        home_zone=pl.Series(rng.choice(zones, n)),
+        period=pl.Series(rng.choice(["AM", "IP"], n)).cast(pl.Categorical),
+        back_period=pl.Series(rng.choice(["AM", "IP"], n)).cast(pl.Categorical),
+    )
+    bound = dest.bind(ctx, tours)
+    monkeypatch.setattr(engine, "KERNEL_ROWS", kernel_rows)
+    got = {}
+    for name, pairs in (("kernel", 0), ("numpy", 10**9)):
+        monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", pairs)
+        with kernel_report.collecting(require) as report:
+            got[name] = bound._logsums_in_blocks(mode, n, lambda s: rows[s], unit="tours"), report
+    return got, n
+
+
+def test_rows_with_their_own_ends_score_in_the_kernel(ctx, plain, monkeypatch):
+    """Varying origins, destinations and periods: the kernel's logsums are NumPy's."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    got, n = _own_ends(ctx, monkeypatch, mode, kernel_rows=100)  # several blocks, the last one short
+    (kernel, by_kernel), (numpy, by_numpy) = got["kernel"], got["numpy"]
+    np.testing.assert_allclose(kernel, numpy, rtol=1e-12)
+    assert by_kernel.kernel == {"tour_mode": n} and not by_kernel.numpy
+    assert by_numpy.numpy == {"tour_mode": n} and not by_numpy.kernel
+
+
+def test_rows_fall_back_to_numpy_when_the_plan_refuses(ctx, plain, monkeypatch):
+    """No kernel for the model: every row is scored in NumPy, the refusal is noted, and
+    kernels=require turns it into an error."""
+    refusing = _model(["is_a * p.b * dp.dist", "is_z * p.b"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
+    got, n = _own_ends(ctx, monkeypatch, refusing, kernel_rows=100)
+    (kernel, report), (numpy, _) = got["kernel"], got["numpy"]
+    assert np.array_equal(kernel, numpy)
+    assert report.numpy == {"m": n} and not report.kernel and "dp.dist" in report.why["m"]
+    with pytest.raises(kernel_report.KernelRefused):
+        _own_ends(ctx, monkeypatch, refusing, kernel_rows=100, require=True)
 
 
 # ---------------------------------------------------------------- compiled
