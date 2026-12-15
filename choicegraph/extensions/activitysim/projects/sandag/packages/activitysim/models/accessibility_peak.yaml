@@ -1,0 +1,30 @@
+# Peak accessibility: out in the AM period, back in the PM period.
+# Each option is a zone column: log(1 + the sum over destination zones of its expression),
+# as in ActivitySim's compute_accessibility. Constants from accessibility.yaml are in accessibility.csv.
+model: accessibility_peak
+unit: zones
+od:
+  orig: chooser.zone_id
+  period: AM
+  back_period: PM
+coefficients: accessibility.csv
+attributes:
+  auto_time: od.SOV_TR_M_TIME + do.SOV_TR_M_TIME
+  transit_ivt_od: od.WALK_MIX_TOTALIVTT
+  transit_ovt_od: od.WALK_MIX_FIRSTWAIT + od.WALK_MIX_XFERWAIT + od.WALK_MIX_XFERWALK + chooser.walk_dist_local_bus + dest.walk_dist_local_bus
+  transit_ivt_do: do.WALK_MIX_TOTALIVTT
+  transit_ovt_do: do.WALK_MIX_FIRSTWAIT + do.WALK_MIX_XFERWAIT + do.WALK_MIX_XFERWALK + chooser.walk_dist_local_bus + dest.walk_dist_local_bus
+  auPkRetail:
+    auto_size: dest.emp_ret
+  auPkTotal:
+    auto_size: dest.emp_total
+  trPkRetail:
+    transit_size: dest.emp_ret
+  trPkTotal:
+    transit_size: dest.emp_total
+  trPkHH:
+    transit_size: dest.hh
+alternatives: [auPkRetail, auPkTotal, trPkRetail, trPkTotal, trPkHH]
+utilities:
+- auto_size * exp(auto_time * p.dispersion_auto)
+- transit_size * (transit_ivt_od + p.ovt_weight * transit_ovt_od > 0) * (transit_ivt_do + p.ovt_weight * transit_ovt_do > 0) * exp((transit_ivt_od + p.ovt_weight * transit_ovt_od + transit_ivt_do + p.ovt_weight * transit_ovt_do) * p.dispersion_transit)

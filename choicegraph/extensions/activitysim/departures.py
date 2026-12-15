@@ -17,6 +17,16 @@ the earliest hour it may (out) or the latest (back). The step's with: names the
 options:
 
     with: {first_hour: 5, max_iterations: 100}
+
+With `relative: true` (ActivitySim's relative mode, as in SANDAG's ABM3) a trip draws how
+many periods after the trip before it leaves, not its hour: alternative j is j +
+first_hour periods after `earliest`. Both directions go in trip_num order. Out, each
+trip's `earliest` is when the trip before it left; back, the first trip's is when the
+tour's last trip out left (logic version 2: the tour's start if none was drawn), and
+each next one's when the trip before it left. The spec's table row can depend on the
+window, so before each round the kind gives the trips drawing in it their `earliest`
+and `latest` columns and works out the prepare: block again on them. The rows are not
+cut to the window, and no trip fails.
 """
 
 from __future__ import annotations
@@ -27,7 +37,7 @@ import polars as pl
 from choicegraph.core.choice import ChoiceResult
 from choicegraph.spec import SpecError
 
-_OPTS = {"first_hour": 5, "max_iterations": 1}
+_OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
 
 
 def departures(step, model, compiled):
@@ -35,7 +45,9 @@ def departures(step, model, compiled):
     opts = {**_OPTS, **(step.step.options.get("with") or {})}
     unknown = sorted(set(opts) - set(_OPTS))
     if unknown:
-        raise SpecError(f"{where}: with: takes first_hour (the hour of the table's first column) and max_iterations")
+        raise SpecError(
+            f"{where}: with: takes first_hour (the hour of the table's first column), max_iterations and relative"
+        )
     if step.mode != "micro":
         raise SpecError(f"{where}: each trip leaves after the one before, so it runs in micro mode only")
     if model.prepare is None or model.prepare.lookup is None:
@@ -44,6 +56,9 @@ def departures(step, model, compiled):
     if not trips.height:
         return None
     hours = int(opts["first_hour"]) + np.arange(len(model.alternative_names))
+    if opts["relative"]:
+        depart = relative(step, model, trips, hours, where)
+        return _result(model, trips, depart)
 
     # the table's row for every trip that draws (the spec's filter: picks them)
     choosers = step.choosers(model)
@@ -60,6 +75,10 @@ def departures(step, model, compiled):
     rows = dict(zip(ids.tolist(), range(len(ids))))
 
     depart = schedule(trips, P, rows, hours, int(opts["max_iterations"]), step.project.streams, model.name, step.year)
+    return _result(model, trips, depart)
+
+
+def _result(model, trips, depart) -> ChoiceResult:
     keys = trips["trip_id"].to_numpy()
     leave = np.array([depart[k][0] for k in keys.tolist()], dtype=np.int64)
     prob = np.array([depart[k][1] for k in keys.tolist()], dtype=np.float64)
@@ -73,6 +92,59 @@ def departures(step, model, compiled):
         np.ones(len(keys)),
         "micro",
     )
+
+
+def relative(step, model, trips, offsets, where) -> dict[int, tuple[int, float]]:
+    """Each trip's (hour, probability) in relative mode: one draw a trip, round by round."""
+    decl = step.project.declarations
+    key = decl.entities["trips"].key
+    table = step.table("trips")
+    t = {c: trips[c].to_numpy() for c in trips.columns}
+    ids, out, fixed = t["trip_id"].astype(np.int64), t["outbound"].astype(bool), t["fixed"].astype(bool)
+    num, tour = t["trip_num"].astype(np.int64), t["tour"].astype(np.int64)
+    earliest, latest = t["earliest"].astype(np.int64), t["latest"].astype(np.int64)
+    hour, prob = np.full(len(ids), -1, dtype=np.int64), np.zeros(len(ids))
+    hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
+    u = step.project.streams.step(f"{model.name}.i1@{step.year}")
+    columns = list(model.prepare.lookup.columns)
+
+    def draw(sel):
+        df = pl.DataFrame({key: ids[sel], "earliest": earliest[sel], "latest": latest[sel]})
+        df = df.join(table.drop("earliest", "latest", strict=False), on=key, how="left", maintain_order="left")
+        df = df.with_columns(pl.col(key).cast(table.schema[key]))
+        P = step.choosers(model, df).select(columns).to_numpy().astype(np.float64)
+        r = u.uniform(ids[sel])[:, 0]
+        j = (np.cumsum(P, axis=1) <= r[:, None]).sum(axis=1)
+        if (j >= P.shape[1]).any():
+            bad = ids[sel][j >= P.shape[1]]
+            raise SpecError(
+                f"{where}: {len(bad)} trips drew past the last column of the table (e.g. {bad[:5].tolist()})"
+            )
+        hour[sel] = earliest[sel] + offsets[j]
+        prob[sel] = P[np.arange(len(sel)), j]
+
+    def later(sel, which, r):
+        """The trips after round r in sel's tours and direction leave no earlier than sel's."""
+        at = dict(zip(tour[sel].tolist(), hour[sel].tolist(), strict=True))
+        go = np.flatnonzero(which & (num > r) & np.isin(tour, tour[sel]))
+        earliest[go] = [at[k] for k in tour[go].tolist()]
+
+    for direction in (out, ~out):
+        sched = np.flatnonzero(direction & ~fixed)
+        if direction is not out:  # back: from the tour's last trip out, where one was drawn or set
+            went = out & (hour >= 0)
+            top = pl.DataFrame({"tour": tour[went], "h": hour[went]}).group_by("tour").agg(pl.col("h").max())
+            at = dict(top.iter_rows())
+            back = np.flatnonzero(~out)
+            earliest[back] = [at.get(k, e) for k, e in zip(tour[back].tolist(), earliest[back].tolist(), strict=True)]
+        if not sched.size:
+            continue
+        for r in range(int(num[sched].min()), int(num[sched].max()) + 1):
+            sel = sched[num[sched] == r]
+            if sel.size:
+                draw(sel)
+                later(sel, direction & ~fixed, r)
+    return dict(zip(ids.tolist(), zip(hour.tolist(), prob.tolist(), strict=True), strict=True))
 
 
 def reads(model, options) -> dict[str, list[str]]:

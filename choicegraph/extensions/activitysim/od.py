@@ -26,9 +26,9 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
+from choicegraph.core.choice import METHOD, ChoiceResult
 from choicegraph.engine import SAMPLE_KEY
-from choicegraph.rng import pick, pick_counts
+from choicegraph.rng import pick, pick_counts, pick_with_errors
 from choicegraph.spec import SpecError
 
 _OPTS = {"origins": None, "origin": "origin", "destination": "destination", "home": None}
@@ -119,7 +119,12 @@ def od(step, model, compiled):
     P = _softmax(U)
     top = U.max(axis=1)
     logsum = top + np.log(np.exp(U - top[:, None]).sum(axis=1))
-    j = pick(P, step.project.streams.step(f"{model.name}@{step.year}").uniform(ids)[:, 0])
+    draws = step.project.streams.step(f"{model.name}@{step.year}")
+    margin = None
+    if METHOD.get() == "eet":  # an error per tour and pair, keyed by the pair's origin and destination
+        j, margin = pick_with_errors(U, ids, _pair_keys(np.repeat(origins, J), np.tile(alt_ids, O), where), draws)
+    else:
+        j = pick(P, draws.uniform(ids)[:, 0])
     o, d = origins[j // J], alt_ids[j % J]
     prob = P[np.arange(n), j]
 
@@ -130,7 +135,16 @@ def od(step, model, compiled):
         _move_home(step, home, ids, o)
     labels, options = np.unique(np.char.add(np.char.add(o.astype(str), "_"), d.astype(str)), return_inverse=True)
     return ChoiceResult(
-        model.name, model.choosers, ids, options.ravel(), prob, logsum, np.ones(n), "micro", labels=labels.tolist()
+        model.name,
+        model.choosers,
+        ids,
+        options.ravel(),
+        prob,
+        logsum,
+        np.ones(n),
+        "micro",
+        labels=labels.tolist(),
+        margin=margin,
     )
 
 
@@ -172,3 +186,15 @@ def _softmax(U: np.ndarray) -> np.ndarray:
     E = np.exp(U - np.where(np.isfinite(top), top, 0.0))
     total = E.sum(axis=1, keepdims=True)
     return np.divide(E, total, out=np.zeros_like(E), where=total > 0)
+
+
+def _pair_keys(origins: np.ndarray, destinations: np.ndarray, where: str) -> np.ndarray:
+    """The draw key of each origin and destination pair: the origin's zone id in the high
+    32 bits and the destination's in the low 32, so a pair keeps its error whatever other
+    pairs a scenario adds, drops or reorders. Zone ids are whole numbers below 2**32."""
+    o, d = np.asarray(origins), np.asarray(destinations)
+    if o.dtype.kind not in "iu" or d.dtype.kind not in "iu":
+        raise SpecError(f"{where}: zone ids must be whole numbers to key origin and destination pairs")
+    if len(o) and (min(o.min(), d.min()) < 0 or max(o.max(), d.max()) >= 1 << 32):
+        raise SpecError(f"{where}: zone ids must be between 0 and 2**32 - 1 to key origin and destination pairs")
+    return (o.astype(np.uint64) << np.uint64(32)) | d.astype(np.uint64)

@@ -21,7 +21,8 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
+from choicegraph.core.choice import METHOD, ChoiceResult
+from choicegraph.rng import StepStream, alt_keys, pick_with_errors
 from choicegraph.spec import SpecError
 
 COLUMN = "stop_time_duration"
@@ -60,12 +61,19 @@ def leg_departures(step, model, compiled):
     U = _by_hours(np.asarray(bound.utilities(), dtype=np.float64), col)
     rows = dict(zip(ids.tolist(), range(len(ids))))
 
-    stops, prob = _choose(side, U, rows, step.project.streams.step(f"{model.name}@{step.year}"))
+    stops, prob, ahead = _choose(side, U, rows, step.project.streams.step(f"{model.name}@{step.year}"))
     depart = _departs(trips, stops)
     keys = trips["trip_id"].to_numpy()
     p = np.ones(len(keys))
-    p[~trips["fixed"].to_numpy()] = np.array([prob[k] for k in side["trip_id"].to_list()])
-    return ChoiceResult(model.name, model.choosers, keys, depart, p, np.zeros(len(keys)), np.ones(len(keys)), "micro")
+    between = ~trips["fixed"].to_numpy()
+    p[between] = np.array([prob[k] for k in side["trip_id"].to_list()])
+    margin = None
+    if METHOD.get() == "eet":  # a trip in between carries its leg's margin; the fixed ones chose nothing
+        margin = np.full(len(keys), np.nan)
+        margin[between] = np.array([ahead[k] for k in side["trip_id"].to_list()])
+    return ChoiceResult(
+        model.name, model.choosers, keys, depart, p, np.zeros(len(keys)), np.ones(len(keys)), "micro", margin=margin
+    )
 
 
 def _trips(step, choosers) -> pl.DataFrame:
@@ -110,10 +118,14 @@ def splits(parts: int, hours: int) -> np.ndarray:
     return sp[np.argsort(np.array(names), kind="stable")]
 
 
-def _choose(side, U, rows, stream) -> tuple[dict[int, int], dict[int, float]]:
-    """Each trip in between: the hours at the stop before it, and its leg's split's probability."""
+def _choose(
+    side: pl.DataFrame, U: np.ndarray, rows: dict, stream: StepStream
+) -> tuple[dict[int, int], dict[int, float], dict[int, float]]:
+    """Each trip in between: the hours at the stop before it, its leg's split's probability
+    and, with error terms, the margin the split won by."""
     stops: dict[int, int] = {}
     prob: dict[int, float] = {}
+    margin: dict[int, float] = {}
     legs = (
         side.sort("trip_num")
         .group_by("tour", "outbound", maintain_order=True)
@@ -130,13 +142,18 @@ def _choose(side, U, rows, stream) -> tuple[dict[int, int], dict[int, float]]:
             e = np.exp(V - top)
             P = e / e.sum(axis=1, keepdims=True)
         leg = group["tour"].to_numpy().astype(np.int64) * 2 + (~group["outbound"].to_numpy()).astype(np.int64)
-        u = stream.uniform(leg)[:, 0]
-        pick = np.minimum((np.cumsum(P, axis=1) <= u[:, None]).sum(axis=1), P.shape[1] - 1)
+        if METHOD.get() == "eet":  # an error per leg and way to split its hours, keyed by the split
+            ways = alt_keys(np.array(["_".join(map(str, row)) for row in sp.tolist()], dtype=object))
+            pick, ahead = pick_with_errors(np.where(np.isnan(V), -np.inf, V), leg, ways, stream)
+            margin.update(zip(members.ravel().tolist(), np.repeat(ahead, members.shape[1]).tolist()))
+        else:
+            u = stream.uniform(leg)[:, 0]
+            pick = np.minimum((np.cumsum(P, axis=1) <= u[:, None]).sum(axis=1), P.shape[1] - 1)
         chosen = sp[pick]
         stops.update(zip(members.ravel().tolist(), chosen.ravel().tolist()))
         p = P[np.arange(len(pick)), pick]
         prob.update(zip(members.ravel().tolist(), np.repeat(p, members.shape[1]).tolist()))
-    return stops, prob
+    return stops, prob, margin
 
 
 def _departs(trips, stops) -> np.ndarray:

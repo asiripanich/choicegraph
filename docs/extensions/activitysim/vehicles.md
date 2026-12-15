@@ -11,6 +11,10 @@ runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
 operating cost all match ActivitySim within 2 standard errors
 (`benchmarks/activitysim/scripts/mtc_vehicle_parity.py`).
 
+`vehicles.scale_operating_cost` can follow it, as in SANDAG's ABM3. It multiplies every
+vehicle's `auto_operating_cost` by one number, so that their mean is the step's
+`with: {mean: 32.5}`.
+
 `activitysim.vehicle_allocation` (kind `allocation`) then picks, for each tour, which of
 its household's vehicles it uses, or `non_hh_veh` for one from outside the household. It
 runs once for each occupancy level in the step's `with: {levels: [1, 2, 3.5]}`, and

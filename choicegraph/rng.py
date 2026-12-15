@@ -12,7 +12,7 @@ The hash is splitmix64, vectorised over numpy uint64 arrays.
 
 ``pick_with_errors`` chooses with explicit error terms: each chooser takes the
 alternative with the highest utility plus a Gumbel error keyed by the chooser and the
-alternative. ``pick`` and ``pick_counts`` turn draws into choices: each draw picks the first
+alternative. ``pick``, ``pick_counts`` and ``sample_rows`` turn draws into choices: each draw picks the first
 alternative whose running share of the row's probabilities passes it (inverse
 CDF). Large problems run that search on all cores, one binary search per draw.
 """
@@ -62,11 +62,12 @@ class StepStream:
 
         k is a count (draws 0 to k - 1) or an array of draw keys, one per column:
         column j then depends only on ids[i] and k[j], not on its place or on the other
-        columns (alt_keys names alternatives this way)."""
+        columns (alt_keys names alternatives this way). An array (len(ids), columns) of keys
+        gives each row its own."""
         ids = np.asarray(ids).astype(np.uint64)
         draws = np.arange(k, dtype=np.uint64) if isinstance(k, (int, np.integer)) else np.asarray(k, dtype=np.uint64)
         with np.errstate(over="ignore"):
-            x = _mix(ids[:, None] * _GOLDEN ^ self.key) + draws[None, :] * _M1
+            x = _mix(ids[:, None] * _GOLDEN ^ self.key) + (draws if draws.ndim == 2 else draws[None, :]) * _M1
         bits = _mix(x) >> np.uint64(11)  # top 53 bits
         # the highest bits round to 1.0, whose error term would be infinite: keep below 1
         return np.minimum((bits.astype(np.float64) + 0.5) / float(1 << 53), _BELOW_ONE)
@@ -123,6 +124,46 @@ def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
     return out
 
 
+def tally(at: np.ndarray, prob: np.ndarray, drawn: np.ndarray, J: int):
+    """Each chooser's first drawn[i] draws in table order, with repeats counted once."""
+    n, k = at.shape
+    at = np.where(np.arange(k)[None, :] < drawn[:, None], at, J)  # later draws go last, then out
+    order = np.argsort(at, axis=1, kind="stable")
+    at, prob = np.take_along_axis(at, order, axis=1), np.take_along_axis(prob, order, axis=1)
+    new = np.ones((n, k), dtype=bool)
+    new[:, 1:] = at[:, 1:] != at[:, :-1]
+    run = np.cumsum(new.ravel()) - 1
+    counts = np.where(new, np.bincount(run)[run].reshape(n, k), 0) if k and n else np.zeros((n, k), np.int64)
+    counts[at == J] = 0
+    return np.where(at == J, 0, at), counts, prob
+
+
+def sample_rows(Q: np.ndarray, row: np.ndarray, U: np.ndarray, k: np.ndarray):
+    """A sample for each chooser, drawn with replacement: chooser i makes the first k[i]
+    of its draws U[i] from row row[i] of the probabilities Q (rows, J), as pick_counts
+    would. Many choosers may share a row, and nothing of size (choosers, J) is made.
+
+    Returns (at, counts, prob), each (choosers, draws): the columns of Q drawn, in table
+    order, how many times each was drawn, and its probability. A column drawn several
+    times is held once; the spare places have count 0 (and column 0, probability 0)."""
+    n, size = U.shape
+    cum = np.cumsum(Q, axis=1)
+    with np.errstate(invalid="ignore"):  # a row with nothing available picks column 0
+        cum /= cum[:, -1:]
+    row, k = np.asarray(row, dtype=np.int64), np.asarray(k, dtype=np.int64)
+    if n * Q.shape[1] >= PARALLEL_PICK_MIN:
+        from . import _pick  # imported only for large problems
+
+        out = np.empty((n, size), np.int64), np.empty((n, size), np.int64), np.empty((n, size))
+        _pick.sample_rows(cum, np.ascontiguousarray(Q, dtype=np.float64), row, np.ascontiguousarray(U), k, *out)
+        return out
+    mine = cum[row]
+    found = [np.argmax(mine > U[:, d : d + 1], axis=1) for d in range(size)]
+    idx = np.stack(found, axis=1) if found else np.empty((n, 0), np.int64)
+    at, counts, prob = tally(idx, Q[row[:, None], idx], k, Q.shape[1])
+    return np.where(counts > 0, at, 0), counts, np.where(counts > 0, prob, 0.0)
+
+
 class NestKeys:
     """The nests of a nested logit, as pick_with_errors reads them. Nests are numbered
     parents first.
@@ -132,7 +173,9 @@ class NestKeys:
     keys:   each nest's draw key (nest_keys).
     leaf:   the nest holding each column of the utilities, -1 at the root."""
 
-    def __init__(self, parent: Sequence[int], mu: np.ndarray, keys: np.ndarray, leaf: Sequence[int]):
+    def __init__(
+        self, parent: Sequence[int] | np.ndarray, mu: np.ndarray, keys: np.ndarray, leaf: Sequence[int] | np.ndarray
+    ):
         self.parent = np.asarray(parent, dtype=np.int64)
         self.mu = np.ascontiguousarray(mu, dtype=np.float64)
         self.keys = np.asarray(keys, dtype=np.uint64)
@@ -193,12 +236,12 @@ def pick_with_errors(
     exactly (_eet). Large problems run in a compiled loop on all cores that keeps nothing
     of size (n, J) besides U; it and the numpy branch below make the same draws, and could
     differ only where two totals are equal to the last bit of a logarithm."""
-    n, J = U.shape
+    n, J = U.shape  # keys may be (n, J) too, when each row holds alternatives of its own
     ids = np.asarray(ids).astype(np.uint64)
     keys = np.asarray(keys, dtype=np.uint64)
     if nests is not None and not len(nests.parent):
         nests = None
-    if U.size < PARALLEL_PICK_MIN:
+    if U.size < PARALLEL_PICK_MIN or keys.ndim == 2:
         if not U.size:
             return np.zeros(n, dtype=np.int64), np.full(n, np.inf)
         T = U + error_terms(ids, keys, stream, nests)

@@ -22,7 +22,9 @@ Without with: the kind is a plain choice, run as any model step runs. With
 It stops early when no tour gives up its lot. Each tour's last lot goes in the tours'
 lot link (park_and_ride_lot_choice's link:), its last mode in the step's as:. The lot
 reruns are logged as park_and_ride_lot_choice_1, _2 and so on; each rerun draws from
-its own stream, so a tour that chooses again can choose otherwise.
+its own stream, so a tour that chooses again can choose otherwise. With method: eet a
+rerun keeps the model's one stream instead: the tour keeps its error terms, so it takes
+the best lot that is left and changes mode only if the new lot makes another mode best.
 
     - use: activitysim.tour_mode_choice
       spec: models/tour_mode_choice.yaml
@@ -36,7 +38,6 @@ import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
 from choicegraph.core.extensions import extension_model
-from choicegraph.rng import pick
 from choicegraph.spec import SpecError
 
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
@@ -74,12 +75,10 @@ def mode(step, model, compiled):
 
 
 def _choose(step, compiled, choosers, *, table=None, entity=None, name=None) -> ChoiceResult:
-    """run_named as a plain model step runs it; with name, drawn from that stream."""
+    """run_named as a plain model step runs it; with name, drawn from that stream. With
+    error terms the model keeps its one stream, so a tour that chooses again keeps its
+    errors and takes the best lot that is left."""
     data = step.snapshot.context(compiled.spec.choosers, choosers=choosers, table=table or step.table)
-    redraw = None
-    if name is not None:
-        stream = step.project.streams.step(f"{name}@{step.year}")
-        redraw = lambda P, _j, ids: pick(P, stream.uniform(ids)[:, 0])  # noqa: E731
     return run_named(
         compiled,
         data,
@@ -88,7 +87,7 @@ def _choose(step, compiled, choosers, *, table=None, entity=None, name=None) -> 
         streams=step.project.streams,
         kind=step.mode,
         entity=entity,
-        redraw=redraw,
+        stream=name,
     )
 
 
@@ -113,7 +112,7 @@ class _Capacity:
         lots = [s for s in decl.packages[step.step.package].steps if s.options.get("use") == LOT_MODEL]
         if len(lots) != 1:
             raise SpecError(f"{where}: pnr: reruns the package's {LOT_MODEL} step; the package has {len(lots)}")
-        self.lot_model, self.lot_compiled = step.project.model(lots[0])
+        self.lot_model, self.lot_compiled = step.project.compiled(lots[0])
         self.zones = self.lot_model.alternatives_from
         self.link = decl.link(model.choosers, lots[0].options["link"])
         self.key = decl.entities[model.choosers].key
@@ -254,9 +253,9 @@ def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
         kept = reasons.filter(~pl.col("key").is_in(pl.Series(again.keys).implode()))
         reasons = pl.concat([kept, again.reasons], how="vertical_relaxed")
     margin = final.margin
-    if margin is not None:  # method: eet: a tour that chose again drew from probabilities, so it has no margin
+    if margin is not None and again.margin is not None:  # method: eet
         margin = margin.copy()
-        margin[rows] = np.nan if again.margin is None else again.margin
+        margin[rows] = again.margin
     return ChoiceResult(
         final.model,
         final.chooser,

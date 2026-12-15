@@ -146,6 +146,15 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: joint}
       lasts: year
+  external_joint_tour_identification:
+    description: >
+      Which joint tours leave the region (external_joint_tour_identification, from the SANDAG
+      ABM3 example's extensions). Sets tours.is_external_tour, which a destination step can
+      filter on. Its spec can read how far the nearest station on the region's edge is, from
+      the python step external.nearest_station.
+    choosers: tours
+    filter: chooser.tour_category == 'joint'
+    as: {is_external_tour: external}
   joint_tour_composition:
     description: >
       Whether each joint tour's party is adults, children or mixed (ActivitySim's
@@ -169,6 +178,15 @@ models:
       among a sample of zones with the tour type's size term and the tour mode choice
       logsum of each zone. Sets the tours' destination link.
     choosers: tours
+    filter: chooser.tour_category == 'joint'
+    link: destination
+  external_joint_tour_destination:
+    description: >
+      The station on the region's edge each joint tour marked external leaves by (external_joint_tour_destination,
+      from the SANDAG ABM3 example's extensions): a destination model whose spec counts
+      the stations' external trips as size. Sets the tours' destination link.
+    choosers: tours
+    filter: chooser.tour_category == 'joint' and chooser.is_external_tour == True
     link: destination
   non_mandatory_tour_frequency:
     description: >
@@ -187,6 +205,14 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: non_mandatory, number_of_participants: 1}
       lasts: year
+  external_non_mandatory_identification:
+    description: >
+      Which non-mandatory tours leave the region (external_non_mandatory_identification, from
+      the SANDAG ABM3 example's extensions), as external_joint_tour_identification does for joint
+      tours. Sets tours.is_external_tour, and can run on the same spec.
+    choosers: tours
+    filter: chooser.tour_category == 'non_mandatory'
+    as: {is_external_tour: external}
   non_mandatory_tour_destination:
     description: >
       Each non-mandatory tour's destination zone (ActivitySim's
@@ -194,6 +220,15 @@ models:
       size term and the tour mode choice logsum of each zone. Sets the tours' destination
       link.
     choosers: tours
+    filter: chooser.tour_category == 'non_mandatory'
+    link: destination
+  external_non_mandatory_destination:
+    description: >
+      The station on the region's edge each non-mandatory tour marked external leaves by (external_non_mandatory_destination,
+      from the SANDAG ABM3 example's extensions): a destination model whose spec counts
+      the stations' external trips as size. Sets the tours' destination link.
+    choosers: tours
+    filter: chooser.tour_category == 'non_mandatory' and chooser.is_external_tour == True
     link: destination
   non_mandatory_tour_scheduling:
     description: >
@@ -359,7 +394,9 @@ models:
       the hours the trips before it and the tour's at-work subtours leave free. A trip
       whose window has no share fails, and its direction draws again (with: max_iterations).
       School escort trips (escorting.trips) keep the hour escorting gave them, and the
-      tour's other direction is scheduled without them.
+      tour's other direction is scheduled without them. With relative: true (SANDAG's ABM3)
+      each trip instead draws how long after the trip before it leaves, from a row that
+      may depend on its window (the earliest and latest columns the kind gives it).
     choosers: trips
     filter: >
       tour.tour_category != 'atwork' and not chooser.school_escort

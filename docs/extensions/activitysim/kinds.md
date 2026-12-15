@@ -46,6 +46,10 @@ the tours column `<prefix>_<level>` (prefix `vehicle_occup` by default; 3.5 beco
   with: {levels: [1, 2, 3.5]}
 ```
 
+`keep: [auto_operating_cost]` also writes those columns of the chosen vehicle, such as
+`vehicle_occup_1_auto_operating_cost`, for later models to read; they are null for
+`non_hh_veh`.
+
 ## cdap
 
 ActivitySim's daily activity pattern. The project's spec is a `type: joint` model
@@ -174,7 +178,9 @@ largest count across the alternatives may get up to two more rows, drawn from a
 probabilities file in the package (its path from `package.yaml`'s folder; it holds
 probabilities, like a coefficients file, not alternatives) with the `by:` chooser columns,
 `nonmandatory_tour_type` (the type's place in `types:`, from 1) and the cumulative
-`0_tours`, `1_tours` and `2_tours`. It runs in micro mode only:
+`0_tours`, `1_tours` and `2_tours`. A model whose `types:` the extension sets takes another
+order of them from `order:` in the package step, for a project whose file counts the types
+in another order. It runs in micro mode only:
 
 ```yaml
 - use: activitysim.non_mandatory_tour_frequency
@@ -227,6 +233,10 @@ options and their defaults are ActivitySim's names in lower case: `method`
 (ctramp, daysim or simulation; ctramp), `max_iterations` (5), `size_threshold` (10),
 `target_threshold` (20), `percent_tolerance` (5), `fail_threshold` (10), `damping`
 (1), `daysim_absolute_tolerance` (50) and `daysim_percent_tolerance` (10).
+
+`with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}` also stores, on each
+chooser, that logsum of the spec's `logsums:` at the zone chosen
+(`MODE_CHOICE_LOGSUM_COLUMN_NAME`), for a later model to read.
 
 - ctramp multiplies each zone's size term by a factor that starts at 1 and becomes
   factor × (1 + (target / modelled − 1) × damping). The spec's size term must be
@@ -298,6 +308,9 @@ reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM
   kind: activitysim.participation
   with: {participate: participate, max_iterations: 5000}   # the alternative that means going
 ```
+
+With `force: true`, a tour whose party still doesn't fit after `max_iterations` draws takes
+every candidate who could go (a probability above 0), in place of an error.
 
 ## start_end
 

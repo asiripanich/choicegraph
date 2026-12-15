@@ -75,16 +75,26 @@ def _mode():
     )
 
 
+def _by_zone(bound, values=None):
+    """A sampled model holds only the zones each chooser drew: its values (the times each
+    was drawn when none are given) at their place among every zone."""
+    values = bound.picks if values is None else values
+    out = np.zeros((bound.n, len(bound.every_alt_id)), dtype=values.dtype)
+    rows, cols = np.nonzero(bound.picks)
+    out[rows, bound.drawn[rows, cols]] = values[rows, cols]
+    return out
+
+
 def test_with_the_same_model_each_zone_is_chosen_as_often_as_it_was_drawn(ctx):
     # V_i + log(n_i / p_i) = logsum + log(n_i), so the choice probability is n_i / draws:
     # exact per chooser, and the true probability on average
     model = compile_model(_dest(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
     bound = model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
-    k = min(4, bound.J)
-    assert (bound.picks.sum(axis=1) == k).all()
-    assert np.allclose(bound.probabilities(), bound.picks / k)
+    assert bound.J == 4 and bound.utilities().shape == (3000, 4)  # only the zones drawn, of 8
+    assert (bound.picks.sum(axis=1) == 4).all()
+    assert np.allclose(bound.probabilities(), bound.picks / 4)
     full = compile_model(_dest(PLACE), {"b_dist": -0.3}).bind(ctx).probabilities()
-    assert np.abs(bound.probabilities().mean(axis=0) - full.mean(axis=0)).max() < 0.01
+    assert np.abs(_by_zone(bound, bound.probabilities()).mean(axis=0) - full.mean(axis=0)).max() < 0.01
 
 
 def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
@@ -97,7 +107,7 @@ def test_logsums_are_worked_out_for_drawn_zones_only(ctx):
     full = compile_model(_dest(utility, logsums={"mode": "mode.yaml"}), coefs, subs).bind(ctx)
     drawn = sampled.picks > 0
     correction = np.log(sampled.picks / np.where(drawn, sampled.pick_prob, 1.0), where=drawn, out=np.zeros(drawn.shape))
-    U_s, U_f = sampled.utilities(), full.utilities()
+    U_s, U_f = sampled.utilities(), np.take_along_axis(full.utilities(), sampled.drawn, axis=1)
     assert np.allclose(U_s[drawn], U_f[drawn] + correction[drawn])
     assert (sampled.probabilities()[~drawn] == 0).all()
 
@@ -108,6 +118,66 @@ def test_draws_depend_only_on_the_chooser(ctx):
     whole = model.simulate(ctx, streams)
     chunked = model.simulate(ctx, streams, chunk_size=700)
     assert whole.equals(chunked)
+
+
+def test_the_sample_model_scores_like_choosers_once(ctx, monkeypatch):
+    """The sample model reads the home zone and the period: it is bound to one chooser of
+    each pair of them, in blocks, and every chooser still draws their own sample."""
+    from choicegraph import engine
+
+    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    draws = RandomStreams(9).step("place.sample")
+    tours = ctx.table("tours")
+    pairs = tours.select("home_zone", "period").n_unique()
+    assert pairs < tours.height / 10
+    scored = []
+    real = engine.CompiledModel.bind
+
+    def bind(self, ctx, choosers=None, **kw):
+        if self.spec.name == "place_sample":
+            scored.append(choosers.height)
+        return real(self, ctx, choosers, **kw)
+
+    monkeypatch.setattr(engine.CompiledModel, "bind", bind)
+    whole = model.bind(ctx, draws=draws)
+    assert scored == [pairs]
+    monkeypatch.setattr(engine, "SAMPLE_BLOCK_MB", 0)  # a block of one group
+    blocks = model.bind(ctx, draws=draws)
+    assert scored[1:] == [1] * pairs
+    alone = [model.bind(ctx, tours[i : i + 1], draws=draws) for i in (0, 7, 2999)]
+    for b in (blocks, *alone):
+        rows = [0, 7, 2999] if b is blocks else np.flatnonzero(np.isin(whole.ids, b.ids))
+        mine = slice(None) if b is not blocks else rows
+        assert np.array_equal(b.drawn[mine], whole.drawn[rows]) and np.array_equal(b.picks[mine], whole.picks[rows])
+        assert np.allclose(b.pick_prob[mine], whole.pick_prob[rows], rtol=1e-12)
+    assert np.array_equal(blocks.drawn, whole.drawn)
+
+
+def test_a_run_in_chunks_scores_each_group_once(ctx, monkeypatch):
+    """Between chunks the sample model's rows are kept, so a group is scored in the first
+    chunk that holds one of its choosers. The choices are those of one chunk."""
+    from choicegraph import engine
+
+    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    pairs = ctx.table("tours").select("home_zone", "period").n_unique()
+    scored = []
+    real = engine.CompiledModel.bind
+
+    def bind(self, ctx, choosers=None, **kw):
+        if self.spec.name == "place_sample":
+            scored.append(choosers.height)
+        return real(self, ctx, choosers, **kw)
+
+    monkeypatch.setattr(engine.CompiledModel, "bind", bind)
+    whole = model.simulate(ctx, RandomStreams(9))
+    assert scored == [pairs]
+    del scored[:]
+    assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
+    assert sum(scored) == pairs and len(scored) <= 6
+    del scored[:]
+    monkeypatch.setattr(engine, "SAMPLE_BLOCK_MB", 0)  # no room to keep a row: every chunk scores its groups
+    assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
+    assert sum(scored) > 3 * pairs
 
 
 def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
@@ -226,10 +296,35 @@ def test_explain_shows_a_sampled_choosers_own_sample_and_error_terms(ctx):
     chosen = bound.choose(stream, "eet")
     for i in (0, 5, 40):
         table = bound.explain(bound.ids[i], errors=stream)
-        drawn = {str(a) for a, n in zip(bound.alt_names, bound.picks[i]) if n}
+        drawn = {str(a) for a, n in zip(bound.alt_ids[i], bound.picks[i]) if n}
         total = table.filter(pl.col("term") == "= utility + error").sort("contribution")
         assert set(total["alternative"]) == drawn  # the zones this chooser drew, and no others
         assert total["alternative"][-1] == str(chosen[i])
+
+
+def test_correction_false_leaves_the_correction_out(ctx):
+    raw = {
+        "model": "place",
+        "unit": "tours",
+        "od": OD,
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "utilities": PLACE,
+    }
+    sampler = compile_model(parse_spec({**raw, "model": "place_sample"}), {"b_dist": -0.3})
+
+    def bind(**more):
+        spec = parse_spec({**raw, "sample": {"size": 2, "spec": "place_sample.yaml", **more}})
+        model = compile_model(spec, {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
+        return model.bind(ctx, draws=RandomStreams(1).step("place.sample"))
+
+    corrected, plain = bind(), bind(correction=False)
+    drawn = plain.picks > 0
+    assert (plain.picks == corrected.picks).all()
+    expected = corrected.utilities() - corrected.sample_correction()
+    assert np.allclose(plain.utilities()[drawn], expected[drawn])
+    with pytest.raises(SpecError, match="sample.correction: expected true or false"):
+        bind(correction="no")
 
 
 # ---------------------------------------------------------------- method: poisson
@@ -243,17 +338,18 @@ def test_a_poisson_sample_takes_each_zone_on_its_own_draw(ctx):
     bound = model.bind(ctx, draws=draws)
     assert set(np.unique(bound.picks)) == {0, 1} and (bound.picks.sum(axis=1) >= 1).all()
     Q = _sampler().bind(ctx).probabilities()
-    kept = ~np.isclose(bound.pick_prob, 1.0) | (Q > 0.99)  # not the few choosers whose sample came up empty
-    assert np.allclose(bound.pick_prob[kept], (1 - (1 - Q) ** 6)[kept])  # drawn at least once in 6 draws
-    assert abs(bound.picks.mean() - (1 - (1 - Q) ** 6).mean()) < 0.01
+    picks, pick_prob = _by_zone(bound), _by_zone(bound, bound.pick_prob)
+    kept = (picks > 0) & (~np.isclose(pick_prob, 1.0) | (Q > 0.99))  # not the few whose sample came up empty
+    assert np.allclose(pick_prob[kept], (1 - (1 - Q) ** 6)[kept])  # drawn at least once in 6 draws
+    assert abs(picks.mean() - (1 - (1 - Q) ** 6).mean()) < 0.01
     assert np.allclose(bound.sample_correction()[bound.picks > 0], -np.log(bound.pick_prob[bound.picks > 0]))
     # close to choosing among every zone (not exact, as drawing with replacement from the same model is)
     full = compile_model(_dest(PLACE), {"b_dist": -0.3}).bind(ctx).probabilities()
-    assert np.abs(bound.probabilities().mean(axis=0) - full.mean(axis=0)).max() < 0.02
+    assert np.abs(_by_zone(bound, bound.probabilities()).mean(axis=0) - full.mean(axis=0)).max() < 0.02
     # the spec's method wins; a spec that names none takes the run's
-    assert (model.bind(ctx, draws=draws, sample_method="replacement").picks == bound.picks).all()
+    assert (_by_zone(model.bind(ctx, draws=draws, sample_method="replacement")) == picks).all()
     plain, _ = _poisson(ctx)
-    assert (plain.bind(ctx, draws=draws, sample_method="poisson").picks == bound.picks).all()
+    assert (_by_zone(plain.bind(ctx, draws=draws, sample_method="poisson")) == picks).all()
     assert plain.bind(ctx, draws=draws).picks.max() > 1  # replacement: a zone can be drawn twice
 
 
@@ -266,10 +362,10 @@ def test_a_zone_stays_in_a_poisson_sample_when_other_zones_change(ctx):
     for method, stable in (("poisson", True), ("replacement", False)):
         model, draws = _poisson(ctx, size=3, method=method)
         b0, b1 = model.bind(ctx, draws=draws), model.bind(more, draws=draws)
-        before, after = b0.picks > 0, b1.picks > 0
+        before, after = _by_zone(b0) > 0, _by_zone(b1) > 0
         # leave out the few whose sample came up empty and took the likeliest zones instead
         clear = ~((b0.pick_prob == 1.0).any(axis=1) | (b1.pick_prob == 1.0).any(axis=1))
-        first = list(b0.alt_names).index(101)
+        first = b0.every_alt_id.tolist().index(101)
         others = np.arange(before.shape[1]) != first
         gained_other = (after & ~before)[clear][:, others].any()
         if stable:
@@ -285,7 +381,7 @@ def test_an_empty_poisson_sample_takes_the_most_likely_zones(ctx):
     fell_back = np.isclose(bound.pick_prob, 1.0).any(axis=1) & (Q.max(axis=1) < 0.99)
     assert fell_back.any() and (bound.picks.sum(axis=1) >= 1).all()
     assert (bound.picks[fell_back].sum(axis=1) == 1).all()  # as many as they would have drawn
-    assert (bound.picks[fell_back].argmax(axis=1) == Q[fell_back].argmax(axis=1)).all()
+    assert (_by_zone(bound)[fell_back].argmax(axis=1) == Q[fell_back].argmax(axis=1)).all()
 
 
 def test_a_chooser_with_one_zone_to_draw_takes_it_without_a_warning(ctx):
@@ -321,4 +417,33 @@ def test_explain_draws_the_sample_the_runs_method_drew(ctx):
     for i in (0, 5, 40):
         table = bound.explain(bound.ids[i])
         shown = set(table.filter((pl.col("term") == "= utility") & pl.col("available"))["alternative"])
-        assert shown == {str(a) for a, n in zip(bound.alt_names, bound.picks[i]) if n}
+        assert shown == {str(a) for a, n in zip(bound.alt_ids[i], bound.picks[i]) if n}
+
+
+@pytest.mark.slow  # compiles the Numba kernel
+def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
+    """Past PARALLEL_PICK_MIN cells the poisson sample runs compiled, with the same draws."""
+    import choicegraph.engine as engine
+    from choicegraph import _eet
+    from choicegraph.rng import alt_keys
+
+    model, draws = _poisson(ctx, method="poisson")
+    small = model.bind(ctx, draws=draws)
+    monkeypatch.setattr(engine, "PARALLEL_PICK_MIN", 1)
+    large = model.bind(ctx, draws=draws)
+    assert (large.picks == small.picks).all() and np.allclose(large.pick_prob, small.pick_prob, rtol=1e-12, atol=0)
+    # the kernel against StepStream.uniform, with zones certain, impossible and very unlikely
+    rng = np.random.default_rng(4)
+    Q = rng.dirichlet(np.ones(50), size=400)
+    Q[:, 0], Q[:5, 1], Q[5:10, 2] = 0.0, 1.0, 1e-18
+    k = rng.integers(1, 40, size=400)
+    ids, keys = np.arange(400, dtype=np.uint64) * 7919, alt_keys(np.arange(50) + 100)
+    Q[10] = 0.0  # a chooser with nothing possible is not empty-handed
+    take, q, empty = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape), np.empty(400, dtype=np.uint8)
+    _eet.poisson_take(Q, k, ids, keys, draws.key, take, q, empty)
+    with np.errstate(divide="ignore"):
+        expected = np.where(Q >= 1.0, 1.0, -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0))))
+    assert np.allclose(q[5:10, 2], k[5:10] * 1e-18, rtol=1e-12)  # kept exact for very unlikely zones
+    assert np.allclose(q, expected, rtol=1e-12, atol=0) and (q[:, 0] == 0).all() and (q[:5, 1] == 1).all()
+    assert np.array_equal(take, (draws.uniform(ids, keys) < q).astype(np.int64))
+    assert np.array_equal(empty, ~take.any(axis=1) & (Q > 0).any(axis=1))

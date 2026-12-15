@@ -2,7 +2,7 @@
 
     python benchmarks/activitysim/scripts/asim_reference.py EXAMPLE OUT --upto cdap_simulate \
         --seeds 1 2 [--configs configs_extended/configs configs] [--tables households persons tours] \
-        [--python /home/user/asimenv/bin/python] [--jobs 2] [--skip MODEL ...]
+        [--python /home/user/asimenv/bin/python] [--jobs 2] [--skip MODEL ...] [--eet]
 
 Each seed k runs in OUT/runK with rng_base_seed k * 390451572 (spread apart, since
 neighbouring seeds give correlated runs), taken modulo 2**32 - 1 because ActivitySim
@@ -10,6 +10,9 @@ refuses larger seeds (from seed 12 on), and every household, keeping the example
 models list up to and including --upto, then write_tables. A run that already has
 its final_ tables is skipped, so the runs are made once and kept. ActivitySim 1.6.0's
 school escorting uses numpy's removed np.NaN, so each run sets it back before starting.
+
+--eet sets use_explicit_error_terms: True, ActivitySim's explicit error terms (1.6.0 on):
+the reference for choicegraph's method: eet. Give such runs an OUT of their own.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ def main(argv=None):
     a.add_argument("--python", default="/home/user/asimenv/bin/python", help="the python ActivitySim is installed in")
     a.add_argument("--jobs", type=int, default=2)
     a.add_argument("--skip", nargs="*", default=[], help="models to leave out")
+    a.add_argument("--eet", action="store_true", help="run with explicit error terms")
     o = a.parse_args(argv)
     ex = o.example.resolve()
     models = None
@@ -68,6 +72,7 @@ def main(argv=None):
                     "rng_base_seed": (k * 390451572) % (2**32 - 1),
                     "households_sample_size": 0,
                     "models": keep + ["write_tables"],
+                    **({"use_explicit_error_terms": True} if o.eet else {}),
                     "output_tables": {"h5_store": False, "action": "include", "prefix": "final_", "tables": o.tables},
                 }
             )

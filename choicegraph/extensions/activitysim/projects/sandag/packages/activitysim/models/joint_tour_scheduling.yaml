@@ -1,0 +1,92 @@
+# SANDAG ABM3's tour_scheduling_joint.csv: the half hours (1 to 48) each joint tour starts and ends
+# in, a household's first joint tour before its second, when everybody who goes is free. ABM3 has
+# a block of some 45 terms for each tour type. The blocks have one shape, so here they are one
+# set of terms with coefficients by tour type: constants for the usual half hours, and for what
+# comes before and after them a constant and a slope (<name>_each). Terms whose coefficients are
+# 0 are left out. ABM3 reads no mode choice logsum here.
+model: joint_tour_scheduling
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'joint'
+sequence: {rounds: tour_num, previous_by: household, timetable: participants, keep: [start, end, duration]}
+alternatives_from: tdd_alts
+coefficients: joint_tour_scheduling.csv
+prepare:
+  derived:
+    household: person.household
+    auto_ownership: person.household.auto_ownership
+    medium_income: person.is_income_25K_to_60K
+    miles: skim('DIST', 'MD', person.home_zone_id, destination)
+attributes:
+  # where each tour type's early, evening and late half hours begin (99: it has no such term)
+  early_start: where(chooser.tour_type == 'shopping', 13, where(chooser.tour_type == 'othmaint', 14, where(chooser.tour_type == 'social', 13, where(chooser.tour_type == 'othdiscr', 10, 0))))
+  evening_start: where(chooser.tour_type == 'eatout', 30, where(chooser.tour_type == 'social', 30, where(chooser.tour_type == 'othdiscr', 29, 0)))
+  late_start: where(chooser.tour_type == 'shopping', 17, where(chooser.tour_type == 'othmaint', 13, where(chooser.tour_type == 'eatout', 34, where(chooser.tour_type == 'social', 34, where(chooser.tour_type == 'othdiscr', 33, 99)))))
+  early_end: where(chooser.tour_type == 'shopping', 20, where(chooser.tour_type == 'othmaint', 16, where(chooser.tour_type == 'eatout', 33, where(chooser.tour_type == 'social', 36, where(chooser.tour_type == 'othdiscr', 32, 0)))))
+  late_end: where(chooser.tour_type == 'shopping', 38, where(chooser.tour_type == 'othmaint', 28, where(chooser.tour_type == 'eatout', 37, where(chooser.tour_type == 'social', 40, where(chooser.tour_type == 'othdiscr', 37, 99)))))
+  long: where(chooser.tour_type == 'shopping', 5, where(chooser.tour_type == 'othmaint', 2, where(chooser.tour_type == 'eatout', 5, where(chooser.tour_type == 'social', 6, where(chooser.tour_type == 'othdiscr', 5, 99)))))
+  usual: where(chooser.tour_type == 'shopping', 3, where(chooser.tour_type == 'othmaint', 4, where(chooser.tour_type == 'eatout', 2, where(chooser.tour_type == 'social', 4, where(chooser.tour_type == 'othdiscr', 3, 0)))))   # half hours
+  shorter: max(usual - alt.duration, 0)
+  longer: max(alt.duration - usual, 0)
+  is_eatout: chooser.tour_type == 'eatout'
+keys:
+  tour_type: {from: chooser.tour_type, values: [shopping, othmaint, eatout, social, othdiscr]}
+alternatives: [tdd]
+utilities:
+  - p.shorter_miles[tour_type] * chooser.miles * shorter
+  - p.longer_miles[tour_type] * chooser.miles * longer
+  - p.eatout_shorter_income_25k_to_60k * (is_eatout and chooser.medium_income) * shorter
+  - p.eatout_shorter_with_children * (is_eatout and chooser.composition != 'adults') * shorter
+  - p.eatout_shorter_party_over_2 * (is_eatout and chooser.number_of_participants > 2) * shorter
+  - p.othdiscr_longer_no_car * (chooser.tour_type == 'othdiscr' and chooser.auto_ownership == 0) * longer
+  - p.early_start_each[tour_type] * max(early_start - 1 - alt.start, 0)
+  - p.start_11[tour_type] * (alt.start == 11)
+  - p.start_12[tour_type] * (alt.start == 12)
+  - p.start_13[tour_type] * (alt.start == 13)
+  - p.start_14[tour_type] * (alt.start == 14)
+  - p.start_15[tour_type] * (alt.start == 15)
+  - p.start_17_18[tour_type] * (17 <= alt.start <= 18)
+  - p.start_19[tour_type] * (alt.start == 19)
+  - p.start_29[tour_type] * (alt.start == 29)
+  - p.start_30[tour_type] * (alt.start == 30)
+  - p.start_32[tour_type] * (alt.start == 32)
+  - p.start_33[tour_type] * (alt.start == 33)
+  - p.before_evening_start[tour_type] * (alt.start < evening_start)
+  - p.before_evening_start_each[tour_type] * max(evening_start - 1 - alt.start, 0)
+  - p.late_start[tour_type] * (alt.start >= late_start)
+  - p.late_start_each[tour_type] * max(alt.start - late_start, 0)
+  - p.late_start_squared[tour_type] * max(alt.start - late_start, 0) ** 2
+  - p.early_end[tour_type] * (alt.end < early_end)
+  - p.early_end_each[tour_type] * max(early_end - 1 - alt.end, 0)
+  - p.end_16[tour_type] * (alt.end == 16)
+  - p.end_17[tour_type] * (alt.end == 17)
+  - p.end_18_21[tour_type] * (18 <= alt.end <= 21)
+  - p.end_20_24[tour_type] * (20 <= alt.end <= 24)
+  - p.end_21[tour_type] * (alt.end == 21)
+  - p.end_22[tour_type] * (alt.end == 22)
+  - p.end_22_23[tour_type] * (22 <= alt.end <= 23)
+  - p.end_25[tour_type] * (alt.end == 25)
+  - p.end_26[tour_type] * (alt.end == 26)
+  - p.end_27[tour_type] * (alt.end == 27)
+  - p.end_28[tour_type] * (alt.end == 28)
+  - p.end_29[tour_type] * (alt.end == 29)
+  - p.end_30_32[tour_type] * (30 <= alt.end <= 32)
+  - p.end_32[tour_type] * (alt.end == 32)
+  - p.end_33[tour_type] * (alt.end == 33)
+  - p.end_34[tour_type] * (alt.end == 34)
+  - p.end_35[tour_type] * (alt.end == 35)
+  - p.end_36[tour_type] * (alt.end == 36)
+  - p.end_37[tour_type] * (alt.end == 37)
+  - p.late_end[tour_type] * (alt.end >= late_end)
+  - p.late_end_each[tour_type] * max(alt.end - late_end, 0)
+  - p.under_3_each[tour_type] * max(3 - alt.duration, 0)
+  - p.duration_0[tour_type] * (alt.duration == 0)
+  - p.duration_1[tour_type] * (alt.duration == 1)
+  - p.duration_2[tour_type] * (alt.duration == 2)
+  - p.duration_3[tour_type] * (alt.duration == 3)
+  - p.duration_4[tour_type] * (alt.duration == 4)
+  - p.duration_5[tour_type] * (alt.duration == 5)
+  - p.long[tour_type] * (alt.duration >= long)
+  - p.long_each[tour_type] * max(alt.duration - long, 0)
+availability:
+  tdd: tt.fits

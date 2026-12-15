@@ -1,0 +1,8 @@
+name,index,value,note
+dist,escort,-0.356,
+dist,shopping,-0.42,
+dist,eatout,-0.312,
+dist,othmaint,-0.18,
+dist,social,-0.273,
+dist,othdiscr,-0.345,
+mode_logsum,,0.27,

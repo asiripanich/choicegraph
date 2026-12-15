@@ -1,0 +1,168 @@
+# SANDAG ABM3's tour_scheduling_nonmandatory_<type>.csv: the half hours (1 to 48) each
+# non-mandatory tour starts and ends in, a person's first tour before the second. ABM3 has a spec
+# of 60 to 90 terms for each tour type. They have one shape, the one joint_tour_scheduling.yaml
+# has too, so here they are one set of terms with coefficients by tour type: what stretches or
+# shortens a tour from its usual length, then constants for the usual half hours, and for what
+# comes before and after them a constant and a slope (<name>_each). Terms whose coefficients are
+# 0 are left out.
+model: non_mandatory_tour_scheduling
+type: mnl
+unit: tours
+filter: chooser.tour_category == 'non_mandatory'
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
+alternatives_from: tdd_alts
+coefficients: non_mandatory_tour_scheduling.csv
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:
+    miles: skim('DIST', 'MD', person.home_zone_id, destination)
+    # tours still to schedule, this one included
+    tours_left: 1 + tour_count - tour_num
+    # what the tour mode logsum reads (tour_mode_choice.yaml); the periods and the duration
+    # come from each alternative (logsum_inputs), and no vehicle is allocated yet
+    tour_purpose: tour_type
+    origin: person.home_zone_id
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    parent_tour_mode: "''"
+    escortees: "0"
+    num_participants: "1"
+    free_parking_available: "False"
+    age: person.age
+    female: person.female
+    ptype: person.ptype
+    income: person.household.income
+    hhsize: person.household.hhsize
+    num_adults: person.household.num_adults
+    auto_ownership: person.household.auto_ownership
+    ebike_owner: person.household.ebike_owner
+    district27: person.household.home_zone.district27
+    owns_transponder: where(person.household.transponder_ownership == True, True, False)
+    has_transit_pass: where(person.transit_pass_subsidy == True or person.transit_pass_ownership == True, True, False)
+    op_cost_1: "32.5"
+    op_cost_2: "32.5"
+    op_cost_3: "32.5"
+    time_factor: person.time_factor_nonwork
+attributes:
+  # where each tour type's early, evening and late half hours begin (99: it has no such term)
+  early_start: where(chooser.tour_type == 'escort', 9, where(chooser.tour_type == 'shopping', 13, where(chooser.tour_type == 'othmaint', 11, where(chooser.tour_type == 'social', 13, where(chooser.tour_type == 'othdiscr', 10, 0)))))
+  evening_start: where(chooser.tour_type == 'eatout', 31, where(chooser.tour_type == 'social', 30, where(chooser.tour_type == 'othdiscr', 29, 0)))
+  late_start: where(chooser.tour_type == 'escort', 13, where(chooser.tour_type == 'shopping', 17, where(chooser.tour_type == 'othmaint', 17, where(chooser.tour_type == 'eatout', 34, where(chooser.tour_type == 'social', 34, where(chooser.tour_type == 'othdiscr', 33, 99))))))
+  early_end: where(chooser.tour_type == 'escort', 9, where(chooser.tour_type == 'shopping', 20, where(chooser.tour_type == 'othmaint', 16, where(chooser.tour_type == 'eatout', 33, where(chooser.tour_type == 'social', 36, where(chooser.tour_type == 'othdiscr', 32, 0))))))
+  late_end: where(chooser.tour_type == 'escort', 13, where(chooser.tour_type == 'shopping', 38, where(chooser.tour_type == 'othmaint', 28, where(chooser.tour_type == 'eatout', 37, where(chooser.tour_type == 'social', 40, where(chooser.tour_type == 'othdiscr', 37, 99))))))
+  long: where(chooser.tour_type == 'escort', 5, where(chooser.tour_type == 'shopping', 5, where(chooser.tour_type == 'othmaint', 2, where(chooser.tour_type == 'eatout', 5, where(chooser.tour_type == 'social', 8, where(chooser.tour_type == 'othdiscr', 6, 99))))))
+  usual: where(chooser.tour_type == 'escort', 1, where(chooser.tour_type == 'shopping', 2, where(chooser.tour_type == 'othmaint', 2, where(chooser.tour_type == 'eatout', 2, where(chooser.tour_type == 'social', 6, where(chooser.tour_type == 'othdiscr', 4, 0))))))   # half hours
+  shorter: max(usual - alt.duration, 0)
+  longer: max(alt.duration - usual, 0)
+  # minutes free at a stretch for each tour still to schedule, as a power of 10
+  free_time: log(30 * tt.longest_free / chooser.tours_left) / log(10)
+keys:
+  tour_type: {from: chooser.tour_type, values: [escort, shopping, othmaint, eatout, social, othdiscr]}
+alternatives: [tdd]
+utilities:
+  - p.mode_choice_logsum[tour_type] * logsum.tour_mode_choice
+  - p.shorter_miles[tour_type] * chooser.miles * shorter
+  - p.longer_miles[tour_type] * chooser.miles * longer
+  # free time
+  - p.shorter_free_time[tour_type] * shorter * free_time
+  - p.longer_free_time[tour_type] * where(chooser.tour_type == 'shopping', min(longer, 26), longer) * free_time
+  - p.before_evening_start_free_time[tour_type] * max(evening_start - alt.start, 0) * free_time
+  # the other tours of the day
+  - p.longer_other_shop_maint_tours[tour_type] * person.num_add_shop_maint_tours * longer
+  - p.shorter_other_social_discr_tours[tour_type] * person.num_add_soc_discr_tours * shorter
+  - p.longer_non_escort_tours[tour_type] * person.num_non_escort_tours * longer
+  # the person and the household
+  - p.full_time_worker_shorter[tour_type] * (chooser.ptype == 1) * shorter
+  - p.full_time_worker_longer[tour_type] * (chooser.ptype == 1) * longer
+  - p.full_time_worker_starts_after_24[tour_type] * (chooser.ptype == 1) * max(alt.start - 24, 0)
+  - p.retired_shorter[tour_type] * (chooser.ptype == 5) * shorter
+  - p.retired_longer[tour_type] * (chooser.ptype == 5) * longer
+  - p.driving_age_student_longer[tour_type] * (chooser.ptype == 6) * longer
+  - p.younger_child_longer[tour_type] * (chooser.ptype == 7 or chooser.ptype == 8) * longer
+  - p.preschooler_shorter[tour_type] * (chooser.ptype == 8) * shorter
+  - p.under_18_shorter[tour_type] * (chooser.age < 18) * shorter
+  - p.under_18_longer[tour_type] * (chooser.age < 18) * longer
+  - p.female_shorter[tour_type] * chooser.female * shorter
+  - p.female_longer[tour_type] * chooser.female * longer
+  - p.income_under_25k_longer[tour_type] * person.is_income_less25K * longer
+  - p.no_car_longer[tour_type] * (chooser.auto_ownership == 0) * longer
+  # a preschooler of the household goes to school
+  - p.preschool_child_starts_after_10[tour_type] * person.has_pre_school_child_with_mandatory * max(alt.start - 10, 0)
+  - p.preschool_child_starts_after_24[tour_type] * person.has_pre_school_child_with_mandatory * max(alt.start - 24, 0)
+  - p.preschool_child_ends_before_11[tour_type] * person.has_pre_school_child_with_mandatory * max(11 - alt.end, 0)
+  - p.preschool_child_ends_before_25[tour_type] * person.has_pre_school_child_with_mandatory * max(25 - alt.end, 0)
+  # the half hours
+  - p.early_start[tour_type] * (alt.start < early_start)
+  - p.early_start_each[tour_type] * max(early_start - 1 - alt.start, 0)
+  - p.early_start_sqrt[tour_type] * sqrt(max(early_start - 1 - alt.start, 0))
+  - p.start_10[tour_type] * (alt.start == 10)
+  - p.start_10_12[tour_type] * (10 <= alt.start <= 12)
+  - p.start_11[tour_type] * (alt.start == 11)
+  - p.start_12[tour_type] * (alt.start == 12)
+  - p.start_13[tour_type] * (alt.start == 13)
+  - p.start_14[tour_type] * (alt.start == 14)
+  - p.start_16[tour_type] * (alt.start == 16)
+  - p.start_17[tour_type] * (alt.start == 17)
+  - p.start_18[tour_type] * (alt.start == 18)
+  - p.start_20[tour_type] * (alt.start == 20)
+  - p.start_23[tour_type] * (alt.start == 23)
+  - p.start_24[tour_type] * (alt.start == 24)
+  - p.start_25[tour_type] * (alt.start == 25)
+  - p.start_29[tour_type] * (alt.start == 29)
+  - p.start_30[tour_type] * (alt.start == 30)
+  - p.start_31[tour_type] * (alt.start == 31)
+  - p.start_32[tour_type] * (alt.start == 32)
+  - p.start_33[tour_type] * (alt.start == 33)
+  - p.before_evening_start[tour_type] * (alt.start < evening_start)
+  - p.before_evening_start_each[tour_type] * max(evening_start - 1 - alt.start, 0)
+  - p.late_start[tour_type] * (alt.start >= late_start)
+  - p.late_start_each[tour_type] * max(alt.start - late_start, 0)
+  - p.late_start_squared[tour_type] * max(alt.start - late_start, 0) ** 2
+  - p.start_from_26[tour_type] * (alt.start >= 26)
+  - p.early_end[tour_type] * (alt.end < early_end)
+  - p.early_end_each[tour_type] * max(early_end - 1 - alt.end, 0)
+  - p.end_before_31[tour_type] * (alt.end < 31)
+  - p.end_9[tour_type] * (alt.end == 9)
+  - p.end_10[tour_type] * (alt.end == 10)
+  - p.end_14_16[tour_type] * (14 <= alt.end <= 16)
+  - p.end_22[tour_type] * (alt.end == 22)
+  - p.end_24[tour_type] * (alt.end == 24)
+  - p.end_25[tour_type] * (alt.end == 25)
+  - p.end_26[tour_type] * (alt.end == 26)
+  - p.end_27[tour_type] * (alt.end == 27)
+  - p.end_28[tour_type] * (alt.end == 28)
+  - p.end_29[tour_type] * (alt.end == 29)
+  - p.end_30_32[tour_type] * (30 <= alt.end <= 32)
+  - p.end_32[tour_type] * (alt.end == 32)
+  - p.end_33[tour_type] * (alt.end == 33)
+  - p.end_33_37[tour_type] * (33 <= alt.end <= 37)
+  - p.end_34[tour_type] * (alt.end == 34)
+  - p.end_36[tour_type] * (alt.end == 36)
+  - p.end_37[tour_type] * (alt.end == 37)
+  - p.end_39[tour_type] * (alt.end == 39)
+  - p.late_end[tour_type] * (alt.end >= late_end)
+  - p.late_end_each[tour_type] * max(alt.end - late_end, 0)
+  - p.end_from_28[tour_type] * (alt.end >= 28)
+  - p.end_after_28_each[tour_type] * max(alt.end - 28, 0)
+  - p.duration_0[tour_type] * (alt.duration == 0)
+  - p.duration_1[tour_type] * (alt.duration == 1)
+  - p.duration_3[tour_type] * (alt.duration == 3)
+  - p.duration_4[tour_type] * (alt.duration == 4)
+  - p.duration_5[tour_type] * (alt.duration == 5)
+  - p.duration_7[tour_type] * (alt.duration == 7)
+  - p.long[tour_type] * (alt.duration >= long)
+  - p.long_each[tour_type] * max(alt.duration - long, 0)
+  - p.long_sqrt[tour_type] * sqrt(max(alt.duration - long, 0))
+  # A tour that only takes children to or from school keeps the half hour school escorting gave
+  # it: its start on the way out, back before the next such tour, its end on the way home. ABM3
+  # makes other times unlikely, not unavailable, so a chauffeur whose own tours overlap that half
+  # hour still gets a time that fits their day.
+  - p.unlikely * (chooser.is_outbound_pure_escort and alt.start != chooser.start)
+  - p.unlikely * (chooser.is_outbound_pure_escort and 0 < chooser.next_pure_escort_start < alt.end)
+  - p.unlikely * (chooser.is_inbound_pure_escort and alt.end != chooser.end)
+availability:
+  tdd: tt.fits
+logsum_inputs:
+  tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period, duration: alt.logsum_duration}

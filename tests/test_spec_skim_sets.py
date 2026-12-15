@@ -37,6 +37,19 @@ def test_od_and_do_read_the_alternatives_own_prefixes():
     assert _skims(spec)[:2] == [["WLK_LOC_WLK_IVT"] * 2, ["DRV_LOC_WLK_IVT", "WLK_LOC_DRV_IVT"]]
 
 
+def test_a_trip_reads_the_skims_of_either_half_tour():
+    time = "where(chooser.outbound, od[alt].IVT, od_back[alt].IVT)"
+    spec = parse_spec(
+        _raw(
+            {"WALK_LOC": "WLK_LOC_WLK", "DRIVE_LOC": {"od": "DRV_LOC_WLK", "od_back": "WLK_LOC_DRV"}},
+            {"for alt in transit": {"time": time}},
+        )
+    )
+    refs = [sorted(str(r) for t in a.terms for r in t.expr.refs if r.ns != "chooser") for a in spec.alternatives]
+    assert refs[0] == ["od.WLK_LOC_WLK_IVT", "od_back.WLK_LOC_WLK_IVT"]
+    assert refs[1] == ["od.DRV_LOC_WLK_IVT", "od_back.WLK_LOC_DRV_IVT"]
+
+
 def test_without_a_skim_set_the_prefix_is_the_alternative():
     spec = parse_spec(_raw(None))
     assert _skims(spec)[1] == ["DRIVE_LOC_IVT"] * 2
@@ -70,7 +83,7 @@ def test_skim_set_errors(skim_sets, message):
 
 
 def test_schema_takes_skim_sets():
-    assert problems(_raw({"car": "SOV", "DRIVE_LOC": {"od": "A", "do": "B"}}), "model") == []
+    assert problems(_raw({"car": "SOV", "DRIVE_LOC": {"od": "A", "do": "B", "od_back": "C"}}), "model") == []
     assert problems(_raw({"car": {"back": "X"}}), "model")
 
 

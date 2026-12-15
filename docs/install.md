@@ -41,7 +41,9 @@ Change dependencies with `uv add` and `uv remove`, or edit `pyproject.toml` and 
 `uv lock`, and commit `uv.lock` with the change.
 
 The first call of a Numba kernel compiles it, which takes a few seconds. The
-compiled code is cached on disk for later runs.
+compiled code is cached on disk for later runs. The kernels choicegraph writes from a
+spec, for a location model's logsums, are kept in `~/.cache/choicegraph/kernels`; set
+`CHOICEGRAPH_CACHE` to keep them elsewhere.
 
 ## Building these docs
 

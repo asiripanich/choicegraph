@@ -75,6 +75,8 @@ what models read, and the operating system can drop those pages under pressure.
 - No encoding or compression at run time.
 - One zone system per store. Ids that aren't in the store raise an error that
   names them.
+- A model whose zones are smaller than the zones most skims are between lays its
+  small zones over the store: see [two zone levels](two-zone.md).
 
 ## The skims catalog
 

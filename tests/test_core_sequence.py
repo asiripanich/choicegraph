@@ -62,7 +62,7 @@ def make(tmp_path, kinds=("work", "other")):
 
 def chosen(cg, model):
     f = cg.log.frame.filter(pl.col("model") == model)
-    alts = cg.model(next(s for _, s, m in cg.models() if m.name == model))[0].alternatives_table
+    alts = cg.compiled(next(s for _, s, m in cg.models() if m.name == model))[0].alternatives_table
     return f.select(pl.col("key").alias("tour_id"), pl.col("option").cast(pl.Int64).alias("tdd")).join(alts, on="tdd")
 
 

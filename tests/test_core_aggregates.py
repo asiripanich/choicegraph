@@ -102,6 +102,30 @@ def test_households_count_persons_while_persons_read_household_columns(tmp_path)
     assert snap.table("households").sort("hh_id")["has_child"].to_list() == [True, False, False]
 
 
+def test_aggregates_over_the_same_rows_are_worked_out_together(tmp_path, monkeypatch):
+    """A household's four aggregates of its members join and group the persons once. One
+    that reads a person column not worked out yet (child) waits for its own turn."""
+    with_child = ENTITIES.replace(
+        "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {child: age < 18}\n"
+    )
+    with_child = with_child.replace(
+        "      n_people: count(members)", "      n_children: count(members, child)\n      n_people: count(members)"
+    )
+    snap = choicegraph.open(make(tmp_path, with_child)).world.snapshot(2025)
+    asked = []
+    real = type(snap)._aggregates
+    monkeypatch.setattr(
+        type(snap),
+        "_aggregates",
+        lambda self, name, df, aggs: asked.append((name, len(aggs))) or real(self, name, df, aggs),
+    )
+    hh = snap.table("households").sort("hh_id")
+    assert asked == [("households", 4), ("households", 1)]  # four at once, then n_children alone
+    assert hh["n_children"].to_list() == [1, 0, 0] and hh["n_people"].to_list() == [3, 1, 0]
+    assert hh["n_workers"].to_list() == [2, 0, 0] and hh["has_child"].to_list() == [True, False, False]
+    assert hh["total_age"].to_list() == [87, 70, 0] and hh["workers_per_car"].to_list() == [1.0, 0.0, 0.0]
+
+
 def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):
     loop = ENTITIES.replace(
         "    attrs: [age, worker]\n",

@@ -1,0 +1,296 @@
+"""Compiled logsums (logsum_plan, logsum_numba): a mode model's logsum for every chooser
+and zone from one generated kernel, the same as the NumPy engine gives.
+
+The quick tests run the generated source as plain Python, which needs no compiling and
+uses numpy's own exp and log, so they ask for the engine's numbers exactly. The slow
+tests compile it with Numba."""
+
+import sys
+import types
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
+
+from per_alternative import per_alternative  # noqa: E402
+
+from choicegraph import RandomStreams, compile_model, load_spec, parse_spec  # noqa: E402
+from choicegraph import engine, logsum_numba  # noqa: E402
+from choicegraph.data import DataContext, DataError, Skims  # noqa: E402
+from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums  # noqa: E402
+from toy_data import build_context  # noqa: E402
+
+SPECS = ROOT / "examples" / "specs"
+OD = {
+    "orig": "chooser.home_zone",
+    "dest": "chooser.dest_zone",
+    "period": "chooser.period",
+    "back_period": "chooser.back_period",
+}
+
+
+def _plain(text):
+    """The kernel source as a Python function, with nothing compiled."""
+    fake = types.ModuleType("numba")
+    fake.njit = lambda **options: lambda function: function
+    real, sys.modules["numba"] = sys.modules["numba"], fake
+    try:
+        scope: dict = {}
+        exec(compile(text, "<kernel>", "exec"), scope)
+    finally:
+        sys.modules["numba"] = real
+    return scope["logsums"]
+
+
+@pytest.fixture
+def plain(monkeypatch):
+    """Kernels run as plain Python, for any number of pairs."""
+    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 0)
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    base = build_context(n_tours=120)
+    zone_ids = base.skims.zone_ids
+    mats = dict(base.skims._m)
+    rng = np.random.default_rng(5)
+    for period in ("AM", "IP"):
+        mats[("asym", period)] = rng.uniform(1, 30, (len(zone_ids), len(zone_ids)))
+    tours = base.table("tours").with_columns(
+        back_period=pl.Series(rng.choice(["AM", "IP"], base.table("tours").height)).cast(pl.Categorical),
+        x=pl.Series(rng.uniform(-2, 2, base.table("tours").height)),
+    )
+    return DataContext({**base.tables, "tours": tours}, base.ids, base.relations, Skims(zone_ids, mats), base.zones)
+
+
+def _every_pair(ctx, n):
+    zone_ids = ctx.table("zones")["zone_id"].to_numpy()[::-1].copy()  # not the skims' order
+    pair = np.arange(n * len(zone_ids))
+    return zone_ids, pair // len(zone_ids), pair % len(zone_ids)
+
+
+def _by_numpy(model, ctx, tours, zone_ids, row, zone):
+    pairs = tours[row].with_columns(pl.Series("dest_zone", zone_ids[zone]))
+    return model.bind(ctx, pairs, apply_filter=False).logsums()
+
+
+def _model(utilities, coefficients=None, **extra):
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "od": OD,
+            "alternatives": list(utilities),
+            **per_alternative({a: u if isinstance(u, list) else [u] for a, u in utilities.items()}),
+            **extra,
+        }
+    )
+    return compile_model(spec, {"b": 0.1} if coefficients is None else coefficients)
+
+
+# ---------------------------------------------------------------- the plan
+def test_plan_sorts_values_by_what_they_vary_with():
+    plan = plan_logsums(load_spec(SPECS / "tour_mode.yaml"))
+    assert [(leg.name, leg.outbound, leg.back) for leg in plan.legs] == [
+        ("car_time", True, False),
+        ("car_cost", True, False),
+        ("dist", True, False),
+        ("pt_ivt", True, False),
+        ("pt_fare", True, False),
+        ("pt_wait", True, False),
+    ]
+    assert len(plan.zones) == 1  # dest.parking_cost
+    assert [m for m, _ in plan.root] == ["alt", "alt", "nest"]  # pt and walk, then the car nest
+    assert [str(r) for r in plan.index_refs] == ["chooser.purpose"]
+
+
+def test_plan_keeps_the_four_legs_apart():
+    m = _model({"a": "p.b * (od.asym + do.asym + od_back.asym + do_out.asym)", "z": "0 * p.b"})
+    assert set(plan_logsums(m.spec).legs) == {Leg("asym", *LEGS[ns]) for ns in LEGS}
+
+
+@pytest.mark.parametrize(
+    "spec, why",
+    [
+        (
+            {"alternatives_from": "zones", "alternatives": ["zone"], "utilities": ["p.b * od.dist"]},
+            "named alternatives",
+        ),
+        ({"alternatives": ["a", "z"], "utilities": ["p.b * dp.dist"], "od": {**OD, "primary": "chooser.x"}}, "dp.dist"),
+        (
+            {"alternatives": ["a", "z"], "utilities": ["p.b * where(od.dist > 1, chooser.purpose == 'work', 'x')"]},
+            "text",
+        ),
+    ],
+)
+def test_what_a_plan_does_not_cover(spec, why):
+    with pytest.raises(NotPlanned, match=why):
+        plan_logsums(parse_spec({"model": "m", "unit": "tours", "od": OD, **spec}))
+
+
+def test_source_is_the_same_each_time_and_names_no_data():
+    plan = plan_logsums(load_spec(SPECS / "tour_mode.yaml"))
+    text = logsum_numba.source(plan)
+    assert text == logsum_numba.source(plan_logsums(load_spec(SPECS / "tour_mode.yaml")))
+    assert "cache=True" in text and "nogil=True" in text
+
+
+# ---------------------------------------------------------------- against the engine
+def test_kernel_gives_the_engines_logsums(ctx, plain):
+    """A nested logit with coefficients by purpose, related tables, zone columns and
+    periods that differ by tour."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone)
+    want = _by_numpy(mode, ctx, tours, zone_ids, row, zone)
+    assert np.array_equal(got, want)
+
+
+def test_every_operation_reads_as_the_engine_reads_it(ctx, plain):
+    m = _model(
+        {
+            "a": [
+                "p.b * where(od.asym > 10 and not (do.asym < 5 or chooser.x > 1), od.dist, -do.dist)",
+                "p.b * min(od.asym, do.asym, 12, chooser.x * od.dist)",
+                "p.b * max(od.dist - 3, 0) ** 2",
+                "p.b * clip(od.asym - do.asym, -4, chooser.x + 5)",
+                "p.b * abs(od.asym - 15) / (1 + sqrt(do.asym))",
+                "p.b * log(1 + od.dist * dest.jobs / 1000)",
+                "p.b * exp(-od.dist / 10) * (2 < od.dist <= 9)",
+                "p.b * boxcox(od.asym, 0.5)",
+                "p.b * boxcox(do.asym, 0)",
+                "p.b * (dest.is_cbd in [1, 3]) * (dest.is_cbd not in [0]) * od.dist",
+                "p.b * ((od.dist != do.dist) + (od.dist == od_back.dist) + (od.asym >= do_out.asym))",
+                "p.b * od.dist / (dest.is_cbd * chooser.x)",  # a division by zero: inf or nan, as in numpy
+            ],
+            "z": ["p.b * dest.parking_cost * hh.income_k"],
+        }
+    )
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    got = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+    with np.errstate(all="ignore"):
+        want = _by_numpy(m, ctx, tours, zone_ids, row, zone)
+    assert np.array_equal(got, want, equal_nan=True)
+    assert np.isfinite(want).sum() > len(want) // 2
+
+
+def test_nests_of_eight_or_more_add_up_in_numpys_order(ctx, plain):
+    """numpy's sum adds eight or more numbers in pairs; the kernel adds them the same way."""
+    names = [f"a{k}" for k in range(19)]
+    utilities = {name: f"p.b * od.asym * {1 + k / 7}" for k, name in enumerate(names)}
+    scale = pl.DataFrame({"name": ["b", "mu"], "index": ["*", "big"], "value": [0.37, 0.6]})
+    nested = _model(utilities, scale, nests={"big": names[:11], "root": ["big", *names[11:]]})
+    flat = _model(utilities, {"b": 0.37})
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    for m in (nested, flat):
+        got = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+        assert np.array_equal(got, _by_numpy(m, ctx, tours, zone_ids, row, zone))
+
+
+@pytest.mark.filterwarnings("ignore:divide by zero")  # the plain kernel's log of no alternatives
+def test_a_chooser_with_no_alternative_is_reported(ctx, plain):
+    m = _model({"a": "p.b * od.dist", "z": "p.b * do.dist"}, availability={"a": "od.dist < 0", "z": "chooser.x > 9"})
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    with pytest.raises(DataError, match="m: 960 choosers have no available alternative, e.g. ids"):
+        m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+
+
+def test_a_model_without_a_plan_has_no_kernel(ctx, plain):
+    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    assert m.kernel_logsums(ctx, tours, row, zone_ids, zone) is None
+
+
+def test_destination_model_reads_the_kernels_logsums(ctx, plain, monkeypatch):
+    """The engine's destination x mode logsums, with and without a sample of zones."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
+    tours = ctx.table("tours").filter(pl.col("purpose") == "work")
+    rng = np.random.default_rng(2)
+    picks = (rng.integers(0, 3, (tours.height, 8)), np.full((tours.height, 8), 1 / 8))
+    sampled = compile_model(
+        parse_spec(
+            {
+                "model": "sampled",
+                "unit": "tours",
+                "alternatives_from": "zones",
+                "od": {"orig": "chooser.home_zone", "period": "chooser.period"},
+                "alternatives": ["zone"],
+                "utilities": ["p.b * logsum.tour_mode", "dest.log_jobs"],
+                "sample": {"size": 3, "spec": "none.yaml"},
+            }
+        ),
+        {"b": 0.5},
+        submodels={"tour_mode": mode},
+    )
+    scored = {}
+    for name, pairs in (("kernel", 0), ("numpy", 10**9)):
+        monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", pairs)
+        with np.errstate(all="ignore"):
+            scored[name] = (
+                dest.bind(ctx, tours).utilities(),
+                sampled.bind(ctx, tours, picks=picks).utilities(),
+            )
+    assert np.array_equal(scored["kernel"][0], scored["numpy"][0])
+    assert np.array_equal(scored["kernel"][1], scored["numpy"][1])
+
+
+# ---------------------------------------------------------------- compiled
+@pytest.mark.slow
+def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
+    """The same source through Numba, on every thread, kept in the cache folder. Numba's
+    exp and log are the C library's, numpy's may be its own, so the match is to rounding."""
+    monkeypatch.setenv("CHOICEGRAPH_CACHE", str(tmp_path))
+    monkeypatch.setattr(logsum_numba, "_SLICE", (64, 64))  # several slices, so the threads run
+    monkeypatch.setattr(logsum_numba, "_LOADED", {})  # another test may have loaded this kernel
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone)
+    want = _by_numpy(mode, ctx, tours, zone_ids, row, zone)
+    np.testing.assert_allclose(got, want, rtol=1e-13)
+    (kept,) = (tmp_path / "kernels").glob("choicegraph_kernel_*.py")
+    assert kept.read_text() == logsum_numba.source(plan_logsums(mode.spec))
+
+
+@pytest.mark.slow
+def test_choices_do_not_change_with_the_kernel(monkeypatch, tmp_path):
+    monkeypatch.setenv("CHOICEGRAPH_CACHE", str(tmp_path))
+    micro = build_context(n_tours=1500)
+    chosen = {}
+    for name, pairs in (("kernel", 0), ("numpy", 10**9)):
+        monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", pairs)
+        mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+        dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
+        chosen[name] = dest.simulate(micro, RandomStreams(3), chunk_size=400, engine="numpy")
+        assert hasattr(mode, "_logsum_kernel") == (name == "kernel")
+    assert chosen["kernel"].height > 1000 and chosen["kernel"]["work_destination"].n_unique() == 8
+    assert chosen["kernel"].equals(chosen["numpy"])
+
+
+def test_pairs_are_taken_origin_by_origin():
+    """The order is the stable sort of the pairs by their chooser's origin, found from the
+    choosers when the pairs come chooser by chooser."""
+    g = np.random.default_rng(2)
+    orig = g.integers(0, 9, 50)
+    row = np.sort(g.integers(0, 50, 400))
+    blank = np.empty(0)
+
+    def pairs(row, orig):
+        return LogsumInputs(row, row, orig, row, row, blank, blank, blank, ())
+
+    want = np.argsort(orig[row], kind="stable")
+    assert np.array_equal(logsum_numba._by_origin(pairs(row, orig)), want)
+    mixed = g.permutation(row)  # not chooser by chooser: the pairs themselves are sorted
+    assert np.array_equal(logsum_numba._by_origin(pairs(mixed, orig)), np.argsort(orig[mixed], kind="stable"))
+    assert logsum_numba._by_origin(pairs(row, np.sort(orig))) is None  # in order already

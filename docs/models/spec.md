@@ -217,8 +217,32 @@ So few draws can give a result that differs from a choice among every alternativ
 use it to match ActivitySim. Each drawn alternative's utility gains `min(log(pick_count / prob), 60)`,
 the correction for sampling (`pick_count` is how often it was drawn, `prob` its
 probability in the sample model); alternatives not drawn are unavailable, and logsums
-are worked out for drawn pairs only. The draws come from the model's own random
+are worked out for drawn pairs only. `correction: false` leaves the correction out. The
+sample model's own preferences then count twice, so the choices no longer match a choice among
+every alternative: use it only to match an ActivitySim model whose spec has no such row. The draws come from the model's own random
 stream, so they depend only on the chooser.
+
+The sample model scores every zone, but once for the choosers it scores alike: those with
+the same value of every chooser column it reads, such as the home zone and the income
+segment. The model itself then holds only the zones each chooser drew, 30 numbers a
+chooser where every zone would be 1,454 on the full MTC region. A sample model that
+reads a column almost every chooser has their own value of (a distance to work, an
+income in dollars) scores almost every chooser, which is as slow as it was before.
+A run in chunks keeps the sample model's rows from one chunk to the next, up to 128 MB of
+them, so a group is scored once in the run.
+Results by zone (`attractions()`, `branch()`, `probabilities_frame()`) are spread back
+over every zone.
+
+The logsums of the drawn pairs come from a compiled kernel: choicegraph writes one
+function for the logsum model from its spec, and Numba compiles it. For each chooser and
+zone it reads each skim once and works out the utilities in the order the NumPy engine
+does, so the logsums are the engine's, and on the full MTC region they take about 0.7
+microseconds a pair on one core, where NumPy took about 6. The kernel is compiled once
+on a machine (about 10 s for a 21-mode nested logit) and kept in `~/.cache/choicegraph`,
+or the folder `CHOICEGRAPH_CACHE` names. A logsum model the kernel does not cover is
+scored with NumPy as before: one with `alternatives_from:`, a `sample:` or `logsums:`
+of its own, legs through a third zone (`dp.`, `ov.` and the like), or
+[two zone levels](../two-zone.md). So is a model with fewer than 4,096 pairs to score.
 
 `method: poisson` samples another way: each alternative is in a chooser's sample on its
 own draw, with the probability it had of being drawn at least once,
@@ -297,7 +321,10 @@ attributes:
 
 For `WALK_LOC`, `od[alt].TOTIVT` reads the skim `WLK_LOC_WLK_TOTIVT`. A skim set
 is one prefix, or `od:` and `do:` prefixes for the two legs, given by alternative or
-for every alternative of a set (`for alt in ridehail: HOV2TOLL`). A leg with no
+for every alternative of a set (`for alt in ridehail: HOV2TOLL`). `od_back:` and `do_out:`
+name the prefixes of `od_back[alt]` and `do_out[alt]`. A trip model reads both halves of a
+tour from the trip's origin to its destination, so it gives `{od: DRV_LOC_WLK, od_back:
+WLK_LOC_DRV}` and picks one with `where(chooser.outbound, od[alt].TOTIVT, od_back[alt].TOTIVT)`. A leg with no
 prefix, and an alternative with no skim set, use the alternative's name.
 [`choicegraph lint`](../cli.md) checks the names against the skim stores.
 

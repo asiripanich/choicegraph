@@ -38,4 +38,5 @@ docs/_generated/
 
 # activitysim starter project: example data and its skim store
 choicegraph/extensions/activitysim/projects/*/prototype_mtc/
+choicegraph/extensions/activitysim/projects/*/sandag-abm3-example/
 choicegraph/extensions/activitysim/projects/*/skims/

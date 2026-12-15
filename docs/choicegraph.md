@@ -19,6 +19,10 @@ choicegraph/
                fractional runs
   fused.py     Numba kernel: destination x mode straight into OD matrices, with
                utility terms sorted into od / segment / mixed
+  logsum_plan.py   a model's logsum as a plan a backend can compile: every value sorted
+               into per chooser, per zone, skim cell or pair, and the arrays a kernel reads
+  logsum_numba.py  the plan as a Numba kernel: generated source, compiled once and kept
+               in the cache folder; scores a location model's logsums pair by pair
   shadow.py    shadow price table (segment x zone), update rule, Parquet I/O
   rng.py       keyed random streams: draw = f(seed, step, agent id, index);
                pick / pick_counts turn draws into choices (inverse CDF)
@@ -308,7 +312,8 @@ entities:
 
 The expression inside reads the related rows' columns and link paths. With no
 related rows, `count` and `sum` give 0, `any` gives false and `mean` gives null.
-Lint checks the rows name and the columns read inside.
+Lint checks the rows name and the columns read inside. Aggregates over the same rows are worked
+out together, so forty counts of a household's members join and group the persons once.
 
 Derived columns are worked out one at a time, so the two tables can lean on each
 other: households can count persons by a person column while persons read
@@ -395,7 +400,7 @@ window per owner (person, joint tour, parent tour) with ActivitySim's period
 states and exposes chooser x alternative features to specs under a namespace
 registered in `DataContext.timetables`, for example `tt.fits` (use it as the
 availability), `tt.adjacent_before`, `tt.adjacent_after`, `tt.ends_at_start`,
-`tt.begins_at_end` and `tt.remaining`. `schedule_rounds(...)` chooses round by
+`tt.begins_at_end`, `tt.remaining` and `tt.longest_free`. `schedule_rounds(...)` chooses round by
 round (first tours, then second tours), writes each choice into the windows,
 and fills `<col>_previous` for the next round. Joint tours read the union of
 their members' windows and write to all of them.

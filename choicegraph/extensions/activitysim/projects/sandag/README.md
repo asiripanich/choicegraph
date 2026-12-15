@@ -1,0 +1,78 @@
+# SANDAG ABM3 on choicegraph
+
+SANDAG's resident model (ABM3), as ActivitySim runs it in
+[ActivitySim/sandag-abm3-example](https://github.com/ActivitySim/sandag-abm3-example),
+on that repository's small sample: 55,269 households in 874 small zones (MAZs) and 385
+large ones (TAZs). It shows the models that SANDAG has and the other starter projects
+don't. Every spec, coefficients file and constant here is this project's own; the
+models themselves come from the activitysim extension.
+
+| File | What it holds |
+|---|---|
+| `project.yaml` | Packages, base year, seed, where the input data is and which skims to use |
+| `inputs.py` | Reads the land use, household and person CSV files, and writes the skims between large zones and between pairs of small zones |
+| `packages/sandag/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns |
+| `packages/activitysim/package.yaml` | The models to run, in order |
+| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
+
+## Run it
+
+```
+git clone https://github.com/ActivitySim/sandag-abm3-example /tmp/sandag
+git -C /tmp/sandag checkout 68b23d4
+choicegraph run choicegraph/extensions/activitysim/projects/sandag --option data_dir=/tmp/sandag/data
+```
+
+## Two zone systems
+
+SANDAG's road and transit skims are between large zones; its walk and bike values are
+between pairs of small zones near each other. On the first run `inputs.py` writes each at
+its own level (1 GB for the sample), and choicegraph looks small zones up in both
+([two zone levels](../../../../../docs/two-zone.md)). A pair's own value comes first, then
+the value between its large zones, then 0 for a skim the large zones don't have:
+ActivitySim's rule.
+
+## Models so far
+
+| ActivitySim step | Here | Checked against the repository's own ActivitySim results (100 households) |
+|---|---|---|
+| initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/sandag/entities.yaml` | Every column kept matches on all 874 zones, 100 households and 173 persons, except the three random ones (e-bike, two time factors) |
+| compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 11 columns match on all 874 zones |
+| compute_disaggregate_accessibility | the `disaggregate.accessibility` step, `models/proto_*.csv` | Work part only so far. Both sides sample 100 destinations with their own draws: over the 100 households the three columns differ by 0.01 or less on average (standard deviation 0.06) and correlate at 0.993 or more |
+| av_ownership, auto_ownership_simulate, work_from_home, external_worker_identification, transit_pass_subsidy, transit_pass_ownership, transponder_ownership, free_parking, telecommute_frequency, telecommute_status | `models/<name>.yaml` | Every choice is the same with ActivitySim's own random draws (`benchmarks/activitysim/scripts/sandag_replay.py`) |
+| school_location, workplace_location | `models/<name>.yaml`, `models/<name>_sample.yaml` | Every choice is the same, when the check also draws its sample in ActivitySim's two steps (large zones, then small zones within them) and follows its shadow pricing. choicegraph itself samples small zones directly |
+| external_workplace_location | `models/external_workplace_location.yaml` | Written, not checked: the saved run has no external worker |
+| tour_mode_choice_simulate | `models/tour_mode_choice.yaml` | Every choice and logsum is the same. ABM3 later gives 7 escorted children's school tours their chauffeur's mode, as `escorting.tour_modes` does here |
+| vehicle_type_choice, adjust_auto_operating_cost | `models/vehicle_type_choice.yaml`, the `vehicles.scale_operating_cost` step | Every vehicle's type and cost per mile is the same |
+| cdap_simulate | `models/cdap.yaml` and the three specs it names | Every person's pattern and every household's joint tour pick is the same with ActivitySim's draws |
+| mandatory_tour_frequency | `models/mandatory_tour_frequency.yaml` | Every person's choice is the same with ActivitySim's draws, and so are the tours made |
+| mandatory_tour_scheduling | `models/mandatory_tour_scheduling_work.yaml`, `_school.yaml`, `_univ.yaml` | Every tour starts and ends at the same time with ActivitySim's draws |
+| school_escorting | `models/school_escorting_outbound.yaml`, `_inbound.yaml`, `_outbound_cond.yaml` | Every choice is the same with ActivitySim's draws, and so are the bundles and tours made; the sample has only 6 households with children to escort |
+| joint_tour_frequency_composition | `models/joint_tour_frequency_composition.yaml` | Every choice is the same with ActivitySim's own random draws (14 households) |
+| external_joint_tour_identification | `models/external_tour_identification.yaml` | Every choice is the same (19 joint tours, 2 of them external) |
+| joint_tour_participation | `models/joint_tour_participation.yaml` | The same 38 people go. All were in households of two, who must both go, so the draws decide nothing; the probabilities equal those of ABM3's own spec for made-up parties of every kind in all 100 households |
+| joint_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sampled zones and draws every choice is the same (17 tours within the region) and the logsums agree to 3e-7 |
+| external_joint_tour_destination | `models/external_tour_destination.yaml` | The same 2 stations and logsums (to 4e-7) once the correction for how often a station was drawn, which ABM3 leaves out of this spec, is taken out for the check |
+| joint_tour_scheduling | `models/joint_tour_scheduling.yaml` | Every tour starts and ends at the same time with ActivitySim's draws (19 tours), and the utilities equal those of ABM3's own spec for made-up tours of every type and party at all 1,176 times |
+| non_mandatory_tour_frequency | `models/non_mandatory_tour_frequency.yaml` | Everybody (147) chooses the same combination, and the extra tours drawn next and the numbering give the same 214 tours; the utilities equal those of ABM3's own spec for 1,600 made-up persons |
+| external_non_mandatory_identification | `models/external_tour_identification.yaml` | Every choice is the same (127 non-mandatory tours, 1 of them external) |
+| non_mandatory_tour_destination | `models/non_mandatory_tour_destination.yaml` | With ActivitySim's sample of zones and draws, every tour goes to the same zone (117 tours, escorting children to school apart) and its logsum is within 4e-7 |
+| external_non_mandatory_destination | `models/external_tour_destination.yaml` | The one external tour leaves by the same station, with the sample correction taken out as for external_joint_tour_destination |
+| non_mandatory_tour_scheduling | `models/non_mandatory_tour_scheduling.yaml` | Every tour starts and ends at the same time with ActivitySim's draws (127 tours, 9 of them to take children to or from school). As in ABM3, a tour to take children to or from school is unlikely (-50), not unavailable, at other times than school escorting gave it, so a chauffeur whose own tours overlap that time still gets one that fits |
+| vehicle_allocation | `models/vehicle_allocation.yaml` | Every vehicle and its cost per mile is the same, at all three occupancies |
+| atwork_subtour_frequency | `models/atwork_subtour_frequency.yaml` | Every choice is the same |
+| atwork_subtour_destination | `models/atwork_subtour_destination.yaml` | Every choice is the same, with ActivitySim's own sample of zones. Logsums differ by at most 0.0003, as ABM3 takes the start of the subtour from the home zone for some columns |
+| atwork_subtour_scheduling | `models/atwork_subtour_scheduling.yaml` | Every choice is the same |
+| atwork_subtour_mode_choice | `models/tour_mode_choice.yaml`, as for tours | Every choice is the same, and the logsums |
+| stop_frequency | `models/stop_frequency.yaml`, then `escorting.trips` | Every choice and all 641 trips are the same. ActivitySim starts 2 trips home from school at home (children who went alone and are picked up); here they start at school |
+| trip_purpose | `models/trip_purpose.yaml` | Every choice is the same |
+| trip_destination | `models/trip_destination.yaml` (and `_sample`), then `trips.trip_purpose_and_destination` | Every choice is the same, and the logsums to 3e-5, once the trip mode logsums read the zones ABM3 reads: for the legs to and from a stop it takes terminal times, walks to transit and densities from where the trip starts and the half tour ends, not from the stop. Here each leg reads its own two ends (and both share one ride-hail draw), which moves 40 of 165 stops |
+| trip_scheduling | `models/trip_scheduling.yaml`, with `relative: true` | Every trip leaves in the same half hour: the 160 that draw when they leave, and the rest, which leave with their tour. School escort trips keep the time escorting gave them |
+| trip_mode_choice | `models/trip_mode_choice.yaml`, then `escorting.trip_modes` | Every choice is the same, and the logsums to 1e-6. ActivitySim then gives 5 chauffeurs the mode of the child they take; here the child takes the chauffeur's |
+| parking_location_choice | `models/parking_location_choice.yaml` | All 121 drive trips to zones that charge for parking park in the same zone. ABM3's four segments share their coefficients, so here they are one, and its two parking cost rows, the same for every zone a trip can park in, are left out |
+
+On the whole sample (55,269 households) the project runs every tour and trip model, through
+trip scheduling and parking location, in about 4 minutes and 3 GB. Writing trip matrices and
+summaries is not ported yet, and neither is the shopping and other discretionary part of the
+disaggregate accessibilities. The check sets each
+model's inputs from ActivitySim's saved tables, so it doesn't need them.

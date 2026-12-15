@@ -49,6 +49,11 @@ choosers had to leave, not what a zone is worth, and most zones end closed.
     - use: activitysim.workplace_location
       spec: models/workplace_location.yaml
       with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
+
+`keep:` stores, on the choosers, a logsum of the spec's logsums: at the zone each one chose
+(ActivitySim's MODE_CHOICE_LOGSUM_COLUMN_NAME), for later models to read:
+
+      with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}
 """
 
 from __future__ import annotations
@@ -86,9 +91,37 @@ _SP = {
 def location(step, model, compiled):
     where = f"{model.name} (kind activitysim.location)"
     opts = step.step.options.get("with") or {}
-    if set(opts) - {"shadow_pricing"}:
-        raise SpecError(f"{where}: with: takes shadow_pricing: only")
+    if set(opts) - {"shadow_pricing", "keep"}:
+        raise SpecError(f"{where}: with: takes shadow_pricing: and keep: only")
+    keep = opts.get("keep") or {}
+    for name in keep.values():
+        if name not in compiled.spec.logsums:
+            raise SpecError(
+                f"{where}: keep: {name!r} is not one of the spec's logsums: {sorted(compiled.spec.logsums)}"
+            )
+    if keep and step.mode != "micro":
+        raise SpecError(f"{where}: keep: stores a value at the zone each chooser chose, so it runs in micro mode")
     choosers = step.choosers(model)
+    final = _simulate(step, model, compiled, choosers, opts, where)
+    if keep and len(final.keys):
+        values = {column: _logsum_at(step, compiled, choosers, final, name) for column, name in keep.items()}
+        step.project._keep(model, step.year, final.keys, values)
+    return final
+
+
+location.plain = True  # type: ignore[attr-defined]  # one zone per chooser: cg.model may score it
+
+
+def _logsum_at(step, compiled, choosers, final: ChoiceResult, name: str) -> np.ndarray:
+    """Sub-model `name`'s logsum for each chooser at the zone it chose."""
+    key, to = step.project.declarations.entities[compiled.spec.choosers].key, compiled.submodels[name].spec.od["dest"]
+    chosen = pl.DataFrame({key: final.keys, to.name: final.options})
+    rows = chosen.join(choosers.drop(to.name, strict=False), on=key, how="left", maintain_order="left")
+    data = step.snapshot.context(compiled.spec.choosers, choosers=rows, table=step.table)
+    return BoundModel(compiled, data, rows, build=False)._submodel_logsum(name, False)
+
+
+def _simulate(step, model, compiled, choosers, opts, where) -> ChoiceResult:
     zones = model.alternatives_from
     if "shadow_pricing" not in opts:
         return _choose(step, compiled, choosers, zones)
@@ -107,9 +140,6 @@ def location(step, model, compiled):
     if sp["method"] == "simulation" and step.mode != "micro":
         raise SpecError(f"{where}: the simulation method chooses again for some choosers, so it runs in micro mode")
     return _ShadowPricing(step, compiled, choosers, zones, sp).run()
-
-
-location.plain = True  # type: ignore[attr-defined]  # one zone per chooser: Project.logsums may score it
 
 
 def _choose(step, compiled, choosers, zones, *, shadow=None, stream=None) -> ChoiceResult:

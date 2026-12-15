@@ -101,9 +101,15 @@ def test_costs_closed_links_and_pce_by_class():
 def test_no_trips_and_no_way_through():
     done = equilibrium(roads(), [cars(0)], **RUN)
     assert done.time.tolist() == roads().time.tolist() and done.volumes["car"].sum() == 0
+    # a class with no trips is left out of the assignment and loads nothing
+    done = equilibrium(roads(), [cars(1500), cars(0, "truck", closed=[0, 1, 0, 0, 0, 0])], **RUN)
+    assert done.volumes["car"][1] == pytest.approx(1000, abs=forced_step(done, 1500))
+    assert done.volumes["truck"].tolist() == [0.0] * len(LINKS)
     with pytest.raises(DataError, match=r"class car: no open path for 1 zone pairs, such as \[\(10, 20\)\]"):
         closed = cars(0, closed=[0, 0, 1, 0, 0, 0])
         skim(roads(), closed, roads().time, {"time": roads().time}, cores=1)
+    jammed = roads().time * 1e6  # a jam is not a closed road
+    assert skim(roads(), cars(0), jammed, {"time": jammed}, cores=1)["time"][1, 0] == pytest.approx(1e7)
 
 
 # ------------------------------------------------------------------ the settings

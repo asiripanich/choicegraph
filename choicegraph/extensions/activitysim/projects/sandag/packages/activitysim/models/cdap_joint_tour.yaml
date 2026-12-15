@@ -1,0 +1,24 @@
+# SANDAG ABM3's cdap_joint_tour_coefficients.csv: what a joint tour adds to a household's
+# pattern. cdap.yaml's group_option adds this member by member, so the household's own terms
+# sit on its first ranked member, the same on M, N and H, and count once.
+model: cdap_joint_tour
+type: mnl
+unit: persons
+coefficients: cdap_joint_tour.csv
+alternatives: [M, N, H]
+attributes:
+  household_term: chooser.cdap_rank == 1
+utilities:
+- p.adult[alt] * (chooser.ptype < 7)
+- p.child[alt] * (chooser.ptype > 6)
+- p.work_accessibility[alt] * where(chooser.work_zone >= 0, chooser.workplace_modechoice_logsum, 0)
+- p.constant * household_term
+- p.hhsize_2 * household_term * (household.hhsize == 2)
+- p.hhsize_3 * household_term * (household.hhsize == 3)
+- p.hhsize_4 * household_term * (household.hhsize == 4)
+- p.hhsize_5_plus * household_term * (household.hhsize >= 5)
+- p.shopping_accessibility * household_term * household.shopping_accessibility
+- p.income_under_30k * household_term * (household.income < 30000)
+- p.income_over_60k * household_term * (household.income >= 60000)
+- p.fewer_cars_than_workers * household_term * (household.auto_ownership < household.num_workers)
+- p.more_cars_than_workers * household_term * (household.auto_ownership > household.num_workers)

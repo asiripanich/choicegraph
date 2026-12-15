@@ -1,0 +1,14 @@
+# The simpler model each external worker draws 30 stations from for external_workplace_location:
+# the same without the tour mode logsum, with the same coefficients file.
+model: external_workplace_location_sample
+unit: persons
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+coefficients: external_workplace_location.csv
+
+alternatives: [zone]
+utilities:
+  - p.dist_to_10 * min(od.DIST, 10)
+  - p.size * log(1 + dest.external_work)
+availability:
+  zone: dest.external_work > 0

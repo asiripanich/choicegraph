@@ -1,0 +1,23 @@
+name,index,value,no_subtours,eat,business1,maint,business2,eat_business
+# atwork_subtour_frequency_coefficients.csv; a blank is a coefficient of 0
+full_time,,,-0.6,-7.28,-7.375,-8.093,-14.28,-14.79
+not_full_time,,,-0.6,-8.604,-8.319,-8.214,-14.28,-14.79
+non_worker,,,,,-5,-5,-5,-5
+medium_income,,,,0.61,0.5555,0.1527,1.111,1.1655
+high_income,,,,0.8693,1.066,0.1651,2.132,1.9353
+no_cars,,,,,-0.3391,0.1762,,-0.3391
+discr_tours_full_time,,,,0.2334,0.7045,0.5061,1.409,0.9379
+discr_tours_part_time,,,,0.6776,0.7045,0.5061,1.409,1.3821
+eatout_tours,,,,0.5491,0.5434,0.9166,1.0868,1.0925
+maint_tours_full_time,,,,0.052,-0.1903,0.1446,-0.3806,-0.2423
+maint_tours_part_time,,,,-0.3099,-0.1903,-0.2723,-0.3806,-0.5002
+joint_maint_tours,,,,0.2458,0.083,0.0803,0.166,0.3288
+joint_discr_tours,,,,0.3588,-0.2637,0.5822,-0.5274,0.0951
+log_duration,,,,1.55,1.142,1.659,2.284,2.692
+two_work_tours,,,,-0.9862,0.3753,-0.2312,0.7506,-0.6109
+urban_workplace,,,,-0.4182,-0.2235,-0.1479,-0.447,-0.6417
+suburban_workplace,,,,-0.2916,-0.1102,,-0.2204,-0.4018
+auto_retail_access,,,,0.015,0.0534,0.0265,0.1067,0.0683
+walk_retail_access,,,,0.06,,0.04,,0.06
+non_mandatory_tours,,,,,,-0.3573,,
+asc,,,,0.8576,-0.5372,-0.6198,-2.1337,-0.9721

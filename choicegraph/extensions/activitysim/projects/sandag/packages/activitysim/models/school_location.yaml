@@ -1,0 +1,91 @@
+# SANDAG ABM3's school_location.csv: each student chooses a school zone. Coefficients and the
+# size of a zone (destination_choice_size_terms.csv) depend on the school segment: 1 preschool,
+# 2 up to grade 8, 3 high school, 4 university. Each chooser picks among 30 zones drawn from the
+# simpler sample model.
+#
+# Kept as ABM3 runs it: the mode choice logsum takes the trip to school for a work tour, so it
+# uses the student's time factor for work and leaves the school bus out. Left out: the second set
+# of calibration constants, which is the same at every distance and so changes no choice (ABM3's
+# location logsums are 0.12 to 0.25 higher for it).
+model: school_location
+unit: persons
+filter: chooser.is_student
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+coefficients: school_location.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: school_location_sample.yaml, cap_at_available: true}   # SAMPLE_SIZE
+shadow_price:         # school_segmentation_targets
+  segment: chooser.school_segment
+  target: >
+    where(chooser.school_segment == 4, dest.tot_collegeenroll,
+    where(chooser.school_segment == 3, dest.enrollgrade9to12,
+    where(chooser.school_segment == 2, dest.enrollgradekto8, dest.preschool_target)))
+
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:            # what the tour mode logsum reads (ABM3's nontour_preprocessor)
+    tour_purpose: where(school_segment == 4, 'univ', 'school')
+    tour_type: "'work'"              # ABM3's default for every location model, school too
+    origin: home_zone_id
+    destination: home_zone_id        # replaced by each zone in turn
+    out_period: "'AM'"               # OUT_PERIOD 8
+    in_period: "'MD'"                # IN_PERIOD 14, in half hours
+    duration: 6
+    auto_ownership: household.auto_ownership
+    hhsize: household.hhsize
+    num_adults: household.num_adults
+    income: household.income
+    ebike_owner: household.ebike_owner
+    district27: household.home_zone.district27
+    owns_transponder: "False"        # these are not chosen yet
+    has_transit_pass: "False"
+    free_parking_available: "False"
+    op_cost_1: 32.5                  # costPerMile, in cents
+    op_cost_2: 32.5
+    op_cost_3: 32.5
+    time_factor: time_factor_work
+    num_participants: 1
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    parent_tour_mode: "''"
+    escortees: 0
+
+alternatives: [zone]
+keys:
+  school_segment: {from: chooser.school_segment, values: [1, 2, 3, 4]}
+attributes:
+  miles: min(od.DIST, 50)
+utilities:
+  - p.dist[school_segment] * miles
+  - p.log_dist[school_segment] * log(miles + 1)
+  - p.dist_sqrt[school_segment] * sqrt(miles)
+  - p.dist_sqrd[school_segment] * miles ** 2
+  - p.dist_cubed[school_segment] * miles ** 3
+  - p.dist_worker[school_segment] * (chooser.ptype == 1) * miles
+  - p.dist_large_university[school_segment] * (dest.collegeenroll > 5000) * miles
+  - p.dist_low_income[school_segment] * (chooser.income < 60000) * miles
+  - p.dist_age_0_2[school_segment] * (chooser.age < 3) * miles
+  - >-
+    log(1 + p.size_pop[school_segment] * dest.pop
+      + p.size_emp_educ[school_segment] * dest.emp_educ
+      + p.size_emp_gov[school_segment] * dest.emp_gov
+      + p.size_emp_hlth[school_segment] * dest.emp_hlth
+      + p.size_emp_mil[school_segment] * dest.emp_mil
+      + p.size_emp_oth[school_segment] * dest.emp_oth
+      + p.size_enrollgradekto8[school_segment] * dest.enrollgradekto8
+      + p.size_enrollgrade9to12[school_segment] * dest.enrollgrade9to12
+      + p.size_othercollegeenroll[school_segment] * dest.othercollegeenroll
+      + p.size_collegeenroll[school_segment] * dest.collegeenroll)
+  - p.mode_logsum[school_segment] * logsum.tour_mode_choice
+  # calibration constants, by miles
+  - p.calib_miles_0_1[school_segment] * (od.DIST < 1)
+  - p.calib_miles_1_2[school_segment] * (od.DIST >= 1 and od.DIST < 2)
+  - p.calib_miles_2_3[school_segment] * (od.DIST >= 2 and od.DIST < 3)
+  - p.calib_miles_0_20[school_segment] * (od.DIST < 20) * od.DIST
+availability:
+  zone: >-
+    where(chooser.school_segment == 1, dest.pop + dest.emp_educ + dest.emp_gov + dest.emp_hlth + dest.emp_mil + dest.emp_oth,
+    where(chooser.school_segment == 2, dest.enrollgradekto8,
+    where(chooser.school_segment == 3, dest.enrollgrade9to12, dest.collegeenroll + dest.othercollegeenroll))) > 0

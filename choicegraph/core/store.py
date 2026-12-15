@@ -522,6 +522,7 @@ class Snapshot:
     def __post_init__(self) -> None:
         self._tables: dict[str, pl.DataFrame] = {}
         self._partial: dict[str, pl.DataFrame] = {}  # derived columns worked out so far
+        self._counted: dict[tuple[str, str], pl.Series] = {}  # (entity, aggregate's text): worked out together
         self._building: set[tuple[str, str]] = set()  # (entity, derived column) being worked out
 
     def _active(self, df: pl.DataFrame) -> pl.DataFrame:
@@ -542,6 +543,8 @@ class Snapshot:
         """Attributes, one-target links as columns (the target key) and derived attributes."""
         if name not in self._tables:
             self._tables[name] = self.columns(name, set(self.world._entity(name).derived))
+            for key in [k for k in self._counted if k[0] == name]:  # every column that reads them is made
+                del self._counted[key]
         return self._tables[name]
 
     def columns(self, name: str, need: set[str]) -> pl.DataFrame:
@@ -605,49 +608,85 @@ class Snapshot:
         for agg in cexpr.aggregates(tree):
             col = ast.unparse(agg)
             if col not in df.columns:
-                df = df.with_columns(self._aggregate(name, df, agg).alias(col))
+                if (name, col) not in self._counted:
+                    self._aggregate_with_others(name, agg)
+                df = df.with_columns(self._counted[name, col].alias(col))
         for p in sorted(cexpr.paths(tree)):
             df = df.with_columns(self.path_values(name, df, p).alias(p))
         value = cexpr.to_polars(tree, self.year, self.world.skims_for(self.year))
         return df.with_columns(value.alias("_value"))["_value"]
 
-    def _aggregate(self, name: str, df: pl.DataFrame, agg) -> pl.Series:
-        """count/sum/any/mean over related rows, aligned to the rows of df."""
-        decl = self.world.decl
-        link, related = decl.rows_of(name, agg.args[0].id)
-        key, rkey = decl.entities[name].key, decl.entities[related].key
+    def _aggregate_with_others(self, name: str, agg: ast.Call) -> None:
+        """Work out an aggregate of a derived column of `name`, and with it every other
+        aggregate over the same related rows that the entity's derived columns hold and
+        that reads only columns those rows already have. A household with forty counts of
+        its members (count(members, age < 18)) then joins and groups its persons once,
+        not forty times. An aggregate that reads a link path, or a derived column not
+        worked out yet, waits for its own turn, so no column is worked out early."""
+        e, decl = self.world._entity(name), self.world.decl
+        over = agg.args[0].id  # type: ignore[attr-defined]
+        related = decl.rows_of(name, over)[1]
         inner = agg.args[1] if len(agg.args) > 1 else None
         need = set() if inner is None else cexpr.names(inner) | {q.split(".")[0] for q in cexpr.paths(inner)}
+        have = set(self.columns(related, need).columns)
+        found = {ast.unparse(agg): agg}
+        for source in e.derived.values():
+            for other in cexpr.aggregates(cexpr.parse(source, name)):
+                text = ast.unparse(other)
+                if text in found or (name, text) in self._counted or not other.args:
+                    continue
+                if not isinstance(other.args[0], ast.Name) or other.args[0].id != over:
+                    continue
+                reads = other.args[1] if len(other.args) > 1 else None
+                if reads is None or not (cexpr.paths(reads) or cexpr.aggregates(reads) or cexpr.names(reads) - have):
+                    found[text] = other
+        values = self._aggregates(name, self._partial[name], list(found.values()))
+        self._counted.update({(name, text): v for text, v in zip(found, values, strict=True)})
+
+    def _aggregates(self, name: str, df: pl.DataFrame, aggs: list) -> list[pl.Series]:
+        """Aggregates over the same related rows (the same first argument), each aligned to
+        the rows of df: the related rows are joined and grouped once for all of them."""
+        decl = self.world.decl
+        link, related = decl.rows_of(name, aggs[0].args[0].id)
+        key, rkey = decl.entities[name].key, decl.entities[related].key
+        inners = [agg.args[1] if len(agg.args) > 1 else None for agg in aggs]
+        need: set[str] = set()
+        for inner in inners:
+            if inner is not None:
+                need |= cexpr.names(inner) | {q.split(".")[0] for q in cexpr.paths(inner)}
         rows = self.columns(related, need)
         if link.many:  # this entity -> many related rows
             pairs = self.links(link.id).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
         else:  # related rows point here (back:)
             pairs = rows.select(pl.col(rkey), pl.col(link.name).alias("_owner"))
-        f = agg.func.id
-        if len(agg.args) > 1:
-            inner = agg.args[1]
-            tmp = []
-            for p in sorted(cexpr.paths(inner)):
-                rows = rows.with_columns(self.path_values(related, rows, p).alias(p))
-                tmp.append(p)
-            rows = rows.select(rkey, cexpr.to_polars(inner, self.year, self.world.skims_for(self.year)).alias("_v"))
-        else:
-            rows = rows.select(rkey, pl.lit(True).alias("_v"))
+        for p in sorted({p for inner in inners if inner is not None for p in cexpr.paths(inner)}):
+            rows = rows.with_columns(self.path_values(related, rows, p).alias(p))
+        skims = self.world.skims_for(self.year)
+        rows = rows.select(
+            rkey,
+            *[
+                (pl.lit(True) if inner is None else cexpr.to_polars(inner, self.year, skims)).alias(f"_v{i}")
+                for i, inner in enumerate(inners)
+            ],
+        )
         joined = pairs.join(rows, on=rkey, how="inner")
         value = {
-            "count": pl.col("_v").cast(pl.Int64).sum(),
-            "sum": pl.col("_v").sum(),
-            "any": pl.col("_v").cast(pl.Boolean).any(),
-            "mean": pl.col("_v").mean(),
-        }[f]
-        per = joined.group_by("_owner").agg(value.alias("_agg"))
-        out = df.select(pl.col(key)).join(per, left_on=key, right_on="_owner", how="left", maintain_order="left")[
-            "_agg"
-        ]
-        if f in ("count", "sum"):
-            out = out.fill_null(0)
-        elif f == "any":
-            out = out.fill_null(False)
+            "count": lambda v: v.cast(pl.Int64).sum(),
+            "sum": lambda v: v.sum(),
+            "any": lambda v: v.cast(pl.Boolean).any(),
+            "mean": lambda v: v.mean(),
+        }
+        funcs = [agg.func.id for agg in aggs]
+        per = joined.group_by("_owner").agg([value[f](pl.col(f"_v{i}")).alias(f"_agg{i}") for i, f in enumerate(funcs)])
+        found = df.select(pl.col(key)).join(per, left_on=key, right_on="_owner", how="left", maintain_order="left")
+        out = []
+        for i, f in enumerate(funcs):
+            column = found[f"_agg{i}"]
+            if f in ("count", "sum"):
+                column = column.fill_null(0)
+            elif f == "any":
+                column = column.fill_null(False)
+            out.append(column)
         return out
 
     def path_values(self, name: str, df: pl.DataFrame, path: str, table=None) -> pl.Series:

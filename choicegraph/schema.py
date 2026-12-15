@@ -83,6 +83,7 @@ _SKIM_ENTRY = {
             {
                 "store": described(STR, "the skim store folder"),
                 "omx": {"anyOf": [STR, {"type": "array", "items": STR}]},
+                "small_zones": described(STR, "two zone levels: the folder of small zones and their pair skims"),
             },
             ("store",),
         ),
@@ -310,8 +311,8 @@ CHOICE_SPEC = obj(
         },
         "skim_sets": {
             "type": "object",
-            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR})]},
-            "description": "the skim prefix od[alt] and do[alt] read, by alternative or for x in set",
+            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR, "od_back": STR, "do_out": STR})]},
+            "description": "the skim prefix od[alt], do[alt], od_back[alt] and do_out[alt] read, by alternative or for x in set",
         },
         "utilities": {
             **_UTILITY,
@@ -345,7 +346,13 @@ CHOICE_SPEC = obj(
             ("rounds",),
         ),
         "sample": obj(
-            {"size": INT, "spec": STR, "cap_at_available": BOOL, "method": {"enum": ["replacement", "poisson"]}},
+            {
+                "size": INT,
+                "spec": STR,
+                "cap_at_available": BOOL,
+                "correction": BOOL,
+                "method": {"enum": ["replacement", "poisson"]},
+            },
             ("size", "spec"),
         ),
         "shadow_price": obj({"target": STR, "segment": STR}, ("target",)),

@@ -8,4 +8,5 @@ reopens a saved run.
 .. autofunction:: choicegraph.load
 .. autoclass:: choicegraph.core.project.Project
 .. autoclass:: choicegraph.core.project.StepContext
+.. autoclass:: choicegraph.core.call.ModelCall
 ```

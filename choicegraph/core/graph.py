@@ -400,7 +400,8 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[str]:
     """Skims that steps read and no store holds. Only the stores' manifests are read,
     and only when every store project.yaml names is there."""
     try:
-        stores = [pdecl.root / store.format(**options) for store, _ in pdecl.skims.values()]
+        folders = [f for store, _, small in pdecl.skims.values() for f in (store, small) if f is not None]
+        stores = [pdecl.root / f.format(**options) for f in folders]
     except (KeyError, IndexError):
         return []  # an option the store's path needs is not set: run reports it
     manifests = [store / "manifest.json" for store in stores]

@@ -126,15 +126,9 @@ def gather_od(m: np.ndarray, o: np.ndarray, d: np.ndarray, rows: np.ndarray, out
         out[rows] = m[o[rows], d[rows]]
         return
     if _gather_kernel is None:
-        import numba
+        from ._gather import gather  # imported only for large lookups
 
-        @numba.njit(parallel=True, cache=True, nogil=True)
-        def kernel(m, o, d, rows, out):
-            for i in numba.prange(rows.size):
-                r = rows[i]
-                out[r] = m[o[r], d[r]]
-
-        _gather_kernel = kernel
+        _gather_kernel = gather
     _gather_kernel(
         np.asarray(m),
         np.ascontiguousarray(o, dtype=np.int64),
@@ -192,15 +186,29 @@ class Skims:
             raise DataError("zone ids not in skim zone system")
         return self._order[pos].reshape(zones.shape)
 
+    @property
+    def whole(self) -> "Skims":
+        """The skims that hold whole matrices: these, or with two zone levels the ones
+        between large zones (twozone.TwoZoneSkims)."""
+        return self
+
+    def block(self, name: str, period: str, orig, dest=None) -> np.ndarray:
+        """Part of a matrix: the origins in orig (positions or a slice) by the
+        destinations in dest (positions; all of them by default)."""
+        m = self.matrix(name, period)
+        return m[orig] if dest is None else m[np.ix_(orig, dest)]
+
     def lookup(self, name: str, orig, dest, period) -> np.ndarray:
+        return self.gather(name, self.positions(orig), self.positions(dest), period)
+
+    def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
+        """lookup() for zones given as positions (arrays of one shape)."""
         if isinstance(period, PeriodGroups):  # tuned path: no per-call string sort
-            o, d = self.positions(orig).ravel(), self.positions(dest).ravel()
-            out = np.empty(o.shape, dtype=float)
+            out, of, df = np.empty(o.size, dtype=float), o.ravel(), d.ravel()
             for label, rows in period.rows():
                 if len(rows):
-                    gather_od(self.matrix(name, label), o, d, rows, out)
-            return out.reshape(np.shape(orig))
-        o, d = self.positions(orig), self.positions(dest)
+                    gather_od(self.matrix(name, label), of, df, rows, out)
+            return out.reshape(o.shape)
         period = np.broadcast_to(np.asarray(period, dtype=object), o.shape)
         out = np.empty(o.shape, dtype=float)
         for p in np.unique(period):
@@ -282,10 +290,20 @@ class DataContext:
         if cached is None or cached[0] is not self.tables[table]:
             ids = self.table(table)[self.id_column(table)].to_numpy()
             order = np.argsort(ids, kind="stable")
-            cached = (self.tables[table], ids[order], order)
+            dense = None  # ids that are small whole numbers: each id's row, read straight off
+            if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
+                dense = np.full(int(ids.max()) + 1, -1, np.int64)
+                dense[ids[order[::-1]]] = order[::-1]  # the first row of an id, as the search below finds
+            cached = (self.tables[table], ids[order], order, dense)
             self._pos_cache[table] = cached
-        _, sorted_ids, order = cached
+        _, sorted_ids, order, dense = cached
         keys = np.asarray(keys)
+        if dense is not None and keys.dtype.kind in "iu":
+            inside = (keys >= 0) & (keys < len(dense))
+            pos = dense[keys] if inside.all() else np.where(inside, dense[np.where(inside, keys, 0)], -1)
+            if (pos < 0).any():
+                raise DataError(f"{int((pos < 0).sum())} keys have no match in {table}")
+            return pos
         pos = np.clip(np.searchsorted(sorted_ids, keys), 0, len(sorted_ids) - 1)
         bad = sorted_ids[pos] != keys
         if bad.any():

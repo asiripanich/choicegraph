@@ -1,0 +1,14 @@
+# SANDAG ABM3's av_ownership: which households own self-driving cars. ABM3 runs the model
+# again and again, moving coef_av_target_share until the share of owners is
+# AV_OWNERSHIP_TARGET_PERCENT, which is 0 in its 2022 base year. Calibration is not a run's
+# work, so here the calibrated constant is in the coefficients file: -999, nobody owns one.
+# Calibrate that number for a year with another share.
+model: av_ownership
+unit: households
+coefficients: av_ownership.csv
+alternatives: [owns_av, does_not_own_av]
+utilities:
+- p.coef_low_income[alt] * (chooser.income < 50000)
+- p.coef_high_income[alt] * (chooser.income > 100000)
+- p.coef_static[alt]
+- p.coef_av_target_share[alt]

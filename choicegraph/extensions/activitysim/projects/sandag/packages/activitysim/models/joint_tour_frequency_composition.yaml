@@ -1,0 +1,114 @@
+# SANDAG ABM3's joint_tour_frequency_composition: each household CDAP gave a joint tour chooses
+# its joint tours and their parties at once, among the 150 alternatives of jtfc_alts (one or
+# two tours). ABM3 writes a constant and up to two calibration adjustments for the same
+# variable as separate rows; here they are one coefficient, with its parts in the note column.
+#
+# Kept from ABM3 because its coefficients were calibrated with them:
+# - its constant for one visiting tour tests for two, so it is part of two_social
+# - the income 30-60k term meant for eating out multiplies maintenance tours
+# - the driving-age students' children party term adds to adult parties
+# - maintenance tours read the shopping accessibility
+model: joint_tour_frequency_composition
+type: mnl
+unit: households
+filter: chooser.has_joint_tour == 1
+alternatives_from: jtfc_alts
+coefficients: joint_tour_frequency_composition.csv
+prepare:
+  python: windows.household_overlaps
+  adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
+alternatives: [alt]
+utilities:
+  # tours by purpose
+  - p.othmaint * alt.othmaint
+  - p.eatout * alt.eatout
+  - p.social * alt.social
+  - p.othdiscr * alt.othdiscr
+  - p.only_one_eatout * (alt.eatout == 1)
+  - p.only_one_othdiscr * (alt.othdiscr == 1)
+  # one tour or two, and which two
+  - p.one_tour * (alt.num_joint_tours == 1)
+  - p.two_tours * (alt.num_joint_tours == 2)
+  - p.two_shopping * (alt.shopping == 2)
+  - p.shopping_and_othmaint * (alt.shopping * alt.othmaint)
+  - p.shopping_and_eatout * (alt.shopping * alt.eatout)
+  - p.shopping_and_social * (alt.shopping * alt.social)
+  - p.shopping_and_othdiscr * (alt.shopping * alt.othdiscr)
+  - p.two_othmaint * (alt.othmaint == 2)
+  - p.othmaint_and_eatout * (alt.othmaint * alt.eatout)
+  - p.othmaint_and_social * (alt.othmaint * alt.social)
+  - p.othmaint_and_othdiscr * (alt.othmaint * alt.othdiscr)
+  - p.two_eatout * (alt.eatout == 2)
+  - p.eatout_and_social * (alt.eatout * alt.social)
+  - p.eatout_and_othdiscr * (alt.eatout * alt.othdiscr)
+  - p.two_social * (alt.social == 2)
+  - p.social_and_othdiscr * (alt.social * alt.othdiscr)
+  - p.two_othdiscr * (alt.othdiscr == 2)
+  # who is going out today, by purpose
+  - p.full_time_workers_shopping * (chooser.num_travel_active_full_time_workers * alt.shopping)
+  - p.nonworkers_shopping * (chooser.num_travel_active_non_workers * alt.shopping)
+  - p.school_children_shopping * (chooser.num_travel_active_pre_driving_age_school_kids * alt.shopping)
+  - p.preschoolers_shopping * (chooser.num_travel_active_pre_school_kids * alt.shopping)
+  - p.nonworkers_othmaint * (chooser.num_travel_active_non_workers * alt.othmaint)
+  - p.retirees_othmaint * (chooser.num_travel_active_retirees * alt.othmaint)
+  - p.driving_age_students_othmaint * (chooser.num_travel_active_driving_age_students * alt.othmaint)
+  - p.preschoolers_othmaint * (chooser.num_travel_active_pre_school_kids * alt.othmaint)
+  - p.full_time_workers_eatout * (chooser.num_travel_active_full_time_workers * alt.eatout)
+  - p.university_students_eatout * (chooser.num_travel_active_university_students * alt.eatout)
+  - p.retirees_eatout * (chooser.num_travel_active_retirees * alt.eatout)
+  - p.school_children_eatout * (chooser.num_travel_active_pre_driving_age_school_kids * alt.eatout)
+  - p.preschoolers_eatout * (chooser.num_travel_active_pre_school_kids * alt.eatout)
+  - p.school_children_social * (chooser.num_travel_active_pre_driving_age_school_kids * alt.social)
+  - p.preschoolers_social * (chooser.num_travel_active_pre_school_kids * alt.social)
+  - p.part_time_workers_othdiscr * (chooser.num_travel_active_part_time_workers * alt.othdiscr)
+  - p.university_students_othdiscr * (chooser.num_travel_active_university_students * alt.othdiscr)
+  - p.driving_age_students_othdiscr * (chooser.num_travel_active_driving_age_students * alt.othdiscr)
+  - p.preschoolers_othdiscr * (chooser.num_travel_active_pre_school_kids * alt.othdiscr)
+  # cars and income
+  - p.spare_car_othmaint * ((chooser.auto_ownership > chooser.num_workers) * alt.othmaint)
+  - p.income_over_100k_othmaint * ((chooser.income > 100000) * alt.othmaint)
+  - p.income_under_30k_eatout * ((chooser.income < 30000) * alt.eatout)
+  - p.income_30k_to_60k_othmaint * ((30000 <= chooser.income < 60000) * alt.othmaint)
+  - p.income_under_30k_othdiscr * ((chooser.income < 30000) * alt.othdiscr)
+  - p.income_30k_to_60k_othdiscr * ((30000 <= chooser.income < 60000) * alt.othdiscr)
+  # destination choice logsums from home
+  - p.accessibility_two_shopping * (chooser.shopping_accessibility * (alt.num_joint_tours == 2) * alt.shopping)
+  - p.accessibility_othmaint * (chooser.shopping_accessibility * alt.othmaint)
+  - p.accessibility_othdiscr * (chooser.othdiscr_accessibility * alt.othdiscr)
+  # parties by the tour's purpose
+  - p.children_shopping * alt.children_shopping
+  - p.children_othmaint * alt.children_othmaint
+  - p.children_eatout * alt.children_eatout
+  - p.children_social * alt.children_social
+  - p.children_othdiscr * alt.children_othdiscr
+  - p.mixed_shopping * alt.mixed_shopping
+  - p.mixed_othmaint * alt.mixed_othmaint
+  - p.mixed_eatout * alt.mixed_eatout
+  - p.mixed_social * alt.mixed_social
+  - p.mixed_othdiscr * alt.mixed_othdiscr
+  # parties by who is going out today
+  - p.full_time_workers_adult_party * (chooser.num_travel_active_full_time_workers * alt.adult_parties)
+  - p.part_time_workers_adult_party * (chooser.num_travel_active_part_time_workers * alt.adult_parties)
+  - p.university_students_adult_party * (chooser.num_travel_active_university_students * alt.adult_parties)
+  - p.nonworkers_adult_party * (chooser.num_travel_active_non_workers * alt.adult_parties)
+  - p.retirees_adult_party * (chooser.num_travel_active_retirees * alt.adult_parties)
+  - p.driving_age_students_adult_party * (chooser.num_travel_active_driving_age_students * alt.adult_parties)
+  - p.school_children_children_party * (chooser.num_travel_active_pre_driving_age_school_kids * alt.children_parties)
+  - p.part_time_workers_mixed_party * (chooser.num_travel_active_part_time_workers * alt.mixed_parties)
+  - p.driving_age_students_mixed_party * (chooser.num_travel_active_driving_age_students * alt.mixed_parties)
+  - p.school_children_mixed_party * (chooser.num_travel_active_pre_driving_age_school_kids * alt.mixed_parties)
+  - p.preschoolers_mixed_party * (chooser.num_travel_active_pre_school_kids * alt.mixed_parties)
+  - p.no_car_mixed_party * ((chooser.auto_ownership == 0) * alt.mixed_parties)
+  - p.cars_short_mixed_party * ((chooser.auto_ownership < chooser.num_workers) * alt.mixed_parties)
+  - p.income_over_100k_children_party * ((chooser.income > 100000) * alt.children_parties)
+  - p.income_over_100k_mixed_party * ((chooser.income > 100000) * alt.mixed_parties)
+  # the half hours two members are both free
+  - p.overlap_adult_party * (log(1 + chooser.time_window_overlap_adult) * alt.adult_parties)
+  - p.overlap_children_party * (log(1 + chooser.time_window_overlap_child) * alt.children_parties)
+  - p.overlap_mixed_party * (log(1 + chooser.time_window_overlap_adult_child) * alt.mixed_parties)
+# a party needs two members going out who fit it
+availability:
+  alt: |-
+    (alt.adult_parties == 0 or chooser.num_travel_active_adults >= 2)
+    and (alt.children_parties == 0 or chooser.num_travel_active_children >= 2)
+    and (alt.mixed_parties == 0 or (chooser.num_travel_active_adults >= 1 and chooser.num_travel_active_children >= 1))

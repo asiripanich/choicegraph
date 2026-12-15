@@ -1,0 +1,36 @@
+# SANDAG ABM3's telecommute_frequency.csv.
+# The constants for 2016, 2020, 2025, 2035 and 2050 are left out: they don't apply to 2022.
+model: telecommute_frequency
+unit: persons
+filter: chooser.work_zone >= 0
+coefficients: telecommute_frequency.csv
+alternatives: [No_Telecommute, 1_day_week, 2_days_week, 3_days_week, 4_days_week]
+utilities:
+- p.HasChildren0to5[alt] * (household.num_young_children > 0)
+- p.HasChildren6to12[alt] * (household.num_children_6_to_12 > 0)
+- p.OneAdultInHH[alt] * (household.num_adults == 1)
+- p.coef_Female_1234day[alt] * chooser.female
+- p.coef_PartTimeWorker_1234day[alt] * (chooser.pemploy == 2)
+- p.Income60to100k[alt] * (60000 <= household.income <= 100000)
+- p.Income100to150k[alt] * (100000 <= household.income <= 150000)
+- p.Income150kplus[alt] * (household.income > 150000)
+- p.b_0Autos[alt] * (household.auto_ownership == 0)
+- p.b_1Auto[alt] * (household.auto_ownership == 1)
+- p.b_3plusAutos[alt] * (household.auto_ownership >= 3)
+- p.DistanceToWork[alt] * chooser.distance_to_work
+- p.coef_accomodation_1234day[alt] * (chooser.naics_code == 721)
+- p.coef_agriculture_1234day[alt] * (chooser.naics_code == 11)
+- p.business_srv[alt] * (chooser.naics_code == 54)
+- p.construction[alt] * (chooser.naics_code == 23)
+- p.coef_education_1234day[alt] * (chooser.naics_code == 61)
+- p.entertainment[alt] * (chooser.naics_code == 71)
+- p.coef_food_srv_1234day[alt] * (chooser.naics_code == 722)
+- p.government[alt] * (chooser.naics_code == 92)
+- p.coef_healthcare_1234day[alt] * (chooser.naics_code == 62)
+- >-
+  p.manufacturing[alt] * (chooser.naics_code == 31 or chooser.naics_code == 32 or chooser.naics_code == 33)
+- p.mgmt_srv[alt] * (chooser.naics_code == 55)
+- p.military[alt] * (chooser.naics_code == 9000)
+- p.retail[alt] * (chooser.naics_code == 44 or chooser.naics_code == 45)
+- p.asc[alt]
+- p.split_2_3_days_constant[alt] * log(0.5)

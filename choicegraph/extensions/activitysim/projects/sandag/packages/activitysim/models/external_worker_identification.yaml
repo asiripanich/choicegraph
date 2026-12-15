@@ -1,0 +1,25 @@
+# SANDAG ABM3's external_worker_identification.csv: which workers work outside the region.
+# The external.nearest_station step finds each zone's nearest station on the region's edge.
+# The constant for years before 2021 (PRE_COVID) is left out. So is coef_part_time: ABM3
+# compares a true or false column with the text 'TRUE', so its term is always 0.
+model: external_worker_identification
+unit: persons
+filter: chooser.is_out_of_home_worker
+coefficients: external_worker_identification.csv
+prepare:
+  derived:
+    dist_to_external_zone: household.home_zone.dist_to_external_zone
+    nearest_external_work: household.home_zone.closest_external_zone.external_work
+alternatives: [work_external, work_internal]
+utilities:
+- p.coef_dist_to_nearest_ext_station[alt] * chooser.dist_to_external_zone
+- >-
+  p.coef_size_of_nearest_ext_station[alt] * log(1 + chooser.nearest_external_work)
+- p.coef_dist_lt_2p5[alt] * (chooser.dist_to_external_zone < 2.5)
+- p.coef_inc_lt15[alt] * (household.income < 15000)
+- p.coef_inc_15_25[alt] * (household.income >= 15000 and household.income < 25000)
+- p.coef_inc_25_50[alt] * (household.income >= 25000 and household.income < 50000)
+- p.coef_inc_150_250[alt] * ((household.income >= 150000) * (household.income < 250000))
+- p.coef_inc_250plus[alt] * (household.income >= 250000)
+- p.asc_external_worker[alt]
+- p.calib[alt]

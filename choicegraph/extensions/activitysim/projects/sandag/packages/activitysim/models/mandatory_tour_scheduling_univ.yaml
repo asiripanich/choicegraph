@@ -1,0 +1,88 @@
+# SANDAG ABM3's tour_scheduling_university.csv: the half hours (1 to 48) a university student's
+# school tour starts and ends in, against a usual start in 11 (8:00 to 8:30) and length of 8
+# (4 hours), up to a limit. ABM3 has more terms for a first school tour with a work tour after
+# it. They never apply, for work comes first when a person makes both; left out.
+model: mandatory_tour_scheduling_univ
+type: mnl
+unit: tours
+filter: chooser.tour_type == 'school' and person.is_university
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
+alternatives_from: tdd_alts
+coefficients: mandatory_tour_scheduling_univ.csv
+prepare:
+  python: waits.ride_hail_draws
+  adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
+  derived:
+    # what the tour mode logsum reads (tour_mode_choice.yaml); the periods and the duration
+    # come from each alternative (logsum_inputs), and no vehicle is allocated yet
+    tour_purpose: "'univ'"
+    origin: person.home_zone_id
+    is_joint: "False"
+    is_atwork_subtour: "False"
+    parent_tour_mode: "''"
+    escortees: "0"
+    num_participants: "1"
+    free_parking_available: "False"
+    age: person.age
+    female: person.female
+    ptype: person.ptype
+    income: person.household.income
+    hhsize: person.household.hhsize
+    num_adults: person.household.num_adults
+    auto_ownership: person.household.auto_ownership
+    ebike_owner: person.household.ebike_owner
+    district27: person.household.home_zone.district27
+    owns_transponder: where(person.household.transponder_ownership == True, True, False)
+    has_transit_pass: where(person.transit_pass_subsidy == True or person.transit_pass_ownership == True, True, False)
+    op_cost_1: "32.5"
+    op_cost_2: "32.5"
+    op_cost_3: "32.5"
+    time_factor: person.time_factor_nonwork
+attributes:
+  leaves_early: clip(11 - alt.start, 0, 8)
+  leaves_late: clip(alt.start - 11, 0, 22)
+  short: clip(8 - alt.duration, 0, 6)
+  long: clip(alt.duration - 8, 0, 28)
+  first_of_several: chooser.tour_count > 1 and chooser.tour_num == 1   # the next is a school tour too
+alternatives: [tdd]
+utilities:
+- p.mode_choice_logsum * logsum.tour_mode_choice
+- p.income_under_25k_leaves_early * person.is_income_less25K * leaves_early
+- p.income_under_25k_short * person.is_income_less25K * short
+- p.income_60k_to_120k_leaves_late * person.is_income_60K_to_120K * leaves_late
+- p.income_60k_to_120k_long * person.is_income_60K_to_120K * long
+- p.income_over_120k_leaves_late * person.is_income_greater120K * leaves_late
+- p.age_41_plus_leaves_late * (chooser.age >= 41) * leaves_late
+- p.age_41_plus_short * (chooser.age >= 41) * short
+- p.distance_leaves_early * person.distance_to_school * leaves_early
+- p.distance_leaves_late * person.distance_to_school * leaves_late
+- p.distance_short * person.distance_to_school * short
+- p.distance_long * person.distance_to_school * long
+- p.distance_short_sqrt * person.distance_to_school * sqrt(short)
+- p.another_school_tour_leaves_late * first_of_several * leaves_late
+- p.another_school_tour_short * first_of_several * short
+- p.another_school_tour_long * first_of_several * long
+- p.later_tour_short * (chooser.tour_num > 1) * short
+- p.later_tour_long * (chooser.tour_num > 1) * long
+- p.start_before_9_each * clip(9 - alt.start, 0, 6)
+- p.start_before_10 * (alt.start < 10)
+- p.start_10 * (alt.start == 10)
+- p.start_12 * (alt.start == 12)
+- p.start_after_12 * (alt.start > 12)
+- p.start_after_13_sqrt * sqrt(clip(alt.start - 13, 0, 20))
+- p.end_before_24_each * clip(24 - alt.end, 0, 12)
+- p.end_before_25 * (alt.end < 25)
+- p.end_25 * (alt.end == 25)
+- p.end_27 * (alt.end == 27)
+- p.end_after_27 * (alt.end > 27)
+- p.end_after_28_each * clip(alt.end - 28, 0, 19)
+- p.end_after_28_sqrt * sqrt(clip(alt.end - 28, 0, 19))
+- p.length_under_9_each * clip(9 - alt.duration, 0, 7)
+- p.length_under_10 * (alt.duration < 10)
+- p.length_over_10 * (alt.duration > 10)
+- p.length_over_11_sqrt * sqrt(clip(alt.duration - 11, 0, 25))
+availability:
+  tdd: tt.fits
+logsum_inputs:
+  tour_mode_choice: {out_period: alt.out_period, in_period: alt.in_period, duration: alt.logsum_duration}
