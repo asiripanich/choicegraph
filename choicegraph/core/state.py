@@ -12,8 +12,9 @@ that is small and not tables in run.json under "state":
     state/chains/<n>.parquet                 key, pos: the last choice of each chain
     run.json state.upto                      the step the run stopped before (run_until), or null
     run.json state.skim_versions             the skim versions written, reopened from their folders
+    run.json state.reads, state.steps        what the steps run so far read (core.resume), checked on resume
 
-Not saved: the loop's averaged matrices (a run resumed inside a loop restarts the loop) and
+Not saved: the loop's averaged matrices (a checkpoint inside a loop cannot be carried on from) and
 random streams (a draw depends only on the seed, the step and the chooser).
 """
 
@@ -27,6 +28,7 @@ import numpy as np
 import polars as pl
 
 from ..timetable import Timetable
+from . import resume
 
 if TYPE_CHECKING:
     from .project import Project
@@ -62,6 +64,8 @@ def write(project: Project, folder: Path) -> dict:
         pl.DataFrame({"key": list(last), "pos": list(last.values())}).write_parquet(state / "chains" / f"{n}.parquet")
         chains.append(list(key))
     return {
+        **(resume.record(project) if project._upto is not None else {}),
+        "mode": project._mode,
         "upto": project._upto,
         "ran": [list(r) for r in project._ran],
         "extra": extra,

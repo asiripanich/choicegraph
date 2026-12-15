@@ -89,6 +89,7 @@ class SkimVersion:
     folder: Path
     digest: str
     store: Skims  # the opened SkimStore
+    borrowed: bool = False  # reopened from a saved run's folder: this catalog never deletes it
 
 
 class SkimCatalog:
@@ -130,7 +131,8 @@ class SkimCatalog:
         if keep is not None:
             old, self._versions[year] = self._versions[year][:-keep], self._versions[year][-keep:]
             for v in old:
-                shutil.rmtree(v.folder)  # a version this catalog wrote, under the run folder
+                if not v.borrowed:
+                    shutil.rmtree(v.folder)  # a version this catalog wrote, under the run folder
         return version
 
     def version_records(self) -> dict[int, list[dict]]:
@@ -157,7 +159,7 @@ class SkimCatalog:
                     problems.append(f"{year}: skim version {v['iteration']} in {folder} has changed since the run")
                 else:
                     self._versions.setdefault(int(year), []).append(
-                        SkimVersion(int(v["iteration"]), folder, v["digest"], SkimStore(folder))
+                        SkimVersion(int(v["iteration"]), folder, v["digest"], SkimStore(folder), borrowed=True)
                     )
         return problems
 
