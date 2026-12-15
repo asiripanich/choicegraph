@@ -42,7 +42,6 @@ import polars as pl
 from .._yaml import load_yaml
 from ..data import DataError
 from ..engine import CompiledModel, compile_model, keeping_sample_rows
-from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
 from ..spec import (
@@ -63,6 +62,7 @@ from ..spec import (
     utility_terms,
 )
 from . import expr as cexpr
+from .extensions import find_spec_type
 from .capacity import Capacity, CapacityResult, balance
 from .match import Match, stable_match
 from .reasons import keep_mask
@@ -298,53 +298,45 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
     return model
 
 
-@dataclass
-class JointModel:
-    """A `type: joint` spec on the core (CDAP): one alternative for every member of a
-    group at once. Its member, overflow and group option models are spec files beside it."""
+class ExtensionModel:
+    """A spec of `type: <extension>.<type>`: a model the core cannot run itself. The
+    extension names the type in its `SPEC_TYPES` and the class loads it (`load`), says
+    what the core needs to check and compile it, and runs it through a model kind."""
 
-    spec: JointSpec
-    member: ChoiceModel
-    overflow: ChoiceModel | None = None
-    option: ChoiceModel | None = None
+    name: str
+    choosers: str
+    SCHEMA: dict  # JSON Schema of the spec file, for `choicegraph schema` and the file checks
+
+    @classmethod
+    def load(cls, path: Path) -> "ExtensionModel":
+        raise NotImplementedError
+
+    def compile(self):
+        """The compiled model."""
+        raise NotImplementedError
 
     def parts(self) -> list[ChoiceModel]:
-        """The member, overflow and group option models."""
-        return [self.member, *(m for m in (self.overflow, self.option) if m is not None)]
+        """The named-alternative models this one is built from, to check their expressions."""
+        return []
 
-    @property
-    def name(self) -> str:
-        return self.spec.name
+    def specs(self) -> list:
+        """Every spec object that names a coefficients file, for a project's overlay."""
+        return []
 
-    @property
-    def choosers(self) -> str:
-        return self.member.choosers
+    def filled_by_kind(self) -> set[str]:
+        """Columns of the choosers that the model kind fills in before the model runs."""
+        return set()
 
-
-def _load_joint(path: Path) -> JointModel:
-    spec = load_joint_spec(path)
-
-    def part(ref, key):
-        file = path.parent / ref
-        if file.suffix not in (".yaml", ".yml") or not file.exists():
-            raise SpecError(
-                f"{spec.name}: {key} names a spec file beside {path.name}, "
-                f"e.g. {key}: cdap_indiv.yaml; {ref!r} is not one"
-            )
-        return load_spec(file)
-
-    member = part(spec.member_model, "member_model")
-    overflow = part(spec.overflow_model, "overflow_model") if spec.overflow_model else None
-    option_ref = spec.option.member_model if spec.option else None
-    option = part(option_ref, "group_option.member_model") if option_ref else None
-    for key, other in (("overflow_model", overflow), ("group_option.member_model", option)):
-        if other is not None and other.choosers != member.choosers:
-            raise SpecError(f"{spec.name}: {key} chooses for {other.choosers}, member_model for {member.choosers}")
-    return JointModel(spec, member, overflow, option)
+    def check(self, known: set[str] | None, key: str | None) -> tuple[list[str], list[str], set[str]]:
+        """For `lint` and the graph: lines describing the model, problems with the spec
+        against the chooser entity's columns (`known`) and its `key` (None when the
+        entity is not declared), and the chooser columns the spec reads."""
+        return [], [], set()
 
 
 def load_model(path: str | Path, filter: str | None = None, name: str | None = None):
-    """An EntityChoice (plan grammar), a JointModel (type: joint) or a ChoiceModel (named alternatives).
+    """An EntityChoice (plan grammar), an extension's model (type: <extension>.<type>) or a
+    ChoiceModel (named alternatives).
     filter and name: an extension model's chooser filter and name, for a ChoiceModel only.
     A spec error names the file and line it points at."""
     path = Path(path)
@@ -354,12 +346,11 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
 
 def _load_model(path: Path, filter: str | None, name: str | None):
     raw = load_yaml(path.read_text())
-    if (filter is not None or name is not None) and (
-        raw.get("type") == "joint" or ("chooser" in raw and "utility" in raw)
-    ):
+    own = isinstance(raw, dict) and "." in str(raw.get("type", ""))  # an extension's own type of spec
+    if (filter is not None or name is not None) and (own or ("chooser" in raw and "utility" in raw)):
         raise SpecError(f"{path.name}: filter: from the extension's model needs a spec with named alternatives")
-    if isinstance(raw, dict) and raw.get("type") == "joint":
-        return _load_joint(path)
+    if own:
+        return find_spec_type(raw["type"]).load(path)
     if "chooser" in raw and "utility" in raw:
         model = parse_entity_choice(raw, str(path))
         if model.spec.coefficients:
@@ -368,14 +359,9 @@ def _load_model(path: Path, filter: str | None, name: str | None):
     return load_spec(path, filter, name)
 
 
-def compile_any(model, submodels: dict | None = None) -> CompiledModel | CompiledJoint:
-    if isinstance(model, JointModel):
-        return compile_joint(
-            model.spec,
-            compile_model(model.member),
-            overflow=compile_model(model.overflow) if model.overflow else None,
-            option=compile_model(model.option) if model.option else None,
-        )
+def compile_any(model, submodels: dict | None = None):
+    if isinstance(model, ExtensionModel):
+        return model.compile()
     if isinstance(model, EntityChoice):
         return compile_model(model.spec, getattr(model, "inline_parameters", None))
     return compile_model(model, submodels=submodels or None)
@@ -397,7 +383,7 @@ class ChoiceResult:
     reasons: pl.DataFrame | None = None  # None: this kind of model records none; empty: log: reasons: kept none
     capacity: CapacityResult | None = None
     alt_ids: np.ndarray | None = None
-    groups: pl.DataFrame | None = None  # joint: each group's combination and whether it took the group option
+    groups: pl.DataFrame | None = None  # a model that chooses for groups: each group's pick
     shadow: pl.DataFrame | None = None  # shadow pricing: segment, zone, target, modelled, value, iterations, converged
     margin: np.ndarray | None = None  # method: eet: how far ahead of the runner-up each choice came
 
@@ -1024,57 +1010,3 @@ def _price_coef(model: EntityChoice, compiled: CompiledModel, bound, price: str)
     if b0 >= 0:
         raise SpecError(f"{model.name}: the price coefficient {key} must be negative for balance: price")
     return b0
-
-
-def run_joint(
-    model: JointModel, compiled, ctx, members: pl.DataFrame, *, year: int, streams: RandomStreams, kind: str = "micro"
-) -> ChoiceResult:
-    """Every group's members choose together; one logged row per member, keyed by member,
-    with the member's marginal probability of its alternative and the group's logsum."""
-    sp = model.spec
-    if kind != "micro":
-        raise SpecError(f"{sp.name}: type: joint draws one combination per group, so it runs in micro mode only")
-    for col in (sp.group, sp.member):
-        if col not in members.columns:
-            raise SpecError(f"{sp.name}: joint choice reads {model.choosers}.{col}, which is missing")
-    members = members.filter(pl.col(sp.group).is_not_null())
-    labels = list(sp.member_alternatives)
-    if not members.height:
-        none = np.array([], dtype=np.int64)
-        return ChoiceResult(
-            sp.name,
-            model.choosers,
-            none,
-            none,
-            none.astype(float),
-            none.astype(float),
-            none.astype(float),
-            kind,
-            labels=labels,
-        )
-    bound = compiled.bind(ctx, members)
-    eet = METHOD.get() == "eet"
-    chosen, groups = bound.choose(streams.step(f"{sp.name}@{year}"), METHOD.get())
-    P = bound.member_probabilities()
-    t = (
-        chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"), *(["margin"] if eet else []))
-        .join(P, on=[sp.group, sp.member])
-        .join(bound.logsums(), on=sp.group, how="left")
-        .join(members.select(sp.member, *(["weight"] if "weight" in members.columns else [])), on=sp.member)
-    )
-    option = t["_member_alt"].replace_strict({a: i for i, a in enumerate(labels)}, return_dtype=pl.Int64).to_numpy()
-    prob = t.select(pl.coalesce([pl.when(pl.col("_member_alt") == a).then(pl.col(a)) for a in labels]))
-    w = t["weight"].to_numpy().astype(float) if "weight" in t.columns else np.ones(t.height)
-    return ChoiceResult(
-        sp.name,
-        model.choosers,
-        t[sp.member].to_numpy().astype(np.int64),
-        option,
-        prob.to_series().to_numpy().astype(float),
-        t["logsum"].fill_null(0.0).to_numpy(),
-        w,
-        kind,
-        labels=labels,
-        groups=groups,
-        margin=t["margin"].to_numpy() if eet else None,
-    )
