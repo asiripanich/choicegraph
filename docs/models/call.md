@@ -70,7 +70,7 @@ shadow price or the price premium the run would settle on. Shadow prices of the
 ## Model kinds
 
 A step whose spec the project owns but whose code an extension runs (`kind:`) is called
-when the kind says it is one plain choice per chooser underneath (`Kind(plain=True)`). Three of
+when the kind says it is one plain choice per chooser underneath (`Kind(plain=True)`). Four of
 ActivitySim's are:
 
 | kind | what the call scores |
@@ -78,6 +78,7 @@ ActivitySim's are:
 | `activitysim.start_end` | the `<start>_<end>` choice; writing the tours' hours is left out |
 | `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots |
 | `activitysim.location` | the destination choice, with the shadow prices the run settled on |
+| `activitysim.generation` | the frequency choice (mandatory, non-mandatory, joint tour frequency): its probabilities and shares; the tour rows the step makes are left out and the world is not touched |
 
 `shadow=` says which prices a call on a `location` step scores with: `"run"` (the default)
 the prices the run saved, in `result.shadow` or `shadow_prices/<model>_<year>.parquet` of a
@@ -93,9 +94,39 @@ given `shadow=` is an error.
 A kind with a hook, `Kind(scores=hook)`, supplies what the call binds beyond the spec: the
 hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
 
-Kinds that make rows or draw in rounds (participation, stops, departures, tour
-generation, allocation by occupancy, origin-destination pairs) still raise the
-"no single-model scoring yet" error; a later PR takes the rounds.
+Kinds that make the rows they choose among or draw in rounds (participation, stops,
+departures, leg departures, allocation by occupancy, origin-destination pairs) still raise the
+"no single-model scoring yet" error; stops, departures and leg departures wait until calibration needs them.
+
+### Models that choose in rounds
+
+A scheduling model (`sequence:` with a `timetable:`: tour start and end, joint tours,
+at-work subtours) chooses round by round, and each round sees the windows and the last
+choice the rounds before filled. So its rounds cannot be scored one at a time from the
+tables. A call runs the step's own round loop on a copy of the windows and chains, takes
+each round's bound model, reads what was asked of it (utilities, probabilities, shares,
+logsums, terms) and lets it go. The project's windows, chains, tables and choice log are
+not touched, and calling twice gives the same answer.
+
+![A call runs the round loop on a copy](call-rounds.svg)
+
+- **The step must have run**, so the log holds its choices (a finished run, a loaded one, or a live project that has run past the step). The windows hold every step's choices, so they
+  are first set back to what the steps of the year before this one left, by putting their
+  logged choices into empty windows (and chains), and each round then takes the logged
+  choice. `with_coefficients` scores the run's own history under other coefficients, which
+  is what calibrating one model needs: a second tour has no chance on hours its logged first
+  tour fills. A project stopped before the step (`run_until`) is refused with a message that says so; drawing
+  the earlier rounds on scratch state is not built.
+- **A `sequence:` without a timetable** (vehicle type: each vehicle's `prepare:` counts the household's
+  vehicles chosen so far) keeps each round's choice on the chooser rows. The call empties the `keep:`
+  columns of the logged choosers on scratch tables, runs the step's rounds, each taking its logged choice and
+  keeping it for the next, and puts the tables back. A kept column that the input data held before the
+  step is emptied too, not restored to what it held. `choosers` are the rows as the run ended, without the
+  `prepare:` columns, which each round makes afresh.
+- Each call replays the rounds again: nothing is kept for re-scoring (`kept_mb` is 0), so a
+  `with_coefficients` costs a replay. A round's cells are in memory one round (or chunk) at a time.
+- A forced choice of a sampled destination model would need to be in the sample the run drew;
+  rounds with `alternatives_from` a table of start and end hours are not sampled.
 
 ## Changing coefficients
 

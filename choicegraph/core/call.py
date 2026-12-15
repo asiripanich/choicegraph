@@ -74,6 +74,12 @@ class ModelCall:
         return bool(self.spec.alternatives_from) and self.spec.sample is None and self.entity is None
 
     @functools.cached_property
+    def _replayed(self) -> bool:
+        """A model that chooses in rounds, each seeing what the rounds before chose: scored by
+        running its round loop on scratch state (core.replay), not by one bind."""
+        return self.spec.sequence is not None
+
+    @functools.cached_property
     def _key(self) -> str:
         return self.project.declarations.entities[self.spec.choosers].key
 
@@ -134,6 +140,8 @@ class ModelCall:
             return
         found = later_writes(p.declarations, g.touched, at)
         found.pop(f"{self.spec.choosers} rows", None)  # more rows of the chooser table: only the logged ones are scored
+        if self._replayed:  # the windows the model read are put back from the log's choices (core.replay)
+            found = {k: v for k, v in found.items() if not k.endswith(" time windows")}
         if found:
             shown = "; ".join(
                 f"{name} (written by {', '.join(sorted(set(steps)))})" for name, steps in sorted(found.items())
@@ -160,10 +168,22 @@ class ModelCall:
         with self._skims_as_read():
             if self.entity is not None:
                 return self._entity_inputs(ctx, snap, logged)
-            rows = p._prepare(model, ctx, snap)
+            plain_rounds = self._replayed and model.sequence is not None and model.sequence.timetable is None
+            # rounds without a timetable prepare their rows afresh each round (core.replay), so none are made here
+            rows = ctx.table(model.choosers) if plain_rounds else p._prepare(model, ctx, snap)
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
                 rows = rows.join(logged, on=self._key, how="semi", maintain_order="left")
             data = snap.context(model.choosers, choosers=rows, table=ctx.table)
+            alts = model.alternatives_from
+            if (
+                alts
+                and model.alternatives_table is None
+                and alts in p.declarations.entities
+                and alts not in data.tables
+            ):
+                data = data.with_table(alts, ctx.table(alts), p.declarations.entities[alts].key)  # as a run adds it
+            if self._replayed:  # the rounds bind each group themselves, with the windows they have then
+                return data, rows, None
             problems = data.check(rows, model.requires(), set(self.compiled.submodels))
             if problems:
                 raise DataError(f"{model.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
@@ -257,12 +277,21 @@ class ModelCall:
         for part in self._pieces(rows):
             yield self._bind(part)
 
+    def _each(self, make, keys=None) -> list:
+        """make(bound) for each bound part of the call, in order: the one bound model, the chunks of
+        a streamed one, or each round of a model that chooses in rounds."""
+        if self._replayed:
+            from .replay import replay
+
+            return replay(self, make)
+        return [make(b) for b in self._parts(keys)]
+
     def _scored_keys(self, keys) -> np.ndarray | None:
         """The keys asked for, checked against the choosers the model scores."""
         if keys is None:
             return None
         asked = np.unique(np.atleast_1d(np.asarray(keys)))
-        have = self._prepared[1][self._key].to_numpy() if self._streamed else self._bound.ids
+        have = self._prepared[1][self._key].to_numpy() if self._streamed or self._replayed else self._bound.ids
         missing = np.setdiff1d(asked, have)
         if missing.size:
             raise DataError(f"{self.spec.name}: no chooser with key {missing[0]} among the rows it scores")
@@ -270,7 +299,7 @@ class ModelCall:
 
     def _guard(self, keys) -> None:
         """utilities() and probabilities() of a streamed model for every chooser may not fit in memory."""
-        if self._streamed and keys is None:
+        if self._streamed and not self._replayed and keys is None:
             cells = self._prepared[1].height * len(self._probe.alt_names)
             if cells > MAX_CELLS:
                 raise DataError(
@@ -282,11 +311,18 @@ class ModelCall:
     @property
     def choosers(self) -> pl.DataFrame:
         """The chooser rows the model scores: the table with its prepare: columns, after its filter."""
-        return self._prepared[1] if self._streamed else self._bound.choosers
+        return self._prepared[1] if self._streamed or self._replayed else self._bound.choosers
 
     @property
     def alternatives(self) -> list:
         """The alternatives' names (a destination model's zone ids)."""
+        if self._replayed:
+            data, _, _ = self._prepared
+            table, name = self.spec.alternatives_table, self.spec.alternatives_from
+            assert name is not None
+            if table is not None:
+                return list(table[name])
+            return list(data.table(name)[data.id_column(name)])
         return list((self._probe if self._streamed else self._bound).alt_names)
 
     # ---------------------------------------------------------------- results
@@ -308,7 +344,7 @@ class ModelCall:
     def _frames(self, make, keys) -> pl.DataFrame:
         """make(bound) for each bound part, as one table, for the choosers asked for."""
         keys = self._scored_keys(keys)
-        out = [self._only(make(b), keys) for b in self._parts(keys)]
+        out = [self._only(part, keys) for part in self._each(make, keys)]
         return out[0] if len(out) == 1 else pl.concat(out)
 
     def utilities(self, nests: bool = False, keys=None) -> pl.DataFrame:
@@ -395,7 +431,7 @@ class ModelCall:
                 cols["var"] = w[rows] ** 2 * P * (1 - P)
             return pl.DataFrame(cols).filter(pl.col("weight") > 0).group_by([*groups, "alternative"]).agg(sums)
 
-        parts = [make(b) for b in self._parts()]
+        parts = self._each(make)
         out = parts[0] if len(parts) == 1 else pl.concat(parts).group_by([*groups, "alternative"]).agg(sums)
         return groups, out
 
@@ -478,10 +514,18 @@ class ModelCall:
         out = []
         for k in np.atleast_1d(keys):
             self._scored_keys(k)
-            b = next(b for b in self._parts([k]) if (b.ids == k).any())
-            one = b.explain(int(k))
-            if b.spec.alternatives_from:  # explain names a zone as text; the results name it as its id is stored
-                one = one.with_columns(pl.col("alternative").cast(pl.Series(np.asarray(b.alt_ids).ravel()[:1]).dtype))
+
+            def explain(b: BoundModel, k=k):
+                if not (b.ids == k).any():
+                    return None
+                one = b.explain(int(k))
+                if b.spec.alternatives_from:  # explain names a zone as text; the results name it as its id is stored
+                    one = one.with_columns(
+                        pl.col("alternative").cast(pl.Series(np.asarray(b.alt_ids).ravel()[:1]).dtype)
+                    )
+                return one
+
+            one = next(o for o in self._each(explain, [k]) if o is not None)
             out.append(one.with_columns(key=pl.lit(int(k), dtype=pl.Int64)).rename({"contribution": "value"}))
         return pl.concat(out).select("key", pl.all().exclude("key"))
 
@@ -504,7 +548,7 @@ class ModelCall:
         nothing is kept and the new call binds afresh."""
         new, table = coef_edit.edit(self.compiled, changes)
         out = ModelCall(self.project, self.package, self.step, self.year, self.spec, new, self.entity, self.shadow)
-        if self._streamed:
+        if self._streamed or self._replayed:  # bound in chunks or rounds: scored afresh, with nothing kept
             return out
         old, now = self._bound, None
         shape = lambda c: ([(t.coef, t.source) for a in c.spec.alternatives for t in a.terms], sorted(c.spec.effective))
@@ -522,7 +566,7 @@ class ModelCall:
     def kept_mb(self) -> float:
         """Megabytes of values kept for re-scoring after a coefficient change (none for a
         destination model scored in chunks)."""
-        return 0.0 if self._streamed else self._bound.kept_mb
+        return 0.0 if self._streamed or self._replayed else self._bound.kept_mb
 
     def save_coefficients(self, path: str | Path) -> Path:
         """Write the coefficients as a CSV in the layout specs read (name, index, value, one
@@ -556,7 +600,7 @@ def open_call(
         if model.match is not None:
             raise SpecError(f"{pkg.name}.{step.label}: a choice with match: has no single-model scoring yet")
         entity, model = model, model.spec
-    if not isinstance(model, ChoiceModel) or model.sequence is not None or not plain_kind:
+    if not isinstance(model, ChoiceModel) or not plain_kind:
         what = kind or type(model).__name__
         raise SpecError(f"{pkg.name}.{step.label}: {what} has no single-model scoring yet")
     if year is None:

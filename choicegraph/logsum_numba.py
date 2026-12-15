@@ -1,14 +1,17 @@
 """A logsum plan as a Numba kernel: the plan-to-code half of the compiled logsums.
 
-`kernel(plan)` writes one Python function for the model and compiles it with Numba. The
-function loops over pairs, and threads run it on every core. For each pair it reads each
+`kernel(plan)` writes Python source for the model and compiles it with Numba: one small
+function for each alternative's utility and one loop over pairs, which threads run on
+every core. Numba and LLVM take far longer over one large function than over many small
+ones, and over a conditional expression (`1.0 if a < b else 0.0`, two blocks and a name
+assigned in both) than over `np.float64(a < b)`, so the source avoids both. For each pair it reads each
 skim it needs once, works out the utilities in the NumPy engine's order and writes one logsum; it
 makes no arrays. A value only one alternative uses is worked out only when the
 alternative is available, so the skims of an unavailable mode are never read.
 
 The source is kept in the kernels folder of the cache (see `_cache`) under a name made
 from its own text, and Numba keeps the machine code in its folder beside it, so a model
-compiles once on a machine: about 10 s for a 21-mode nested logit, then well under a
+compiles once on a machine: about 17 s for a 21-mode nested logit, then well under a
 second to load.
 
 Numba compiles a kernel when it is first called, for the types of the arrays it is given.
@@ -25,6 +28,7 @@ import hashlib
 import importlib.util
 import logging
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -44,7 +48,9 @@ from .logsum_plan import LogsumInputs, LogsumPlan, Value
 _HEADER = '''"""Written by choicegraph.logsum_numba; do not edit."""
 import numpy as np
 from numba import njit
+'''
 
+_LOOP = """
 
 @njit(cache=True, nogil=True, error_model="numpy")
 def logsums(first, last, row, zone, orig, dest, group, R, Z, B, S, out):
@@ -55,7 +61,7 @@ def logsums(first, last, row, zone, orig, dest, group, R, Z, B, S, out):
         o = orig[i]
         d = dest[z]
         g = group[i]
-'''
+"""
 
 
 class _Writer(ValueWriter):
@@ -83,21 +89,42 @@ class _Writer(ValueWriter):
         return f"np.float64(S[{leg}][{at}])"
 
     # ---- the loop body ---------------------------------------------------
-    def body(self) -> list[str]:
-        plan, alts = self.plan, []
-        for j, alt in enumerate(plan.alternatives):
-            block = [f"# {alt.name}"]
+    def body(self) -> tuple[list[str], list[str]]:
+        """(the functions of the alternatives, the lines of the loop body). An alternative's
+        utility is a function of its own: Numba and LLVM take longer over one large function
+        than over many small ones, so a kernel of 21 modes compiles in a fraction of the time."""
+        plan, funcs, alts = self.plan, [], []
+        written = []
+        for j, alt in enumerate(plan.alternatives):  # first, so that every shared value has its line
             ok = None if alt.available is None else self.code(alt.available)[0]
             terms = [(coef, self.code(value)[0]) for coef, value in alt.terms]
-            work = list(self.own.pop(j, [])) + ["lin = 0.0", "fix = 0.0"]
-            for coef, text in terms:
-                work.append(f"fix = fix + {text}" if coef is None else f"lin = lin + {text} * B[g, {coef}]")
-            work.append(f"u{j} = lin + fix")
-            if ok is None:
-                block += work
-            else:
-                block += [f"if {ok} != 0.0:", *("    " + w for w in work), "else:", f"    u{j} = -np.inf"]
-            alts += block
+            written.append((ok, terms))
+        shared = {line.split(" = ")[0] for line in self.top}
+        for j, (alt, (ok, terms)) in enumerate(zip(plan.alternatives, written)):
+            work = [] if ok is None else [f"if {ok} == 0.0:", "    return -np.inf"]  # before any skim is read
+            work += self.own.pop(j, [])
+            lin, fix = f"lin{j}_0", f"fix{j}_0"
+            work += [f"{lin} = 0.0", f"{fix} = 0.0"]
+            for k, (coef, text) in enumerate(terms, 1):
+                if coef is None:
+                    work.append(f"fix{j}_{k} = {fix} + {text}")
+                    fix = f"fix{j}_{k}"
+                else:
+                    work.append(f"lin{j}_{k} = {lin} + {text} * B[g, {coef}]")
+                    lin = f"lin{j}_{k}"
+            work.append(f"return {lin} + {fix}")
+            text = "\n".join(work)
+            skims = sorted({int(n) for n in re.findall(r"\bS\[(\d+)\]", text)})
+            tops = sorted(set(re.findall(r"\bv\d+\b", text)) & shared, key=lambda n: int(n[1:]))
+            text = re.sub(r"\bS\[(\d+)\]", r"S\1", text)
+            params = ", ".join(["i", "z", "o", "d", "g", "R", "Z", "B", *(f"S{n}" for n in skims), *tops])
+            funcs.append(
+                f'@njit(cache=True, nogil=True, error_model="numpy")\ndef alt{j}({params}):\n'
+                + "\n".join("    " + line for line in text.splitlines())
+                + "\n"
+            )
+            args = ", ".join(["i", "z", "o", "d", "g", "R", "Z", "B", *(f"S[{n}]" for n in skims), *tops])
+            alts += [f"# {alt.name}", f"u{j} = alt{j}({args})"]
         lines = self.top + alts
         done: dict[tuple[str, int], str] = {("alt", j): f"u{j}" for j in range(len(plan.alternatives))}
 
@@ -114,7 +141,7 @@ class _Writer(ValueWriter):
             return done[member]
 
         lines.extend(_logsumexp([node(m) for m in plan.root], "root"))
-        return lines
+        return funcs, lines
 
 
 def _sum(terms: list[str]) -> str:
@@ -142,27 +169,30 @@ def _sum(terms: list[str]) -> str:
 
 def _logsumexp(values: list[str], into: str) -> list[str]:
     """engine._logsumexp for one row: `into` = log(sum(exp(values)))."""
-    lines = [f"m = {values[0]}"]
-    for v in values[1:]:
-        lines += [f"if {v} > m:", f"    m = {v}"]
-    lines.append("sf = m if np.isfinite(m) else 0.0")
-    names = [f"x{k}" for k in range(len(values))]
-    lines.extend(f"{x} = np.exp({v} - sf)" for x, v in zip(names, values))
-    lines.append(f"{into} = sf + np.log({_sum(names)})")
+    top = f"m{into}_0"
+    lines = [f"{top} = {values[0]}"]
+    for k, v in enumerate(values[1:], 1):  # the largest so far, a new name each time
+        lines.append(f"m{into}_{k} = {v} if {v} > {top} else {top}")
+        top = f"m{into}_{k}"
+    lines.append(f"s{into} = {top} if np.isfinite({top}) else 0.0")
+    names = [f"x{into}_{k}" for k in range(len(values))]
+    lines.extend(f"{x} = np.exp({v} - s{into})" for x, v in zip(names, values))
+    lines.append(f"{into} = s{into} + np.log({_sum(names)})")
     return lines
 
 
 def source(plan: LogsumPlan) -> str:
     """The Python source of the plan's kernel."""
     indent = " " * 8
-    lines = [indent + line for line in _Writer(plan).body()]
+    funcs, body = _Writer(plan).body()
+    lines = [indent + line for line in body]
     tail = [
         indent + "out[q] = root",
         indent + "if root == -np.inf:",
         indent + "    stranded += 1",
         "    return stranded",
     ]
-    return _HEADER + "\n".join(lines + tail) + "\n"
+    return _HEADER + "\n\n" + "\n\n".join(funcs) + _LOOP + "\n".join(lines + tail) + "\n"
 
 
 # ---------------------------------------------------------------- compiling

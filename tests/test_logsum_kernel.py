@@ -5,6 +5,7 @@ The quick tests run the generated source as plain Python, which needs no compili
 uses numpy's own exp and log, so they ask for the engine's numbers exactly. The slow
 tests compile it with Numba."""
 
+import ast
 import stat
 import sys
 import types
@@ -122,6 +123,34 @@ def test_source_is_the_same_each_time_and_names_no_data():
     text = logsum_numba.source(plan)
     assert text == logsum_numba.source(plan_logsums(load_spec(SPECS / "tour_mode.yaml")))
     assert "cache=True" in text and "nogil=True" in text
+
+
+def test_source_is_built_to_compile_quickly():
+    """Numba and LLVM take far longer over one large function, and over a name assigned
+    in several blocks, than over small functions of names assigned once (step A6)."""
+    plan = plan_logsums(load_spec(SPECS / "tour_mode.yaml"))
+    tree = ast.parse(logsum_numba.source(plan))
+    functions = {f.name: f for f in tree.body if isinstance(f, ast.FunctionDef)}
+    assert [n for n in functions if n.startswith("alt")] == [f"alt{j}" for j in range(len(plan.alternatives))]
+    for function in functions.values():
+        names = [
+            t.id
+            for node in ast.walk(function)
+            if isinstance(node, ast.Assign)
+            for t in node.targets
+            if isinstance(t, ast.Name)
+        ]
+        assert len(names) == len(set(names)), f"{function.name} assigns a name twice"
+    # a comparison or a flag is a number made without branching
+    flags = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.IfExp)
+        and isinstance(node.body, ast.Constant)
+        and isinstance(node.orelse, ast.Constant)
+        and (node.body.value, node.orelse.value) == (1.0, 0.0)
+    ]
+    assert not flags
 
 
 # ---------------------------------------------------------------- against the engine

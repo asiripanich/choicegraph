@@ -121,16 +121,23 @@ small differences in steps the spike does not touch are noise.
 ### Compile time
 
 A mode choice kernel (21 modes, 9 nests, 150 to 210 skims, about 900 lines of generated
-source) takes 37 s to compile on this machine and adds about 0.7 GB to the peak memory of
-the run that compiles it. `benchmarks/kernels/compile_profile.py` shows where it goes:
-more than half is Numba's own Python passes over the one large function (rebuilding
-single-assignment form 23%, lowering 28%, type inference 8%), and LLVM's optimiser is
-about a fifth. Running with `NUMBA_OPT=1` did not shorten it (40 s against 38 s). The
-source reuses names (`lin`, `fix`, `m`, `sf`, `x0`) hundreds of times, and Numba repairs
-each reused name with a pass over every block.
+source) took 37 s to compile on the cloud machine (31 s for the 148-skim one) and added
+about 0.7 GB to the peak memory of the run that compiled it. Step A6 made it 17 s (13 s),
+with the same logsums. `benchmarks/kernels/compile_profile.py` shows where the time went,
+and what each change bought (medians of three, the 209-skim tour mode kernel):
 
-`trip_mode_out` and `trip_mode_back` are the same spec, but the generated source carries
-the model's name in its first line, so they would compile twice.
+| Source | Compile | Where |
+| --- | --- | --- |
+| One large function, names reused | 37.0 s | Numba's passes over one function: rebuilding single-assignment form 23%, lowering 28%, type inference 8%; LLVM about a fifth |
+| Names assigned once | no gain alone (about 3 s slower) | the same passes: Numba's own IR still had the repairs to make |
+| Comparisons and `and`/`or`/`not` as `np.float64(a < b)` instead of `(1.0 if a < b else 0.0)` | 28 s | each conditional expression is two blocks and a variable assigned in both, so single-assignment form fell from 11.6 s to 4.6 s |
+| One function per alternative (the nests stay in the loop) | 16.8 s | lowering and LLVM work on small functions; compile time grows more slowly than the source |
+
+`results/compile_profile_tour_mode_choice_after_a6.txt` is the profile after. Running
+with `NUMBA_OPT=1` did not shorten it before (40 s against 38 s). What remains is mostly
+lowering and LLVM, spread over 21 alternative functions plus the loop. `min`, `max` and the
+running maximum of the logsum keep their conditional form, which reads NaN as the engine does;
+`np.minimum` for `min` and `max` made no difference to the compile time.
 
 ## Rules for every kernel
 
@@ -186,7 +193,6 @@ quick tests pass. Speed and memory are read from the same two runs. Record the t
 ```mermaid
 flowchart LR
     A1[A1 three<br/>small fixes] --> A2[A2 logsums for rows<br/>with their own ends]
-    A1 --> A6[A6 shorter<br/>compiles]
     A4[A4 say which<br/>engine ran] --> A5[A5 compile before<br/>the scenarios]
     A2 --> B2[B2 kernel for models<br/>over a table]
     A4 --> B2
@@ -195,7 +201,7 @@ flowchart LR
     B2 --> A3[A3 reasons for a<br/>sample of choosers]
 ```
 
-A1 and A4 touch different files and can start together. A2 and A6 follow A1. B2 is
+A1 and A4 touch different files and can start together. A2 follows A1. B2 is
 the first kernel: its plan (the first of its two pull requests) adds code and changes
 none, so it can be written while A1, A2 and A4 are in review, and its kernel lands after
 them. B1 and B3 follow B2 one at a time, because both change `_accumulate` and the
@@ -220,17 +226,6 @@ if runs that keep a sample's reasons are in use by then; skip it otherwise.
   shadow prices; `_term_values` is not called on the full chooser set.
 - Acceptance: parity with `log.reasons=1%` (reasons tables equal too). Sample area with
   50,000 households and `log.reasons=1%`: all steps within 5% of the default run.
-
-**A6. Shorter compiles.** Size M. After A1. Can run alongside phase B.
-
-- Write the generated source in single-assignment form: no name assigned twice outside
-  the two arms of an `if`. Then measure with `compile_profile.py` and, if it still pays,
-  put each alternative's utility in a function of its own so that no function is large.
-- This area is easy to guess wrong. Measure each change, keep the ones that pay, and
-  record the profile before and after.
-- Tests: the existing kernel tests, unchanged (the logsums are bit for bit the same).
-- Acceptance: the 21-mode tour mode kernel compiles in under half of today's time on
-  the same machine (37.6 s on the cloud machine), its run time is within 3%, and parity.
 
 ### Phase B: kernels behind `_accumulate`
 
