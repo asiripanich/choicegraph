@@ -38,6 +38,7 @@ import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
 from choicegraph.core.extensions import extension_model
+from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
@@ -102,7 +103,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [extension_model(LOT_MODEL)["link"], "start"], "zones": [options["pnr"]["spaces"]]}
 
 
-mode.writes, mode.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+KIND = Kind(run=mode, writes=writes, reads=reads)
 
 
 class _Capacity:

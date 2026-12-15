@@ -299,7 +299,7 @@ def open_call(project: Project, name: str, year: int | None, sample: int | str) 
     pkg, step = project.step(name)
     model, compiled = project.compiled(step)
     kind = step.options.get("kind")
-    plain_kind = kind is None or getattr(find_kind(kind), "plain", False)  # a kind may say it is one
+    plain_kind = kind is None or find_kind(kind).plain
     if not isinstance(model, ChoiceModel) or model.sequence is not None or not plain_kind:
         what = kind or type(model).__name__
         raise SpecError(f"{pkg.name}.{step.label}: {what} has no single-model scoring yet")

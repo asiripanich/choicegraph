@@ -21,6 +21,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.extensions import Kind
 from choicegraph.core.rounds import combine
 from choicegraph.spec import SpecError
 
@@ -104,7 +105,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [options["round"], *(leg if isinstance(leg, list) else [leg])]}
 
 
-stops.writes, stops.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+KIND = Kind(run=stops, writes=writes, reads=reads)
 
 
 def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:

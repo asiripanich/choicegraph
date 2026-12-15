@@ -175,18 +175,31 @@ work out columns without choosing anything, such as zone accessibility: the step
 then logs nothing, and `graph` and `lint` show the columns it writes, so later
 steps can read them.
 
-A kind that reads or writes more than its spec says tells `graph` and `lint` so,
-with functions of the step's model and `with:` options:
+An extension lists its kinds in its module's `KINDS`, each a `choicegraph.core.extensions.Kind`.
+`run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
+says tells `graph` and `lint` so, with functions of the step's parsed spec and `with:` options:
 
-| on a kind | is |
+| field of `Kind` | is |
 |---|---|
+| `run` | `(step, model, compiled)`: the ChoiceResult to log, or `None` for a kind that only writes columns |
 | `writes` | `(model, options)` to `{table: [names]}`: columns and links, or `"*"` for new rows |
 | `reads` | the same, for what the kind reads that the spec doesn't name |
-| `chooses` | `False` for a kind that works out columns and chooses nothing |
+| `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
+| `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can score it alone |
 
 ```python
-def run(project, step, year): ...
+from choicegraph.core.extensions import Kind
 
 
-run.writes = lambda model, options: {"tours": ["*"]}
+def run(step, model, compiled): ...
+
+
+def writes(model, options):
+    return {"tours": ["*"]}
+
+
+KINDS = {"my_kind": Kind(run=run, writes=writes)}
 ```
+
+A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, is an error:
+`lint` reports it against the step, and a run stops with it.

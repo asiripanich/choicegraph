@@ -137,24 +137,31 @@ class _Scan:
     log_records: bool = False  # step.log.record
 
 
-def _kind(step: StepDecl, side: str) -> dict[str, list[str]]:
-    """What a model kind reads or writes besides its spec and its choice (entity -> columns
-    and links, or ALL for new rows), when the kind says: its function's `reads(model,
-    options)` and `writes(model, options)`, given the step's with: options. Options it
-    cannot use are the kind's to refuse when it runs, so here they say nothing."""
+def _kind(g: SystemGraph, where: str, step: StepDecl) -> dict[str, dict[str, list[str]]]:
+    """What a model kind reads and writes besides its spec and its choice (side -> entity ->
+    columns and links, or ALL for new rows), when the kind says: its `reads` and `writes`,
+    given the spec and the step's with: options. A kind that fails is a problem of the graph,
+    so lint shows it; a spec that does not load is reported where the step is drawn."""
+    says: dict[str, dict[str, list[str]]] = {"reads": {}, "writes": {}}
     try:
-        says = getattr(find_kind(step.options["kind"]), side, None)
-        return says(load_model(step.target), step.options.get("with") or {}) if says else {}
-    except (SpecError, OSError, KeyError, TypeError, AttributeError):
-        return {}
+        kind = find_kind(step.options["kind"])
+        model = load_model(step.target, *step_model(step.options))
+    except (SpecError, OSError, KeyError, TypeError, ValueError):
+        return says  # an unknown kind or a spec that does not load: reported where the step is drawn
+    for side in says:
+        try:
+            says[side] = kind.touches(side, model, step.options.get("with") or {})
+        except SpecError as exc:
+            g.problems.append(f"{where}: kind {step.options['kind']}: {exc}")
+    return says
 
 
 def _chooses(step: StepDecl) -> bool:
-    """False for a kind that works out columns and makes no choice (`chooses = False` on it)."""
+    """False for a kind that works out columns and makes no choice (`chooses=False` on it)."""
     try:
-        return getattr(find_kind(step.options["kind"]), "chooses", True)
+        return find_kind(step.options["kind"]).chooses
     except SpecError:
-        return True
+        return True  # an unknown kind is reported where the step is drawn
 
 
 def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
@@ -319,6 +326,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
     made: dict[str, set[str]] = {}  # columns earlier steps make: entity -> names (as:, attach)
     scans: dict[tuple[str, str], _Scan] = {}
+    kinds: dict[tuple[str, int], dict[str, dict[str, list[str]]]] = {}  # what each model kind says it touches
     for name in names:
         pkg = decl.packages.get(name)
         if pkg is None:
@@ -343,7 +351,8 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
                 column = spec if isinstance(spec, str) else next(iter(spec))
                 made.setdefault("*", set()).add(column)
             if step.kind == "model" and "kind" in step.options:  # columns a kind writes
-                for ent, cols in _kind(step, "writes").items():
+                kinds[(name, i)] = _kind(g, f"{name}.steps[{i}]", step)
+                for ent, cols in kinds[(name, i)]["writes"].items():
                     made.setdefault(ent, set()).update(c for c in cols if c != ALL)
 
     touched: dict[str, Touched] = {}
@@ -353,7 +362,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
             continue
         for i, step in enumerate(pkg.steps):
             t = touched[_sid(name, i)] = Touched(_sid(name, i), name, step.options.get("loop"))
-            _add_step(g, decl, t, pkg, i, step, scans, made, aliases)
+            _add_step(g, decl, t, pkg, i, step, scans, kinds, made, aliases)
             if i:
                 g.edge(_sid(name, i - 1), _sid(name, i), "next")
             loop = next((lp for lp in pkg.loops if lp.first <= i <= lp.last), None)
@@ -451,6 +460,7 @@ def _add_step(
     i: int,
     step: StepDecl,
     scans: dict,
+    kinds: dict,
     made: dict,
     aliases: dict,
 ) -> None:
@@ -655,9 +665,9 @@ def _add_step(
         if not _chooses(step):
             detail[0] = f"works out {chooser} columns; nothing is chosen"
             t.writes.discard(("log", spec.name))
-        for ent, cols in _kind(step, "reads").items():
+        for ent, cols in kinds.get((pkg.name, i), {}).get("reads", {}).items():
             t.read(ent, cols)
-        for ent, cols in _kind(step, "writes").items():
+        for ent, cols in kinds.get((pkg.name, i), {}).get("writes", {}).items():
             t.write(ent, cols)
             detail.append("writes " + ", ".join(label(ent, c) for c in cols))
             g.edge(sid, _eid(ent), "writes", ", ".join("rows" if c == ALL else c for c in cols), dashed=True)

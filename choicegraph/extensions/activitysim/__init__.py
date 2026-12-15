@@ -11,18 +11,18 @@ file and constant:
       with: {counts: mtf_alts}   # an alternatives table (inputs.read_alternatives)
 """
 
-from .accessibility import accessibility
-from .allocation import allocation
-from .cdap import cdap
-from .departures import departures
-from .generation import generation
-from .leg_departures import leg_departures
-from .location import location
-from .od import od
-from .participation import participation
-from .pnr import mode
-from .start_end import start_end
-from .stops import stops
+from .accessibility import KIND as accessibility
+from .allocation import KIND as allocation
+from .cdap import KIND as cdap
+from .departures import KIND as departures
+from .generation import KIND as generation
+from .leg_departures import KIND as leg_departures
+from .location import KIND as location
+from .od import KIND as od
+from .participation import KIND as participation
+from .pnr import KIND as mode
+from .start_end import KIND as start_end
+from .stops import KIND as stops
 
 KINDS = {
     "accessibility": accessibility,

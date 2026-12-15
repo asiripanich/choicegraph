@@ -27,6 +27,7 @@ import numpy as np
 import polars as pl
 
 from ...core.choice import run_joint
+from ...core.extensions import Kind
 from ...spec import SpecError
 
 _KEYS = {"workers", "children"}
@@ -91,7 +92,7 @@ def writes(model, options) -> dict[str, list[str]]:
     )
 
 
-cdap.writes = writes  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr
+KIND = Kind(run=cdap, writes=writes)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:
