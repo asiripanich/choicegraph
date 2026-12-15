@@ -14,7 +14,7 @@ sys.path[:0] = [str(ROOT)]
 from per_alternative import per_alternative
 
 from choicegraph import DataContext, RandomStreams, SpecError, compile_model, parse_spec  # noqa: E402
-from choicegraph.joint import compile_joint, parse_joint_spec  # noqa: E402
+from choicegraph.extensions.activitysim.joint import compile_joint, parse_joint_spec  # noqa: E402
 
 
 def coefs(**kv):
@@ -47,7 +47,7 @@ def ctx(df=MEMBERS):
 def joint(**extra):
     raw = {
         "model": "j",
-        "type": "joint",
+        "type": "activitysim.joint",
         "group": "household_id",
         "member": "person_id",
         "order": "rank",
@@ -127,7 +127,7 @@ def test_constraint_equals_repeat_until_valid():
     sp = parse_joint_spec(
         {
             "model": "jp",
-            "type": "joint",
+            "type": "activitysim.joint",
             "group": "household_id",
             "member": "person_id",
             "order": "rank",

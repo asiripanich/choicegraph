@@ -27,6 +27,7 @@ import os
 import shutil
 import time
 from dataclasses import dataclass
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
@@ -424,6 +425,8 @@ def convert_omx(
     mapping: str | None = None,
     rename: dict[str, str] | None = None,
     include=None,
+    exclude=(),
+    zones=None,
     overwrite: bool = False,
     check_precision: bool = True,
 ) -> Path:
@@ -434,8 +437,11 @@ def convert_omx(
       ``rename`` maps original OMX names to new full names first.
     * Zone ids come from the OMX mapping (``mapping`` names it if there are
       several; with none, zones are numbered 1..Z and the manifest says so).
+    * ``exclude`` is a list of patterns (``BIKE__*``): matrices whose names match one
+      are left out. ``zones`` keeps only those zone ids, in that order (every one must
+      be in the file); then a matrix is read whole, one at a time, to pick them from.
     * Reads each matrix straight into its float32 file: memory use stays at a
-      few MB whatever the file size.
+      few MB whatever the file size (with ``zones``: one matrix of the file).
     * Records, per matrix, the largest change float32 storage made, so a
       modeller can see that nothing important was lost.
     """
@@ -468,6 +474,8 @@ def convert_omx(
             for k in f["data"].keys():
                 if include is not None and k not in include:
                     continue
+                if any(fnmatch(k, pattern) for pattern in exclude):
+                    continue
                 full = rename.get(k, k)
                 name, _, period = full.partition(sep)
                 plan.append((p, k, name, period or ALL))
@@ -475,6 +483,14 @@ def convert_omx(
         raise DataError("convert_omx: no OMX files given")
     if zone_ids is None:
         zone_ids, map_name = np.arange(1, shape[0] + 1), None
+    rows = None  # with zones=: where each kept zone is in the files
+    if zones is not None:
+        zones = np.asarray(zones)
+        sort = np.argsort(zone_ids)
+        rows = sort[np.minimum(np.searchsorted(zone_ids, zones, sorter=sort), len(zone_ids) - 1)]
+        if (bad := zone_ids[rows] != zones).any():
+            raise DataError(f"{omx_paths[0].name}: no zone {zones[bad][:5].tolist()}")
+        zone_ids = zones
     seen: dict[tuple[str, str], str] = {}
     for p, k, n, per in plan:
         if (n, per) in seen:
@@ -491,6 +507,7 @@ def convert_omx(
         ],
         "mapping": map_name,
         "zones_from": "omx mapping" if map_name else "numbered 1..Z (no mapping)",
+        **({} if zones is None else {"zones_kept": len(zones), "of": shape[0]}),
     }
     w = SkimStoreWriter(folder, zone_ids, dtype=dtype, source=source, overwrite=overwrite)
     for p in omx_paths:
@@ -501,10 +518,12 @@ def convert_omx(
                 ds = f["data"][k]
                 tgt = w.target(n, per, source=k)
                 note = {"source_dtype": ds.dtype.name}
+                whole = None if rows is None else ds[:][np.ix_(rows, rows)]
+                n_rows = shape[0] if rows is None else len(rows)
                 band = max(1, (64 << 20) // (shape[1] * 8))  # ~64 MB of source rows at a time
                 worst, nan = 0.0, 0
-                for r0 in range(0, shape[0], band):
-                    block = ds[r0 : r0 + band]
+                for r0 in range(0, n_rows, band):
+                    block = ds[r0 : r0 + band] if whole is None else whole[r0 : r0 + band]
                     tgt[r0 : r0 + band] = block
                     if check_precision and block.dtype != w.dtype:
                         back = tgt[r0 : r0 + band].astype(block.dtype)

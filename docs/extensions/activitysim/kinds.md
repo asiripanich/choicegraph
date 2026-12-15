@@ -52,7 +52,7 @@ the tours column `<prefix>_<level>` (prefix `vehicle_occup` by default; 3.5 beco
 
 ## cdap
 
-ActivitySim's daily activity pattern. The project's spec is a `type: joint` model
+ActivitySim's daily activity pattern. The project's spec is a `type: activitysim.joint` model
 (see [group choices](../../models/group-and-scheduling.md)) with its member and
 overflow specs beside it. Only the first `max_members` members of a household
 interact, so the kind first ranks the members into the spec's `order:` column as

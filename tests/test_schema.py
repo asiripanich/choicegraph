@@ -61,7 +61,7 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
             "steps[0].skims: unknown key 'skims'; steps[0] takes",
         ),
         ({"steps": [{"python": "s.f", "reads": 3}]}, "package", "steps[0].reads: a name, or a list of names"),
-        ({"model": "m", "type": "joint", "group": "g"}, "model", "needs member:"),
+        ({"model": "m", "type": "activitysim.joint", "group": "g"}, "model", "needs member:"),
         ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
         ({"run": {"years": 2030, "bad": 1}}, "project", "run.bad: unknown key 'bad'; run takes base, each_year, years"),
         ({"chunk_mb": 0}, "project", "chunk_mb: must be above 0"),

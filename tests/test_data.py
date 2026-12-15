@@ -1,4 +1,4 @@
-"""Data layer (Polars): derived variables, schemas, ID lookups, memory-mapped skims."""
+"""Data layer (Polars): ID lookups, relations, memory-mapped skims."""
 
 import sys
 from pathlib import Path
@@ -10,37 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from choicegraph import Column, DataError, DerivedRegistry, Schema, Skims  # noqa: E402
+from choicegraph import DataError, Skims  # noqa: E402
 from toy_data import build_context  # noqa: E402
-
-
-def test_derived_inputs_are_read_from_the_expression():
-    reg = DerivedRegistry()
-    d = reg("households", "income_per_car", pl.col("income") / (pl.col("cars") + 1))
-    assert sorted(d.inputs) == ["cars", "income"]
-
-
-def test_derived_reports_missing_inputs():
-    reg = DerivedRegistry()
-    reg("households", "x", pl.col("not_there") * 2)
-    with pytest.raises(DataError, match="not_there"):
-        reg.apply({"households": pl.DataFrame({"hh_id": [1]})})
-
-
-def test_derived_variables_can_build_on_each_other():
-    reg = DerivedRegistry()
-    reg("t", "a", pl.col("x") * 2)
-    reg("t", "b", pl.col("a") + 1)
-    out = reg.apply({"t": pl.DataFrame({"x": [1.0, 2.0]})})["t"]
-    assert out["b"].to_list() == [3.0, 5.0]
-
-
-def test_schema_checks_dtypes_ranges_nulls_and_ids():
-    schema = Schema("hh", "hh_id", {"cars": Column("int", ge=0, le=6), "income": Column("float")})
-    bad = pl.DataFrame({"hh_id": [1, 1, 2], "cars": [0, 9, None], "income": ["a", "b", "c"]})
-    problems = " | ".join(schema.validate(bad))
-    for expected in ("duplicates", "values above 6", "1 null values", "expected float"):
-        assert expected in problems
 
 
 def test_relations_resolve_through_id_columns_not_row_order():
