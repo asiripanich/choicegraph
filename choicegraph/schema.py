@@ -117,6 +117,20 @@ PROJECT = obj(
             "description": "a skim store, or years to stores; each year reads the latest at or before it",
         },
         "log": obj({"reasons": REASONS}),
+        "checkpoint": {
+            "anyOf": [
+                {"enum": ["all", "none"]},
+                {"type": "array", "items": STR},
+                obj(
+                    {
+                        "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
+                        "keep": {"enum": ["all", "latest"]},
+                    }
+                ),
+            ],
+            "description": "checkpoints a run writes as it goes (to --out/checkpoints): all, none or the steps; "
+            "keep: latest leaves the newest",
+        },
         "outputs": obj(
             {
                 "tables": described(

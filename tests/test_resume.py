@@ -221,7 +221,7 @@ def test_the_command_says_what_cannot_go_together(urban, tmp_path, capsys):
     assert run_cli(urban, "--from", tmp_path) == 1
     assert "not both" in capsys.readouterr().out
     assert run_cli("--from", tmp_path / "nowhere") == 1
-    assert "is not a saved run" in capsys.readouterr().out
+    assert "has no checkpoints" in capsys.readouterr().out
     choicegraph.open(urban, households=30).run_until("tour_mode", save=tmp_path / "ck")
     assert run_cli("--from", tmp_path / "ck", "--years", "2026", "--mode", "fractional") == 1
     out = capsys.readouterr().out

@@ -200,7 +200,7 @@ the first kernel: its plan (the first of its two pull requests) adds code and ch
 none, so it can be written while A1, A2 and A4 are in review, and its kernel lands after
 them. B1 and B3 follow B2 one at a time, because both change `_accumulate` and the
 source writer: B3 first if scheduling is the larger step left on the run that matters,
-B1 first if mode choice is. A3 and A5 can go at any point after what they need.
+B1 first if mode choice is. A3 can go at any point after what it needs.
 
 ### Phase A: reach and visibility, no new kernel
 
@@ -220,28 +220,6 @@ if runs that keep a sample's reasons are in use by then; skip it otherwise.
   shadow prices; `_term_values` is not called on the full chooser set.
 - Acceptance: parity with `log.reasons=1%` (reasons tables equal too). Sample area with
   50,000 households and `log.reasons=1%`: all steps within 5% of the default run.
-
-**A5. Compile before the scenarios start.** Size M. After A4 (merged).
-
-- `choicegraph compile PROJECT` plans and compiles every kernel the project's models
-  need, from the specs alone, several at once in separate processes. Scenarios then
-  start warm, and a spec edit shows its compile cost once, up front.
-- Two processes that need the same kernel should not both compile it: take a lock file
-  beside the source in `logsum_numba._load` and wait for the other's result. Today each
-  of N scenarios started together on a cold cache would spend the 37 s and the 0.7 GB.
-- The cache folder itself is review fix G10's (`choicegraph/_cache.py`): one owner-only
-  folder per user, and atomic writes of kernel sources. A generated kernel imports only
-  `numpy` and `numba`, and its file name is the hash of its whole source, so it stays
-  valid when other choicegraph files change. Keep it that way (no imports from
-  choicegraph in generated source), and keep generated kernels in a folder that an edit
-  to choicegraph does not empty: otherwise every edit and every upgrade pays the compile
-  again for each model.
-- Numba's cache is tied to the CPU model. Print one line when a kernel compiles during a
-  run (model, seconds), so a cold cache on a new machine is not mistaken for a slow model.
-- Tests: two processes asking for one new kernel compile it once (count compiles through
-  a counter file); `compile` on the toy project writes the kernels `run` then loads.
-- Acceptance: after `choicegraph compile`, a first `run` of the MTC project is within
-  10% of a second one.
 
 **A6. Shorter compiles.** Size M. After A1. Can run alongside phase B.
 
