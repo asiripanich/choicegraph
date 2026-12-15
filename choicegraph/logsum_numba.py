@@ -114,7 +114,7 @@ class _Writer:
             return self.names[v], 0
         if kind == "skim":
             leg = self.plan.legs[v[1]]
-            at = "o, d" if leg.outbound else "d, o"
+            at = ", ".join("o" if end == "orig" else "d" for end in (leg.frm, leg.to))
             return self._name(v, f"np.float64(S[{v[1]}][{at}])"), 0
         parts = [self.code(c) for c in v[1:]]
         args, depth = [p[0] for p in parts], 1 + max(p[1] for p in parts)

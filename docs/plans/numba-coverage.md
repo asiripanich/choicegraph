@@ -369,6 +369,16 @@ A sample model's bind inside `_draw_sample` is always `terms=False`.
 first kernel to build. Two pull requests: the plan with its tests (no dependency), then
 the kernel (after A0, A1, A2 and A4).
 
+- **Part 1 is built** (`choicegraph/utility_plan.py`, `tests/test_utility_plan.py`): the
+  plan, `utility_data`, `utility_coefficients`, `refresh_parameters` and a reference
+  evaluator in the tests. `Leg` is now `(name, frm, to, period, partial)`, an end being
+  `alt` or an `od:` key; `plan_logsums` writes the same source as before. Checked on real
+  data (MTC 5,000 households and the 1,454-zone region, SANDAG sample): the plan's
+  values equal the engine's on every planned model. A sample model is bound on one
+  chooser of each group of like choosers, in blocks: on the region that is 827 to 1,153
+  choosers by 1,454 zones, 15 blocks for trip destination, so a kernel's threshold is
+  about a million cells, not a few choosers. Two zone skims (SANDAG) refuse at the data
+  for a model with a leg; a model without one plans. Part 2 starts from there.
 - New in the plan (`plan_utilities(spec)` beside `plan_logsums`):
   - one utility and one availability for each chooser and alternative row;
   - `alt.X` and `dest.X` are values per alternative row (today's zone values);
