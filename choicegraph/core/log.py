@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
+from .checkpoints import link_file
 from .matrices import DEMAND_SCHEMA
 from .reasons import link_target, linked_keys
 
@@ -406,9 +407,11 @@ class ChoiceLog:
         return LogQuery(self, self.choices(model, None if year is None else int(year)), {}).where(**filters)
 
     # ---------------------------------------------------------------- storage
-    def save(self, folder: str | Path) -> None:
+    def save(self, folder: str | Path, link: bool = False) -> None:
         """Write the log to folder in the streamed layout. A log streamed to that folder
-        already is there and only gets its small tables (models, skims, loops, demand) written."""
+        already is there and only gets its small tables (models, skims, loops, demand) written.
+        link: the partitions of a streamed log are hard links to its files, not copies (a
+        checkpoint; the files are never rewritten once a step has logged them)."""
         folder = Path(folder)
         if self.folder is not None and folder.resolve() == self.folder.resolve():
             self._write_meta()
@@ -420,7 +423,10 @@ class ChoiceLog:
         if self.folder is not None:
             for kind in TABLES:
                 if (self.folder / kind).exists():
-                    shutil.copytree(self.folder / kind, folder / kind)
+                    if link:
+                        shutil.copytree(self.folder / kind, folder / kind, copy_function=link_file)
+                    else:
+                        shutil.copytree(self.folder / kind, folder / kind)
         else:
             self._write_all(folder)
         (folder / "models.json").write_text(json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1))
@@ -463,7 +469,8 @@ TABLES = ("choices", "reasons")
 def _write(folder: Path, kind: str, year: int, iteration: int, model: str, df: pl.DataFrame) -> None:
     d = folder / kind / f"year={year}" / f"iteration={iteration}" / f"model={model}"
     d.mkdir(parents=True, exist_ok=True)
-    df.write_parquet(d / "part.parquet")
+    df.write_parquet(d / "part.tmp")  # then renamed: a checkpoint's hard link to the old file keeps its content
+    (d / "part.tmp").replace(d / "part.parquet")
 
 
 def _files(folder: Path, kind: str, model: str | None, year: int | None) -> list[Path]:
