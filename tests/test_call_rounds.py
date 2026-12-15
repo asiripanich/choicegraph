@@ -5,6 +5,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.data import DataError
 from test_core_sequence import make  # the scheduling project: work tours, then the other tours, in rounds
 
 
@@ -37,12 +38,13 @@ def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(done, m
     assert later.height and np.allclose(later["prob"], later["prob_call"], rtol=0, atol=1e-12)
 
 
-def test_a_call_before_the_step_equals_a_call_after_the_run(tmp_path, done):
+def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
     cg = choicegraph.open(make(tmp_path / "again"))
     cg.run_until("other_schedule")  # work_schedule has run, the other tours have not
-    before = cg.model("other_schedule").probabilities().sort("key", "alternative")
-    after = done.model("other_schedule").probabilities().sort("key", "alternative")
-    assert before.equals(after)
+    with pytest.raises(DataError, match="Run it past the step, or open a finished run"):
+        cg.model("other_schedule").probabilities()
+    cg.finish()
+    assert cg.model("other_schedule").probabilities().height > 0
 
 
 def test_a_call_leaves_no_trace(done):
@@ -90,32 +92,20 @@ def test_shares_logsums_and_terms_work_on_rounds(done):
     assert t["key"].unique().to_list() == [11] and t.height
 
 
-def test_under_error_terms_a_call_still_matches_the_run_and_a_call_before_it(tmp_path):
+def test_under_error_terms_a_call_still_matches_the_run(tmp_path):
     root = make(tmp_path / "eet")
     (root / "project.yaml").write_text((root / "project.yaml").read_text() + "method: eet\n")
     cg = choicegraph.open(root)
-    cg.run_until("other_schedule")
-    before = cg.model("other_schedule").probabilities().sort("key", "alternative")
-    cg.finish()
+    cg.simulate()
     got = chosen_probability(cg, "other_schedule")
     assert got.height == 3 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
-    assert cg.model("other_schedule").probabilities().sort("key", "alternative").equals(before)
 
 
 @pytest.mark.parametrize("model", ["work", "joint", "atwork"])
-def test_joint_tours_and_subtours_replay_too(tmp_path, model):
+def test_joint_tours_and_subtours_replay_too(tmp_path, model):  # the joint tour reads its participants windows
     from test_core_sequence import make_group
 
     cg = choicegraph.open(make_group(tmp_path))
     cg.simulate()
     got = chosen_probability(cg, model)
     assert got.height == 1 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
-    # the joint tour reads its participants' windows, which the work tour of person 1 has filled
-    again = choicegraph.open(make_group(tmp_path / "again"))
-    again.run_until(model)
-    assert (
-        again.model(model)
-        .probabilities()
-        .sort("key", "alternative")
-        .equals(cg.model(model).probabilities().sort("key", "alternative"))
-    )

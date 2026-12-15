@@ -111,15 +111,13 @@ not touched, and calling twice gives the same answer.
 
 ![A call runs the round loop on a copy](call-rounds.svg)
 
-- **The step has not run** (`run_until`): each round draws with the run's own streams,
-  keyed by seed, step and chooser, so it draws what the run will draw. A call here and a
-  call after the run give the same probabilities.
-- **The step has run** (a finished run or a loaded one): the windows hold every step's
-  choices, so they are first set back to what the steps of the year before this one left,
-  by putting their logged choices into empty windows (and chains), and each round then
-  takes the logged choice. `with_coefficients` scores the run's own history under other
-  coefficients, which is what calibrating one model needs: a second tour has no chance on
-  hours its logged first tour fills.
+- **The step must have run**, so the log holds its choices (a finished run, a loaded one, or a live project that has run past the step). The windows hold every step's choices, so they
+  are first set back to what the steps of the year before this one left, by putting their
+  logged choices into empty windows (and chains), and each round then takes the logged
+  choice. `with_coefficients` scores the run's own history under other coefficients, which
+  is what calibrating one model needs: a second tour has no chance on hours its logged first
+  tour fills. A project stopped before the step (`run_until`) is refused with a message that says so; drawing
+  the earlier rounds on scratch state is not built.
 - Each call replays the rounds again: nothing is kept for re-scoring (`kept_mb` is 0), so a
   `with_coefficients` costs a replay. A round's cells are in memory one round (or chunk) at a time.
 - A forced choice of a sampled destination model would need to be in the sample the run drew;

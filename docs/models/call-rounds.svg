@@ -16,12 +16,8 @@
   <path d="M360 81h20M470 81h20" stroke="#4a6fa5"/>
   <text x="480" y="122" text-anchor="middle" fill="#4a6fa5">each round's bound model goes to the call: utilities, probabilities, shares</text>
   <text x="480" y="142" text-anchor="middle" fill="#4a6fa5">then it is let go, so one round's cells are in memory at a time</text>
-  <rect x="10" y="180" width="340" height="76" rx="8" fill="#fdf3e7" stroke="#d68910"/>
-  <text x="180" y="200" text-anchor="middle" font-weight="bold">drawn: the step has not run (run_until)</text>
-  <text x="180" y="220" text-anchor="middle">each round draws with the run's own streams,</text>
-  <text x="180" y="238" text-anchor="middle">so it draws what the run will draw</text>
-  <rect x="370" y="180" width="340" height="76" rx="8" fill="#eaf5ea" stroke="#3c8d40"/>
-  <text x="540" y="200" text-anchor="middle" font-weight="bold">forced: the log holds the step's choices</text>
-  <text x="540" y="220" text-anchor="middle">windows and chains first set back to what earlier steps left,</text>
-  <text x="540" y="238" text-anchor="middle">then each round takes the logged choice, not a draw</text>
+  <rect x="10" y="180" width="700" height="76" rx="8" fill="#eaf5ea" stroke="#3c8d40"/>
+  <text x="360" y="200" text-anchor="middle" font-weight="bold">forced: the log holds the step's choices</text>
+  <text x="360" y="220" text-anchor="middle">windows and chains first set back to what earlier steps left,</text>
+  <text x="360" y="238" text-anchor="middle">then each round takes the logged choice, not a draw</text>
 </svg>

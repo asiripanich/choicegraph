@@ -6,14 +6,11 @@ loop (core.rounds.run_rounds) on a copy of the windows and chains, and a tap (co
 each round's bound model to the call, which reads utilities, probabilities or shares off it and lets it go.
 The project's windows, chains, tables and choice log are never touched.
 
-Two ways the rounds before a choice are known:
-
-* drawn: the step has not run (a project stopped before it, run_until). The replay draws with the run's own
-  streams, keyed by seed, step and chooser, so it draws what the run will draw.
-* forced: the step has run and the log holds its choices. The year's windows then hold every step's choices,
-  so they are first set back to what the earlier steps of the year left (their logged choices put in an empty
-  timetable), and each round applies the logged choice in place of a draw. A call with other coefficients
-  then scores the run's own history, which is what calibrating one model needs.
+The step must have run, so that the log holds its choices. The year's windows then hold every step's
+choices, so they are first set back to what the earlier steps of the year left (their logged choices put in an
+empty timetable), and each round applies the logged choice in place of a draw. A call with other coefficients
+then scores the run's own history, which is what calibrating one model needs. A project stopped before the step
+(run_until) has no choices to replay and is refused; drawing the earlier rounds on scratch state was left out.
 
 What is not replayed: the step's `keep:` columns (the tables are not written), and anything after the step.
 """
@@ -25,6 +22,7 @@ from typing import TYPE_CHECKING, Any, Callable
 import numpy as np
 import polars as pl
 
+from ..data import DataError
 from ..spec import ChoiceModel, SpecError
 from ..spec import Sequence as SequenceSpec
 from .choice import Tap, chunked, choosing, tapping
@@ -47,7 +45,12 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     ctx = StepContext(p, call.package, step, year, "micro")
     snap = p.world.snapshot(year)
     data, rows, _ = call._prepared
-    forced = call._logged is not None
+    if call._logged is None:
+        raise DataError(
+            f"{model.name}: a model that chooses in rounds is scored on the choices the run logged for the rounds "
+            f"before, and this project has none for {year}. Run it past the step, or open a finished run with "
+            f"choicegraph.load(folder); a call on a project stopped before the step is not supported"
+        )
     timetables, chains = dict(p._timetables), dict(p._chains)
     seq = _seq(model)
     key = (year, owner_link(model, p.declarations).target, model.alternatives_from)
@@ -58,11 +61,9 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     data, tt, alts, members, last = p._round_setup(model, snap, data, ctx, timetables, chains)
     if tt is p._timetables.get(key):  # cannot happen (forked above); a guard for what shares state
         raise SpecError(f"{model.name}: a call would change the project's windows")
-    logged = None
-    if forced:
-        logged = _logged(call)
-        if not seq.inside:
-            _rewind(call, tt, last, members, snap, ctx)
+    logged = _logged(call)
+    if not seq.inside:
+        _rewind(call, tt, last, members, snap, ctx)
     out: list = []
     tap = Tap(see=lambda b: out.append(make(b)), logged=logged)
     mb = p.step_chunk_mb(step)
