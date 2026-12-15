@@ -58,7 +58,7 @@ Try the CLI on `examples/travel_loop` (one year, the common case) or `examples/u
 
 <!-- BEGIN GENERATED: map -->
 ```
-benchmarks/                                          # activitysim, aequilibrae and skims comparisons with results
+benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
 choicegraph/core/                                    # general core: declarations, store, choice log, capacity, project, graph, rounds
 choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
