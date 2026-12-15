@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from .rng import tally
 from .spec import SKIM_NS, ChoiceModel, Expr, Ref
 from .twozone import TwoZoneSkims
 
@@ -113,7 +114,7 @@ def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, shadow
             )
         drawn = np.where(count > 0, count if main.spec.sample.cap_at_available else main.J, 1).clip(max=size)
         found = _pick(A, B, group, starts, uniform(main.ids[rows], size))
-        for a, b in zip(out, _tally(order[found[0]], found[1], drawn, main.J), strict=True):
+        for a, b in zip(out, tally(order[found[0]], found[1], drawn, main.J), strict=True):
             a[rows] = b
     return Drawn(*out)
 
@@ -201,17 +202,3 @@ def _pick(A, B, group, starts, U) -> tuple[np.ndarray, np.ndarray]:
         prob = np.where(none[:, None], 0.0, P[row, t] / total[:, None] * E[g, j] / s)
     j[none] = 0
     return j, prob
-
-
-def _tally(at: np.ndarray, prob: np.ndarray, drawn: np.ndarray, J: int):
-    """Each chooser's first drawn[i] draws in table order, with repeats counted once."""
-    n, k = at.shape
-    at = np.where(np.arange(k)[None, :] < drawn[:, None], at, J)  # later draws go last, then out
-    order = np.argsort(at, axis=1, kind="stable")
-    at, prob = np.take_along_axis(at, order, axis=1), np.take_along_axis(prob, order, axis=1)
-    new = np.ones((n, k), dtype=bool)
-    new[:, 1:] = at[:, 1:] != at[:, :-1]
-    run = np.cumsum(new.ravel()) - 1
-    counts = np.where(new, np.bincount(run)[run].reshape(n, k), 0) if k and n else np.zeros((n, k), np.int64)
-    counts[at == J] = 0
-    return np.where(at == J, 0, at), counts, prob

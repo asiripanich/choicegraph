@@ -12,7 +12,7 @@ The hash is splitmix64, vectorised over numpy uint64 arrays.
 
 ``pick_with_errors`` chooses with explicit error terms: each chooser takes the
 alternative with the highest utility plus a Gumbel error keyed by the chooser and the
-alternative. ``pick`` and ``pick_counts`` turn draws into choices: each draw picks the first
+alternative. ``pick``, ``pick_counts`` and ``sample_rows`` turn draws into choices: each draw picks the first
 alternative whose running share of the row's probabilities passes it (inverse
 CDF). Large problems run that search on all cores, one binary search per draw.
 """
@@ -122,6 +122,46 @@ def _inverse_cdf(P: np.ndarray, U: np.ndarray) -> np.ndarray:
         np.ascontiguousarray(P, dtype=np.float64), np.ascontiguousarray(U), out, min(n, numba.get_num_threads() * 8)
     )
     return out
+
+
+def tally(at: np.ndarray, prob: np.ndarray, drawn: np.ndarray, J: int):
+    """Each chooser's first drawn[i] draws in table order, with repeats counted once."""
+    n, k = at.shape
+    at = np.where(np.arange(k)[None, :] < drawn[:, None], at, J)  # later draws go last, then out
+    order = np.argsort(at, axis=1, kind="stable")
+    at, prob = np.take_along_axis(at, order, axis=1), np.take_along_axis(prob, order, axis=1)
+    new = np.ones((n, k), dtype=bool)
+    new[:, 1:] = at[:, 1:] != at[:, :-1]
+    run = np.cumsum(new.ravel()) - 1
+    counts = np.where(new, np.bincount(run)[run].reshape(n, k), 0) if k and n else np.zeros((n, k), np.int64)
+    counts[at == J] = 0
+    return np.where(at == J, 0, at), counts, prob
+
+
+def sample_rows(Q: np.ndarray, row: np.ndarray, U: np.ndarray, k: np.ndarray):
+    """A sample for each chooser, drawn with replacement: chooser i makes the first k[i]
+    of its draws U[i] from row row[i] of the probabilities Q (rows, J), as pick_counts
+    would. Many choosers may share a row, and nothing of size (choosers, J) is made.
+
+    Returns (at, counts, prob), each (choosers, draws): the columns of Q drawn, in table
+    order, how many times each was drawn, and its probability. A column drawn several
+    times is held once; the spare places have count 0 (and column 0, probability 0)."""
+    n, size = U.shape
+    cum = np.cumsum(Q, axis=1)
+    with np.errstate(invalid="ignore"):  # a row with nothing available picks column 0
+        cum /= cum[:, -1:]
+    row, k = np.asarray(row, dtype=np.int64), np.asarray(k, dtype=np.int64)
+    if n * Q.shape[1] >= PARALLEL_PICK_MIN:
+        from . import _pick  # imported only for large problems
+
+        out = np.empty((n, size), np.int64), np.empty((n, size), np.int64), np.empty((n, size))
+        _pick.sample_rows(cum, np.ascontiguousarray(Q, dtype=np.float64), row, np.ascontiguousarray(U), k, *out)
+        return out
+    mine = cum[row]
+    found = [np.argmax(mine > U[:, d : d + 1], axis=1) for d in range(size)]
+    idx = np.stack(found, axis=1) if found else np.empty((n, 0), np.int64)
+    at, counts, prob = tally(idx, Q[row[:, None], idx], k, Q.shape[1])
+    return np.where(counts > 0, at, 0), counts, np.where(counts > 0, prob, 0.0)
 
 
 class NestKeys:
