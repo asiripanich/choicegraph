@@ -230,6 +230,21 @@ Shares instead of reasons:
 | `--where name=value` | a filter on the log, the chosen option's attributes, or an entity the choosers link to (`household=165`), repeatable |
 | `--top` | how many reasons to list (default 2) |
 | `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
+| `--analytic` | with `--shares`: the shares the model's probabilities give, next to the shares the run drew, and their `z` (see below) |
+| `--by column` | with `--analytic`: group by a chooser column, repeatable |
+
+Whether the draws agree with the probabilities is `--shares --analytic`, which scores the
+model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
+and compares, by group:
+
+```{literalinclude} _generated/showcase/explain-analytic.txt
+:language: console
+```
+
+`z` is the difference in shares over the spread chance alone gives a run that draws one
+choice per chooser. Beyond about 3 in many rows is something to look at. A fractional run
+has `z` 0, as it logs the probabilities themselves. `--where` does not go with it: the
+comparison covers every chooser the run logged, and `--by` makes the groups.
 
 A model the run does not have, or a filter that does not apply, is an error: `explain`
 says what it can use (the run's models, or the filters) and exits 1. See

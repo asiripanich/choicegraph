@@ -8,6 +8,7 @@ choicegraph run     examples/urban --out runs/base  # the run order in project.y
 choicegraph run     examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
 choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
 choicegraph explain runs/base tour_mode --year 2031 --shares
+choicegraph explain runs/base tour_mode --year 2031 --shares --analytic --by period   # against the model's probabilities
 choicegraph coefficients examples/urban/packages/travel/models/auto_ownership.yaml asc
 choicegraph schema  examples/urban --vscode         # JSON Schemas for editors, and VS Code's setting
 """
@@ -172,6 +173,14 @@ def cmd_explain(args) -> int:
     except DataError as exc:
         print(exc, file=sys.stderr)
         return 1
+    if (args.analytic or args.by) and not args.shares:
+        print("--analytic and --by go with --shares", file=sys.stderr)
+        return 1
+    if args.analytic and args.where:
+        print(
+            "--analytic scores every chooser the run logged; group them with --by instead of --where", file=sys.stderr
+        )
+        return 1
     filters = {"model": args.model, **_pairs(args.where, "--where")}
     if args.year is not None:
         filters["year"] = args.year
@@ -185,6 +194,18 @@ def cmd_explain(args) -> int:
         message = str(exc.args[0] if exc.args else exc).splitlines()[0]  # polars adds the query plan below
         print(f"cannot filter: {message}", file=sys.stderr)
         return 1
+    if args.shares and args.analytic:
+        try:
+            call = project.model(args.model, args.year)
+            table = call.check(by=args.by)
+        except (SpecError, DataError, KeyError) as exc:
+            print(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}", file=sys.stderr)
+            return 1
+        for note in call.warnings:
+            print(f"note: {note}", file=sys.stderr)
+        with pl.Config(tbl_rows=-1):
+            print(table)
+        return 0
     if args.shares:
         with pl.Config(tbl_rows=-1):  # every option, however many
             print(q.shares())
@@ -332,6 +353,12 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
     e.add_argument("--top", type=int, default=2)
     e.add_argument("--shares", action="store_true", help="print shares by option instead")
+    e.add_argument(
+        "--analytic",
+        action="store_true",
+        help="with --shares: the shares the model's probabilities give, against the logged choices and their z",
+    )
+    e.add_argument("--by", action="append", help="with --analytic: a chooser column to group by (repeatable)")
     e.set_defaults(fn=cmd_explain)
 
     c = sub.add_parser("coefficients", help="print a spec's coefficients: by key and alternative for p.name[..., alt]")

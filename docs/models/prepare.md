@@ -18,7 +18,7 @@ model: tour_mode
 unit: tours
 prepare:
   derived:
-    income_scale: clamp(hh.income_k / 100, 0.3, 3.0)
+    income_scale: clip(hh.income_k / 100, 0.3, 3.0)
   python: steps.tour_mode_prep      # optional, for logic a formula can't say
   adds: [worker_rank]               # the only columns the function may return
 utilities:
@@ -33,7 +33,8 @@ utilities:
 - A formula reads the chooser's columns, link paths such as `household.cars`, and
   the block's other columns, in any order.
 - A formula can call `log`, `log1p`, `exp`, `abs`, `sqrt`, `sin`, `cos`, `min`, `max`,
-  `clip`, `where` and `skim(...)`.
+  `clip`, `where`, `boxcox` and `skim(...)`; the functions are the ones specs use
+  (`choicegraph/expressions.py`).
 - The Python function is `def tour_mode_prep(step, choosers)`. It returns the
   choosers' key plus the `adds:` columns, nothing else, so it can't touch other
   tables or replace a column the table already has. Formulas that read its columns

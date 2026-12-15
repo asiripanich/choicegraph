@@ -115,6 +115,32 @@ m3 = m.with_coefficients({"sample.b_cbd": 2.0})  # the sample model's own coeffi
 the sample model; the rest is a key as above. Both the logsum and the destination utilities
 move, and the result is what a project on the edited CSVs gives.
 
+## Checking a run
+
+`m.check(by=...)` puts the shares the probabilities give next to the shares the run
+drew, from the run's own choice log:
+
+```python
+m = choicegraph.load("runs/base").model("tour_mode")
+m.check(by="period")  # period, alternative, analytic, simulated, z
+```
+
+A micro run draws one alternative per chooser, so the count an alternative gets in a
+group is a sum of independent draws, with variance the sum of weight² × p × (1 − p). `z`
+is the simulated share minus the analytic one, over that spread: about 1 in size for a
+healthy run, rarely past 3 in a table of a few hundred rows. A large `z` means the draws and
+the probabilities disagree, or the tables the call scores are not those the model saw (a
+finished run warns when a later step rewrote a column the model reads). A fractional run
+logs the probabilities, so its `z` is 0.
+
+![z is the gap in shares over what chance gives](call-check.svg)
+
+It needs the run's choices, so it works on a finished run and not on a project stopped
+before the step. On a call with other coefficients it says how far the logged choices are
+from what those coefficients give. A destination model streams in chunks, as `shares()`
+does. `choicegraph explain runs/base tour_mode --shares --analytic --by period` prints the
+same table; see [the command line](../cli.md#explain).
+
 ## Saved runs and checkpoints
 
 A call works on a saved run as well as on a live project.
