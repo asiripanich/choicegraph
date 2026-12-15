@@ -26,19 +26,15 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec, reuse_loaded_specs
 from ..yaml_lines import at_file
 from . import expr as cexpr
-from .choice import EntityChoice, JointModel, compile_any, load_model
+from .choice import EntityChoice, ExtensionModel, compile_any, load_model
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
 from .depends import ALL, Dependency, Touched, dependencies, label, read_by
 from .extensions import find_kind, package_roots
-
-if TYPE_CHECKING:
-    from ..joint import JointSpec
 
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
@@ -499,32 +495,26 @@ def _add_step(
         g.problems.append(f"{where} {step.label}: {exc}")
 
     parts = [model, getattr(model, "spec", None)]
-    parts += [getattr(model, k, None) for k in ("member", "overflow", "option")]  # a joint model's
+    parts += model.parts() if isinstance(model, ExtensionModel) else []
     g.notes += [n for p in parts for n in getattr(p, "notes", ()) if n not in g.notes]
 
-    spec: JointSpec | ChoiceModel
+    spec: ExtensionModel | ChoiceModel
     own: set[str] = set()  # columns the model's prepare: makes for itself
     prepared = Touched(sid, pkg.name)
-    if isinstance(model, JointModel):  # CDAP: members of a group choose together
-        spec, chooser, alts, measures = model.spec, model.choosers, None, []
-        sp = model.spec
-        detail = [f"{chooser} choose {', '.join(sp.member_alternatives)} together by {sp.group} (joint)"]
-        refs = set().union(*(m.requires() for m in model.parts()))
+    if isinstance(model, ExtensionModel):  # a model the extension runs through a kind
+        spec, chooser, alts, measures = model, model.choosers, None, []
+        known = None
         if chooser in decl.entities:
             known = _known(decl, chooser) | made.get(chooser, set()) | made.get("*", set())
-            if sp.group not in known:
-                g.problems.append(f"{where} {sp.name}: group {sp.group!r} is not a link or column of {chooser}")
-            if sp.member != decl.entities[chooser].key:
-                g.problems.append(
-                    f"{where} {sp.name}: member {sp.member!r} should be {chooser}'s key {decl.entities[chooser].key!r}"
-                )
-            filled = {sp.order} if "kind" in step.options else set()  # a kind may rank the members itself
-            t.read(chooser, {c for c in (sp.group, sp.member_type, sp.order) if c and c not in filled})
-            for col in (sp.order, sp.member_type):
-                if col and col not in known | filled:
-                    g.problems.append(f"{where} {sp.name}: reads {chooser}.{col}, which {chooser} does not declare")
-        ranked = {**made, chooser: made.get(chooser, set()) | {sp.order}} if "kind" in step.options else made
-        for part in model.parts():  # a member model may read the rank the kind fills
+        detail, found, wanted = model.check(known, decl.entities[chooser].key if chooser in decl.entities else None)
+        g.problems += [f"{where} {model.name}: {p}" for p in found]
+        if "kind" not in step.options:
+            g.problems.append(f"{where} {model.name}: this type of spec is run by a model kind; name one with kind:")
+        filled = model.filled_by_kind()  # the kind fills these in before the model runs
+        t.read(chooser, wanted - filled)
+        refs = set().union(*(m.requires() for m in model.parts()))
+        ranked = {**made, chooser: made.get(chooser, set()) | filled}
+        for part in model.parts():  # a member model may read what the kind fills
             _check_named_refs(g, decl, t, where, part, part.requires(), ranked, aliases)
     elif isinstance(model, EntityChoice):
         spec = model.spec

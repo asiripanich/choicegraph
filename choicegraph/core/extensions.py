@@ -48,6 +48,17 @@ A kind that chooses nothing (zone accessibility, say) writes its columns with
 which columns it writes, for lint and the graph, with a ``writes(model)``
 attribute on its function that returns ``{entity: [column, ...]}``.
 
+Spec types
+----------
+An extension can also define a type of spec the core cannot run: a model whose
+alternatives are made, not listed (a household's daily activity pattern). The module lists
+the classes in ``SPEC_TYPES`` (see ``core.choice.ExtensionModel``)::
+
+    SPEC_TYPES = {"joint": JointModel}
+
+and a spec names one with ``type: <extension>.<type>``. Such a model runs through a model
+kind, which the step names with ``kind:``.
+
 Extension models
 ----------------
 An extension defines its models in ``models.yaml`` beside its package.yaml: what
@@ -85,9 +96,13 @@ from __future__ import annotations
 import importlib
 import importlib.metadata
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
 from ..spec import SpecError
+
+if TYPE_CHECKING:
+    from .choice import ExtensionModel
 
 GROUP = "choicegraph.packages"
 _BUILTIN = Path(__file__).resolve().parent.parent / "extensions"
@@ -126,22 +141,48 @@ def modules() -> dict[str, str]:
     return found
 
 
-def find_kind(name: str):
-    """The callable of a model kind named `<extension>.<kind>`."""
-    ext, _, kind = str(name).partition(".")
-    if not ext or not kind:
-        raise SpecError(f"kind {name!r}: write <extension>.<kind>, for example activitysim.location")
+def _extension_attr(what: str, name: str, attr: str, example: str) -> tuple[str, dict]:
+    """The extension named in `<extension>.<name>` and the dict of its module's `attr`."""
+    ext, _, part = str(name).partition(".")
+    if not ext or not part:
+        raise SpecError(f"{what} {name!r}: write <extension>.<{what}>, for example {example}")
     mods = modules()
     if ext not in mods:
-        raise SpecError(f"kind {name!r}: no installed extension {ext!r} (installed: {sorted(mods)})")
+        raise SpecError(f"{what} {name!r}: no installed extension {ext!r} (installed: {sorted(mods)})")
     try:
         mod = importlib.import_module(mods[ext])
     except ImportError as exc:
-        raise SpecError(f"kind {name!r}: cannot import {mods[ext]!r}: {exc}") from None
-    kinds = getattr(mod, "KINDS", {}) or {}
+        raise SpecError(f"{what} {name!r}: cannot import {mods[ext]!r}: {exc}") from None
+    return part, getattr(mod, attr, {}) or {}
+
+
+def find_kind(name: str):
+    """The callable of a model kind named `<extension>.<kind>`."""
+    kind, kinds = _extension_attr("kind", name, "KINDS", "activitysim.location")
     if kind not in kinds:
-        raise SpecError(f"kind {name!r}: extension {ext} has no kind {kind!r} (kinds: {sorted(kinds)})")
+        raise SpecError(
+            f"kind {name!r}: extension {name.partition('.')[0]} has no kind {kind!r} (kinds: {sorted(kinds)})"
+        )
     return kinds[kind]
+
+
+def find_spec_type(name: str) -> type[ExtensionModel]:
+    """The model class of a spec type named `<extension>.<type>` (`type:` in the spec)."""
+    kind, types = _extension_attr("type", name, "SPEC_TYPES", "activitysim.joint")
+    if kind not in types:
+        raise SpecError(
+            f"type {name!r}: extension {name.partition('.')[0]} has no spec type {kind!r} (types: {sorted(types)})"
+        )
+    return types[kind]
+
+
+def spec_types() -> dict[str, type[ExtensionModel]]:
+    """`<extension>.<type>` -> model class, of every installed extension that has spec types."""
+    out: dict[str, type[ExtensionModel]] = {}
+    for ext, module in modules().items():
+        for kind, cls in (getattr(importlib.import_module(module), "SPEC_TYPES", None) or {}).items():
+            out[f"{ext}.{kind}"] = cls
+    return out
 
 
 _MODEL_KEYS = {"description", "choosers", "filter", "as", "link", "kind", "with"}

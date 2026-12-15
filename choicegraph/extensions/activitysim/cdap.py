@@ -1,6 +1,6 @@
 """The cdap kind: ActivitySim's coordinated daily activity pattern.
 
-The project's spec is a `type: joint` model (members choose M, N or H together).
+The project's spec is a `type: activitysim.joint` model (members choose M, N or H together).
 CDAP only models the interactions of the first max_members members of each
 household, so this kind first ranks the members as ActivitySim's assign_cdap_rank
 does, into the column the spec names under `order:`:
@@ -26,8 +26,8 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.choice import run_joint
 from ...spec import SpecError
+from .joint import run_joint
 
 _KEYS = {"workers", "children"}
 OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pick

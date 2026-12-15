@@ -55,13 +55,12 @@ from .choice import (
     METHODS,
     ChoiceResult,
     EntityChoice,
-    JointModel,
+    ExtensionModel,
     choosing,
     chunked,
     compile_any,
     load_model,
     run_entity,
-    run_joint,
     run_match,
     run_named,
 )
@@ -93,7 +92,6 @@ from .store import World
 from .summaries import compute
 
 if TYPE_CHECKING:
-    from ..joint import JointSpec
     from .call import ModelCall
 
 KINDS = ("micro", "fractional")
@@ -200,14 +198,14 @@ def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
     return first, last
 
 
-def _overlay_coefficients(model: ChoiceModel | EntityChoice | JointModel, pkg: PackageDecl, spec_path: str) -> None:
+def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
     """A project may replace only an extension's coefficients: the file with the
     same relative path in an earlier folder of the package wins."""
     if len(pkg.roots) < 2:
         return
-    specs: list[ChoiceModel | JointSpec]
-    if isinstance(model, JointModel):
-        specs = [model.spec, *model.parts()]
+    specs: list
+    if isinstance(model, ExtensionModel):
+        specs = model.specs()
     else:
         specs = [model.spec if isinstance(model, EntityChoice) else model]
     for spec in specs:
@@ -221,7 +219,7 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | JointModel, pkg: P
 def _logsum_models(model, pkg: PackageDecl, seen: tuple[str, ...] = ()) -> dict:
     """The compiled models whose logsums a spec reads (logsums: name: file.yaml), each
     with its own logsum models and the project's coefficients overlay."""
-    if isinstance(model, (EntityChoice, JointModel)):
+    if isinstance(model, (EntityChoice, ExtensionModel)):
         return {}
     wanted = sorted({r.name for r in model.requires() if r.ns == "logsum"})
     missing = [n for n in wanted if n not in model.logsums]
@@ -683,15 +681,8 @@ class Project:
             result = find_kind(step.options["kind"])(ctx, model, compiled)
             if result is None:  # the kind wrote columns; nothing was chosen
                 return None
-        elif isinstance(model, JointModel):  # CDAP: a group's members choose together
-            if model.spec.option is not None:
-                raise SpecError(
-                    f"{model.name}: group_option's pick is stored by a model kind (activitysim.cdap); "
-                    "a plain joint step would lose it"
-                )
-            members = ctx.table(model.choosers)
-            data = snap.context(model.choosers, choosers=members, table=ctx.table)
-            result = run_joint(model, compiled, data, members, year=year, streams=self.streams, kind=ctx.mode)
+        elif isinstance(model, ExtensionModel):
+            raise SpecError(f"{model.name}: {step.target} is run by a model kind; name one with kind: in the step")
         elif isinstance(model, EntityChoice) and model.match is not None:
             result = run_match(
                 model,

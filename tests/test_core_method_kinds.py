@@ -1,5 +1,5 @@
 """project.yaml method: eet in the kinds that choose their own way: choices among
-entities, joint models and the ActivitySim kinds. Each runs its own test project (the
+entities, the activitysim joint model and its kinds. Each runs its own test project (the
 make() of its test file) with error terms."""
 
 import shutil
@@ -12,17 +12,17 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import test_core_joint as core_joint  # noqa: E402
+import test_ext_activitysim_joint_project as core_joint  # noqa: E402
 import test_ext_activitysim_allocation as allocation  # noqa: E402
 import test_ext_activitysim_leg_departures as legs  # noqa: E402
 import test_ext_activitysim_od as od  # noqa: E402
 import test_ext_activitysim_participation as participation  # noqa: E402
 import test_ext_activitysim_pnr_capacity as pnr  # noqa: E402
-import test_joint as joint  # noqa: E402
+import test_ext_activitysim_joint as joint  # noqa: E402
 
 import choicegraph  # noqa: E402
 from choicegraph import RandomStreams  # noqa: E402
-from choicegraph.joint import compile_joint  # noqa: E402
+from choicegraph.extensions.activitysim.joint import compile_joint  # noqa: E402
 
 URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 

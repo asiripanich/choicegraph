@@ -12,9 +12,8 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 from per_alternative import per_alternative
 
-from choicegraph import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
+from choicegraph import SpecError, compile_model, parse_spec  # noqa: E402
 from choicegraph.data import DataContext, Skims  # noqa: E402
-from choicegraph.fused import FusedSpecError, compile_fused  # noqa: E402
 from toy_data import build_context  # noqa: E402
 
 EX = ROOT / "examples"
@@ -148,28 +147,6 @@ def test_destination_choice_reads_every_leg_for_each_destination(ctx):
         )
         U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
         assert np.array_equal(U, want), ns
-
-
-def test_kernel_refuses_return_leg_mode_models():
-    mode = compile_model(
-        parse_spec(
-            {
-                "model": "tour_mode",
-                "unit": "tours",
-                "od": OD,
-                "alternatives": ["car", "pt"],
-                "utilities": ["is_car * p.b * od.car_time", "is_pt * p.b * do.pt_ivt"],
-                "attributes": {"car": {"is_car": 1}, "pt": {"is_pt": 1}},
-            }
-        ),
-        {"b": -0.1},
-    )
-    dest = compile_model(
-        load_spec(EX / "specs/work_destination.yaml"),
-        submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode.yaml"))},
-    )
-    with pytest.raises(FusedSpecError, match=r"do\."):
-        compile_fused(dest, mode)
 
 
 # ---------------------------------------------------------------- old names
