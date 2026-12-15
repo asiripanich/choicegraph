@@ -1218,11 +1218,8 @@ class BoundModel:
         compiled kernel, or None when there are too few pairs or it has none."""
         if rows.size < KERNEL_MIN_PAIRS:
             return None
-        if self.drawn is None:
-            zone_ids, zone = self.alt_ids, cols
-        else:
-            zone_ids, zone = np.unique(self.alt_ids[rows, cols], return_inverse=True)
-        return sub.kernel_logsums(self.ctx, choosers, rows, zone_ids, zone, unit=self.spec.choosers)
+        zone = cols if self.drawn is None else self.drawn[rows, cols]  # rows of the alternatives table
+        return sub.kernel_logsums(self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers)
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of
