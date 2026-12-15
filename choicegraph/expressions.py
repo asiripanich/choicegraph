@@ -107,7 +107,8 @@ def _t(template: str) -> Callable[[Sequence[str]], str]:
 
 
 def _flag(a: Sequence[str], word: str) -> str:
-    return "(1.0 if (" + f" {word} ".join(f"{x} != 0.0" for x in a) + ") else 0.0)"
+    op = "&" if word == "and" else "|"
+    return "np.float64(" + f" {op} ".join(f"({x} != 0.0)" for x in a) + ")"
 
 
 @dataclass(frozen=True)
@@ -206,12 +207,12 @@ BINARY: dict[type, Op] = {
 
 # comparisons: 1.0 or 0.0 as a number
 COMPARE: dict[type, Op] = {
-    ast.Eq: Op("eq", (2, 2), _equality(np.equal), operator.eq, _t("(1.0 if {0} == {1} else 0.0)")),
-    ast.NotEq: Op("ne", (2, 2), _equality(np.not_equal), operator.ne, _t("(1.0 if {0} != {1} else 0.0)")),
-    ast.Lt: Op("lt", (2, 2), np.less, operator.lt, _t("(1.0 if {0} < {1} else 0.0)")),
-    ast.LtE: Op("le", (2, 2), np.less_equal, operator.le, _t("(1.0 if {0} <= {1} else 0.0)")),
-    ast.Gt: Op("gt", (2, 2), np.greater, operator.gt, _t("(1.0 if {0} > {1} else 0.0)")),
-    ast.GtE: Op("ge", (2, 2), np.greater_equal, operator.ge, _t("(1.0 if {0} >= {1} else 0.0)")),
+    ast.Eq: Op("eq", (2, 2), _equality(np.equal), operator.eq, _t("np.float64({0} == {1})")),
+    ast.NotEq: Op("ne", (2, 2), _equality(np.not_equal), operator.ne, _t("np.float64({0} != {1})")),
+    ast.Lt: Op("lt", (2, 2), np.less, operator.lt, _t("np.float64({0} < {1})")),
+    ast.LtE: Op("le", (2, 2), np.less_equal, operator.le, _t("np.float64({0} <= {1})")),
+    ast.Gt: Op("gt", (2, 2), np.greater, operator.gt, _t("np.float64({0} > {1})")),
+    ast.GtE: Op("ge", (2, 2), np.greater_equal, operator.ge, _t("np.float64({0} >= {1})")),
     # in and not in take a written-out list; a kernel reads them as == joined by or
     ast.In: Op("in", (2, 2), np.isin, _pl_in),
     ast.NotIn: Op("not in", (2, 2), functools.partial(np.isin, invert=True), lambda a, v: ~_pl_in(a, v)),
@@ -220,7 +221,7 @@ COMPARE: dict[type, Op] = {
 UNARY: dict[type, Op] = {
     ast.USub: Op("neg", (1, 1), lambda v: -_num(v), operator.neg, _t("(-{0})")),
     ast.UAdd: Op("pos", (1, 1), lambda v: v, lambda v: v, _t("{0}")),
-    ast.Not: Op("not", (1, 1), np.logical_not, lambda v: ~v.cast(pl.Boolean), _t("(1.0 if {0} == 0.0 else 0.0)")),
+    ast.Not: Op("not", (1, 1), np.logical_not, lambda v: ~v.cast(pl.Boolean), _t("np.float64({0} == 0.0)")),
 }
 
 # and, or: any number of operands, which may differ in shape
