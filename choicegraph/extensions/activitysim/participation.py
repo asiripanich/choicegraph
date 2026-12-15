@@ -31,6 +31,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import run_named
+from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
 TABLE = "tour_participants"
@@ -88,7 +89,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"tours": ["tour_category", "composition", "person"], "persons": ["adult", "PNUM", "household"]}
 
 
-participation.writes, participation.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+KIND = Kind(run=participation, writes=writes, reads=reads)
 
 
 def candidates(step) -> pl.DataFrame:

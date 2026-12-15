@@ -16,8 +16,9 @@ coefficient, p.name[alt], with a column per alternative in the coefficients CSV
 * od[alt].fare           -> the skim named "<alt>_fare" (also do[alt], od_back[alt] and do_out[alt])
 * bare names             -> loop variables of a template (for alt in pt) or
                             attributes declared under `attributes:`
-* functions              -> log, exp, min, max, where, clip, clamp, abs,
-                            sqrt, boxcox
+* functions              -> log, exp, log1p, sin, cos, min, max, where, clip, abs,
+                            sqrt, boxcox (the table in expressions.py, shared with
+                            entity expressions and the compiled kernels)
 
 A spec may instead draw from a table of probabilities, with `probabilities:`
 in place of `utilities:` (see Lookup).
@@ -36,8 +37,8 @@ from __future__ import annotations
 import ast
 import copy
 import functools
+import hashlib
 import operator
-import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -45,6 +46,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
+
+from .expressions import function_names
 
 if TYPE_CHECKING:
     import polars as pl
@@ -87,12 +90,13 @@ ROOT = "root"  # under nests:, the alternatives and nests that are in no other
 ALT = "alt"  # in utilities, p.asc[alt]: the coefficients CSV has a column per alternative
 _RESERVED_ALTERNATIVES = ("name", "index", "value", "note", ALT)  # coefficients CSV columns
 AT = " @ "  # explain lines, and an [alt] coefficient's key, end in " @ <alternative>"
-# Earlier names for od and do: rejected with an error that names the new one
+# Earlier names for od and do: rejected with an error that names the new one. The one stated
+# exception to "no shims" (AGENTS.md): it accepts nothing, it only says what replaced the name.
 OLD_NAMESPACES = {
     "skim": ("od", "origin to destination, outbound period"),
     "skim_back": ("do", "destination to origin, return period"),
 }
-FUNCTIONS = {"log", "exp", "min", "max", "where", "clip", "clamp", "abs", "sqrt", "boxcox"}
+FUNCTIONS = function_names()  # one table for every evaluator: expressions.py
 
 _ALLOWED_NODES = (
     ast.Expression,
@@ -112,6 +116,8 @@ _ALLOWED_NODES = (
     ast.Mult,
     ast.Div,
     ast.Pow,
+    ast.FloorDiv,
+    ast.Mod,
     ast.USub,
     ast.UAdd,
     ast.Not,
@@ -479,29 +485,43 @@ def load_spec(path: str | Path, filter: str | None = None, name: str | None = No
 
 
 def _kept_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    """The spec, parsed once while the file and the probabilities table it reads stay the same."""
-    key = (str(path.resolve()), filter, name)
-    found = _PARSED.get(key)
-    if found is None or any(_version(f) != v for f, v in found[1]):
-        model = _load_spec(path, filter, name)
-        files = [path]
-        if model.prepare is not None and model.prepare.lookup is not None:
-            files.append(Path(model.prepare.lookup.table))
-        found = _PARSED[key] = (model, [(f, _version(f)) for f in files])
-    model = copy.copy(found[0])  # callers may point their copy at other coefficients
-    object.__setattr__(model, "_parsed", (key, tuple(found[1])))
+    """The spec, parsed once while the file and the probabilities table it reads keep their content."""
+
+    def files(model: ChoiceModel) -> list[Path]:
+        lookup = model.prepare.lookup if model.prepare is not None else None
+        return [path] if lookup is None else [path, Path(lookup.table)]
+
+    key = ("spec", str(path.resolve()), filter, name)
+    model = kept(key, lambda: _load_spec(path, filter, name), files)
+    model = copy.copy(model)  # callers may point their copy at other coefficients
+    object.__setattr__(model, "_parsed", (key, tuple(files(model))))
     return model
 
 
-_PARSED: dict[tuple, tuple] = {}  # (path, filter, name) -> the model and the files it came from
+_KEPT: dict[tuple, tuple] = {}  # key -> (the files it was built from with their digests, the value)
 
 
-def _version(path: str | Path) -> tuple[int, int] | None:
+def file_digest(path: str | Path) -> str | None:
+    """A hash of the file's bytes, or None when it cannot be read. File times and sizes
+    are not enough: a coefficient edited to a value of the same length within the
+    filesystem's time granularity keeps both."""
     try:
-        st = os.stat(path)
+        with open(path, "rb") as f:
+            return hashlib.file_digest(f, "blake2b").hexdigest()
     except OSError:
         return None
-    return st.st_mtime_ns, st.st_size
+
+
+def kept(key: tuple, make, files):
+    """make() for key, built again only once a file it was built from differs in content.
+    files(value) names those files, which are known only after reading the first one.
+    One cache serves parsed specs and compiled models, so both follow the same rule."""
+    found = _KEPT.get(key)
+    if found is not None and all(file_digest(f) == d for f, d in found[0]):
+        return found[1]
+    value = make()
+    _KEPT[key] = (tuple((f, file_digest(f)) for f in files(value)), value)
+    return value
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:

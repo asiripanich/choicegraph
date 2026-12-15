@@ -66,6 +66,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.extensions import Kind
 from choicegraph.data import DataError
 from choicegraph.engine import BoundModel
 from choicegraph.shadow import ShadowPrices
@@ -109,7 +110,64 @@ def location(step, model, compiled):
     return final
 
 
-location.plain = True  # type: ignore[attr-defined]  # one zone per chooser: cg.model may score it
+def shadow_term(method: str, values: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """The utility term a method's prices stand for (ctramp's are size factors)."""
+    return np.log1p(values * target) - np.log1p(target) if method == "ctramp" else values
+
+
+def prices_from(saved: pl.DataFrame, bound: BoundModel) -> ShadowPrices:
+    """The prices a run saved (a result's `shadow` table), as the engine adds them to the
+    utilities of this model's zones."""
+    segments = tuple(dict.fromkeys(saved["segment"].to_list()))
+    methods = saved["method"].unique().to_list()
+    zones = np.asarray(bound.alt_ids)
+    values = np.zeros((len(segments), len(zones)))
+    seg = {s: i for i, s in enumerate(segments)}
+    pos = {int(z): j for j, z in enumerate(zones.tolist())}
+    for s, z, v in saved.select("segment", "zone", "value").iter_rows():
+        if z in pos:
+            values[seg[s], pos[z]] = v
+    return ShadowPrices(zones, segments, shadow_term(methods[0], values, bound.shadow_target_rows(segments)))
+
+
+def scores(call, shadow):
+    """What a call on this step binds besides the spec: the prices the run settled on (the
+    last choice of every chooser used them; with the simulation method only those who chose
+    last did)."""
+    spec = call.spec
+    if shadow is None:
+        return {}
+    if isinstance(shadow, ShadowPrices):
+        if spec.shadow_price is None:
+            raise SpecError(f"{spec.name}: shadow= gives prices to a spec with a shadow_price block")
+        return {"shadow": shadow}
+    if not isinstance(shadow, str) or shadow != "run":
+        raise SpecError(f"{spec.name}: shadow= is 'run', None or shadow prices, not {shadow!r}")
+    if spec.shadow_price is None or "shadow_pricing" not in (call.step.options.get("with") or {}):
+        return {}  # the step runs without prices
+    project, name = call.project, spec.name
+    result = project.results.get((call.year, name))
+    saved = getattr(result, "shadow", None)
+    folder = getattr(project, "_saved_from", None)
+    if saved is None and folder is not None:
+        path = Path(folder) / "shadow_prices" / f"{name}_{call.year}.parquet"
+        saved = pl.read_parquet(path) if path.exists() else None
+    if saved is None or not saved.height:
+        call._note(
+            f"{name} asks for shadow prices and the run has none for {call.year} yet; "
+            f"it is scored without them (shadow=None says so)"
+        )
+        return {}
+    if "simulation" in saved["method"].unique().to_list():
+        call._note(
+            f"{name} used shadow_pricing: simulation, which moves some choosers again on streams of their own; "
+            f"the call scores every chooser on the first sample and the final prices, so it is not their last choice"
+        )
+    data, rows, _ = call._prepared
+    return {"shadow": prices_from(saved, BoundModel(call.compiled, data, rows, build=False))}
+
+
+KIND = Kind(run=location, plain=True, scores=scores)
 
 
 def _logsum_at(step, compiled, choosers, final: ChoiceResult, name: str) -> np.ndarray:
@@ -226,7 +284,7 @@ class _ShadowPricing:
             elif again:
                 some = self.choosers.filter(pl.col(self.key).is_in(pl.Series(again).implode()))
                 res = _choose(self.step, self.compiled, some, self.zones, shadow=self._prices(), stream=f"{name}_{i}")
-                final = _merge(final, res)
+                final = merge_results(final, res)
             else:  # the simulation method has no one left to move
                 break
         else:
@@ -235,12 +293,7 @@ class _ShadowPricing:
 
     def _prices(self) -> ShadowPrices:
         """The adjustments as utility terms, for the engine."""
-        if self.method == "ctramp":
-            T = self.target
-            term = np.log1p(self.values * T) - np.log1p(T)
-        else:
-            term = self.values
-        return ShadowPrices(self.zone_ids, self.segments, term)
+        return ShadowPrices(self.zone_ids, self.segments, shadow_term(self.method, self.values, self.target))
 
     def _modelled(self, result: ChoiceResult) -> np.ndarray:
         """Choices by segment and zone (weights in fractional mode)."""
@@ -360,8 +413,9 @@ class _ShadowPricing:
         )
 
 
-def _merge(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
-    """final with the rows of the choosers who chose again taken from again."""
+def merge_results(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
+    """final with the rows of the choosers who chose again taken from again.
+    Everything else final carries (alternatives, capacity, alt_ids, groups, shadow) stays."""
     pos = {int(k): r for r, k in enumerate(final.keys)}
     rows = np.array([pos[int(k)] for k in again.keys], np.int64)
     options, prob, logsum = final.options.copy(), final.prob.copy(), final.logsum.copy()

@@ -5,7 +5,7 @@
 # of that size do. Those whose coefficient is 0 are left out. So are types 187, 287 and 487,
 # which never match in ActivitySim (it sorts the types, so those households match 178, 278 and 478).
 model: cdap
-type: joint
+type: activitysim.joint
 group: household
 member: person_id
 order: cdap_rank                  # filled by the activitysim.cdap kind

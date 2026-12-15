@@ -13,11 +13,8 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 from per_alternative import per_alternative
 
 from choicegraph import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
-from choicegraph.engine import _FUNCS, BRANCH_ID  # noqa: E402
-from choicegraph.fused import compile_fused  # noqa: E402
-from bench_fused import numpy_path  # noqa: E402
-from run_fractional import CARS, TOURS, car, freq  # noqa: E402
-from toy_data import build_context, build_fractional_context  # noqa: E402
+from choicegraph.expressions import FUNCTIONS  # noqa: E402
+from toy_data import build_context  # noqa: E402
 
 EX = ROOT / "examples"
 OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"}
@@ -177,40 +174,15 @@ def test_boxcox_parameter_is_applied_when_bound(ctx, mode7):
     assert not np.allclose(flat.utilities()[ok, walk], b.utilities()[ok, walk])
 
 
-def test_design_matrix_columns_are_effective_coefficients(ctx, mode7):
+def test_design_array_columns_are_effective_coefficients(ctx, mode7):
     b = mode7.bind(ctx)
-    X = b.design_matrix()
-    assert "b_cost*wtp_ivt[alt] @ bus" in X.columns
     U = (b.X * b.beta[:, None, :]).sum(-1) + b.fixed
     assert np.allclose(np.where(b.avail, U, -np.inf), b.utilities())
-
-
-# ---------------------------------------------------------------- compiled kernel
-@pytest.mark.slow
-def test_kernel_runs_the_wtp_model_and_matches_numpy():
-    dest = compile_model(
-        load_spec(EX / "specs/work_destination.yaml"),
-        submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))},
-    )
-    mode = dest.submodels["tour_mode"]
-    ctx = build_fractional_context(zones=12)
-    seg = car.bind(ctx).branch(weight="w", into="cars", values=CARS)
-    ctx = ctx.with_table("segments", seg, id_column=BRANCH_ID)
-    ctx = ctx.with_table("tours", seg.with_columns(w=pl.col("w") * freq.bind(ctx).expected(TOURS)), id_column=BRANCH_ID)
-    R = numpy_path(ctx, dest, mode)
-    fused = compile_fused(dest, mode)
-    M = fused.run(ctx, "w")
-    for key, m in M.items():
-        assert np.allclose(m, R.get(key, 0.0), rtol=1e-10, atol=1e-10), key
-    kinds = {(alt, key): kind for _, alt, key, kind in fused.explain_terms()}
-    assert kinds[("walk", "b_walk_dist[alt] @ walk")] == "od"  # boxcox with fixed lambda
-    assert kinds[("bus", "b_cost*wtp_ivt[alt] @ bus")] == "mixed"  # skim / income
-    assert kinds[("train", "asc[hh.income_group,alt] @ train")] == "segment"
 
 
 def test_min_and_max_take_any_number_of_values():
     """numpy's own take a third argument as the array to write to, not as a value."""
     a, b, c = np.array([3.0, 5.0]), np.array([4.0, 1.0]), np.array([2.0, 9.0])
-    assert _FUNCS["min"](a, b, c).tolist() == [2, 1]
-    assert _FUNCS["max"](a, b, c).tolist() == [4, 9]
+    assert FUNCTIONS["min"].numpy(a, b, c).tolist() == [2, 1]
+    assert FUNCTIONS["max"].numpy(a, b, c).tolist() == [4, 9]
     assert c.tolist() == [2, 9]

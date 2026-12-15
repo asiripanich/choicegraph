@@ -16,6 +16,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import run_named
+from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
 _NAME = re.compile(r"^(\d+)_(\d+)$")
@@ -55,4 +56,4 @@ def writes(model, options) -> dict[str, list[str]]:
     return {"tours": ["start", "end", "duration"]}
 
 
-start_end.writes = writes  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr
+KIND = Kind(run=start_end, writes=writes, plain=True)

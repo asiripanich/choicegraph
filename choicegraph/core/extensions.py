@@ -8,8 +8,9 @@ is an importable module whose folder holds the package:
     [project.entry-points."choicegraph.packages"]
     activitysim = "choicegraph.extensions.activitysim"
 
-choicegraph registers its own built-in extensions the same way, so an
-outside extension is found exactly like a built-in one.
+The extensions that ship with choicegraph need no entry point: they are found
+in the package's own ``extensions`` folder, installed or not. An outside
+extension is looked up in the same way once its entry point is installed.
 
 A project names packages in project.yaml as before. For each name the
 search path is:
@@ -28,24 +29,35 @@ Model kinds
 An extension can also supply model kinds: library code that runs a model step
 whose spec the project owns, for choices YAML alone cannot run (sampled
 destination choice with size terms, choices that make rows). The extension
-module lists them in ``KINDS``::
+module lists them in ``KINDS``, each a ``Kind``::
 
-    KINDS = {"location": location.run}
+    KINDS = {"location": Kind(run=location, plain=True)}
 
 and a project's step names one as ``<extension>.<kind>``::
 
     - model: models/workplace_location.yaml
       kind: activitysim.location
-      with: {sample: 30}            # the kind's own options
+      with: {shadow_pricing: {method: simulation}}   # the kind's own options
 
-A kind is called as ``run(step, model, compiled)`` with the step context, the
-parsed spec and the compiled model, and returns the ChoiceResult that the
-project logs (and applies ``as:``, ``link:`` and ``then:`` to) like any model's.
+A kind's ``run(step, model, compiled)`` gets the step context, the parsed spec and
+the compiled model, and returns the ChoiceResult that the project logs (and applies
+``as:``, ``link:`` and ``then:`` to) like any model's.
 
 A kind that chooses nothing (zone accessibility, say) writes its columns with
-``step.attach`` and returns None; the step then logs nothing. Such a kind says
-which columns it writes, for lint and the graph, with a ``writes(model)``
-attribute on its function that returns ``{entity: [column, ...]}``.
+``step.attach`` and returns None; the step then logs nothing. It is declared with
+``chooses=False``, and says which columns it writes, for lint and the graph, with
+``writes(model, options)``, which returns ``{entity: [column, ...]}``.
+
+Spec types
+----------
+An extension can also define a type of spec the core cannot run: a model whose
+alternatives are made, not listed (a household's daily activity pattern). The module lists
+the classes in ``SPEC_TYPES`` (see ``core.choice.ExtensionModel``)::
+
+    SPEC_TYPES = {"joint": JointModel}
+
+and a spec names one with ``type: <extension>.<type>``. Such a model runs through a model
+kind, which the step names with ``kind:``.
 
 Extension models
 ----------------
@@ -83,13 +95,69 @@ from __future__ import annotations
 
 import importlib
 import importlib.metadata
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from .._yaml import load_yaml
 from ..spec import SpecError
 
+if TYPE_CHECKING:
+    from .choice import ExtensionModel
+
 GROUP = "choicegraph.packages"
 _BUILTIN = Path(__file__).resolve().parent.parent / "extensions"
+
+
+Touches = Callable[[Any, dict[str, Any]], dict[str, list[str]]]
+
+
+@dataclass(frozen=True)
+class Kind:
+    """A model kind: code that runs a model step whose spec the project owns.
+
+    `run(step, model, compiled)` returns the ChoiceResult to log, or None for a kind
+    that only writes columns (then `chooses` is False). `writes(model, options)` and
+    `reads(model, options)` name what the kind touches besides its spec and its choice,
+    as `{entity: [column or link, ...]}` (`"*"` for new rows), given the parsed spec and
+    the step's `with:` options; lint, the graph and key numbering use them. `plain` says
+    the kind makes one plain choice per chooser, so `cg.model` may score it alone.
+
+    `scores(call, shadow)` is for a plain kind that adds terms to the project's spec when it
+    runs (shadow prices): it returns the extra keyword arguments `cg.model` binds the
+    model with, `{"shadow": ShadowPrices}`, or {} for none. `shadow` is what the caller passed:
+    "run" (the prices the run settled on), None (none) or the prices themselves. A kind with
+    a hook is scored alone like a plain one."""
+
+    run: Callable[..., Any]
+    writes: Touches | None = None
+    reads: Touches | None = None
+    chooses: bool = True
+    plain: bool = False
+    scores: Callable[..., dict[str, Any]] | None = None
+
+    def touches(self, side: str, model: Any, options: dict[str, Any]) -> dict[str, list[str]]:
+        """What the kind says it `reads` or `writes` for this model and these options, or {}
+        when it says nothing. A kind that fails, or answers in the wrong shape, is a spec
+        error naming the kind, never silence."""
+        says = getattr(self, side)
+        if says is None:
+            return {}
+        what = f"{side}() of kind {getattr(self.run, '__name__', self.run)!r}"
+        try:
+            found = says(model, options)
+        except SpecError:
+            raise
+        except Exception as exc:  # a kind is the extension's code: report whatever it raised
+            raise SpecError(f"{what} failed: {type(exc).__name__}: {exc}") from exc
+        ok = isinstance(found, dict) and all(
+            isinstance(k, str) and isinstance(v, (list, tuple)) and all(isinstance(c, str) for c in v)
+            for k, v in found.items()
+        )
+        if not ok:
+            raise SpecError(f"{what} returned {found!r}; it returns {{entity: [column, ...]}}")
+        return {k: list(v) for k, v in found.items()}
 
 
 def installed() -> dict[str, Path]:
@@ -105,7 +173,7 @@ def installed() -> dict[str, Path]:
         if mod.__file__ is None:
             raise SpecError(f"extension {ep.name!r}: {ep.value!r} is not a module with a file")
         found[ep.name] = Path(mod.__file__).resolve().parent
-    # a source checkout that was never installed has no entry points yet
+    # the extensions that ship with choicegraph have no entry points
     if _BUILTIN.is_dir():
         for p in sorted(_BUILTIN.iterdir()):
             if (p / "package.yaml").exists() and p.name not in found:
@@ -125,22 +193,53 @@ def modules() -> dict[str, str]:
     return found
 
 
-def find_kind(name: str):
-    """The callable of a model kind named `<extension>.<kind>`."""
-    ext, _, kind = str(name).partition(".")
-    if not ext or not kind:
-        raise SpecError(f"kind {name!r}: write <extension>.<kind>, for example activitysim.location")
+def _extension_attr(what: str, name: str, attr: str, example: str) -> tuple[str, dict]:
+    """The extension named in `<extension>.<name>` and the dict of its module's `attr`."""
+    ext, _, part = str(name).partition(".")
+    if not ext or not part:
+        raise SpecError(f"{what} {name!r}: write <extension>.<{what}>, for example {example}")
     mods = modules()
     if ext not in mods:
-        raise SpecError(f"kind {name!r}: no installed extension {ext!r} (installed: {sorted(mods)})")
+        raise SpecError(f"{what} {name!r}: no installed extension {ext!r} (installed: {sorted(mods)})")
     try:
         mod = importlib.import_module(mods[ext])
     except ImportError as exc:
-        raise SpecError(f"kind {name!r}: cannot import {mods[ext]!r}: {exc}") from None
-    kinds = getattr(mod, "KINDS", {}) or {}
+        raise SpecError(f"{what} {name!r}: cannot import {mods[ext]!r}: {exc}") from None
+    return part, getattr(mod, attr, {}) or {}
+
+
+def find_kind(name: str) -> Kind:
+    """The Kind of a model kind named `<extension>.<kind>`."""
+    kind, kinds = _extension_attr("kind", name, "KINDS", "activitysim.location")
     if kind not in kinds:
-        raise SpecError(f"kind {name!r}: extension {ext} has no kind {kind!r} (kinds: {sorted(kinds)})")
-    return kinds[kind]
+        raise SpecError(
+            f"kind {name!r}: extension {name.partition('.')[0]} has no kind {kind!r} (kinds: {sorted(kinds)})"
+        )
+    found = kinds[kind]
+    if not isinstance(found, Kind):
+        raise SpecError(
+            f"kind {name!r}: KINDS[{kind!r}] of extension {name.partition('.')[0]} is a {type(found).__name__}, not a Kind"
+        )
+    return found
+
+
+def find_spec_type(name: str) -> type[ExtensionModel]:
+    """The model class of a spec type named `<extension>.<type>` (`type:` in the spec)."""
+    kind, types = _extension_attr("type", name, "SPEC_TYPES", "activitysim.joint")
+    if kind not in types:
+        raise SpecError(
+            f"type {name!r}: extension {name.partition('.')[0]} has no spec type {kind!r} (types: {sorted(types)})"
+        )
+    return types[kind]
+
+
+def spec_types() -> dict[str, type[ExtensionModel]]:
+    """`<extension>.<type>` -> model class, of every installed extension that has spec types."""
+    out: dict[str, type[ExtensionModel]] = {}
+    for ext, module in modules().items():
+        for kind, cls in (getattr(importlib.import_module(module), "SPEC_TYPES", None) or {}).items():
+            out[f"{ext}.{kind}"] = cls
+    return out
 
 
 _MODEL_KEYS = {"description", "choosers", "filter", "as", "link", "kind", "with"}

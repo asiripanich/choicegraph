@@ -35,14 +35,67 @@ loop cannot go on to another step; open it again.
 
 ## Which models
 
-A model with named alternatives, nested or not, works. So does a destination model,
-which reads `sample=`: `"run"` (default) is its own sample, `"all"` scores every zone,
-a number draws that many with the spec's sample model. A model of another shape, such as
-CDAP or a model kind that does not say it is one choice per chooser, raises an error
-naming the kind instead of a wrong answer.
+A model with named alternatives, nested or not, works. So does a destination model, a
+choice among entities (households choosing a zone, firms a site), and a model of one
+of those that reads another model's logsum. So does a step whose model kind is one plain
+choice underneath (see [model kinds](#model-kinds)). A model of another shape, such as CDAP,
+a kind that does not say it is one choice per chooser (it makes rows, or draws in rounds),
+or a match, raises an error naming the kind instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
-with the extension's overlay.
+with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and
+`m.coefficients(of="sample")` give those of the models it reads.
+
+### Destination models
+
+`cg.model(name, sample=)` says which zones a destination model scores: `"all"` (the
+default) every zone, `"run"` the sample the run draws for it (the same draws, since they
+are keyed by chooser), or a number to draw that many with the spec's sample model. A
+destination model is the case where choosers times zones is large, so a call on every
+zone works in chunks that fit the step's `chunk_mb` (256 MB when neither the step nor the
+project sets one), whatever the number of choosers:
+
+- `logsums()` and `shares()` stream over the chunks and hold one at a time.
+- `utilities(keys=[...])`, `probabilities(keys=[...])` and `terms(key)` bind only the
+  choosers asked for. Asking for every chooser is an error past 20 million rows, and the
+  error says to pass `keys=` or use `logsums()` or `shares()`.
+
+![Chunks of choosers over every zone](call-destination.svg)
+
+A choice among entities (`chooser:`, `alternatives:`) is scored on the same tables the run
+reads, with the capacity constants the balance finds on them, so the utilities include the
+shadow price or the price premium the run would settle on. Shadow prices of the
+`location` kind (ActivitySim school and work location) come with model kinds.
+
+## Model kinds
+
+A step whose spec the project owns but whose code an extension runs (`kind:`) is called
+when the kind says it is one plain choice per chooser underneath (`Kind(plain=True)`). Three of
+ActivitySim's are:
+
+| kind | what the call scores |
+|---|---|
+| `activitysim.start_end` | the `<start>_<end>` choice; writing the tours' hours is left out |
+| `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots |
+| `activitysim.location` | the destination choice, with the shadow prices the run settled on |
+
+`shadow=` says which prices a call on a `location` step scores with: `"run"` (the default)
+the prices the run saved, in `result.shadow` or `shadow_prices/<model>_<year>.parquet` of a
+loaded run; `None` none; or a `choicegraph.shadow.ShadowPrices` of your own. With the ctramp
+and daysim methods every chooser's last choice used the final prices, so the call's
+probabilities equal the logged ones. With the simulation method the choosers who moved
+chose again on streams of their own, so the call scores each on the first sample and says
+so. A project stopped before the step has no prices yet and says that too. Any other step
+given `shadow=` is an error.
+
+![Which steps a call scores](call-kinds.svg)
+
+A kind with a hook, `Kind(scores=hook)`, supplies what the call binds beyond the spec: the
+hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
+
+Kinds that make rows or draw in rounds (participation, stops, departures, tour
+generation, allocation by occupancy, origin-destination pairs) still raise the
+"no single-model scoring yet" error; a later PR takes the rounds.
 
 ## Changing coefficients
 
@@ -71,8 +124,53 @@ the probabilities. The result is bit for bit what a fresh run on the edited CSV 
 `m.kept_mb` says how much is kept. When keeping it would pass the step's `chunk_mb`, the
 new call binds afresh instead; it is slower but gives the same numbers. A change that fills
 a blank cell (a term the CSV left out) also binds afresh, as it changes the terms.
-Only models with named alternatives are rescored this way; destination models come with
-their own PR.
+Only models with named alternatives and no other models to read are rescored this way. A
+destination model, a choice among entities or a model that reads a logsum binds afresh on
+each change (chunk by chunk, so it holds one chunk), and keeps nothing.
+
+Anything the call keeps that it does not know to be free of a changed value is worked out
+again: a kept value is trusted only when it is known to come from data alone.
+
+### Coefficients of the models it reads
+
+A model that reads another model's logsum (`logsums:`) or draws its zones with a sample
+model has their coefficients too. A change reaches one by a prefix:
+
+```python
+m = cg.model("tour_destination")
+m2 = m.with_coefficients({"b_cbd": 0.5, "logsum.tour_mode.asc[low/train]": 0.9})
+m3 = m.with_coefficients({"sample.b_cbd": 2.0})  # the sample model's own coefficient
+```
+
+`logsum.<name>.<coefficient>` is the logsum model of that name, `sample.<coefficient>`
+the sample model; the rest is a key as above. Both the logsum and the destination utilities
+move, and the result is what a project on the edited CSVs gives.
+
+## Checking a run
+
+`m.check(by=...)` puts the shares the probabilities give next to the shares the run
+drew, from the run's own choice log:
+
+```python
+m = choicegraph.load("runs/base").model("tour_mode")
+m.check(by="period")  # period, alternative, analytic, simulated, z
+```
+
+A micro run draws one alternative per chooser, so the count an alternative gets in a
+group is a sum of independent draws, with variance the sum of weight² × p × (1 − p). `z`
+is the simulated share minus the analytic one, over that spread: about 1 in size for a
+healthy run, rarely past 3 in a table of a few hundred rows. A large `z` means the draws and
+the probabilities disagree, or the tables the call scores are not those the model saw (a
+finished run warns when a later step rewrote a column the model reads). A fractional run
+logs the probabilities, so its `z` is 0.
+
+![z is the gap in shares over what chance gives](call-check.svg)
+
+It needs the run's choices, so it works on a finished run and not on a project stopped
+before the step. On a call with other coefficients it says how far the logged choices are
+from what those coefficients give. A destination model streams in chunks, as `shares()`
+does. `choicegraph explain runs/base tour_mode --shares --analytic --by period` prints the
+same table; see [the command line](../cli.md#explain).
 
 ## Saved runs and checkpoints
 

@@ -272,7 +272,7 @@ def test_choices_do_not_change_with_the_kernel(monkeypatch, tmp_path):
         monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", pairs)
         mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
         dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
-        chosen[name] = dest.simulate(micro, RandomStreams(3), chunk_size=400, engine="numpy")
+        chosen[name] = dest.simulate(micro, RandomStreams(3), chunk_size=400)
         assert hasattr(mode, "_logsum_kernel") == (name == "kernel")
     assert chosen["kernel"].height > 1000 and chosen["kernel"]["work_destination"].n_unique() == 8
     assert chosen["kernel"].equals(chosen["numpy"])

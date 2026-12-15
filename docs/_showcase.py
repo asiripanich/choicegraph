@@ -70,6 +70,7 @@ def build(docs: Path, root: Path) -> None:
         (out / "steps.txt").write_text("\n".join(["$ head -5 runs/travel/steps.csv", *steps[:5]]) + "\n")
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS})"])  # fmt: skip
         command("explain-shares", "explain", "runs/travel", "tour_mode", "--shares")
+        command("explain-analytic", "explain", "runs/travel", "tour_mode", "--shares", "--analytic", "--by", "period")
         one_year = cg.load(runs / "travel")
         household, tour = _a_household(one_year)
         command("explain-household", "explain", "runs/travel", "tour_mode", "--where", f"household={household}", "--top", "3")  # fmt: skip

@@ -27,6 +27,25 @@ with SmallZonesWriter("skims/small", zones["zone_id"], zones["TAZ"]) as w:
     w.add_pairs(bike["OMAZ"], bike["DMAZ"], {"BIKE_TIME": bike["BIKE_TIME"]})
 ```
 
+Starting from OMX files and CSV files of pairs, `write_two_zone_store` writes both folders
+in one call. It converts the OMX files with `convert_omx` (so each matrix gets the float32
+precision check and note, and `ignore` leaves out names by pattern), keeping only the large
+zones the model has zones in, then writes the pairs of each CSV (columns OMAZ, DMAZ and
+the skims):
+
+```python
+from choicegraph.twozone import write_two_zone_store
+
+write_two_zone_store(
+    "skims",
+    zones["zone_id"],
+    zones["TAZ"],
+    omx=["traffic_skims_AM.omx", "transit_skims_AM.omx"],
+    pairs={"maz_to_maz_walk.csv": ["DISTWALK"], "maz_to_maz_bike.csv": ["BIKE_TIME"]},
+    ignore=["BIKE_TIME__*"],
+)
+```
+
 ### Which value a pair of small zones gets
 
 1. The pair's own value, when the pair is listed (and its value is not NaN).
