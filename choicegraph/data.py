@@ -126,15 +126,9 @@ def gather_od(m: np.ndarray, o: np.ndarray, d: np.ndarray, rows: np.ndarray, out
         out[rows] = m[o[rows], d[rows]]
         return
     if _gather_kernel is None:
-        import numba
+        from ._gather import gather  # imported only for large lookups
 
-        @numba.njit(parallel=True, cache=True, nogil=True)
-        def kernel(m, o, d, rows, out):
-            for i in numba.prange(rows.size):
-                r = rows[i]
-                out[r] = m[o[r], d[r]]
-
-        _gather_kernel = kernel
+        _gather_kernel = gather
     _gather_kernel(
         np.asarray(m),
         np.ascontiguousarray(o, dtype=np.int64),

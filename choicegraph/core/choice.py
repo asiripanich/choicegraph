@@ -41,7 +41,7 @@ import polars as pl
 
 from .._yaml import load_yaml
 from ..data import DataError
-from ..engine import CompiledModel, compile_model
+from ..engine import CompiledModel, compile_model, keeping_sample_rows
 from ..joint import CompiledJoint, JointSpec, compile_joint, load_joint_spec
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
@@ -671,7 +671,7 @@ def run_named(
     if mb and choosers.height > 1:
         rows = chunk_rows(compiled, ctx, choosers, mb, draws=draws, shadow=shadow)
         if rows < choosers.height:
-            with chunked(None):
+            with chunked(None), keeping_sample_rows():
                 parts = [
                     run_named(
                         compiled,

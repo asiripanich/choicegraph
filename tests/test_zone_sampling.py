@@ -153,6 +153,33 @@ def test_the_sample_model_scores_like_choosers_once(ctx, monkeypatch):
     assert np.array_equal(blocks.drawn, whole.drawn)
 
 
+def test_a_run_in_chunks_scores_each_group_once(ctx, monkeypatch):
+    """Between chunks the sample model's rows are kept, so a group is scored in the first
+    chunk that holds one of its choosers. The choices are those of one chunk."""
+    from choicegraph import engine
+
+    model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    pairs = ctx.table("tours").select("home_zone", "period").n_unique()
+    scored = []
+    real = engine.CompiledModel.bind
+
+    def bind(self, ctx, choosers=None, **kw):
+        if self.spec.name == "place_sample":
+            scored.append(choosers.height)
+        return real(self, ctx, choosers, **kw)
+
+    monkeypatch.setattr(engine.CompiledModel, "bind", bind)
+    whole = model.simulate(ctx, RandomStreams(9))
+    assert scored == [pairs]
+    del scored[:]
+    assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
+    assert sum(scored) == pairs and len(scored) <= 6
+    del scored[:]
+    monkeypatch.setattr(engine, "SAMPLE_BLOCK_MB", 0)  # no room to keep a row: every chunk scores its groups
+    assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
+    assert sum(scored) > 3 * pairs
+
+
 def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):
     model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
     with pytest.raises(DataError, match="needs random draws"):

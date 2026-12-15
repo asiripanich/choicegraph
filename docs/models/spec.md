@@ -228,6 +228,8 @@ segment. The model itself then holds only the zones each chooser drew, 30 number
 chooser where every zone would be 1,454 on the full MTC region. A sample model that
 reads a column almost every chooser has their own value of (a distance to work, an
 income in dollars) scores almost every chooser, which is as slow as it was before.
+A run in chunks keeps the sample model's rows from one chunk to the next, up to 128 MB of
+them, so a group is scored once in the run.
 Results by zone (`attractions()`, `branch()`, `probabilities_frame()`) are spread back
 over every zone.
 

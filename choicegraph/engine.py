@@ -18,9 +18,11 @@ compiled production path for destination x mode lives in fused.py (Numba).
 from __future__ import annotations
 
 import ast
+import contextlib
 import functools
 import itertools
 import copy
+from contextvars import ContextVar
 import warnings
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -70,6 +72,22 @@ LOGSUM_ROWS = 2**15  # rows a logsum sub-model scores at once: bounds its memory
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
 KERNEL_MIN_PAIRS = 4096
 SAMPLE_BLOCK_MB = 128  # working memory of the sample model, which scores every zone for a block of choosers
+# the sample model's rows kept from one chunk of choosers to the next (keeping_sample_rows)
+_SAMPLE_ROWS: ContextVar[dict | None] = ContextVar("sample_rows", default=None)
+
+
+@contextlib.contextmanager
+def keeping_sample_rows():
+    """Inside, a model run in chunks keeps the rows its sample model worked out: the
+    probabilities of every zone for one group of like choosers (the same home zone and
+    segment, say). A later chunk with choosers of that group draws from the row kept, so
+    the sample model scores a group once in the run, not once in each chunk. Only for one
+    model on one set of data and shadow prices; it keeps up to SAMPLE_BLOCK_MB."""
+    token = _SAMPLE_ROWS.set({})
+    try:
+        yield
+    finally:
+        _SAMPLE_ROWS.reset(token)
 
 
 def _boxcox(x, lam):
@@ -566,12 +584,13 @@ class CompiledModel:
         draws = streams.step(f"{self.spec.name}.sample") if self.spec.sample else None
         if not chunk_size:
             return self.bind(ctx, df, shadow=shadow, draws=draws).simulate(streams, method)
-        return pl.concat(
-            [
-                self.bind(ctx, df.slice(i, chunk_size), shadow=shadow, draws=draws).simulate(streams, method)
-                for i in range(0, df.height, chunk_size)
-            ]
-        )
+        with keeping_sample_rows():
+            return pl.concat(
+                [
+                    self.bind(ctx, df.slice(i, chunk_size), shadow=shadow, draws=draws).simulate(streams, method)
+                    for i in range(0, df.height, chunk_size)
+                ]
+            )
 
     def kernel_logsums(
         self,
@@ -920,7 +939,11 @@ class BoundModel:
             )
         # the sample model scores every zone, but only once for the choosers it scores alike,
         # a block of them at a time; the model itself then holds only the zones drawn
-        group, first = self._scored_alike(sampler, shadow)
+        group, first, names = self._scored_alike(sampler, shadow)
+        found = _SAMPLE_ROWS.get()
+        shared = found is not None and names is not None
+        kept: dict = found if found is not None else {}
+        room = int(SAMPLE_BLOCK_MB * 2**20 // (8 * self.J))  # rows the run may keep
         order = np.argsort(group, kind="stable")
         ends = np.searchsorted(group[order], np.arange(len(first) + 1))
         prices = None if shadow is None else shadow.aligned(self.alt_ids)[shadow.segment_codes(self.shadow_segments())]
@@ -929,15 +952,29 @@ class BoundModel:
         blocks: list[tuple[np.ndarray, ...]] = []
         for lo in range(0, len(first), step):
             one = first[lo : lo + step]
-            sb = sampler.bind(self.ctx, self.choosers[one], apply_filter=False, unit=unit)
-            if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
-                raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
-            if prices is not None:  # the model's prices, by its own segments
-                sb.utilities()
-                sb._sp_term = prices[one]
-            Q = sb.probabilities()
-            count = sb.avail.sum(axis=1) if cap else np.full(len(one), self.J)
-            k = np.clip(count, 1, self.spec.sample.size)  # a row with nothing available draws once, of nothing
+            # named with the sample model too: a logsum model inside may draw a sample of its own
+            mine_names = [(id(sampler), *name) for name in names[lo : lo + step]] if shared and names else []
+            new = np.array([i for i, name in enumerate(mine_names) if name not in kept], dtype=np.int64)
+            if not shared:
+                new = np.arange(len(one))
+            Q, k = np.empty((len(one), self.J)), np.empty(len(one), dtype=np.int64)
+            if len(new):
+                sb = sampler.bind(self.ctx, self.choosers[one[new]], apply_filter=False, unit=unit)
+                if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
+                    raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
+                if prices is not None:  # the model's prices, by its own segments
+                    sb.utilities()
+                    sb._sp_term = prices[one[new]]
+                Q[new] = sb.probabilities()
+                count = sb.avail.sum(axis=1) if cap else np.full(len(new), self.J)
+                k[new] = np.clip(count, 1, self.spec.sample.size)  # nothing available: one draw, of nothing
+            if shared:
+                fresh = set(new.tolist())
+                for i, name in enumerate(mine_names):
+                    if i not in fresh:
+                        Q[i], k[i] = kept[name]
+                    elif len(kept) < room:
+                        kept[name] = (Q[i].copy(), int(k[i]))
             rows = order[ends[lo] : ends[lo + len(one)]]
             mine = group[rows] - lo
             if not poisson:
@@ -963,25 +1000,31 @@ class BoundModel:
         self._hold_drawn(at)
         self.picks, self.pick_prob = picks, prob
 
-    def _scored_alike(self, sampler: CompiledModel, shadow: ShadowPrices | None) -> tuple[np.ndarray, np.ndarray]:
+    def _scored_alike(
+        self, sampler: CompiledModel, shadow: ShadowPrices | None
+    ) -> tuple[np.ndarray, np.ndarray, list[tuple] | None]:
         """The choosers the sample model scores alike, those with the same value of every
         chooser column it reads (and the same shadow price segment): (each chooser's
-        group, one chooser of each group). A sample model that reads a logsum or a
-        timetable scores each chooser on their own."""
+        group, one chooser of each group, each group's values, which name it in any
+        chunk of choosers). A sample model that reads a logsum or a timetable scores each
+        chooser on their own, and its groups have no names."""
         pre = BoundModel(sampler, self.ctx, self.choosers, build=False, unit=self.unit)
         columns = [] if shadow is None else [shadow.segment_codes(self.shadow_segments())]
         for ref in sorted(sampler.spec.requires(), key=str):
             if ref.ns in ("dest", "orig", ALT, *SKIM_NS):  # by zone, or by the origin and period od: names
                 continue
             if ref.ns != "chooser" and ref.ns not in self.ctx.relations:
-                return np.arange(self.n), np.arange(self.n)
+                return np.arange(self.n), np.arange(self.n), None
             columns.append(np.asarray(pre._resolve(ref, template=False)))
         code = np.zeros(self.n, dtype=np.int64)
         for values in columns:
             inv = np.unique(values if values.dtype.kind in "iubf" else values.astype(str), return_inverse=True)[1]
             code = np.unique(code * (int(np.max(inv, initial=0)) + 1) + inv.ravel(), return_inverse=True)[1].ravel()
         _, first, group = np.unique(code, return_index=True, return_inverse=True)
-        return group.ravel(), first
+        names = (
+            list(zip(*[values[first].tolist() for values in columns], strict=True)) if columns else [()] * len(first)
+        )
+        return group.ravel(), first, names
 
     def _hold_drawn(self, at: np.ndarray) -> None:
         """Keep only the alternatives drawn: column k of row i is row at[i, k] of the table."""
