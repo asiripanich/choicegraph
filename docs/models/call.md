@@ -96,7 +96,34 @@ hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` 
 
 Kinds that make the rows they choose among or draw in rounds (participation, stops,
 departures, leg departures, allocation by occupancy, origin-destination pairs) and
-sequence models still raise the "no single-model scoring yet" error; a later PR takes them.
+a sequence without a timetable (vehicle type) still raise the "no single-model scoring yet"
+error; later PRs take them.
+
+### Models that choose in rounds
+
+A scheduling model (`sequence:` with a `timetable:`: tour start and end, joint tours,
+at-work subtours) chooses round by round, and each round sees the windows and the last
+choice the rounds before filled. So its rounds cannot be scored one at a time from the
+tables. A call runs the step's own round loop on a copy of the windows and chains, takes
+each round's bound model, reads what was asked of it (utilities, probabilities, shares,
+logsums, terms) and lets it go. The project's windows, chains, tables and choice log are
+not touched, and calling twice gives the same answer.
+
+![A call runs the round loop on a copy](call-rounds.svg)
+
+- **The step has not run** (`run_until`): each round draws with the run's own streams,
+  keyed by seed, step and chooser, so it draws what the run will draw. A call here and a
+  call after the run give the same probabilities.
+- **The step has run** (a finished run or a loaded one): the windows hold every step's
+  choices, so they are first set back to what the steps of the year before this one left,
+  by putting their logged choices into empty windows (and chains), and each round then
+  takes the logged choice. `with_coefficients` scores the run's own history under other
+  coefficients, which is what calibrating one model needs: a second tour has no chance on
+  hours its logged first tour fills.
+- Each call replays the rounds again: nothing is kept for re-scoring (`kept_mb` is 0), so a
+  `with_coefficients` costs a replay. A round's cells are in memory one round (or chunk) at a time.
+- A forced choice of a sampled destination model would need to be in the sample the run drew;
+  rounds with `alternatives_from` a table of start and end hours are not sampled.
 
 ## Changing coefficients
 

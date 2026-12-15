@@ -115,6 +115,14 @@ class Timetable:
     def copy(self) -> "Timetable":
         return Timetable(self.owners.copy(), self.alt_ids, self.starts, self.ends, self.periods, self.windows.copy())
 
+    def fork(self) -> "Timetable":
+        """A scratch copy a call fills without touching this one: the windows are copied, the owners'
+        index and the footprints (the larger part) are shared, as nothing changes them."""
+        out = object.__new__(Timetable)
+        out.__dict__.update(self.__dict__)
+        out.windows = self.windows.copy()
+        return out
+
     # ---- rows -----------------------------------------------------------
     def rows(self, owner_ids) -> np.ndarray:
         keys = np.asarray(owner_ids)

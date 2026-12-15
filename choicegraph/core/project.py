@@ -1014,8 +1014,10 @@ class Project:
             raise SpecError(f"{model.name}.prepare: {p.python} must return {key} and {list(p.adds)} only, got {got}")
         return df.join(out, on=key, how="left", maintain_order="left")
 
-    def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext", choosers) -> ChoiceResult:
-        """A `sequence:` model: round by round, on the year's windows of the timetable owner."""
+    def _round_setup(self, model, snap, data, ctx: "StepContext", timetables: dict, chains: dict) -> tuple:
+        """What a timetable `sequence:` model's rounds work on: (data, the owners' windows, the
+        alternatives table, the (owner, member) rows of a many link, the chains' last choices).
+        The windows and chains are looked up in (and, first time, made in) the dicts given."""
         if ctx.mode != "micro":
             raise SpecError(
                 f"{model.name}: sequence: chooses round by round, each round seeing the "
@@ -1038,13 +1040,16 @@ class Project:
             tt = inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
         else:
             owners = snap.table(owner)[own_key].to_numpy()
-            tt = timetable_for(
-                self._timetables, (ctx.year, owner, model.alternatives_from), alts, alt_id, owners, model.name
-            )
+            tt = timetable_for(timetables, (ctx.year, owner, model.alternatives_from), alts, alt_id, owners, model.name)
         members = None
         if link.many:
             members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
-        last = self._chains.setdefault((ctx.year, model.choosers, seq.previous_by, model.alternatives_from), {})
+        last = chains.setdefault((ctx.year, model.choosers, seq.previous_by, model.alternatives_from), {})
+        return data, tt, alts, members, last
+
+    def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext", choosers) -> ChoiceResult:
+        """A `sequence:` model: round by round, on the year's windows of the timetable owner."""
+        data, tt, alts, members, last = self._round_setup(model, snap, data, ctx, self._timetables, self._chains)
         result = run_rounds(
             compiled,
             data,
@@ -1056,8 +1061,10 @@ class Project:
             members=members,
             last=last,
         )
-        if seq.keep and len(result.keys):  # the chosen times, on the chooser rows
-            self._keep(model, ctx.year, result.keys, {c: alts[c].to_numpy()[result.options] for c in seq.keep})
+        if model.sequence.keep and len(result.keys):  # the chosen times, on the chooser rows
+            self._keep(
+                model, ctx.year, result.keys, {c: alts[c].to_numpy()[result.options] for c in model.sequence.keep}
+            )
         return result
 
     def _run_plain_rounds(self, model, compiled, ctx: "StepContext") -> ChoiceResult:

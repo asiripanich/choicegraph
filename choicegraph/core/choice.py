@@ -30,11 +30,12 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -473,6 +474,43 @@ def choosing(method: str) -> Iterator[None]:
         METHOD.reset(token)
 
 
+@dataclass
+class Tap:
+    """A call (core.replay) looking over a model step's shoulder as it runs.
+
+    see(bound) is given the BoundModel of every chooser group run_named scores (a round, a chunk of
+    one), before anything is drawn. logged, a table of key and option, makes micro choices come
+    out as those the log holds in place of a draw (a finished run's choices, so the rounds after
+    them see what the run saw); a chooser it has no row for is drawn as usual."""
+
+    see: Callable[[Any], None] | None = None
+    logged: pl.DataFrame | None = None
+
+
+TAP: ContextVar[Tap | None] = ContextVar("tap", default=None)
+
+
+@contextmanager
+def tapping(tap: Tap) -> Iterator[None]:
+    """Model steps run inside are seen by `tap`."""
+    token = TAP.set(tap)
+    try:
+        yield
+    finally:
+        TAP.reset(token)
+
+
+def _logged_positions(tap: Tap, ids: np.ndarray, option_values: np.ndarray) -> np.ndarray | None:
+    """The column of option_values each chooser's logged option is, -1 where the log has none."""
+    if tap.logged is None or option_values.ndim != 1 or not len(ids):
+        return None
+    got = pl.DataFrame({"key": ids}).join(tap.logged, on="key", how="left", maintain_order="left")["option"]
+    order = np.argsort(option_values, kind="stable")
+    at = np.clip(np.searchsorted(option_values[order], got.fill_null(0).to_numpy()), 0, len(order) - 1)
+    pos = order[at]
+    return np.where(got.is_null().to_numpy() | (option_values[pos] != got.fill_null(0).to_numpy()), -1, pos)
+
+
 def _finish(
     model,
     chooser,
@@ -501,7 +539,13 @@ def _finish(
     margin = None
     if kind == "micro":
         eet = errors is not None and METHOD.get() == "eet"
-        if eet:
+        tap = TAP.get()
+        forced = None if tap is None else _logged_positions(tap, bound_ids, np.asarray(option_values))
+        if forced is not None:  # the run's own choices, as a call on a finished run replays it
+            j = forced
+            if (forced < 0).any():  # no logged choice: drawn, as the run would
+                j = np.where(forced < 0, _draw(P, bound_ids, streams, stream or model, year), forced)
+        elif eet:
             j, margin = errors(streams.step(f"{model}@{year}"), None)  # one stream, whatever the iteration
         else:
             j = _draw(P, bound_ids, streams, stream or model, year)
@@ -680,6 +724,8 @@ def run_named(
     # with error terms a sample that names no method is a Poisson sample: a zone stays in
     # or out of a chooser's sample whatever happens to the other zones
     bound = compiled.bind(ctx, choosers, draws=draws, shadow=shadow, sample_method="poisson" if eet else None)
+    if (tap := TAP.get()) is not None and tap.see is not None:
+        tap.see(bound)
     P, LS = bound.probabilities(), bound.logsums()
     fixed, extra = bound.fixed, {}
     if bound.corrected:  # a reason of its own, apart from the utility's own fixed terms
