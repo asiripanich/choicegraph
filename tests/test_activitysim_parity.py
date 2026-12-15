@@ -1,8 +1,13 @@
-"""ActivitySim parity: tour mode choice probabilities match ActivitySim's to 2e-7.
+"""ActivitySim parity: tour mode choice probabilities match ActivitySim's to 2.5e-7.
+
+Measured on the 9,103 tours of ``x1`` (2026-12-15): the largest difference is 1.8e-7 with
+the skims in a float32 skim store and also in a float64 one, so float32 storage costs
+nothing here. The README reports up to 2.3e-7 on the larger populations.
 
 Needs the benchmark inputs, which are not in the repository (see
 benchmarks/activitysim/README.md, "Getting the data"). Point CHOICEGRAPH_BENCH_DATA at
-the folder holding ``x1/`` and ``skims_stm/`` and run with ``--runbenchmark``.
+the folder holding ``x1/`` and ``skims_stm/`` (a skim store, made by
+``scripts/make_skim_store.py``) and run with ``--runbenchmark``.
 """
 
 import os
@@ -44,4 +49,4 @@ def test_tour_mode_probabilities_match_activitysim(tmp_path):
     m = asim.join(ours, on="tour_id", suffix="_cg", how="inner")
     assert m.height == asim.height == ours.height
     diff = np.abs(np.column_stack([m[c] - m[c + "_cg"] for c in alts]))
-    assert diff.max() < 1e-6, f"max abs difference {diff.max():.2e}"
+    assert diff.max() < 2.5e-7, f"max abs difference {diff.max():.2e}"
