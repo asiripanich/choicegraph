@@ -43,12 +43,49 @@ The output below was captured from a run of this project on a 4-core cloud machi
 (`docs/capture_mtc_loop.py` makes it again). The docs build can't run it, because it
 needs the data and the download.
 
-## 1. Look at the project
+## 1. The setting files
 
-The project is the [MTC starter project](extensions/activitysim/index.md) with the loop
-added: an `Empty roads` step first, so that every model reads skims of one network, and
-the models from the daily pattern to trip mode choice inside a `loop:` that ends with the
-assignment.
+The project is the [MTC starter project](extensions/activitysim/index.md) (33 models,
+with their specs and coefficients) plus the files below. Everything that makes it a loop
+is in plain YAML, with one small Python file for the assignment.
+
+**`project.yaml`** lists the packages (`aequilibrae` is the road assignment's extension),
+the road network as an option, and whose reasons the log keeps:
+
+```{literalinclude} ../examples/mtc_loop/project.yaml
+:language: yaml
+:caption: examples/mtc_loop/project.yaml
+:end-before: "  alternatives:"
+```
+
+**`packages/mtc/entities.yaml`** declares the road network as a table, `links`: a row
+for each direction of a road, with its free-flow time, capacity, the delay curve's
+`alpha`, and for each class and period its toll cost and whether it may use the link.
+**`inputs.py`** reads it beside the household data:
+
+```{literalinclude} ../examples/mtc_loop/inputs.py
+:language: python
+:caption: examples/mtc_loop/inputs.py
+:start-at: "def build(world"
+```
+
+**`packages/activitysim/package.yaml`** holds the order of the run. First, one step puts
+the empty roads' times and distances into the skims, so that every model reads skims of
+one network. Its `with:` is the assignment's settings, which the loop's own assignment
+step reuses (`&roads`): the periods and how many hours each lasts, which links columns
+are the time and the capacity, the delay curve, the six classes of driver (each with its
+cost, the links closed to it, and the skims it writes), and when AequilibraE stops:
+
+```{literalinclude} ../examples/mtc_loop/packages/activitysim/package.yaml
+:language: yaml
+:caption: examples/mtc_loop/packages/activitysim/package.yaml, the first step
+:start-at: "  # Every model reads skims of one network"
+:end-before: "  - stage: Accessibility"
+```
+
+Then the models that choose where people live and work, how many cars they own and what
+type, which run once. Then the loop, which holds the models from the daily pattern to trip
+mode choice (33 steps; they are the starter project's, unchanged) and ends with two steps:
 
 ```{literalinclude} ../examples/mtc_loop/packages/activitysim/package.yaml
 :language: yaml
@@ -59,16 +96,18 @@ assignment.
 
 ```{literalinclude} ../examples/mtc_loop/packages/activitysim/package.yaml
 :language: yaml
-:start-at: "        - od_matrices:"
-:end-at: "            scale: 1169.83"
+:start-at: "        # Only the drivers' trips"
+:dedent: 6
+:end-at: "scale: 1169.83"
 ```
 
-The steps run in order. Those under `loop:` repeat: the mode choice makes the demand,
-`od_matrices` sums the drivers' trips, and `assign` turns them into new car times for the
-next iteration.
+`road_trips.yaml` names the classes the first step sums, the six that drive, so that the
+loop stops when the *car* trips settle (most of this sample walks, and would hide them).
+`supply.py` is the Python the assignment steps name; it calls the extension:
 
-```{raw} html
-:file: _generated/showcase/loop.html
+```{literalinclude} ../examples/mtc_loop/packages/activitysim/supply.py
+:language: python
+:caption: examples/mtc_loop/packages/activitysim/supply.py
 ```
 
 ## 2. Check it
@@ -93,35 +132,69 @@ Open the page in a browser. An arrow says the second step reads what the first
 writes: click a step to see what feeds it and what it feeds. With 33 models it is too big
 for a picture; <a href="graphs/mtc-loop.html">open this example's page</a>.
 
-## 4. Run it
+## 4. One pass of the loop
+
+Each pass goes round four stops. A pass takes about 30 seconds, half of it the assignment.
+
+```{raw} html
+:file: _generated/showcase/mtc-cycle.html
+```
+
+1. **The MTC models run** on the skims they have: the empty roads' in the first pass, the
+   last assignment's after that. They make the day's tours and trips for the 5,000
+   households, the last of them `trip_mode_choice`.
+2. **They produce the trip matrices.** `od_matrices.road_trips` sums the trips whose mode
+   drives into a matrix for each class and period (EA, AM, MD, PM, EV), counting people, or
+   vehicles where occupancy is given. The loop averages them with the earlier passes' and
+   `scale` scales them up (see the note above).
+3. **They pass to AequilibraE.** `supply.assign` loads each period's matrices onto the
+   roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4: up to 77 of its
+   own iterations in the busiest period.
+4. **AequilibraE feeds the skims back.** The congested times and distances between the
+   zones become a new version of the skims (`SOV_TIME`, `HOV2_TIME` and the rest), and
+   the next pass's models read them.
+
+## 5. Run it
 
 ```{literalinclude} mtc_loop_output/run-short.txt
 :language: console
 ```
 
-Each step prints its time and memory as it ends (the middle passes are left out
+Each step prints its time and memory as it ends (the middle pass is left out
 here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. `--out` saves the world, the
 choice log and the project's [summaries](models/summaries.md) so you can query them
-later. Most of the time goes to the road assignment.
+later.
 
-## 5. See the loop settle
+## 6. See the loop settle
 
-The choice log keeps one row for each iteration:
+The choice log keeps one row for each pass:
 
 ```{literalinclude} mtc_loop_output/loops.txt
 :language: pycon
 ```
 
-`demand_change` is the share of car trips that moved since the average of the iterations
+`demand_change` is the share of car trips that moved since the average of the passes
 before. The loop stops when it falls under the `until:` in `package.yaml`: here it takes
 three passes, with 1.7% and then 0.85% of the car trips moving. `skim_change` is how many
 minutes the skims moved on average, and `gap` is AequilibraE's own gap in the last
 assignment (the target is 1e-4). `trips` counts the sample's car trips a day, before the
 scaling.
 
+The roads show the same thing. The maps are the PM peak on the links that the sample's
+drivers load, 489 of the network's 28,500 between the zones. The first shows how full they
+are after the first pass (volume over capacity). The other three show how much each
+link's time moved: from empty roads to the first pass, then from each pass to the next.
+Each map has its own colour scale, given under it: the biggest move is 0.5 minutes on
+one link, then 0.03, then 0.02.
+
+```{image} mtc_loop_output/network.svg
+:alt: Four maps of the roads the sample's drivers load. The first colours them by volume over capacity in the PM peak after pass 1. The next three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 2 to pass 3, each on its own scale, shrinking from half a minute to a few hundredths.
+:width: 100%
+```
+
 [Demand and supply loops](models/loops.md) has the details.
 
-## 6. Read the results
+## 7. Read the results
 
 Summaries are CSV files, ready for a spreadsheet. These are ActivitySim's own
 summaries, under its names:
@@ -136,7 +209,7 @@ The shares of the tours' modes come from the log:
 :language: console
 ```
 
-## 7. Ask why
+## 8. Ask why
 
 Every choice is in the log. The project keeps the reasons of household 72220 (a run keeps
 none by default, see `log: reasons:` in `project.yaml`), so `explain` lists each of its
