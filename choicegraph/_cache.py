@@ -118,7 +118,7 @@ def setup() -> Path:
     if "numba" in sys.modules:  # its settings were read when it was loaded
         import numba
 
-        numba.config.CACHE_DIR = cache
+        setattr(numba.config, "CACHE_DIR", cache)
     return folder()
 
 
