@@ -1,0 +1,99 @@
+"""What a project holds in memory besides the world and the log, saved with a run.
+
+A step changes more than the world's rows: python steps attach columns for the year
+(`_extra`), scheduling models fill time windows (`_timetables`) and the last choice of each
+chain (`_chains`), and a loop's iterations write skim versions. A run saved after all of its
+steps does not need them, but a run saved before a step does, to call the model as it stood
+or to carry on from there. They go in `state/` beside `world/` and `log/`, and the part
+that is small and not tables in run.json under "state":
+
+    state/extra/<year>_<table>.parquet       columns python steps attached
+    state/timetables.npz                     the windows, one set of arrays per timetable
+    state/chains/<n>.parquet                 key, pos: the last choice of each chain
+    run.json state.upto                      the step the run stopped before (run_until), or null
+    run.json state.skim_versions             the skim versions written, reopened from their folders
+
+Not saved: the loop's averaged matrices (a run resumed inside a loop restarts the loop) and
+random streams (a draw depends only on the seed, the step and the chooser).
+"""
+
+from __future__ import annotations
+
+import warnings
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import numpy as np
+import polars as pl
+
+from ..timetable import Timetable
+
+if TYPE_CHECKING:
+    from .project import Project
+
+_TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows")
+
+
+def write(project: Project, folder: Path) -> dict:
+    """Write the state files under folder/state and return what run.json keeps of it."""
+    state = folder / "state"
+    for old in (state / "extra", state / "chains"):  # an earlier save of this folder, replaced
+        if old.exists():
+            for f in old.glob("*.parquet"):
+                f.unlink()
+    extra = []
+    for (year, entity), df in project._extra.items():
+        (state / "extra").mkdir(parents=True, exist_ok=True)
+        df.write_parquet(state / "extra" / f"{year}_{entity}.parquet")
+        extra.append([year, entity])
+    timetables = []
+    arrays: list[np.ndarray] = []  # six per timetable, in the order of _TIMETABLE_ARRAYS
+    for key, tt in project._timetables.items():
+        timetables.append(list(key))
+        arrays += [np.asarray(getattr(tt, name)) for name in _TIMETABLE_ARRAYS]
+    if arrays:
+        state.mkdir(exist_ok=True)
+        np.savez(state / "timetables.npz", *arrays)
+    elif (state / "timetables.npz").exists():
+        (state / "timetables.npz").unlink()
+    chains = []
+    for n, (key, last) in enumerate(project._chains.items()):
+        (state / "chains").mkdir(parents=True, exist_ok=True)
+        pl.DataFrame({"key": list(last), "pos": list(last.values())}).write_parquet(state / "chains" / f"{n}.parquet")
+        chains.append(list(key))
+    return {
+        "upto": project._upto,
+        "ran": [list(r) for r in project._ran],
+        "extra": extra,
+        "timetables": timetables,
+        "chains": chains,
+        "skim_versions": project.world.skim_catalog.version_records(),
+    }
+
+
+def read(project: Project, folder: Path, meta: dict) -> None:
+    """Put saved state back into a loaded project. Skim versions that are gone are a warning."""
+    state = folder / "state"
+    saved = meta.get("state")
+    if saved is None:  # a run saved before state was kept
+        return
+    upto = saved["upto"]
+    project._upto = None if upto is None else (int(upto[0]), int(upto[1]), bool(upto[2]))
+    project._ran = [(int(y), p) for y, p in saved["ran"]]
+    for year, entity in saved["extra"]:
+        project._extra[int(year), entity] = pl.read_parquet(state / "extra" / f"{year}_{entity}.parquet")
+    if saved["timetables"]:
+        with np.load(state / "timetables.npz") as z:
+            for n, key in enumerate(saved["timetables"]):
+                got = {name: z[f"arr_{n * len(_TIMETABLE_ARRAYS) + k}"] for k, name in enumerate(_TIMETABLE_ARRAYS)}
+                project._timetables[int(key[0]), key[1], key[2]] = Timetable(**got)
+    for n, key in enumerate(saved["chains"]):
+        df = pl.read_parquet(state / "chains" / f"{n}.parquet")
+        project._chains[int(key[0]), key[1], key[2], key[3]] = dict(zip(df["key"].to_list(), df["pos"].to_list()))
+    problems = project.world.skim_catalog.reopen(saved["skim_versions"])
+    if problems:
+        warnings.warn(
+            f"{folder}: the skims this run wrote are not all there, so a model that read them will read the "
+            "catalog's skims or older versions instead:\n  " + "\n  ".join(problems),
+            stacklevel=3,
+        )
