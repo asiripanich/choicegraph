@@ -14,8 +14,8 @@ run of 20 million trips would keep about 600 million. reasons: chooses whose are
 A model's spec may set its own reasons: (the same values), which wins for that model,
 and `choicegraph run --option log.reasons=all` (or `=1%`, `=none`,
 `="{households: [1001]}"`) sets it for one run, over both.
-Without any, a run keeps every chooser's reasons when it has at most AUTO_ALL
-households in the base year, and a 1% sample above that.
+Without any, a run keeps no reasons: working them out costs time and memory that most
+runs never use. Ask for them when you want to explain choices.
 
 A sample and a list of ids pick households (or another entity the list names), then
 keep each chooser linked to one: its persons, their tours, the tours' trips, through
@@ -23,7 +23,7 @@ the links the packages declare. A chooser with no link to households, such as a 
 is sampled on its own key. The sample is keyed by household alone (not the project's
 seed), so the same households are kept in every step, year, run and scenario.
 Choices and probabilities are logged for everyone either way; only reasons are left out.
-(Rebuilding a chooser's reasons on demand, without keeping them, is planned.)
+A model run on its own, outside a project, explains everyone (keep_mask gives None).
 """
 
 from __future__ import annotations
@@ -47,15 +47,13 @@ if TYPE_CHECKING:
     from .store import World
 
 SAMPLE_STREAM = StepStream(_key("log.reasons"))  # the same households whatever the seed
-AUTO_ALL = 100_000  # households in the base year up to which a run explains everyone
-AUTO_SHARE = 0.01  # the sample a bigger run explains
 ROOT = "households"  # what a sample is drawn over, when the packages declare it
 _PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
 
 
 @dataclass(frozen=True)
 class Reasons:
-    """A parsed reasons: setting. mode is all, sample, ids, none or auto."""
+    """A parsed reasons: setting. mode is all, sample, ids or none."""
 
     mode: str
     share: float = 1.0  # sample: the share of households kept
@@ -69,13 +67,13 @@ class Reasons:
         return self.mode
 
 
-AUTO = Reasons("auto")
+NONE = Reasons("none")  # the default: a run keeps no reasons unless it asks
 
 
 def parse_reasons(value, where: str) -> Reasons:
-    """all, none, a percent such as 1% or 0.5%, or a mapping of entity to ids."""
+    """all, none, a percent such as 1% or 0.5%, or a mapping of entity to ids (None: none)."""
     if value is None:
-        return AUTO
+        return NONE
     if isinstance(value, str) and value.lstrip().startswith("{"):  # --option log.reasons={households: [1]}
         try:
             value = load_yaml(value)
@@ -218,19 +216,6 @@ def link_path(decl, entity: str, target: str) -> list[str] | None:
                     nxt.append((link.target, [*path, link.name]))
         frontier = nxt
     return None
-
-
-def resolve_auto(setting: Reasons, world: World, base_year: int) -> Reasons:
-    """auto as all or a sample, by how many households the base year has."""
-    if setting.mode != "auto":
-        return setting
-    if ROOT not in world.decl.entities:
-        return Reasons("all")
-    try:
-        n = world.snapshot(base_year).raw(ROOT).height
-    except KeyError:
-        return Reasons("all")
-    return Reasons("all") if n <= AUTO_ALL else Reasons("sample", AUTO_SHARE)
 
 
 # The scope of the model step running now, set by the project around each step, so every
