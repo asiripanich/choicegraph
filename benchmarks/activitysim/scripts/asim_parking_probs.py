@@ -30,7 +30,7 @@ def _cap(state, utils, trace_label=None, *a, **k):
 
 
 logit.utils_to_probs = _cap
-from activitysim.cli.main import main  # noqa: E402
+from activitysim.cli.main import main
 
 sys.argv = ["activitysim", "run"] + sys.argv[sys.argv.index("--") + 1 :]
 try:

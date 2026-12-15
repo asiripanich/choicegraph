@@ -19,9 +19,9 @@ import polars as pl
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from choicegraph import DataContext, RandomStreams, SkimStore, Skims, compile_model, load_spec  # noqa: E402
+from choicegraph import DataContext, RandomStreams, SkimStore, Skims, compile_model, load_spec
 
-SPECS = ROOT / "examples" / "specs"
+SPECS = ROOT / "benchmarks" / "skims" / "specs"
 PERIODS = ["AM", "IP", "PM", "EV", "NT"]
 
 

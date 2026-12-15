@@ -2,25 +2,22 @@
 coefficients) is for estimation only, so a simulation must never build it, and the
 sums that replaced it must give what the array gives."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-import choicegraph  # noqa: E402
-from choicegraph import RandomStreams, engine  # noqa: E402
-from choicegraph.engine import BoundModel  # noqa: E402
-from choicegraph import compile_model, load_spec  # noqa: E402
-from toy_data import build_context  # noqa: E402
+import choicegraph
+from choicegraph import RandomStreams, engine
+from choicegraph.engine import BoundModel
+from choicegraph import compile_model, load_spec
+from toy_data import SPECS, build_context
 
 
-EX = ROOT / "examples"
-mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
-dest = compile_model(load_spec(EX / "specs/work_destination.yaml"), submodels={"tour_mode": mode})
+mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
 
 
 @pytest.fixture(scope="module")

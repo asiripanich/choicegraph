@@ -1,4 +1,4 @@
-"""Data layer for the examples: raw tables -> derived variables -> context.
+"""Synthetic data for the tests: raw tables -> derived variables -> context, and the model specs in data/.
 
 Synthetic data only. In the STM this module's job is done by the data
 processing pipeline (population synthesis outputs, land use, EMME skims).
@@ -6,10 +6,16 @@ processing pipeline (population synthesis outputs, land use, EMME skims).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 
 from choicegraph import DataContext, Skims
+
+SPECS = Path(__file__).parent / "data" / "specs"  # tour_mode (4 modes), work_destination, car_ownership, user_draft
+# the seven-mode tour_mode of examples/urban: willingness-to-pay space, constants by income group
+MODE7 = Path(__file__).parents[1] / "examples" / "urban" / "packages" / "travel" / "models" / "tour_mode.yaml"
 
 # ---- derived variables: Polars expressions, applied in order (later ones may read earlier ones)
 derived = [
@@ -40,7 +46,7 @@ IDS = {"households": "hh_id", "persons": "person_id", "zones": "zone_id", "tours
 
 
 def _zone_system(rng, Z: int = 8):
-    """Zones and dense skims shared by the micro and fractional examples."""
+    """Zones and dense skims shared by the micro and fractional contexts."""
     zone_ids = np.arange(101, 101 + Z)
     xy = rng.uniform(0, 20, size=(Z, 2))
     xy[0] = (10, 10)  # zone 101 is the CBD
