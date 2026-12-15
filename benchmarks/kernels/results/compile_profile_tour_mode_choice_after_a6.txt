@@ -1,0 +1,18 @@
+981 lines, 209 skims, 34 row values, 9 zone values, 267 coefficients
+compiles in 16.7 s
+under the profiler (slower; read the shares):
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       27    0.002    0.000   14.421    0.534 numba/core/compiler_machinery.py:267(_runPass)
+        1    0.000    0.000    6.209    6.209 numba/core/lowering.py:188(lower)
+        3    0.000    0.000    5.630    1.877 numba/core/codegen.py:732(add_ir_module)
+        3    0.000    0.000    5.107    1.702 numba/core/codegen.py:653(_optimize_functions)
+        1    0.000    0.000    4.324    4.324 numba/core/codegen.py:748(finalize)
+        1    0.000    0.000    1.212    1.212 numba/core/codegen.py:667(_optimize_final_module)
+        1    0.000    0.000    0.876    0.876 numba/core/typeinfer.py:1064(propagate)
+        3    0.009    0.003    0.874    0.291 numba/core/typeinfer.py:147(propagate)
+        1    0.000    0.000    0.502    0.502 numba/core/ssa.py:26(reconstruct_ssa)
+       35    0.000    0.000    0.302    0.009 numba/core/ssa.py:83(_fix_ssa_vars)
+        1    0.002    0.002    0.266    0.266 numba/core/interpreter.py:1446(interpret)
+     1346    0.001    0.000    0.001    0.000 numba/core/typeinfer.py:1110(propagate_refined_type)
+        3    0.000    0.000    0.000    0.000 numba/core/typeinfer.py:1769(propagate_finished)
+        3    0.000    0.000    0.000    0.000 numba/core/typeinfer.py:1766(propagate_started)
