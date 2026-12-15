@@ -11,16 +11,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Both jobs run on the self-hosted Docker runner (scripts/ci_runner/README.md), so
+  # they use no GitHub Actions minutes. They wait in the queue while it is off. To go
+  # back to GitHub's runners, use `runs-on: ubuntu-latest` and `enable-cache: true`.
   lint:
     name: lint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, choicegraph]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
-          enable-cache: true
+          enable-cache: false   # the runner's volume keeps uv's cache
 
       - name: Install
         run: uv sync --locked
@@ -36,11 +40,12 @@ jobs:
 
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
-    runs-on: ${{ matrix.os }}
+    runs-on: [self-hosted, linux, choicegraph]
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        os: [ubuntu-latest]   # no longer picks the runner; it stays so the job names don't change
         python-version: ["3.11", "3.12"]   # 3.11 is the floor in pyproject.toml
     env:
       NUMBA_CACHE_DIR: ${{ github.workspace }}/.numba_cache
@@ -50,7 +55,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
-          enable-cache: true
+          enable-cache: false   # the runner's volume keeps uv's cache
 
       - name: Cache Numba compiled kernels
         uses: actions/cache@v4
