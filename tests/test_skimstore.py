@@ -191,14 +191,13 @@ def test_memory_plan_and_prefetch(omx, tmp_path):
         s.memory_plan(names={"NOPE"})
 
 
-def test_skims_open_detects_a_store_and_engine_results_are_unchanged(tmp_path):
+def test_store_and_in_memory_skims_give_the_same_engine_results(tmp_path):
     ctx = build_context(n_tours=300)
     zones = ctx.skims.zone_ids
     with SkimStoreWriter(tmp_path / "store", zones, dtype="float64") as w:
         for (n, p), m in ctx.skims._m.items():
             w.add(n, p, m)
-    store = Skims.open(tmp_path / "store")
-    assert isinstance(store, SkimStore)
+    store = SkimStore.open(tmp_path / "store")
     ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, store, ctx.zones)
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     a, b = mode.bind(ctx).probabilities(), mode.bind(ctx2).probabilities()

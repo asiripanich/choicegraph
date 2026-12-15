@@ -1,6 +1,6 @@
 """Run the MTC-lite tour mode choice model in choicegraph and time it.
 
-usage: run_stm.py INPUT_DIR SKIM_DIR SPEC [--probs OUT.parquet] [--simulate]
+usage: run_stm.py INPUT_DIR SKIM_STORE_DIR SPEC [--probs OUT.parquet] [--simulate]
 Prints one JSON line: load_s, bind_s (design matrix), prob_s, sim_s, total_s, peak_rss_mb.
 Threads are pinned to 1, as in the ActivitySim harness.
 """
@@ -21,22 +21,7 @@ import json, resource, sys, time
 
 t_import = time.perf_counter()
 import polars as pl
-from choicegraph import DataContext, RandomStreams, Skims, compile_model, load_spec
-
-PERIODS = ["EA", "AM", "MD", "PM", "EV"]
-ALIASES = {"WLK_LOC_WLK_": "WALK_LOC_", "WLK_HVY_WLK_": "WALK_HVY_"}
-
-
-def open_skims(folder):
-    base = Skims.open(folder)
-    mats = {}
-    for (name, period), m in base._m.items():
-        for old, new in ALIASES.items():
-            if name.startswith(old):
-                name = new + name[len(old) :]
-        for p in PERIODS if period == "ALL" else [period]:
-            mats[(name, p)] = m
-    return Skims(base.zone_ids, mats)
+from choicegraph import DataContext, RandomStreams, SkimStore, compile_model, load_spec
 
 
 def load(input_dir, skim_dir):
@@ -67,7 +52,7 @@ def load(input_dir, skim_dir):
         tables={"tours": tours, "persons": persons, "households": hh, "zones": zones},
         ids={"tours": "tour_id", "persons": "person_id", "households": "household_id", "zones": "zone_id"},
         relations={"person": ("persons", "person_id"), "hh": ("households", "household_id")},
-        skims=open_skims(skim_dir),
+        skims=SkimStore.open(skim_dir),
         zones="zones",
     )
 

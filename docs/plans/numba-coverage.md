@@ -5,7 +5,7 @@ Status: plan, 2026-12-15. Nothing here is built yet except the measurement scrip
 its own. Delete a step from this file when its pull request merges, and delete the file
 when the last one does.
 
-Decided by Em on 2026-12-15: reasons are not logged unless a run asks for them (step A0),
+Decided by Em on 2026-12-15: reasons are not logged unless a run asks for them (done),
 and the kernel for models over an alternatives table (B2) is built before the one for
 mode choice (B1). [Order](#order) has the sequence.
 
@@ -185,7 +185,6 @@ quick tests pass. Speed and memory are read from the same two runs. Record the t
 
 ```mermaid
 flowchart LR
-    A0[A0 reasons off<br/>by default] --> B2
     A1[A1 three<br/>small fixes] --> A2[A2 logsums for rows<br/>with their own ends]
     A1 --> A6[A6 shorter<br/>compiles]
     A4[A4 say which<br/>engine ran] --> A5[A5 compile before<br/>the scenarios]
@@ -196,7 +195,7 @@ flowchart LR
     B2 --> A3[A3 reasons for a<br/>sample of choosers]
 ```
 
-A0, A1 and A4 touch different files and can start together. A2 and A6 follow A1. B2 is
+A1 and A4 touch different files and can start together. A2 and A6 follow A1. B2 is
 the first kernel: its plan (the first of its two pull requests) adds code and changes
 none, so it can be written while A1, A2 and A4 are in review, and its kernel lands after
 them. B1 and B3 follow B2 one at a time, because both change `_accumulate` and the
@@ -204,29 +203,6 @@ source writer: B3 first if scheduling is the larger step left on the run that ma
 B1 first if mode choice is. A3 and A5 can go at any point after what they need.
 
 ### Phase A: reach and visibility, no new kernel
-
-**A0. Reasons are kept only when a run asks.** Size S. No dependency.
-
-- Today a run with no `log: reasons:` keeps every chooser's reasons up to 100,000
-  households and a 1% sample above (`core/reasons.py`: `AUTO`, `AUTO_ALL`,
-  `resolve_auto`). Working reasons out is NumPy work on every term of every chooser, and
-  a run that nobody will `explain` pays for it. Make the default `none` and remove the
-  `auto` mode; `all`, a percent, and ids stay as they are, in `project.yaml`, in a
-  model's spec and as `--option log.reasons=`.
-- `choicegraph explain` on choices with no reasons already says none were kept. Make it
-  say how to get them: the `--option log.reasons="{households: [ids]}"` line for the
-  households asked about.
-- A model run on its own, outside a project (`reasons.keep_mask` returns `None`), keeps
-  explaining everyone: that is a person looking at one model.
-- Tests that read reasons from a default run set `reasons: all` in their project. Docs:
-  `docs/concepts/choice-log.md`, `docs/cli.md`, the module text of `core/reasons.py`,
-  the schema description.
-- Acceptance: a default run of the MTC project writes no reasons table and its choices
-  equal a `log.reasons=all` run's. Sample area with 50,000 households, default settings
-  on both sides: all steps at least 10% quicker and the most memory held at least 30%
-  lower than on main. (One run each on an earlier commit of main: 101.5 s and 2.42 GB
-  with everyone's reasons, 86.7 s and 1.29 GB with none.) No change when
-  `log.reasons=none` is given on both sides.
 
 **A2. Kernel logsums for rows that carry their own origin and destination.** Size S.
 After A1.
@@ -448,8 +424,8 @@ memory beside it.
 
 Decided by Em, 2026-12-15:
 
-1. **Reasons are not logged by default**, so that no run pays for them unasked. Step A0
-   makes the default `none`; benchmarks run with the default. A kernel that also writes
+1. **Reasons are not logged by default**, so that no run pays for them unasked. The
+   default is now `none` (step A0, done); benchmarks run with the default. A kernel that also writes
    reasons is not planned: it would roughly double the generated code and its compile
    time.
 2. **B2 before B1.** The whole-region time matters more: trip destination's sample model
