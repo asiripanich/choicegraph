@@ -5,7 +5,9 @@ under a second. Two markers hold the rest back:
 
 - ``slow``: takes seconds, such as compiling the Numba kernels (about 5 s each the
   first time, before the on-disk cache is warm) or every spec of a large example.
-  Run with ``--runslow``; CI always does.
+  Run with ``--runslow``; CI always does. Only these tests score a location model's
+  logsums with the compiled kernel; quick tests score them with NumPy, which gives
+  the same numbers (tests/test_logsum_kernel.py).
 - ``benchmark``: needs data from outside the repository, such as the ActivitySim
   parity check. Run with ``--runbenchmark``.
 
@@ -17,7 +19,15 @@ Tests run on every core (pytest-xdist, ``-n auto`` in pyproject.toml); ``-n 0`` 
 them in one process.
 """
 
+import os
+import sys
+import tempfile
+from pathlib import Path
+
 import pytest
+
+# compiled kernels of the tests go in a folder of their own, kept from one run to the next
+os.environ.setdefault("CHOICEGRAPH_CACHE", str(Path(tempfile.gettempdir()) / "choicegraph-test-cache"))
 
 QUICK_LIMIT = 2.0  # seconds, for the call phase of an unmarked test
 
@@ -78,3 +88,12 @@ def pytest_runtest_makereport(item, call):
             f"{item.nodeid} took {call.duration:.1f} s, over the quick-suite limit of "
             f"{_quick_limit(item.config):g} s: speed it up or mark it @pytest.mark.slow (tests/conftest.py)"
         )
+
+
+@pytest.fixture(autouse=True)
+def _numpy_logsums_in_quick_tests(request, monkeypatch):
+    """Compiling a logsum kernel takes seconds, so only tests marked slow use one."""
+    if "slow" not in request.keywords:
+        from choicegraph import engine
+
+        monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", sys.maxsize)
