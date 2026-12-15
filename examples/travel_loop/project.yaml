@@ -5,6 +5,8 @@ packages: [travel]
 base_year: 2025
 seed: 42
 data: ../urban/data.py:build
+log:
+  reasons: all          # small enough to keep every reason, for `choicegraph explain`; a run keeps none by default
 options:
   households: 3000
 run:

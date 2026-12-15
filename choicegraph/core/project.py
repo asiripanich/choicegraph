@@ -40,7 +40,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import polars as pl
@@ -89,7 +89,7 @@ from .log import LOOP_COLUMNS, ChoiceLog
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
-from .reasons import AUTO, Reasons, Scope, link_path, logging_reasons, parse_reasons, resolve_auto
+from .reasons import NONE, Reasons, Scope, link_path, logging_reasons, parse_reasons
 from .store import World
 from .summaries import compute
 
@@ -115,7 +115,7 @@ class ProjectDecl:
     years: tuple[int, int] | None = None  # first and last simulated year
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> catalog.Entry
-    reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
+    reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
 
@@ -176,7 +176,7 @@ def _parse_method(raw: object, where: str) -> str:
 def _parse_log(raw, where: str) -> Reasons:
     """The log: block of project.yaml: reasons: (all, none, 1%, {households: [...]})."""
     if raw is None:
-        return AUTO
+        return NONE
     if not isinstance(raw, dict) or set(raw) - {"reasons"}:
         raise SpecError(f"{where}: log: takes reasons: (all, none, a percent such as 1%, or {{households: [ids]}})")
     return parse_reasons(raw.get("reasons"), f"{where}: log")
@@ -279,6 +279,7 @@ class Project:
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
+        self._saved_from: Path | None = None  # the folder a loaded project was read from
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
         self._timetables: dict[tuple, Timetable] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
@@ -298,7 +299,6 @@ class Project:
         self.outputs = decl.outputs
         if saved_run is not None:
             self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
-        self._auto: Reasons | None = None  # log: reasons: auto, as all or a sample for this world
         self.options = {**decl.options, **data_options}
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build and decl.data:
@@ -354,17 +354,23 @@ class Project:
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
         return compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
 
-    def model(self, name: str, year: int | None = None, sample: int | str | None = None) -> "ModelCall":
+    def model(
+        self, name: str, year: int | None = None, sample: int | str | None = None, shadow: Any = "run"
+    ) -> "ModelCall":
         """Score one model on the tables as they stand, with nothing drawn, logged or changed
         (core.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
 
         name is the model step's name; year defaults to the last year its package ran in.
         sample is for a destination model: "all" (the default) every zone, scored in chunks,
-        "run" the sample the run draws, or a number of draws from the spec's sample model."""
+        "run" the sample the run draws, or a number of draws from the spec's sample model.
+
+        shadow is for a step whose kind has shadow prices (activitysim.location): "run" (the
+        default) scores with the prices the run settled on, None without prices, or pass
+        choicegraph.shadow.ShadowPrices of your own."""
         from .call import open_call  # here to avoid an import cycle
 
-        return open_call(self, name, year, sample)
+        return open_call(self, name, year, sample, shadow)
 
     # ---------------------------------------------------------------- running
     def simulate(self, years=None, mode: str = "micro", base: bool = True) -> None:
@@ -528,7 +534,7 @@ class Project:
 
     def reasons_setting(self, step: StepDecl) -> Reasons:
         """Whose reasons a model step logs: --option log.reasons, else the model's own
-        reasons:, else project.yaml's log: reasons:, with auto settled on this world."""
+        reasons:, else project.yaml's log: reasons:, else none."""
         model = self.compiled(step)[0]
         own = (
             model.spec.reasons
@@ -537,12 +543,7 @@ class Project:
             if isinstance(model, ChoiceModel)
             else None
         )
-        setting = self.reasons_override or own or self.decl.reasons
-        if setting.mode == "auto":
-            if self._auto is None:
-                self._auto = resolve_auto(setting, self.world, self.decl.base_year)
-            setting = self._auto
-        return setting
+        return self.reasons_override or own or self.decl.reasons
 
     def reasons_scope(self, step: StepDecl, year: int) -> Scope:
         return Scope(self.reasons_setting(step), self.world, year)
@@ -1266,6 +1267,7 @@ class Project:
             log = log_to
         project.log = ChoiceLog.load(log)
         project.log.world = project.world
+        project._saved_from = folder  # the folder a call reads the run's shadow prices from
         for v in meta["views"]:
             project._views.setdefault((v["year"], v["entity"]), {})[v["column"]] = (v["model"], v["label"])
         saved_state.read(project, folder, meta)

@@ -1,5 +1,6 @@
 """choicegraph: a travel demand and supply model system, written as YAML specs and CSV coefficients."""
 
+from . import _cache  # noqa: F401  first: it points Numba at its cache before any kernel is defined
 from .data import DataContext, DataError, Skims
 from .engine import BoundModel, CompiledModel, compile_model, load_coefficients
 from .shadow import ShadowPrices
@@ -33,6 +34,6 @@ __all__ = [
     "resume",
 ]
 
-from .core.store import World  # noqa: E402  general core: dated entities and links
-from .core.log import ChoiceLog  # noqa: E402
-from .core.project import Project, load, open, resume  # noqa: E402,A004  cg = choicegraph.open(folder)
+from .core.store import World  # general core: dated entities and links
+from .core.log import ChoiceLog
+from .core.project import Project, load, open, resume  # noqa: A004  cg = choicegraph.open(folder)

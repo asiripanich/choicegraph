@@ -7,7 +7,7 @@ dist/
 .venv/
 venv/
 .pytest_cache/
-.numba_cache/
+.choicegraph_cache/
 .coverage
 
 # Editors / OS

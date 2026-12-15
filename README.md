@@ -45,8 +45,8 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 choicegraph/          the package (spec, data, engine, logsum kernels, rng, shadow, cli)
 choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
 choicegraph/extensions/  packages that ship with choicegraph (found like any installed extension)
-tests/                pytest suite
-examples/             example specs, coefficients, toy data and runnable scripts
+tests/                pytest suite, with the specs and toy data it reads in tests/data and tests/toy_data.py
+examples/             the two example projects, travel_loop and urban, and their scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
 benchmarks/skims/     skim file formats: why OMX is slow, and the skim store
 ```
@@ -121,6 +121,7 @@ choicegraph graph   examples/travel_loop                    # Mermaid text to st
 choicegraph graph   examples/travel_loop -o travel.html     # an interactive page: stages open into steps
 choicegraph run     examples/travel_loop --out runs/travel  # one year, demand and supply until they agree
 choicegraph explain runs/travel tour_mode --shares
+choicegraph explain runs/travel tour_mode --shares --analytic --by period   # do the draws match the probabilities?
 ```
 
 Inside the repository, `uv run choicegraph ...` runs the command from the project's environment.

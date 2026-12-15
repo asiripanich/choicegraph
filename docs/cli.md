@@ -154,7 +154,7 @@ $ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode
 | `--packages a,b` | run a subset of packages |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments |
 | `--no-base` | skip the base-year packages |
-| `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
+| `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--run-id` | the run's id in the choice log |
 | `--until STEP` `--year Y` | stop before the step and save a checkpoint to `--out` ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--out` gets the finished run and the checkpoint is left as it was. Refused when a file a saved step read changed |
@@ -232,6 +232,21 @@ Shares instead of reasons:
 | `--where name=value` | a filter on the log, the chosen option's attributes, or an entity the choosers link to (`household=165`), repeatable |
 | `--top` | how many reasons to list (default 2) |
 | `--shares` | weighted shares by option instead of reasons, one row for every option chosen |
+| `--analytic` | with `--shares`: the shares the model's probabilities give, next to the shares the run drew, and their `z` (see below) |
+| `--by column` | with `--analytic`: group by a chooser column, repeatable |
+
+Whether the draws agree with the probabilities is `--shares --analytic`, which scores the
+model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
+and compares, by group:
+
+```{literalinclude} _generated/showcase/explain-analytic.txt
+:language: console
+```
+
+`z` is the difference in shares over the spread chance alone gives a run that draws one
+choice per chooser. Beyond about 3 in many rows is something to look at. A fractional run
+has `z` 0, as it logs the probabilities themselves. `--where` does not go with it: the
+comparison covers every chooser the run logged, and `--by` makes the groups.
 
 A model the run does not have, or a filter that does not apply, is an error: `explain`
 says what it can use (the run's models, or the filters) and exits 1. See

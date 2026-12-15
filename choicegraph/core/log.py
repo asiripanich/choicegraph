@@ -618,10 +618,18 @@ class LogQuery:
         elif n and not any(self.log.models[m].reasons for m in models):
             text += f" ({', '.join(models)} {'does' if len(models) == 1 else 'do'} not record reasons)"
         elif n:
-            text += " (no reasons were kept for these choices; see log: reasons: in project.yaml)"
+            text += f" (no reasons were kept for these choices; rerun with {self._reasons_option(df, chooser)})"
         if df.height > 1 and each:  # a few choosers, such as one household's tours: list them
             text += "".join(f"\n  {line}" for line in each)
         return Explanation(text, terms, n)
+
+    def _reasons_option(self, df: pl.DataFrame, chooser: str) -> str:
+        """The run option that keeps reasons for these choices: their households when the
+        choosers are households, else all of them (reasons are off unless a run asks)."""
+        keys = df["key"].unique().sort().to_list()
+        if chooser == "households" and 0 < len(keys) <= 5:
+            return f'--option log.reasons="{{households: {keys}}}"'
+        return "--option log.reasons=all (or a percent such as 1%, or {households: [ids]})"
 
     def _each(self, df: pl.DataFrame) -> list[str]:
         """One line per choice: tour_id 584 chose shared_ride (p 0.489). A choice made with
