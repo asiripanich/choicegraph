@@ -43,3 +43,33 @@ naming the kind instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
 with the extension's overlay.
+
+## Changing coefficients
+
+`m.with_coefficients(changes)` gives a new call with other coefficients, scored again
+without reading the tables or skims again. A calibration loop calls it hundreds of times.
+
+```python
+m2 = m.with_coefficients({"asc[low/shared_ride]": 0.5, "b_cost": -0.3})
+m2.shares(by="period")
+m2.save_coefficients("calibrated/tour_mode.csv")  # the CSV layout specs read
+```
+
+A key is the coefficient's name, then its keys in the CSV's slash form. For a
+parameter read as `p.asc[income_group, alt]` the last key is the alternative, so
+`asc[low/shared_ride]` is the CSV row `asc,low` under the `shared_ride` column. A table
+with columns `name`, `index` and `value` works the same way, and is what a loop builds.
+A name or alternative the spec does not have is an error that names the closest one.
+
+The call keeps every value worked out from data alone (skims, chooser columns, related
+tables) and redoes only what reads a changed coefficient: the effective coefficients,
+the nest scales, a term that has a parameter inside it (a Box-Cox lambda), the sums and
+the probabilities. The result is bit for bit what a fresh run on the edited CSV gives.
+
+![A coefficient change redoes only the cheap part](call-rescore.svg)
+
+`m.kept_mb` says how much is kept. When keeping it would pass the step's `chunk_mb`, the
+new call binds afresh instead; it is slower but gives the same numbers. A change that fills
+a blank cell (a term the CSV left out) also binds afresh, as it changes the terms.
+Only models with named alternatives are rescored this way; destination models come with
+their own PR.

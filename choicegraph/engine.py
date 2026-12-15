@@ -886,15 +886,63 @@ class BoundModel:
             elif self.spec.sample:
                 self._draw_sample(draws, unit, shadow)
             self._warm_skims()
-            self.fixed, self.avail = self._accumulate()
-            check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
-            stranded = ~self.avail.any(axis=1)
-            # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
-            if stranded.any() and not getattr(compiled, "allow_stranded", False):
-                raise DataError(
-                    f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
-                    f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}"
-                )
+            self._score()
+
+    def _score(self) -> None:
+        """Sum the terms into utilities (fixed, avail, and the linear part utilities() adds)."""
+        self.fixed, self.avail = self._accumulate()
+        check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
+        stranded = ~self.avail.any(axis=1)
+        # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
+        if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
+            raise DataError(
+                f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
+                f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}"
+            )
+
+    def rescored(self, compiled: CompiledModel, changed: set[str]) -> "BoundModel":
+        """This bind with other coefficients: the same choosers and data, and every value
+        worked out from data alone kept. changed names the parameters whose values differ;
+        what read one of them (a term that has a parameter inside it, a coefficient, a
+        parameter lookup) is worked out again, and the utilities are summed again.
+        The spec's terms must be those of this bind's own spec (same alternatives, terms and
+        coefficient keys): a blank cell filled or emptied changes them, and needs a new bind."""
+        if self.spec.alternatives_from or self.compiled.submodels or self.shadow is not None:
+            raise SpecError(f"{self.spec.name}: only a model with named alternatives and no sub-models is rescored")
+        terms = {t.expr.value_key: t.expr.params for a in self.spec.alternatives for t in a.terms}
+        effective = {k: e.params for k, e in self.spec.effective.items()}
+
+        def stale(key: tuple) -> bool:
+            if key[0] == "param":
+                return key[1].removeprefix("p.").partition("[")[0] in changed
+            if key[0] == "coef":
+                return bool(effective[key[1]] & changed)
+            if key[0] == "term":
+                return bool(
+                    terms.get(key[1], changed) & changed
+                )  # a term not known to be free of them is worked out again
+            return False  # data alone: attributes, resolved references, factors
+
+        new = copy.copy(self)
+        new.__dict__.pop("X", None)  # cached design array and effective coefficients, of the old values
+        new.__dict__.pop("beta", None)
+        new.compiled, new.spec = compiled, compiled.spec
+        new._cache = {k: v for k, v in self._cache.items() if not stale(k)}
+        new._U0 = None
+        new._score()
+        return new
+
+    @property
+    def kept_mb(self) -> float:
+        """Megabytes of term values this bind keeps, which rescored reuses."""
+        held: dict[int, int] = {}  # a term seen through broadcast_to is the memory of what it broadcasts
+        for k, v in self._cache.items():
+            if k[0] == "term" and isinstance(v, np.ndarray):
+                base = v
+                while isinstance(base.base, np.ndarray):
+                    base = base.base
+                held[id(base)] = base.nbytes
+        return sum(held.values()) / 1e6
 
     def _draw_sample(self, draws: StepStream | None, unit: str | None, shadow: ShadowPrices | None = None) -> None:
         """Each chooser draws sample.size alternatives, with replacement, from the
