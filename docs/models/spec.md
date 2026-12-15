@@ -243,6 +243,10 @@ or the folder `CHOICEGRAPH_CACHE` names. A logsum model the kernel does not cove
 scored with NumPy as before: one with `alternatives_from:`, a `sample:` or `logsums:`
 of its own, legs through a third zone (`dp.`, `ov.` and the like), or
 [two zone levels](../two-zone.md). So is a model with fewer than 4,096 pairs to score.
+A run says which it was: each model step's row in `steps.csv` has `engine` (`kernel`,
+`numpy` or `mixed`) and, when a kernel was refused, `kernel_note` with the reason;
+`choicegraph lint` lists the models that have no plan, and `--option kernels=require`
+turns a refusal into an error.
 
 `method: poisson` samples another way: each alternative is in a chooser's sample on its
 own draw, with the probability it had of being drawn at least once,

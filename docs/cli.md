@@ -34,7 +34,10 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages travel,landuse` checks a subset.
+finds any. `--packages travel,landuse` checks a subset. It also prints a note for each
+model whose logsum another model reads and that has no
+[compiled kernel](models/spec.md) plan, with the reason, so you see
+before a run that NumPy will score it.
 
 Each problem starts with the file and line it points at, so an editor or terminal
 can jump there:
@@ -157,6 +160,7 @@ $ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
 | `--run-id` | the run's id in the choice log |
 | `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
+| `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |
 | `-q` | no row per step, only the start and the result |
 
@@ -168,7 +172,9 @@ With `--out` the folder holds the world, the choice log and each package's
 ```
 
 Each step prints one row when it ends: the time of day, its number in the package, how long
-it took, the choice rows it logged, and the memory held. A step that is still going after
+it took, the choice rows it logged, the memory held, and `engine`: what scored the
+step's sub-models, `kernel` (compiled), `numpy` or `mixed`, and empty for a step that
+scores none. A step that is still going after
 10 seconds prints `running`. In a [loop](models/loops.md), each pass has a heading and ends
 with how far demand moved.
 
@@ -179,6 +185,10 @@ with how far demand moved.
 - Both are shown on macOS and Linux. On macOS, `memory` and `peak` can be several times too
   high, because the system keeps memory that the run has freed and still counts it. Start
   the run with `MallocLargeCache=0` in front to see what it really uses.
+- `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine scored (NumPy
+  scores steps under 4,096 pairs on purpose), and `kernel_note`, why a kernel was refused,
+  as `model: reason`. `numpy` with a note means a model fell back; without a note, it was
+  too small to need a kernel.
 
 With `--out`, the same rows go to `steps.csv`, `-q` or not, so you can compare time and
 memory between scenarios:

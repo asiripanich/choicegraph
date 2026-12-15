@@ -1,0 +1,143 @@
+"""Which engine scored what (kernel_report): the counts and reasons a run keeps for each
+step, `kernels=require`, and `lint` naming the sub-models that have no kernel plan. The
+kernels run as plain Python here (the `plain` fixture), which gives the same numbers."""
+
+import logging
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
+
+import choicegraph  # noqa: E402
+from choicegraph import kernel_report, logsum_plan  # noqa: E402
+from choicegraph.core.graph import describe  # noqa: E402
+from choicegraph.core.project import _parse_kernels  # noqa: E402
+from choicegraph.spec import SpecError  # noqa: E402
+from test_core_logsums import project  # noqa: E402
+from test_logsum_kernel import OD, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
+
+
+def _score(m, ctx):
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    return m.kernel_logsums(ctx, tours, row, zone_ids, zone), len(row)
+
+
+def test_outside_a_step_nothing_is_counted_or_required(ctx, plain):
+    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    assert _score(m, ctx)[0] is None
+    kernel_report.scored("m", 10, kernel=True)
+    assert not kernel_report.required()
+
+
+def test_a_model_with_a_plan_counts_its_rows_as_kernel(ctx, plain):
+    m = _model({"a": "p.b * od.car_time", "z": "0 * p.b"})
+    with kernel_report.collecting() as report:
+        got, n = _score(m, ctx)
+    assert got is not None
+    assert report.row() == {"engine": "kernel", "kernel_pairs": n, "numpy_pairs": 0, "kernel_note": None}
+
+
+def test_a_refused_model_keeps_the_reason(ctx, plain):
+    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    with kernel_report.collecting() as report:
+        assert _score(m, ctx)[0] is None
+        kernel_report.scored("m", 7, kernel=False)  # what the caller does next
+    row = report.row()
+    assert row["engine"] == "numpy" and row["numpy_pairs"] == 7 and row["kernel_pairs"] == 0
+    assert row["kernel_note"].startswith("m: ") and "kernel" in row["kernel_note"]
+
+
+def test_require_turns_a_refusal_into_an_error(ctx, plain):
+    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    with kernel_report.collecting(require=True):
+        with pytest.raises(kernel_report.KernelRefused, match=r"m: no kernel \(.*kernel.*\); .*kernels=require"):
+            _score(m, ctx)
+
+
+def test_engine_is_mixed_when_both_scored():
+    with kernel_report.collecting() as report:
+        assert report.row()["engine"] is None  # nothing scored
+        kernel_report.scored("a", 5, kernel=True)
+        kernel_report.scored("b", 3, kernel=False)
+        kernel_report.scored("b", 0, kernel=False)
+    assert report.row()["engine"] == "mixed"
+
+
+def test_the_kernels_option():
+    assert _parse_kernels(None) is False and _parse_kernels("auto") is False
+    assert _parse_kernels("require") is True
+    with pytest.raises(SpecError, match="require or auto"):
+        _parse_kernels("always")
+
+
+def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog):
+    cg = choicegraph.open(project(tmp_path), households=150)
+    with caplog.at_level(logging.INFO, logger="choicegraph.run"):
+        cg.run("travel", 2025)
+    steps = cg.progress.frame()
+    dest = steps.filter(name="tour_destination").row(0, named=True)
+    assert dest["engine"] == "kernel" and dest["kernel_pairs"] > 0 and dest["numpy_pairs"] == 0
+    assert dest["kernel_note"] is None
+    assert steps.filter(name="tour_mode")["engine"].to_list() == [None]  # it scores no sub-model
+    assert steps.filter(name="make_tours")["engine"].to_list() == [None]
+    table = [r.getMessage() for r in caplog.records if r.getMessage().startswith("    ")]
+    assert table[0].rstrip().endswith("engine")
+    assert any(re.search(r"tour_destination .* kernel\s*$", line) for line in table)
+    assert len({len(line) for line in table}) == 1
+    out = cg.save(tmp_path / "out")
+    import polars as pl
+
+    assert pl.read_csv(out / "steps.csv").filter(name="tour_destination")["engine"].to_list() == ["kernel"]
+
+
+def _refuse(monkeypatch, why="a term nobody can read"):
+    def refuse(spec):
+        raise logsum_plan.NotPlanned(why)
+
+    monkeypatch.setattr(logsum_plan, "plan_logsums", refuse)
+
+
+def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, plain):
+    _refuse(monkeypatch)
+    cg = choicegraph.open(project(tmp_path), households=150)
+    cg.run("travel", 2025)
+    dest = cg.progress.frame().filter(name="tour_destination").row(0, named=True)
+    assert dest["engine"] == "numpy" and dest["kernel_pairs"] == 0 and dest["numpy_pairs"] > 0
+    assert dest["kernel_note"] == "tour_mode: a term nobody can read"
+
+
+def test_kernels_require_stops_a_run_at_the_refused_model(tmp_path, monkeypatch, plain):
+    _refuse(monkeypatch)
+    cg = choicegraph.open(project(tmp_path), households=150, kernels="require")
+    with pytest.raises(kernel_report.KernelRefused, match="tour_mode: no kernel .*a term nobody can read"):
+        cg.run("travel", 2025)
+
+
+def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain):
+    """Below the threshold NumPy is the plan, not a refusal."""
+    from choicegraph import engine
+
+    monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 10**9)
+    _refuse(monkeypatch)
+    cg = choicegraph.open(project(tmp_path), households=150, kernels="require")
+    cg.run("travel", 2025)
+    dest = cg.progress.frame().filter(name="tour_destination").row(0, named=True)
+    assert dest["engine"] == "numpy" and dest["kernel_note"] is None
+
+
+def test_lint_names_the_sub_models_with_no_plan(tmp_path):
+    g = describe(project(tmp_path / "ok"))
+    assert not g.problems and not [n for n in g.notes if "kernel plan" in n]
+    # a mode model whose destination is not a chooser column has no logsum kernel
+    proj = project(tmp_path / "bad")
+    mode = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
+    mode.write_text(mode.read_text().replace("dest: chooser.dest_zone", "dest: hh.home_zone"))
+    g = describe(proj)
+    (note,) = [n for n in g.notes if "kernel plan" in n]
+    assert "tour_destination: logsum.tour_mode has no kernel plan" in note
+    assert "od.dest is not a chooser column" in note

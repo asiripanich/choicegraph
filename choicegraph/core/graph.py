@@ -850,6 +850,7 @@ def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases
             g.problems.append(f"{where} {model.name}: logsums: {name}: {exc}")
             continue
         detail.append(f"logsum of {name}")
+        _note_without_kernel(g, where, model, name, sub)
         as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
         dest = sub.od.get("dest")  # filled with each candidate destination
         given = set(model.logsum_inputs.get(name, {}))  # filled from each alternative's columns
@@ -862,6 +863,20 @@ def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases
         if name not in wanted:
             g.problems.append(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
         _check_logsums(g, decl, t, where, sub, made, aliases, [], (*seen, model.name))
+
+
+def _note_without_kernel(g, where, model: ChoiceModel, name: str, sub: ChoiceModel) -> None:
+    """Say, from the specs alone, when a sub-model whose logsum a model reads has no
+    kernel plan: a run then scores it in NumPy, shows engine numpy in steps.csv with this
+    reason, and stops under --option kernels=require."""
+    from ..logsum_plan import NotPlanned, plan_logsums
+
+    try:
+        plan_logsums(sub)
+    except NotPlanned as exc:
+        note = f"{where} {model.name}: logsum.{name} has no kernel plan, so NumPy scores it: {exc}"
+        if note not in g.notes:
+            g.notes.append(note)
 
 
 def _check_sample(g, decl, t: Touched, where, model: ChoiceModel, made, aliases, detail) -> None:
