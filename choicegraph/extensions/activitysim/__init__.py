@@ -16,6 +16,7 @@ from .allocation import KIND as allocation
 from .cdap import KIND as cdap
 from .departures import KIND as departures
 from .generation import KIND as generation
+from .joint import JointModel
 from .leg_departures import KIND as leg_departures
 from .location import KIND as location
 from .od import KIND as od
@@ -23,6 +24,8 @@ from .participation import KIND as participation
 from .pnr import KIND as mode
 from .start_end import KIND as start_end
 from .stops import KIND as stops
+
+SPEC_TYPES = {"joint": JointModel}
 
 KINDS = {
     "accessibility": accessibility,

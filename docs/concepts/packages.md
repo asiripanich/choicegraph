@@ -203,3 +203,10 @@ KINDS = {"my_kind": Kind(run=run, writes=writes)}
 
 A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, is an error:
 `lint` reports it against the step, and a run stops with it.
+
+An extension can also add a type of spec that the core does not run. The module lists
+the classes in `SPEC_TYPES`, and a spec names one with `type: <extension>.<type>`, as
+the activitysim extension's `type: activitysim.joint` (a household's members choosing
+together) does. The class, a subclass of `core.choice.ExtensionModel`, loads and
+compiles the spec and tells `lint` and `graph` what it reads; the step runs it through
+a model kind, so `kind:` is required. The core names no extension's types.

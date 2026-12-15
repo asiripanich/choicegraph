@@ -14,8 +14,13 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 import choicegraph  # noqa: E402
 from choicegraph import RandomStreams, engine  # noqa: E402
 from choicegraph.engine import BoundModel  # noqa: E402
-from run_fractional import dest, mode  # noqa: E402
+from choicegraph import compile_model, load_spec  # noqa: E402
 from toy_data import build_context  # noqa: E402
+
+
+EX = ROOT / "examples"
+mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
+dest = compile_model(load_spec(EX / "specs/work_destination.yaml"), submodels={"tour_mode": mode})
 
 
 @pytest.fixture(scope="module")
@@ -51,8 +56,8 @@ def test_a_run_never_builds_the_design_array(ctx, monkeypatch):
         raise AssertionError("a simulation built the design array")
 
     monkeypatch.setattr(BoundModel, "X", property(refuse))
-    mode.simulate(ctx, RandomStreams(3), engine="numpy")
-    dest.simulate(ctx, RandomStreams(3), engine="numpy")
+    mode.simulate(ctx, RandomStreams(3))
+    dest.simulate(ctx, RandomStreams(3))
     cg = choicegraph.open(ROOT / "examples" / "urban", households=100, firms=60)
     cg.simulate(years="2026")
     assert cg.log.reasons.height

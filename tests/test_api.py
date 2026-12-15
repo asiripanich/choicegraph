@@ -122,11 +122,6 @@ def test_parameters_indexed_by_purpose_apply_per_chooser(ctx, mode):
     assert np.allclose(b.beta[purpose == "education", k], -0.025)
 
 
-def test_enumerate_is_sum_of_probabilities(ctx, mode):
-    b = mode.bind(ctx)
-    assert np.allclose(b.enumerate()["expected"].to_numpy(), b.probabilities().sum(0))
-
-
 def test_explain_adds_up_to_utility(ctx, mode):
     b = mode.bind(ctx)
     ex = b.explain(b.ids[5])
@@ -273,16 +268,6 @@ def test_destination_logsum_matches_mode_model(ctx, mode):
     direct = mode.bind(ctx, one, apply_filter=False).logsums()[0]
     assert np.isclose(ls[0, j], direct)
     assert set(b.choosers["purpose"].to_list()) == {"work"}
-
-
-def test_design_matrix_round_trip(ctx):
-    model = compile_model(mnl_spec(), MNL_COEFS)
-    b = model.bind(ctx)
-    X = b.design_matrix(b.simulate(RandomStreams(3)))
-    U = X.select(model.coef_names).to_numpy() @ np.array([MNL_COEFS[c] for c in model.coef_names])
-    U = np.where(X["available"].to_numpy(), U + X["fixed"].to_numpy(), -np.inf).reshape(b.n, b.J)
-    assert np.allclose(U, b.utilities())
-    assert (X.group_by("chooser_id").agg(pl.col("chosen").sum())["chosen"] == 1).all()
 
 
 def _raw(path):

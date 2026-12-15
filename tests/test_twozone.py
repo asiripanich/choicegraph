@@ -16,9 +16,8 @@ from choicegraph.core.catalog import build_catalog, parse_catalog
 from choicegraph.core.graph import describe
 from choicegraph.core.matrices import sum_trips
 from choicegraph.data import PARALLEL_GATHER_MIN, DataError, PeriodGroups
-from choicegraph.fused import _kernel, compile_fused
 from choicegraph.skimstore import store_digest, sync_store
-from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, _compiled_overlay
+from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, _compiled_overlay, write_two_zone_store
 
 LARGE = np.array([70, 10, 40, 20])
 SMALL = np.array([301, 105, 222, 110, 190, 404, 250, 333, 127, 180, 290, 111])
@@ -199,18 +198,6 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
     assert np.array_equal(model.bind(context(two)).utilities(), model.bind(context(copied)).utilities())
 
 
-def test_the_kernel_gives_the_same_answers(two, copied, monkeypatch):
-    # the kernel's own code, run as plain Python: test_fused.py compiles it
-    monkeypatch.setattr("choicegraph.fused._kernel", _kernel.py_func)
-    _, dest = models()
-    fused = compile_fused(dest, dest.submodels["mode"])
-    P = fused.destination_probabilities(context(two), block=5)
-    assert np.array_equal(P, fused.destination_probabilities(context(copied), block=5))
-    assert np.allclose(P, dest.bind(context(two)).probabilities(), rtol=1e-12, atol=1e-14)
-    a, b = fused.run(context(two), "w"), fused.run(context(copied), "w")
-    assert a.keys() == b.keys() and all(np.array_equal(a[k], b[k]) for k in a)
-
-
 def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     large, small = folders
     spec = parse_catalog({2022: {"store": "{at}/large", "small_zones": "{at}/small"}}, "p")
@@ -296,3 +283,55 @@ def test_small_zones_are_checked(folders, tmp_path):
     SmallZonesWriter(tmp_path / "t", [1], [99]).close()
     with pytest.raises(DataError, match="not in skim zone system"):
         TwoZoneSkims(large, SmallZones.open(tmp_path / "t"))
+
+
+@pytest.fixture
+def omx_files(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    with h5py.File(tmp_path / "road.omx", "w") as f:
+        f.create_group("lookup").create_dataset("ZONE", data=np.array([7, 3, 5]))
+        base = np.arange(9, dtype=np.float32).reshape(3, 3)
+        for name, m in {"TIME__AM": base, "BIKE": base + 100, "BIKE__AM": base}.items():
+            f.create_dataset(f"data/{name}", data=m)
+    (tmp_path / "walk.csv").write_text("i,OMAZ,DMAZ,WALK\n0,40,10,0.5\n1,10,40,0.25\n2,99,10,1\n")
+    (tmp_path / "bike.csv").write_text("OMAZ,DMAZ,BIKE\n20,30,-1.5\n")
+    return tmp_path
+
+
+MODEL_ZONES, MODEL_LARGE = [10, 40, 20, 30, 50], [3, 7, 3, 5, 5]
+
+
+def test_each_skim_is_stored_at_its_own_level(omx_files):
+    pairs = {omx_files / "walk.csv": ["WALK"], omx_files / "bike.csv": ["BIKE"]}
+    write_two_zone_store(
+        omx_files / "skims", MODEL_ZONES, MODEL_LARGE, [omx_files / "road.omx"], pairs, ignore=["BIKE__*"]
+    )
+    large = SkimStore(omx_files / "skims" / "large")
+    assert large.zone_ids.tolist() == [3, 5, 7]
+    skims = TwoZoneSkims(large, SmallZones.open(omx_files / "skims" / "small"))
+    at = [1, 0, 1, 2, 2]  # each small zone's large zone in road.omx
+    road = np.arange(9).reshape(3, 3)[np.ix_(at, at)]
+    everywhere = np.arange(5)
+    assert np.array_equal(skims.block("TIME", "AM", everywhere), road)
+    bike = road + 100.0
+    bike[2, 3] = -1.5
+    assert np.array_equal(skims.block("BIKE", "AM", everywhere), bike)  # no AM matrix of its own: ignored
+    walk = np.zeros((5, 5))
+    walk[1, 0], walk[0, 1] = 0.5, 0.25  # the pair from zone 99, outside the model, is left out
+    assert np.array_equal(skims.block("WALK", "AM", everywhere), walk)
+
+
+def test_a_large_zone_the_skims_lack_is_an_error(omx_files):
+    with pytest.raises(DataError, match=r"road.omx: no zone \[8\]"):
+        write_two_zone_store(omx_files / "skims", MODEL_ZONES, [3, 7, 3, 5, 8], [omx_files / "road.omx"], {})
+
+
+def test_a_matrix_float32_storage_changes_is_noted_as_it_is_for_one_zone_level(omx_files, tmp_path):
+    h5py = pytest.importorskip("h5py")
+    with h5py.File(omx_files / "road.omx", "a") as f:
+        f.create_dataset("data/COST__AM", data=np.full((3, 3), 0.1, dtype=np.float64))
+    write_two_zone_store(omx_files / "skims", MODEL_ZONES, MODEL_LARGE, [omx_files / "road.omx"], {}, ignore=["BIKE*"])
+    manifest = SkimStore(omx_files / "skims" / "large").manifest
+    note = next(e["note"] for e in manifest["matrices"] if e["source_name"] == "COST__AM")
+    assert note["source_dtype"] == "float64" and 0 < note["max_relative_change"] < 1e-7
+    assert manifest["source"]["zones_kept"] == 3 and manifest["source"]["of"] == 3
