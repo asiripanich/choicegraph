@@ -352,14 +352,14 @@ class Project:
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
         return compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
 
-    def model(self, name: str, year: int | None = None, sample: int | str = "run") -> "ModelCall":
+    def model(self, name: str, year: int | None = None, sample: int | str | None = None) -> "ModelCall":
         """Score one model on the tables as they stand, with nothing drawn, logged or changed
         (core.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
 
         name is the model step's name; year defaults to the last year its package ran in.
-        sample is for a destination model: "run" its own sample, "all" every zone, or a
-        number of draws from the spec's sample model."""
+        sample is for a destination model: "all" (the default) every zone, scored in chunks,
+        "run" the sample the run draws, or a number of draws from the spec's sample model."""
         from .call import open_call  # here to avoid an import cycle
 
         return open_call(self, name, year, sample)

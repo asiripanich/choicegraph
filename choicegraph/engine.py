@@ -515,9 +515,11 @@ class CompiledModel:
             },
         )
 
-    def with_coefficients(self, coefficients) -> "CompiledModel":
-        """Same spec, new coefficients: used by calibration loops."""
-        return compile_model(self.declared or self.spec, coefficients, self.submodels)
+    def with_coefficients(self, coefficients, submodels: dict[str, "CompiledModel"] | None = None) -> "CompiledModel":
+        """Same spec, new coefficients (and, when given, new sub-models): used by calibration loops."""
+        return compile_model(
+            self.declared or self.spec, coefficients, self.submodels if submodels is None else submodels
+        )
 
     def bind(
         self,
@@ -921,7 +923,9 @@ class BoundModel:
                 return bool(
                     terms.get(key[1], changed) & changed
                 )  # a term not known to be free of them is worked out again
-            return False  # data alone: attributes, resolved references, factors
+            if key[0] == "factor" or key[0] == "od_groups" or isinstance(key[0], Ref):
+                return False  # data alone: resolved references, factors, period groups
+            return True  # anything else (a derived local may hold a parameter) is worked out again
 
         new = copy.copy(self)
         new.__dict__.pop("X", None)  # cached design array and effective coefficients, of the old values

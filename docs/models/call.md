@@ -35,14 +35,36 @@ loop cannot go on to another step; open it again.
 
 ## Which models
 
-A model with named alternatives, nested or not, works. So does a destination model,
-which reads `sample=`: `"run"` (default) is its own sample, `"all"` scores every zone,
-a number draws that many with the spec's sample model. A model of another shape, such as
-CDAP or a model kind that does not say it is one choice per chooser, raises an error
-naming the kind instead of a wrong answer.
+A model with named alternatives, nested or not, works. So does a destination model, a
+choice among entities (households choosing a zone, firms a site), and a model of one
+of those that reads another model's logsum. A model of another shape, such as CDAP, a model
+kind that does not say it is one choice per chooser, or a match, raises an error naming
+the kind instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
-with the extension's overlay.
+with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and
+`m.coefficients(of="sample")` give those of the models it reads.
+
+### Destination models
+
+`cg.model(name, sample=)` says which zones a destination model scores: `"all"` (the
+default) every zone, `"run"` the sample the run draws for it (the same draws, since they
+are keyed by chooser), or a number to draw that many with the spec's sample model. A
+destination model is the case where choosers times zones is large, so a call on every
+zone works in chunks that fit the step's `chunk_mb` (256 MB when neither the step nor the
+project sets one), whatever the number of choosers:
+
+- `logsums()` and `shares()` stream over the chunks and hold one at a time.
+- `utilities(keys=[...])`, `probabilities(keys=[...])` and `terms(key)` bind only the
+  choosers asked for. Asking for every chooser is an error past 20 million rows, and the
+  error says to pass `keys=` or use `logsums()` or `shares()`.
+
+![Chunks of choosers over every zone](call-destination.svg)
+
+A choice among entities (`chooser:`, `alternatives:`) is scored on the same tables the run
+reads, with the capacity constants the balance finds on them, so the utilities include the
+shadow price or the price premium the run would settle on. Shadow prices of the
+`location` kind (ActivitySim school and work location) come with model kinds.
 
 ## Changing coefficients
 
@@ -71,8 +93,27 @@ the probabilities. The result is bit for bit what a fresh run on the edited CSV 
 `m.kept_mb` says how much is kept. When keeping it would pass the step's `chunk_mb`, the
 new call binds afresh instead; it is slower but gives the same numbers. A change that fills
 a blank cell (a term the CSV left out) also binds afresh, as it changes the terms.
-Only models with named alternatives are rescored this way; destination models come with
-their own PR.
+Only models with named alternatives and no other models to read are rescored this way. A
+destination model, a choice among entities or a model that reads a logsum binds afresh on
+each change (chunk by chunk, so it holds one chunk), and keeps nothing.
+
+Anything the call keeps that it does not know to be free of a changed value is worked out
+again: a kept value is trusted only when it is known to come from data alone.
+
+### Coefficients of the models it reads
+
+A model that reads another model's logsum (`logsums:`) or draws its zones with a sample
+model has their coefficients too. A change reaches one by a prefix:
+
+```python
+m = cg.model("tour_destination")
+m2 = m.with_coefficients({"b_cbd": 0.5, "logsum.tour_mode.asc[low/train]": 0.9})
+m3 = m.with_coefficients({"sample.b_cbd": 2.0})  # the sample model's own coefficient
+```
+
+`logsum.<name>.<coefficient>` is the logsum model of that name, `sample.<coefficient>`
+the sample model; the rest is a key as above. Both the logsum and the destination utilities
+move, and the result is what a project on the edited CSVs gives.
 
 ## Saved runs and checkpoints
 
