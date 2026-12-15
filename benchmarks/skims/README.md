@@ -77,7 +77,7 @@ convert_omx(["highway.omx", "transit.omx"], "skims/2026_base")  # one-off; names
 skims = SkimStore.open("skims/2026_base", local_copy="/local/skims")  # sync from a share, then open lazily
 skims.memory_plan(names={"CAR_TIME", "PT_IVT"})  # bytes a run will touch
 skims.prefetch(periods={"AM"})  # optional sequential warm-up
-ctx = DataContext(..., skims=skims)  # drop-in; Skims.open(folder) also detects a store
+ctx = DataContext(..., skims=skims)  # drop-in for any Skims
 export_omx(skims, "for_emme.omx")  # back to standard OMX
 ```
 
