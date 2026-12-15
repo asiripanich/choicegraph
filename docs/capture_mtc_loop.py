@@ -146,9 +146,15 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
     def px(x: float, y: float) -> tuple[float, float]:
         return (x - x0) * scale, height - (y - y0) * scale
 
-    def line(k: int, colour: str, w: float) -> str:
+    def segment(k: int) -> str:
         (ax, ay), (bx, by) = px(*ends[k, :2]), px(*ends[k, 2:])
-        return f'<line x1="{ax:.1f}" y1="{ay:.1f}" x2="{bx:.1f}" y2="{by:.1f}" stroke="{colour}" stroke-width="{w}"/>'
+        return f"M{ax:.0f} {ay:.0f}L{bx:.0f} {by:.0f}"
+
+    def paths(strokes: dict[tuple[str, float], list[str]]) -> list[str]:
+        """One path for each colour and width, not one line for each link: the file is a tenth the size."""
+        return [
+            f'<path d="{"".join(d)}" stroke="{c}" stroke-width="{w}" fill="none"/>' for (c, w), d in strokes.items()
+        ]
 
     total, pitch = 2 * width + gap, height + 110
 
@@ -171,13 +177,14 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
         out.append(f'<rect width="{width}" height="{height}" fill="#ffffff" stroke="{GRID}"/>')
         out.append(f'<clipPath id="c{i}"><rect width="{width}" height="{height}"/></clipPath>')
         out.append(f'<g clip-path="url(#c{i})" stroke-linecap="round">')
-        out += [line(k, GRID, 0.6) for k in np.flatnonzero(inside & ~loaded)]  # the other roads, for context
+        strokes = {(GRID, 0.6): [segment(k) for k in np.flatnonzero(inside & ~loaded)]}  # the other roads, for context
         for k in np.flatnonzero(inside & loaded):
             if change is None:
-                out.append(line(k, BLUES[min(int(vc[k] / 0.25), len(BLUES) - 1)], 1.6))
+                strokes.setdefault((BLUES[min(int(vc[k] / 0.25), len(BLUES) - 1)], 1.6), []).append(segment(k))
             else:
                 step = int(round(np.clip(change[k] / tops[i - 1], -1, 1) * 3)) + 3
-                out.append(line(k, DIVERGING[step], 1.6 if step != 3 else 0.8))
+                strokes.setdefault((DIVERGING[step], 1.6 if step != 3 else 0.8), []).append(segment(k))
+        out += paths(strokes)
         out.append("</g></g>")
     for i in range(len(panels)):
         out.append(
