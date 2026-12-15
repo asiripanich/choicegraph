@@ -4,6 +4,7 @@ choicegraph graph   examples/urban                  # Mermaid text to stdout
 choicegraph graph   examples/urban -o urban.html    # an interactive page, with lint and Mermaid
 choicegraph graph   examples/urban -o urban.svg     # also .dot, .json, .mmd, .md
 choicegraph lint    examples/urban
+choicegraph compile examples/urban                  # build the kernels the models need, before the runs
 choicegraph run     examples/urban --out runs/base  # the run order in project.yaml
 choicegraph run     examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
 choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
@@ -94,6 +95,54 @@ def cmd_lint(args) -> int:
     for p in g.problems:
         print(f"  - {p}")
     return 1
+
+
+def cmd_compile(args) -> int:
+    from .compile_kernels import compile_all, compiled_models, find
+    from .core.graph import describe
+    from .core.project import Project, ProjectDecl
+    from .data import DataError
+    from . import _cache
+
+    options = _pairs(args.option, "--option")
+    problems = describe(args.project, _packages(args.packages), options).problems
+    if problems:
+        print("lint found problems, so nothing was compiled:", *problems, sep="\n  - ")
+        return 1
+    try:
+        project = Project(ProjectDecl.load(args.project), _packages(args.packages), build=False, **options)
+        kernels, refused = find(compiled_models(project))
+    except (SpecError, DataError, KeyError, ValueError) as exc:
+        print(f"stopped: {exc}")
+        return 1
+    for model, why in refused.items():
+        print(f"  {model}: no kernel plan, so NumPy scores it: {why}")
+    if not kernels:
+        print(f"{project.decl.name}: no model has a kernel to compile")
+        return 0
+    names = lambda k: ", ".join(k.models)
+    if args.list:
+        for k in kernels:
+            print(f"  {names(k)}: {len(k.plan.alternatives)} alternatives")
+        print(f"{len(kernels)} kernels, kept in {_cache.folder()}")
+        return 0
+    print(f"{project.decl.name}: {len(kernels)} kernels to build", flush=True)
+    start, fresh, failed = time.perf_counter(), 0, 0
+    try:
+        for done in compile_all(kernels, args.processes):
+            fresh += done.compiled
+            how = (
+                f"compiled in {done.seconds:.1f} s" if done.compiled else f"in the cache already ({done.seconds:.1f} s)"
+            )
+            print(f"  {names(done.kernel)}: {how}", flush=True)
+    except Exception as exc:  # a compile that fails says why; the run would stop at it as well
+        print(f"stopped: a kernel did not compile: {type(exc).__name__}: {exc}")
+        failed = 1
+    print(
+        f"{fresh} of {len(kernels)} kernels compiled in {time.perf_counter() - start:.1f} s, kept in {_cache.folder()}; "
+        "a run on this machine now loads them (a new CPU model compiles them again)"
+    )
+    return failed
 
 
 @contextlib.contextmanager
@@ -395,6 +444,18 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("--packages")
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.set_defaults(fn=cmd_lint)
+
+    cp = sub.add_parser(
+        "compile", help="build the kernels the project's models need, so that runs start warm; no data is loaded"
+    )
+    cp.add_argument("project")
+    cp.add_argument("--packages")
+    cp.add_argument("--option", action="append", help="project option, name=value (repeatable)")
+    cp.add_argument(
+        "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
+    )
+    cp.add_argument("--list", action="store_true", help="say which kernels there are and compile none")
+    cp.set_defaults(fn=cmd_compile)
 
     r = sub.add_parser("run", help="run the project in its run order")
     r.add_argument("project", nargs="?", help="the project folder (left out with --from, which knows it)")
