@@ -54,7 +54,7 @@ build_image() {
   docker build -q -t "choicegraph-checks:py$1" - >/dev/null <<DOCKERFILE
 FROM python:$1-bookworm
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
-ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy NUMBA_CACHE_DIR=/tmp/numba
+ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy CHOICEGRAPH_CACHE=/tmp/choicegraph-cache
 DOCKERFILE
 }
 
@@ -70,7 +70,7 @@ run_native() {
   tmp=$(mktemp -d)
   files | (
     unset UV_PROJECT_ENVIRONMENT VIRTUAL_ENV
-    STEPS="$2" WORK="$tmp/work" UV_PYTHON="$1" NUMBA_CACHE_DIR="$tmp/numba" bash -c "$inside"
+    STEPS="$2" WORK="$tmp/work" UV_PYTHON="$1" CHOICEGRAPH_CACHE="$tmp/cache" bash -c "$inside"
   ) || result=$?
   rm -rf "$tmp"
   return $result

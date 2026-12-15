@@ -6,19 +6,21 @@ skim it needs once, works out the utilities in the NumPy engine's order and writ
 makes no arrays. A value only one alternative uses is worked out only when the
 alternative is available, so the skims of an unavailable mode are never read.
 
-The source is kept in the cache folder (CHOICEGRAPH_CACHE, or choicegraph under the
-user's cache folder) under a name made from its own text, and Numba keeps the machine
-code beside it, so a model compiles once on a machine: about 10 s for a 21-mode nested
-logit, then well under a second to load.
+The source is kept in the kernels folder of the cache (see `_cache`) under a name made
+from its own text, and Numba keeps the machine code in its folder beside it, so a model
+compiles once on a machine: about 10 s for a 21-mode nested logit, then well under a
+second to load.
 """
 
 from __future__ import annotations
 
+import atexit
 import hashlib
 import importlib.util
 import os
 import sys
 import tempfile
+import threading
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -27,6 +29,7 @@ from pathlib import Path
 import numba
 import numpy as np
 
+from . import _cache
 from .logsum_plan import LogsumInputs, LogsumPlan, Value
 
 TOP = -1  # the scope of a value more than one alternative reads
@@ -239,46 +242,71 @@ def source(plan: LogsumPlan) -> str:
 
 
 # ---------------------------------------------------------------- compiling
-def cache_folder() -> Path:
-    """Where kernel sources and their machine code are kept: CHOICEGRAPH_CACHE, or
-    choicegraph under the user's cache folder, or the temporary folder when neither can
-    be written."""
-    home = os.environ.get("CHOICEGRAPH_CACHE") or Path(
-        os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache", "choicegraph"
-    )
-    for folder in (Path(home) / "kernels", Path(tempfile.gettempdir()) / "choicegraph-kernels"):
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryFile(dir=folder):
-                return folder
-        except OSError:
-            continue
-    raise OSError("no folder to keep compiled kernels in; set CHOICEGRAPH_CACHE")
-
-
 _LOADED: dict[str, Callable] = {}
 
 
+def _kernel_path(text: str) -> Path:
+    name = f"{_cache.PREFIX}{hashlib.sha256(text.encode()).hexdigest()[:20]}"
+    return _cache.folder() / "kernels" / f"{name}.py"
+
+
+def _write(path: Path, text: str) -> None:
+    """Keep `text` at `path`, whole or not at all. The folder is the user's alone, so
+    nobody can change the file between the check and the load."""
+    try:
+        if path.read_text() == text:  # only ever run what was written here
+            return
+    except OSError:
+        pass
+    handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")  # new, mode 0600
+    try:
+        with os.fdopen(handle, "w") as out:
+            out.write(text)
+        os.replace(scratch, path)
+    except BaseException:
+        Path(scratch).unlink(missing_ok=True)
+        raise
+
+
 def _load(text: str) -> Callable:
-    digest = hashlib.sha256(text.encode()).hexdigest()[:20]
-    if digest not in _LOADED:
-        name = f"choicegraph_kernel_{digest}"
-        path = cache_folder() / f"{name}.py"
-        if not path.exists() or path.read_text() != text:  # only ever run what was written here
-            scratch = path.with_suffix(f".{os.getpid()}.tmp")
-            scratch.write_text(text)
-            os.replace(scratch, path)
+    path = _kernel_path(text)
+    name = path.stem
+    if name not in _LOADED:
+        _cache.prune_once()
+        _write(path, text)
+        os.utime(path)  # loaded now, for the pruning of kernels nobody loads
         found = importlib.util.spec_from_file_location(name, path)
         assert found is not None and found.loader is not None
         module = importlib.util.module_from_spec(found)
         sys.modules[name] = module  # Numba's cache finds the function by its module
         found.loader.exec_module(module)
-        _LOADED[digest] = module.logsums
-    return _LOADED[digest]
+        _LOADED[name] = module.logsums
+    return _LOADED[name]
 
 
-_POOL: ThreadPoolExecutor | None = None
+_POOLS: dict[int, ThreadPoolExecutor] = {}  # by thread count, so a pool in use is never resized
+_POOLS_LOCK = threading.Lock()
 _SLICE = 4096, 65536  # pairs a thread takes at a time: enough of them that quick cores take more
+
+
+def _pool(threads: int) -> ThreadPoolExecutor:
+    with _POOLS_LOCK:
+        if threads not in _POOLS:
+            _POOLS[threads] = ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-logsums")
+        return _POOLS[threads]
+
+
+def shutdown() -> None:
+    """Stop the threads the kernels use, after the work they have. A later call starts
+    new ones. Runs when the interpreter exits."""
+    with _POOLS_LOCK:
+        pools = list(_POOLS.values())
+        _POOLS.clear()
+    for pool in pools:
+        pool.shutdown(wait=True)
+
+
+atexit.register(shutdown)
 
 
 def _by_origin(a: LogsumInputs) -> np.ndarray | None:
@@ -307,7 +335,6 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
     compiled = _load(source(plan))
 
     def run(a: LogsumInputs) -> tuple[np.ndarray, int]:
-        global _POOL
         n, threads = len(a.row), numba.get_num_threads()
         out = np.empty(n)
         # pairs from one origin read the same row of each skim: taken one origin after another,
@@ -319,10 +346,8 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
         if threads == 1 or n <= step:
             stranded = int(compiled(0, n, *args))
         else:
-            if _POOL is None or _POOL._max_workers != threads:
-                _POOL = ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-logsums")
             stranded = int(
-                sum(_POOL.map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
+                sum(_pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
             )
         if order is None:
             return out, stranded

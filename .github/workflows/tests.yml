@@ -43,7 +43,7 @@ jobs:
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12"]   # 3.11 is the floor in pyproject.toml
     env:
-      NUMBA_CACHE_DIR: ${{ github.workspace }}/.numba_cache
+      CHOICEGRAPH_CACHE: ${{ github.workspace }}/.choicegraph_cache
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +55,7 @@ jobs:
       - name: Cache Numba compiled kernels
         uses: actions/cache@v4
         with:
-          path: .numba_cache
+          path: .choicegraph_cache
           key: numba-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('choicegraph/logsum_numba.py', 'pyproject.toml') }}
 
       - name: Install
