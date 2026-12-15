@@ -8,8 +8,9 @@ is an importable module whose folder holds the package:
     [project.entry-points."choicegraph.packages"]
     activitysim = "choicegraph.extensions.activitysim"
 
-choicegraph registers its own built-in extensions the same way, so an
-outside extension is found exactly like a built-in one.
+The extensions that ship with choicegraph need no entry point: they are found
+in the package's own ``extensions`` folder, installed or not. An outside
+extension is looked up in the same way once its entry point is installed.
 
 A project names packages in project.yaml as before. For each name the
 search path is:
@@ -36,7 +37,7 @@ and a project's step names one as ``<extension>.<kind>``::
 
     - model: models/workplace_location.yaml
       kind: activitysim.location
-      with: {sample: 30}            # the kind's own options
+      with: {shadow_pricing: {method: simulation}}   # the kind's own options
 
 A kind is called as ``run(step, model, compiled)`` with the step context, the
 parsed spec and the compiled model, and returns the ChoiceResult that the
@@ -120,7 +121,7 @@ def installed() -> dict[str, Path]:
         if mod.__file__ is None:
             raise SpecError(f"extension {ep.name!r}: {ep.value!r} is not a module with a file")
         found[ep.name] = Path(mod.__file__).resolve().parent
-    # a source checkout that was never installed has no entry points yet
+    # the extensions that ship with choicegraph have no entry points
     if _BUILTIN.is_dir():
         for p in sorted(_BUILTIN.iterdir()):
             if (p / "package.yaml").exists() and p.name not in found:
