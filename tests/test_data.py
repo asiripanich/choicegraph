@@ -1,17 +1,12 @@
 """Data layer (Polars): ID lookups, relations, memory-mapped skims."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from choicegraph import DataError  # noqa: E402
-from toy_data import build_context  # noqa: E402
+from choicegraph import DataError
+from toy_data import build_context
 
 
 def test_relations_resolve_through_id_columns_not_row_order():

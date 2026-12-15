@@ -11,8 +11,8 @@ from choicegraph import compile_model, parse_spec
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks" / "activitysim" / "scripts"))
 
-import asim_importer as imp  # noqa: E402
-import asim_segments  # noqa: E402
+import asim_importer as imp
+import asim_segments
 
 SPEC = """Label,Description,Expression,car,bus,walk
 util_ivt,time,time,coef_ivt,coef_ivt,coef_ivt

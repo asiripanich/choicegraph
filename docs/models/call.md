@@ -37,9 +37,10 @@ loop cannot go on to another step; open it again.
 
 A model with named alternatives, nested or not, works. So does a destination model, a
 choice among entities (households choosing a zone, firms a site), and a model of one
-of those that reads another model's logsum. A model of another shape, such as CDAP, a model
-kind that does not say it is one choice per chooser, or a match, raises an error naming
-the kind instead of a wrong answer.
+of those that reads another model's logsum. So does a step whose model kind is one plain
+choice underneath (see [model kinds](#model-kinds)). A model of another shape, such as CDAP,
+a kind that does not say it is one choice per chooser (it makes rows, or draws in rounds),
+or a match, raises an error naming the kind instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
 with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and
@@ -65,6 +66,36 @@ A choice among entities (`chooser:`, `alternatives:`) is scored on the same tabl
 reads, with the capacity constants the balance finds on them, so the utilities include the
 shadow price or the price premium the run would settle on. Shadow prices of the
 `location` kind (ActivitySim school and work location) come with model kinds.
+
+## Model kinds
+
+A step whose spec the project owns but whose code an extension runs (`kind:`) is called
+when the kind says it is one plain choice per chooser underneath (`Kind(plain=True)`). Three of
+ActivitySim's are:
+
+| kind | what the call scores |
+|---|---|
+| `activitysim.start_end` | the `<start>_<end>` choice; writing the tours' hours is left out |
+| `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots |
+| `activitysim.location` | the destination choice, with the shadow prices the run settled on |
+
+`shadow=` says which prices a call on a `location` step scores with: `"run"` (the default)
+the prices the run saved, in `result.shadow` or `shadow_prices/<model>_<year>.parquet` of a
+loaded run; `None` none; or a `choicegraph.shadow.ShadowPrices` of your own. With the ctramp
+and daysim methods every chooser's last choice used the final prices, so the call's
+probabilities equal the logged ones. With the simulation method the choosers who moved
+chose again on streams of their own, so the call scores each on the first sample and says
+so. A project stopped before the step has no prices yet and says that too. Any other step
+given `shadow=` is an error.
+
+![Which steps a call scores](call-kinds.svg)
+
+A kind with a hook, `Kind(scores=hook)`, supplies what the call binds beyond the spec: the
+hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
+
+Kinds that make rows or draw in rounds (participation, stops, departures, tour
+generation, allocation by occupancy, origin-destination pairs) still raise the
+"no single-model scoring yet" error; a later PR takes the rounds.
 
 ## Changing coefficients
 

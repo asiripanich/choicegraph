@@ -95,6 +95,6 @@ export_omx(skims, "for_emme.omx")  # back to standard OMX
 
 - `scripts/`: data generator, converters, benchmark (`bench.py`, `run_matrix.sh`), profile, network test, chart.
 - `results/`: raw JSON lines for every run, chart. The two Feather lz4 full-load rows in `results.jsonl` came from a bug in my reader (it decompressed every column for each one); `feather_lz4_rerun.jsonl` has the corrected runs used above.
-- The choice step demo is `scripts/run_stm_scale.py` (Linux only), with specs `stm_tour_mode.yaml` and `stm_work_destination.yaml` from `examples/specs` at the top of the repository.
+- The choice step demo is `scripts/run_stm_scale.py` (Linux only), with specs `stm_tour_mode.yaml` and `stm_work_destination.yaml` in `benchmarks/skims/specs`.
 - Scripts read and write their data under `$SKIM_DATA` (default `./data`).
 - Not kept: the 40 GB of synthetic skims. `python scripts/gen_skims.py skims.omx 5000` recreates the OMX in about 3 minutes.
