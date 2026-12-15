@@ -11,7 +11,8 @@
 # narrower token than gh's login, set ACCESS_TOKEN (see README.md; never commit it).
 #
 # Other settings: REPO (default asiripanich/choicegraph), RUNNER_LABELS, and, per
-# container, RUNNER_CPUS and RUNNER_MEMORY (for example 3 and 8g; unset means no limit).
+# container, RUNNER_CPUS (a whole number; default: Docker's CPUs divided by RUNNERS)
+# and RUNNER_MEMORY (for example 8g; unset means no limit).
 #
 # Written for the bash 3.2 that macOS ships.
 set -euo pipefail
@@ -38,9 +39,16 @@ registration_token >/dev/null
 
 docker build -q -t "$image" .
 
-limits=()
-[ -z "${RUNNER_CPUS:-}" ] || limits+=(--cpus "$RUNNER_CPUS")
+# Each container gets an equal share of the CPUs Docker has, and its pytest starts that
+# many workers (pytest-xdist reads PYTEST_XDIST_AUTO_NUM_WORKERS; it would otherwise
+# start one per CPU of the whole machine, in every container at once). Jobs that share
+# the CPUs this way don't slow each other down, and the 2 s limit of the quick tests holds.
+ncpu=$(docker info --format '{{.NCPU}}')
+cpus="${RUNNER_CPUS:-$((ncpu / runners))}"
+[ "$cpus" -ge 1 ] 2>/dev/null || cpus=1
+limits=(--cpus "$cpus" -e "PYTEST_XDIST_AUTO_NUM_WORKERS=$cpus")
 [ -z "${RUNNER_MEMORY:-}" ] || limits+=(--memory "$RUNNER_MEMORY")
+echo "starting $runners runner(s) with $cpus CPU(s) each of the $ncpu Docker has"
 
 worker() {
   local n=0 token

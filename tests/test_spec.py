@@ -6,7 +6,7 @@ import pytest
 
 
 from choicegraph import SpecError, compile_model, load_spec, parse_spec
-from choicegraph.engine import _FUNCS
+from choicegraph.expressions import FUNCTIONS
 from toy_data import MODE7, SPECS, build_context
 
 OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"}
@@ -172,6 +172,6 @@ def test_design_array_columns_are_effective_coefficients(ctx, mode7):
 def test_min_and_max_take_any_number_of_values():
     """numpy's own take a third argument as the array to write to, not as a value."""
     a, b, c = np.array([3.0, 5.0]), np.array([4.0, 1.0]), np.array([2.0, 9.0])
-    assert _FUNCS["min"](a, b, c).tolist() == [2, 1]
-    assert _FUNCS["max"](a, b, c).tolist() == [4, 9]
+    assert FUNCTIONS["min"].numpy(a, b, c).tolist() == [2, 1]
+    assert FUNCTIONS["max"].numpy(a, b, c).tolist() == [4, 9]
     assert c.tolist() == [2, 9]

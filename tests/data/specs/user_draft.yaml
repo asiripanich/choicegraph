@@ -13,7 +13,7 @@ sets:
 keys:
   income_group: person.income_group
 attributes:
-  vot: "clamp(person.value_of_time, 5.0, 150.0)"
+  vot: "clip(person.value_of_time, 5.0, 150.0)"
   drive_alone: {cost: od.sov_cost, car_time: od.sov_time}
   shared_ride: {cost: 0.5 * od.sov_cost, car_time: od.sov_time}
   for alt in pt:

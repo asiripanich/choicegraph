@@ -27,21 +27,12 @@ from typing import cast
 import numpy as np
 import polars as pl
 
+from ..expressions import apply_polars, function_names
 from ..spec import SpecError
 
-_FUNCS = {"log", "exp", "abs", "sqrt", "sin", "cos", "min", "max", "clip", "where", "log1p", "skim"}
+_FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
 AGGREGATES = {"count", "sum", "any", "mean"}
-_BIN = {
-    ast.Add: "__add__",
-    ast.Sub: "__sub__",
-    ast.Mult: "__mul__",
-    ast.Div: "__truediv__",
-    ast.Pow: "__pow__",
-    ast.FloorDiv: "__floordiv__",
-    ast.Mod: "__mod__",
-}
-_CMP = {ast.Eq: "__eq__", ast.NotEq: "__ne__", ast.Lt: "__lt__", ast.LtE: "__le__", ast.Gt: "__gt__", ast.GtE: "__ge__"}
 
 
 @functools.lru_cache(maxsize=None)
@@ -90,6 +81,7 @@ def parse(source: str, where: str = "") -> ast.AST:
                 ast.Name,
                 ast.Constant,
                 ast.Load,
+                ast.List,  # after in and not in
                 ast.operator,
                 ast.unaryop,
                 ast.boolop,
@@ -198,40 +190,12 @@ def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
             return pl.col(n.id)
         if isinstance(n, ast.Attribute):
             return pl.col(ast.unparse(n))  # link path, materialised by the store
-        if isinstance(n, ast.BinOp):
-            return getattr(go(n.left), _BIN[type(n.op)])(go(n.right))
-        if isinstance(n, ast.UnaryOp):
-            v = go(n.operand)
-            if isinstance(n.op, ast.Not):
-                return ~v.cast(pl.Boolean)  # `not` on a 0/1 column, not a bitwise ~
-            return -v if isinstance(n.op, ast.USub) else v
-        if isinstance(n, ast.BoolOp):
-            vals = [go(v).cast(pl.Boolean) for v in n.values]  # `and` over 0/1 columns too
-            out = vals[0]
-            for v in vals[1:]:
-                out = (out & v) if isinstance(n.op, ast.And) else (out | v)
-            return out
-        if isinstance(n, ast.Compare):
-            left, out = go(n.left), None
-            for op, comp in zip(n.ops, n.comparators):
-                right = go(comp)
-                term = getattr(left, _CMP[type(op)])(right)
-                out = term if out is None else (out & term)
-                left = right
-            return out
+        if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):
+            return apply_polars(n, go, ast.literal_eval)
         if isinstance(n, ast.Call) and n.func.id in AGGREGATES:
             return pl.col(ast.unparse(n))  # aggregate, materialised by the store
         if isinstance(n, ast.Call):
-            f, args = n.func.id, [go(a) for a in n.args]
-            if f == "where":
-                return pl.when(args[0]).then(args[1]).otherwise(args[2])
-            if f == "clip":
-                return args[0].clip(args[1], args[2])
-            if f == "min":
-                return pl.min_horizontal(*args)
-            if f == "max":
-                return pl.max_horizontal(*args)
-            return getattr(args[0], f)()
+            return apply_polars(n, go, ast.literal_eval)
         raise SpecError(f"unsupported expression {ast.unparse(n)!r}")
 
     return go(tree)
