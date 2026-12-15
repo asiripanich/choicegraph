@@ -117,6 +117,13 @@ These were decided by the project owner. Don't change them without being asked.
   starter project is a demo and parity check.
 - **Extensions use deep modules and shared APIs**, so there is less code to review.
 
+## Expressions
+
+Every function and operator a spec, an entity expression or a compiled kernel reads is one
+entry in `choicegraph/expressions.py`, with a NumPy, a Polars and a scalar (Numba) form.
+A new function adds all three and a case in `tests/test_expressions.py`, which runs it
+through every evaluator; do not keep a function table anywhere else.
+
 ## Where to read more
 
 `docs/models/` (spec, prepare, steps, summaries, coefficients), `docs/concepts/`
