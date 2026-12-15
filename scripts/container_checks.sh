@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run CI's checks (.github/workflows/tests.yml) in Linux Docker containers, or
 # directly on this machine where Docker can't be used (a cloud machine, say).
-# CI lints on Python 3.13; here lint runs on 3.11, so only 3.11 and 3.12 are used.
+# CI lints on Python 3.11 (the floor in pyproject.toml) and tests on 3.11 and 3.12; docs build on 3.11.
 #
 #     scripts/container_checks.sh              # both versions
 #     scripts/container_checks.sh 3.11         # one of them: 3.11 also lints, 3.12 also measures coverage

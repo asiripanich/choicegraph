@@ -107,7 +107,7 @@ def test_memory_is_in_bytes():
 def test_mapped_files_are_not_own_memory(tmp_path):
     size = 200_000_000
     with open(tmp_path / "skim", "wb") as f:
-        f.write(bytes(size))
+        f.truncate(size)  # a sparse file: no 200 MB is written, reading it still maps every page
     before = memory()
     mapped = np.memmap(tmp_path / "skim", dtype=np.uint8, mode="r")
     assert mapped[:: mmap.PAGESIZE].sum() == 0  # touch every page
