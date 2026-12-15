@@ -1,0 +1,158 @@
+"""`choicegraph compile` and what it stands on: the compile lock (choicegraph/_cache.py),
+the first call of a kernel under it (logsum_numba) and the kernels a project's models need
+(choicegraph/compile_kernels.py)."""
+
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import numba
+import numpy as np
+import pytest
+
+from choicegraph import _cache, compile_model, load_spec, logsum_numba, parse_spec
+from choicegraph.cli import main as cli
+from choicegraph.compile_kernels import find
+from choicegraph.logsum_plan import plan_logsums
+from choicegraph.logsum_plan import inputs
+from toy_data import SPECS, build_context
+
+TESTS = Path(__file__).parent
+MTC = Path(__file__).resolve().parents[1] / "choicegraph" / "extensions" / "activitysim" / "projects" / "mtc"
+OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"}
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
+    (tmp_path / "kernels").mkdir()
+    return tmp_path
+
+
+def test_the_lock_lets_one_process_in_at_a_time(folder):
+    order, inside = [], threading.Event()
+
+    def first():
+        with _cache.lock("k"):
+            inside.set()
+            order.append("first in")
+            waiting.wait(5)  # the second is queued behind the lock
+            order.append("first out")
+
+    waiting = threading.Event()
+    held = threading.Thread(target=first)
+    held.start()
+    assert inside.wait(5)
+
+    def second():
+        with _cache.lock("k", waited):
+            order.append("second in")
+
+    waited = lambda: (order.append("second waits"), waiting.set())
+    queued = threading.Thread(target=second)
+    queued.start()
+    held.join(5)
+    queued.join(5)
+    assert order == ["first in", "second waits", "first out", "second in"]
+    with _cache.lock("k"), _cache.lock("other"):  # a lock for each kernel, and a free one is taken at once
+        pass
+
+
+def test_a_stale_kernel_takes_its_lock_file_with_it(folder):
+    old = f"{_cache.PREFIX}old"
+    (folder / "kernels" / f"{old}.py").write_text("")
+    with _cache.lock(old):
+        pass
+    assert (folder / "kernels" / f"{old}.lock").exists()
+    os.utime(folder / "kernels" / f"{old}.py", (10, 10))
+    assert _cache.prune_kernels(10**9) == [old]
+    assert list((folder / "kernels").iterdir()) == []
+
+
+def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(tmp_path):
+    """Numba compiles for types: a kernel warmed for other types than a run's would
+    compile again in the run."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    plan = plan_logsums(mode.spec)
+    ctx = build_context(n_tours=20)
+    zone_ids = ctx.table("zones")["zone_id"].to_numpy()
+    pair = np.arange(20 * len(zone_ids))
+    (_, a), *_ = inputs(plan, mode, ctx, ctx.table("tours"), pair // len(zone_ids), zone_ids, pair % len(zone_ids))
+    run = (a.row, a.zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, np.empty(len(pair)))
+    example = logsum_numba._example_arrays(plan)
+    kinds = lambda arrays: [numba.typeof(x) for x in arrays]
+    assert kinds(example[:8]) == kinds(run[:8]) and kinds(example[9:]) == kinds(run[9:])
+    assert len(example[8]) == len(run[8]) == len(plan.legs) > 1
+    np.save(tmp_path / "skim.npy", np.arange(9, dtype=np.float32).reshape(3, 3))
+    stored = np.load(tmp_path / "skim.npy", mmap_mode="r")  # how the skim store opens a matrix
+    assert numba.typeof(example[8][0]) == numba.typeof(stored)
+
+
+def _logsum(name, utilities="p.b * od.dist", **extra):
+    spec = parse_spec(
+        {"model": name, "unit": "tours", "od": OD, "alternatives": ["a", "z"], "utilities": [utilities], **extra}
+    )
+    return compile_model(spec, {"b": 0.1})
+
+
+def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed():
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    named = compile_model(load_spec(SPECS / "tour_mode.yaml", name="other_name"))
+    odd = _logsum("odd", "p.b * dp.dist", od={**OD, "primary": "chooser.x"})
+    dest = compile_model(
+        load_spec(SPECS / "work_destination.yaml"),
+        submodels={"tour_mode": mode, "again": named, "odd": odd, "@sample": _logsum("sample")},
+    )
+    kernels, refused = find([dest, object()])  # a model with no sub-models, such as a joint model's, is skipped
+    assert [k.models for k in kernels] == [["tour_mode", "again"]]
+    assert list(refused) == ["odd"] and "dp.dist" in refused["odd"]
+
+
+@pytest.mark.slow
+def test_scenarios_that_start_together_compile_a_new_kernel_once(tmp_path):
+    """Three processes ask for one kernel the cache does not have: one compiles it, the
+    others wait for it and load it."""
+    code = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(TESTS)!r})\n"
+        "from choicegraph import load_spec, logsum_numba\n"
+        "from choicegraph.logsum_plan import plan_logsums\n"
+        "from toy_data import SPECS\n"
+        "seconds, compiled = logsum_numba.warm(plan_logsums(load_spec(SPECS / 'tour_mode.yaml')))\n"
+        "print('compiled' if compiled else 'loaded')\n"
+    )
+    env = {**os.environ, "CHOICEGRAPH_CACHE": str(tmp_path / "root")}
+    env.pop("NUMBA_CACHE_DIR", None)
+    runs = [
+        subprocess.Popen([sys.executable, "-I", "-c", code], env=env, stdout=subprocess.PIPE, text=True)
+        for _ in range(3)
+    ]
+    said = sorted(run.communicate(timeout=300)[0].strip() for run in runs)
+    assert [run.returncode for run in runs] == [0, 0, 0]
+    assert said == ["compiled", "loaded", "loaded"]
+    again = subprocess.run([sys.executable, "-I", "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert again.stdout.strip() == "loaded"  # and a later process finds it in the cache
+
+
+@pytest.mark.slow
+def test_compile_on_the_mtc_project(monkeypatch, capsys):
+    """The command lists what it builds, builds it in separate processes and says what
+    came of each; the models with no plan are named with the reason."""
+    assert cli(["compile", str(MTC), "--list"]) == 0
+    out = capsys.readouterr().out
+    assert "tour_mode_choice: 21 alternatives" in out and "trip_mode_out, trip_mode_back: 21 alternatives" in out
+
+    from choicegraph import compile_kernels
+
+    def pretend(kernels, processes=None):
+        assert processes == 2 and len(kernels) == 2
+        for k in kernels:
+            yield compile_kernels.Result(k, 1.5, True)
+
+    monkeypatch.setattr(compile_kernels, "compile_all", pretend)
+    assert cli(["compile", str(MTC), "--processes", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "2 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
+    assert "2 of 2 kernels compiled" in out

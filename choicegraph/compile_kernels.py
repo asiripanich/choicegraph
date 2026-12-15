@@ -1,0 +1,118 @@
+"""`choicegraph compile PROJECT`: build every kernel the project's models need before a run.
+
+A kernel compiles when a model first scores with it, 10 to 40 s for a large mode choice and
+about 0.7 GB while it does. Scenarios started together on a cold cache would each pay that.
+This module reads the project's specs (no data is loaded), plans the kernel of every model
+that has one, and compiles them, several at once in separate processes. They are kept in the
+cache folder (`_cache`), so the scenarios that follow load them in a fraction of a second,
+and a spec edit shows its compile cost once, here, rather than in the first step that uses it.
+
+A model whose logsum has no plan is listed with the reason; a run scores it in NumPy.
+"""
+
+from __future__ import annotations
+
+import multiprocessing
+import os
+from collections.abc import Iterable, Iterator
+from concurrent.futures import Future, ProcessPoolExecutor, as_completed
+from dataclasses import dataclass, field
+
+from .core.project import Project
+from .engine import SAMPLE_KEY, CompiledModel
+from . import logsum_numba, utility_numba
+from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums
+from .utility_plan import UtilityPlan, plan_utilities
+
+MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
+
+
+@dataclass
+class Kernel:
+    """One kernel to build, and the models it scores: their logsums (a LogsumPlan) or their
+    utilities over a table of alternatives (a UtilityPlan)."""
+
+    plan: LogsumPlan | UtilityPlan
+    models: list[str] = field(default_factory=list)
+
+    @property
+    def what(self) -> str:
+        if isinstance(self.plan, UtilityPlan):
+            return "utilities over a table"
+        return f"{len(self.plan.alternatives)} alternatives"
+
+
+@dataclass
+class Result:
+    kernel: Kernel
+    seconds: float
+    compiled: bool  # false: it was in the cache already
+
+
+def compiled_models(project: Project) -> Iterator[object]:
+    """The compiled model of every model step of the project, in run order."""
+    for package in project.packages:
+        for step in project.declarations.packages[package].steps:
+            if step.kind == "model":
+                yield project.compiled(step)[1]
+
+
+def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
+    """The kernels the compiled models use, and why the others have none ({model name:
+    reason}): the logsum kernel of each logsum sub-model, and the utility kernel of each
+    model over a table of alternatives (the model itself, or its sample model). Models whose
+    specs give the same source share a kernel."""
+    kernels: dict[str, Kernel] = {}
+    refused: dict[str, str] = {}
+
+    def add(name: str, plan: LogsumPlan | UtilityPlan) -> None:
+        source = logsum_numba.source if isinstance(plan, LogsumPlan) else utility_numba.source
+        found = kernels.setdefault(source(plan), Kernel(plan))  # type: ignore[arg-type]
+        if name not in found.models:
+            found.models.append(name)
+
+    def scored(name: str, model: object) -> None:
+        spec = getattr(model, "spec", None)
+        if spec is not None and getattr(spec, "alternatives_from", None):  # the utilities of a table
+            try:
+                add(name, plan_utilities(spec))
+            except NotPlanned as exc:
+                refused.setdefault(name, str(exc))
+
+    def walk(parent: str, submodels: dict[str, CompiledModel]) -> None:
+        for name, sub in submodels.items():
+            if name == SAMPLE_KEY:  # scored by the engine: its logsums have kernels, and its utilities
+                scored(f"{parent}{SAMPLE_KEY}", sub)
+            else:
+                try:
+                    add(name, plan_logsums(sub.spec))
+                except NotPlanned as exc:
+                    refused[name] = str(exc)
+            walk(parent if name == SAMPLE_KEY else name, sub.submodels)
+
+    for model in models:  # an extension's own models (a joint model) have no logsum sub-models
+        top = getattr(getattr(model, "spec", None), "name", "model")
+        scored(top, model)
+        walk(top, getattr(model, "submodels", {}))
+    planned = {m for k in kernels.values() for m in k.models}
+    return list(kernels.values()), {m: why for m, why in refused.items() if m not in planned}
+
+
+def _warm(kernel: Kernel) -> Result:
+    warm = logsum_numba.warm if isinstance(kernel.plan, LogsumPlan) else utility_numba.warm
+    seconds, compiled = warm(kernel.plan)  # type: ignore[arg-type]
+    return Result(kernel, seconds, compiled)
+
+
+def compile_all(kernels: list[Kernel], processes: int | None = None) -> Iterator[Result]:
+    """Compile the kernels, giving each result as it is done. In `processes` separate
+    processes (default: one for each, up to the cores and MAX_PROCESSES); one runs here."""
+    n = processes or min(len(kernels), os.cpu_count() or 1, MAX_PROCESSES)
+    if n <= 1 or len(kernels) <= 1:
+        for kernel in kernels:
+            yield _warm(kernel)
+        return
+    with ProcessPoolExecutor(n, mp_context=multiprocessing.get_context("spawn")) as pool:
+        futures: list[Future[Result]] = [pool.submit(_warm, kernel) for kernel in kernels]
+        for done in as_completed(futures):
+            yield done.result()

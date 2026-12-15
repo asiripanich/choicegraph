@@ -24,9 +24,9 @@ import numba
 import numpy as np
 
 from .kernel_source import TOP, ValueWriter
-from .logsum_numba import _SLICE, _load, _pool
+from .logsum_numba import _SLICE, _compile_once, _load, _name, _pool
 from .logsum_plan import ALT_END, Value
-from .utility_plan import ALT_KIND, UtilityInputs, UtilityPlan
+from .utility_plan import ALT_KIND, UtilityCoefs, UtilityData, UtilityInputs, UtilityPart, UtilityPlan
 
 _HEADER = '''"""Written by choicegraph.utility_numba; do not edit."""
 import numpy as np
@@ -110,34 +110,59 @@ def _in_ranges(compiled: Callable, args: tuple, n: int, step: int, threads: int)
     list(_pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
 
 
+def _arguments(data: UtilityData, coefs: UtilityCoefs, part: UtilityPart, linear, fixed, avail) -> tuple:
+    """The arguments after (first, last), each in the one layout and type the kernel is
+    compiled for (a different layout would compile it again)."""
+    ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)  # noqa: E731
+    floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)  # noqa: E731
+    drawn = ints(data.drawn) if data.drawn is not None else np.empty((0, 0), dtype=np.int64)
+    return (
+        ints(part.rows),
+        floats(data.row_values),
+        floats(data.alt_values),
+        ints(data.alt_pos),
+        ints(data.ends),
+        drawn,
+        ints(coefs.group),
+        floats(coefs.coefs),
+        part.skims,
+        linear,
+        fixed,
+        avail,
+    )
+
+
+def warm(plan: UtilityPlan) -> tuple[float, bool]:
+    """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
+    run would on its first call: (seconds, whether it was compiled). `choicegraph compile`."""
+    text = source(plan)
+    ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
+    skim = np.zeros((1, 1), dtype=np.float32)
+    skim.flags.writeable = False  # as the skim store hands them over
+    data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
+    part = UtilityPart(ints, (skim,) * len(plan.legs))
+    args = _arguments(
+        data, UtilityCoefs(ints, floats), part, floats.copy(), floats.copy(), np.zeros((1, 1), dtype=bool)
+    )
+    return _compile_once(_load(text, "utilities"), _name(text), plan.model, args)
+
+
 def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray, np.ndarray], None]:
     """The plan's kernel: (inputs, linear, fixed, avail) fills the three arrays, each
     (choosers, columns), for every chooser of every part. It runs on every core Numba would
     use (NUMBA_NUM_THREADS): the compiled loop holds no lock and each chooser writes its own
     rows, so plain threads each take a range of a part's choosers. Skims are read where they
     are, as the logsum kernel reads them."""
-    compiled = _load(source(plan), "utilities")
+    text = source(plan)
+    compiled, name = _load(text, "utilities"), _name(text)
 
     def run(inputs: UtilityInputs, linear: np.ndarray, fixed: np.ndarray, avail: np.ndarray) -> None:
         data, coefs = inputs.data, inputs.coefs
         threads, width = numba.get_num_threads(), max(linear.shape[1], 1)
-        drawn = data.drawn if data.drawn is not None else np.empty((0, 0), dtype=np.int64)
         for part in data.parts:
             n = len(part.rows)
-            args = (
-                np.ascontiguousarray(part.rows, dtype=np.int64),
-                data.row_values,
-                data.alt_values,
-                data.alt_pos,
-                data.ends,
-                drawn,
-                coefs.group,
-                coefs.coefs,
-                part.skims,
-                linear,
-                fixed,
-                avail,
-            )
+            args = _arguments(data, coefs, part, linear, fixed, avail)
+            _compile_once(compiled, name, plan.model, args)
             step = max(-(-_SLICE[0] // width), n // (8 * threads))  # choosers, about 4,096 cells at least
             if threads == 1 or n <= step:
                 compiled(0, n, *args)
