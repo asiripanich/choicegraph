@@ -97,8 +97,8 @@ workplace location take about 1 s each for 10,000 households on 1,454 zones.
 
 ### What the first two steps give
 
-`benchmarks/kernels/spike_first_steps.py` applies steps A1 and A2 as patches at run
-time. Results are in `benchmarks/kernels/results/`.
+Steps A1 and A2 were first measured as patches at run time (a spike script, deleted when
+A2 merged); both are on main now. Results are in `benchmarks/kernels/results/`.
 
 | Run | Main | With A1 and A2 | Choices that differ |
 | --- | --- | --- | --- |
@@ -204,24 +204,6 @@ B1 first if mode choice is. A3 can go at any point after what it needs.
 
 ### Phase A: reach and visibility, no new kernel
 
-**A2. Kernel logsums for rows that carry their own origin and destination.** Size S.
-After A1.
-
-- `BoundModel._logsums_in_blocks` scores every block with `sub.bind(...).logsums()`. It
-  serves `logsum_inputs:` (trip destination's second leg, scheduling's period pairs) and
-  a sub-model that is not scored per destination. Ask the kernel first: each row is the
-  pair of itself and its own `od.dest`, so
-  `sub.kernel_logsums(ctx, frame, arange(n), *unique(frame[dest], return_inverse=True))`
-  needs no change to the plan. Take 2^18 rows a call on the kernel path and keep
-  `LOGSUM_ROWS` for NumPy. `spike_first_steps.py` has the dozen lines.
-- Tests: a model with `logsum_inputs:` on a tiny fixture gives the NumPy logsums to
-  1e-12 with the threshold forced to 1, for a varying origin and for varying periods;
-  the fallback still works when the plan refuses.
-- Acceptance: parity. With A1, on one machine: whole region, trip destination at least
-  1.7 times quicker (spike: 19.0 s to 9.8 s); sample area with 50,000 households,
-  mandatory scheduling (work) at least 2 times quicker (8.6 s to 3.8 s) and all steps at
-  least 20% quicker (73 s to 54 s). Delete `spike_first_steps.py`.
-
 **A3. Reasons for a sample of choosers, at the sample's cost.** Size M. After B2. Only
 if runs that keep a sample's reasons are in use by then; skip it otherwise.
 
@@ -293,6 +275,16 @@ A sample model's bind inside `_draw_sample` is always `terms=False`.
 first kernel to build. Two pull requests: the plan with its tests (no dependency), then
 the kernel (after A0, A1, A2 and A4).
 
+- **Part 1 is built** (`choicegraph/utility_plan.py`, `tests/test_utility_plan.py`): the
+  plan, `utility_data`, `utility_coefficients`, `refresh_parameters` and a reference
+  evaluator in the tests. `Leg` is now `(name, frm, to, period, partial)`, an end being
+  `alt` or an `od:` key; `plan_logsums` writes the same source as before. Checked on real
+  data (MTC 5,000 households and the 1,454-zone region, SANDAG sample): the plan's
+  values equal the engine's on every planned model. A sample model is bound on one
+  chooser of each group of like choosers, in blocks: on the region that is 827 to 1,153
+  choosers by 1,454 zones, 15 blocks for trip destination, so a kernel's threshold is
+  about a million cells, not a few choosers. Two zone skims (SANDAG) refuse at the data
+  for a model with a leg; a model without one plans. Part 2 starts from there.
 - New in the plan (`plan_utilities(spec)` beside `plan_logsums`):
   - one utility and one availability for each chooser and alternative row;
   - `alt.X` and `dest.X` are values per alternative row (today's zone values);
