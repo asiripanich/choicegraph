@@ -2,15 +2,15 @@
 <rect width="720" height="142" rx="6" fill="#fff"/>
 <text x="16.0" y="24.0" text-anchor="start" font-weight="600">Total run time, whole process</text>
 <text x="222.0" y="55.0" text-anchor="end" font-weight="400">choicegraph</text>
-<rect x="230" y="43" width="129.8" height="17" rx="3" fill="#257de0"/>
-<path d="M358.4 51.5H369.2" stroke="#222" stroke-width="1.5"/>
-<text x="376.2" y="56.0" text-anchor="start" font-weight="400">35.4 s</text>
+<rect x="230" y="43" width="119.3" height="17" rx="3" fill="#257de0"/>
+<path d="M337.6 51.5H353.8" stroke="#222" stroke-width="1.5"/>
+<text x="360.8" y="56.0" text-anchor="start" font-weight="400">26.9 s</text>
 <text x="222.0" y="85.0" text-anchor="end" font-weight="400">ActivitySim</text>
-<rect x="230" y="73" width="408.2" height="17" rx="3" fill="#f47230"/>
-<path d="M632.2 81.5H640.0" stroke="#222" stroke-width="1.5"/>
-<text x="647.0" y="86.0" text-anchor="start" font-weight="400">111.4 s</text>
+<rect x="230" y="73" width="409.7" height="17" rx="3" fill="#f47230"/>
+<path d="M615.7 81.5H640.0" stroke="#222" stroke-width="1.5"/>
+<text x="647.0" y="86.0" text-anchor="start" font-weight="400">92.4 s</text>
 <text x="222.0" y="115.0" text-anchor="end" font-weight="400">ActivitySim with sharrow</text>
-<rect x="230" y="103" width="315.9" height="17" rx="3" fill="#00b894"/>
-<path d="M536.8 111.5H549.4" stroke="#222" stroke-width="1.5"/>
-<text x="556.4" y="116.0" text-anchor="start" font-weight="400">86.2 s</text>
+<rect x="230" y="103" width="309.5" height="17" rx="3" fill="#00b894"/>
+<path d="M521.7 111.5H565.8" stroke="#222" stroke-width="1.5"/>
+<text x="572.8" y="116.0" text-anchor="start" font-weight="400">69.8 s</text>
 </svg>

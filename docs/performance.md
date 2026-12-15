@@ -7,54 +7,58 @@ and [whether the two simulate the same thing](#parity-with-activitysim).
 ## Run time and memory
 
 Every model for all 5,000 households of prototype_mtc, on one thread of an idle Linux
-cloud machine. choicegraph is the quickest of the three and uses the least memory: it
-takes about a third of ActivitySim's time, and 0.41 of its time with sharrow.
+cloud machine. choicegraph is the quickest of the three. It takes under a third of
+ActivitySim's time, and 0.39 of its time with sharrow. Its memory is close to
+ActivitySim's and below sharrow's.
 
 | one thread | total time | peak memory |
 | --- | --- | --- |
-| choicegraph | 35.4 s | 0.69 GB |
-| ActivitySim | 111.4 s | 0.78 GB |
-| ActivitySim with sharrow | 86.2 s | 1.07 GB |
+| choicegraph | 26.9 s | 0.82 GB |
+| ActivitySim | 92.4 s | 0.77 GB |
+| ActivitySim with sharrow | 69.8 s | 1.08 GB |
 
 Each figure is the median of three runs, after one warm-up run, with choicegraph at
-commit `319700d`. This is one small model on one machine, so treat it as a reading of
-this setup rather than of a full region.
+commit `1e0a12d`. The first run of a fresh checkout is slower, because Numba compiles
+the kernels once and caches them: 61.6 s and 1.21 GB in a run measured for this page.
+This is one small model on one machine, so treat it as a reading of this setup rather
+than of a full region.
 
 ```{image} _static/performance/total-time.svg
-:alt: Total run time. choicegraph 35.4 s, ActivitySim 111.4 s, ActivitySim with sharrow 86.2 s.
+:alt: Total run time. choicegraph 26.9 s, ActivitySim 92.4 s, ActivitySim with sharrow 69.8 s.
 :width: 100%
 ```
 
 ```{image} _static/performance/peak-memory.svg
-:alt: Peak resident memory. choicegraph 0.69 GB, ActivitySim 0.78 GB, ActivitySim with sharrow 1.07 GB.
+:alt: Peak resident memory. choicegraph 0.82 GB, ActivitySim 0.77 GB, ActivitySim with sharrow 1.08 GB.
 :width: 100%
 ```
 
 ```{image} _static/performance/memory-over-time.svg
-:alt: Resident memory over one run of each setup. choicegraph stays below 0.7 GB and finishes first. ActivitySim stays below 0.8 GB, and with sharrow near or below 1.1 GB.
+:alt: Resident memory over one run of each setup. choicegraph stays below 0.8 GB and finishes first. ActivitySim stays below 0.8 GB, and with sharrow near or below 1.1 GB.
 :width: 100%
 ```
 
 ### Time by stage
 
 ```{image} _static/performance/time-by-stage.svg
-:alt: Seconds in each model stage. choicegraph is quicker than both ActivitySim setups at every stage except start-up, where both are quicker, and vehicles, where sharrow is quicker.
+:alt: Seconds in each model stage. choicegraph is quicker than both ActivitySim setups at every stage except start-up, where both are quicker.
 :width: 100%
 ```
 
 The two engines split the work into different steps, so the stages group them.
-choicegraph takes about 7 s to start, against about 3 s for ActivitySim.
+choicegraph takes about 8 s to start, against 2 to 3 s for ActivitySim.
 
 ### Sharrow's first run
 
 The sharrow figures are for runs with its code already compiled. Compiling took about
-40 minutes, ran out of memory once at 14.3 GB, and finished on a second run.
+32 minutes over two runs. The first ran out of memory at 14.3 GB after 21 minutes. The
+second finished in 11 minutes and peaked at 6.7 GB.
 
 ### Memory on macOS
 
 On a Mac, the footprint that Activity Monitor shows includes large freed blocks that
-macOS keeps cached for reuse. In a run of the same commit on an Apple M3 Pro it peaked
-at 0.76 GB, and at 0.38 GB with that cache off:
+macOS keeps cached for reuse. In a run of the earlier commit `319700d` on an Apple M3 Pro
+it peaked at 0.76 GB, and at 0.38 GB with that cache off:
 
 ```bash
 MallocLargeCache=0 choicegraph run PROJECT
@@ -62,7 +66,7 @@ MallocLargeCache=0 choicegraph run PROJECT
 
 ### How it was measured
 
-- **Machine:** Intel Xeon (model 207) at 2.1 GHz, 4 vCPU, 15.6 GB RAM, no swap,
+- **Machine:** Intel Xeon (model 173) at 2.3 GHz, 4 vCPU, 15.6 GB RAM, no swap,
   Linux, with nothing else running.
 - **Versions:** Python 3.13 and numba 0.68.1 for both; ActivitySim 1.6.0 with sharrow
   2.16.2 and openmatrix 0.3.5. openmatrix 0.4.0 breaks sharrow, and ActivitySim 1.6.0
