@@ -494,24 +494,24 @@ next one sees, so there is no fractional version.
 
 ## Joint choices over group members (CDAP)
 
-`type: joint` chooses one alternative for every member of a group at once,
+`type: activitysim.joint` chooses one alternative for every member of a group at once,
 for example a household's daily activity pattern (M/N/H per person) or which
 members join a joint tour. Joint alternatives are generated as combinations of
 member alternatives. Member utilities come from an ordinary member-level model;
 interaction terms are data rules (`{alt, types, coef}` or
 `{alt, all_members, coef}`); members beyond `max_members` get their
 alternative from a separate overflow model; an optional `constraint` removes
-combinations that break a rule. See `choicegraph/joint.py` for the spec.
+combinations that break a rule. See `choicegraph/extensions/activitysim/joint.py` for the spec.
 A fractional version needs household rows (up to 3^5 = 243 branches per
 household), so CDAP is run as micro simulation in the ActivitySim port.
 
-In a project, a joint spec is a model step like any other. `group:` names a link
+In a project, a joint spec is a model step that names `kind: activitysim.cdap`. `group:` names a link
 from the members to the group, `member:` is the members' key, and `member_model:`
 and `overflow_model:` are spec files beside it:
 
 ```yaml
 model: cdap
-type: joint
+type: activitysim.joint
 group: household             # link from persons to households
 member: person_id            # the persons key
 order: cdap_rank
@@ -528,6 +528,8 @@ interactions:
 ```yaml
 - model: models/cdap.yaml
   as: cdap_activity          # each member's alternative, for later steps
+  kind: activitysim.cdap
+  with: {workers: [1, 2], children: [6, 7, 8]}
 ```
 
 The choice log has one row per member: its alternative, its marginal probability

@@ -385,51 +385,26 @@ ENTITY_SPEC = obj(
     ("model", "chooser", "alternatives", "utility"),
     "a choice among another entity's rows (chooser: and utility:)",
 )
-JOINT_SPEC = obj(
-    {
-        "model": STR,
-        "type": {"enum": ["joint"]},
-        "group": STR,
-        "member": STR,
-        "member_alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
-        "member_model": described(STR, "the spec file beside this one"),
-        "order": {},
-        "member_type": STR,
-        "max_members": INT,
-        "max_cardinality": INT,
-        "interactions": {
-            "type": "array",
-            "items": obj(
-                {"alt": {"type": ["string", "integer"]}, "coef": STR, "types": {"type": "array"}, "all_members": INT}
-            ),
-        },
-        "interactions_min_group": INT,
-        "overflow_model": STR,
-        "constraint": STR,
-        "group_option": obj(
-            {
-                "label": STR,
-                "requires": STR,
-                "member_model": STR,
-                "terms": {"type": "array", "items": obj({"when": STR, "coef": STR}, ("when", "coef"))},
-                "skip_all_members": BOOL,
-            },
-            ("label",),
-        ),
-        "coefficients": STR,
-    },
-    ("model", "type", "group", "member", "member_alternatives", "member_model"),
-    "one alternative for every member of a group at once (type: joint)",
-)
-MODEL = {
-    "if": {"type": "object", "properties": {"type": {"const": "joint"}}, "required": ["type"]},
-    "then": JOINT_SPEC,
-    "else": {
-        "if": {"type": "object", "required": ["chooser"]},
-        "then": ENTITY_SPEC,
-        "else": CHOICE_SPEC,
-    },
+_PLAIN_MODEL = {
+    "if": {"type": "object", "required": ["chooser"]},
+    "then": ENTITY_SPEC,
+    "else": CHOICE_SPEC,
 }
+
+
+def _model_body(extensions: bool | str = True) -> dict:
+    """The schema of a model spec: a core spec, or an extension's own `type: <ext>.<type>`
+    (extensions: every installed one, False for none, or the one type that is named)."""
+    from .core.extensions import spec_types
+
+    body = _PLAIN_MODEL
+    if extensions:
+        for name, cls in sorted(spec_types().items(), reverse=True):
+            if extensions is True or name == extensions:
+                is_type = {"type": "object", "properties": {"type": {"const": name}}, "required": ["type"]}
+                body = {"if": is_type, "then": cls.SCHEMA, "else": body}
+    return body
+
 
 # ---------------------------------------------------------------- an extension's models.yaml
 EXTENSION_MODELS = obj(
@@ -474,7 +449,7 @@ _BODIES = {
     "project": PROJECT,
     "package": PACKAGE,
     "entities": ENTITIES_FILE,
-    "model": MODEL,
+    "model": _PLAIN_MODEL,
     "extension_models": EXTENSION_MODELS,
     "summaries": SUMMARIES,
 }
@@ -490,7 +465,8 @@ TITLES = {
 
 def schema(kind: str) -> dict:
     """The JSON Schema for one kind of file."""
-    return {"$schema": DRAFT, "title": TITLES[kind], **_BODIES[kind]}
+    body = _model_body() if kind == "model" else _BODIES[kind]
+    return {"$schema": DRAFT, "title": TITLES[kind], **body}
 
 
 # ---------------------------------------------------------------- checking
@@ -596,7 +572,11 @@ def problems(data, kind: str) -> list[str]:
     """How data, a parsed YAML file of this kind, breaks its schema: one line each,
     starting with the key's dotted path."""
     data = {} if data is None else data
-    return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, _BODIES[kind], ())]
+    body = _BODIES[kind]
+    if kind == "model":  # only the extension the spec's type names is loaded
+        own = data.get("type") if isinstance(data, dict) else None
+        body = _model_body(own if isinstance(own, str) and "." in own else False)
+    return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, body, ())]
 
 
 def check(path: str | Path, kind: str) -> list[str]:

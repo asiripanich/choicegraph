@@ -41,7 +41,7 @@ nests:
 | key | meaning |
 |---|---|
 | `model` | the model's name, used in the choice log and by other models' logsums |
-| `type` | `mnl`, `nested_logit` or `joint` (see [group choices](group-and-scheduling.md)) |
+| `type` | `mnl`, `nested_logit` or an extension's own type such as `activitysim.joint` (see [group choices](group-and-scheduling.md)) |
 | `unit` | the entity that chooses |
 | `coefficients` | the CSV of parameter values, beside the spec |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
