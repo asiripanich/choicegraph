@@ -57,7 +57,7 @@ from .spec import (
     Ref,
     SpecError,
     _param_name,
-    _version,
+    kept,
     _walk_own,
     prune,
 )
@@ -656,23 +656,19 @@ class CompiledModel:
         return self._fused
 
 
-_COMPILED: dict[tuple, tuple] = {}  # (spec, coefficients file) -> their versions and the compiled model
-
-
 def compile_model(
     spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
 ) -> CompiledModel:
     """The spec with its coefficients. A spec read from a file is compiled once for each
-    version of its files; every call gets its own copy, with its own sub-models."""
+    content of its files; every call gets its own copy, with its own sub-models."""
     parsed = getattr(spec, "_parsed", None)
     if parsed is None or coefficients is not None or not spec.coefficients:
         return _compile_model(spec, coefficients, submodels)
     source, files = parsed
-    key, version = (source, spec.coefficients), (files, _version(spec.coefficients))
-    found = _COMPILED.get(key)
-    if found is None or found[0] != version:
-        found = _COMPILED[key] = (version, _compile_model(spec))
-    model = copy.copy(found[1])
+    compiled = kept(
+        ("model", source, spec.coefficients), lambda: _compile_model(spec), lambda _: [*files, spec.coefficients]
+    )
+    model = copy.copy(compiled)
     model.submodels, model.warnings = dict(submodels or {}), list(model.warnings)
     return model
 
