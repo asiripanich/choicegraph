@@ -213,7 +213,7 @@ class SkimStore(IndexedSkims):
 
     # -- copies -----------------------------------------------------------
     @classmethod
-    def open(  # type: ignore[override]  # narrows Skims.open's **kw to the store's options
+    def open(
         cls,
         folder: str | Path,
         *,

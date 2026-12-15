@@ -12,9 +12,7 @@ engine pulls numeric columns out as NumPy arrays, zero-copy where possible.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -131,29 +129,6 @@ class Skims:
             mask = period == p
             out[mask] = self.matrix(name, p)[o[mask], d[mask]]
         return out
-
-    # memory-mapped storage: one .npy per matrix, opened read-only on demand
-    def save(self, folder: str | Path) -> None:
-        folder = Path(folder)
-        folder.mkdir(parents=True, exist_ok=True)
-        np.save(folder / "zone_ids.npy", self.zone_ids)
-        index = []
-        for (name, period), m in self._m.items():
-            fname = f"{name}__{period}.npy"
-            np.save(folder / fname, np.ascontiguousarray(m))
-            index.append({"name": name, "period": period, "file": fname})
-        (folder / "index.json").write_text(json.dumps(index, indent=1))
-
-    @classmethod
-    def open(cls, folder: str | Path, **kw) -> "Skims":
-        folder = Path(folder)
-        if (folder / "manifest.json").exists():  # skim store: lazy, float32, shared
-            from .skimstore import SkimStore
-
-            return SkimStore.open(folder, **kw)
-        index = json.loads((folder / "index.json").read_text())
-        mats = {(e["name"], e["period"]): np.load(folder / e["file"], mmap_mode="r") for e in index}
-        return cls(np.load(folder / "zone_ids.npy"), mats)
 
 
 # ---------------------------------------------------------------- context
