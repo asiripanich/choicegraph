@@ -19,6 +19,7 @@ from __future__ import annotations
 import numpy as np
 
 from ...core.choice import EntityChoice, run_match, run_named
+from ...core.extensions import Kind
 from ...spec import SpecError
 from . import households as hh
 
@@ -139,9 +140,9 @@ def _family(model, options) -> dict[str, list[str]]:
     return {hh.PERSONS: ["household", "partner", "mother", "father", "age"]}
 
 
-couple.writes, couple.reads = _pairs, _family  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
-separate.writes, separate.reads = _pairs, _family  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
-move_out.writes = _moves  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr
+COUPLE = Kind(run=couple, writes=_pairs, reads=_family)
+SEPARATE = Kind(run=separate, writes=_pairs, reads=_family)
+MOVE_OUT = Kind(run=move_out, writes=_moves)
 
 
 def _named(step, model, compiled, choosers):

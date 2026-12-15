@@ -27,6 +27,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import METHOD
+from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
 _OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup", "keep": ()}
@@ -98,7 +99,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"vehicles": vehicles, model.choosers: ["person"], "persons": ["household"]}
 
 
-allocation.writes, allocation.reads = writes, reads  # type: ignore[attr-defined]  # function attributes, read by core.graph via getattr
+KIND = Kind(run=allocation, writes=writes, reads=reads)
 
 
 def _vehicle_types(step, n: int, keep=()) -> pl.DataFrame:

@@ -24,7 +24,7 @@ What it has today:
 - **A `choicegraph` command:** `lint`, `graph` (draws the model system as HTML,
   SVG, Mermaid, DOT or JSON), `run` and `explain`.
 
-See [`docs/choicegraph.md`](docs/choicegraph.md) for the full design notes, and
+See the [documentation](#documentation) below for the concepts and model reference, and
 [`benchmarks/activitysim`](benchmarks/activitysim/README.md) for a tour mode choice
 comparison against ActivitySim.
 
@@ -63,8 +63,9 @@ extension is a package folder inside an installed Python distribution, registere
 mymodels = "mymodels_pkg"        # an importable module; its folder holds package.yaml
 ```
 
-The extensions that ship with choicegraph are registered the same way. To change an
-extension for one region, put only the files that differ in `packages/<name>/` with the same
+The extensions that ship with choicegraph need no entry point: they are found in the
+package's own `extensions/` folder, whether choicegraph is installed or run from a checkout.
+To change an extension for one region, put only the files that differ in `packages/<name>/` with the same
 relative path (a spec, its coefficients CSV, or `package.yaml` for a different step list); every
 other file still comes from the extension, like ActivitySim's stacked config folders.
 
@@ -78,13 +79,14 @@ steps:
   - model: models/auto_ownership.yaml          # a plain choice needs no kind
   - model: models/workplace_location.yaml
     kind: activitysim.location                 # <extension>.<kind>
-    with: {sample: 30}                         # the kind's own options
+    with: {shadow_pricing: {method: simulation}}   # the kind's own options
 ```
 
-The extension module lists its kinds in `KINDS = {"location": run}`; each is called as
-`run(step, model, compiled)` and returns the choice result, which is logged and used by
-`as:`, `link:` and `then:` like any model's. `choicegraph graph` shows the kind on the
-model's box and lint reports a kind that no installed extension has.
+The extension module lists its kinds in `KINDS = {"location": Kind(run=location)}`; a
+`Kind` is `run(step, model, compiled)`, which returns the choice result (logged and used by
+`as:`, `link:` and `then:` like any model's), and optionally `writes`, `reads`, `chooses` and
+`plain`. `choicegraph graph` shows the kind on the model's box, and lint reports a kind that
+no installed extension has, or whose `writes` or `reads` fails.
 
 ## Running the tests
 

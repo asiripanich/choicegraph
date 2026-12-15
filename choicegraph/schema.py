@@ -379,7 +379,6 @@ ENTITY_SPEC = obj(
         ),
         "match": obj({"reply": _UTILITY, "by": NAMES}),
         "coefficients": STR,
-        "parameters": {"type": "object", "additionalProperties": NUM},
         "description": STR,
         "reasons": REASONS,
     },

@@ -79,7 +79,11 @@ def _pl_boxcox(x: pl.Expr, lam: pl.Expr) -> pl.Expr:
     return pl.when(lam.abs() < 1e-12).then(x.log()).otherwise((x.pow(lam) - 1.0) / lam)
 
 
-def _pl_reduce(op: Callable[[pl.Expr, pl.Expr], pl.Expr]) -> Callable[..., pl.Expr]:
+def _pl_reduce(op: Callable[[pl.Expr, pl.Expr], pl.Expr], as_flags: bool = False) -> Callable[..., pl.Expr]:
+    """Apply op to the values pairwise, left to right; as_flags reads each as true or false
+    first, so `and` and `not` also take a column of 0 and 1."""
+    if as_flags:
+        return lambda *values: functools.reduce(op, [v.cast(pl.Boolean) for v in values])
     return lambda *values: functools.reduce(op, values)
 
 
@@ -216,7 +220,7 @@ COMPARE: dict[type, Op] = {
 UNARY: dict[type, Op] = {
     ast.USub: Op("neg", (1, 1), lambda v: -_num(v), operator.neg, _t("(-{0})")),
     ast.UAdd: Op("pos", (1, 1), lambda v: v, lambda v: v, _t("{0}")),
-    ast.Not: Op("not", (1, 1), np.logical_not, operator.invert, _t("(1.0 if {0} == 0.0 else 0.0)")),
+    ast.Not: Op("not", (1, 1), np.logical_not, lambda v: ~v.cast(pl.Boolean), _t("(1.0 if {0} == 0.0 else 0.0)")),
 }
 
 # and, or: any number of operands, which may differ in shape
@@ -225,14 +229,14 @@ BOOLEAN: dict[type, Op] = {
         "and",
         (2, None),
         lambda *v: functools.reduce(np.logical_and, [np.asarray(x) for x in v]),
-        _pl_reduce(operator.and_),
+        _pl_reduce(operator.and_, as_flags=True),
         lambda a: _flag(a, "and"),
     ),
     ast.Or: Op(
         "or",
         (2, None),
         lambda *v: functools.reduce(np.logical_or, [np.asarray(x) for x in v]),
-        _pl_reduce(operator.or_),
+        _pl_reduce(operator.or_, as_flags=True),
         lambda a: _flag(a, "or"),
     ),
 }

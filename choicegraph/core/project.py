@@ -350,14 +350,14 @@ class Project:
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
         return compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
 
-    def model(self, name: str, year: int | None = None, sample: int | str = "run") -> "ModelCall":
+    def model(self, name: str, year: int | None = None, sample: int | str | None = None) -> "ModelCall":
         """Score one model on the tables as they stand, with nothing drawn, logged or changed
         (core.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
 
         name is the model step's name; year defaults to the last year its package ran in.
-        sample is for a destination model: "run" its own sample, "all" every zone, or a
-        number of draws from the spec's sample model."""
+        sample is for a destination model: "all" (the default) every zone, scored in chunks,
+        "run" the sample the run draws, or a number of draws from the spec's sample model."""
         from .call import open_call  # here to avoid an import cycle
 
         return open_call(self, name, year, sample)
@@ -678,7 +678,7 @@ class Project:
         model, compiled = self.compiled(step)
         snap = self.world.snapshot(year)
         if "kind" in step.options:  # an extension's model kind runs the project's spec
-            result = find_kind(step.options["kind"])(ctx, model, compiled)
+            result = find_kind(step.options["kind"]).run(ctx, model, compiled)
             if result is None:  # the kind wrote columns; nothing was chosen
                 return None
         elif isinstance(model, ExtensionModel):
@@ -823,13 +823,9 @@ class Project:
             if entity in contract(self.declarations, step, "")[0].rows:
                 return True
         if step.kind == "model" and "kind" in step.options:
-            says = getattr(find_kind(step.options["kind"]), "writes", None)
-            if says is not None:
-                try:
-                    wrote = says(load_model(step.target), step.options.get("with") or {})
-                except (SpecError, OSError, KeyError, TypeError, AttributeError):
-                    return False
-                return "*" in (wrote.get(entity) or [])
+            kind = find_kind(step.options["kind"])  # a kind that fails is an error here, not "adds nothing"
+            wrote = kind.touches("writes", load_model(step.target), step.options.get("with") or {})
+            return "*" in (wrote.get(entity) or [])
         return False
 
     def contract(self, step: StepDecl) -> Contract:

@@ -22,6 +22,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import METHOD, ChoiceResult
+from choicegraph.core.extensions import Kind
 from choicegraph.rng import StepStream, alt_keys, pick_with_errors
 from choicegraph.spec import SpecError
 
@@ -180,4 +181,4 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"tours": ["start", "end"], "trips": ["tour", "direction", "trip_num", "trip_count"]}
 
 
-leg_departures.reads = reads  # type: ignore[attr-defined]  # function attribute, read by core.graph via getattr
+KIND = Kind(run=leg_departures, reads=reads)

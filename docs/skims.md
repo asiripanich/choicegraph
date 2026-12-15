@@ -55,6 +55,7 @@ export_omx(store, "skims_2026_out.omx")
 - `convert_omx` splits matrix names on `__` into name and period, takes zone ids
   from the OMX mapping, reads in bands so memory stays small whatever the file
   size, and records the largest change float32 storage made to each matrix.
+  `exclude=` leaves out matrices by name pattern, and `zones=` keeps only those zone ids.
 - `SkimStore.open(share, local_copy=...)` copies the store to a local disk once,
   checked by the manifest's digest, then opens the copy. Every process on that
   machine shares it.

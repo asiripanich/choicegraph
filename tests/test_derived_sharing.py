@@ -30,11 +30,11 @@ def _chain_spec():
     )
 
 
-def test_deep_chain_of_locals_parses_quickly_and_evaluates_correctly(ctx):
+def test_deep_chain_of_locals_parses_quickly_and_evaluates_correctly(ctx, quick_limit):
     t = time.perf_counter()
     spec = _chain_spec()
     U = compile_model(spec, {"b": 1.0}).bind(ctx).utilities()
-    assert time.perf_counter() - t < 2.0
+    assert time.perf_counter() - t < quick_limit
     assert np.allclose(U[:, 0], ctx.table("tours")["home_zone"].to_numpy())
 
 
