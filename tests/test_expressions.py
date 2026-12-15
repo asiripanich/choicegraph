@@ -8,7 +8,6 @@ on the same rows, edge cases included (zero, negative, infinite and NaN values),
 fails for an entry that has no case here, so a function added to the table comes with its
 forms for every backend or the suite fails."""
 
-import ast
 import itertools
 import sys
 from pathlib import Path
