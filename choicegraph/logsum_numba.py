@@ -13,6 +13,12 @@ The source is kept in the kernels folder of the cache (see `_cache`) under a nam
 from its own text, and Numba keeps the machine code in its folder beside it, so a model
 compiles once on a machine: about 17 s for a 21-mode nested logit, then well under a
 second to load.
+
+Numba compiles a kernel when it is first called, for the types of the arrays it is given.
+`kernel` does that first call itself, under a lock on a file beside the source
+(`_cache.lock`), so that scenarios started together on a cold cache compile each kernel
+once: the first compiles, the others wait and load what it saved. A compile that happens
+inside a run is said in the run's log; `warm` does it ahead of a run (`choicegraph compile`).
 """
 
 from __future__ import annotations
@@ -20,11 +26,13 @@ from __future__ import annotations
 import atexit
 import hashlib
 import importlib.util
+import logging
 import os
 import re
 import sys
 import tempfile
 import threading
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -32,6 +40,7 @@ from pathlib import Path
 
 import numba
 import numpy as np
+from numba.core.dispatcher import Dispatcher
 
 from . import _cache
 from .expressions import OPERATIONS
@@ -254,11 +263,17 @@ def source(plan: LogsumPlan) -> str:
 
 # ---------------------------------------------------------------- compiling
 _LOADED: dict[str, Callable] = {}
+_READY: set[tuple] = set()  # (kernel, types of its arrays) compiled or loaded by this process
+_LOG = logging.getLogger("choicegraph.run")  # where a run's rows go (core.progress)
+
+
+def _name(text: str) -> str:
+    """The name of the kernel with this source: a hash of the whole text."""
+    return f"{_cache.PREFIX}{hashlib.sha256(text.encode()).hexdigest()[:20]}"
 
 
 def _kernel_path(text: str) -> Path:
-    name = f"{_cache.PREFIX}{hashlib.sha256(text.encode()).hexdigest()[:20]}"
-    return _cache.folder() / "kernels" / f"{name}.py"
+    return _cache.folder() / "kernels" / f"{_name(text)}.py"
 
 
 def _write(path: Path, text: str) -> None:
@@ -293,6 +308,45 @@ def _load(text: str) -> Callable:
         found.loader.exec_module(module)
         _LOADED[name] = module.logsums
     return _LOADED[name]
+
+
+def _compile_once(compiled: Callable, name: str, model: str, args: tuple) -> tuple[float, bool]:
+    """Make the kernel ready for arrays of these types, once in this process: the seconds
+    it took, and whether it had to compile (it was not in Numba's cache). Under the lock of
+    the kernel, so that of several processes asking for a new one only the first compiles.
+    A call over no pairs makes Numba compile or load it and scores nothing."""
+    key = (name, tuple(numba.typeof(a) for a in args))
+    if key in _READY or not isinstance(compiled, Dispatcher):  # a plain function: a test's
+        return 0.0, False
+    waited = lambda: _LOG.info("    kernel %s is being compiled by another process; waiting for it", model)
+    with _cache.lock(name, waited):
+        start = time.perf_counter()
+        before = sum(compiled.stats.cache_misses.values())
+        compiled(0, 0, *args)
+        seconds, fresh = time.perf_counter() - start, sum(compiled.stats.cache_misses.values()) > before
+    _READY.add(key)
+    if fresh:
+        _LOG.info(
+            "    compiled the kernel of %s in %.1f s; it is kept, and `choicegraph compile` does this before a run",
+            model,
+            seconds,
+        )
+    return seconds, fresh
+
+
+def _example_arrays(plan: LogsumPlan) -> tuple:
+    """Arrays of the types a run gives the kernel of this plan (see `logsum_plan.inputs`):
+    skims as a store holds them, float32 and read-only."""
+    ints, floats, skim = np.zeros(1, dtype=np.int64), np.zeros((1, 1)), np.zeros((1, 1), dtype=np.float32)
+    skim.flags.writeable = False
+    return ints, ints, ints, ints, ints, floats, floats, floats, (skim,) * len(plan.legs), np.zeros(1)
+
+
+def warm(plan: LogsumPlan) -> tuple[float, bool]:
+    """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
+    run would on its first call: (seconds, whether it was compiled). `choicegraph compile`."""
+    text = source(plan)
+    return _compile_once(_load(text), _name(text), plan.model, _example_arrays(plan))
 
 
 _POOLS: dict[int, ThreadPoolExecutor] = {}  # by thread count, so a pool in use is never resized
@@ -343,7 +397,8 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
     (NUMBA_NUM_THREADS): the compiled loop holds no lock, so plain threads each take
     slices of the pairs. A Numba parallel loop cannot take the skims, more than a
     hundred matrices for a model with transit modes."""
-    compiled = _load(source(plan))
+    text = source(plan)
+    compiled, name = _load(text), _name(text)
 
     def run(a: LogsumInputs) -> tuple[np.ndarray, int]:
         n, threads = len(a.row), numba.get_num_threads()
@@ -353,6 +408,7 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
         order = _by_origin(a) if a.skims and n >= _SLICE[0] else None
         row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
         args = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, out)
+        _compile_once(compiled, name, plan.model, args)
         step = min(max(n // (8 * threads), _SLICE[0]), _SLICE[1])
         if threads == 1 or n <= step:
             stranded = int(compiled(0, n, *args))
