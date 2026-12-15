@@ -52,4 +52,5 @@ against `spike_first_steps.py`. Medians of three runs unless noted; every choice
 
 `results/spike_a1_a2_*.json` hold every step. `results/compile_profile_tour_mode_choice.txt`
 is the compile profile of the tour mode logsum kernel: 37.6 s, more than half of it in
-Numba's own passes over the one large function.
+Numba's own passes over the one large function; `compile_profile_tour_mode_choice_after_a6.txt`
+is the same kernel after step A6 (16.7 s).
