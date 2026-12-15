@@ -284,7 +284,14 @@ def plan_logsums(spec: ChoiceModel) -> LogsumPlan:
 def _as_floats(value: Any, n: int, tree: ast.AST) -> np.ndarray:
     a = np.asarray(value)
     if a.dtype.kind not in "biuf":
-        raise NotPlanned(f"{ast.unparse(tree)}: not a number")
+        # `not` or `where` over a column with nulls gives objects holding numbers; a null
+        # itself has no number (NumPy reads it as false, a float conversion as nan)
+        try:
+            if a.dtype.kind != "O" or np.equal(a, np.array(None, dtype=object)).any():
+                raise ValueError
+            a = a.astype(float)
+        except (TypeError, ValueError):
+            raise NotPlanned(f"{ast.unparse(tree)}: not a number") from None
     return np.broadcast_to(a.astype(float), (n,))
 
 

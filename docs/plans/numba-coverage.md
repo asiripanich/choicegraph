@@ -204,23 +204,6 @@ B1 first if mode choice is. A3 and A5 can go at any point after what they need.
 
 ### Phase A: reach and visibility, no new kernel
 
-**A1. Three small fixes.** Size S. No dependency.
-
-- `logsum_plan._as_floats` refuses any array whose type is not a number. A column with
-  nulls read through `not` or `where` arrives as Python objects that are all numbers.
-  Convert an object array with `astype(float)` and refuse only if that fails.
-- `BoundModel.contrasts` works every term out again even when `rows` is empty. Return
-  `{}` first. With no reasons kept (the default after A0), a model over an alternatives
-  table pays for its terms twice today.
-- Take the model's name out of `logsum_numba._HEADER`, so two models with one spec share
-  a kernel.
-- Tests: a row value over a nullable boolean column plans and matches NumPy; the source
-  of one spec under two names is identical; `contrasts` with no rows evaluates no term
-  (count calls to `_term_values`).
-- Acceptance: parity. `trip_mode_out` runs in the kernel on the MTC project. Sample area
-  with 50,000 households: non-mandatory tour frequency at least 10% quicker (the spike,
-  which has A2 too: 7.0 s to 5.8 s).
-
 **A2. Kernel logsums for rows that carry their own origin and destination.** Size S.
 After A1.
 

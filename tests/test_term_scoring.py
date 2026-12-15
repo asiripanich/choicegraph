@@ -58,3 +58,10 @@ def test_a_run_never_builds_the_design_array(ctx, monkeypatch):
     cg = choicegraph.open(ROOT / "examples" / "urban", households=100, firms=60)
     cg.simulate(years="2026")
     assert cg.log.reasons.height
+
+
+def test_contrasts_of_no_rows_evaluates_no_term(ctx, monkeypatch):
+    b = mode.bind(ctx)
+    monkeypatch.setattr(BoundModel, "_term_values", lambda self: pytest.fail("a term was evaluated"))
+    none = np.array([], dtype=np.int64)
+    assert b.contrasts(np.zeros((b.n, b.J)), none, none) == {}
