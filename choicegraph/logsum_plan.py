@@ -28,8 +28,9 @@ and the like), alt. columns, and text that a pair-level expression would have to
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NoReturn
 
 import numpy as np
 import polars as pl
@@ -38,8 +39,17 @@ from .data import DataContext, DataError
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from .spec import ChoiceModel, Ref, _index_nodes, _is_param_leaf
 
-# legs a kernel reads: namespace -> (from the origin to the destination?, at the return period?)
-LEGS = {"od": (True, False), "do": (False, True), "od_back": (True, True), "do_out": (False, False)}
+# The skim legs a kernel reads: namespace -> (from, to, period). An end is "alt", the zone
+# being scored (a logsum's pair, a model's alternative), or the name of a chooser's zone
+# column in the spec's od: (orig, primary, via, dest). The period is the od: key that
+# names it, period (outbound) or back_period (return).
+ALT_END = "alt"
+LEGS = {
+    "od": ("orig", ALT_END, "period"),
+    "do": (ALT_END, "orig", "back_period"),
+    "od_back": ("orig", ALT_END, "back_period"),
+    "do_out": (ALT_END, "orig", "period"),
+}
 _NOT_ROW = {"alt", "logsum", "dp", "ov", "vd", "dv", "vo"}
 
 CONST, ROW, ZONE, PAIR = "const", "row", "zone", "pair"
@@ -56,8 +66,10 @@ class Leg:
     """One skim a kernel reads for each pair."""
 
     name: str
-    outbound: bool  # origin -> destination; else destination -> origin
-    back: bool  # at od.back_period; else at od.period
+    frm: str  # an end of the leg: ALT_END or the name of a chooser's zone column (orig, primary, via, dest)
+    to: str
+    period: str  # the od: key that names its period: period or back_period
+    partial: bool = False  # an end may have no zone (a tour with no park and ride lot): the value is NaN
 
 
 @dataclass(frozen=True)
@@ -103,17 +115,18 @@ class LogsumInputs:
     skims: tuple[np.ndarray, ...]  # one matrix per leg
 
 
-class _Planner:
-    def __init__(self, spec: ChoiceModel):
+class _Values:
+    """What a plan's planner does with an expression, whatever the plan is for: sort each
+    sub-expression by what it varies with, and write it as a value. A subclass says which
+    names are rows, which are per alternative and which are skims."""
+
+    ALT = ZONE  # the kind of a value that varies with the alternative only
+
+    def __init__(self, spec: ChoiceModel, rows: list[ast.AST], alts: list[ast.AST], coefs: list[str]):
         self.spec = spec
-        dest = spec.od.get("dest")
-        if not (isinstance(dest, Ref) and dest.ns == "chooser"):
-            raise NotPlanned("od.dest is not a chooser column")
-        self.dest = dest
-        self.plan = LogsumPlan(spec.name)
+        self._rows, self._alts, self.coefs = rows, alts, coefs  # the plan's own lists, filled as values are found
         self._row: dict[str, int] = {}
-        self._zone: dict[str, int] = {}
-        self._leg: dict[Leg, int] = {}
+        self._alt: dict[str, int] = {}
         self._coef: dict[str, int] = {}
         self._kind: dict[int, str] = {}
         self._value: dict[int, Value] = {}
@@ -132,20 +145,13 @@ class _Planner:
             return CONST
         if _is_param_leaf(node):  # the engine looks it up, once per chooser
             if any(self.kind(i) not in (CONST, ROW) for i in _index_nodes(node)):
-                raise NotPlanned(f"{ast.unparse(node)}: a parameter indexed by the destination")
+                self._refuse(node, "a parameter indexed by the destination")
             return ROW
         if isinstance(node, ast.Subscript):
-            raise NotPlanned(f"{ast.unparse(node)}: not a parameter")
+            self._refuse(node, "not a parameter")
         if isinstance(node, ast.Attribute):
             assert isinstance(node.value, ast.Name)
-            ns = node.value.id
-            if ns in LEGS:
-                return PAIR
-            if ns == "dest" or (ns == "chooser" and node.attr == self.dest.name):
-                return ZONE
-            if ns in _NOT_ROW:
-                raise NotPlanned(f"{ns}.{node.attr}: not read by a logsum kernel")
-            return ROW
+            return self._attribute_kind(node, node.value.id)
         if isinstance(node, ast.Call):
             children = list(node.args)
         elif isinstance(node, ast.Compare):
@@ -157,6 +163,13 @@ class _Planner:
             return CONST
         return kinds.pop() if len(kinds) == 1 else PAIR
 
+    def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
+        raise NotImplementedError
+
+    def _refuse(self, node: ast.AST, why: str) -> NoReturn:
+        """Every sub-expression a plan cannot read is refused here, with its text."""
+        raise NotPlanned(f"{ast.unparse(node)}: {why}")
+
     # ---- trees to values -----------------------------------------------
     def value(self, node: ast.AST) -> Value:
         key = id(node)
@@ -167,20 +180,14 @@ class _Planner:
     def _value_of(self, node: ast.AST) -> Value:
         kind = self.kind(node)
         if isinstance(node, ast.Constant):
-            return ("const", _number(node))
+            return ("const", self._number(node))
         if kind == ROW:
-            return ("row", self._slot(self._row, self.plan.rows, node))
-        if kind == ZONE:
-            return ("zone", self._slot(self._zone, self.plan.zones, node))
+            return ("row", self._slot(self._row, self._rows, node))
+        if kind == self.ALT:
+            return (self.ALT, self._slot(self._alt, self._alts, node))
         v = self.value
         if isinstance(node, ast.Attribute):
-            assert isinstance(node.value, ast.Name)
-            outbound, back = LEGS[node.value.id]
-            leg = Leg(node.attr, outbound, back)
-            if leg not in self._leg:
-                self._leg[leg] = len(self.plan.legs)
-                self.plan.legs.append(leg)
-            return ("skim", self._leg[leg])
+            return self._skim(node)
         if isinstance(node, ast.BinOp):
             return self._scalar(BINARY[type(node.op)], [v(node.left), v(node.right)], node)
         if isinstance(node, ast.UnaryOp):
@@ -200,18 +207,23 @@ class _Planner:
             fn = FUNCTIONS.get(node.func.id)
             if fn is not None:
                 return self._scalar(fn, [v(a) for a in node.args], node)
-        raise NotPlanned(f"{ast.unparse(node)}: not read by a logsum kernel")
+        return self._refuse(node, self.NOT_READ)
+
+    NOT_READ = "not read by a kernel"
+
+    def _skim(self, node: ast.Attribute) -> Value:
+        raise NotImplementedError
 
     def _scalar(self, op: Op, args: list[Value], node: ast.AST) -> Value:
         """An operation as a value. An operation on any number of values is applied to
         them pairwise, left to right, as the engine does; one the registry writes in
         others (clip) is written in them."""
         if not op.takes(len(args)):
-            raise NotPlanned(f"{ast.unparse(node)}: {op.name} takes {op.args} values")
+            self._refuse(node, f"{op.name} takes {op.args} values")
         if op.lower is not None:
             return op.lower(*args, make=lambda name, *a: (name, *a))
         if op.scalar is None:
-            raise NotPlanned(f"{ast.unparse(node)}: {op.name} has no form for a kernel")
+            self._refuse(node, f"{op.name} has no form for a kernel")
         if op.args[1] is None and op.args[0] == 1:  # min and max
             out = args[0]
             for a in args[1:]:
@@ -223,10 +235,18 @@ class _Planner:
         if isinstance(op, (ast.In, ast.NotIn)):
             if not isinstance(right, ast.List) or not right.elts:
                 raise NotPlanned("in needs a list of numbers")
-            same = [(COMPARE[ast.Eq].name, self.value(left), ("const", _number(e))) for e in right.elts]
+            same = [(COMPARE[ast.Eq].name, self.value(left), ("const", self._number(e))) for e in right.elts]
             hit: Value = same[0] if len(same) == 1 else (BOOLEAN[ast.Or].name, *same)
             return hit if isinstance(op, ast.In) else (UNARY[ast.Not].name, hit)
         return self._scalar(COMPARE[type(op)], [self.value(left), self.value(right)], left)
+
+    def _number(self, node: ast.AST) -> float:
+        value = node.value if isinstance(node, ast.Constant) else None
+        if isinstance(value, bool) or (isinstance(value, (int, float)) and not isinstance(value, bool)):
+            return float(value)
+        return self._refuse(node, self.TEXT)
+
+    TEXT = "text in a value that differs by origin and destination"
 
     def _slot(self, index: dict[str, int], trees: list[ast.AST], node: ast.AST) -> int:
         key = ast.dump(node)  # trees that read alike have one value
@@ -237,9 +257,41 @@ class _Planner:
 
     def coef(self, name: str) -> int:
         if name not in self._coef:
-            self._coef[name] = len(self.plan.coefs)
-            self.plan.coefs.append(name)
+            self._coef[name] = len(self.coefs)
+            self.coefs.append(name)
         return self._coef[name]
+
+
+class _Planner(_Values):
+    """The plan of a model with named alternatives: a logsum for each pair of chooser and zone."""
+
+    def __init__(self, spec: ChoiceModel):
+        dest = spec.od.get("dest")
+        if not (isinstance(dest, Ref) and dest.ns == "chooser"):
+            raise NotPlanned("od.dest is not a chooser column")
+        self.dest = dest
+        self.plan = LogsumPlan(spec.name)
+        super().__init__(spec, self.plan.rows, self.plan.zones, self.plan.coefs)
+        self._leg: dict[Leg, int] = {}
+
+    NOT_READ = "not read by a logsum kernel"
+
+    def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
+        if ns in LEGS:
+            return PAIR
+        if ns == "dest" or (ns == "chooser" and node.attr == self.dest.name):
+            return ZONE
+        if ns in _NOT_ROW:
+            self._refuse(node, "not read by a logsum kernel")
+        return ROW
+
+    def _skim(self, node: ast.Attribute) -> Value:
+        assert isinstance(node.value, ast.Name)
+        leg = Leg(node.attr, *LEGS[node.value.id])
+        if leg not in self._leg:
+            self._leg[leg] = len(self.plan.legs)
+            self.plan.legs.append(leg)
+        return ("skim", self._leg[leg])
 
     # ---- the model -------------------------------------------------------
     def build(self) -> LogsumPlan:
@@ -259,20 +311,18 @@ class _Planner:
         nested = {m for n in spec.nests for m in n.members}
         order = [a.name for a in spec.alternatives] + [n.name for n in spec.nests]
         plan.root = tuple(names[m] for m in order if m not in nested)
-        if any(leg.back for leg in plan.legs) and spec.od.get("back_period") is None:
+        if any(leg.period == "back_period" for leg in plan.legs) and spec.od.get("back_period") is None:
             raise NotPlanned("a return leg needs od.back_period")
-        refs: set[Ref] = set()
-        for name in plan.coefs:
-            refs |= spec.effective[name].refs
-        plan.index_refs = tuple(sorted(refs, key=str))
+        plan.index_refs = _index_refs(spec, plan.coefs)
         return plan
 
 
-def _number(node: ast.AST) -> float:
-    value = node.value if isinstance(node, ast.Constant) else None
-    if isinstance(value, bool) or (isinstance(value, (int, float)) and not isinstance(value, bool)):
-        return float(value)
-    raise NotPlanned(f"{ast.unparse(node)}: text in a value that differs by origin and destination")
+def _index_refs(spec: ChoiceModel, coefs: list[str]) -> tuple[Ref, ...]:
+    """The data the coefficients are indexed by."""
+    refs: set[Ref] = set()
+    for name in coefs:
+        refs |= spec.effective[name].refs
+    return tuple(sorted(refs, key=str))
 
 
 def plan_logsums(spec: ChoiceModel) -> LogsumPlan:
@@ -334,36 +384,14 @@ def inputs(
     for k, tree in enumerate(plan.zones):
         zone_values[:, k] = _as_floats(by_zone._eval(tree, False), len(zone_ids), tree)
 
-    # coefficients differ only with the data they are indexed by: one row for each combination
-    code = np.zeros(n, dtype=np.int64)
-    for ref in plan.index_refs:
-        labels, codes = bound._factor(ref)
-        code = code * len(labels) + codes
-    _, first, group = np.unique(code, return_index=True, return_inverse=True)
-    one_each = BoundModel(compiled, ctx, choosers[first], build=False, unit=unit)
-    coefs = np.empty((len(first), len(plan.coefs)))
-    for k, name in enumerate(plan.coefs):
-        coefs[:, k] = one_each._coef(name)
+    group, coefs, one_each = coefficient_rows(compiled, ctx, bound, plan.index_refs, plan.coefs, unit)
     check_nest_scales(spec, {nest.scale: one_each._coef(nest.scale) for nest in spec.nests})
 
     if skims is not None and plan.legs:
         orig, dest_pos = skims.positions(bound._od("orig")), skims.positions(zone_ids)
     else:
         orig, dest_pos = np.zeros(n, dtype=np.int64), np.zeros(len(zone_ids), dtype=np.int64)
-    out_period = bound._od("period") if plan.legs else None
-    back_period = bound._od("back_period") if any(leg.back for leg in plan.legs) else None
-    combo = np.zeros(n, dtype=np.int64)
-    if out_period is not None:
-        combo = out_period.codes.astype(np.int64)
-    if back_period is not None:
-        combo = combo * len(back_period.labels) + back_period.codes
-
-    def matrices(c: int) -> tuple[np.ndarray, ...]:
-        assert skims is not None and out_period is not None
-        out = back = str(out_period.labels[c if back_period is None else c // len(back_period.labels)])
-        if back_period is not None:
-            back = str(back_period.labels[c % len(back_period.labels)])
-        return _alike([np.asarray(skims.matrix(leg.name, back if leg.back else out)) for leg in plan.legs])
+    combo, matrices = period_sets(plan.legs, bound, skims)
 
     def one(rows: np.ndarray, zones: np.ndarray, c: int) -> LogsumInputs:
         ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)
@@ -372,7 +400,7 @@ def inputs(
             ints(zones),
             ints(orig),
             ints(dest_pos),
-            ints(group.ravel()),
+            ints(group),
             row_values,
             zone_values,
             coefs,
@@ -389,6 +417,50 @@ def inputs(
         if len(pairs):
             parts.append((pairs, one(row[pairs], zone[pairs], c)))
     return parts
+
+
+def coefficient_rows(
+    compiled: Any, ctx: DataContext, bound: Any, refs: tuple[Ref, ...], names: list[str], unit: str | None
+) -> tuple[np.ndarray, np.ndarray, Any]:
+    """(each chooser's row of coefs, coefs, a bind of one chooser of each row): the effective
+    coefficients `names` of `compiled` differ only with the data `refs` they are indexed
+    by, so there is one row for each combination of it among the choosers of `bound`."""
+    from .engine import BoundModel
+
+    code = np.zeros(bound.n, dtype=np.int64)
+    for ref in refs:
+        labels, codes = bound._factor(ref)
+        code = code * len(labels) + codes
+    _, first, group = np.unique(code, return_index=True, return_inverse=True)
+    one_each = BoundModel(compiled, ctx, bound.choosers[first], build=False, unit=unit)
+    coefs = np.empty((len(first), len(names)))
+    for k, name in enumerate(names):
+        coefs[:, k] = one_each._coef(name)
+    return group.ravel(), coefs, one_each
+
+
+def period_sets(legs: list[Leg], bound: Any, skims: Any) -> tuple[np.ndarray, Callable[[int], tuple[np.ndarray, ...]]]:
+    """(each chooser's combination of periods, the legs' matrices for a combination): a
+    kernel reads one matrix for each leg, so it runs once for each combination of the
+    outbound and return periods that the choosers have."""
+    out_period = bound._od("period") if legs else None
+    back_period = bound._od("back_period") if any(leg.period == "back_period" for leg in legs) else None
+    combo = np.zeros(bound.n, dtype=np.int64)
+    if out_period is not None:
+        combo = out_period.codes.astype(np.int64)
+    if back_period is not None:
+        combo = combo * len(back_period.labels) + back_period.codes
+
+    def matrices(c: int) -> tuple[np.ndarray, ...]:
+        assert skims is not None and out_period is not None
+        out = back = str(out_period.labels[c if back_period is None else c // len(back_period.labels)])
+        if back_period is not None:
+            back = str(back_period.labels[c % len(back_period.labels)])
+        return _alike(
+            [np.asarray(skims.matrix(leg.name, back if leg.period == "back_period" else out)) for leg in legs]
+        )
+
+    return combo, matrices
 
 
 def _alike(matrices: list[np.ndarray]) -> tuple[np.ndarray, ...]:

@@ -66,6 +66,7 @@ from .twozone import TwoZoneSkims
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
 
+KERNEL_ROWS = 2**18  # rows a logsum kernel scores at once for rows with their own destination
 LOGSUM_ROWS = 2**15  # rows a logsum sub-model scores at once: bounds its memory, changes no result
 # chooser and zone pairs from which a location model's logsums run in the compiled kernel
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
@@ -1144,12 +1145,28 @@ class BoundModel:
         return out
 
     def _logsums_in_blocks(self, sub, n: int, rows_of, unit: str | None = None) -> np.ndarray:
-        """Logsums of n rows of a sub-model, a block at a time; rows_of(slice) makes the rows."""
+        """Logsums of n rows of a sub-model, a block at a time; rows_of(slice) makes the rows.
+        Each row is a pair of itself and its own od.dest, so the sub-model's compiled kernel
+        scores a block of KERNEL_ROWS when it has one; NumPy scores the rest."""
         out = np.empty(n)
-        scored(sub.spec.name, n, kernel=False)
-        for i in range(0, n, LOGSUM_ROWS):
-            part = slice(i, min(i + LOGSUM_ROWS, n))
-            out[part] = sub.bind(self.ctx, rows_of(part), apply_filter=False, unit=unit).logsums()
+        dest = sub.spec.od.get("dest")
+        by_kernel = n >= KERNEL_MIN_PAIRS and isinstance(dest, Ref) and dest.ns == "chooser"
+        step = KERNEL_ROWS if by_kernel else LOGSUM_ROWS
+        for i in range(0, n, step):
+            part = slice(i, min(i + step, n))
+            frame = rows_of(part)
+            if by_kernel and frame.height >= KERNEL_MIN_PAIRS and dest.name in frame.columns:
+                zone_ids, zone = np.unique(frame[dest.name].to_numpy(), return_inverse=True)
+                scores = sub.kernel_logsums(self.ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit)
+                if scores is not None:
+                    out[part] = scores
+                    continue
+                by_kernel = False  # the model or the data has none: NumPy for the rest
+            scored(sub.spec.name, frame.height, kernel=False)
+            for j in range(0, frame.height, LOGSUM_ROWS):
+                out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = sub.bind(
+                    self.ctx, frame.slice(j, LOGSUM_ROWS), apply_filter=False, unit=unit
+                ).logsums()
         return out
 
     def _table_rows(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
