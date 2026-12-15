@@ -85,13 +85,8 @@ def _model(utilities, coefficients=None, **extra):
 # ---------------------------------------------------------------- the plan
 def test_plan_sorts_values_by_what_they_vary_with():
     plan = plan_logsums(load_spec(SPECS / "tour_mode.yaml"))
-    assert [(leg.name, leg.outbound, leg.back) for leg in plan.legs] == [
-        ("car_time", True, False),
-        ("car_cost", True, False),
-        ("dist", True, False),
-        ("pt_ivt", True, False),
-        ("pt_fare", True, False),
-        ("pt_wait", True, False),
+    assert [(leg.name, leg.frm, leg.to, leg.period) for leg in plan.legs] == [
+        (name, "orig", "alt", "period") for name in ("car_time", "car_cost", "dist", "pt_ivt", "pt_fare", "pt_wait")
     ]
     assert len(plan.zones) == 1  # dest.parking_cost
     assert [m for m, _ in plan.root] == ["alt", "alt", "nest"]  # pt and walk, then the car nest
