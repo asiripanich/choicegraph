@@ -18,7 +18,12 @@ from choicegraph.core.graph import describe  # noqa: E402
 from choicegraph.core.project import _parse_kernels  # noqa: E402
 from choicegraph.spec import SpecError  # noqa: E402
 from test_core_logsums import project  # noqa: E402
-from test_logsum_kernel import OD, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
+from test_logsum_kernel import A_Z, OD, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
+
+
+def _refused_model():
+    """A model with no plan: a leg through a third zone (dp.)."""
+    return _model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
 
 
 def _score(m, ctx):
@@ -28,14 +33,14 @@ def _score(m, ctx):
 
 
 def test_outside_a_step_nothing_is_counted_or_required(ctx, plain):
-    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    m = _refused_model()
     assert _score(m, ctx)[0] is None
     kernel_report.scored("m", 10, kernel=True)
     assert not kernel_report.required()
 
 
 def test_a_model_with_a_plan_counts_its_rows_as_kernel(ctx, plain):
-    m = _model({"a": "p.b * od.car_time", "z": "0 * p.b"})
+    m = _model(["is_a * p.b * od.dist"], **A_Z)
     with kernel_report.collecting() as report:
         got, n = _score(m, ctx)
     assert got is not None
@@ -43,7 +48,7 @@ def test_a_model_with_a_plan_counts_its_rows_as_kernel(ctx, plain):
 
 
 def test_a_refused_model_keeps_the_reason(ctx, plain):
-    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    m = _refused_model()
     with kernel_report.collecting() as report:
         assert _score(m, ctx)[0] is None
         kernel_report.scored("m", 7, kernel=False)  # what the caller does next
@@ -53,7 +58,7 @@ def test_a_refused_model_keeps_the_reason(ctx, plain):
 
 
 def test_require_turns_a_refusal_into_an_error(ctx, plain):
-    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    m = _refused_model()
     with kernel_report.collecting(require=True):
         with pytest.raises(kernel_report.KernelRefused, match=r"m: no kernel \(.*kernel.*\); .*kernels=require"):
             _score(m, ctx)
