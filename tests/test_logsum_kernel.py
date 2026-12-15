@@ -21,7 +21,7 @@ from per_alternative import per_alternative  # noqa: E402
 from choicegraph import RandomStreams, compile_model, load_spec, parse_spec  # noqa: E402
 from choicegraph import engine, logsum_numba  # noqa: E402
 from choicegraph.data import DataContext, DataError, Skims  # noqa: E402
-from choicegraph.logsum_plan import LEGS, Leg, NotPlanned, plan_logsums  # noqa: E402
+from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums  # noqa: E402
 from toy_data import build_context  # noqa: E402
 
 SPECS = ROOT / "examples" / "specs"
@@ -276,3 +276,21 @@ def test_choices_do_not_change_with_the_kernel(monkeypatch, tmp_path):
         assert hasattr(mode, "_logsum_kernel") == (name == "kernel")
     assert chosen["kernel"].height > 1000 and chosen["kernel"]["work_destination"].n_unique() == 8
     assert chosen["kernel"].equals(chosen["numpy"])
+
+
+def test_pairs_are_taken_origin_by_origin():
+    """The order is the stable sort of the pairs by their chooser's origin, found from the
+    choosers when the pairs come chooser by chooser."""
+    g = np.random.default_rng(2)
+    orig = g.integers(0, 9, 50)
+    row = np.sort(g.integers(0, 50, 400))
+    blank = np.empty(0)
+
+    def pairs(row, orig):
+        return LogsumInputs(row, row, orig, row, row, blank, blank, blank, ())
+
+    want = np.argsort(orig[row], kind="stable")
+    assert np.array_equal(logsum_numba._by_origin(pairs(row, orig)), want)
+    mixed = g.permutation(row)  # not chooser by chooser: the pairs themselves are sorted
+    assert np.array_equal(logsum_numba._by_origin(pairs(mixed, orig)), np.argsort(orig[mixed], kind="stable"))
+    assert logsum_numba._by_origin(pairs(row, np.sort(orig))) is None  # in order already
