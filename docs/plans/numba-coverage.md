@@ -244,6 +244,13 @@ After A1.
 - Two processes that need the same kernel should not both compile it: take a lock file
   beside the source in `logsum_numba._load` and wait for the other's result. Today each
   of N scenarios started together on a cold cache would spend the 37 s and the 0.7 GB.
+- The cache folder itself is review fix G10's (`choicegraph/_cache.py`): one owner-only
+  folder per user, and atomic writes of kernel sources. A generated kernel imports only
+  `numpy` and `numba`, and its file name is the hash of its whole source, so it stays
+  valid when other choicegraph files change. Keep it that way (no imports from
+  choicegraph in generated source), and keep generated kernels in a folder that an edit
+  to choicegraph does not empty: otherwise every edit and every upgrade pays the compile
+  again for each model.
 - Numba's cache is tied to the CPU model. Print one line when a kernel compiles during a
   run (model, seconds), so a cold cache on a new machine is not mistaken for a slow model.
 - Tests: two processes asking for one new kernel compile it once (count compiles through
