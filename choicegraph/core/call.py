@@ -168,7 +168,9 @@ class ModelCall:
         with self._skims_as_read():
             if self.entity is not None:
                 return self._entity_inputs(ctx, snap, logged)
-            rows = p._prepare(model, ctx, snap)
+            plain_rounds = self._replayed and model.sequence is not None and model.sequence.timetable is None
+            # rounds without a timetable prepare their rows afresh each round (core.replay), so none are made here
+            rows = ctx.table(model.choosers) if plain_rounds else p._prepare(model, ctx, snap)
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
                 rows = rows.join(logged, on=self._key, how="semi", maintain_order="left")
             data = snap.context(model.choosers, choosers=rows, table=ctx.table)
@@ -598,9 +600,6 @@ def open_call(
         if model.match is not None:
             raise SpecError(f"{pkg.name}.{step.label}: a choice with match: has no single-model scoring yet")
         entity, model = model, model.spec
-    rounds = isinstance(model, ChoiceModel) and model.sequence is not None
-    if rounds and model.sequence.timetable is None:
-        raise SpecError(f"{pkg.name}.{step.label}: a sequence without a timetable has no single-model scoring yet")
     if not isinstance(model, ChoiceModel) or not plain_kind:
         what = kind or type(model).__name__
         raise SpecError(f"{pkg.name}.{step.label}: {what} has no single-model scoring yet")
