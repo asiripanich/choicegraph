@@ -5,6 +5,8 @@ packages: [demography, landuse, travel]
 base_year: 2025
 seed: 42
 data: data.py:build
+log:
+  reasons: all          # small enough to keep every reason, for `choicegraph explain`; a run keeps none by default
 options:
   households: 3000       # micro population size (rows); segment_size > 1 makes weighted rows
   firms: 2000

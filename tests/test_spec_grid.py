@@ -10,7 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 
-from choicegraph import DataContext, SpecError, compile_model, parse_spec  # noqa: E402
+from choicegraph import DataContext, SpecError, compile_model, parse_spec
 
 
 def spec(alts_from, utility="p.b_dur * alt.duration"):

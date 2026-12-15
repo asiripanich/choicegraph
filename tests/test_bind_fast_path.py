@@ -6,23 +6,17 @@ code these replaced: every result must match them bit for bit.
 """
 
 import ast
-import sys
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from choicegraph import compile_model, load_spec  # noqa: E402
-from choicegraph.data import DataContext, PeriodGroups  # noqa: E402
-from choicegraph.engine import BoundModel  # noqa: E402
-from choicegraph.spec import Ref  # noqa: E402
-from toy_data import build_context, build_fractional_context  # noqa: E402
-
-EX = ROOT / "examples"
+from choicegraph import compile_model, load_spec
+from choicegraph.data import DataContext, PeriodGroups
+from choicegraph.engine import BoundModel
+from choicegraph.spec import Ref
+from toy_data import MODE7, SPECS, build_context, build_fractional_context
 
 
 # ---------------------------------------------------------------- reference implementations
@@ -93,25 +87,25 @@ def ctx():
 @pytest.mark.parametrize(
     "spec",
     [
-        "specs/tour_mode_wtp.yaml",  # indexed parameters by alternative and income group
-        "specs/tour_mode.yaml",  # parameters indexed by tour purpose
+        MODE7,  # indexed parameters by alternative and income group
+        SPECS / "tour_mode.yaml",  # parameters indexed by tour purpose
     ],
 )
 def test_mode_and_choice_models_match_the_reference(ctx, spec, monkeypatch):
-    _check_same(compile_model(load_spec(EX / spec)), ctx, monkeypatch)
+    _check_same(compile_model(load_spec(spec)), ctx, monkeypatch)
 
 
 def test_destination_model_with_logsums_matches_the_reference(ctx, monkeypatch):
     dest = compile_model(
-        load_spec(EX / "specs/work_destination.yaml"),
-        submodels={"tour_mode": compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))},
+        load_spec(SPECS / "work_destination.yaml"),
+        submodels={"tour_mode": compile_model(load_spec(MODE7))},
     )
     _check_same(dest, ctx, monkeypatch)
 
 
-@pytest.mark.parametrize("spec", ["specs/car_ownership.yaml"])
+@pytest.mark.parametrize("spec", [SPECS / "car_ownership.yaml"])
 def test_fractional_segments_match_the_reference(spec, monkeypatch):
-    _check_same(compile_model(load_spec(EX / spec)), build_fractional_context(), monkeypatch)
+    _check_same(compile_model(load_spec(spec)), build_fractional_context(), monkeypatch)
 
 
 @pytest.mark.parametrize("ages", [90, 3000], ids=["few keys", "more keys than choosers"])

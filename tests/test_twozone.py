@@ -1,14 +1,10 @@
 """Two zone levels: skims between large zones, and a few between near pairs of small
 zones, read as if every one had been copied out to all pairs of small zones."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "examples")]
 
 import choicegraph
 from choicegraph import DataContext, SkimStore, SkimStoreWriter, compile_model, parse_spec

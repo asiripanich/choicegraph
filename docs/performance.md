@@ -79,7 +79,7 @@ MallocLargeCache=0 choicegraph run PROJECT
   default settings, which give each step a 256 MB memory budget, and ActivitySim with
   chunking off. The three setups took turns, one run at a time.
 - **Timing:** the whole process, from launch to exit. Memory is resident memory (RSS).
-- **Outputs:** choicegraph logs every choice with its reasons and saves the world.
+- **Outputs:** choicegraph logs every choice (reasons only when a run asks for them) and saves the world.
   ActivitySim saves checkpoints and writes CSV tables. With 25 zones
   the [skims](skims.md) are tiny, so a real region would change both time and memory.
   The outputs of the timed runs were not compared; parity is checked separately.
