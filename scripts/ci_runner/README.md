@@ -54,8 +54,9 @@ Settings, all optional:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `RUNNERS` | `1` | How many containers at once. Keep it at 1 on a 4-core machine: with two jobs at once, quick tests can pass the 2 s limit. |
-| `RUNNER_CPUS`, `RUNNER_MEMORY` | none | Limit per container, such as `3` and `8g`. |
+| `RUNNERS` | `1` | How many containers at once. Each gets an equal share of Docker's CPUs and its pytest uses only that share, so jobs don't slow each other down. |
+| `RUNNER_CPUS` | Docker's CPUs divided by `RUNNERS` | CPUs per container, a whole number. |
+| `RUNNER_MEMORY` | none | Memory limit per container, such as `8g`. |
 | `REPO` | `asiripanich/choicegraph` | Which repository to serve. |
 | `RUNNER_LABELS` | `choicegraph` | Extra labels; the workflow asks for `self-hosted`, `linux`, `choicegraph`. |
 | `ACCESS_TOKEN` | none | A narrower token than `gh`'s login, as above. |
@@ -81,6 +82,9 @@ works, and disappears when its job ends.
 
 ## What to know
 
+- **Run one `start.sh`.** The CPU share is worked out for that one script. Two copies in
+  two terminals would each hand out all the CPUs, and the quick tests (2 s limit) would
+  fail from the load. For more jobs at once, use `RUNNERS=N` in one terminal.
 - **Jobs wait while the runner is off.** When the Mac sleeps, Docker is stopped or
   `start.sh` isn't running, pull requests show their checks as "queued". Nothing fails;
   start the runner and they run. `caffeinate -i` stops idle sleep, but not a closed lid
