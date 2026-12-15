@@ -96,7 +96,7 @@ entities:
 p = Project(ProjectDecl.load(work))
 pdecl = p.declarations.packages["trips"]
 step = pdecl.steps[0]
-model, compiled = p.model(step)
+model, compiled = p.compiled(step)
 ctx = StepContext(p, pdecl, step, 2025, "micro")
 snap = p.world.snapshot(2025)
 choosers = p._prepare(model, ctx, snap)

@@ -88,9 +88,9 @@ def accessibility(ctx) -> None:
         if step is None:
             raise SpecError(f"{where}: columns: {column}: step {how.get('step')!r} is not a model step of the project")
         if step.label not in scored:
-            scored[step.label] = sandbox.logsums(step, ctx.year, sample=size)
+            scored[step.label] = sandbox.model(f"{step.package}.{step.label}", ctx.year, sample=size or "all").logsums()
         ls = scored[step.label]
-        chooser = sandbox.model(step)[0].choosers
+        chooser = sandbox.compiled(step)[0].choosers
         if chooser not in owner:
             raise SpecError(f"{where}: columns: {column}: {step.label} chooses for {chooser}, which has no template")
         ls = ls.join(owner[chooser].select("key", HOUSEHOLD), on="key", how="inner")

@@ -112,7 +112,7 @@ class _Capacity:
         lots = [s for s in decl.packages[step.step.package].steps if s.options.get("use") == LOT_MODEL]
         if len(lots) != 1:
             raise SpecError(f"{where}: pnr: reruns the package's {LOT_MODEL} step; the package has {len(lots)}")
-        self.lot_model, self.lot_compiled = step.project.model(lots[0])
+        self.lot_model, self.lot_compiled = step.project.compiled(lots[0])
         self.zones = self.lot_model.alternatives_from
         self.link = decl.link(model.choosers, lots[0].options["link"])
         self.key = decl.entities[model.choosers].key
