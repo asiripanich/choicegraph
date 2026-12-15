@@ -1,21 +1,14 @@
 """Tests for the prototype. Each layer is tested on its own, then together."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from per_alternative import per_alternative
-
-from choicegraph import DataError, RandomStreams, SpecError, compile_model, load_spec, parse_spec  # noqa: E402
-from toy_data import build_context  # noqa: E402
-
-SPECS = ROOT / "examples" / "specs"
+from choicegraph import DataError, RandomStreams, SpecError, compile_model, load_spec, parse_spec
+from toy_data import SPECS, build_context
 
 
 @pytest.fixture(scope="module")
@@ -36,13 +29,18 @@ def mnl_spec(pt_asc_name="asc_pt", alternatives=("car", "pt", "walk")):
             "unit": "tours",
             "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"},
             "alternatives": list(alternatives),
-            **per_alternative(
-                {
-                    "car": ["p.b_ivt * od.car_time", "p.b_cost * od.car_cost / hh.income_k"],
-                    "pt": [f"p.{pt_asc_name}", "p.b_ivt * od.pt_ivt", "p.b_cost * od.pt_fare / hh.income_k"],
-                    "walk": ["p.asc_walk", "p.b_walk * od.dist"],
-                }
-            ),
+            "attributes": {
+                "car": {"ivt": "od.car_time", "cost": "od.car_cost / hh.income_k"},
+                "pt": {"ivt": "od.pt_ivt", "cost": "od.pt_fare / hh.income_k", "is_pt": 1},
+                "walk": {"is_walk": 1, "dist": "od.dist"},
+            },
+            "utilities": [
+                "p.b_ivt * ivt",
+                "p.b_cost * cost",
+                f"is_pt * p.{pt_asc_name}",
+                "is_walk * p.asc_walk",
+                "is_walk * p.b_walk * dist",
+            ],
             "availability": {"car": "hh.cars > 0", "pt": "od.pt_ivt < 999"},
         }
     )

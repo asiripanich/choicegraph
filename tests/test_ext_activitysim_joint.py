@@ -11,10 +11,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 
-from per_alternative import per_alternative
 
-from choicegraph import DataContext, RandomStreams, SpecError, compile_model, parse_spec  # noqa: E402
-from choicegraph.extensions.activitysim.joint import compile_joint, parse_joint_spec  # noqa: E402
+from choicegraph import DataContext, RandomStreams, SpecError, compile_model, parse_spec
+from choicegraph.extensions.activitysim.joint import compile_joint, parse_joint_spec
 
 
 def coefs(**kv):
@@ -34,9 +33,16 @@ MEMBERS = pl.DataFrame(
 
 
 def member_model(alts=("M", "N", "H")):
-    util = {"M": "p.b_m * chooser.x", "N": "p.asc_n", "H": "0"}
-    util = {a: [util.get(a, "0")] for a in alts}
-    spec = parse_spec({"model": "mem", "unit": "persons", "alternatives": list(alts), **per_alternative(util)})
+    terms = {"M": "p.b_m * chooser.x", "N": "p.asc_n"}  # the others have utility 0
+    spec = parse_spec(
+        {
+            "model": "mem",
+            "unit": "persons",
+            "alternatives": list(alts),
+            "attributes": {a: {f"is_{a.lower()}": 1} for a in terms if a in alts},
+            "utilities": [f"is_{a.lower()} * {terms[a]}" for a in terms if a in alts] or [0],
+        }
+    )
     return compile_model(spec, coefficients=coefs(b_m=1.5, asc_n=-0.3))
 
 

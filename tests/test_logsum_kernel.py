@@ -7,24 +7,18 @@ tests compile it with Numba."""
 
 import sys
 import types
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from per_alternative import per_alternative  # noqa: E402
+from choicegraph import RandomStreams, compile_model, load_spec, parse_spec
+from choicegraph import engine, logsum_numba
+from choicegraph.data import DataContext, DataError, Skims
+from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums
+from toy_data import SPECS, build_context
 
-from choicegraph import RandomStreams, compile_model, load_spec, parse_spec  # noqa: E402
-from choicegraph import engine, logsum_numba  # noqa: E402
-from choicegraph.data import DataContext, DataError, Skims  # noqa: E402
-from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums  # noqa: E402
-from toy_data import build_context  # noqa: E402
-
-SPECS = ROOT / "examples" / "specs"
 OD = {
     "orig": "chooser.home_zone",
     "dest": "chooser.dest_zone",
@@ -79,17 +73,11 @@ def _by_numpy(model, ctx, tours, zone_ids, row, zone):
     return model.bind(ctx, pairs, apply_filter=False).logsums()
 
 
+A_Z = {"alternatives": ["a", "z"], "attributes": {"a": {"is_a": 1}, "z": {"is_z": 1}}}  # a term for one: is_a * ...
+
+
 def _model(utilities, coefficients=None, **extra):
-    spec = parse_spec(
-        {
-            "model": "m",
-            "unit": "tours",
-            "od": OD,
-            "alternatives": list(utilities),
-            **per_alternative({a: u if isinstance(u, list) else [u] for a, u in utilities.items()}),
-            **extra,
-        }
-    )
+    spec = parse_spec({"model": "m", "unit": "tours", "od": OD, "utilities": utilities, **extra})
     return compile_model(spec, {"b": 0.1} if coefficients is None else coefficients)
 
 
@@ -110,7 +98,7 @@ def test_plan_sorts_values_by_what_they_vary_with():
 
 
 def test_plan_keeps_the_four_legs_apart():
-    m = _model({"a": "p.b * (od.asym + do.asym + od_back.asym + do_out.asym)", "z": "0 * p.b"})
+    m = _model(["is_a * p.b * (od.asym + do.asym + od_back.asym + do_out.asym)"], **A_Z)
     assert set(plan_logsums(m.spec).legs) == {Leg("asym", *LEGS[ns]) for ns in LEGS}
 
 
@@ -154,23 +142,22 @@ def test_kernel_gives_the_engines_logsums(ctx, plain):
 
 def test_every_operation_reads_as_the_engine_reads_it(ctx, plain):
     m = _model(
-        {
-            "a": [
-                "p.b * where(od.asym > 10 and not (do.asym < 5 or chooser.x > 1), od.dist, -do.dist)",
-                "p.b * min(od.asym, do.asym, 12, chooser.x * od.dist)",
-                "p.b * max(od.dist - 3, 0) ** 2",
-                "p.b * clip(od.asym - do.asym, -4, chooser.x + 5)",
-                "p.b * abs(od.asym - 15) / (1 + sqrt(do.asym))",
-                "p.b * log(1 + od.dist * dest.jobs / 1000)",
-                "p.b * exp(-od.dist / 10) * (2 < od.dist <= 9)",
-                "p.b * boxcox(od.asym, 0.5)",
-                "p.b * boxcox(do.asym, 0)",
-                "p.b * (dest.is_cbd in [1, 3]) * (dest.is_cbd not in [0]) * od.dist",
-                "p.b * ((od.dist != do.dist) + (od.dist == od_back.dist) + (od.asym >= do_out.asym))",
-                "p.b * od.dist / (dest.is_cbd * chooser.x)",  # a division by zero: inf or nan, as in numpy
-            ],
-            "z": ["p.b * dest.parking_cost * hh.income_k"],
-        }
+        [
+            "is_a * p.b * where(od.asym > 10 and not (do.asym < 5 or chooser.x > 1), od.dist, -do.dist)",
+            "is_a * p.b * min(od.asym, do.asym, 12, chooser.x * od.dist)",
+            "is_a * p.b * max(od.dist - 3, 0) ** 2",
+            "is_a * p.b * clip(od.asym - do.asym, -4, chooser.x + 5)",
+            "is_a * p.b * abs(od.asym - 15) / (1 + sqrt(do.asym))",
+            "is_a * p.b * log(1 + od.dist * dest.jobs / 1000)",
+            "is_a * p.b * exp(-od.dist / 10) * (2 < od.dist <= 9)",
+            "is_a * p.b * boxcox(od.asym, 0.5)",
+            "is_a * p.b * boxcox(do.asym, 0)",
+            "is_a * p.b * (dest.is_cbd in [1, 3]) * (dest.is_cbd not in [0]) * od.dist",
+            "is_a * p.b * ((od.dist != do.dist) + (od.dist == od_back.dist) + (od.asym >= do_out.asym))",
+            "is_a * p.b * od.dist / (dest.is_cbd * chooser.x)",  # a division by zero: inf or nan, as in numpy
+            "is_z * p.b * dest.parking_cost * hh.income_k",
+        ],
+        **A_Z,
     )
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
@@ -184,10 +171,11 @@ def test_every_operation_reads_as_the_engine_reads_it(ctx, plain):
 def test_nests_of_eight_or_more_add_up_in_numpys_order(ctx, plain):
     """numpy's sum adds eight or more numbers in pairs; the kernel adds them the same way."""
     names = [f"a{k}" for k in range(19)]
-    utilities = {name: f"p.b * od.asym * {1 + k / 7}" for k, name in enumerate(names)}
+    utilities = ["p.b * od.asym * k"]
+    own = {"alternatives": names, "attributes": {name: {"k": 1 + k / 7} for k, name in enumerate(names)}}
     scale = pl.DataFrame({"name": ["b", "mu"], "index": ["*", "big"], "value": [0.37, 0.6]})
-    nested = _model(utilities, scale, nests={"big": names[:11], "root": ["big", *names[11:]]})
-    flat = _model(utilities, {"b": 0.37})
+    nested = _model(utilities, scale, nests={"big": names[:11], "root": ["big", *names[11:]]}, **own)
+    flat = _model(utilities, {"b": 0.37}, **own)
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
     for m in (nested, flat):
@@ -197,7 +185,9 @@ def test_nests_of_eight_or_more_add_up_in_numpys_order(ctx, plain):
 
 @pytest.mark.filterwarnings("ignore:divide by zero")  # the plain kernel's log of no alternatives
 def test_a_chooser_with_no_alternative_is_reported(ctx, plain):
-    m = _model({"a": "p.b * od.dist", "z": "p.b * do.dist"}, availability={"a": "od.dist < 0", "z": "chooser.x > 9"})
+    m = _model(
+        ["is_a * p.b * od.dist", "is_z * p.b * do.dist"], availability={"a": "od.dist < 0", "z": "chooser.x > 9"}, **A_Z
+    )
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
     with pytest.raises(DataError, match="m: 960 choosers have no available alternative, e.g. ids"):
@@ -205,7 +195,7 @@ def test_a_chooser_with_no_alternative_is_reported(ctx, plain):
 
 
 def test_a_model_without_a_plan_has_no_kernel(ctx, plain):
-    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    m = _model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
     assert m.kernel_logsums(ctx, tours, row, zone_ids, zone) is None
