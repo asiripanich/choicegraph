@@ -343,6 +343,10 @@ class Project:
         years = [y for y, p in self._ran if p == package]
         return years[-1] if years else self.decl.base_year
 
+    def step_chunk_mb(self, step: StepDecl) -> float | None:
+        """The memory budget of a step, in MB: its own chunk_mb, else the project's (None: unlimited)."""
+        return step.options.get("chunk_mb", self.decl.chunk_mb)
+
     def compile_variant(self, model: ChoiceModel, step: StepDecl):
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
         return compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))

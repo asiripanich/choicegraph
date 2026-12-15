@@ -1,0 +1,149 @@
+"""m.with_coefficients(changes): other coefficients, scored again without reading the tables again."""
+
+import shutil
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph import coef_edit
+from choicegraph.engine import BoundModel, compile_model, load_coefficients
+from choicegraph.spec import SpecError, load_spec
+
+URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CHANGES = {
+    "asc[low/shared_ride]": 0.5,
+    "b_cost": -0.3,
+    "wtp_auto_time": 0.9,
+    "mu[auto]": 0.6,
+    "b_one_car[drive_alone]": 0.1,
+}
+
+
+def project(tmp_path):
+    proj = tmp_path / "proj"
+    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    (proj / "project.yaml").write_text(y)
+    return proj
+
+
+def stopped(folder):
+    cg = choicegraph.open(folder, households=120)
+    cg.run_until("tour_mode")
+    return cg.model("tour_mode")
+
+
+def sort(df):
+    return df.sort("key", "alternative")
+
+
+def test_new_coefficients_give_what_a_fresh_project_on_the_edited_csv_gives(tmp_path):
+    folder = project(tmp_path)
+    changed = stopped(folder).with_coefficients(CHANGES)
+    csv = folder / "packages" / "travel" / "models" / "tour_mode.csv"
+    changed.save_coefficients(csv)
+    fresh = stopped(folder)
+    assert sort(changed.probabilities()).equals(sort(fresh.probabilities()))  # bit for bit
+    assert sort(changed.utilities()).equals(sort(fresh.utilities()))
+    assert changed.logsums().equals(fresh.logsums())
+    assert not sort(stopped(project(tmp_path / "again")).probabilities()).equals(sort(fresh.probabilities()))
+
+
+def test_a_change_works_the_data_again_only_for_terms_that_read_the_changed_value(tmp_path, monkeypatch):
+    m = stopped(project(tmp_path))
+    m.probabilities()
+    seen = []
+    real = BoundModel._eval
+    monkeypatch.setattr(
+        BoundModel, "_eval", lambda self, node, template: (seen.append(id(node)), real(self, node, template))[1]
+    )
+
+    def terms_worked(changes):
+        seen.clear()
+        again = m.with_coefficients(changes)
+        again.probabilities()
+        every = {id(t.expr.tree) for a in again.compiled.spec.alternatives for t in a.terms}
+        return len(every & set(seen)), len(every)
+
+    worked, every = terms_worked({"b_cost": -0.3, "asc[low/train]": 0.2})
+    assert worked == 0  # every term's data was kept
+    worked, every = terms_worked({"wtp_auto_time": 0.9})  # a coefficient made of parameters: no data
+    assert worked == 0
+    worked, every = terms_worked({"lambda_walk": 0.4})  # a parameter inside a term's data (Box-Cox)
+    assert 0 < worked < every
+
+
+def test_the_original_call_is_unchanged_and_changes_chain(tmp_path):
+    m = stopped(project(tmp_path))
+    before = m.probabilities()
+    a = m.with_coefficients({"b_cost": -0.3})
+    b = a.with_coefficients({"b_cost": -0.35})  # back to the first value
+    assert m.probabilities().equals(before) and not a.probabilities().equals(before)
+    assert sort(b.probabilities()).equals(sort(before))
+    assert a.coefficients().filter(pl.col("name") == "b_cost")["value"].to_list() == [-0.3]
+    assert 0 < m.kept_mb < 5
+
+
+def test_a_frame_of_changes_is_the_same_as_a_dict(tmp_path):
+    m = stopped(project(tmp_path))
+    frame = pl.DataFrame({"name": ["asc", "b_cost"], "index": ["low/shared_ride", None], "value": [0.5, -0.3]})
+    a = m.with_coefficients({"asc[low/shared_ride]": 0.5, "b_cost": -0.3})
+    assert sort(a.probabilities()).equals(sort(m.with_coefficients(frame).probabilities()))
+
+
+def test_a_typo_names_the_closest_coefficient(tmp_path):
+    m = stopped(project(tmp_path))
+    with pytest.raises(SpecError, match="did you mean 'b_cost'"):
+        m.with_coefficients({"b_cots": -0.3})
+    with pytest.raises(SpecError, match="did you mean 'shared_ride'"):
+        m.with_coefficients({"asc[low/shared_rid]": 0.3})
+    with pytest.raises(SpecError, match="keys"):
+        m.with_coefficients({"asc[shared_ride]": 0.3})
+    with pytest.raises(SpecError, match="not name or"):
+        m.with_coefficients({"b cost": 1})
+    with pytest.raises(SpecError, match="a dict or a Polars table"):
+        m.with_coefficients([("b_cost", 1)])
+    with pytest.raises(SpecError, match="table with columns"):
+        m.with_coefficients(pl.DataFrame({"name": ["b_cost"], "val": [1.0]}))
+
+
+def test_a_row_of_several_keys_is_split_so_one_key_changes(tmp_path):
+    compiled = compile_model(load_spec(URBAN / "packages" / "travel" / "models" / "tour_mode.yaml"))
+    table = compiled.coefficients.with_columns(
+        pl.when((pl.col("name") == "asc") & (pl.col("index") == "low") & (pl.col("alt") == "bus"))
+        .then(pl.lit("low|high"))
+        .otherwise(pl.col("index"))
+        .alias("index")
+    )
+    base = compiled.with_coefficients(table)
+    assert base.parameter("asc", ("high", "bus")) == base.parameter("asc", ("low", "bus"))
+    new = base.with_coefficients(coef_edit.override(base, {"asc[low/bus]": 0.9}))
+    assert new.parameter("asc", ("low", "bus")) == 0.9
+    assert new.parameter("asc", ("high", "bus")) == base.parameter("asc", ("high", "bus"))
+    added = coef_edit.override(base, {"asc[high/train]": 7.0})  # a key the CSV doesn't have, above the * rows
+    rows = added.filter(pl.col("name") == "asc")
+    assert rows["index"].to_list().index("high") < rows["index"].to_list().index("*")
+    assert base.with_coefficients(added).parameter("asc", ("high", "train")) == 7.0
+    assert base.with_coefficients(added).parameter("asc", ("low", "train")) == base.parameter("asc", ("low", "train"))
+
+
+def test_the_csv_layout_reads_back_to_the_same_table(tmp_path):
+    compiled = compile_model(load_spec(URBAN / "packages" / "travel" / "models" / "tour_mode.yaml"))
+    path = coef_edit.write_csv(compiled.coefficients, compiled.spec.alternative_names, tmp_path / "c.csv")
+    assert (
+        load_coefficients(path).sort("name", "index", "alt").equals(compiled.coefficients.sort("name", "index", "alt"))
+    )
+
+
+def test_a_filled_blank_cell_binds_again(tmp_path):
+    """asc[*/drive_alone] has no cell, so the term is not in the model; giving it one adds the term."""
+    m = stopped(project(tmp_path))
+    m.probabilities()
+    a = m.with_coefficients({"asc[*/drive_alone]": 1.5})
+    project(tmp_path / "x")
+    fresh_csv = tmp_path / "x" / "proj" / "packages" / "travel" / "models" / "tour_mode.csv"
+    a.save_coefficients(fresh_csv)
+    assert sort(a.probabilities()).equals(sort(stopped(tmp_path / "x" / "proj").probabilities()))
+    assert not sort(a.probabilities()).equals(sort(m.probabilities()))

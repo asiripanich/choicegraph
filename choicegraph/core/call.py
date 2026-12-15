@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import functools
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
+from .. import coef_edit
 from ..data import DataError
 from ..engine import BoundModel, CompiledModel
 from ..spec import ChoiceModel, SpecError
@@ -170,6 +172,45 @@ class ModelCall:
             one = b.explain(int(k))
             out.append(one.with_columns(key=pl.lit(int(k), dtype=pl.Int64)).rename({"contribution": "value"}))
         return pl.concat(out).select("key", pl.all().exclude("key"))
+
+    def with_coefficients(self, changes) -> ModelCall:
+        """The same call with other coefficients, scored again without reading the tables or
+        skims again: `m.with_coefficients({"asc[work/walk]": 0.3, "b_cost": -0.2})`.
+
+        changes is a dict keyed the way the spec reads a coefficient, in the slash form of the
+        CSV's index (the last key of p.x[..., alt] is the alternative), or a Polars table with
+        columns name, index and value; see choicegraph.coef_edit. A name or alternative the
+        spec does not have is an error that names the closest one. The result is the same, to
+        the last bit, as a call on a copy of the CSV with those values.
+
+        What is worked out from data alone is kept (kept_mb says how much); a term that has a
+        parameter inside it is worked out again, as is everything that depends on a changed
+        value. When that would keep more than the step's chunk_mb, nothing is kept and the new
+        call binds afresh."""
+        table = coef_edit.override(self.compiled, changes)
+        new = self.compiled.with_coefficients(table)
+        out = ModelCall(self.project, self.package, self.step, self.year, self.spec, new)
+        old, now = self._bound, None
+        shape = lambda c: ([(t.coef, t.source) for a in c.spec.alternatives for t in a.terms], sorted(c.spec.effective))
+        budget = self.project.step_chunk_mb(self.step)
+        if shape(new) == shape(self.compiled) and not (budget and old.kept_mb > budget):
+            try:
+                now = old.rescored(new, coef_edit.changed_names(self.compiled.coefficients, table))
+            except SpecError:
+                now = None  # a destination model, or one with sub-models: bind again
+        if now is not None:
+            out.__dict__["_bound"] = now
+        return out
+
+    @property
+    def kept_mb(self) -> float:
+        """Megabytes of values kept for re-scoring after a coefficient change."""
+        return self._bound.kept_mb
+
+    def save_coefficients(self, path: str | Path) -> Path:
+        """Write the coefficients as a CSV in the layout specs read (name, index, value, one
+        column per alternative), so a calibration result stays a CSV. Notes are not kept."""
+        return coef_edit.write_csv(self.compiled.coefficients, self.spec.alternative_names, path)
 
     def coefficients(self) -> pl.DataFrame:
         """name, index, value, alt: the coefficients as the model reads them (alt is blank
