@@ -5,13 +5,15 @@ library, so no project writes its own loop.
 
 ## Group choices
 
-`type: joint` chooses one alternative for every member of a group at once, such as
-a household's daily activity pattern (mandatory, non-mandatory or home for each
-person) or which members join a joint tour.
+`type: activitysim.joint` chooses one alternative for every member of a group at once,
+such as a household's daily activity pattern (mandatory, non-mandatory or home for each
+person) or which members join a joint tour. The spec type belongs to the activitysim
+extension, not the core, and runs through its [cdap kind](../extensions/activitysim/kinds.md):
+the step names `kind: activitysim.cdap`, which ranks the members and runs the choice.
 
 ```yaml
 model: cdap
-type: joint
+type: activitysim.joint
 group: household_id
 member: person_id
 order: cdap_rank

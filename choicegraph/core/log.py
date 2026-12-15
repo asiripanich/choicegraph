@@ -301,6 +301,10 @@ class ChoiceLog:
         origin, destination, trips (cells with trips only)."""
         return pl.concat([pl.DataFrame(schema=DEMAND_SCHEMA), *self._demand.values()])
 
+    def skims_read(self, run: str, year: int, model: str) -> dict | None:
+        """What a model read as skims in a run and year (the record of `skims`), or None."""
+        return self._skims.get((run, year, model))
+
     @property
     def skims(self) -> pl.DataFrame:
         """The skims each model read in each run and year: the catalog year, the store

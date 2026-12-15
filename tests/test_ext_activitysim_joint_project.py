@@ -1,4 +1,4 @@
-"""type: joint (CDAP) on the core: a household's members choose together."""
+"""type: activitysim.joint in a project: a household's members choose together, through the cdap kind."""
 
 import polars as pl
 import pytest
@@ -10,12 +10,12 @@ from choicegraph.spec import SpecError
 ENTITIES = """
 entities:
   households: {key: household_id, attrs: []}
-  persons: {key: person_id, attrs: [ptype, cdap_rank, x], links: {household: {to: households}}}
+  persons: {key: person_id, attrs: [ptype, cdap_rank, x, age], links: {household: {to: households}}}
 """
 
 CDAP = """
 model: cdap
-type: joint
+type: activitysim.joint
 group: household
 member: person_id
 order: cdap_rank
@@ -52,12 +52,16 @@ def build(world, year, **_):
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
                                        "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
                                        "cdap_rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
-                                       "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1]}), year)
+                                       "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1],
+                                       "age": [40, 38, 35, 33, 8, 45, 12, 9, 5]}), year)
     world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 10, 20, 20, 20, 30, 30, 30, 30], year)
 """
 
 
-def make(tmp_path, cdap=CDAP, step_extra="    as: cdap_activity\n"):
+KIND = "    kind: activitysim.cdap\n    with: {workers: [1], children: [3]}\n"
+
+
+def make(tmp_path, cdap=CDAP, step_extra="    as: cdap_activity\n" + KIND):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
@@ -110,7 +114,7 @@ def test_lint_catches_wrong_group_and_member(tmp_path):
 
 
 def test_micro_only(tmp_path):
-    cg = choicegraph.open(make(tmp_path, step_extra=""))
+    cg = choicegraph.open(make(tmp_path, step_extra=KIND))
     with pytest.raises(SpecError, match="micro mode"):
         cg.run("travel", 2025, mode="fractional")
 
@@ -118,3 +122,15 @@ def test_micro_only(tmp_path):
 def test_member_model_must_be_a_file(tmp_path):
     with pytest.raises(SpecError, match="spec file beside"):
         choicegraph.open(make(tmp_path, CDAP.replace("cdap_indiv.yaml", "cdap_indiv"))).simulate()
+
+
+def test_a_step_without_the_kind_is_refused_and_lint_says_so(tmp_path):
+    root = make(tmp_path, step_extra="    as: cdap_activity\n")
+    assert any("run by a model kind" in p for p in describe(root).problems)
+    with pytest.raises(SpecError, match="run by a model kind"):
+        choicegraph.open(root).simulate()
+
+
+def test_a_type_from_an_extension_that_is_not_installed_is_named_in_the_error(tmp_path):
+    with pytest.raises(SpecError, match="no installed extension 'nope'"):
+        choicegraph.open(make(tmp_path, CDAP.replace("activitysim.joint", "nope.joint"))).simulate()

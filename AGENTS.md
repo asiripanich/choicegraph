@@ -35,6 +35,9 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
 merge and record the results in the PR.
 
+`.github/workflows/tests.yml` runs on a self-hosted Docker runner on Em's Mac (`scripts/ci_runner/`,
+see its README), so CI jobs wait in the queue while that runner is off; they use no Actions minutes.
+
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
 before pushing; CI runs the same commands. Ruff checks bug rules only, and
@@ -55,8 +58,8 @@ Try the CLI on `examples/travel_loop` (one year, the common case) or `examples/u
 
 <!-- BEGIN GENERATED: map -->
 ```
-benchmarks/                                          # activitysim, aequilibrae, skims and dest_memory comparisons with results
-choicegraph/                                         # package root: spec compiler, engines (NumPy reference, Numba fused), skim store, CLI
+benchmarks/                                          # activitysim, aequilibrae and skims comparisons with results
+choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
 choicegraph/core/                                    # general core: declarations, store, choice log, capacity, project, graph, rounds
 choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
@@ -68,7 +71,6 @@ choicegraph/extensions/aequilibrae/                  # road assignment with Aequ
 choicegraph/extensions/demography/                   # household dynamics: partner match, separation, leaving home; households.py holds the moves
 choicegraph/extensions/demography/projects/toy/      # starter project on a made-up population
 docs/                                                # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
-docs/choicegraph.md                                  # full design notes
 examples/                                            # example specs, coefficients, toy data and runnable scripts
 examples/travel_loop/                                # one year of travel with a demand and supply loop; the docs lead with it
 examples/urban/                                      # land use, demography and travel, 2026 to 2040
@@ -94,6 +96,10 @@ These were decided by the project owner. Don't change them without being asked.
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.
+  One stated exception (decided by the owner): the rename-error helpers in `spec.py`
+  (`OLD_NAMESPACES`, `_old_name_error`, `_reject_old_names`) stay. They don't accept the old
+  `skim.`/`skim_back.` names; they reject them with an error that names `od.`/`do.`, so a
+  spec written for the old names fails with a fix instead of "unknown name".
 - **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,
   `prepare` functions, input adapters, summary functions.

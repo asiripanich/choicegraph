@@ -26,19 +26,15 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec, reuse_loaded_specs
 from ..yaml_lines import at_file
 from . import expr as cexpr
-from .choice import EntityChoice, JointModel, compile_any, load_model
+from .choice import EntityChoice, ExtensionModel, compile_any, load_model
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
 from .depends import ALL, Dependency, Touched, dependencies, label, read_by
 from .extensions import find_kind, package_roots
-
-if TYPE_CHECKING:
-    from ..joint import JointSpec
 
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
@@ -78,6 +74,7 @@ class SystemGraph:
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: list[Edge] = field(default_factory=list)
     depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in depends.py
+    touched: list[Touched] = field(default_factory=list)  # what each step reads and writes, in run order
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
 
@@ -136,24 +133,31 @@ class _Scan:
     log_records: bool = False  # step.log.record
 
 
-def _kind(step: StepDecl, side: str) -> dict[str, list[str]]:
-    """What a model kind reads or writes besides its spec and its choice (entity -> columns
-    and links, or ALL for new rows), when the kind says: its function's `reads(model,
-    options)` and `writes(model, options)`, given the step's with: options. Options it
-    cannot use are the kind's to refuse when it runs, so here they say nothing."""
+def _kind(g: SystemGraph, where: str, step: StepDecl) -> dict[str, dict[str, list[str]]]:
+    """What a model kind reads and writes besides its spec and its choice (side -> entity ->
+    columns and links, or ALL for new rows), when the kind says: its `reads` and `writes`,
+    given the spec and the step's with: options. A kind that fails is a problem of the graph,
+    so lint shows it; a spec that does not load is reported where the step is drawn."""
+    says: dict[str, dict[str, list[str]]] = {"reads": {}, "writes": {}}
     try:
-        says = getattr(find_kind(step.options["kind"]), side, None)
-        return says(load_model(step.target), step.options.get("with") or {}) if says else {}
-    except (SpecError, OSError, KeyError, TypeError, AttributeError):
-        return {}
+        kind = find_kind(step.options["kind"])
+        model = load_model(step.target, *step_model(step.options))
+    except (SpecError, OSError, KeyError, TypeError, ValueError):
+        return says  # an unknown kind or a spec that does not load: reported where the step is drawn
+    for side in says:
+        try:
+            says[side] = kind.touches(side, model, step.options.get("with") or {})
+        except SpecError as exc:
+            g.problems.append(f"{where}: kind {step.options['kind']}: {exc}")
+    return says
 
 
 def _chooses(step: StepDecl) -> bool:
-    """False for a kind that works out columns and makes no choice (`chooses = False` on it)."""
+    """False for a kind that works out columns and makes no choice (`chooses=False` on it)."""
     try:
-        return getattr(find_kind(step.options["kind"]), "chooses", True)
+        return find_kind(step.options["kind"]).chooses
     except SpecError:
-        return True
+        return True  # an unknown kind is reported where the step is drawn
 
 
 def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
@@ -318,6 +322,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
     made: dict[str, set[str]] = {}  # columns earlier steps make: entity -> names (as:, attach)
     scans: dict[tuple[str, str], _Scan] = {}
+    kinds: dict[tuple[str, int], dict[str, dict[str, list[str]]]] = {}  # what each model kind says it touches
     for name in names:
         pkg = decl.packages.get(name)
         if pkg is None:
@@ -342,7 +347,8 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
                 column = spec if isinstance(spec, str) else next(iter(spec))
                 made.setdefault("*", set()).add(column)
             if step.kind == "model" and "kind" in step.options:  # columns a kind writes
-                for ent, cols in _kind(step, "writes").items():
+                kinds[(name, i)] = _kind(g, f"{name}.steps[{i}]", step)
+                for ent, cols in kinds[(name, i)]["writes"].items():
                     made.setdefault(ent, set()).update(c for c in cols if c != ALL)
 
     touched: dict[str, Touched] = {}
@@ -352,7 +358,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
             continue
         for i, step in enumerate(pkg.steps):
             t = touched[_sid(name, i)] = Touched(_sid(name, i), name, step.options.get("loop"))
-            _add_step(g, decl, t, pkg, i, step, scans, made, aliases)
+            _add_step(g, decl, t, pkg, i, step, scans, kinds, made, aliases)
             if i:
                 g.edge(_sid(name, i - 1), _sid(name, i), "next")
             loop = next((lp for lp in pkg.loops if lp.first <= i <= lp.last), None)
@@ -392,6 +398,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     for t in ran:
         g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
+    g.touched = ran
     g.depends = dependencies(decl, ran, yearly=g.years is not None)
     return g
 
@@ -449,6 +456,7 @@ def _add_step(
     i: int,
     step: StepDecl,
     scans: dict,
+    kinds: dict,
     made: dict,
     aliases: dict,
 ) -> None:
@@ -497,32 +505,26 @@ def _add_step(
         g.problems.append(f"{where} {step.label}: {exc}")
 
     parts = [model, getattr(model, "spec", None)]
-    parts += [getattr(model, k, None) for k in ("member", "overflow", "option")]  # a joint model's
+    parts += model.parts() if isinstance(model, ExtensionModel) else []
     g.notes += [n for p in parts for n in getattr(p, "notes", ()) if n not in g.notes]
 
-    spec: JointSpec | ChoiceModel
+    spec: ExtensionModel | ChoiceModel
     own: set[str] = set()  # columns the model's prepare: makes for itself
     prepared = Touched(sid, pkg.name)
-    if isinstance(model, JointModel):  # CDAP: members of a group choose together
-        spec, chooser, alts, measures = model.spec, model.choosers, None, []
-        sp = model.spec
-        detail = [f"{chooser} choose {', '.join(sp.member_alternatives)} together by {sp.group} (joint)"]
-        refs = set().union(*(m.requires() for m in model.parts()))
+    if isinstance(model, ExtensionModel):  # a model the extension runs through a kind
+        spec, chooser, alts, measures = model, model.choosers, None, []
+        known = None
         if chooser in decl.entities:
             known = _known(decl, chooser) | made.get(chooser, set()) | made.get("*", set())
-            if sp.group not in known:
-                g.problems.append(f"{where} {sp.name}: group {sp.group!r} is not a link or column of {chooser}")
-            if sp.member != decl.entities[chooser].key:
-                g.problems.append(
-                    f"{where} {sp.name}: member {sp.member!r} should be {chooser}'s key {decl.entities[chooser].key!r}"
-                )
-            filled = {sp.order} if "kind" in step.options else set()  # a kind may rank the members itself
-            t.read(chooser, {c for c in (sp.group, sp.member_type, sp.order) if c and c not in filled})
-            for col in (sp.order, sp.member_type):
-                if col and col not in known | filled:
-                    g.problems.append(f"{where} {sp.name}: reads {chooser}.{col}, which {chooser} does not declare")
-        ranked = {**made, chooser: made.get(chooser, set()) | {sp.order}} if "kind" in step.options else made
-        for part in model.parts():  # a member model may read the rank the kind fills
+        detail, found, wanted = model.check(known, decl.entities[chooser].key if chooser in decl.entities else None)
+        g.problems += [f"{where} {model.name}: {p}" for p in found]
+        if "kind" not in step.options:
+            g.problems.append(f"{where} {model.name}: this type of spec is run by a model kind; name one with kind:")
+        filled = model.filled_by_kind()  # the kind fills these in before the model runs
+        t.read(chooser, wanted - filled)
+        refs = set().union(*(m.requires() for m in model.parts()))
+        ranked = {**made, chooser: made.get(chooser, set()) | filled}
+        for part in model.parts():  # a member model may read what the kind fills
             _check_named_refs(g, decl, t, where, part, part.requires(), ranked, aliases)
     elif isinstance(model, EntityChoice):
         spec = model.spec
@@ -653,9 +655,9 @@ def _add_step(
         if not _chooses(step):
             detail[0] = f"works out {chooser} columns; nothing is chosen"
             t.writes.discard(("log", spec.name))
-        for ent, cols in _kind(step, "reads").items():
+        for ent, cols in kinds.get((pkg.name, i), {}).get("reads", {}).items():
             t.read(ent, cols)
-        for ent, cols in _kind(step, "writes").items():
+        for ent, cols in kinds.get((pkg.name, i), {}).get("writes", {}).items():
             t.write(ent, cols)
             detail.append("writes " + ", ".join(label(ent, c) for c in cols))
             g.edge(sid, _eid(ent), "writes", ", ".join("rows" if c == ALL else c for c in cols), dashed=True)

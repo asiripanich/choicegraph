@@ -8,8 +8,10 @@ version = "0.1.0"
 description = "Prototype discrete choice simulation framework for strategic transport models"
 readme = "README.md"
 requires-python = ">=3.11"
+# Every floor is the lowest version the whole suite passes on (uv pip install --resolution lowest-direct);
+# polars older than 1.34 fails it.
 dependencies = [
-    "polars>=1.0",
+    "polars>=1.34",
     "numpy>=1.26",
     "numba>=0.60",
     "pyyaml>=6",
@@ -42,7 +44,17 @@ include = ["choicegraph*"]
 
 [tool.setuptools.package-data]
 "choicegraph.core" = ["graph_page/*"]   # what `choicegraph graph -o page.html` is made of
-"choicegraph.extensions" = ["**/*.yaml", "**/*.csv", "**/*.py", "**/*.md"]   # starter projects ship whole
+# Starter projects ship (about 1.9 MB of YAML and CSV), but only their tracked parts: the project file, its
+# packages and its inputs.py. Data a user downloads next to them (prototype_mtc/, skims/) stays out of the wheel.
+"choicegraph.extensions" = [
+    "*/*.yaml",
+    "*/projects/*/project.yaml",
+    "*/projects/*/README.md",
+    "*/projects/*/*.py",
+    "*/projects/*/packages/**/*.yaml",
+    "*/projects/*/packages/**/*.csv",
+    "*/projects/*/packages/**/*.py",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -77,5 +89,5 @@ ignore_missing_imports = true
 source = ["choicegraph"]
 
 [tool.coverage.report]
-fail_under = 85   # total is about 89%; Numba kernel bodies in fused.py count as missed
+fail_under = 85   # total is about 89%; Numba kernel bodies count as missed
 skip_covered = true

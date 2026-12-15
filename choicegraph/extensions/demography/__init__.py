@@ -10,6 +10,6 @@ docs/extensions/demography.md for how each of dymium's household events maps.
       with: {household: new, children_under: 18}
 """
 
-from .kinds import couple, move_out, separate
+from .kinds import COUPLE, MOVE_OUT, SEPARATE
 
-KINDS = {"couple": couple, "separate": separate, "move_out": move_out}
+KINDS = {"couple": COUPLE, "separate": SEPARATE, "move_out": MOVE_OUT}

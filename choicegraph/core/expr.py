@@ -202,9 +202,11 @@ def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
             return getattr(go(n.left), _BIN[type(n.op)])(go(n.right))
         if isinstance(n, ast.UnaryOp):
             v = go(n.operand)
-            return ~v if isinstance(n.op, ast.Not) else (-v if isinstance(n.op, ast.USub) else v)
+            if isinstance(n.op, ast.Not):
+                return ~v.cast(pl.Boolean)  # `not` on a 0/1 column, not a bitwise ~
+            return -v if isinstance(n.op, ast.USub) else v
         if isinstance(n, ast.BoolOp):
-            vals = [go(v) for v in n.values]
+            vals = [go(v).cast(pl.Boolean) for v in n.values]  # `and` over 0/1 columns too
             out = vals[0]
             for v in vals[1:]:
                 out = (out & v) if isinstance(n.op, ast.And) else (out | v)
