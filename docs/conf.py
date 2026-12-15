@@ -31,7 +31,7 @@ source_suffix = {".md": "markdown"}
 root_doc = "index"
 # docs/choicegraph.md is the older design log kept for reference in the repository,
 # not part of the site.
-exclude_patterns = ["_build", "_generated", "choicegraph.md"]
+exclude_patterns = ["_build", "_generated", "choicegraph.md", "plans"]  # plans: working notes, read on GitHub
 
 myst_enable_extensions = ["colon_fence", "deflist", "fieldlist"]
 myst_heading_anchors = 3
