@@ -24,7 +24,7 @@ What it has today:
 - **A `choicegraph` command:** `lint`, `graph` (draws the model system as HTML,
   SVG, Mermaid, DOT or JSON), `run` and `explain`.
 
-See [`docs/choicegraph.md`](docs/choicegraph.md) for the full design notes, and
+See the [documentation](#documentation) below for the concepts and model reference, and
 [`benchmarks/activitysim`](benchmarks/activitysim/README.md) for a tour mode choice
 comparison against ActivitySim.
 
@@ -63,8 +63,9 @@ extension is a package folder inside an installed Python distribution, registere
 mymodels = "mymodels_pkg"        # an importable module; its folder holds package.yaml
 ```
 
-The extensions that ship with choicegraph are registered the same way. To change an
-extension for one region, put only the files that differ in `packages/<name>/` with the same
+The extensions that ship with choicegraph need no entry point: they are found in the
+package's own `extensions/` folder, whether choicegraph is installed or run from a checkout.
+To change an extension for one region, put only the files that differ in `packages/<name>/` with the same
 relative path (a spec, its coefficients CSV, or `package.yaml` for a different step list); every
 other file still comes from the extension, like ActivitySim's stacked config folders.
 
@@ -78,7 +79,7 @@ steps:
   - model: models/auto_ownership.yaml          # a plain choice needs no kind
   - model: models/workplace_location.yaml
     kind: activitysim.location                 # <extension>.<kind>
-    with: {sample: 30}                         # the kind's own options
+    with: {shadow_pricing: {method: simulation}}   # the kind's own options
 ```
 
 The extension module lists its kinds in `KINDS = {"location": run}`; each is called as

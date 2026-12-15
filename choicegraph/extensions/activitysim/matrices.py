@@ -16,10 +16,14 @@ was counted. Needs h5py (the omx extra).
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
+
 import numpy as np
 
 from choicegraph.core.project import StepContext
 from choicegraph.data import DataError
+from choicegraph.skimstore import SkimStoreWriter, export_omx
 from choicegraph.spec import SpecError
 
 
@@ -42,7 +46,7 @@ def write_trip_matrices(step: StepContext) -> None:
         if s.kind == "od_matrices" and s.target == name
     )
     try:
-        import h5py
+        import h5py  # noqa: F401  (export_omx needs it)
     except ImportError as e:
         raise DataError(f"{where}: writing OMX needs h5py (install choicegraph[omx])") from e
 
@@ -50,14 +54,11 @@ def write_trip_matrices(step: StepContext) -> None:
     n = len(zones)
     folder = step.project.run_dir / "matrices"
     folder.mkdir(parents=True, exist_ok=True)
+    mapping = str(opts.get("mapping", "zone_number"))
     for period, file in files.items():
-        with h5py.File(folder / file, "w") as f:
-            f.attrs["OMX_VERSION"] = np.bytes_("0.2")
-            f.attrs["SHAPE"] = np.array([n, n], np.int32)
-            f.create_group("lookup").create_dataset(str(opts.get("mapping", "zone_number")), data=zones)
-            data = f.create_group("data")
-            for cls in stepdef.options["classes"]:
-                m = od.cells.get((cls, period))
-                data.create_dataset(
-                    f"{cls}_{period}", data=np.zeros((n, n)) if m is None else m, compression="gzip", shuffle=True
-                )
+        with tempfile.TemporaryDirectory(dir=folder, prefix=".store_") as tmp:
+            with SkimStoreWriter(Path(tmp) / "store", zones, dtype="float64", overwrite=True) as w:
+                for cls in stepdef.options["classes"]:
+                    m = od.cells.get((cls, period))
+                    w.add(cls, period, np.zeros((n, n)) if m is None else m)
+            export_omx(Path(tmp) / "store", folder / file, sep="_", mapping=mapping)

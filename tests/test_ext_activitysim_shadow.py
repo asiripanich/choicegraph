@@ -9,7 +9,7 @@ import pytest
 import choicegraph
 from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.graph import describe
-from choicegraph.extensions.activitysim.location import _merge
+from choicegraph.extensions.activitysim.location import merge_results
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
@@ -372,9 +372,9 @@ def test_a_chooser_who_chose_again_takes_the_new_choices_margin():
         one = np.ones(n)
         return ChoiceResult("m", "persons", np.array(keys), np.array(options), one, one, one, "micro", margin=margin)
 
-    merged = _merge(
+    merged = merge_results(
         res([1, 2, 3], [10, 20, 30], np.array([0.1, 0.2, 0.3])), res([3, 1], [31, 11], np.array([3.0, 1.0]))
     )
     assert merged.options.tolist() == [11, 20, 31] and merged.margin.tolist() == [1.0, 0.2, 3.0]
-    plain = _merge(res([1, 2], [10, 20], None), res([2], [21], None))  # Monte Carlo: no margin
+    plain = merge_results(res([1, 2], [10, 20], None), res([2], [21], None))  # Monte Carlo: no margin
     assert plain.margin is None
