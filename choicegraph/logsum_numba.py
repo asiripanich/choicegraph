@@ -37,7 +37,7 @@ TOP = -1  # the scope of a value more than one alternative reads
 _ATOMS = ("const", "row", "zone", "coef")
 _MAX_DEPTH = 24  # brackets inside one another in a line of the source, well under Python's limit
 
-_HEADER = '''"""Written by choicegraph.logsum_numba for the model {model!r}; do not edit."""
+_HEADER = '''"""Written by choicegraph.logsum_numba; do not edit."""
 import numpy as np
 from numba import njit
 
@@ -219,7 +219,7 @@ def source(plan: LogsumPlan) -> str:
         indent + "    stranded += 1",
         "    return stranded",
     ]
-    return _HEADER.format(model=plan.model) + "\n".join(lines + tail) + "\n"
+    return _HEADER + "\n".join(lines + tail) + "\n"
 
 
 # ---------------------------------------------------------------- compiling
