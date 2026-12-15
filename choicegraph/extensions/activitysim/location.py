@@ -109,7 +109,7 @@ def location(step, model, compiled):
     return final
 
 
-location.plain = True  # type: ignore[attr-defined]  # one zone per chooser: Project.logsums may score it
+location.plain = True  # type: ignore[attr-defined]  # one zone per chooser: cg.model may score it
 
 
 def _logsum_at(step, compiled, choosers, final: ChoiceResult, name: str) -> np.ndarray:
