@@ -1,22 +1,14 @@
 """Spec grammar: p. parameters, indexes, templates, attributes, WTP space, Box-Cox."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from per_alternative import per_alternative
+from choicegraph import SpecError, compile_model, load_spec, parse_spec
+from choicegraph.expressions import FUNCTIONS
+from toy_data import MODE7, SPECS, build_context
 
-from choicegraph import SpecError, compile_model, load_spec, parse_spec  # noqa: E402
-from choicegraph.expressions import FUNCTIONS  # noqa: E402
-from toy_data import build_context  # noqa: E402
-
-EX = ROOT / "examples"
 OD = {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "chooser.period"}
 
 
@@ -27,30 +19,24 @@ def ctx():
 
 @pytest.fixture(scope="module")
 def mode7():
-    return compile_model(load_spec(EX / "specs/tour_mode_wtp.yaml"))
+    return compile_model(load_spec(MODE7))
 
 
 def make_spec(utilities, **extra):
+    """A two-alternative model, a and b, unless alternatives are given."""
     return parse_spec(
-        {
-            "model": "m",
-            "unit": "tours",
-            "od": OD,
-            "alternatives": list(extra.pop("alternatives", utilities)),
-            **per_alternative(utilities, extra.pop("attributes", None)),
-            **extra,
-        }
+        {"model": "m", "unit": "tours", "od": OD, "alternatives": ["a", "b"], "utilities": utilities, **extra}
     )
 
 
 # ---------------------------------------------------------------- the user's draft
 def test_draft_as_received_names_what_is_missing():
     with pytest.raises(SpecError, match="no nests are given"):
-        load_spec(EX / "specs/user_draft_original.yaml")
+        load_spec(SPECS / "user_draft_original.yaml")
 
 
 def test_draft_with_fixes_loads_and_expands():
-    m = load_spec(EX / "specs/user_draft.yaml")
+    m = load_spec(SPECS / "user_draft.yaml")
     assert m.alternative_names == ("drive_alone", "shared_ride", "train", "bus", "ferry", "walk", "bike")
     assert any("'vot' is never used" in n for n in m.notes)
     keys = set(m.effective)
@@ -73,7 +59,7 @@ def test_draft_with_fixes_loads_and_expands():
 )
 def test_grammar_errors(utility, message):
     with pytest.raises(SpecError, match=message):
-        make_spec({"a": [utility], "b": ["p.k"]})
+        make_spec([utility, "p.k"])
 
 
 @pytest.mark.parametrize(
@@ -92,15 +78,15 @@ def test_grammar_errors(utility, message):
 )
 def test_structure_errors(extra, message):
     with pytest.raises(SpecError, match=message):
-        make_spec({"a": ["p.ka", "p.b * od.dist"], "b": ["p.kb"]}, **extra)
+        make_spec(["p.ka", "p.b * od.dist"], **extra)
 
 
 def test_template_errors():
     with pytest.raises(SpecError, match="unknown set 'rail'"):
-        make_spec({"a": ["p.k"]}, availability={"for m in rail": "od.dist < 1"})
+        make_spec(["p.k"], availability={"for m in rail": "od.dist < 1"})
     with pytest.raises(SpecError, match="'a' is defined more than once"):
         make_spec(
-            {"a": ["p.k"], "b": [0]},
+            ["p.k"],
             availability={"a": "od.dist < 1", "for m in s": "od.dist < 2"},
             sets={"s": ["a", "b"]},
         )
@@ -108,19 +94,22 @@ def test_template_errors():
 
 # ---------------------------------------------------------------- same model, different spellings
 def test_wtp_space_equals_preference_space(ctx):
+    alts = {"alternatives": ["car", "pt"], "availability": {"pt": "od.pt_ivt < 999"}}
     wtp = make_spec(
-        {
-            "car": ["p.b_cost * (od.car_cost + p.wtp_time * od.car_time)"],
-            "pt": ["p.asc_pt", "p.b_cost * (od.pt_fare + p.wtp_time * od.pt_ivt)"],
+        ["p.b_cost * (cost + p.wtp_time * time)", "is_pt * p.asc_pt"],
+        attributes={
+            "car": {"cost": "od.car_cost", "time": "od.car_time"},
+            "pt": {"cost": "od.pt_fare", "time": "od.pt_ivt", "is_pt": 1},
         },
-        availability={"pt": "od.pt_ivt < 999"},
+        **alts,
     )
     pref = make_spec(
-        {
-            "car": ["p.b_cost * od.car_cost", "p.b_time * od.car_time"],
-            "pt": ["p.asc_pt", "p.b_cost * od.pt_fare", "p.b_time * od.pt_ivt"],
+        ["p.b_cost * cost", "p.b_time * time", "is_pt * p.asc_pt"],
+        attributes={
+            "car": {"cost": "od.car_cost", "time": "od.car_time"},
+            "pt": {"cost": "od.pt_fare", "time": "od.pt_ivt", "is_pt": 1},
         },
-        availability={"pt": "od.pt_ivt < 999"},
+        **alts,
     )
     b_cost, wtp_time = -0.3, 0.25
     P1 = compile_model(wtp, {"b_cost": b_cost, "wtp_time": wtp_time, "asc_pt": -0.2}).bind(ctx).probabilities()

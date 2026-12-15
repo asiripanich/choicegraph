@@ -4,6 +4,7 @@ choicegraph graph   examples/urban                  # Mermaid text to stdout
 choicegraph graph   examples/urban -o urban.html    # an interactive page, with lint and Mermaid
 choicegraph graph   examples/urban -o urban.svg     # also .dot, .json, .mmd, .md
 choicegraph lint    examples/urban
+choicegraph compile examples/urban                  # build the kernels the models need, before the runs
 choicegraph run     examples/urban --out runs/base  # the run order in project.yaml
 choicegraph run     examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
 choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
@@ -17,11 +18,13 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 import logging
 import shutil
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from .spec import SpecError
@@ -95,6 +98,54 @@ def cmd_lint(args) -> int:
     return 1
 
 
+def cmd_compile(args) -> int:
+    from .compile_kernels import compile_all, compiled_models, find
+    from .core.graph import describe
+    from .core.project import Project, ProjectDecl
+    from .data import DataError
+    from . import _cache
+
+    options = _pairs(args.option, "--option")
+    problems = describe(args.project, _packages(args.packages), options).problems
+    if problems:
+        print("lint found problems, so nothing was compiled:", *problems, sep="\n  - ")
+        return 1
+    try:
+        project = Project(ProjectDecl.load(args.project), _packages(args.packages), build=False, **options)
+        kernels, refused = find(compiled_models(project))
+    except (SpecError, DataError, KeyError, ValueError) as exc:
+        print(f"stopped: {exc}")
+        return 1
+    for model, why in refused.items():
+        print(f"  {model}: no kernel plan, so NumPy scores it: {why}")
+    if not kernels:
+        print(f"{project.decl.name}: no model has a kernel to compile")
+        return 0
+    names = lambda k: ", ".join(k.models)
+    if args.list:
+        for k in kernels:
+            print(f"  {names(k)}: {len(k.plan.alternatives)} alternatives")
+        print(f"{len(kernels)} kernels, kept in {_cache.folder()}")
+        return 0
+    print(f"{project.decl.name}: {len(kernels)} kernels to build", flush=True)
+    start, fresh, failed = time.perf_counter(), 0, 0
+    try:
+        for done in compile_all(kernels, args.processes):
+            fresh += done.compiled
+            how = (
+                f"compiled in {done.seconds:.1f} s" if done.compiled else f"in the cache already ({done.seconds:.1f} s)"
+            )
+            print(f"  {names(done.kernel)}: {how}", flush=True)
+    except Exception as exc:  # a compile that fails says why; the run would stop at it as well
+        print(f"stopped: a kernel did not compile: {type(exc).__name__}: {exc}")
+        failed = 1
+    print(
+        f"{fresh} of {len(kernels)} kernels compiled in {time.perf_counter() - start:.1f} s, kept in {_cache.folder()}; "
+        "a run on this machine now loads them (a new CPU model compiles them again)"
+    )
+    return failed
+
+
 @contextlib.contextmanager
 def _show_steps():
     """Print the rows of core.progress, each as it comes."""
@@ -114,41 +165,115 @@ def _show_steps():
 
 
 def cmd_run(args) -> int:
+    from .core.checkpoints import find as find_checkpoint
+    from .core.checkpoints import parse as parse_checkpoint
     from .core.progress import memory
     from .core.project import Project, ProjectDecl
     from .data import DataError
     from .core.graph import describe
 
-    problems = describe(args.project, _packages(args.packages)).problems
+    if bool(args.project) == bool(args.resume_from):
+        print("stopped: give the project to run, or --from a checkpoint (which knows its project), not both")
+        return 1
+    if args.resume_from:
+        given = [
+            flag
+            for flag, value in [
+                ("--years", args.years),
+                ("--packages", args.packages),
+                ("--no-base", args.no_base),
+                ("--option", args.option),
+                ("--mode", args.mode),
+                ("--until", args.until),
+                ("--run-id", args.run_id),
+            ]
+            if value
+        ]
+        if given:
+            print(
+                f"stopped: {', '.join(given)} cannot go with --from: "
+                "the checkpoint holds the packages, years, options and mode it ran with"
+            )
+            return 1
+    if args.until and (args.years or not args.out):
+        print("stopped: --until saves a checkpoint to --out, and runs the years of the project (not --years)")
+        return 1
+    if args.year and not (args.until or args.resume_after):
+        print("stopped: --year says the year of the step --until stops before, or --resume-after was made in")
+        return 1
+    if args.resume_after and not args.resume_from:
+        print("stopped: --resume-after chooses a checkpoint of the run --from names")
+        return 1
+    if args.until and (args.checkpoint or args.checkpoint_keep):
+        print("stopped: --until saves one checkpoint; --checkpoint saves them as a whole run goes")
+        return 1
+    checkpoint = None
+    if args.resume_from:
+        try:
+            checkpoint = find_checkpoint(args.resume_from, args.resume_after, args.year)
+            folder = _checkpoint_project(checkpoint)
+        except (ValueError, SpecError) as exc:
+            print(f"stopped: {exc}")
+            return 1
+        problems = describe(folder, None).problems
+    else:
+        problems = describe(args.project, _packages(args.packages)).problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
     t = time.perf_counter()
     # choices and reasons go to disk as each step logs them, so memory holds one step;
     # when the run doesn't keep them, they go to a folder that is deleted when it ends
-    scratch = None
+    scratch: str | Path | None = None
     try:
-        project = Project(
-            ProjectDecl.load(args.project),
-            _packages(args.packages),
-            run_id=args.run_id,
-            run_dir=args.out,
-            **_pairs(args.option, "--option"),
-        )
-        if args.out and project.outputs.saved_run:
-            project.log.stream_to(Path(args.out) / "log")
+        mode = args.mode or "micro"
+        if args.resume_from:
+            into = Path(args.out) if args.out else None
+            assert checkpoint is not None
+            project = Project.resume(checkpoint, into)
+            scratch = None if args.out else project.run_dir  # a temporary folder: gone when this ends
+            print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
         else:
-            scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
-            project.log.stream_to(scratch)
-        print(f"running {project.decl.name} ({args.mode})", flush=True)
+            project = Project(
+                ProjectDecl.load(args.project),
+                _packages(args.packages),
+                run_id=args.run_id or "run",
+                run_dir=args.out,
+                **_pairs(args.option, "--option"),
+            )
+            if args.out and project.outputs.saved_run:
+                project.log.stream_to(Path(args.out) / "log")
+            else:
+                scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
+                project.log.stream_to(scratch)
+            print(f"running {project.decl.name} ({mode})", flush=True)
+        every = parse_checkpoint(args.checkpoint, "--checkpoint") if args.checkpoint else project.decl.checkpoint
+        if args.checkpoint_keep:
+            every = replace(every, keep=args.checkpoint_keep)
+        if every.on and not args.until:
+            if args.out:
+                project.checkpoint_to(Path(args.out) / "checkpoints", every.steps, every.keep)
+            elif args.checkpoint:
+                raise SpecError("--checkpoint saves into --out/checkpoints, so --out is needed")
+            else:
+                print("project.yaml asks for checkpoints, which go into --out/checkpoints; none without --out")
         with contextlib.nullcontext() if args.quiet else _show_steps():
-            project.simulate(years=args.years, mode=args.mode, base=not args.no_base)
+            if args.until:
+                project.run_until(args.until, args.year, mode=mode)
+            elif args.resume_from:
+                project.finish()
+            else:
+                project.simulate(years=args.years, mode=mode, base=not args.no_base)
         peak = memory().peak
         held = "" if peak is None else f", {peak / 1e9:.2f} GB peak"
         print(f"done in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows{held}")
         if not args.quiet:
             print(f"slowest: {project.progress.slowest()}")
-        if args.out:
+        if args.until:
+            project.save(args.out)
+            print(f"stopped before {args.until}; checkpoint saved to {args.out}")
+            print(f"carry on with: choicegraph run --from {args.out} --out <folder>")
+        elif args.out:
             project.save(args.out)
             kept = ["the world and the choice log"] if project.outputs.saved_run else []
             kept += [f"{len(project.outputs.tables)} tables"] if project.outputs.tables else []
@@ -160,6 +285,14 @@ def cmd_run(args) -> int:
         if scratch is not None:
             shutil.rmtree(scratch, ignore_errors=True)
     return 0
+
+
+def _checkpoint_project(folder: str | Path) -> str:
+    """The project folder a saved run or checkpoint was made from."""
+    try:
+        return json.loads((Path(folder) / "run.json").read_text())["project"]
+    except (OSError, KeyError):
+        raise ValueError(f"{folder} is not a saved run (it has no run.json)") from None
 
 
 def cmd_explain(args) -> int:
@@ -334,15 +467,57 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.set_defaults(fn=cmd_lint)
 
+    cp = sub.add_parser(
+        "compile", help="build the kernels the project's models need, so that runs start warm; no data is loaded"
+    )
+    cp.add_argument("project")
+    cp.add_argument("--packages")
+    cp.add_argument("--option", action="append", help="project option, name=value (repeatable)")
+    cp.add_argument(
+        "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
+    )
+    cp.add_argument("--list", action="store_true", help="say which kernels there are and compile none")
+    cp.set_defaults(fn=cmd_compile)
+
     r = sub.add_parser("run", help="run the project in its run order")
-    r.add_argument("project")
+    r.add_argument("project", nargs="?", help="the project folder (left out with --from, which knows it)")
     r.add_argument("--years", help="2026-2040 or 2031; default: run.years in project.yaml")
     r.add_argument("--packages")
-    r.add_argument("--mode", choices=["micro", "fractional"], default="micro")
+    r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     r.add_argument("--no-base", action="store_true", help="skip the base-year packages")
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
-    r.add_argument("--run-id", default="run")
+    r.add_argument("--run-id", help="default run")
     r.add_argument("--out", help="folder to save the world and the choice log in")
+    r.add_argument(
+        "--until",
+        metavar="STEP",
+        help="stop before this step and save a checkpoint to --out, to carry on from with --from",
+    )
+    r.add_argument("--year", type=int, help="with --until: the year of the step (default: its package's first year)")
+    r.add_argument(
+        "--checkpoint",
+        metavar="STEPS",
+        help="save a checkpoint to --out/checkpoints after these steps as the run goes: all, none "
+        "or step names a,b (default: checkpoint: in project.yaml, else none)",
+    )
+    r.add_argument(
+        "--checkpoint-keep",
+        choices=["all", "latest"],
+        help="latest leaves only the newest checkpoint folder, for tight disks",
+    )
+    r.add_argument(
+        "--resume-after",
+        metavar="STEP",
+        help="with --from a run's folder: carry on from the checkpoint made after this step "
+        "(--year when it ran in several); left out, from the latest",
+    )
+    r.add_argument(
+        "--from",
+        dest="resume_from",
+        metavar="FOLDER",
+        help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
+        "rest of the run; --out then gets the finished run and the checkpoint is left as it was",
+    )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.set_defaults(fn=cmd_run)
 

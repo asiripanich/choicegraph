@@ -25,7 +25,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import polars as pl
@@ -486,14 +486,18 @@ class World:
         )
 
     # ---------------------------------------------------------------- storage
-    def save(self, folder: str | Path) -> None:
+    def save(self, folder: str | Path, reuse: Any = None) -> None:
         """Every version of every entity, link and measure, one parquet file each.
-        Skims are inputs and are not saved."""
+        Skims are inputs and are not saved. reuse (core.checkpoints.Reuse): a table the checkpoint
+        before saved and a step did not replace is linked to its file, not written again."""
         folder = Path(folder)
         for kind, tables in (("entity", self._rows), ("link", self._links), ("measure", self._measures)):
             (folder / kind).mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
-                df.write_parquet(folder / kind / f"{name}.parquet")
+                if reuse is None:
+                    df.write_parquet(folder / kind / f"{name}.parquet")
+                else:
+                    reuse.table(kind, name, df, folder / kind / f"{name}.parquet", f"{kind}/{name}.parquet")
         (folder / "keys.json").write_text(json.dumps(self._max_key))
 
     @classmethod

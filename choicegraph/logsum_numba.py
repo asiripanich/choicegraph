@@ -6,19 +6,29 @@ skim it needs once, works out the utilities in the NumPy engine's order and writ
 makes no arrays. A value only one alternative uses is worked out only when the
 alternative is available, so the skims of an unavailable mode are never read.
 
-The source is kept in the cache folder (CHOICEGRAPH_CACHE, or choicegraph under the
-user's cache folder) under a name made from its own text, and Numba keeps the machine
-code beside it, so a model compiles once on a machine: about 10 s for a 21-mode nested
-logit, then well under a second to load.
+The source is kept in the kernels folder of the cache (see `_cache`) under a name made
+from its own text, and Numba keeps the machine code in its folder beside it, so a model
+compiles once on a machine: about 10 s for a 21-mode nested logit, then well under a
+second to load.
+
+Numba compiles a kernel when it is first called, for the types of the arrays it is given.
+`kernel` does that first call itself, under a lock on a file beside the source
+(`_cache.lock`), so that scenarios started together on a cold cache compile each kernel
+once: the first compiles, the others wait and load what it saved. A compile that happens
+inside a run is said in the run's log; `warm` does it ahead of a run (`choicegraph compile`).
 """
 
 from __future__ import annotations
 
+import atexit
 import hashlib
 import importlib.util
+import logging
 import os
 import sys
 import tempfile
+import threading
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -26,7 +36,9 @@ from pathlib import Path
 
 import numba
 import numpy as np
+from numba.core.dispatcher import Dispatcher
 
+from . import _cache
 from .expressions import OPERATIONS
 from .logsum_plan import LogsumInputs, LogsumPlan, Value
 
@@ -34,7 +46,7 @@ TOP = -1  # the scope of a value more than one alternative reads
 _ATOMS = ("const", "row", "zone", "coef")
 _MAX_DEPTH = 24  # brackets inside one another in a line of the source, well under Python's limit
 
-_HEADER = '''"""Written by choicegraph.logsum_numba for the model {model!r}; do not edit."""
+_HEADER = '''"""Written by choicegraph.logsum_numba; do not edit."""
 import numpy as np
 from numba import njit
 
@@ -216,50 +228,120 @@ def source(plan: LogsumPlan) -> str:
         indent + "    stranded += 1",
         "    return stranded",
     ]
-    return _HEADER.format(model=plan.model) + "\n".join(lines + tail) + "\n"
+    return _HEADER + "\n".join(lines + tail) + "\n"
 
 
 # ---------------------------------------------------------------- compiling
-def cache_folder() -> Path:
-    """Where kernel sources and their machine code are kept: CHOICEGRAPH_CACHE, or
-    choicegraph under the user's cache folder, or the temporary folder when neither can
-    be written."""
-    home = os.environ.get("CHOICEGRAPH_CACHE") or Path(
-        os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache", "choicegraph"
-    )
-    for folder in (Path(home) / "kernels", Path(tempfile.gettempdir()) / "choicegraph-kernels"):
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryFile(dir=folder):
-                return folder
-        except OSError:
-            continue
-    raise OSError("no folder to keep compiled kernels in; set CHOICEGRAPH_CACHE")
-
-
 _LOADED: dict[str, Callable] = {}
+_READY: set[tuple] = set()  # (kernel, types of its arrays) compiled or loaded by this process
+_LOG = logging.getLogger("choicegraph.run")  # where a run's rows go (core.progress)
+
+
+def _name(text: str) -> str:
+    """The name of the kernel with this source: a hash of the whole text."""
+    return f"{_cache.PREFIX}{hashlib.sha256(text.encode()).hexdigest()[:20]}"
+
+
+def _kernel_path(text: str) -> Path:
+    return _cache.folder() / "kernels" / f"{_name(text)}.py"
+
+
+def _write(path: Path, text: str) -> None:
+    """Keep `text` at `path`, whole or not at all. The folder is the user's alone, so
+    nobody can change the file between the check and the load."""
+    try:
+        if path.read_text() == text:  # only ever run what was written here
+            return
+    except OSError:
+        pass
+    handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")  # new, mode 0600
+    try:
+        with os.fdopen(handle, "w") as out:
+            out.write(text)
+        os.replace(scratch, path)
+    except BaseException:
+        Path(scratch).unlink(missing_ok=True)
+        raise
 
 
 def _load(text: str) -> Callable:
-    digest = hashlib.sha256(text.encode()).hexdigest()[:20]
-    if digest not in _LOADED:
-        name = f"choicegraph_kernel_{digest}"
-        path = cache_folder() / f"{name}.py"
-        if not path.exists() or path.read_text() != text:  # only ever run what was written here
-            scratch = path.with_suffix(f".{os.getpid()}.tmp")
-            scratch.write_text(text)
-            os.replace(scratch, path)
+    path = _kernel_path(text)
+    name = path.stem
+    if name not in _LOADED:
+        _cache.prune_once()
+        _write(path, text)
+        os.utime(path)  # loaded now, for the pruning of kernels nobody loads
         found = importlib.util.spec_from_file_location(name, path)
         assert found is not None and found.loader is not None
         module = importlib.util.module_from_spec(found)
         sys.modules[name] = module  # Numba's cache finds the function by its module
         found.loader.exec_module(module)
-        _LOADED[digest] = module.logsums
-    return _LOADED[digest]
+        _LOADED[name] = module.logsums
+    return _LOADED[name]
 
 
-_POOL: ThreadPoolExecutor | None = None
+def _compile_once(compiled: Callable, name: str, model: str, args: tuple) -> tuple[float, bool]:
+    """Make the kernel ready for arrays of these types, once in this process: the seconds
+    it took, and whether it had to compile (it was not in Numba's cache). Under the lock of
+    the kernel, so that of several processes asking for a new one only the first compiles.
+    A call over no pairs makes Numba compile or load it and scores nothing."""
+    key = (name, tuple(numba.typeof(a) for a in args))
+    if key in _READY or not isinstance(compiled, Dispatcher):  # a plain function: a test's
+        return 0.0, False
+    waited = lambda: _LOG.info("    kernel %s is being compiled by another process; waiting for it", model)
+    with _cache.lock(name, waited):
+        start = time.perf_counter()
+        before = sum(compiled.stats.cache_misses.values())
+        compiled(0, 0, *args)
+        seconds, fresh = time.perf_counter() - start, sum(compiled.stats.cache_misses.values()) > before
+    _READY.add(key)
+    if fresh:
+        _LOG.info(
+            "    compiled the kernel of %s in %.1f s; it is kept, and `choicegraph compile` does this before a run",
+            model,
+            seconds,
+        )
+    return seconds, fresh
+
+
+def _example_arrays(plan: LogsumPlan) -> tuple:
+    """Arrays of the types a run gives the kernel of this plan (see `logsum_plan.inputs`):
+    skims as a store holds them, float32 and read-only."""
+    ints, floats, skim = np.zeros(1, dtype=np.int64), np.zeros((1, 1)), np.zeros((1, 1), dtype=np.float32)
+    skim.flags.writeable = False
+    return ints, ints, ints, ints, ints, floats, floats, floats, (skim,) * len(plan.legs), np.zeros(1)
+
+
+def warm(plan: LogsumPlan) -> tuple[float, bool]:
+    """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
+    run would on its first call: (seconds, whether it was compiled). `choicegraph compile`."""
+    text = source(plan)
+    return _compile_once(_load(text), _name(text), plan.model, _example_arrays(plan))
+
+
+_POOLS: dict[int, ThreadPoolExecutor] = {}  # by thread count, so a pool in use is never resized
+_POOLS_LOCK = threading.Lock()
 _SLICE = 4096, 65536  # pairs a thread takes at a time: enough of them that quick cores take more
+
+
+def _pool(threads: int) -> ThreadPoolExecutor:
+    with _POOLS_LOCK:
+        if threads not in _POOLS:
+            _POOLS[threads] = ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-logsums")
+        return _POOLS[threads]
+
+
+def shutdown() -> None:
+    """Stop the threads the kernels use, after the work they have. A later call starts
+    new ones. Runs when the interpreter exits."""
+    with _POOLS_LOCK:
+        pools = list(_POOLS.values())
+        _POOLS.clear()
+    for pool in pools:
+        pool.shutdown(wait=True)
+
+
+atexit.register(shutdown)
 
 
 def _by_origin(a: LogsumInputs) -> np.ndarray | None:
@@ -285,10 +367,10 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
     (NUMBA_NUM_THREADS): the compiled loop holds no lock, so plain threads each take
     slices of the pairs. A Numba parallel loop cannot take the skims, more than a
     hundred matrices for a model with transit modes."""
-    compiled = _load(source(plan))
+    text = source(plan)
+    compiled, name = _load(text), _name(text)
 
     def run(a: LogsumInputs) -> tuple[np.ndarray, int]:
-        global _POOL
         n, threads = len(a.row), numba.get_num_threads()
         out = np.empty(n)
         # pairs from one origin read the same row of each skim: taken one origin after another,
@@ -296,14 +378,13 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
         order = _by_origin(a) if a.skims and n >= _SLICE[0] else None
         row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
         args = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, out)
+        _compile_once(compiled, name, plan.model, args)
         step = min(max(n // (8 * threads), _SLICE[0]), _SLICE[1])
         if threads == 1 or n <= step:
             stranded = int(compiled(0, n, *args))
         else:
-            if _POOL is None or _POOL._max_workers != threads:
-                _POOL = ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-logsums")
             stranded = int(
-                sum(_POOL.map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
+                sum(_pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
             )
         if order is None:
             return out, stranded

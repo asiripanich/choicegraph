@@ -204,3 +204,79 @@ get the model's own view back:
 
 Not saved: the averaged matrices of a loop, and random streams (a draw depends only on
 the seed, the step and the chooser).
+
+## Carrying on from a checkpoint
+
+A checkpoint can also be run on: the run that results equals one that never stopped, bit
+for bit (the tests compare every table, the choice log and the summaries).
+
+```python
+cg.run_until("accessibility", year=2026, save="runs/ck")
+rest = choicegraph.resume("runs/ck", into="runs/rest").finish()  # the rest of 2026, then later years
+rest.save("runs/rest")
+```
+
+```console
+$ choicegraph run examples/urban --until accessibility --year 2026 --out runs/ck
+$ choicegraph run --from runs/ck --out runs/rest
+```
+
+![A checkpoint, and what a resume checks before it runs on](call-resume.svg)
+
+- **The checkpoint is not touched.** The resume copies the choice log to `into/log`,
+  writes its own skim versions under `into`, and only reads the skim versions the
+  checkpoint holds, so one checkpoint can be resumed again and again, for example with
+  another coefficient file for the steps still to run. Without `into` the rest goes to a
+  temporary folder.
+- **What the saved steps read must be as it was.** A checkpoint records a hash of each
+  file a step it holds the result of read: the spec, the coefficient CSV of the model and
+  of every model it reads (`logsums:`, `sample:`), and the Python modules it names
+  (`prepare: python`, `then:`, a python step). A resume refuses when one changed or is
+  gone, and names the file and the step. Files only steps still to run read may change:
+  that is what a checkpoint is for. A run order or step list that changed before the
+  checkpoint is refused too.
+- **Not covered:** `entities.yaml` and `constants`, and the input data. Changed skims
+  are a warning (the skim versions that are gone or differ), not a refusal.
+- **A checkpoint inside a loop cannot be resumed**, because the loop's earlier iterations
+  are not in the tables. Save the checkpoint before the loop instead: the loop then runs
+  from its start.
+- `finish(mode=None)` runs in the mode the checkpoint ran in. A checkpoint holds no
+  summaries or `outputs: tables:`; they are written when the resumed run is saved.
+
+### Checkpoints as the run goes
+
+A run can save a checkpoint after each step it wants, so any of them can be carried on
+from later. They are off by default.
+
+```console
+$ choicegraph run examples/urban --out runs/base --checkpoint all
+$ choicegraph run examples/urban --out runs/base --checkpoint tour_mode,accessibility --checkpoint-keep latest
+$ choicegraph run --from runs/base --resume-after tour_mode --year 2026 --out runs/what_if
+```
+
+```yaml
+# project.yaml
+checkpoint: all                              # or none, or [tour_mode, accessibility]
+checkpoint: {steps: all, keep: latest}
+```
+
+![Checkpoints share the files a step did not change](call-checkpoints.svg)
+
+- Each is a folder `<out>/checkpoints/<n>_<year>_<package>_<step>/`, the same folder
+  `run_until(save=)` makes, so `choicegraph.load` and `choicegraph.resume` read it.
+  `checkpoint.json` lists what the step wrote and what it linked.
+- **Only what the step changed is written.** A table or choice-log partition the step did
+  not replace is a hard link to the checkpoint before's file (a copy where the disk cannot
+  link), so it costs no disk, and deleting an older checkpoint never harms a newer one.
+  A table is one file, so a step that adds a column to `persons` writes `persons` again;
+  small tables, the time windows and chains of scheduling models and the columns python
+  steps attached are written each time. The run holds the tables of the last checkpoint
+  in memory until the next one, which costs only the columns the step replaced.
+- `--checkpoint-keep latest` deletes each checkpoint when the next is written, for tight
+  disks. What the newest links stays, as those files are its own.
+- `--resume-after STEP` picks the checkpoint made after that step (`--year` when it ran in
+  several years); without it, the latest. A resume is checked as any other (see above).
+- No checkpoint is made inside a loop, in a year once a loop has averaged matrices (they
+  are not saved), or after the run's last step, which is the finished run.
+- Checkpoints need the world and the choice log, so not `outputs: saved_run: false`, and
+  `--out` to put them in. `--until` saves one checkpoint and cannot go with `--checkpoint`.

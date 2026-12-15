@@ -44,7 +44,10 @@ t = tours[tours.tour_category != "atwork"][
         "number_of_participants",
     ]
 ].copy()
-t["destination"] = t["destination"].astype(np.int64)
+# ActivitySim recodes the zones 1..Z to 0..Z-1; the export writes the original ids back,
+# which is what the skims' own zone numbering (1..Z, make_skim_store.py) uses
+t["origin"] = t["origin"].astype(np.int64) + 1
+t["destination"] = t["destination"].astype(np.int64) + 1
 t["out_period"] = per(t["start"]).values
 t["in_period"] = per(t["end"]).values
 t.index.name = "tour_id"
@@ -52,10 +55,12 @@ t.reset_index().to_parquet(f"{out}/tours.parquet", index=False)
 p = persons.loc[persons.index.isin(t.person_id), ["age", "value_of_time", "free_parking_at_work", "is_university"]]
 p.index.name = "person_id"
 p.reset_index().to_parquet(f"{out}/persons.parquet", index=False)
-h = hh.loc[hh.index.isin(t.household_id), ["auto_ownership", "num_workers", "hhsize", "home_zone_id"]]
+h = hh.loc[hh.index.isin(t.household_id), ["auto_ownership", "num_workers", "hhsize", "home_zone_id"]].copy()
+h["home_zone_id"] = h["home_zone_id"].astype(np.int64) + 1
 h.index.name = "household_id"
 h.reset_index().to_parquet(f"{out}/households.parquet", index=False)
 z = lu[["TERMINAL", "TOPOLOGY", "density_index", "PRKCST", "OPRKCST", "area_type"]].copy()
+z.index = z.index + 1
 z.index.name = "zone_id"
 z.reset_index().to_parquet(f"{out}/zones.parquet", index=False)
 if cap:

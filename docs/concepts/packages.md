@@ -71,6 +71,9 @@ sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` 
 
 `outputs:` chooses what `choicegraph run --out` keeps (see [below](#what-a-run-keeps)).
 
+`checkpoint:` saves the run as it goes, so a long run can be carried on from a step
+(`all`, `none` or a list of steps; see [checkpoints](../models/call.md#checkpoints-as-the-run-goes)).
+
 `skims:` maps years to skim stores; each year reads the latest store at or before
 it (see [the skims catalog](../skims.md)).
 

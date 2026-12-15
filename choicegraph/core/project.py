@@ -37,6 +37,7 @@ import importlib.util
 import inspect
 import json
 import shutil
+import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -46,6 +47,7 @@ import polars as pl
 
 from .._yaml import load_yaml
 from ..data import DataError
+from ..kernel_report import collecting
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
 from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
@@ -65,6 +67,9 @@ from .choice import (
     run_named,
 )
 from . import expr as cexpr
+from . import resume as saved_resume
+from .checkpoints import Checkpoint, Writer
+from .checkpoints import parse as parse_checkpoint
 from . import state as saved_state
 from .catalog import build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
@@ -87,7 +92,7 @@ from .log import LOOP_COLUMNS, ChoiceLog
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
-from .reasons import AUTO, Reasons, Scope, link_path, logging_reasons, parse_reasons, resolve_auto
+from .reasons import NONE, Reasons, Scope, link_path, logging_reasons, parse_reasons
 from .store import World
 from .summaries import compute
 
@@ -97,6 +102,7 @@ if TYPE_CHECKING:
 KINDS = ("micro", "fractional")
 SAVED_RUN_OPTION = "outputs.saved_run"  # the run option that sets outputs: saved_run: for one run
 REASONS_OPTION = "log.reasons"  # the run option that sets log: reasons: for one run
+KERNELS_OPTION = "kernels"  # the run option kernels=require: a model with no kernel is an error, not NumPy
 
 
 @dataclass
@@ -113,9 +119,10 @@ class ProjectDecl:
     years: tuple[int, int] | None = None  # first and last simulated year
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> catalog.Entry
-    reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
+    reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
+    checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -153,6 +160,7 @@ class ProjectDecl:
                 _parse_log(raw.get("log"), "project.yaml"),
                 _parse_method(raw.get("method"), "project.yaml"),
                 parse_outputs(raw.get("outputs"), "project.yaml"),
+                parse_checkpoint(raw.get("checkpoint"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -174,10 +182,20 @@ def _parse_method(raw: object, where: str) -> str:
 def _parse_log(raw, where: str) -> Reasons:
     """The log: block of project.yaml: reasons: (all, none, 1%, {households: [...]})."""
     if raw is None:
-        return AUTO
+        return NONE
     if not isinstance(raw, dict) or set(raw) - {"reasons"}:
         raise SpecError(f"{where}: log: takes reasons: (all, none, a percent such as 1%, or {{households: [ids]}})")
     return parse_reasons(raw.get("reasons"), f"{where}: log")
+
+
+def _parse_kernels(raw: object) -> bool:
+    """--option kernels=require: True when a model with no kernel is an error. auto (the
+    default) goes on with NumPy."""
+    if raw is None or str(raw).lower() == "auto":
+        return False
+    if str(raw).lower() == "require":
+        return True
+    raise SpecError(f"--option {KERNELS_OPTION} is require or auto, not {raw!r}")
 
 
 def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
@@ -285,17 +303,20 @@ class Project:
         self.results: dict[tuple[int, str], ChoiceResult] = {}
         self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
+        self._mode = "micro"  # micro or fractional, as the steps run so far ran
+        self._checkpoints: Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
+        self._carried_shadow: Path | None = None  # a resumed checkpoint's shadow_prices/, kept in what is saved next
         self._upto: tuple[int, int, bool] | None = (
             None  # where run_until stopped: (run order position, step, in a loop)
         )
         # --option log.reasons=all sets whose reasons are kept for this run, over project and models
         override = data_options.pop(REASONS_OPTION, None)
         self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
+        self.kernels_required = _parse_kernels(data_options.pop(KERNELS_OPTION, None))
         saved_run = data_options.pop(SAVED_RUN_OPTION, None)  # --option outputs.saved_run=false
         self.outputs = decl.outputs
         if saved_run is not None:
             self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
-        self._auto: Reasons | None = None  # log: reasons: auto, as all or a sample for this world
         self.options = {**decl.options, **data_options}
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build and decl.data:
@@ -400,6 +421,7 @@ class Project:
         if (year, package) not in self._ran:
             self._ran.append((year, package))
         self._upto = None  # a run_until stop is over once steps run another way
+        self._mode = mode
         self.progress.package(pkg, year)
         return pkg
 
@@ -422,9 +444,24 @@ class Project:
             if result is not None:
                 out.append(result)
             i += 1
+            if self._checkpoints is not None:
+                self._checkpoints.after(pkg, year, i)
         if loop is not None:
             out += self._run_loop(pkg, loop, year, mode, hold=stop)
         return out
+
+    def checkpoint_to(
+        self, folder: str | Path, steps: str | list[str] | tuple[str, ...] = "all", keep: str = "all"
+    ) -> "Project":
+        """Save a checkpoint into folder after each step wanted as the run goes: "all", or the
+        labels of some steps. Each is a folder choicegraph.resume reads, and a table the step did
+        not replace is linked to the checkpoint before's file, not written again (core.checkpoints).
+        keep="latest" leaves only the newest folder. "none" stops checkpointing."""
+        spec = parse_checkpoint(
+            {"steps": list(steps) if isinstance(steps, tuple) else steps, "keep": keep}, "checkpoint"
+        )
+        self._checkpoints = Writer(self, Path(folder), spec) if spec.on else None
+        return self
 
     def run_order(self) -> list[tuple[int, str]]:
         """(year, package) in the order simulate() runs them."""
@@ -450,6 +487,7 @@ class Project:
         choicegraph.load(folder).model(name) later calls the model as it stood: a checkpoint."""
         pkg, step = self.step(name, models_only=False)
         at = pkg.steps.index(step)
+        self._mode = mode
         year = year if year is not None else self._default_year(pkg.name)
         order = self.run_order()
         if (year, pkg.name) not in order:
@@ -488,6 +526,39 @@ class Project:
             self.save(save)
         return self
 
+    def finish(self, mode: str | None = None) -> "Project":
+        """Run on from where run_until stopped, or from a resumed checkpoint: the rest of that
+        package, then every later package and year in run order, as simulate() runs them, in the
+        mode the steps before ran in unless mode says another.
+
+        A project stopped inside a loop cannot go on, as the loop's earlier iterations are not
+        in the tables; resume from a step before the loop."""
+        state = self._upto
+        if state is None:
+            raise SpecError("finish: the project is not stopped before a step (run_until, or choicegraph.resume)")
+        order = self.run_order()
+        k, at, in_loop = state
+        mode = mode or self._mode
+        if in_loop:
+            pkg = self.declarations.packages[order[k][1]]
+            raise SpecError(
+                f"finish: stopped inside a loop before {pkg.steps[at].label}, whose earlier iterations are not "
+                f"in the tables; stop (or resume) before the loop instead"
+            )
+        for j, (year, name) in enumerate(order):
+            if j < k:
+                continue
+            pkg = self.declarations.packages[name]
+            first = 0
+            if j == k:
+                first = at
+                self._matrices = {m: v for m, v in self._matrices.items() if m[0] == year}
+            else:
+                self._begin(name, year, mode)
+            self._run_steps(pkg, year, mode, first, len(pkg.steps))
+            self._upto = None
+        return self
+
     def _default_year(self, package: str) -> int:
         years = [y for y, p in self.run_order() if p == package]
         if not years:
@@ -496,7 +567,7 @@ class Project:
 
     def reasons_setting(self, step: StepDecl) -> Reasons:
         """Whose reasons a model step logs: --option log.reasons, else the model's own
-        reasons:, else project.yaml's log: reasons:, with auto settled on this world."""
+        reasons:, else project.yaml's log: reasons:, else none."""
         model = self.compiled(step)[0]
         own = (
             model.spec.reasons
@@ -505,22 +576,18 @@ class Project:
             if isinstance(model, ChoiceModel)
             else None
         )
-        setting = self.reasons_override or own or self.decl.reasons
-        if setting.mode == "auto":
-            if self._auto is None:
-                self._auto = resolve_auto(setting, self.world, self.decl.base_year)
-            setting = self._auto
-        return setting
+        return self.reasons_override or own or self.decl.reasons
 
     def reasons_scope(self, step: StepDecl, year: int) -> Scope:
         return Scope(self.reasons_setting(step), self.world, year)
 
     def _run_logged(self, pkg: PackageDecl, i: int, year: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.progress)."""
-        with self.progress.step(pkg, i, year) as row:
+        with self.progress.step(pkg, i, year) as row, collecting(self.kernels_required) as engines:
             result = self._run_step(pkg, pkg.steps[i], year, mode)
             if result is not None:
                 row["rows"] = len(result.keys)
+            row.update(engines.row())
         return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, year: int, mode: str) -> ChoiceResult | None:
@@ -1097,18 +1164,20 @@ class Project:
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
     # ---------------------------------------------------------------- storage
-    def save(self, folder: str | Path) -> Path:
+    def save(self, folder: str | Path, reuse: Any = None) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as summaries/<name>.csv, each step's time and memory as steps.csv,
         and the tables outputs: names. With outputs: saved_run: false, the world and
         the choices are left out. Shadow prices always go in
-        shadow_prices/<model>_<year>.parquet, for a later run to start from."""
+        shadow_prices/<model>_<year>.parquet, for a later run to start from.
+        reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
+        change are linked to its files and not written again."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if self.outputs.saved_run:
-            self.world.save(folder / "world")
-            self.log.save(folder / "log")
+            self.world.save(folder / "world", reuse)
+            self.log.save(folder / "log", link=reuse is not None)
         else:
             if (folder / "world").exists():  # an earlier run's, which this one replaces
                 shutil.rmtree(folder / "world")
@@ -1136,10 +1205,17 @@ class Project:
         )
         if self.progress.rows:  # none in a run that was loaded
             self.progress.frame().write_csv(folder / "steps.csv")
+        if self._carried_shadow is not None:  # the prices of steps the checkpoint ran before this run took over
+            (folder / "shadow_prices").mkdir(exist_ok=True)
+            for f in self._carried_shadow.glob("*.parquet"):
+                if f.parent.resolve() != (folder / "shadow_prices").resolve():
+                    shutil.copy2(f, folder / "shadow_prices" / f.name)
         for (year, model), result in self.results.items():
             if result.shadow is not None:
                 (folder / "shadow_prices").mkdir(exist_ok=True)
                 result.shadow.write_parquet(folder / "shadow_prices" / f"{model}_{year}.parquet")
+        if self._upto is not None:  # a checkpoint: summaries and tables: need a finished run
+            return folder
         write_tables(self, self.outputs, folder)
         tables = self.summaries()
         if tables:
@@ -1151,9 +1227,50 @@ class Project:
     @classmethod
     def load(cls, folder: str | Path) -> "Project":
         """A saved run, ready to query and to call a model of (cg.model). The tables, the choice
-        log, the columns steps attached, time windows and the skim versions it wrote come back;
-        it cannot run on yet."""
+        log, the columns steps attached, time windows and the skim versions it wrote come back.
+        To carry on from a checkpoint use resume."""
+        return cls._open(Path(folder), None, None)[0]
+
+    @classmethod
+    def resume(cls, folder: str | Path, into: str | Path | None = None) -> "Project":
+        """A project that carries on from a checkpoint (run_until(name, save=folder)): finish()
+        runs the rest of it, and the result equals a run that never stopped.
+
+        The checkpoint stays as it was, so it can be resumed again: the choice log is copied to
+        into/log and the run writes there, with its skim versions (into: a new temporary folder when
+        left out), and the skim versions the checkpoint holds are read from where they were written, never deleted.
+        A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
+        Python module) is refused, naming the file and the step; core.resume says what is covered."""
         folder = Path(folder)
+        temporary = into is None
+        into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
+        if into.resolve() == folder.resolve():
+            raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
+        try:
+            project, meta = cls._open(folder, into, into / "log")
+            if project._upto is None:
+                raise SpecError(
+                    f"cannot resume {folder}: it is a finished run, with nothing left to run. "
+                    f"run_until(name, save=folder) saves a checkpoint to resume"
+                )
+            if project._upto[2]:
+                pkg = project.declarations.packages[project.run_order()[project._upto[0]][1]]
+                raise SpecError(
+                    f"cannot resume {folder}: it stopped inside a loop before {pkg.steps[project._upto[1]].label}, "
+                    f"whose earlier iterations are not in the tables. Save a checkpoint before the loop and "
+                    f"resume that: the loop then runs from its start"
+                )
+            saved_resume.check(project, meta["state"], folder)
+        except Exception:
+            if temporary:
+                shutil.rmtree(into, ignore_errors=True)
+            raise
+        project._mode = meta["state"].get("mode", "micro")
+        project._carried_shadow = folder / "shadow_prices" if (folder / "shadow_prices").exists() else None
+        return project
+
+    @classmethod
+    def _open(cls, folder: Path, run_dir: Path | None, log_to: Path | None) -> "tuple[Project, dict]":
         meta = json.loads((folder / "run.json").read_text())
         if not meta["saved_run"]:
             raise DataError(
@@ -1161,7 +1278,12 @@ class Project:
                 f"its tables, summaries and matrices are in the folder"
             )
         project = cls(
-            ProjectDecl.load(meta["project"]), meta["packages"], meta["run_id"], build=False, **meta["options"]
+            ProjectDecl.load(meta["project"]),
+            meta["packages"],
+            meta["run_id"],
+            build=False,
+            run_dir=run_dir,
+            **meta["options"],
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         project.world = World.load(folder / "world", project.declarations)
@@ -1173,13 +1295,19 @@ class Project:
             )
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
-        project.log = ChoiceLog.load(folder / "log")
+        log = folder / "log"
+        if log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
+            if log_to.exists():
+                shutil.rmtree(log_to)
+            shutil.copytree(log, log_to)
+            log = log_to
+        project.log = ChoiceLog.load(log)
         project.log.world = project.world
         project._saved_from = folder  # the folder a call reads the run's shadow prices from
         for v in meta["views"]:
             project._views.setdefault((v["year"], v["entity"]), {})[v["column"]] = (v["model"], v["label"])
         saved_state.read(project, folder, meta)
-        return project
+        return project, meta
 
 
 @dataclass
@@ -1553,6 +1681,12 @@ class _LoopState:
 def load(folder: str | Path) -> Project:
     """A run saved with Project.save or `choicegraph run --out`."""
     return Project.load(folder)
+
+
+def resume(folder: str | Path, into: str | Path | None = None) -> Project:
+    """A project that carries on from a checkpoint saved with run_until(name, save=folder):
+    .finish() runs the rest and equals a run that never stopped. See Project.resume."""
+    return Project.resume(folder, into)
 
 
 def lookup_probabilities(df: pl.DataFrame, lookup: Lookup, where: str, choosers: str) -> pl.DataFrame:

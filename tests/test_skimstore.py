@@ -1,14 +1,10 @@
 """Skim store: conversion from OMX, lazy float32 access, engine wiring."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
-from toy_data import build_context  # noqa: E402
+from toy_data import SPECS, build_context
 
 from choicegraph import (
     DataContext,
@@ -20,11 +16,10 @@ from choicegraph import (
     convert_omx,
     export_omx,
     load_spec,
-)  # noqa: E402
-from choicegraph.skimstore import store_digest, sync_store  # noqa: E402
+)
+from choicegraph.skimstore import store_digest, sync_store
 
 h5py = pytest.importorskip("h5py")
-EX = Path(__file__).parents[1] / "examples"
 
 
 def _write_omx(path, mats, zones, mapping="zone_number", dtype=np.float64):
@@ -196,19 +191,18 @@ def test_memory_plan_and_prefetch(omx, tmp_path):
         s.memory_plan(names={"NOPE"})
 
 
-def test_skims_open_detects_a_store_and_engine_results_are_unchanged(tmp_path):
+def test_store_and_in_memory_skims_give_the_same_engine_results(tmp_path):
     ctx = build_context(n_tours=300)
     zones = ctx.skims.zone_ids
     with SkimStoreWriter(tmp_path / "store", zones, dtype="float64") as w:
         for (n, p), m in ctx.skims._m.items():
             w.add(n, p, m)
-    store = Skims.open(tmp_path / "store")
-    assert isinstance(store, SkimStore)
+    store = SkimStore.open(tmp_path / "store")
     ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, store, ctx.zones)
-    mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     a, b = mode.bind(ctx).probabilities(), mode.bind(ctx2).probabilities()
     assert np.abs(a - b).max() < 1e-12
-    dest = compile_model(load_spec(EX / "specs/work_destination.yaml"), submodels={"tour_mode": mode})
+    dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
     assert np.abs(dest.bind(ctx).probabilities() - dest.bind(ctx2).probabilities()).max() < 1e-12
 
 
@@ -218,7 +212,7 @@ def test_float32_store_changes_probabilities_negligibly(tmp_path):
         for (n, p), m in ctx.skims._m.items():
             w.add(n, p, m)
     ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(tmp_path / "store"), ctx.zones)
-    mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     assert np.abs(mode.bind(ctx).probabilities() - mode.bind(ctx2).probabilities()).max() < 1e-6
 
 
@@ -249,7 +243,7 @@ def _store_ctx(tmp_path, **kw):
 
 def test_binding_reads_only_the_declared_skims_up_front(tmp_path):
     ctx, store, ctx2 = _store_ctx(tmp_path)
-    mode = compile_model(load_spec(EX / "specs/tour_mode.yaml"))
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     declared = {r.name for r in mode.spec.requires() if r.ns in ("od", "do", "od_back", "do_out", "dp")}
     am = ctx2.table("tours").filter(pl.col("period") == "AM")
     mode.bind(ctx2, am)
@@ -263,7 +257,7 @@ def test_binding_reads_only_the_declared_skims_up_front(tmp_path):
 
 def test_prefetch_can_be_switched_off(tmp_path):
     _, store, ctx2 = _store_ctx(tmp_path, prefetch="off")
-    compile_model(load_spec(EX / "specs/tour_mode.yaml")).bind(ctx2)
+    compile_model(load_spec(SPECS / "tour_mode.yaml")).bind(ctx2)
     assert not store._warm
     with pytest.raises(DataError, match="prefetch must be"):
         SkimStore(tmp_path / "store", prefetch="always")

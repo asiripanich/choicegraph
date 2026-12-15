@@ -1,17 +1,12 @@
 """Data layer (Polars): ID lookups, relations, memory-mapped skims."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from choicegraph import DataError, Skims  # noqa: E402
-from toy_data import build_context  # noqa: E402
+from choicegraph import DataError
+from toy_data import build_context
 
 
 def test_relations_resolve_through_id_columns_not_row_order():
@@ -37,13 +32,3 @@ def test_positions_are_the_rows_of_the_ids_whatever_their_type():
             ctx.positions("zones", np.array([ids[0], missing]))
     twice = ctx.with_table("zones", pl.concat([zones, zones[:2]]))
     assert twice.positions("zones", ids[:3]).tolist() == [0, 1, 2]  # the first row of an id
-
-
-def test_skims_round_trip_through_memory_mapped_files(tmp_path):
-    ctx = build_context(n_tours=10)
-    ctx.skims.save(tmp_path / "skims")
-    opened = Skims.open(tmp_path / "skims")
-    m = opened.matrix("car_time", "AM")
-    assert isinstance(m, np.memmap) and not m.flags.writeable
-    o, d = np.array([101, 105]), np.array([108, 101])
-    assert np.allclose(opened.lookup("car_time", o, d, "AM"), ctx.skims.lookup("car_time", o, d, "AM"))

@@ -1,22 +1,17 @@
 """sample: a destination model chooses among a sample of zones drawn from a simpler
 model, with ActivitySim's correction min(log(pick_count / prob), 60)."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from choicegraph import SpecError, compile_model, parse_spec  # noqa: E402
-from choicegraph.data import DataError  # noqa: E402
-from choicegraph.engine import SAMPLE_KEY  # noqa: E402
-from choicegraph.rng import RandomStreams  # noqa: E402
-from choicegraph.spec import load_sample_spec, load_spec  # noqa: E402
-from toy_data import build_context  # noqa: E402
+from choicegraph import SpecError, compile_model, parse_spec
+from choicegraph.data import DataError
+from choicegraph.engine import SAMPLE_KEY
+from choicegraph.rng import RandomStreams
+from choicegraph.spec import load_sample_spec, load_spec
+from toy_data import build_context
 
 OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
 PLACE = ["log(dest.jobs)", "p.b_dist * od.dist"]

@@ -128,3 +128,18 @@ def test_lint_names_a_badly_written_skim(tmp_path):
 def test_lint_finds_a_written_skim_the_step_does_not_name(tmp_path):
     problems = describe(project(tmp_path, name="bus_ivt")).problems
     assert any("writes skim bus_ivt (skims.bus_ivt)" in p for p in problems)
+
+
+def test_versions_reopened_from_a_saved_run_are_never_deleted_by_the_catalog_that_reopened_them(base, tmp_path):
+    first = SkimCatalog()
+    first.add(2026, SkimSource(store=base.folder))
+    held = write(tmp_path / "iter_1", {("CAR_TIME", "AM"): 101})
+    first.add_version(2026, held)
+    again = SkimCatalog()
+    again.add(2026, SkimSource(store=base.folder))
+    assert again.reopen(first.version_records()) == []
+    for i in (2, 3, 4):  # more than it keeps
+        again.add_version(2026, write(tmp_path / f"new_{i}", {("CAR_TIME", "AM"): 100 + i}))
+    assert [v.iteration for v in again.versions(2026)] == [3, 4]
+    assert held.exists()  # the saved run's folder, which a later resume needs again
+    assert not (tmp_path / "new_2").exists()  # one this catalog wrote itself

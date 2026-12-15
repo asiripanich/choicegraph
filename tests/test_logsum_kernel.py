@@ -5,26 +5,21 @@ The quick tests run the generated source as plain Python, which needs no compili
 uses numpy's own exp and log, so they ask for the engine's numbers exactly. The slow
 tests compile it with Numba."""
 
+import stat
 import sys
 import types
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from per_alternative import per_alternative  # noqa: E402
+from choicegraph import RandomStreams, compile_model, load_spec, parse_spec
+from choicegraph import _cache, engine, logsum_numba
+from choicegraph.data import DataContext, DataError, Skims
+from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums
+from toy_data import SPECS, build_context
 
-from choicegraph import RandomStreams, compile_model, load_spec, parse_spec  # noqa: E402
-from choicegraph import engine, logsum_numba  # noqa: E402
-from choicegraph.data import DataContext, DataError, Skims  # noqa: E402
-from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums  # noqa: E402
-from toy_data import build_context  # noqa: E402
-
-SPECS = ROOT / "examples" / "specs"
 OD = {
     "orig": "chooser.home_zone",
     "dest": "chooser.dest_zone",
@@ -79,17 +74,11 @@ def _by_numpy(model, ctx, tours, zone_ids, row, zone):
     return model.bind(ctx, pairs, apply_filter=False).logsums()
 
 
+A_Z = {"alternatives": ["a", "z"], "attributes": {"a": {"is_a": 1}, "z": {"is_z": 1}}}  # a term for one: is_a * ...
+
+
 def _model(utilities, coefficients=None, **extra):
-    spec = parse_spec(
-        {
-            "model": "m",
-            "unit": "tours",
-            "od": OD,
-            "alternatives": list(utilities),
-            **per_alternative({a: u if isinstance(u, list) else [u] for a, u in utilities.items()}),
-            **extra,
-        }
-    )
+    spec = parse_spec({"model": "m", "unit": "tours", "od": OD, "utilities": utilities, **extra})
     return compile_model(spec, {"b": 0.1} if coefficients is None else coefficients)
 
 
@@ -105,7 +94,7 @@ def test_plan_sorts_values_by_what_they_vary_with():
 
 
 def test_plan_keeps_the_four_legs_apart():
-    m = _model({"a": "p.b * (od.asym + do.asym + od_back.asym + do_out.asym)", "z": "0 * p.b"})
+    m = _model(["is_a * p.b * (od.asym + do.asym + od_back.asym + do_out.asym)"], **A_Z)
     assert set(plan_logsums(m.spec).legs) == {Leg("asym", *LEGS[ns]) for ns in LEGS}
 
 
@@ -149,23 +138,22 @@ def test_kernel_gives_the_engines_logsums(ctx, plain):
 
 def test_every_operation_reads_as_the_engine_reads_it(ctx, plain):
     m = _model(
-        {
-            "a": [
-                "p.b * where(od.asym > 10 and not (do.asym < 5 or chooser.x > 1), od.dist, -do.dist)",
-                "p.b * min(od.asym, do.asym, 12, chooser.x * od.dist)",
-                "p.b * max(od.dist - 3, 0) ** 2",
-                "p.b * clip(od.asym - do.asym, -4, chooser.x + 5)",
-                "p.b * abs(od.asym - 15) / (1 + sqrt(do.asym))",
-                "p.b * log(1 + od.dist * dest.jobs / 1000)",
-                "p.b * exp(-od.dist / 10) * (2 < od.dist <= 9)",
-                "p.b * boxcox(od.asym, 0.5)",
-                "p.b * boxcox(do.asym, 0)",
-                "p.b * (dest.is_cbd in [1, 3]) * (dest.is_cbd not in [0]) * od.dist",
-                "p.b * ((od.dist != do.dist) + (od.dist == od_back.dist) + (od.asym >= do_out.asym))",
-                "p.b * od.dist / (dest.is_cbd * chooser.x)",  # a division by zero: inf or nan, as in numpy
-            ],
-            "z": ["p.b * dest.parking_cost * hh.income_k"],
-        }
+        [
+            "is_a * p.b * where(od.asym > 10 and not (do.asym < 5 or chooser.x > 1), od.dist, -do.dist)",
+            "is_a * p.b * min(od.asym, do.asym, 12, chooser.x * od.dist)",
+            "is_a * p.b * max(od.dist - 3, 0) ** 2",
+            "is_a * p.b * clip(od.asym - do.asym, -4, chooser.x + 5)",
+            "is_a * p.b * abs(od.asym - 15) / (1 + sqrt(do.asym))",
+            "is_a * p.b * log(1 + od.dist * dest.jobs / 1000)",
+            "is_a * p.b * exp(-od.dist / 10) * (2 < od.dist <= 9)",
+            "is_a * p.b * boxcox(od.asym, 0.5)",
+            "is_a * p.b * boxcox(do.asym, 0)",
+            "is_a * p.b * (dest.is_cbd in [1, 3]) * (dest.is_cbd not in [0]) * od.dist",
+            "is_a * p.b * ((od.dist != do.dist) + (od.dist == od_back.dist) + (od.asym >= do_out.asym))",
+            "is_a * p.b * od.dist / (dest.is_cbd * chooser.x)",  # a division by zero: inf or nan, as in numpy
+            "is_z * p.b * dest.parking_cost * hh.income_k",
+        ],
+        **A_Z,
     )
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
@@ -179,10 +167,11 @@ def test_every_operation_reads_as_the_engine_reads_it(ctx, plain):
 def test_nests_of_eight_or_more_add_up_in_numpys_order(ctx, plain):
     """numpy's sum adds eight or more numbers in pairs; the kernel adds them the same way."""
     names = [f"a{k}" for k in range(19)]
-    utilities = {name: f"p.b * od.asym * {1 + k / 7}" for k, name in enumerate(names)}
+    utilities = ["p.b * od.asym * k"]
+    own = {"alternatives": names, "attributes": {name: {"k": 1 + k / 7} for k, name in enumerate(names)}}
     scale = pl.DataFrame({"name": ["b", "mu"], "index": ["*", "big"], "value": [0.37, 0.6]})
-    nested = _model(utilities, scale, nests={"big": names[:11], "root": ["big", *names[11:]]})
-    flat = _model(utilities, {"b": 0.37})
+    nested = _model(utilities, scale, nests={"big": names[:11], "root": ["big", *names[11:]]}, **own)
+    flat = _model(utilities, {"b": 0.37}, **own)
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
     for m in (nested, flat):
@@ -192,7 +181,9 @@ def test_nests_of_eight_or_more_add_up_in_numpys_order(ctx, plain):
 
 @pytest.mark.filterwarnings("ignore:divide by zero")  # the plain kernel's log of no alternatives
 def test_a_chooser_with_no_alternative_is_reported(ctx, plain):
-    m = _model({"a": "p.b * od.dist", "z": "p.b * do.dist"}, availability={"a": "od.dist < 0", "z": "chooser.x > 9"})
+    m = _model(
+        ["is_a * p.b * od.dist", "is_z * p.b * do.dist"], availability={"a": "od.dist < 0", "z": "chooser.x > 9"}, **A_Z
+    )
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
     with pytest.raises(DataError, match="m: 960 choosers have no available alternative, e.g. ids"):
@@ -200,7 +191,7 @@ def test_a_chooser_with_no_alternative_is_reported(ctx, plain):
 
 
 def test_a_model_without_a_plan_has_no_kernel(ctx, plain):
-    m = _model({"a": "p.b * dp.dist", "z": "0 * p.b"}, od={**OD, "primary": "chooser.home_zone"})
+    m = _model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
     assert m.kernel_logsums(ctx, tours, row, zone_ids, zone) is None
@@ -245,7 +236,8 @@ def test_destination_model_reads_the_kernels_logsums(ctx, plain, monkeypatch):
 def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
     """The same source through Numba, on every thread, kept in the cache folder. Numba's
     exp and log are the C library's, numpy's may be its own, so the match is to rounding."""
-    monkeypatch.setenv("CHOICEGRAPH_CACHE", str(tmp_path))
+    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)  # a folder of its own for the source it writes
+    (tmp_path / "kernels").mkdir()
     monkeypatch.setattr(logsum_numba, "_SLICE", (64, 64))  # several slices, so the threads run
     monkeypatch.setattr(logsum_numba, "_LOADED", {})  # another test may have loaded this kernel
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
@@ -256,11 +248,11 @@ def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
     np.testing.assert_allclose(got, want, rtol=1e-13)
     (kept,) = (tmp_path / "kernels").glob("choicegraph_kernel_*.py")
     assert kept.read_text() == logsum_numba.source(plan_logsums(mode.spec))
+    assert stat.S_IMODE(kept.stat().st_mode) == 0o600
 
 
 @pytest.mark.slow
-def test_choices_do_not_change_with_the_kernel(monkeypatch, tmp_path):
-    monkeypatch.setenv("CHOICEGRAPH_CACHE", str(tmp_path))
+def test_choices_do_not_change_with_the_kernel(monkeypatch):
     micro = build_context(n_tours=1500)
     chosen = {}
     for name, pairs in (("kernel", 0), ("numpy", 10**9)):
@@ -289,3 +281,55 @@ def test_pairs_are_taken_origin_by_origin():
     mixed = g.permutation(row)  # not chooser by chooser: the pairs themselves are sorted
     assert np.array_equal(logsum_numba._by_origin(pairs(mixed, orig)), np.argsort(orig[mixed], kind="stable"))
     assert logsum_numba._by_origin(pairs(row, np.sort(orig))) is None  # in order already
+
+
+# ---------------------------------------------------------------- small fixes
+def test_a_value_over_a_nullable_column_plans_and_matches_numpy(ctx, plain):
+    """A boolean column with nulls reaches an expression as objects holding numbers."""
+    tours = ctx.table("tours")
+    flag = pl.Series("flag", [None if k % 3 == 0 else bool(k % 2) for k in range(tours.height)], dtype=pl.Boolean)
+    with_flag = DataContext(
+        {**ctx.tables, "tours": tours.with_columns(flag)}, ctx.ids, ctx.relations, ctx.skims, ctx.zones
+    )
+    m = _model(["is_a * p.b * (not chooser.flag) * od.asym", "is_z * p.b * where(not chooser.flag, do.asym, 2)"], **A_Z)
+    tours = with_flag.table("tours")
+    zone_ids, row, zone = _every_pair(with_flag, tours.height)
+    got = m.kernel_logsums(with_flag, tours, row, zone_ids, zone)
+    assert got is not None
+    with np.errstate(all="ignore"):
+        want = _by_numpy(m, with_flag, tours, zone_ids, row, zone)
+    np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12, equal_nan=True)
+
+
+def test_a_null_itself_is_refused_where_it_would_read_as_a_number(ctx):
+    tours = ctx.table("tours")
+    flag = pl.Series("flag", [None if k % 3 == 0 else bool(k % 2) for k in range(tours.height)], dtype=pl.Boolean)
+    with_flag = DataContext(
+        {**ctx.tables, "tours": tours.with_columns(flag)}, ctx.ids, ctx.relations, ctx.skims, ctx.zones
+    )
+    m = _model(["is_a * p.b * where(chooser.flag, od.dist, 1)", "is_z * p.b * 0"], **A_Z)
+    zone_ids, row, zone = _every_pair(with_flag, with_flag.table("tours").height)
+    assert m.kernel_logsums(with_flag, with_flag.table("tours"), row, zone_ids, zone) is None
+
+
+def test_text_in_a_value_is_still_refused():
+    m = _model(["is_a * p.b * where(od.dist > 1, chooser.purpose, 'x')", "is_z * p.b * 0"], **A_Z)
+    with pytest.raises(NotPlanned, match="not a number|text"):
+        plan_logsums(m.spec)
+
+
+def test_two_names_for_one_spec_share_one_source():
+    def plan(name):
+        spec = {
+            "model": name,
+            "unit": "tours",
+            "od": OD,
+            "utilities": ["is_a * p.b * od.dist", "is_z * p.b * 0"],
+            **A_Z,
+        }
+        return plan_logsums(parse_spec(spec))
+
+    one, two = plan("trip_mode_out"), plan("trip_mode_back")
+    assert one.model != two.model
+    assert logsum_numba.source(one) == logsum_numba.source(two)
+    assert "trip_mode" not in logsum_numba.source(one)

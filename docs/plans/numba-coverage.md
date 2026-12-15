@@ -5,7 +5,7 @@ Status: plan, 2026-12-15. Nothing here is built yet except the measurement scrip
 its own. Delete a step from this file when its pull request merges, and delete the file
 when the last one does.
 
-Decided by Em on 2026-12-15: reasons are not logged unless a run asks for them (step A0),
+Decided by Em on 2026-12-15: reasons are not logged unless a run asks for them (done),
 and the kernel for models over an alternatives table (B2) is built before the one for
 mode choice (B1). [Order](#order) has the sequence.
 
@@ -138,7 +138,7 @@ These hold for the kernel that exists. Keep them in every step.
 
 1. **The NumPy engine is the reference.** A kernel gives the engine's numbers to
    rounding, in the engine's order of work. A model or a value the plan does not cover
-   runs in NumPy, and the run says so (step A4). Never change a result to make a kernel
+   runs in NumPy, and the run says so (the `engine` column of `steps.csv`). Never change a result to make a kernel
    possible.
 2. **Source comes from the spec's structure only.** No data, no coefficient values and
    no model name in the generated source, so one compile serves every scenario,
@@ -185,7 +185,6 @@ quick tests pass. Speed and memory are read from the same two runs. Record the t
 
 ```mermaid
 flowchart LR
-    A0[A0 reasons off<br/>by default] --> B2
     A1[A1 three<br/>small fixes] --> A2[A2 logsums for rows<br/>with their own ends]
     A1 --> A6[A6 shorter<br/>compiles]
     A4[A4 say which<br/>engine ran] --> A5[A5 compile before<br/>the scenarios]
@@ -196,54 +195,14 @@ flowchart LR
     B2 --> A3[A3 reasons for a<br/>sample of choosers]
 ```
 
-A0, A1 and A4 touch different files and can start together. A2 and A6 follow A1. B2 is
+A1 and A4 touch different files and can start together. A2 and A6 follow A1. B2 is
 the first kernel: its plan (the first of its two pull requests) adds code and changes
 none, so it can be written while A1, A2 and A4 are in review, and its kernel lands after
 them. B1 and B3 follow B2 one at a time, because both change `_accumulate` and the
 source writer: B3 first if scheduling is the larger step left on the run that matters,
-B1 first if mode choice is. A3 and A5 can go at any point after what they need.
+B1 first if mode choice is. A3 can go at any point after what it needs.
 
 ### Phase A: reach and visibility, no new kernel
-
-**A0. Reasons are kept only when a run asks.** Size S. No dependency.
-
-- Today a run with no `log: reasons:` keeps every chooser's reasons up to 100,000
-  households and a 1% sample above (`core/reasons.py`: `AUTO`, `AUTO_ALL`,
-  `resolve_auto`). Working reasons out is NumPy work on every term of every chooser, and
-  a run that nobody will `explain` pays for it. Make the default `none` and remove the
-  `auto` mode; `all`, a percent, and ids stay as they are, in `project.yaml`, in a
-  model's spec and as `--option log.reasons=`.
-- `choicegraph explain` on choices with no reasons already says none were kept. Make it
-  say how to get them: the `--option log.reasons="{households: [ids]}"` line for the
-  households asked about.
-- A model run on its own, outside a project (`reasons.keep_mask` returns `None`), keeps
-  explaining everyone: that is a person looking at one model.
-- Tests that read reasons from a default run set `reasons: all` in their project. Docs:
-  `docs/concepts/choice-log.md`, `docs/cli.md`, the module text of `core/reasons.py`,
-  the schema description.
-- Acceptance: a default run of the MTC project writes no reasons table and its choices
-  equal a `log.reasons=all` run's. Sample area with 50,000 households, default settings
-  on both sides: all steps at least 10% quicker and the most memory held at least 30%
-  lower than on main. (One run each on an earlier commit of main: 101.5 s and 2.42 GB
-  with everyone's reasons, 86.7 s and 1.29 GB with none.) No change when
-  `log.reasons=none` is given on both sides.
-
-**A1. Three small fixes.** Size S. No dependency.
-
-- `logsum_plan._as_floats` refuses any array whose type is not a number. A column with
-  nulls read through `not` or `where` arrives as Python objects that are all numbers.
-  Convert an object array with `astype(float)` and refuse only if that fails.
-- `BoundModel.contrasts` works every term out again even when `rows` is empty. Return
-  `{}` first. With no reasons kept (the default after A0), a model over an alternatives
-  table pays for its terms twice today.
-- Take the model's name out of `logsum_numba._HEADER`, so two models with one spec share
-  a kernel.
-- Tests: a row value over a nullable boolean column plans and matches NumPy; the source
-  of one spec under two names is identical; `contrasts` with no rows evaluates no term
-  (count calls to `_term_values`).
-- Acceptance: parity. `trip_mode_out` runs in the kernel on the MTC project. Sample area
-  with 50,000 households: non-mandatory tour frequency at least 10% quicker (the spike,
-  which has A2 too: 7.0 s to 5.8 s).
 
 **A2. Kernel logsums for rows that carry their own origin and destination.** Size S.
 After A1.
@@ -279,41 +238,6 @@ if runs that keep a sample's reasons are in use by then; skip it otherwise.
   shadow prices; `_term_values` is not called on the full chooser set.
 - Acceptance: parity with `log.reasons=1%` (reasons tables equal too). Sample area with
   50,000 households and `log.reasons=1%`: all steps within 5% of the default run.
-
-**A4. Say which engine ran, and why.** Size M. No dependency.
-
-- A refusal is silent today: the `PRKCST` one went unseen until a probe traced it. Give
-  each model step in `steps.csv` and the run log an `engine` column: `kernel`, `numpy`
-  or `mixed`, with the pairs or rows each took, and a `kernel_note` with the reason a
-  plan was refused (the `NotPlanned` text), from both `plan_logsums` and `inputs`.
-- `choicegraph lint PROJECT` lists, without data, every model that has no plan and why.
-- A run option `kernels=require` (read like `log.reasons`) makes a refusal an error, for
-  tests and benchmarks.
-- Tests: a refused model shows its reason in `Progress.frame()`; `require` raises.
-- Acceptance: on the MTC project every sub-model logsum reads `kernel`, and after this
-  step each later pull request shows its model turning from `numpy` to `kernel`.
-
-**A5. Compile before the scenarios start.** Size M. After A4.
-
-- `choicegraph compile PROJECT` plans and compiles every kernel the project's models
-  need, from the specs alone, several at once in separate processes. Scenarios then
-  start warm, and a spec edit shows its compile cost once, up front.
-- Two processes that need the same kernel should not both compile it: take a lock file
-  beside the source in `logsum_numba._load` and wait for the other's result. Today each
-  of N scenarios started together on a cold cache would spend the 37 s and the 0.7 GB.
-- The cache folder itself is review fix G10's (`choicegraph/_cache.py`): one owner-only
-  folder per user, and atomic writes of kernel sources. A generated kernel imports only
-  `numpy` and `numba`, and its file name is the hash of its whole source, so it stays
-  valid when other choicegraph files change. Keep it that way (no imports from
-  choicegraph in generated source), and keep generated kernels in a folder that an edit
-  to choicegraph does not empty: otherwise every edit and every upgrade pays the compile
-  again for each model.
-- Numba's cache is tied to the CPU model. Print one line when a kernel compiles during a
-  run (model, seconds), so a cold cache on a new machine is not mistaken for a slow model.
-- Tests: two processes asking for one new kernel compile it once (count compiles through
-  a counter file); `compile` on the toy project writes the kernels `run` then loads.
-- Acceptance: after `choicegraph compile`, a first `run` of the MTC project is within
-  10% of a second one.
 
 **A6. Shorter compiles.** Size M. After A1. Can run alongside phase B.
 
@@ -408,7 +332,7 @@ the kernel (after A0, A1, A2 and A4).
   (`BoundModel._eval(tree, template=True)`) and the kernel reads `G[k][i, c]`. That
   covers `logsum.X` (already an array, from the logsum kernel), timetable features
   (`tt.fits`), and text compared across chooser and alternative.
-- No model over a table then falls back whole because of one term. A4's note lists the
+- No model over a table then falls back whole because of one term. The `kernel_note` of `steps.csv` lists the
   given values, so a spec author sees which expressions run in NumPy.
 - Tests: a spec with one unreadable term equals NumPy and reports the term as given.
 - Acceptance: parity. Mandatory, joint, non-mandatory and at-work scheduling and the
@@ -475,8 +399,8 @@ memory beside it.
 
 Decided by Em, 2026-12-15:
 
-1. **Reasons are not logged by default**, so that no run pays for them unasked. Step A0
-   makes the default `none`; benchmarks run with the default. A kernel that also writes
+1. **Reasons are not logged by default**, so that no run pays for them unasked. The
+   default is now `none` (step A0, done); benchmarks run with the default. A kernel that also writes
    reasons is not planned: it would roughly double the generated code and its compile
    time.
 2. **B2 before B1.** The whole-region time matters more: trip destination's sample model

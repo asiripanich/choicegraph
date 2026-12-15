@@ -34,7 +34,10 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages travel,landuse` checks a subset.
+finds any. `--packages travel,landuse` checks a subset. It also prints a note for each
+model whose logsum another model reads and that has no
+[compiled kernel](models/spec.md) plan, with the reason, so you see
+before a run that NumPy will score it.
 
 Each problem starts with the file and line it points at, so an editor or terminal
 can jump there:
@@ -134,6 +137,35 @@ With `--packages`, the graph shows one package:
 :width: 100%
 ```
 
+## compile
+
+```console
+$ choicegraph compile choicegraph/extensions/activitysim/projects/mtc
+activitysim_mtc: 2 kernels to build
+  trip_mode_out, trip_mode_back: compiled in 32.6 s
+  tour_mode_choice: compiled in 37.8 s
+2 of 2 kernels compiled in 38.9 s, kept in ~/.cache/choicegraph; a run on this machine now loads them (a new CPU model compiles them again)
+```
+
+Builds, before a run, every compiled [kernel](models/spec.md) the project's models use.
+The first call of a kernel compiles it, about 40 s and 0.7 GB for the mode choice of a
+large region, so a run on a cold cache pays that inside its first steps, and so would each
+of several scenarios started together. `compile` reads the specs (no data is loaded),
+plans the kernel of every model whose logsum has one, and compiles them in separate
+processes at once (`--processes N`, default 4 or the number of cores if fewer). Models
+whose specs give one source share a kernel. The kernels are kept in the
+[cache folder](install.md), so the runs that follow load them in a fraction of a second:
+the first run of the MTC project takes as long as the second. Run it again after
+a spec edit, to see the compile cost of the edit once, up front; a kernel already in the
+cache is reported as such. A model whose logsum has no plan is listed with the reason, and
+a run scores it in NumPy (`--list` says what there is and compiles nothing).
+
+Without `compile`, a run says when a kernel compiles inside it, in one line with the
+model and the seconds, so a cold cache on a new machine is not taken for a slow model.
+Scenarios started together on a cold cache take a lock on a file beside the kernel's
+source, so each kernel compiles once, in the first of them, and the others wait for it
+and load it.
+
 ## run
 
 ```{literalinclude} _generated/showcase/run.txt
@@ -154,9 +186,15 @@ $ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode
 | `--packages a,b` | run a subset of packages |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments |
 | `--no-base` | skip the base-year packages |
-| `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`) |
+| `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--run-id` | the run's id in the choice log |
+| `--until STEP` `--year Y` | stop before the step and save a checkpoint to `--out` ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
+| `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to `--out/checkpoints` after every step, or after the steps named, as the run goes (`checkpoint:` in `project.yaml` sets it for every run; default none) |
+| `--checkpoint-keep latest` | keep only the newest checkpoint folder |
+| `--resume-after STEP` `--year Y` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest) |
+| `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--out` gets the finished run and the checkpoint is left as it was. Refused when a file a saved step read changed |
 | `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
+| `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |
 | `-q` | no row per step, only the start and the result |
 
@@ -168,7 +206,9 @@ With `--out` the folder holds the world, the choice log and each package's
 ```
 
 Each step prints one row when it ends: the time of day, its number in the package, how long
-it took, the choice rows it logged, and the memory held. A step that is still going after
+it took, the choice rows it logged, the memory held, and `engine`: what scored the
+step's sub-models, `kernel` (compiled), `numpy` or `mixed`, and empty for a step that
+scores none. A step that is still going after
 10 seconds prints `running`. In a [loop](models/loops.md), each pass has a heading and ends
 with how far demand moved.
 
@@ -179,6 +219,10 @@ with how far demand moved.
 - Both are shown on macOS and Linux. On macOS, `memory` and `peak` can be several times too
   high, because the system keeps memory that the run has freed and still counts it. Start
   the run with `MallocLargeCache=0` in front to see what it really uses.
+- `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine scored (NumPy
+  scores steps under 4,096 pairs on purpose), and `kernel_note`, why a kernel was refused,
+  as `model: reason`. `numpy` with a note means a model fell back; without a note, it was
+  too small to need a kernel.
 
 With `--out`, the same rows go to `steps.csv`, `-q` or not, so you can compare time and
 memory between scenarios:
