@@ -1,5 +1,6 @@
 """choicegraph: a travel demand and supply model system, written as YAML specs and CSV coefficients."""
 
+from . import _cache  # noqa: F401  first: it points Numba at its cache before any kernel is defined
 from .data import DataContext, DataError, Skims
 from .engine import BoundModel, CompiledModel, compile_model, load_coefficients
 from .shadow import ShadowPrices

@@ -5,6 +5,7 @@ The quick tests run the generated source as plain Python, which needs no compili
 uses numpy's own exp and log, so they ask for the engine's numbers exactly. The slow
 tests compile it with Numba."""
 
+import stat
 import sys
 import types
 
@@ -14,7 +15,7 @@ import pytest
 
 
 from choicegraph import RandomStreams, compile_model, load_spec, parse_spec
-from choicegraph import engine, logsum_numba
+from choicegraph import _cache, engine, logsum_numba
 from choicegraph.data import DataContext, DataError, Skims
 from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums
 from toy_data import SPECS, build_context
@@ -240,7 +241,8 @@ def test_destination_model_reads_the_kernels_logsums(ctx, plain, monkeypatch):
 def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
     """The same source through Numba, on every thread, kept in the cache folder. Numba's
     exp and log are the C library's, numpy's may be its own, so the match is to rounding."""
-    monkeypatch.setenv("CHOICEGRAPH_CACHE", str(tmp_path))
+    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)  # a folder of its own for the source it writes
+    (tmp_path / "kernels").mkdir()
     monkeypatch.setattr(logsum_numba, "_SLICE", (64, 64))  # several slices, so the threads run
     monkeypatch.setattr(logsum_numba, "_LOADED", {})  # another test may have loaded this kernel
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
@@ -251,11 +253,11 @@ def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
     np.testing.assert_allclose(got, want, rtol=1e-13)
     (kept,) = (tmp_path / "kernels").glob("choicegraph_kernel_*.py")
     assert kept.read_text() == logsum_numba.source(plan_logsums(mode.spec))
+    assert stat.S_IMODE(kept.stat().st_mode) == 0o600
 
 
 @pytest.mark.slow
-def test_choices_do_not_change_with_the_kernel(monkeypatch, tmp_path):
-    monkeypatch.setenv("CHOICEGRAPH_CACHE", str(tmp_path))
+def test_choices_do_not_change_with_the_kernel(monkeypatch):
     micro = build_context(n_tours=1500)
     chosen = {}
     for name, pairs in (("kernel", 0), ("numpy", 10**9)):
