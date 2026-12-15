@@ -155,9 +155,13 @@ These hold for the kernel that exists. Keep them in every step.
 8. **Below a size, NumPy.** A kernel has a fixed cost per call (threads, arrays). Keep
    a threshold like `KERNEL_MIN_PAIRS` for every kernel and set it by measurement.
 9. **One table of functions.** The functions and operators a spec may use are moving to
-   one registry that the NumPy engine and the plan both read (the review decisions
-   thread). Once it exists, take each operation's scalar form from it and add none to
-   `logsum_plan._CALLS` or `logsum_numba._Writer._op`.
+   one registry that the NumPy engine and the plan both read: `choicegraph/expressions.py`
+   in #208, open at the time of writing. Each `Op` there has its NumPy form, its Polars
+   form and a `scalar` form that writes the source a kernel runs, with `reads_twice` saying
+   which arguments the writer must name first. Once #208 is on main, take every scalar
+   form from it, add none to `logsum_plan._CALLS` or `logsum_numba._Writer._op`, and add a
+   new function there with its case in `tests/test_expressions.py`. Text comparisons and
+   `in` on text have no scalar form and stay "given" values (step B3).
 
 ## Steps
 
