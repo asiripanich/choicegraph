@@ -39,7 +39,7 @@ import json
 import shutil
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import polars as pl
@@ -277,6 +277,7 @@ class Project:
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
         self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
+        self._saved_from: Path | None = None  # the folder a loaded project was read from
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
         self._timetables: dict[tuple, Timetable] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
@@ -350,17 +351,23 @@ class Project:
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
         return compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
 
-    def model(self, name: str, year: int | None = None, sample: int | str | None = None) -> "ModelCall":
+    def model(
+        self, name: str, year: int | None = None, sample: int | str | None = None, shadow: Any = "run"
+    ) -> "ModelCall":
         """Score one model on the tables as they stand, with nothing drawn, logged or changed
         (core.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
 
         name is the model step's name; year defaults to the last year its package ran in.
         sample is for a destination model: "all" (the default) every zone, scored in chunks,
-        "run" the sample the run draws, or a number of draws from the spec's sample model."""
+        "run" the sample the run draws, or a number of draws from the spec's sample model.
+
+        shadow is for a step whose kind has shadow prices (activitysim.location): "run" (the
+        default) scores with the prices the run settled on, None without prices, or pass
+        choicegraph.shadow.ShadowPrices of your own."""
         from .call import open_call  # here to avoid an import cycle
 
-        return open_call(self, name, year, sample)
+        return open_call(self, name, year, sample, shadow)
 
     # ---------------------------------------------------------------- running
     def simulate(self, years=None, mode: str = "micro", base: bool = True) -> None:
@@ -1168,6 +1175,7 @@ class Project:
         project.world.sample_rates = meta["sample_rates"]
         project.log = ChoiceLog.load(folder / "log")
         project.log.world = project.world
+        project._saved_from = folder  # the folder a call reads the run's shadow prices from
         for v in meta["views"]:
             project._views.setdefault((v["year"], v["entity"]), {})[v["column"]] = (v["model"], v["label"])
         saved_state.read(project, folder, meta)

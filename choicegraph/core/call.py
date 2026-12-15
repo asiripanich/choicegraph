@@ -25,7 +25,7 @@ import functools
 import warnings
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import polars as pl
@@ -62,9 +62,10 @@ class ModelCall:
         model: ChoiceModel,
         compiled: CompiledModel,
         entity: EntityChoice | None = None,
+        shadow: Any = "run",
     ):
         self.project, self.package, self.step, self.year = project, pkg, step, year
-        self.spec, self.compiled, self.entity = model, compiled, entity
+        self.spec, self.compiled, self.entity, self.shadow = model, compiled, entity, shadow
         self.warnings: list[str] = []  # what a finished run's tables cannot say exactly
 
     @functools.cached_property
@@ -188,11 +189,22 @@ class ModelCall:
         return data, choosers, alts
 
     @functools.cached_property
+    def _extra(self) -> dict:
+        """What the step's kind binds besides the spec (its scores hook): shadow prices."""
+        kind = self.step.options.get("kind")
+        hook = find_kind(kind).scores if kind else None
+        if hook is None:
+            if not (self.shadow is None or (isinstance(self.shadow, str) and self.shadow == "run")):
+                raise SpecError(f"{self.spec.name}: shadow= is for a step whose kind has shadow prices")
+            return {}
+        return hook(self, self.shadow)
+
+    @functools.cached_property
     def _bind_kw(self) -> dict:
         p, model = self.project, self.spec
         draws = p.streams.step(f"{model.name}.sample@{self.year}") if model.sample else None
         method = "poisson" if p.decl.method == "eet" else None  # the sample a run takes under method: eet
-        return {"apply_filter": False, "draws": draws, "sample_method": method}
+        return {"apply_filter": False, "draws": draws, "sample_method": method, **self._extra}
 
     def _bind(self, rows: pl.DataFrame) -> BoundModel:
         """The model on these rows, its utilities worked out while the skims are the ones it read."""
@@ -427,7 +439,7 @@ class ModelCall:
         step's chunk_mb, or the model scores every zone in chunks, or reads other models,
         nothing is kept and the new call binds afresh."""
         new, table = coef_edit.edit(self.compiled, changes)
-        out = ModelCall(self.project, self.package, self.step, self.year, self.spec, new, self.entity)
+        out = ModelCall(self.project, self.package, self.step, self.year, self.spec, new, self.entity, self.shadow)
         if self._streamed:
             return out
         old, now = self._bound, None
@@ -467,7 +479,9 @@ class ModelCall:
 
 
 # ---------------------------------------------------------------------------- opening
-def open_call(project: Project, name: str, year: int | None, sample: int | str | None) -> ModelCall:
+def open_call(
+    project: Project, name: str, year: int | None, sample: int | str | None, shadow: Any = "run"
+) -> ModelCall:
     """`Project.model`: find the step, check the model can be scored alone, and bind nothing yet."""
     pkg, step = project.step(name)
     model, compiled = project.compiled(step)
@@ -500,4 +514,4 @@ def open_call(project: Project, name: str, year: int | None, sample: int | str |
         if drawn != model.sample:
             model = replace(model, sample=drawn)
             compiled = project.compile_variant(model, step)
-    return ModelCall(project, pkg, step, year, model, compiled, entity)
+    return ModelCall(project, pkg, step, year, model, compiled, entity, shadow)

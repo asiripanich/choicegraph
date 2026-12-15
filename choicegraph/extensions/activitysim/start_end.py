@@ -56,4 +56,4 @@ def writes(model, options) -> dict[str, list[str]]:
     return {"tours": ["start", "end", "duration"]}
 
 
-KIND = Kind(run=start_end, writes=writes)
+KIND = Kind(run=start_end, writes=writes, plain=True)
