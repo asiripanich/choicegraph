@@ -1,6 +1,8 @@
 """cg.model(name) on steps whose kind runs the model: kinds that are a plain choice underneath
 (start_end, mode), and the location kind's shadow prices."""
 
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pytest
@@ -13,6 +15,7 @@ from test_ext_activitysim_pnr_capacity import make as make_pnr
 from test_ext_activitysim_od import make as make_od
 from test_ext_activitysim_shadow import make as make_location
 
+URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 WITH = "{shadow_pricing: {method: %s, max_iterations: 8}}"
 
 
@@ -74,7 +77,7 @@ def test_simulation_prices_are_scored_with_a_note(tmp_path):
 
 
 def test_shadow_is_for_a_kind_that_has_prices():
-    cg = choicegraph.open("examples/travel_loop", households=60)
+    cg = choicegraph.open(URBAN, households=60, packages=["travel"])
     cg.run_until("tour_mode")
     with pytest.raises(SpecError, match="kind has shadow prices"):
         cg.model("tour_mode", shadow=ShadowPrices.zeros([1])).probabilities()
