@@ -72,7 +72,7 @@ REASONS = {
         },
         {"type": "object", "additionalProperties": {"type": ["integer", "array"], "items": INT}},
     ],
-    "description": "whose reasons the choice log keeps: all, none, a percent such as 1%, or {households: [ids]}",
+    "description": "whose reasons the choice log keeps: none (the default), all, a percent such as 1%, or {households: [ids]}",
 }
 
 # ---------------------------------------------------------------- project.yaml

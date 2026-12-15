@@ -153,7 +153,10 @@ def test_explain_tells_a_model_without_reasons_from_reasons_not_kept(world, tmp_
         text = held.where(model="cdap").explain().text
         name = "tour_id" if held is log else "key"  # a log read alone has no world to name the key
         assert text == f"{name} 1 chose a (p 0.5) (cdap does not record reasons)"
-        assert "no reasons were kept for these choices; see log: reasons:" in held.where(model="mode").explain().text
+        assert (
+            "no reasons were kept for these choices; rerun with --option log.reasons=all"
+            in held.where(model="mode").explain().text
+        )
 
 
 def test_explain_shows_small_values_and_shortens_long_expressions(world):

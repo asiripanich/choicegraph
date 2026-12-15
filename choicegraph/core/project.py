@@ -87,7 +87,7 @@ from .log import LOOP_COLUMNS, ChoiceLog
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
-from .reasons import AUTO, Reasons, Scope, link_path, logging_reasons, parse_reasons, resolve_auto
+from .reasons import NONE, Reasons, Scope, link_path, logging_reasons, parse_reasons
 from .store import World
 from .summaries import compute
 
@@ -113,7 +113,7 @@ class ProjectDecl:
     years: tuple[int, int] | None = None  # first and last simulated year
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> catalog.Entry
-    reasons: Reasons = AUTO  # log: reasons: whose reasons the choice log keeps
+    reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
 
@@ -174,7 +174,7 @@ def _parse_method(raw: object, where: str) -> str:
 def _parse_log(raw, where: str) -> Reasons:
     """The log: block of project.yaml: reasons: (all, none, 1%, {households: [...]})."""
     if raw is None:
-        return AUTO
+        return NONE
     if not isinstance(raw, dict) or set(raw) - {"reasons"}:
         raise SpecError(f"{where}: log: takes reasons: (all, none, a percent such as 1%, or {{households: [ids]}})")
     return parse_reasons(raw.get("reasons"), f"{where}: log")
@@ -295,7 +295,6 @@ class Project:
         self.outputs = decl.outputs
         if saved_run is not None:
             self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
-        self._auto: Reasons | None = None  # log: reasons: auto, as all or a sample for this world
         self.options = {**decl.options, **data_options}
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build and decl.data:
@@ -496,7 +495,7 @@ class Project:
 
     def reasons_setting(self, step: StepDecl) -> Reasons:
         """Whose reasons a model step logs: --option log.reasons, else the model's own
-        reasons:, else project.yaml's log: reasons:, with auto settled on this world."""
+        reasons:, else project.yaml's log: reasons:, else none."""
         model = self.compiled(step)[0]
         own = (
             model.spec.reasons
@@ -505,12 +504,7 @@ class Project:
             if isinstance(model, ChoiceModel)
             else None
         )
-        setting = self.reasons_override or own or self.decl.reasons
-        if setting.mode == "auto":
-            if self._auto is None:
-                self._auto = resolve_auto(setting, self.world, self.decl.base_year)
-            setting = self._auto
-        return setting
+        return self.reasons_override or own or self.decl.reasons
 
     def reasons_scope(self, step: StepDecl, year: int) -> Scope:
         return Scope(self.reasons_setting(step), self.world, year)
