@@ -1335,6 +1335,8 @@ class BoundModel:
         """For each coefficient, its term at alternative cols[i] for chooser rows[i] minus the
         term's expected value under P: what the choice log keeps as reasons. Coefficients
         that are zero throughout are left out."""
+        if len(rows) == 0:
+            return {}
         need, inv = np.unique(rows, return_inverse=True)
         whole = len(need) == self.n
         Pn = P if whole else P[need]
