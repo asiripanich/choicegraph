@@ -121,6 +121,7 @@ choicegraph graph   examples/travel_loop                    # Mermaid text to st
 choicegraph graph   examples/travel_loop -o travel.html     # an interactive page: stages open into steps
 choicegraph run     examples/travel_loop --out runs/travel  # one year, demand and supply until they agree
 choicegraph explain runs/travel tour_mode --shares
+choicegraph explain runs/travel tour_mode --shares --analytic --by period   # do the draws match the probabilities?
 ```
 
 Inside the repository, `uv run choicegraph ...` runs the command from the project's environment.
