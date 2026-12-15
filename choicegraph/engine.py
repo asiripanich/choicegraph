@@ -66,6 +66,9 @@ SAMPLE_KEY = "@sample"
 
 BRANCH_ID = "row_id"
 LOGSUM_ROWS = 2**15  # rows a logsum sub-model scores at once: bounds its memory, changes no result
+# chooser and zone pairs from which a location model's logsums run in the compiled kernel
+# (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
+KERNEL_MIN_PAIRS = 4096
 
 
 def _boxcox(x, lam):
@@ -568,6 +571,48 @@ class CompiledModel:
                 for i in range(0, df.height, chunk_size)
             ]
         )
+
+    def kernel_logsums(
+        self,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        row: np.ndarray,
+        zone_ids: np.ndarray,
+        zone: np.ndarray,
+        unit: str | None = None,
+    ) -> np.ndarray | None:
+        """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]) from its
+        compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
+        to the zone, to rounding. None when the model or the data has no kernel
+        (logsum_plan says which), and the caller scores it with NumPy."""
+        from .logsum_plan import NotPlanned, inputs, plan_logsums
+
+        if not hasattr(self, "_logsum_kernel"):
+            self._logsum_kernel: tuple | None = None
+            try:
+                from .logsum_numba import kernel
+
+                plan = plan_logsums(self.spec)
+                self._logsum_kernel = (plan, kernel(plan))
+            except NotPlanned:
+                pass
+        if self._logsum_kernel is None:
+            return None
+        plan, run = self._logsum_kernel
+        try:
+            parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
+        except NotPlanned:
+            return None
+        out, stranded = np.empty(len(row)), 0
+        for pairs, arrays in parts:
+            out[pairs], bad = run(arrays)
+            stranded += bad
+        if stranded and not self.allow_stranded:
+            ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[np.isneginf(out)]]
+            raise DataError(
+                f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
+            )
+        return out
 
     def _fused_pair(self):
         logsums = {r.name for r in self.spec.requires() if r.ns == "logsum"}
@@ -1094,15 +1139,36 @@ class BoundModel:
             rows, cols = np.nonzero(self.picks)
             out = np.zeros((self.n, self.J))
             if rows.size:
-                pairs = lambda s: choosers[rows[s]].with_columns(pl.Series(dest.name, self._ids_at(rows[s], cols[s])))
-                out[rows, cols] = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
+                scores = self._kernel_logsums(sub, choosers, rows, cols)
+                if scores is None:
+                    pairs = lambda s: choosers[rows[s]].with_columns(
+                        pl.Series(dest.name, self._ids_at(rows[s], cols[s]))
+                    )
+                    scores = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
+                out[rows, cols] = scores
             return out
+        if self.drawn is None:
+            pair = np.arange(self.n * self.J)
+            scores = self._kernel_logsums(sub, choosers, pair // self.J, pair % self.J)
+            if scores is not None:
+                return scores.reshape(self.n, self.J)
 
         def every(s: slice) -> pl.DataFrame:
             pair = np.arange(s.start, s.stop)
             return choosers[pair // self.J].with_columns(pl.Series(dest.name, self.alt_ids[pair % self.J]))
 
         return self._logsums_in_blocks(sub, self.n * self.J, every, self.spec.choosers).reshape(self.n, self.J)
+
+    def _kernel_logsums(self, sub, choosers: pl.DataFrame, rows: np.ndarray, cols: np.ndarray) -> np.ndarray | None:
+        """Sub-model sub's logsum for each chooser and alternative (rows, cols) from its
+        compiled kernel, or None when there are too few pairs or it has none."""
+        if rows.size < KERNEL_MIN_PAIRS:
+            return None
+        if self.drawn is None:
+            zone_ids, zone = self.alt_ids, cols
+        else:
+            zone_ids, zone = np.unique(self.alt_ids[rows, cols], return_inverse=True)
+        return sub.kernel_logsums(self.ctx, choosers, rows, zone_ids, zone, unit=self.spec.choosers)
 
     def _submodel_logsum_by_inputs(self, sub, inputs: dict, choosers: pl.DataFrame) -> np.ndarray:
         """Port addition. The sub-model sees each chooser once per distinct combination of

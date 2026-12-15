@@ -19,6 +19,10 @@ choicegraph/
                fractional runs
   fused.py     Numba kernel: destination x mode straight into OD matrices, with
                utility terms sorted into od / segment / mixed
+  logsum_plan.py   a model's logsum as a plan a backend can compile: every value sorted
+               into per chooser, per zone, skim cell or pair, and the arrays a kernel reads
+  logsum_numba.py  the plan as a Numba kernel: generated source, compiled once and kept
+               in the cache folder; scores a location model's logsums pair by pair
   shadow.py    shadow price table (segment x zone), update rule, Parquet I/O
   rng.py       keyed random streams: draw = f(seed, step, agent id, index);
                pick / pick_counts turn draws into choices (inverse CDF)

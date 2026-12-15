@@ -1,0 +1,305 @@
+"""A logsum plan as a Numba kernel: the plan-to-code half of the compiled logsums.
+
+`kernel(plan)` writes one Python function for the model and compiles it with Numba. The
+function loops over pairs, and threads run it on every core. For each pair it reads each
+skim it needs once, works out the utilities in the NumPy engine's order and writes one logsum; it
+makes no arrays. A value only one alternative uses is worked out only when the
+alternative is available, so the skims of an unavailable mode are never read.
+
+The source is kept in the cache folder (CHOICEGRAPH_CACHE, or choicegraph under the
+user's cache folder) under a name made from its own text, and Numba keeps the machine
+code beside it, so a model compiles once on a machine: about 10 s for a 21-mode nested
+logit, then well under a second to load.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import os
+import sys
+import tempfile
+from collections import defaultdict
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numba
+import numpy as np
+
+from .logsum_plan import LogsumInputs, LogsumPlan, Value
+
+TOP = -1  # the scope of a value more than one alternative reads
+_ATOMS = ("const", "row", "zone", "coef")
+_INFIX = {"add": "+", "sub": "-", "mul": "*", "div": "/", "pow": "**"}
+_COMPARE = {"eq": "==", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
+_MAX_DEPTH = 24  # brackets inside one another in a line of the source, well under Python's limit
+
+_HEADER = '''"""Written by choicegraph.logsum_numba for the model {model!r}; do not edit."""
+import numpy as np
+from numba import njit
+
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def logsums(first, last, row, zone, orig, dest, group, R, Z, B, S, out):
+    stranded = 0
+    for q in range(first, last):
+        i = row[q]
+        z = zone[q]
+        o = orig[i]
+        d = dest[z]
+        g = group[i]
+'''
+
+
+class _Writer:
+    """The body of the loop over pairs, from a plan."""
+
+    def __init__(self, plan: LogsumPlan):
+        self.plan = plan
+        self.refs: dict[Value, int] = defaultdict(int)
+        self.scopes: dict[Value, set[int]] = defaultdict(set)
+        self.forced: set[Value] = set()
+        self.names: dict[Value, str] = {}
+        self.top: list[str] = []
+        self.own: dict[int, list[str]] = defaultdict(list)
+        for j, alt in enumerate(plan.alternatives):
+            if alt.available is not None:
+                self._count(alt.available, TOP)
+            for _, value in alt.terms:
+                self._count(value, j if alt.available is not None else TOP)
+
+    # ---- which values get a name, and where -----------------------------
+    def _count(self, v: Value, scope: int, edge: bool = True) -> None:
+        if v[0] in _ATOMS:
+            return
+        if edge:
+            self.refs[v] += 1
+        if scope in self.scopes[v]:
+            return
+        new = not self.scopes[v]
+        self.scopes[v].add(scope)
+        if v[0] == "skim":
+            return
+        if v[0] in ("min", "max", "boxcox"):  # their source names an operand more than once
+            self.forced.update(c for c in v[1:] if c[0] not in _ATOMS)
+        for child in v[1:]:
+            self._count(child, scope, edge=new)
+
+    def _scope(self, v: Value) -> int:
+        scopes = self.scopes[v]
+        return next(iter(scopes)) if len(scopes) == 1 else TOP
+
+    def _lines(self, scope: int) -> list[str]:
+        return self.top if scope == TOP else self.own[scope]
+
+    def _name(self, v: Value, code: str) -> str:
+        name = f"v{len(self.names)}"
+        self._lines(self._scope(v)).append(f"{name} = {code}")
+        self.names[v] = name
+        return name
+
+    # ---- values as source ------------------------------------------------
+    def code(self, v: Value) -> tuple[str, int]:
+        """(source, depth of its brackets) of a value; lines for the names it needs are added."""
+        kind = v[0]
+        if kind == "const":
+            return _literal(v[1]), 0
+        if kind == "row":
+            return f"R[i, {v[1]}]", 0
+        if kind == "zone":
+            return f"Z[z, {v[1]}]", 0
+        if kind == "coef":
+            return f"B[g, {v[1]}]", 0
+        if v in self.names:
+            return self.names[v], 0
+        if kind == "skim":
+            leg = self.plan.legs[v[1]]
+            at = "o, d" if leg.outbound else "d, o"
+            return self._name(v, f"np.float64(S[{v[1]}][{at}])"), 0
+        parts = [self.code(c) for c in v[1:]]
+        args, depth = [p[0] for p in parts], 1 + max(p[1] for p in parts)
+        text = self._op(kind, args)
+        if self.refs[v] > 1 or v in self.forced or depth > _MAX_DEPTH:
+            return self._name(v, text), 0
+        return text, depth
+
+    def _op(self, kind: str, a: list[str]) -> str:
+        if kind in _INFIX:
+            return f"({a[0]} {_INFIX[kind]} {a[1]})"
+        if kind in _COMPARE:
+            return f"(1.0 if {a[0]} {_COMPARE[kind]} {a[1]} else 0.0)"
+        if kind == "neg":
+            return f"(-{a[0]})"
+        if kind == "not":
+            return f"(1.0 if {a[0]} == 0.0 else 0.0)"
+        if kind in ("and", "or"):
+            return "(1.0 if (" + f" {kind} ".join(f"{x} != 0.0" for x in a) + ") else 0.0)"
+        if kind == "where":
+            return f"({a[1]} if {a[0]} != 0.0 else {a[2]})"
+        if kind == "min":  # numpy's minimum and maximum: a NaN on either side gives NaN
+            return f"({a[0]} if ({a[0]} <= {a[1]} or {a[0]} != {a[0]}) else {a[1]})"
+        if kind == "max":
+            return f"({a[0]} if ({a[0]} >= {a[1]} or {a[0]} != {a[0]}) else {a[1]})"
+        if kind == "boxcox":
+            return f"(np.log({a[0]}) if abs({a[1]}) < 1e-12 else ({a[0]} ** {a[1]} - 1.0) / {a[1]})"
+        if kind == "abs":
+            return f"abs({a[0]})"
+        return f"np.{kind}({a[0]})"  # log, exp, sqrt
+
+    # ---- the loop body ---------------------------------------------------
+    def body(self) -> list[str]:
+        plan, alts = self.plan, []
+        for j, alt in enumerate(plan.alternatives):
+            block = [f"# {alt.name}"]
+            ok = None if alt.available is None else self.code(alt.available)[0]
+            terms = [(coef, self.code(value)[0]) for coef, value in alt.terms]
+            work = list(self.own.pop(j, [])) + ["lin = 0.0", "fix = 0.0"]
+            for coef, text in terms:
+                work.append(f"fix = fix + {text}" if coef is None else f"lin = lin + {text} * B[g, {coef}]")
+            work.append(f"u{j} = lin + fix")
+            if ok is None:
+                block += work
+            else:
+                block += [f"if {ok} != 0.0:", *("    " + w for w in work), "else:", f"    u{j} = -np.inf"]
+            alts += block
+        lines = self.top + alts
+        done: dict[tuple[str, int], str] = {("alt", j): f"u{j}" for j in range(len(plan.alternatives))}
+
+        def node(member: tuple[str, int]) -> str:
+            if member not in done:
+                nest = plan.nests[member[1]]
+                parts = [node(m) for m in nest.members]
+                mu = f"B[g, {nest.scale}]"
+                scaled = [f"e{member[1]}_{k}" for k in range(len(parts))]
+                lines.extend(f"{s} = {p} / {mu}" for s, p in zip(scaled, parts))
+                lines.extend(_logsumexp(scaled, f"w{member[1]}"))
+                lines.append(f"n{member[1]} = {mu} * w{member[1]}")
+                done[member] = f"n{member[1]}"
+            return done[member]
+
+        lines.extend(_logsumexp([node(m) for m in plan.root], "root"))
+        return lines
+
+
+def _literal(x: float) -> str:
+    if x != x:
+        return "np.nan"
+    if x in (float("inf"), float("-inf")):
+        return "np.inf" if x > 0 else "(-np.inf)"
+    return repr(float(x)) if x >= 0 else f"({float(x)!r})"
+
+
+def _sum(terms: list[str]) -> str:
+    """The terms added in the order numpy's sum adds them (its pairwise sum), so a
+    kernel's nest sums round as the engine's do."""
+    n = len(terms)
+    if n < 8:
+        out = terms[0]
+        for t in terms[1:]:
+            out = f"({out} + {t})"
+        return out
+    if n <= 128:
+        r, i = terms[:8], 8
+        while i < n - (n % 8):
+            r = [f"({r[k]} + {terms[i + k]})" for k in range(8)]
+            i += 8
+        out = f"((({r[0]} + {r[1]}) + ({r[2]} + {r[3]})) + (({r[4]} + {r[5]}) + ({r[6]} + {r[7]})))"
+        for t in terms[i:]:
+            out = f"({out} + {t})"
+        return out
+    half = n // 2
+    half -= half % 8
+    return f"({_sum(terms[:half])} + {_sum(terms[half:])})"
+
+
+def _logsumexp(values: list[str], into: str) -> list[str]:
+    """engine._logsumexp for one row: `into` = log(sum(exp(values)))."""
+    lines = [f"m = {values[0]}"]
+    for v in values[1:]:
+        lines += [f"if {v} > m:", f"    m = {v}"]
+    lines.append("sf = m if np.isfinite(m) else 0.0")
+    names = [f"x{k}" for k in range(len(values))]
+    lines.extend(f"{x} = np.exp({v} - sf)" for x, v in zip(names, values))
+    lines.append(f"{into} = sf + np.log({_sum(names)})")
+    return lines
+
+
+def source(plan: LogsumPlan) -> str:
+    """The Python source of the plan's kernel."""
+    indent = " " * 8
+    lines = [indent + line for line in _Writer(plan).body()]
+    tail = [
+        indent + "out[q] = root",
+        indent + "if root == -np.inf:",
+        indent + "    stranded += 1",
+        "    return stranded",
+    ]
+    return _HEADER.format(model=plan.model) + "\n".join(lines + tail) + "\n"
+
+
+# ---------------------------------------------------------------- compiling
+def cache_folder() -> Path:
+    """Where kernel sources and their machine code are kept: CHOICEGRAPH_CACHE, or
+    choicegraph under the user's cache folder, or the temporary folder when neither can
+    be written."""
+    home = os.environ.get("CHOICEGRAPH_CACHE") or Path(
+        os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache", "choicegraph"
+    )
+    for folder in (Path(home) / "kernels", Path(tempfile.gettempdir()) / "choicegraph-kernels"):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryFile(dir=folder):
+                return folder
+        except OSError:
+            continue
+    raise OSError("no folder to keep compiled kernels in; set CHOICEGRAPH_CACHE")
+
+
+_LOADED: dict[str, Callable] = {}
+
+
+def _load(text: str) -> Callable:
+    digest = hashlib.sha256(text.encode()).hexdigest()[:20]
+    if digest not in _LOADED:
+        name = f"choicegraph_kernel_{digest}"
+        path = cache_folder() / f"{name}.py"
+        if not path.exists() or path.read_text() != text:  # only ever run what was written here
+            scratch = path.with_suffix(f".{os.getpid()}.tmp")
+            scratch.write_text(text)
+            os.replace(scratch, path)
+        found = importlib.util.spec_from_file_location(name, path)
+        assert found is not None and found.loader is not None
+        module = importlib.util.module_from_spec(found)
+        sys.modules[name] = module  # Numba's cache finds the function by its module
+        found.loader.exec_module(module)
+        _LOADED[digest] = module.logsums
+    return _LOADED[digest]
+
+
+_POOL: ThreadPoolExecutor | None = None
+_SLICE = 4096, 65536  # pairs a thread takes at a time: enough of them that quick cores take more
+
+
+def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]:
+    """The plan's kernel: inputs -> (the logsum of each pair, how many pairs have no
+    alternative available; their logsum is -inf). It runs on every core Numba would use
+    (NUMBA_NUM_THREADS): the compiled loop holds no lock, so plain threads each take
+    slices of the pairs. A Numba parallel loop cannot take the skims, more than a
+    hundred matrices for a model with transit modes."""
+    compiled = _load(source(plan))
+
+    def run(a: LogsumInputs) -> tuple[np.ndarray, int]:
+        global _POOL
+        n, threads = len(a.row), numba.get_num_threads()
+        out = np.empty(n)
+        args = (a.row, a.zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, out)
+        step = min(max(n // (8 * threads), _SLICE[0]), _SLICE[1])
+        if threads == 1 or n <= step:
+            return out, int(compiled(0, n, *args))
+        if _POOL is None or _POOL._max_workers != threads:
+            _POOL = ThreadPoolExecutor(threads, thread_name_prefix="choicegraph-logsums")
+        stranded = _POOL.map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step))
+        return out, int(sum(stranded))
+
+    return run
