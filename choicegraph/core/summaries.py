@@ -5,10 +5,13 @@
       tour_distance: {from: tours, value: distance, bins: [0, 2, 5, 10, .inf]}
       cars_by_mode:  {from: tours, value: cars, by: [tour_mode], stat: mean}
       cbd_inflow:    {python: summaries.cbd_inflow, reads: [tours]}
+      cbd_trips:     {python: summaries.cbd_trips, reads: [trips.destination, trips.depart]}
 
 Each is worked out from the table at the end of the run (`from:`, optionally filtered by
 `where:`), every row counting its weight column, or 1. A Python summary takes
-the tables it names under `reads:` as its arguments and returns one table.
+the tables it names under `reads:` as its arguments and returns one table. A table named alone (`tours`) comes
+with every column; named as `table.column`, with those columns only (and its key, links and weight), which is
+all a run in blocks loads of it (core.stage3).
 """
 
 from __future__ import annotations
@@ -47,6 +50,21 @@ class Summary:
     stat: str | None = None
     function: str | None = None  # module.function
     reads: tuple[str, ...] = field(default=())
+
+    def tables(self) -> list[str]:
+        """The tables a python summary takes, in the order of reads:."""
+        return list(dict.fromkeys(r.partition(".")[0] for r in self.reads))
+
+    def wanted(self, table: str) -> set[str] | None:
+        """The columns of `table` that a python summary reads (None: every column, as when the table is named alone)."""
+        columns: set[str] = set()
+        for r in self.reads:
+            name, _, column = r.partition(".")
+            if name == table:
+                if not column:
+                    return None
+                columns.add(column)
+        return columns
 
     def columns(self) -> list[str]:
         """The columns of from: it reads."""
@@ -137,7 +155,7 @@ def compute(s: Summary, package, table, skims=None) -> pl.DataFrame:
     if s.kind == "python":
         fn = package.function(s.function)
         params = list(inspect.signature(fn).parameters)
-        unread = [p for p in params if p not in s.reads]
+        unread = [p for p in params if p not in s.tables()]
         if unread:
             raise SpecError(f"{where}: {s.function} takes {unread}, which are not under reads:")
         out = fn(**{p: table(p) for p in params})

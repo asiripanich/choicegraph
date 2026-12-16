@@ -158,6 +158,22 @@ the same calls in the same order. A new kind or step that couples households and
 `team.size > 1` with a `SpecError` (see `_check_team_model`), never give a different answer. Tests:
 `tests/test_workers.py` (the answer on workers equals the answer of one process).
 
+## Blocks
+
+`choicegraph run --blocks B --at-once K` (`core/blocks.py`, `core/stage3.py`, `core/share.py`, `core/merge.py`) is a run in
+three stages: stage 1 runs every household together up to the last step where households meet inside the step
+(`Kind.meets`, or `capacity:`/`match:`) and the steps at the start that touch no household table, in a child process,
+and saves a checkpoint; stage 2 starts B blocks, K at a time, each `Project.resume(stage1, team=BlockTeam)`: it loads only its
+share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its part and exits;
+stage 3 stacks the parts file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
+`BlockTeam.sum` writes each block's share to `<part>/sums/`), runs the python steps put off (`team.once` does nothing in a
+block) and works out summaries and `outputs:` tables from only the tables and columns they read (`stage3.needed`);
+a table `outputs:` keeps with `all` is copied from the saved files. `blocks.make_plan` decides the stage of every
+step from the declarations and refuses, before anything runs, what a block cannot do (a step in a loop, a step that
+reads what stage 3 adds up or what stage 1 chose, a step that writes skims). A new kind that couples households must say
+so with `Kind.meets`, or it is wrong in blocks. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
+process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
+
 ## Expressions
 
 Every function and operator a spec, an entity expression or a compiled kernel reads is one

@@ -120,8 +120,8 @@ from .reasons import (
     partitioned_entities,
 )
 from .store import HOUSEHOLDS, World
-from .team import ALONE, Team
-from .summaries import compute
+from .team import ALONE, OD_SUM, Team
+from .summaries import Summary, compute
 
 if TYPE_CHECKING:
     from .call import ModelCall
@@ -716,7 +716,11 @@ class Project:
         save: also write the project as it stands to this folder (Project.save), so that
         choicegraph.load(folder).model(name) later calls the model as it stood: a checkpoint."""
         pkg, step = self.step(name, models_only=False)
-        at = pkg.steps.index(step)
+        return self.run_until_at(pkg, pkg.steps.index(step), mode, save)
+
+    def run_until_at(self, pkg: PackageDecl, at: int, mode: str = "micro", save: str | Path | None = None) -> "Project":
+        """run_until for the step at index `at` of `pkg` (a step with no name of its own to give)."""
+        name = pkg.steps[at].label
         self._mode = mode
         order = self.run_order()
         if pkg.name not in order:
@@ -997,8 +1001,14 @@ class Project:
             np.asarray(skims.zone_ids),
             whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
         )
-        raw = self.team.sum(f"od_matrices {step.target}", raw)  # every worker's households
-        rate = self.sample_rate(table) if o["expand"] else 1.0
+        raw = self.team.sum(f"{OD_SUM}{step.target}", raw)  # every worker's households
+        self.keep_matrices(step, raw)
+
+    def keep_matrices(self, step: StepDecl, raw: OdMatrices) -> None:
+        """The matrices of an od_matrices step, once every household's trips are added up: scaled by the share
+        of households sampled, averaged over a loop's iterations, and kept for the steps that read them."""
+        table = step.options["from"]
+        rate = self.sample_rate(table) if step.options["expand"] else 1.0
         if rate != 1.0:
             raw = raw.scaled(1 / rate)
         if self._loop is not None and step.options.get("loop") == self._loop.loop.name:
@@ -1474,9 +1484,28 @@ class Project:
         for name in self._ran:
             pkg = self.declarations.packages[name]
             for s in pkg.summaries.values():
-                df = compute(s, pkg, self.view, self.world.current_skims())
+                df = compute(s, pkg, self._summary_table(s), self.world.current_skims())
                 parts.setdefault(s.name, []).append(df)
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
+
+    def _summary_table(self, s: Summary):
+        """The tables a summary is given: the columns it names, and of the derived ones only those. A python
+        summary that names a table alone gets every column."""
+        entities = self.declarations.entities
+
+        def table(name: str) -> pl.DataFrame:
+            wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
+            if wanted is None:
+                return self.view(name)
+            return self.view(name, derived=wanted & set(entities[name].derived), columns=frozenset(wanted))
+
+        return table
+
+    def run_once(self, pkg: PackageDecl, step: StepDecl, mode: str = "micro") -> None:
+        """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
+        every block has finished (core.blocks)."""
+        ctx = replace(StepContext(self, pkg, step, mode), contract=self.contract(step))
+        self._run_python(ctx)
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
@@ -1562,10 +1591,12 @@ class Project:
         self.write_results(folder)
         return folder
 
-    def write_results(self, folder: Path) -> None:
+    def write_results(self, folder: Path, streamed: frozenset[str] = frozenset()) -> None:
         """The tables outputs: names and the summaries (in results/), and graph.html (the run's step graph,
-        at the top, to open beside what `choicegraph status` says), from the run as it stands."""
-        write_tables(self, self.outputs, folder)
+        at the top, to open beside what `choicegraph status` says), from the run as it stands.
+        streamed: tables that are not loaded and are written straight from the saved run they were read from
+        (core.stage3)."""
+        write_tables(self, self.outputs, folder, streamed)
         from .graph import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
@@ -1577,16 +1608,27 @@ class Project:
                 df.write_csv(summaries / f"{name}.csv")
 
     @classmethod
-    def load(cls, folder: str | Path, project: str | Path | None = None) -> "Project":
+    def load(
+        cls,
+        folder: str | Path,
+        project: str | Path | None = None,
+        *,
+        only: dict[str, set[str] | None] | None = None,
+        run_dir: str | Path | None = None,
+    ) -> "Project":
         """A saved run, ready to query and to call a model of (cg.model). The tables, the choice
         log, the columns steps attached, time windows and the skim versions it wrote come back.
         The specs and coefficients are read from the run's own config/, so editing the project later
         does not change what the run says; the inputs (the skim store) are read from the project folder
-        run.json names, or `project` when another is given. To carry on from a checkpoint use resume."""
-        return cls._open(Path(folder), None, None, project)[0]
+        run.json names, or `project` when another is given. To carry on from a checkpoint use resume.
+
+        only: the tables to read and the columns of each besides its key and links (None: every column); the
+        other tables are left out (what the summaries and tables of a run in blocks read, core.stage3).
+        run_dir: where the project writes files; the project's runs/<run id> by default."""
+        return cls._open(Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only)[0]
 
     @classmethod
-    def resume(cls, folder: str | Path, into: str | Path | None = None) -> "Project":
+    def resume(cls, folder: str | Path, into: str | Path | None = None, *, team: Team = ALONE) -> "Project":
         """A project that carries on from a checkpoint (run_until(name, save=folder)): finish()
         runs the rest of it, and the result equals a run that never stopped.
 
@@ -1594,14 +1636,18 @@ class Project:
         into/log and the run writes there, with its skim versions (into: a new temporary folder when
         left out), and the skim versions the checkpoint holds are read from where they were written, never deleted.
         A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
-        Python module) is refused, naming the file and the step; core.resume says what is covered."""
+        Python module) is refused, naming the file and the step; core.resume says what is covered.
+
+        team: a block of a run in blocks (core.blocks.BlockTeam): the project then holds the block's share of the
+        households only, its log starts empty (the choices before the checkpoint stay in the checkpoint's log),
+        and what it saves has the world and the log, whatever outputs: saved_run says."""
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
         if into.resolve() == folder.resolve():
             raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
         try:
-            project, meta = cls._open(folder, into, Layout(into).log)
+            project, meta = cls._open(folder, into, Layout(into).log, team=team)
             if project._upto is None:
                 raise SpecError(
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "
@@ -1626,7 +1672,13 @@ class Project:
 
     @classmethod
     def _open(
-        cls, folder: Path, run_dir: Path | None, log_to: Path | None, inputs: str | Path | None = None
+        cls,
+        folder: Path,
+        run_dir: Path | None,
+        log_to: Path | None,
+        inputs: str | Path | None = None,
+        team: Team = ALONE,
+        only: dict[str, set[str] | None] | None = None,
     ) -> "tuple[Project, dict]":
         meta = json.loads((folder / "run.json").read_text())
         if not meta["saved_run"]:
@@ -1644,33 +1696,41 @@ class Project:
             run_dir=run_dir,
             **meta["options"],
             **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
+            **({} if team.alone else {SAVED_RUN_OPTION: True}),  # a block's part is merged from its files
+            team=team,
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)
-        project.world = World.load(here.world, project.declarations)
+        share = project.world.slice  # a block's share of the households, as the team made it
+        project.world = World.load(here.world, project.declarations, slice=share, streams=project.streams, only=only)
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
+            scratch.slice = share
             _load_function(project.decl.adapter_root(project.decl.data), project.decl.data)(
                 scratch, packages=project.packages, **project.options
             )
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
-        if log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
+        record = here.record if here.record != here.log else None
+        if not team.alone:
+            assert log_to is not None, "a block's log has a folder to stream to"
+            project.log = ChoiceLog.begin_part(here.log, log_to, record)
+        elif log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
             if log_to.exists():
                 shutil.rmtree(log_to)
             shutil.copytree(here.log, log_to)
-            project.log = ChoiceLog.load(log_to, here.record if here.record != here.log else None)
+            project.log = ChoiceLog.load(log_to, record)
             for name in ("loop.parquet", "demand.parquet"):  # the record goes to results/ when this run is saved
                 (log_to / name).unlink(missing_ok=True)
             project.log.record_to = Layout(run_dir).results if run_dir is not None else None
         else:
-            project.log = ChoiceLog.load(here.log, here.record if here.record != here.log else None)
+            project.log = ChoiceLog.load(here.log, record)
         project.log.world = project.world
         project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
         for v in meta["views"]:
             project._views.setdefault(v["entity"], {})[v["column"]] = (v["model"], v["label"])
-        saved_state.read(project, folder, meta)
+        saved_state.read(project, folder, meta, project.world.share, only)
         return project, meta
 
 

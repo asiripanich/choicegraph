@@ -756,9 +756,17 @@ def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made:
     and its Python functions exist."""
     for s in pkg.summaries.values():
         where = f"{pkg.name}/summaries.yaml: summaries.{s.name}"
-        for table in s.reads or [s.table]:
+        for table in s.tables() if s.reads else [s.table]:
             if table not in decl.entities:
                 g.problems.append(f"{where}: {table!r} is not a declared table")
+        for table in s.tables():  # a python summary that names columns (trips.auto_distance)
+            if table in decl.entities:
+                known = _known(decl, table) | made.get(table, set()) | made.get("*", set())
+                for col in sorted(s.wanted(table) or ()):
+                    if col not in known:
+                        g.problems.append(
+                            f"{where}: reads {table}.{col}, which {table} does not declare and no step makes"
+                        )
         if s.function is not None:
             if not _scan_function(pkg, s.function).found:
                 g.problems.append(f"{where}: python function {s.function!r} not found in the package folder")

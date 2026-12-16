@@ -1,0 +1,333 @@
+"""A run in blocks (core.blocks): stage 1 on every household together, stage 2 in blocks that load their share of
+the save and leave, stage 3 over the parts. The run is the run of one process, whatever the number of blocks."""
+
+import numpy as np
+import polars as pl
+import pytest
+from polars.testing import assert_frame_equal
+
+from choicegraph.core import blocks
+from choicegraph.core.graph import describe
+from choicegraph.core.project import Project, ProjectDecl, load
+from citydata import copy_loop
+from test_workers import ENTITIES, city_project, shadow_project, whole_run
+
+
+def plan_of(project, **options):
+    return blocks.make_plan(Project(ProjectDecl.load(project), None, build=False, **options), describe(project, None))
+
+
+# ------------------------------------------------------------------ the plan, from declarations alone
+def test_a_project_with_no_meeting_step_loads_only_its_inputs_in_stage_1(tmp_path):
+    plan = plan_of(city_project(tmp_path))
+    assert not plan.problems and plan.split is not None
+    assert plan.in_stage(blocks.TOGETHER) == []
+    assert [str(s) for s in plan.in_stage(blocks.PUT_OFF)] == ["travel.note"]
+    said = "\n".join(plan.lines())
+    assert "only the inputs are loaded and saved" in said and "stage 3 put off: travel.note" in said
+
+
+def test_shadow_pricing_runs_in_stage_1_and_what_follows_in_blocks(tmp_path):
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    plan = plan_of(project)
+    assert not plan.problems
+    assert [s.stage for s in plan.steps] == [blocks.TOGETHER, blocks.BLOCKS, blocks.BLOCKS]
+    assert plan.steps[0].why == "shadow pricing" and str(plan.split) == "work.make_tours"
+    assert plan.notes == []  # stage 1 makes no tours
+
+
+def test_every_step_meeting_means_one_piece(tmp_path):
+    plan = plan_of(shadow_project(tmp_path / "project", "ctramp"))
+    assert plan.split is None and "one piece" in plan.lines()[0]
+
+
+def test_a_loop_in_blocks_is_refused_naming_it(tmp_path):
+    plan = plan_of(copy_loop(tmp_path / "city"))
+    assert any("loop 'demand_supply'" in p and "--blocks" in p for p in plan.problems)
+
+
+def test_a_step_that_reads_what_stage_3_adds_up_is_refused(tmp_path):
+    project = city_project(tmp_path)
+    travel = project / "packages" / "travel"
+    text = (travel / "package.yaml").read_text()
+    # a step that writes a column reads the matrices the od_matrices step adds up over the blocks: it runs in a block
+    assert "    writes: []\n" in text
+    (travel / "package.yaml").write_text(text.replace("    writes: []\n", "    writes: [tours.period]\n"))
+    plan = plan_of(project)
+    assert any("reads od_matrices.demand" in p and "stage 3" in p for p in plan.problems), plan.problems
+
+
+def test_stage_1_making_tours_is_said_plainly(tmp_path):
+    project = shadow_with_tours(tmp_path / "project", "ctramp", late=True)
+    plan = plan_of(project)
+    assert not plan.problems
+    assert any("tours rows" in n and "will not bound the peak" in n and "shadow pricing" in n for n in plan.notes)
+
+
+@pytest.mark.slow
+def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_its_trip_matrices(tmp_path):
+    from choicegraph.extensions.activitysim import projects
+
+    mtc = projects.__path__[0] + "/mtc"
+    plan = plan_of(mtc)
+    assert not plan.problems, plan.problems
+    together = [str(s) for s in plan.in_stage(blocks.TOGETHER)]
+    assert together == [
+        f"activitysim.{n}"
+        for n in ("accessibility_peak", "accessibility_offpeak", "school_location", "workplace_location")
+    ]
+    assert str(plan.split) == "activitysim.auto_ownership"
+    assert [str(s) for s in plan.in_stage(blocks.PUT_OFF)] == ["activitysim.write_trip_matrices"]
+    assert plan.notes == []
+    # without shadow pricing only the two accessibility steps, which read and write zones, are run once
+    text = tmp_path / "mtc"
+    import shutil
+
+    shutil.copytree(mtc, text, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
+    package = text / "packages" / "activitysim" / "package.yaml"
+    package.write_text(
+        package.read_text().replace(
+            "    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}\n", ""
+        )
+    )
+    plan = plan_of(text)
+    assert [str(s) for s in plan.in_stage(blocks.TOGETHER)] == [
+        "activitysim.accessibility_peak",
+        "activitysim.accessibility_offpeak",
+    ]
+
+
+# ------------------------------------------------------------------ a project with a meeting step first
+TOURS = """
+  tours:
+    key: tour_id
+    attrs: [period]
+    links: {person: {to: persons}}
+    derived: {seg: person.seg}
+"""
+STEPS = """
+import numpy as np
+import numpy as np
+import polars as pl
+
+
+def make_tours(step):
+    p = step.table("persons").filter(pl.col("work_zone").is_not_null())
+    keys = step.new_keys("tours", p["person_id"])
+    am = step.draw("period", p["person_id"]) < 0.6
+    step.world.add("tours", pl.DataFrame({"tour_id": keys, "period": np.where(am, "AM", "IP")}))
+    step.world.link("tours.person", keys, p["person_id"].to_numpy())
+"""
+MODE = """model: commute_mode
+unit: tours
+coefficients: commute_mode.csv
+alternatives: [car, bus, walk]
+utilities:
+  - p.asc[alt]
+  - p.b_seg[alt] * chooser.seg
+"""
+MODE_CSV = "name,index,value,car,bus,walk\nasc,,,,0.3,-0.4\nb_seg,,,,0.2,0.5\n"
+SUMMARY = "summaries:\n  mode_share: {from: tours, share_of: commute_mode}\n"
+
+
+def shadow_with_tours(path, method, late=False):
+    """Shadow priced workplace choice, then tours that choose a mode. late: the tours come first."""
+    project = shadow_project(path, method)
+    pkg = project / "packages" / "work"
+    (pkg / "entities.yaml").write_text(ENTITIES.rstrip() + TOURS)
+    (pkg / "steps.py").write_text(STEPS)
+    (pkg / "models" / "commute_mode.yaml").write_text(MODE)
+    (pkg / "models" / "commute_mode.csv").write_text(MODE_CSV)
+    (pkg / "summaries.yaml").write_text(SUMMARY)
+    shadow = (pkg / "package.yaml").read_text().split("steps:\n")[1]
+    tours = "  - python: steps.make_tours\n    description: a tour for every worker\n    reads: [persons]\n    writes: [tours]\n"
+    mode = "  - model: models/commute_mode.yaml\n    as: commute_mode\n"
+    steps = tours + shadow + mode if late else shadow + tours + mode
+    (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{steps}")
+    return project
+
+
+def check_same_run(one, many, tables):
+    for table, key in tables:
+        assert_frame_equal(one.view(table).sort(key), many.view(table).sort(key))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("method", ["ctramp", "simulation"])
+@pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 1), (7, 2)])
+def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, blocks_at_once):
+    n, k = blocks_at_once
+    project = shadow_with_tours(tmp_path / "project", method)
+    one = whole_run(project, tmp_path / "one")
+    plan = plan_of(project)
+    outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
+    many = load(tmp_path / "many")
+    check_same_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    assert outcome.rows == one.log.count() > 1000
+    # the choices of each model, once: stage 1's from stage 1, the others' from the blocks
+    for model in ("workplace_location", "commute_mode"):
+        a, b = one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option")
+        assert a.height == b.height and a.height > 0, model
+        assert_frame_equal(a, b)
+    prices = pl.read_parquet(tmp_path / "one" / "shadow_prices" / "workplace_location.parquet")
+    got = pl.read_parquet(tmp_path / "many" / "shadow_prices" / "workplace_location.parquet")
+    assert_frame_equal(prices, got)
+    for f in sorted((tmp_path / "one" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "summaries" / f.name).read_text(), f.name
+    assert not (tmp_path / "many" / "blocks").exists() and not (tmp_path / "many" / "stage1").exists()
+
+
+# ------------------------------------------------------------------ the test city: sums and a step run once
+@pytest.mark.slow
+@pytest.mark.parametrize("blocks_at_once", [(1, 1), (3, 2)])
+def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
+    n, k = blocks_at_once
+    project = city_project(tmp_path)
+    one = whole_run(project, tmp_path / "one")
+    outcome = blocks.run(project, None, plan_of(project), n, k, out=tmp_path / "many", quiet=True)
+    many = load(tmp_path / "many")
+    assert outcome.blocks == n and outcome.rows == one.log.count() > 1000
+    for table, key in (("households", "hh_id"), ("persons", "person_id"), ("tours", "tour_id")):
+        assert_frame_equal(one.world.snapshot().raw(table).sort(key), many.world.snapshot().raw(table).sort(key))
+    assert_frame_equal(
+        one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
+    )
+    for f in sorted((tmp_path / "one" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "summaries" / f.name).read_text(), f.name
+    # the step put off ran once, in stage 3, and saw every household's trips
+    first = (tmp_path / "one" / "note.txt").read_text().split()
+    got = (tmp_path / "many" / "note.txt").read_text().split()
+    assert len(got) == 1 and float(got[0]) == pytest.approx(float(first[0]))
+    assert (tmp_path / "many" / "steps.csv").exists()
+
+
+@pytest.mark.slow
+def test_a_run_in_blocks_without_out_does_the_sums_and_the_step_put_off(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    assert main(["run", str(project), "--blocks", "2", "--at-once", "2", "-q", "--no-compile"]) == 0
+    said = capsys.readouterr().out
+    assert "stage 3 put off: travel.note" in said and "in 2 blocks, 2 at once" in said
+    note = project / "runs" / "run" / "note.txt"
+    assert note.exists() and len(note.read_text().split()) == 1
+
+
+# ------------------------------------------------------------------ the command
+def test_blocks_do_not_go_with_workers_or_checkpoints(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    assert main(["run", str(project), "--blocks", "2", "--workers", "2"]) == 1
+    assert "--workers cannot go with --blocks" in capsys.readouterr().out
+    assert main(["run", str(project), "--blocks", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 1
+    assert "--until cannot go with --blocks" in capsys.readouterr().out
+    assert main(["run", str(project), "--at-once", "2"]) == 1
+    assert "needs --blocks" in capsys.readouterr().out
+    assert main(["run", str(project), "--blocks", "0"]) == 1
+    assert "at least 1" in capsys.readouterr().out
+
+
+def test_a_loop_in_blocks_stops_the_command_before_it_runs(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = copy_loop(tmp_path / "city")
+    assert main(["run", str(project), "--blocks", "2", "--no-compile"]) == 1
+    said = capsys.readouterr().out
+    assert "blocks cannot run this project, so nothing was run" in said and "demand_supply" in said
+
+
+def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    assert main(["lint", str(project), "--blocks"]) == 0
+    said = capsys.readouterr().out
+    assert "a run in blocks:" in said and "stage 2 in blocks: from travel.make_tours on" in said
+    lines = said.splitlines()
+    assert any(l.strip().startswith("stage 3 put off") and "travel.note" in l for l in lines)
+    assert any(l.strip().startswith("stage 2 in blocks") and "travel.tour_mode" in l for l in lines)
+    assert main(["lint", str(copy_loop(tmp_path / "loop")), "--blocks"]) == 1
+    assert "demand_supply" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ the parts
+def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_path):
+    from choicegraph.core.merge import stack_files
+
+    a = pl.DataFrame(
+        {"id": [1, 2], "n": pl.Series([1, 2], dtype=pl.Int8), "k": pl.Series(["x", "y"], dtype=pl.Enum(["x", "y"]))}
+    )
+    b = pl.DataFrame(
+        {"id": [3], "n": pl.Series([300], dtype=pl.Int16), "k": pl.Series(["z"], dtype=pl.Enum(["z"])), "weight": [2.0]}
+    )
+    a.write_parquet(tmp_path / "a.parquet")
+    b.write_parquet(tmp_path / "b.parquet")
+    stack_files([tmp_path / "a.parquet", tmp_path / "b.parquet"], tmp_path / "out" / "ab.parquet")
+    got = pl.read_parquet(tmp_path / "out" / "ab.parquet")
+    assert got["id"].to_list() == [1, 2, 3] and got["n"].to_list() == [1, 2, 300] and got["n"].dtype == pl.Int16
+    assert got["k"].dtype == pl.Enum(["x", "y", "z"]) and got["weight"].to_list() == [1.0, 1.0, 2.0]
+    b.drop("n").write_parquet(tmp_path / "c.parquet")
+    with pytest.raises(Exception, match="columns differ"):
+        stack_files([tmp_path / "a.parquet", tmp_path / "c.parquet"], tmp_path / "out" / "ac.parquet")
+
+
+def test_matrices_save_and_load(tmp_path):
+    from choicegraph.core.matrices import Cells, OdMatrices
+
+    m = OdMatrices(
+        "demand",
+        np.array([401, 402, 403]),
+        {
+            ("car", "AM"): Cells(np.array([0, 4], dtype=np.int32), np.array([1.5, 2.0])),
+            ("bus", "IP"): Cells(np.array([8], dtype=np.int32), np.array([3.0])),
+        },
+    )
+    m.save(tmp_path / "m.npz")
+    got = OdMatrices.load(tmp_path / "m.npz")
+    assert got.name == "demand" and got.zone_ids.tolist() == [401, 402, 403] and got.keys() == m.keys()
+    assert got.sparse[("car", "AM")].trips.tolist() == [1.5, 2.0] and got.total() == m.total()
+
+
+def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path):
+    import multiprocessing as mp
+
+    from choicegraph.core.matrices import Cells, OdMatrices
+    from choicegraph.core.team import BlockTeam, TeamError
+
+    team = BlockTeam(1, 3, tmp_path / "part", mp.get_context("spawn").Value("q", 5))
+    assert not team.alone and team.rank == 1 and team.size == 3
+    m = OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.array([0], dtype=np.int32), np.array([1.0]))})
+    assert team.sum("od_matrices demand", m) is m  # its own share, and the share is on disk for stage 3
+    assert OdMatrices.load(tmp_path / "part" / "sums" / "demand.npz").total() == 1.0
+    assert team.once("step p.x", lambda: pytest.fail("a block runs nothing once")) is None
+    assert team.add_skipped(2) == 7 and team.add_skipped(1) == 8
+    with pytest.raises(TeamError, match="households meet in this step"):
+        team.sum("shadow: modelled", 1)
+    with pytest.raises(TeamError, match="stage 1"):
+        team.gather("shadow targets", 1)
+
+
+@pytest.mark.slow
+def test_a_block_loads_its_share_of_a_saved_world_and_the_shares_are_the_world(tmp_path):
+    from choicegraph.core.store import World
+
+    project = city_project(tmp_path)
+    whole_run(project, tmp_path / "one")
+    decl = ProjectDecl.load(project).declarations(None)
+    saved = load(tmp_path / "one")
+    shares = [World.load(tmp_path / "one" / "world", decl, slice=(r, 3), streams=saved.streams) for r in range(3)]
+    for table, key in (("households", "hh_id"), ("persons", "person_id"), ("tours", "tour_id")):
+        whole = saved.world.snapshot().raw(table).sort(key)
+        parts = pl.concat([w.snapshot().raw(table) for w in shares]).sort(key)
+        assert_frame_equal(whole, parts)
+        assert all(w.snapshot().raw(table).height < whole.height for w in shares)
+    # a share holds the tours of its own households only
+    for w in shares:
+        homes = set(w.snapshot().raw("households")["hh_id"].to_list())
+        persons = w.snapshot().columns("persons", {"household"})
+        assert set(persons["household"].to_list()) <= homes
+        tour_persons = w.snapshot().columns("tours", {"person"})
+        assert set(tour_persons["person"].to_list()) <= set(persons["person_id"].to_list())
+    # the zones, which are not households' own, are whole in every share
+    assert all(w.snapshot().raw("zones").height == shares[0].snapshot().raw("zones").height for w in shares)

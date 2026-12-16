@@ -174,7 +174,12 @@ def writes(model, options) -> dict[str, list[str]]:
     return {model.choosers: list(keep)} if keep else {}
 
 
-KIND = Kind(run=location, writes=writes, plain=True, call_inputs=call_inputs)
+def meets(model, options: dict) -> str | None:
+    """Households meet in shadow pricing: each round adds up every chooser's zone."""
+    return "shadow pricing" if "shadow_pricing" in (options.get("with") or {}) else None
+
+
+KIND = Kind(run=location, writes=writes, plain=True, call_inputs=call_inputs, meets=meets)
 
 
 def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.ndarray:

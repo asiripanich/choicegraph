@@ -98,6 +98,45 @@ class _Worker(Team):
             return int(self._skipped.value)
 
 
+class BlockTeam(Team):
+    """One block of a run in blocks (core.blocks): it never waits for another block. What a worker would
+    add up with the others it leaves for stage 3, and a step that runs once is put off to stage 3 too.
+
+        team.sum("od_matrices NAME", m)   # this block's share goes to <part>/sums/NAME.npz; its own is returned
+        team.once("step ...", fn)         # not run here: the run puts it off until every block has finished
+        team.add_skipped(n)               # households skipped so far, over every block (one counter)
+
+    Any other call is a step whose households meet; the plan puts such a step in stage 1, so this is a TeamError."""
+
+    def __init__(self, rank: int, size: int, part: Path, skipped) -> None:
+        self.rank, self.size, self.part, self._skipped = rank, size, Path(part), skipped
+
+    @property
+    def alone(self) -> bool:  # a run in one block is still a block: its sums and once-steps are put off too
+        return False
+
+    def sum(self, what: str, value: Any) -> Any:
+        if not what.startswith(OD_SUM):
+            raise TeamError(f"{what!r}: households meet in this step, which a block cannot do; run it in stage 1")
+        (self.part / "sums").mkdir(parents=True, exist_ok=True)
+        value.save(self.part / "sums" / f"{what[len(OD_SUM) :]}.npz")
+        return value
+
+    def gather(self, what: str, value: Any) -> list:
+        raise TeamError(f"{what!r}: households meet in this step, which a block cannot do; run it in stage 1")
+
+    def once(self, what: str, fn: Callable[[], Any]) -> Any:
+        return None  # put off to stage 3
+
+    def add_skipped(self, n: int) -> int:
+        with self._skipped.get_lock():
+            self._skipped.value += int(n)
+            return int(self._skipped.value)
+
+
+OD_SUM = "od_matrices "
+
+
 @dataclass(frozen=True)
 class _Stop:
     why: str
