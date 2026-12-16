@@ -31,7 +31,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .no_alternative import diagnose
+from .no_alternative import NoAlternative, diagnose
 from .rng import (
     PARALLEL_PICK_MIN,
     NestKeys,
@@ -463,6 +463,7 @@ class CompiledModel:
         picks: tuple[np.ndarray, np.ndarray] | None = None,
         sample_method: str | None = None,
         terms: bool = True,
+        skip_stranded: bool = False,
     ) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
@@ -474,7 +475,9 @@ class CompiledModel:
         sample_method is how a spec whose sample: names no method draws (replacement
         when left out). terms=False is the caller's promise never to ask this bind for the
         value of a term (reasons, the design array, a rescore): the utilities of a model over
-        an alternatives table then come from a compiled kernel, which makes none of them."""
+        an alternatives table then come from a compiled kernel, which makes none of them.
+        skip_stranded: choosers with no available alternative do not stop the bind; the error
+        that would have stopped it is kept as `stranded_error`, for the caller to drop them."""
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
         if problems:
@@ -482,7 +485,16 @@ class CompiledModel:
         if self.spec.filter is not None and apply_filter:
             df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
         bound = BoundModel(
-            self, ctx, df, unit=unit, draws=draws, picks=picks, shadow=shadow, sample_method=sample_method, terms=terms
+            self,
+            ctx,
+            df,
+            unit=unit,
+            draws=draws,
+            picks=picks,
+            shadow=shadow,
+            sample_method=sample_method,
+            terms=terms,
+            skip_stranded=skip_stranded,
         )
         return bound.with_shadow(shadow) if shadow is not None else bound
 
@@ -763,8 +775,9 @@ class BoundModel:
         shadow: ShadowPrices | None = None,
         sample_method: str | None = None,
         terms: bool = True,
+        skip_stranded: bool = False,
     ):
-        """terms: whether the value of a term may be asked for (see CompiledModel.bind).
+        """skip_stranded: see CompiledModel.bind. terms: whether the value of a term may be asked for (see CompiledModel.bind).
         shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
         whose sample spec carries the same shadow price terms; with_shadow adds them
         to this model's own utilities."""
@@ -782,6 +795,8 @@ class BoundModel:
         self._draws = draws  # kept so explain can draw one chooser's sample again
         self._sample_method = sample_method
         self.terms = terms
+        self._skip_stranded = skip_stranded
+        self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None
@@ -818,7 +833,10 @@ class BoundModel:
         stranded = ~self.avail.any(axis=1)
         # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
         if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
-            raise diagnose(self, stranded)
+            error = diagnose(self, stranded)
+            if not self._skip_stranded:
+                raise error
+            self.stranded_error = error
 
     def rescored(self, compiled: CompiledModel, changed: set[str]) -> "BoundModel":
         """This bind with other coefficients: the same choosers and data, and every value

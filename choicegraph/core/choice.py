@@ -67,6 +67,7 @@ from .extensions import find_spec_type
 from .capacity import Capacity, CapacityResult, balance
 from .match import Match, stable_match
 from .reasons import keep_mask
+from .skip import SKIPPER, skip_choosers
 
 _TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 ALT = "_alt"
@@ -756,15 +757,24 @@ def run_named(
     # or out of a chooser's sample whatever happens to the other zones
     # a chunk none of whose choosers has reasons kept asks for no term values, so a model over an
     # alternatives table scores it in a compiled kernel (keep_mask is None outside a project: all kept)
-    keep = keep_mask(compiled.spec.choosers, choosers[ctx.id_column(compiled.spec.choosers)].to_numpy())
-    bound = compiled.bind(
-        ctx,
-        choosers,
-        draws=draws,
-        shadow=shadow,
-        sample_method="poisson" if eet else None,
-        terms=keep is None or bool(keep.any()),
-    )
+    skips = SKIPPER.get() is not None and not compiled.allow_stranded  # skip_failed_households is on
+
+    def bind(rows: pl.DataFrame):
+        keep = keep_mask(compiled.spec.choosers, rows[ctx.id_column(compiled.spec.choosers)].to_numpy())
+        return compiled.bind(
+            ctx,
+            rows,
+            draws=draws,
+            shadow=shadow,
+            sample_method="poisson" if eet else None,
+            terms=keep is None or bool(keep.any()),
+            skip_stranded=skips,
+        )
+
+    bound = bind(choosers)
+    if bound.stranded_error is not None:  # their households are skipped: the rest choose as they would have
+        choosers = skip_choosers(choosers, ctx.id_column(compiled.spec.choosers), bound.stranded_error)
+        bound = bind(choosers)
     if (tap := TAP.get()) is not None and tap.see is not None:
         tap.see(bound)
     P, LS = bound.probabilities(), bound.logsums()

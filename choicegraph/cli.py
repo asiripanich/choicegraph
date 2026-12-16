@@ -267,6 +267,12 @@ def cmd_run(args) -> int:
         peak = memory().peak
         held = "" if peak is None else f", {peak / 1e9:.2f} GB peak"
         print(f"done in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows{held}")
+        if project.skip.skipped:
+            n = project.skip.summary()
+            print(
+                f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative: "
+                f"{project.run_dir / 'skipped_households.parquet'}"
+            )
         if not args.quiet:
             print(f"slowest: {project.progress.slowest()}")
         if args.until:
