@@ -22,31 +22,38 @@ Every value is sorted by what it varies with, as in `logsum_plan`:
 * pair  : anything that mixes those. Only these are compiled.
 
 A value of the plan is ("const", x), ("row", k), ("alt", k), ("skim", k), ("coef", k) or
-(operation, *values). A sub-expression the plan cannot read will be a sixth kind,
+(operation, *values). A sub-expression the plan cannot read is a sixth kind,
 ("given", k): an array of choosers by alternatives the engine works out in NumPy and the
-kernel reads as G[k][i, c]. `plan.givens` holds those trees; it is empty until a step
-lifts the refusals below.
+kernel reads as G[k][i - base, c]. `plan.givens` holds those trees, each the smallest
+sub-expression that cannot be read: a sub-model's `logsum.X`, a timetable feature
+(`tt.X`), a comparison of text. The expression around a given stays in the kernel. A
+given is worked out a block of choosers at a time (`Givens`), so the arrays the kernel
+reads stay small.
 
 Whether a model holds every row of the table or only the rows each chooser drew is not in
 the plan: the alternative in column c of chooser i is row `drawn[i, c]` of the table when
 the bind has `BoundModel.drawn`, and row c otherwise.
 
-What a plan cannot read is refused, with the text of the sub-expression, in
-`_Values._refuse` (and at the data, where a value turns out to be text, in
-`logsum_plan._as_floats`): text compared with a mixed value, a timetable feature
-(`tt.`), `logsum.X`, a function with no `scalar` form in `expressions.py`. A later step
-lifts these into values the engine hands the kernel; that is where to hook it.
+Text is a given when a comparison shows it: a string in a comparison with a value that
+varies with both choosers and alternatives, or, where only the data shows it (a chooser
+column compared with an alternatives column, both text), the comparison of the two values
+the data named (`text=` of `plan_utilities`; `TextValue` says which). What a plan still
+refuses, with the text of the sub-expression, is a model-level feature (nests, probabilities,
+a missing `od:` key, two zone skims), a parameter inside a given, a function with no
+`scalar` form in `expressions.py`.
 """
 
 from __future__ import annotations
 
 import ast
 from dataclasses import dataclass, field
+from typing import Any, cast
 
 import numpy as np
 
 from .logsum_plan import (
     ALT_END,
+    GIVEN,
     LEGS,
     PAIR,
     ROW,
@@ -62,7 +69,7 @@ from .logsum_plan import (
 from .spec import ALT, PARAM, VIA_NS, ChoiceModel, Ref
 
 ALT_KIND = "alt"  # the kind and the tag of a value per row of the alternatives table
-_UNREADABLE = {"logsum": "a sub-model's logsum", "tt": "a timetable feature"}  # namespaces with no value yet
+GIVEN_NS = ("logsum", "tt")  # a sub-model's logsum and a timetable feature: worked out by the engine
 Slot = tuple[str, int]  # ("row", k) or ("alt", k): a value of the plan
 
 
@@ -73,7 +80,7 @@ class UtilityPlan:
     model: str
     rows: list[ast.AST] = field(default_factory=list)  # one value per chooser
     alts: list[ast.AST] = field(default_factory=list)  # one value per row of the alternatives table
-    givens: list[ast.AST] = field(default_factory=list)  # one value per chooser and column, from NumPy (none yet)
+    givens: list[ast.AST] = field(default_factory=list)  # one value per chooser and column, from NumPy
     ends: list[str] = field(default_factory=list)  # the chooser's zone columns the legs start or end at (od: keys)
     legs: list[Leg] = field(default_factory=list)
     coefs: list[str] = field(default_factory=list)  # keys of the spec's effective coefficients
@@ -95,6 +102,54 @@ class UtilityPart:
     skims: tuple[np.ndarray, ...]  # one matrix per leg, read where it is (a skim store's memory maps)
 
 
+GIVEN_BLOCK_BYTES = 64 << 20  # the givens of one block of choosers hold at most this much
+
+
+class Givens:
+    """The plan's givens for the choosers of one bind: for each given, the engine's value for
+    every chooser and column, as float64. A sub-model's logsum is an array the bind holds
+    already, so it is read from there; the others (a timetable feature, a comparison of
+    text) are worked out a block of choosers at a time, so a model with many of them never
+    holds more than `GIVEN_BLOCK_BYTES` of them at once."""
+
+    def __init__(self, plan: UtilityPlan, bound):
+        self.trees, self.bound = plan.givens, bound
+        self.whole = [self._is_logsum(t) for t in self.trees]  # kept by the bind: its own array
+        held = sum(1 for w in self.whole if not w)
+        # choosers in a block: held float64 arrays of block x columns stay under the limit
+        self.block_rows = max(1, GIVEN_BLOCK_BYTES // (8 * max(bound.J, 1) * max(held, 1)))
+
+    @staticmethod
+    def _is_logsum(tree: ast.AST) -> bool:
+        return isinstance(tree, ast.Attribute) and isinstance(tree.value, ast.Name) and tree.value.id == "logsum"
+
+    def __len__(self) -> int:
+        return len(self.trees)
+
+    def block(self, first: int, last: int) -> tuple[np.ndarray, ...]:
+        """The givens of choosers first..last, each (last - first, columns)."""
+        bound, out = self.bound, []
+        view = None
+        for tree, whole in zip(self.trees, self.whole):
+            if whole:
+                value = self._floats(bound._eval(tree, True), bound.n, tree)[first:last]
+            else:
+                view = view or bound._rows(first, last)
+                value = self._floats(view._eval(tree, True), last - first, tree)
+            value = np.ascontiguousarray(value)
+            if value.flags.writeable:  # one type for Numba: a slice of the bind's own array is read-only too
+                value = value.view()
+                value.flags.writeable = False
+            out.append(value)
+        return tuple(out)
+
+    def _floats(self, value: Any, n: int, tree: ast.AST) -> np.ndarray:
+        try:
+            return np.broadcast_to(np.asarray(value).astype(float, copy=False), (n, self.bound.J))
+        except (TypeError, ValueError):
+            raise NotPlanned(f"{ast.unparse(tree)}: not a number") from None
+
+
 @dataclass
 class UtilityData:
     """Everything a kernel reads but the coefficients: what a caller keeps when only the
@@ -107,6 +162,7 @@ class UtilityData:
     ends: np.ndarray  # (choosers, len(plan.ends)) position in the skims of each end, -1 for no zone
     drawn: np.ndarray | None  # (choosers, columns) table row of each column, None for every row
     parts: list[UtilityPart]
+    givens: Givens | None = None  # the plan's givens, worked out as the kernel asks for a block
 
 
 @dataclass
@@ -127,10 +183,30 @@ class _UtilityPlanner(_Values):
     ALT = ALT_KIND
     NOT_READ = "not read by a utility kernel"
 
-    def __init__(self, spec: ChoiceModel):
+    def __init__(self, spec: ChoiceModel, text: frozenset[str] = frozenset()):
         self.plan = UtilityPlan(spec.name)
         super().__init__(spec, self.plan.rows, self.plan.alts, self.plan.coefs)
+        self._givens = self.plan.givens
         self._leg: dict[Leg, int] = {}
+        self._text = text  # ast.dump of the values the data showed to be text
+
+    # ---- text -----------------------------------------------------------------
+    def _compare(self, op: ast.cmpop, left: ast.AST, right: ast.AST) -> Value:
+        """A comparison of text is a given: NumPy compares, the kernel reads the answer."""
+        operands = [left, right]
+        if isinstance(right, ast.List):  # in and not in
+            operands = [left, *right.elts]
+        strings = any(isinstance(o, ast.Constant) and isinstance(o.value, str) for o in operands)
+        known = any(self.kind(o) in (ROW, ALT_KIND) and ast.dump(o) in self._text for o in operands)
+        if strings or known:
+            return self._lift(ast.Compare(left=cast(ast.expr, left), ops=[op], comparators=[cast(ast.expr, right)]))
+        return super()._compare(op, left, right)
+
+    def _lift(self, node: ast.AST) -> Value:
+        if _parameters(node):  # a given is worked out once, so it could not follow a parameter that changes
+            self._refuse(node, "a parameter inside a value the engine works out")
+        self._keep.append(node)
+        return super()._lift(node)
 
     # ---- legs ----------------------------------------------------------------
     def _leg_of(self, ns: str) -> Leg | None:
@@ -155,8 +231,8 @@ class _UtilityPlanner(_Values):
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
         if ns in ("dest", ALT):
             return ALT_KIND
-        if ns in _UNREADABLE:
-            self._refuse(node, f"{_UNREADABLE[ns]} is not read by a utility kernel")
+        if ns in GIVEN_NS:
+            return GIVEN
         leg = self._leg_of(ns)
         if leg is None:
             return ROW
@@ -214,10 +290,28 @@ def _parameters(tree: ast.AST) -> set[str]:
     }
 
 
-def plan_utilities(spec: ChoiceModel) -> UtilityPlan:
+def plan_utilities(spec: ChoiceModel, text: frozenset[str] = frozenset()) -> UtilityPlan:
     """The plan of the utilities of spec, a model over an alternatives table, or NotPlanned
-    with the reason. It needs the spec only, no data."""
-    return _UtilityPlanner(spec).build()
+    with the reason. It needs the spec only, no data. `text` names (by `ast.dump`) the row
+    and alternative values the data showed to be text (`TextValue.keys`): a comparison of
+    one of them is a given."""
+    return _UtilityPlanner(spec, text).build()
+
+
+class TextValue(NotPlanned):
+    """A row or alternative value of the plan is text, which a kernel cannot read as a
+    number. Plan again with `text=keys`: the comparisons of these values become givens."""
+
+    def __init__(self, tree: ast.AST):
+        super().__init__(f"{ast.unparse(tree)}: not a number")
+        self.keys = frozenset({ast.dump(tree)})
+
+
+def _numbers(value: Any, n: int, tree: ast.AST) -> np.ndarray:
+    try:
+        return _as_floats(value, n, tree)
+    except NotPlanned:
+        raise TextValue(tree) from None
 
 
 # ---------------------------------------------------------------- the arrays
@@ -253,7 +347,7 @@ def utility_data(plan: UtilityPlan, bound) -> UtilityData:
 
     row_values = np.empty((n, len(plan.rows)))
     for k, tree in enumerate(plan.rows):
-        row_values[:, k] = _as_floats(bound._eval(tree, False), n, tree)
+        row_values[:, k] = _numbers(bound._eval(tree, False), n, tree)
 
     # one value per row of the table: a bind of one chooser that holds the whole table
     table = bound.every_alt_id
@@ -261,7 +355,7 @@ def utility_data(plan: UtilityPlan, bound) -> UtilityData:
     alt_values = np.empty((len(table), len(plan.alts)))
     for k, tree in enumerate(plan.alts):
         value = np.broadcast_to(np.asarray(one._eval(tree, True)), (1, len(table)))[0]
-        alt_values[:, k] = _as_floats(value, len(table), tree)
+        alt_values[:, k] = _numbers(value, len(table), tree)
 
     ends = np.empty((n, len(plan.ends)), dtype=np.int64)
     for k, key in enumerate(plan.ends):
@@ -278,7 +372,9 @@ def utility_data(plan: UtilityPlan, bound) -> UtilityData:
             rows = np.arange(n) if len(used) == 1 else np.flatnonzero(combo == c)
             parts.append(UtilityPart(rows, matrices(c) if plan.legs else ()))
     drawn = None if bound.drawn is None else np.ascontiguousarray(bound.drawn, dtype=np.int64)
-    return UtilityData(row_values, alt_values, alt_pos, ends, drawn, parts)
+    return UtilityData(
+        row_values, alt_values, alt_pos, ends, drawn, parts, Givens(plan, bound) if plan.givens else None
+    )
 
 
 def utility_coefficients(plan: UtilityPlan, compiled, bound) -> UtilityCoefs:
@@ -311,4 +407,4 @@ def refresh_parameters(plan: UtilityPlan, data: UtilityData, bound, changed: set
             one = one or BoundModel(bound.compiled, bound.ctx, bound.choosers[:1], build=False, unit=bound.unit)
             value = np.broadcast_to(np.asarray(one._eval(plan.alts[k], True)), (1, table))[0]
             alts[:, k] = _as_floats(value, table, plan.alts[k])
-    return UtilityData(rows, alts, data.alt_pos, data.ends, data.drawn, data.parts)
+    return UtilityData(rows, alts, data.alt_pos, data.ends, data.drawn, data.parts, data.givens)

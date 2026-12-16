@@ -838,6 +838,7 @@ def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases
     """Each logsum.<name> a spec reads names its spec under logsums:; that model scores
     the same choosers, so its chooser columns are checked on them too."""
     wanted = {r.name for r in model.requires() if r.ns == "logsum"}
+    _note_utilities_without_kernel(g, where, model)
     for name in sorted(wanted - set(model.logsums)):
         g.problems.append(f"{where} {model.name}: reads logsum.{name}; name its spec under logsums:")
     for name, path in model.logsums.items():
@@ -863,6 +864,28 @@ def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases
         if name not in wanted:
             g.problems.append(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
         _check_logsums(g, decl, t, where, sub, made, aliases, [], (*seen, model.name))
+
+
+def _note_utilities_without_kernel(g, where, model: ChoiceModel) -> None:
+    """Say, from the spec alone, what a model over an alternatives table does not give its
+    kernel: no plan at all (a run scores it in NumPy and stops under kernels=require), or the
+    expressions NumPy works out for the kernel (a sub-model's logsum, a timetable feature, a
+    comparison of text), which a spec author may want to know are not compiled."""
+    if not model.alternatives_from:
+        return
+    from ..logsum_plan import NotPlanned
+    from ..utility_plan import plan_utilities
+
+    try:
+        plan = plan_utilities(model)
+    except NotPlanned as exc:
+        note = f"{where} {model.name}: no utility kernel plan, so NumPy scores it: {exc}"
+    else:
+        if not plan.givens:
+            return
+        note = f"{where} {model.name}: its kernel is given from NumPy: {', '.join(ast.unparse(t) for t in plan.givens)}"
+    if note not in g.notes:
+        g.notes.append(note)
 
 
 def _note_without_kernel(g, where, model: ChoiceModel, name: str, sub: ChoiceModel) -> None:

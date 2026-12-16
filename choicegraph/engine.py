@@ -60,7 +60,8 @@ from .spec import (
     prune,
 )
 from .expressions import apply_numpy
-from .kernel_report import refused, scored
+from .kernel_report import given, refused, scored
+from .logsum_plan import varies_for
 from .twozone import TwoZoneSkims
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
@@ -512,19 +513,23 @@ class CompiledModel:
                 ]
             )
 
+    text_values: frozenset[str] = frozenset()  # row and alternative values the data showed to be text
+
     def utility_kernel(self) -> tuple | str:
         """(plan, kernel) of the utilities of this model over an alternatives table, or the
-        reason it has none (utility_plan says why); asked once."""
-        if not hasattr(self, "_utility_kernel"):
+        reason it has none (utility_plan says why); asked once for each set of values the
+        data showed to be text (`text_values`: a comparison of them is a given)."""
+        cache = self.__dict__.setdefault("_utility_kernels", {})
+        if self.text_values not in cache:
             try:
                 from .utility_numba import kernel
                 from .utility_plan import NotPlanned, plan_utilities
 
-                plan = plan_utilities(self.spec)
-                self._utility_kernel: tuple | str = (plan, kernel(plan))
+                plan = plan_utilities(self.spec, self.text_values)
+                cache[self.text_values] = (plan, kernel(plan))
             except NotPlanned as exc:
-                self._utility_kernel = str(exc)
-        return self._utility_kernel
+                cache[self.text_values] = str(exc)
+        return cache[self.text_values]
 
     def row_kernel(self) -> tuple | str | None:
         """(plan, kernel) of the utilities of this model with named alternatives, the reason it has
@@ -548,25 +553,28 @@ class CompiledModel:
         zone_ids: np.ndarray,
         zone: np.ndarray,
         unit: str | None = None,
+        varies: str = "dest",
     ) -> np.ndarray | None:
         """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]) from its
         compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
-        to the zone, to rounding. None when the model or the data has no kernel
-        (logsum_plan says which), and the caller scores it with NumPy."""
+        to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
+        None when the model or the data has no kernel (logsum_plan says which), and the
+        caller scores it with NumPy."""
         from .logsum_plan import NotPlanned, inputs, plan_logsums
 
-        if not hasattr(self, "_logsum_kernel"):
+        kernels = self.__dict__.setdefault("_logsum_kernels", {})
+        if varies not in kernels:
             try:
                 from .logsum_numba import kernel
 
-                plan = plan_logsums(self.spec)
-                self._logsum_kernel: tuple | str = (plan, kernel(plan))  # or why there is none
+                plan = plan_logsums(self.spec, varies)
+                kernels[varies] = (plan, kernel(plan))  # or why there is none
             except NotPlanned as exc:
-                self._logsum_kernel = str(exc)
-        if isinstance(self._logsum_kernel, str):
-            refused(self.spec.name, self._logsum_kernel)
+                kernels[varies] = str(exc)
+        if isinstance(kernels[varies], str):
+            refused(self.spec.name, kernels[varies])
             return None
-        plan, run = self._logsum_kernel
+        plan, run = kernels[varies]
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
         except NotPlanned as exc:
@@ -1011,6 +1019,17 @@ class BoundModel:
         self.J = at.shape[1]
         self.alt_names = tuple(range(self.J))  # columns hold different zones in each row
 
+    def _rows(self, first: int, last: int) -> "BoundModel":
+        """A view of choosers first..last of this bind, for evaluating references to their data:
+        it shares everything else and has a cache of its own (its values are those of these
+        choosers only). It is not scored."""
+        view = copy.copy(self)
+        view.choosers, view.ids, view.n = self.choosers[first:last], self.ids[first:last], last - first
+        view._cache = {}
+        if self.drawn is not None:
+            view.drawn, view.alt_ids = self.drawn[first:last], self.alt_ids[first:last]
+        return view
+
     def _per_row(self, values: np.ndarray) -> np.ndarray:
         """Values per alternative as (1, J), or the (n, J) of a model that holds only drawn ones."""
         return values if values.ndim == 2 else values[None, :]
@@ -1271,6 +1290,17 @@ class BoundModel:
         if self.picks is not None:  # sample: drawn pairs only; the rest are unavailable
             rows, cols = np.nonzero(self.picks)
             out = np.zeros((self.n, self.J))
+            if rows.size >= KERNEL_MIN_PAIRS and varies_for(
+                sub.spec, inputs, self.ctx.id_column(self.spec.alternatives_from)
+            ):
+                # the zone is the sub-model's origin: its kernel with the origin varying
+                zone = self.drawn[rows, cols] if self.drawn is not None else cols
+                scores = sub.kernel_logsums(
+                    self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers, varies="orig"
+                )
+                if scores is not None:
+                    out[rows, cols] = scores
+                    return out
             if rows.size:
                 base = choosers.drop([c for c in inputs if c in choosers.columns])
                 pairs = lambda s: base[rows[s]].with_columns(
@@ -1389,23 +1419,33 @@ class BoundModel:
         asked for term values, it is too small to pay, or the model or its data has no kernel
         (utility_plan and logsum_plan say which; the run is told, and kernels=require makes it
         an error)."""
-        from .utility_plan import NotPlanned, utility_inputs
+        from .utility_plan import NotPlanned, TextValue, utility_inputs
 
         cells = self.n * self.J
         if self.terms or cells < UTILITY_KERNEL_MIN_CELLS:
             return None
         if not self.spec.alternatives_from:
             return self._named_utilities(cells)
-        found = self.compiled.utility_kernel()
-        if isinstance(found, str):
-            refused(self.spec.name, found)
-            return None
-        plan, run = found
-        try:
-            inputs = utility_inputs(plan, self)
-        except NotPlanned as exc:
-            refused(self.spec.name, str(exc))
-            return None
+        while True:
+            found = self.compiled.utility_kernel()
+            if isinstance(found, str):
+                refused(self.spec.name, found)
+                return None
+            plan, run = found
+            try:
+                inputs = utility_inputs(plan, self)
+                break
+            except TextValue as exc:  # plan again: a comparison of text is a given
+                known = self.compiled.text_values
+                if exc.keys <= known:
+                    refused(self.spec.name, str(exc))
+                    return None
+                self.compiled.text_values = known | exc.keys
+            except NotPlanned as exc:
+                refused(self.spec.name, str(exc))
+                return None
+        if plan.givens:
+            given(self.spec.name, [ast.unparse(t) for t in plan.givens])
         linear = np.empty((self.n, self.J))
         fixed = np.empty((self.n, self.J))
         avail = np.empty((self.n, self.J), dtype=bool)

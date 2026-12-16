@@ -112,8 +112,7 @@ def _logsum(name, utilities="p.b * od.dist", **extra):
     return compile_model(spec, {"b": 0.1})
 
 
-def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed(monkeypatch):
-    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)  # the toy models are smaller than a model worth a kernel
+def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed():
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     named = compile_model(load_spec(SPECS / "tour_mode.yaml", name="other_name"))
     odd = _logsum("odd", "p.b * dp.dist", od={**OD, "primary": "chooser.x"})
@@ -122,13 +121,20 @@ def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed(monkeyp
         submodels={"tour_mode": mode, "again": named, "odd": odd, "@sample": _logsum("sample")},
     )
     kernels, refused = find([dest, object()])  # a model with no sub-models, such as a joint model's, is skipped
-    # the sample model of this fixture has named alternatives, so its utilities have a kernel too
-    assert [k.models for k in kernels] == [["tour_mode", "again"], ["work_destination@sample"]]
-    assert list(refused) == ["work_destination", "odd"] and "dp.dist" in refused["odd"]
-    assert "logsum" in refused["work_destination"]  # its own utilities read the logsum: NumPy until B3
-    # a mode choice that is a model and a logsum sub-model is one kernel, built once for both loops
-    both, _ = find([mode, dest])
-    assert [k.models for k in both][0] == ["tour_mode", "again"] and len(both) == 2
+    assert [k.models for k in kernels] == [["work_destination"], ["tour_mode", "again"]]
+    assert list(refused) == ["odd"] and "dp.dist" in refused["odd"]  # the destination's own logsum.X is a given
+
+
+def test_a_mode_choice_that_is_also_a_logsum_is_one_kernel(monkeypatch):
+    """The logsum and the utilities of one spec are one generated function: built once."""
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)  # the toy model is smaller than one worth a kernel
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
+    kernels, _ = find([mode, dest])
+    assert [k.models for k in kernels if hasattr(k.plan, "varies")] == [["tour_mode"]]
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 10**6)
+    assert [k.models for k in find([mode])[0]] == []  # a model too plain to be worth a kernel is not a refusal
+    assert find([mode])[1] == {}
 
 
 def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model():
@@ -141,10 +147,8 @@ def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model()
     )
     own = compile_model(table, {"b": 0.1})
     kernels, refused = find([own, nested])
-    assert [k.models for k in kernels] == [["pick", "work_destination@sample"]] and kernels[
-        0
-    ].what == "utilities over a table"
-    assert list(refused) == ["work_destination"]
+    assert [k.models for k in kernels] == [["pick", "work_destination@sample"], ["work_destination"]]
+    assert kernels[0].what == "utilities over a table" and refused == {}  # its own logsum.X is a given, not a refusal
 
 
 @pytest.mark.slow
@@ -173,6 +177,9 @@ def test_scenarios_that_start_together_compile_a_new_kernel_once(tmp_path):
     assert again.stdout.strip() == "loaded"  # and a later process finds it in the cache
 
 
+KERNELS = 24  # on the MTC project: logsums, utilities over a table, and the models chosen from that are worth one
+
+
 @pytest.mark.slow
 def test_compile_on_the_mtc_project(monkeypatch, capsys):
     """The command lists what it builds, builds it in separate processes and says what
@@ -182,18 +189,46 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     assert "tour_mode_choice, atwork_subtour_mode_choice: 21 alternatives" in out  # one kernel: a model and its logsum
     assert "trip_mode_out, trip_mode_back, trip_mode_choice: 21 alternatives" in out and "stop_frequency: 16 alt" in out
     assert "auto_ownership" not in out  # too plain to be worth a kernel: not listed, and not a refusal
+    assert "trip_mode_back: 21 alternatives, zone as origin" in out  # the return leg of trip_destination
     assert "vehicle_type_choice: utilities over a table" in out and "non_mandatory_tour_frequency: utilities" in out
 
     from choicegraph import compile_kernels
 
     def pretend(kernels, processes=None):
-        assert processes == 2 and len(kernels) == 13
+        assert processes == 2 and len(kernels) == KERNELS
         for k in kernels:
             yield compile_kernels.Result(k, 1.5, True)
 
     monkeypatch.setattr(compile_kernels, "compile_all", pretend)
     assert cli(["compile", str(MTC), "--processes", "2"]) == 0
     out = capsys.readouterr().out
-    assert "13 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
+    assert f"{KERNELS} kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
     assert "vehicle_type_choice: compiled in 1.5 s" in out and "trip_destination@sample: compiled" in out
-    assert "13 of 13 kernels compiled" in out
+    assert f"{KERNELS} of {KERNELS} kernels compiled" in out
+
+
+def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():
+    """trip_destination's return leg: logsum_inputs sets the sub-model's origin to each
+    zone, which its kernel with the origin varying scores; `choicegraph compile` lists both."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    back = compile_model(load_spec(SPECS / "tour_mode.yaml", name="back"))
+    parent = compile_model(
+        parse_spec(
+            {
+                "model": "sampled",
+                "unit": "tours",
+                "alternatives_from": "zones",
+                "od": {"orig": "chooser.home_zone", "period": "chooser.period"},
+                "alternatives": ["zone"],
+                "utilities": ["p.b * logsum.tour_mode", "p.b * logsum.back"],
+                "logsum_inputs": {"back": {"home_zone": "alt.zone_id"}},
+            }
+        ),
+        {"b": 0.5},
+        submodels={"tour_mode": mode, "back": back},
+    )
+    kernels, _ = find([parent])
+    assert {tuple(k.models): k.plan.varies for k in kernels if hasattr(k.plan, "varies")} == {
+        ("tour_mode", "back"): "dest",
+        ("back",): "orig",
+    }

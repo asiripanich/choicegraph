@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from . import logsum_numba, utility_numba
-from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums, worth_a_row_kernel
-from .spec import ChoiceModel
+from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums, varies_for, worth_a_row_kernel
+from .spec import ChoiceModel, Ref
 from .utility_plan import UtilityPlan, plan_utilities
 
 MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
@@ -41,7 +41,8 @@ class Kernel:
     def what(self) -> str:
         if isinstance(self.plan, UtilityPlan):
             return "utilities over a table"
-        return f"{len(self.plan.alternatives)} alternatives"
+        origin = ", zone as origin" if self.plan.varies == "orig" else ""
+        return f"{len(self.plan.alternatives)} alternatives{origin}"
 
 
 @dataclass
@@ -87,21 +88,27 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
         except NotPlanned as exc:
             refused.setdefault(name, str(exc))
 
-    def walk(parent: str, submodels: dict[str, CompiledModel]) -> None:
+    def walk(parent: str, given: dict, submodels: dict[str, CompiledModel]) -> None:
         for name, sub in submodels.items():
             if name == SAMPLE_KEY:  # scored by the engine: its logsums have kernels, and its utilities
                 scored(f"{parent}{SAMPLE_KEY}", sub)
             else:
-                try:
-                    add(name, plan_logsums(sub.spec))
-                except NotPlanned as exc:
-                    refused[name] = str(exc)
-            walk(parent if name == SAMPLE_KEY else name, sub.submodels)
+                # a sub-model whose origin the parent sets to each zone has a second kernel, origin varying
+                zone_refs = {col: v for col, v in (given.get(name) or {}).items() if isinstance(v, Ref)}
+                for varies in ("dest", varies_for(sub.spec, zone_refs)):
+                    if varies is None:
+                        continue
+                    try:
+                        add(name, plan_logsums(sub.spec, varies))
+                    except NotPlanned as exc:
+                        refused[name] = str(exc)
+            walk(parent if name == SAMPLE_KEY else name, getattr(sub.spec, "logsum_inputs", {}), sub.submodels)
 
     for model in models:  # an extension's own models (a joint model) have no logsum sub-models
-        top = getattr(getattr(model, "spec", None), "name", "model")
+        spec = getattr(model, "spec", None)
+        top = getattr(spec, "name", "model")
         scored(top, model)
-        walk(top, getattr(model, "submodels", {}))
+        walk(top, getattr(spec, "logsum_inputs", {}), getattr(model, "submodels", {}))
     planned = {m for k in kernels.values() for m in k.models}
     return list(kernels.values()), {m: why for m, why in refused.items() if m not in planned}
 

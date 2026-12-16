@@ -23,6 +23,7 @@ from choicegraph.engine import BoundModel  # noqa: E402
 from choicegraph.expressions import OPERATIONS  # noqa: E402
 from choicegraph.logsum_plan import Leg, NotPlanned  # noqa: E402
 from choicegraph.utility_plan import (  # noqa: E402
+    TextValue,
     UtilityPlan,
     plan_utilities,
     refresh_parameters,
@@ -282,14 +283,12 @@ def test_param_slots_name_the_values_that_read_a_parameter_inside_an_expression(
 
 
 def test_what_the_plan_cannot_read_is_refused_with_its_text():
-    with pytest.raises(NotPlanned, match=r"logsum\.mode"):
-        plan_utilities(_spec(["p.b * logsum.mode"], logsums={"mode": "mode.yaml"}))
-    with pytest.raises(NotPlanned, match=r"tt\.fits"):
-        plan_utilities(_spec(["p.b * tt.fits"]))
     with pytest.raises(NotPlanned, match="named alternatives"):
         plan_utilities(parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": [0, 1]}))
     with pytest.raises(NotPlanned, match="od: has no primary"):
         plan_utilities(_spec(["p.b * dp.dist"], od={"orig": "chooser.home_zone", "period": "chooser.period"}))
+    with pytest.raises(NotPlanned, match="a parameter inside"):  # a given is worked out once, whatever p holds
+        plan_utilities(_spec(["p.b * (where(chooser.x > 0, alt.cat, p.size) == 'a') * od.dist"]))
 
 
 def test_text_in_a_mixed_value_is_refused():
@@ -297,11 +296,22 @@ def test_text_in_a_mixed_value_is_refused():
         plan_utilities(_spec(["p.b * where(chooser.x > 0, dest.jobs, 'far')"]))
 
 
-def test_text_compared_across_chooser_and_alternative_is_refused_where_the_data_shows_it(ctx):
+def test_text_compared_across_chooser_and_alternative_is_a_given_once_the_data_shows_it(ctx):
     model = _model(["p.b * (chooser.kind == alt.cat)"], table="kinds", od={})
     plan = plan_utilities(model.spec)  # the spec alone cannot know that both are text
-    with pytest.raises(NotPlanned, match=r"chooser\.kind: not a number"):
+    assert plan.givens == []
+    with pytest.raises(TextValue) as shown:
         utility_data(plan, _engine_unscored(model, ctx))
+    assert "chooser.kind" in str(shown.value)
+    again = plan_utilities(model.spec, shown.value.keys)  # the comparison is a given now
+    assert [ast_text(t) for t in again.givens] == ["chooser.kind == alt.cat"] and again.rows == []
+    utility_data(again, _engine_unscored(model, ctx))
+
+
+def test_a_string_in_a_comparison_with_a_mixed_value_is_a_given():
+    plan = plan_utilities(_spec(["p.b * (where(chooser.x > 0, dest.kind, alt.cat) == 'a') * od.dist"]))
+    assert [ast_text(t) for t in plan.givens] == ["where(chooser.x > 0, dest.kind, alt.cat) == 'a'"]
+    assert plan.terms[0][1][0] == "mul"
 
 
 def _engine_unscored(model, ctx):
@@ -469,13 +479,28 @@ PLANS = {
         "vehicle_type_choice",
     ],
 }
-REFUSES = {  # the sub-expression each refuses, until a step lifts it into a value the engine hands the kernel
-    "workplace_location": "logsum.tour_mode_choice",
-    "school_location": "logsum.tour_mode_choice",
-    "non_mandatory_tour_destination": "logsum.tour_mode_choice",
-    "trip_destination": "logsum.trip_mode_out",
-    "mandatory_tour_scheduling_work": "logsum.tour_mode_choice",
-    "non_mandatory_tour_scheduling": "tt.",
+GIVENS = {  # the sub-expressions each reads as a value the engine hands the kernel
+    "workplace_location": {"logsum.tour_mode_choice"},
+    "school_location": {"logsum.tour_mode_choice"},
+    "non_mandatory_tour_destination": {"logsum.tour_mode_choice"},
+    "trip_destination": {"logsum.trip_mode_out", "logsum.trip_mode_back"},
+    "mandatory_tour_scheduling_work": {
+        "logsum.tour_mode_choice",
+        "tt.fits",
+        "tt.ends_at_start",
+        "tt.begins_at_end",
+        "tt.adjacent_before",
+        "tt.adjacent_after",
+        "tt.remaining",
+    },
+    "non_mandatory_tour_scheduling": {
+        "tt.fits",
+        "tt.ends_at_start",
+        "tt.begins_at_end",
+        "tt.adjacent_before",
+        "tt.adjacent_after",
+        "tt.remaining",
+    },
 }
 
 
@@ -487,8 +512,7 @@ def test_the_models_that_should_plan_do(project, name):
     assert plan.terms and plan.coefs
 
 
-@pytest.mark.parametrize("name, why", REFUSES.items())
-def test_the_models_with_a_logsum_or_a_timetable_refuse_it_by_name(name, why):
-    with pytest.raises(NotPlanned) as refused:
-        plan_utilities(load_spec(MTC / f"{name}.yaml"))
-    assert why in str(refused.value)
+@pytest.mark.parametrize("name, given", GIVENS.items())
+def test_the_models_with_a_logsum_or_a_timetable_plan_with_them_as_givens(name, given):
+    plan = plan_utilities(load_spec(MTC / f"{name}.yaml"))
+    assert {ast_text(t) for t in plan.givens} == given

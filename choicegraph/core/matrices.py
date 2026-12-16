@@ -21,14 +21,19 @@ so the matrices hold everyone's trips; `expand: false` leaves the sample's own. 
 {outbound, return} adds each row twice: origin to destination in the outbound
 period and destination to origin in the return period.
 
-Matrices are dense float64, zones by zones, one per class and period, in the
-zone order of the year's skims. Inside a `loop:` they are averaged over the
-iterations (MSA), and that average is what later steps in the loop read.
+Matrices are zones by zones, one per class and period, in the zone order of the
+year's skims. They are held sparse: each holds only the cells that hold trips (a sorted
+array of cell numbers, origin position x zones + destination position, and a float64
+array of trips), so a matrix costs memory by its trips, not by its zones squared.
+`OdMatrices.dense(key)` makes one full zones x zones float64 array when a reader needs
+one. Inside a `loop:` they are averaged over the iterations (MSA), and that average is
+what later steps in the loop read.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import numpy as np
 import polars as pl
@@ -47,49 +52,89 @@ DEMAND_SCHEMA = {
 }
 
 
+class Cells(NamedTuple):
+    """The cells of one matrix that hold trips: sorted cell numbers (origin position x
+    zones + destination position; int32 while zones squared fits, else int64) and trips."""
+
+    cell: np.ndarray
+    trips: np.ndarray
+
+
+def _cell_dtype(n: int) -> type:
+    return np.int32 if n * n <= np.iinfo(np.int32).max else np.int64
+
+
+def _aligned(a: Cells, b: Cells) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Both sets' trips over the union of their cells (0 where a set has none)."""
+    union = np.union1d(a.cell, b.cell)
+    x = np.zeros(len(union))
+    y = np.zeros(len(union))
+    x[np.searchsorted(union, a.cell)] = a.trips
+    y[np.searchsorted(union, b.cell)] = b.trips
+    return union, x, y
+
+
 @dataclass
 class OdMatrices:
-    """One named set of matrices: (class, period) -> zones x zones float64."""
+    """One named set of matrices: (class, period) -> the cells that hold trips, in zones
+    x zones. Held sparse; `dense(key)` makes a full float64 array."""
 
     name: str
     zone_ids: np.ndarray
-    cells: dict[tuple[str, str], np.ndarray] = field(default_factory=dict)
+    sparse: dict[tuple[str, str], Cells] = field(default_factory=dict)
 
-    def __getitem__(self, key: tuple[str, str]) -> np.ndarray:
-        if key not in self.cells:
-            raise KeyError(f"od_matrices.{self.name} has no class and period {key}; it has {sorted(self.cells)}")
-        return self.cells[key]
+    def __contains__(self, key: object) -> bool:
+        return key in self.sparse
+
+    def get(self, key: tuple[str, str]) -> np.ndarray | None:
+        """The matrix as a full zones x zones array, or None where there is no such class and period."""
+        return self.dense(key) if key in self.sparse else None
+
+    def dense(self, key: tuple[str, str]) -> np.ndarray:
+        """One matrix as a new zones x zones float64 array, zeros where no trips. Make one
+        at a time: it holds zones squared x 8 bytes."""
+        if key not in self.sparse:
+            raise KeyError(f"od_matrices.{self.name} has no class and period {key}; it has {self.keys()}")
+        n = len(self.zone_ids)
+        cells = self.sparse[key]
+        out = np.zeros(n * n)
+        out[cells.cell] = cells.trips
+        return out.reshape(n, n)
 
     def keys(self) -> list[tuple[str, str]]:
-        return sorted(self.cells)
+        return sorted(self.sparse)
 
     def total(self) -> float:
-        return float(sum(m.sum() for m in self.cells.values()))
+        return float(sum(c.trips.sum() for c in self.sparse.values()))
 
     def scaled(self, factor: float) -> "OdMatrices":
-        return OdMatrices(self.name, self.zone_ids, {k: m * factor for k, m in self.cells.items()})
+        """The same cells with every trip count times factor (the cell numbers are shared)."""
+        return OdMatrices(
+            self.name, self.zone_ids, {k: Cells(c.cell, c.trips * factor) for k, c in self.sparse.items()}
+        )
 
     def frame(self) -> pl.DataFrame:
         """The cells that hold trips, one row each: class, period, origin, destination, trips."""
+        schema = {k: DEMAND_SCHEMA[k] for k in ("class", "period", "origin", "destination", "trips")}
+        n = len(self.zone_ids)
         parts = []
-        for (cls, period), m in sorted(self.cells.items()):
-            o, d = np.nonzero(m)
+        for (cls, period), c in sorted(self.sparse.items()):
+            held = c.trips != 0
+            cell = c.cell[held].astype(np.int64)
             parts.append(
                 pl.DataFrame(
                     {
-                        "class": np.full(len(o), cls, dtype=object).astype(str),
-                        "period": np.full(len(o), period, dtype=object).astype(str),
-                        "origin": self.zone_ids[o].astype(np.int64),
-                        "destination": self.zone_ids[d].astype(np.int64),
-                        "trips": m[o, d],
+                        "class": np.full(len(cell), cls, dtype=object).astype(str),
+                        "period": np.full(len(cell), period, dtype=object).astype(str),
+                        "origin": self.zone_ids[cell // n].astype(np.int64),
+                        "destination": self.zone_ids[cell % n].astype(np.int64),
+                        "trips": c.trips[held],
                     },
-                    schema={k: DEMAND_SCHEMA[k] for k in ("class", "period", "origin", "destination", "trips")},
+                    schema=schema,
                 )
             )
         if not parts:
-            return pl.DataFrame(
-                schema={k: DEMAND_SCHEMA[k] for k in ("class", "period", "origin", "destination", "trips")}
-            )
+            return pl.DataFrame(schema=schema)
         return pl.concat(parts)
 
 
@@ -174,9 +219,15 @@ def sum_trips(
                 periods = p.cast(pl.String).to_numpy()
             for period in sorted(set(periods.tolist())) if picked.height else []:
                 sel = periods == period
-                m = np.bincount(oi[sel] * size + di[sel], weights=w[sel], minlength=size * size).reshape(size, size)
-                have = out.cells.get((cls, str(period)))
-                out.cells[(cls, str(period))] = m if have is None else have + m
+                cell, at = np.unique(oi[sel].astype(np.int64) * size + di[sel], return_inverse=True)
+                got = Cells(
+                    cell.astype(_cell_dtype(size)), np.bincount(at.ravel(), weights=w[sel], minlength=len(cell))
+                )
+                have = out.sparse.get((cls, str(period)))
+                if have is not None:
+                    union, x, y = _aligned(have, got)
+                    got = Cells(union.astype(_cell_dtype(size)), x + y)
+                out.sparse[(cls, str(period))] = got
     return out
 
 
@@ -194,20 +245,18 @@ class Msa:
         self.count += 1
         prev = self.average
         if prev is None:
-            self.average = OdMatrices(raw.name, raw.zone_ids, {k: m.copy() for k, m in raw.cells.items()})
+            self.average = OdMatrices(
+                raw.name, raw.zone_ids, {k: Cells(c.cell, c.trips.copy()) for k, c in raw.sparse.items()}
+            )
             return 0.0, 0.0
         moved = base = 0.0
         step = 1.0 / self.count
-        cells = {}
-        for k in sorted(set(prev.cells) | set(raw.cells)):
-            a = prev.cells.get(k)
-            r = raw.cells.get(k)
-            if a is None:
-                a = np.zeros_like(r)
-            if r is None:
-                r = np.zeros_like(a)
+        empty = Cells(np.zeros(0, dtype=np.int32), np.zeros(0))
+        sparse = {}
+        for k in sorted(set(prev.sparse) | set(raw.sparse)):
+            union, a, r = _aligned(prev.sparse.get(k, empty), raw.sparse.get(k, empty))
             moved += float(np.abs(r - a).sum())
             base += float(a.sum())
-            cells[k] = a + (r - a) * step
-        self.average = OdMatrices(raw.name, raw.zone_ids, cells)
+            sparse[k] = Cells(union.astype(_cell_dtype(len(raw.zone_ids))), a + (r - a) * step)
+        self.average = OdMatrices(raw.name, raw.zone_ids, sparse)
         return moved, base

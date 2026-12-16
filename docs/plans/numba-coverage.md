@@ -56,7 +56,7 @@ again on `0f3657b`.
 | Group | In Numba | What stops the rest |
 | --- | --- | --- |
 | School, workplace, non-mandatory, joint and at-work destination | The tour mode logsum of each drawn zone (`logsum_plan`, `logsum_numba`); the sample draws | Their own utilities are NumPy, on the drawn zones only since #193 |
-| Trip destination | The sample draws | `trip_mode_out` is planned, then refused when it runs: one row value is a column of Python objects (`... * orig.PRKCST`). `trip_mode_back` goes through `logsum_inputs:`, a path that never asks for a kernel |
+| Trip destination | The sample draws | `trip_mode_out` is planned, then refused when it runs: one row value is a column of Python objects (`... * orig.PRKCST`). `trip_mode_back` (`logsum_inputs: {origin: alt.zone_id}`) runs the logsum kernel with the origin varying (`plan_logsums(spec, "orig")`) |
 | Mandatory and (SANDAG) non-mandatory scheduling | Nothing | Their tour mode logsums go through `logsum_inputs:` too. Their own utilities are terms over the 190 start and end pairs, in NumPy |
 | Tour, subtour and trip mode choice | Nothing | The kernel returns a logsum; there is none that returns utilities |
 | Models over an alternatives table: non-mandatory tour frequency, vehicle type, the sample models | Nothing | No plan for a spec with `alternatives_from:` |
@@ -177,7 +177,7 @@ These hold for the kernel that exists. Keep them in every step.
    must name first. Take every scalar form from it, keep no second list in
    `logsum_plan` or `logsum_numba`, and add a new function there with its case in
    `tests/test_expressions.py`. Text comparisons and `in` on text have no scalar form and
-   stay "given" values (step B3).
+   are "given" values (`plan.givens`).
 
 ## Steps
 
@@ -196,7 +196,6 @@ flowchart LR
     A4[A4 say which<br/>engine ran] --> A5[A5 compile before<br/>the scenarios]
     A2 --> B2[B2 kernel for models<br/>over a table]
     A4 --> B2
-    B2 --> B3[B3 values the<br/>kernel is given]
     B2 --> A3[A3 reasons for a<br/>sample of choosers]
 ```
 
@@ -254,33 +253,16 @@ nothing at 50,000 households. Still to do, when the model call API asks:
 and zone values that read a changed parameter, pass the new `B` and run the kernel again;
 that needs `param_slots` on the logsum plan (the utility plan has it).
 
-**B2. Template kernel: utilities of a model over an alternatives table.** Built
+**B2 and B3. Template kernel: utilities of a model over an alternatives table.** Built
 (`choicegraph/utility_plan.py`, `utility_numba.py`, `kernel_source.py`; `terms=False` on
-`bind`). The sample models, non-mandatory tour frequency, vehicle type choice and school
-escorting score in a kernel. What B3 inherits: a sub-expression the plan cannot read
-(`logsum.X`, a timetable feature, text compared across chooser and alternative) still
-raises `NotPlanned` and the whole model falls back to NumPy; a bind under
-`UTILITY_KERNEL_MIN_CELLS` (2^16) stays in NumPy because the kernel costs about 0.8 ms
-a call; and only a bind made with `terms=False` may use a kernel. Until B3, `kernels=require` fails on a
-project with destination models.
-
-**B3. Values the kernel is given.** Size M. After B2.
-
-- Instead of refusing, the plan lifts the smallest sub-expression it cannot read into a
-  "given" value: NumPy works it out as an array of choosers by alternatives
-  (`BoundModel._eval(tree, template=True)`) and the kernel reads `G[k][i, c]`. That
-  covers `logsum.X` (already an array, from the logsum kernel), timetable features
-  (`tt.fits`), and text compared across chooser and alternative.
-- No model over a table then falls back whole because of one term. The `kernel_note` of `steps.csv` lists the
-  given values, so a spec author sees which expressions run in NumPy.
-- Tests: a spec with one unreadable term equals NumPy and reports the term as given.
-- Acceptance: parity. Mandatory, joint, non-mandatory and at-work scheduling and the
-  destination models' own utilities read `kernel`. Sample area with 50,000 households:
-  the three scheduling steps together at least 1.5 times quicker than after A2 (9.5 s).
-
-The speed figures in B3 are estimates from profiles, unlike A1 and A2, which were
-run. If a step gets less than half its estimate, stop and report the profile rather than
-tuning: the estimate was wrong, and the order of the remaining steps may need to change.
+`bind`). Every model over a table scores in a kernel: the sample models, tour frequency,
+vehicle type, school escorting, the destination models and the scheduling models. What the
+engine still works out for the kernel is a sub-model's `logsum.X`, a timetable feature
+(`tt.X`) and a comparison of text, each a "given" (`plan.givens`) the kernel reads as
+`G[k][i - base, c]`, a block of choosers at a time (`GIVEN_BLOCK_BYTES`, 64 MB). Steps.csv
+lists them in `kernel_note` and `choicegraph lint` as notes. A bind under
+`UTILITY_KERNEL_MIN_CELLS` (2^16) stays in NumPy because the kernel costs about 0.8 ms a call,
+and only a bind made with `terms=False` may use a kernel.
 
 ### Phase C: only when a measurement asks for it
 
