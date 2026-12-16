@@ -108,7 +108,7 @@ from .log import LOOP_COLUMNS, ChoiceLog, choice_column
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress, memory
-from .runplan import LoopEntry, PlanLoop, Ref, RunEntry, RunPlan, make_run_plan, parse_run
+from .runplan import DEFAULT_FLOW, LoopEntry, PlanLoop, Ref, RunEntry, RunPlan, make_run_plan, parse_flows
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, Skipper, parse_skip_limit, skipping
 from .reasons import (
     NONE,
@@ -143,7 +143,7 @@ class ProjectDecl:
     seed: int
     data: str | None
     options: dict = field(default_factory=dict)
-    run: list[RunEntry] | None = None  # run: of project.yaml: packages, stages and loops, in order (None: left out)
+    run: list[RunEntry] | None = None  # run: of the chosen flow: packages, stages and loops, in order (None: left out)
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
     reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
@@ -161,6 +161,8 @@ class ProjectDecl:
     chain: list[Layer] = None  # type: ignore[assignment]  # set to [config] by __post_init__
     origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
     memory_gb: float | None = None  # memory: the run's own memory in GB (core.budget), None: half of the machine's
+    flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
+    flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -184,9 +186,10 @@ class ProjectDecl:
         return next((f for f in self.folders if (f / file).exists()), self.config)
 
     @classmethod
-    def load(cls, root: str | Path, config: str | Path | None = None) -> "ProjectDecl":
+    def load(cls, root: str | Path, config: str | Path | None = None, flow: str | None = None) -> "ProjectDecl":
         """The project at `root`. config: read project.yaml, packages/ and the adapter from this folder
-        instead (a saved run's config/); relative paths and the inputs still resolve from root."""
+        instead (a saved run's config/); relative paths and the inputs still resolve from root.
+        flow: which of project.yaml's flows of run: to take (None: the first one written)."""
         root = Path(root)
         config = Path(config) if config is not None else root
         path = config / "project.yaml"
@@ -196,7 +199,15 @@ class ProjectDecl:
             resolved = extends.resolve(config)  # project.yaml over the projects it extends
             raw = resolved.raw
             packages = list(raw.get("packages") or [])
-            run = parse_run(raw["run"]) if raw.get("run") is not None else None
+            flows = parse_flows(raw.get("run"), "project.yaml")
+            name = flow or next(iter(flows))
+            if name not in flows:
+                near = difflib.get_close_matches(name, list(flows), n=3)
+                raise SpecError(
+                    f"project.yaml: no flow {name!r} under run:"
+                    + (f"; closest: {', '.join(near)}" if near else f"; flows: {', '.join(flows)}")
+                )
+            run = flows[name]
             if "base_year" in raw:
                 raise SpecError("base_year: a run is one year and has no year; delete base_year:")
             options = dict(raw.get("options") or {})
@@ -204,14 +215,15 @@ class ProjectDecl:
             here = local.read(config, options)  # this machine's options win over project.yaml's
             options.update(here.options)
             sources.update(dict.fromkeys(here.options, "local.yaml"))
-            for entry in run or ():
-                for ref in entry.steps if isinstance(entry, LoopEntry) else (entry,):
-                    if ref.package not in packages:
-                        near = difflib.get_close_matches(ref.package, packages, n=3)
-                        raise SpecError(
-                            f"project.yaml: run: names package {ref.package!r}, which is not under packages:"
-                            + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
-                        )
+            for entries in flows.values():  # every flow names packages of the project, not only the chosen one
+                for entry in entries or ():
+                    for ref in entry.steps if isinstance(entry, LoopEntry) else (entry,):
+                        if ref.package not in packages:
+                            near = difflib.get_close_matches(ref.package, packages, n=3)
+                            raise SpecError(
+                                f"project.yaml: run: names package {ref.package!r}, which is not under packages:"
+                                + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
+                            )
             return cls(
                 raw.get("name", root.name),
                 root,
@@ -233,6 +245,8 @@ class ProjectDecl:
                 resolved.chain,
                 resolved.origins,
                 parse_memory(raw.get("memory"), "project.yaml"),
+                flow=name,
+                flows=flows,
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -1588,6 +1602,7 @@ class Project:
                     "seconds": round(time.perf_counter() - self._t0, 1),
                     "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
                     "packages": self.packages,
+                    "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
                     "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
@@ -1721,7 +1736,7 @@ class Project:
         kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
         use = kept if kept.is_dir() and not Layout.of(folder).flat else None
         project = cls(
-            ProjectDecl.load(Path(inputs) if inputs else runs.project_of(folder, meta), use),
+            ProjectDecl.load(Path(inputs) if inputs else runs.project_of(folder, meta), use, flow=meta.get("flow")),
             meta["packages"],
             meta["run_id"],
             build=False,

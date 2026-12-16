@@ -167,6 +167,7 @@ class Job:
     run_dir: str  # worker 0's run folder: the run's own, or a scratch folder for a run that is not saved
     save: bool = True  # each worker saves its part into <folder>/<rank>/save
     quiet: bool = False
+    flow: str | None = None  # the flow of run: the project runs (None: the first one written)
     extra: dict = field(default_factory=dict)
 
 

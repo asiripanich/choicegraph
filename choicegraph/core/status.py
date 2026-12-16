@@ -74,8 +74,9 @@ def _read_meta(folder: Path) -> dict:
         raise SpecError(f"{folder} is not a saved run (it has no run.json)") from None
 
 
-def status(run: str | Path, project: str | Path | None = None) -> Status:
-    """Compare a saved run with the project as it is now."""
+def status(run: str | Path, project: str | Path | None = None, flow: str | None = None) -> Status:
+    """Compare a saved run with the project as it is now. flow: the flow of run: to compare with (None: the flow
+    the run ran, so an edit that moves a stage to another flow shows as a changed run order)."""
     from .graph import describe
     from .project import ProjectDecl
 
@@ -89,9 +90,10 @@ def status(run: str | Path, project: str | Path | None = None) -> Status:
         )
     root = Path(project) if project else runs.project_of(folder, meta)
     packages = list(meta["packages"])
-    decl = ProjectDecl.load(root)
+    flow = flow or meta.get("flow")  # a run from before flows ran the first one
+    decl = ProjectDecl.load(root, None, flow)
     light: Any = _Light(decl, packages)  # stands in for a Project: reads_of needs no more
-    g = describe(root, packages)
+    g = describe(root, packages, flow=flow)
 
     reads: dict[str, dict[str, str]] = saved["reads"]
     now: dict[str, tuple[str, int, str]] = {}  # "pkg:label" -> (package, index, label)

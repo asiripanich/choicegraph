@@ -296,6 +296,7 @@ def run(
     name: str | None = None,
     options: dict | None = None,
     quiet: bool = False,
+    flow: str | None = None,
 ) -> Outcome:
     """Run the project in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it."""
@@ -308,6 +309,7 @@ def run(
         packages=packages,
         run_id=run_id,
         mode=mode,
+        flow=flow,
         options={**(options or {}), SAVED_RUN: True},
         folder=str(folder),
         run_dir=str(folder / "stage1" / "run"),
@@ -388,7 +390,7 @@ def _stage1(rank: int, size: int, job: Job, team) -> dict:
         logger.setLevel(logging.INFO)
         logger.propagate = False
     project = Project(
-        ProjectDecl.load(job.project),
+        ProjectDecl.load(job.project, flow=job.flow),
         job.packages,
         run_id=job.run_id,
         run_dir=Path(job.run_dir or job.folder),
