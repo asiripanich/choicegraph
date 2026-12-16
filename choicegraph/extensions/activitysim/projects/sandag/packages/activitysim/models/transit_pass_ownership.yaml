@@ -23,7 +23,7 @@ utilities:
 - p.coef_zero_autos_pass[alt] * (household.auto_ownership == 0)
 - >-
   p.coef_auto_deficient_pass[alt] * (household.auto_ownership < household.num_workers and household.auto_ownership > 0)
-- p.coef_subs_pass[alt] * chooser.transit_pass_subsidy
+- p.coef_subs_pass[alt] * where(chooser.transit_pass_subsidy == True, 1, 0)   # empty for those who had no subsidy choice: no subsidy, as in ABM3
 - >-
   p.coef_tripmc_cost_coef[alt] * (chooser.pass_cost_per_trip / max(household.income, 1000) ** 0.6 / 60)
 - p.coef_parking_cost_at_work_pass[alt] * chooser.exp_daily_work

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Iterator
 
 import polars as pl
 
-from ..no_alternative import NoAlternative, clause_lines
+from ..no_alternative import NoAlternative
 from ..spec import SpecError
 from .reasons import households_of, linked_keys, link_path
 
@@ -134,7 +134,7 @@ class Skipper:
         root = str(self.project.decl.root)
         for cid in error.ids.tolist():
             h = households[int(cid)]
-            lines = clause_lines(error.rows.filter(pl.col("id") == cid)).strip()
+            lines = error.lines(int(cid)).strip()
             self.records.append(
                 {
                     "household": h,

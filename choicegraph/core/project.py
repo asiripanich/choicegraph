@@ -687,12 +687,13 @@ class Project:
             return result
 
     def _explain_stop(self, exc: NoAlternative, year: int, reason: str | None = None) -> NoAlternative:
-        """The error of a model that stops on choosers with no available alternative, with their
-        households, and every row and clause written to <run dir>/no_alternative/<model>.parquet."""
+        """The error of a model that stops on choosers with no available alternative or blank
+        utilities, with their households, and every row written to <run dir>/no_alternative/<model>.parquet
+        (blank_utilities/ for the blank ones)."""
         if exc.explained:
             return exc
         households = households_of(self.world, year, exc.unit, exc.ids)
-        path = self.run_dir / "no_alternative" / f"{exc.model}.parquet"
+        path = self.run_dir / exc.folder / f"{exc.model}.parquet"
         path.parent.mkdir(parents=True, exist_ok=True)
         rows = exc.rows.rename({"id": exc.unit})
         if households:

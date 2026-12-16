@@ -348,7 +348,23 @@ class JointModel(ExtensionModel):
             for col in (sp.order, sp.member_type):
                 if col and col not in known | self.filled_by_kind():
                     problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
-        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c}
+            for col in sorted(self.expression_reads() - self.filled_by_kind()):
+                if col not in known:
+                    problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
+        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c} | self.expression_reads()
+
+    def expression_reads(self) -> set[str]:
+        """The member columns the count expressions read: member.<col> and group.<col> in
+        the constraint and in the group option's requires and terms."""
+        sp, op = self.spec, self.spec.option
+        sources = [sp.constraint, *((op.requires, *(w for w, _ in op.terms)) if op else ())]
+        return {
+            node.attr
+            for src in sources
+            if src
+            for node in ast.walk(ast.parse(src, mode="eval"))
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+        }
 
 
 def run_joint(
@@ -649,6 +665,11 @@ class BoundJoint:
                     U += np.where(hit, beta, 0.0)
             if op.requires:
                 avail &= ~opt[None, :] | self._constraint(s, op.requires)
+        if np.isnan(U.sum()) and (blank := avail & np.isnan(U)).any():  # (-inf and +inf also sum to NaN)
+            raise DataError(
+                f"{self.spec.name}: {int(blank.any(axis=1).sum())} groups have blank utilities (NaN), "
+                f"e.g. {self.classes[s]['groups'][blank.any(axis=1)][:5].tolist()}"
+            )
         U = np.where(avail & np.isfinite(U), U, -np.inf)
         stranded = ~np.isfinite(U).any(axis=1)
         if stranded.any():

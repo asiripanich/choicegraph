@@ -38,7 +38,7 @@ ActivitySim's rule.
 |---|---|---|
 | initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/sandag/entities.yaml` | Every column kept matches on all 874 zones, 100 households and 173 persons, except the three random ones (e-bike, two time factors) |
 | compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 11 columns match on all 874 zones |
-| compute_disaggregate_accessibility | the `disaggregate.accessibility` step, `models/proto_*.csv` | Work part only so far. Both sides sample 100 destinations with their own draws: over the 100 households the three columns differ by 0.01 or less on average (standard deviation 0.06) and correlate at 0.993 or more |
+| compute_disaggregate_accessibility | the `disaggregate.accessibility` step, `models/proto_*.csv` | Work, shopping and other discretionary parts, each by number of cars. Both sides sample 100 destinations with their own draws: over the 100 households the three work columns differ by 0.01 or less on average (standard deviation 0.07) and correlate at 0.993 or more; the six shopping and discretionary ones by 0.06 or less (standard deviation 0.27 to 0.49) and at 0.945 or more |
 | av_ownership, auto_ownership_simulate, work_from_home, external_worker_identification, transit_pass_subsidy, transit_pass_ownership, transponder_ownership, free_parking, telecommute_frequency, telecommute_status | `models/<name>.yaml` | Every choice is the same with ActivitySim's own random draws (`benchmarks/activitysim/scripts/sandag_replay.py`) |
 | school_location, workplace_location | `models/<name>.yaml`, `models/<name>_sample.yaml` | Every choice is the same, when the check also draws its sample in ActivitySim's two steps (large zones, then small zones within them) and follows its shadow pricing. choicegraph itself samples small zones directly |
 | external_workplace_location | `models/external_workplace_location.yaml` | Written, not checked: the saved run has no external worker |
@@ -70,9 +70,22 @@ ActivitySim's rule.
 | trip_scheduling | `models/trip_scheduling.yaml`, with `relative: true` | Every trip leaves in the same half hour: the 160 that draw when they leave, and the rest, which leave with their tour. School escort trips keep the time escorting gave them |
 | trip_mode_choice | `models/trip_mode_choice.yaml`, then `escorting.trip_modes` | Every choice is the same, and the logsums to 1e-6. ActivitySim then gives 5 chauffeurs the mode of the child they take; here the child takes the chauffeur's |
 | parking_location_choice | `models/parking_location_choice.yaml` | All 121 drive trips to zones that charge for parking park in the same zone. ABM3's four segments share their coefficients, so here they are one, and its two parking cost rows, the same for every zone a trip can park in, are left out |
+| write_trip_matrices | the `trip_matrices` `od_matrices` step and `matrices.write_trip_matrices`, with `trip_matrices.yaml` | The 25 OMX files of ABM3's `write_trip_matrices.yaml` in the run's `matrices/` (autotrips by period and value-of-time bin, trantrips and nmottrips by period), with its 205 tables, between large zones. Every table equals the sum of ABM3's own expressions over choicegraph's trips, cell by cell; against ActivitySim's trips the tables are all present, and each group's total is within what the two sets of draws give |
 
-On the whole sample (55,269 households) the project runs every tour and trip model, through
-trip scheduling and parking location, in about 4 minutes and 3 GB. Writing trip matrices and
-summaries is not ported yet, and neither is the shopping and other discretionary part of the
-disaggregate accessibilities. The check sets each
-model's inputs from ActivitySim's saved tables, so it doesn't need them.
+## Trip matrices
+
+Written as ABM3 does, in `matrices/` of the run: `autotrips_<period>_<low|med|high>.omx` (SOV, SR2 and SR3,
+with and without a transponder, by the bin of the person's value of time), `trantrips_<period>.omx` (walk,
+park and ride, kiss and ride and ride-hail access to local, premium and mixed transit, drive access split into
+out and in) and `nmottrips_<period>.omx` (walk and bike), for the periods EA, AM, MD, PM and EV. A joint trip
+counts all its participants and a shared ride divides by ABM3's occupancy (2.0 and 3.33). As in ABM3, taxi, ride-hail
+and school bus trips are in no matrix. The value of time and its bins are columns of the trips (`entities.yaml`), which
+trip mode choice and the matrices both read.
+
+The matrices count the households the run has. ABM3 divides by `sample_rate`, the share its run drew of the
+sample; `households: <n>` here takes the first n households and does not expand them.
+
+On the first 50,000 households of the sample (`households=50000`; 4 vCPU, 16 GB cloud machine, skims already built) the
+project runs every model, through parking location and the trip matrices, in about 4.3 minutes with a peak of 2.4 GB
+(318,000 trips). Trip destination takes the longest (65 s). Summing the trips into matrices and writing the 25 files takes 1.5 seconds and
+adds nothing to the peak. ABM3 has no summarize step, so this is the whole resident model.
