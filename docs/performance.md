@@ -124,13 +124,39 @@ The choices are the same as in one process whatever B and K (on 50,000 MTC house
 off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
 zones, set the peak: at 100,000 households two blocks at once are no better than one piece. A python summary that
 reads a whole table keeps that table whole in part 3: name the columns it needs
-(`reads: [trips.auto_distance]`) so that part 3 loads only those. Blocks are not for a
-[demand and supply loop](models/loops.md) yet, nor with `--workers`, `--from`, `--until` or `--checkpoint`; a run
-that asks for the budget and has a loop stays in one piece and says why.
+(`reads: [trips.auto_distance]`) so that part 3 loads only those. Blocks do not go with `--workers`, `--from`, `--until` or
+`--checkpoint`.
 
 The households are counted before the run from the file `inputs:` names for `households` and its `sample:`. A project
 whose households come from a python adapter or a `data:` function cannot be counted, so a budget picks nothing for
 it: give `--blocks`.
+
+### A demand and supply loop in blocks
+
+A [loop](models/loops.md) runs in blocks pass by pass. Each pass repeats the parts, and only what the next pass needs
+is carried from one to the next:
+
+```text
+ before the loop    pass 1                                     pass 2 ...                after the last pass
+ (together, once)   part 1 -> part 2 in blocks -> once-steps   same, from the same        part 2 again for the steps
+                    together  K at a time         assign roads  tables as before the loop  after the loop, then part 3
+                                                  (own process)                           -> one saved run
+```
+
+The steps before the loop run once. In a pass, part 1 runs the loop's steps up to the last step where households
+meet, the blocks run the household steps (each loads its share of part 1's save and leaves, so a pass needs the memory
+of a block, never of the region), and one more process adds up the trip matrices of the blocks, averages them with the
+earlier passes and runs the steps that run once a pass (the road assignment). It holds no household table. The run
+decides in the main process whether to go round again, and the parts of the last pass are put together once: the steps
+that come after the loop run in blocks from the last pass's save, so they see the roads of the last pass.
+
+What passes between the passes is only the skim versions, the averaged matrices, part 1's shadow prices and the
+households skipped so far. Every pass starts from the tables as they were before the loop, and the draws belong to the
+step and the household, so each pass's `demand_change` and the final tables are what one process makes (the sums of
+trips differ in the last digit, the order in which blocks are added). The saved parts of a pass are replaced by those of
+the next, so a run keeps the parts of one pass on disk at a time. A step that asks in a block for a result that only
+part 1 holds (`iteration_before`) is refused, and so is a loop whose household steps come after a step that runs
+once a pass, or a project with two loops that both run after part 1. `lint --blocks` says which.
 
 ### Time by stage
 

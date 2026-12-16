@@ -318,7 +318,9 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             results = run_blocks(
                 blocks,
                 at_once,
-                replace(job, folder=str(pass_base), extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block}),
+                replace(
+                    job, folder=str(pass_base), extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block}
+                ),
                 say,
                 label=f"pass {k}, ",
             )
@@ -384,7 +386,11 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         results = run_blocks(
             blocks,
             at_once,
-            replace(job, folder=str(folder / "tail"), extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block}),
+            replace(
+                job,
+                folder=str(folder / "tail"),
+                extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
+            ),
             say,
             label="after the loop, ",
         )

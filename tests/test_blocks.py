@@ -61,7 +61,9 @@ def test_a_loop_runs_in_passes_of_parts(tmp_path):
 def again_model(project):
     """A second mode choice (models/mode_again.yaml), for a step the test city's travel package does not have."""
     models = project / "packages" / "travel" / "models"
-    (models / "mode_again.yaml").write_text((models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again"))
+    (models / "mode_again.yaml").write_text(
+        (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again")
+    )
 
 
 def test_a_block_step_after_a_step_that_runs_once_is_refused(tmp_path):
@@ -94,7 +96,9 @@ def two_loops(project):
     package = project / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text() + SECOND_LOOP)
     run = project / "project.yaml"
-    run.write_text(run.read_text() + "  - loop:\n      name: second\n      max_iterations: 2\n      steps: [travel.second]\n")
+    run.write_text(
+        run.read_text() + "  - loop:\n      name: second\n      max_iterations: 2\n      steps: [travel.second]\n"
+    )
     return project
 
 
@@ -401,11 +405,9 @@ availability:
   zone: WORK_TARGET > 0
 """.replace("WORK_TARGET", "(20 + 100 * dest.is_cbd)")
 WORK_LOCATION_SAMPLE = (
-    WORK_LOCATION.split("sample:")[0]
-    + "alternatives: [zone]"
-    + WORK_LOCATION.split("alternatives: [zone]")[1]
-).replace("model: work_location\n", "model: work_location_sample\n").replace(
-    "shadow_price:\n  segment: chooser.has_licence\n  target: (20 + 100 * dest.is_cbd)\n", ""
+    (WORK_LOCATION.split("sample:")[0] + "alternatives: [zone]" + WORK_LOCATION.split("alternatives: [zone]")[1])
+    .replace("model: work_location\n", "model: work_location_sample\n")
+    .replace("shadow_price:\n  segment: chooser.has_licence\n  target: (20 + 100 * dest.is_cbd)\n", "")
 )
 LOOP_WITH_PART_1 = """package: travel
 description: a work location with shadow prices, then the tours' modes, in a demand and supply loop
@@ -470,7 +472,7 @@ def loop_with_part_1(tmp_path, method="ctramp"):
     (travel / "models" / "work_location_sample.yaml").write_text(WORK_LOCATION_SAMPLE)
     (travel / "models" / "work_location.csv").write_text("name,index,value\ncbd,,0.4\n")
     with (travel / "steps.py").open("a") as f:
-        f.write(NOTE.replace("step.matrices(\"demand\")", "step.matrices(\"all_trips\")"))
+        f.write(NOTE.replace('step.matrices("demand")', 'step.matrices("all_trips")'))
     return project
 
 
@@ -526,8 +528,6 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
         assert a.height == b.height > 0, model
         assert_frame_equal(a, b)
     prices = pl.read_parquet(tmp_path / "one" / "state" / "shadow_prices" / "work_location.parquet")
-    assert_frame_equal(
-        prices, pl.read_parquet(tmp_path / "many" / "state" / "shadow_prices" / "work_location.parquet")
-    )
+    assert_frame_equal(prices, pl.read_parquet(tmp_path / "many" / "state" / "shadow_prices" / "work_location.parquet"))
     # the steps after the loop saw every household's trips, on the last pass's skims
     assert (tmp_path / "many" / "note.txt").read_text().split() == (tmp_path / "one" / "note.txt").read_text().split()

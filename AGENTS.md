@@ -176,9 +176,18 @@ part 3 stacks the parts file by file (`merge.stack_files`), adds up what blocks 
 `BlockTeam.sum` writes each block's share to `<part>/sums/`), runs the python steps put off (`team.once` does nothing in a
 block) and works out summaries and `outputs:` tables from only the tables and columns they read (`stage3.needed`);
 a table `outputs:` keeps with `all` is copied from the saved files. `blocks.make_plan` decides the stage of every
-step from the declarations and refuses, before anything runs, what a block cannot do (a step in a loop, a step that
-reads what part 3 adds up or what part 1 chose, a step that writes skims). A new kind that couples households must say
-so with `Kind.meets`, or it is wrong in blocks. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
+step from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what part 3
+adds up or what part 1 chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after part 1). A new kind that couples households must say
+so with `Kind.meets`, or it is wrong in blocks.
+
+A loop that reaches past part 1 runs in passes (`core/passes.py`, the hub: `run_passes`): steps before the loop in one child
+(`_stage1` with `loop_first`); each pass is part 1 in a child (`passes._part1`, loop steps up to the last meeting step, saved to
+`passes/k/part1`), the blocks (`blocks._block` with `job.extra["block"]`, `Project.run_range`) to the first once-step, and a
+child for the once-steps (`passes._once`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
+version records); the hub decides `done`. Carried between passes: skim versions (`SkimCatalog.set_versions`, children never
+delete them), averaged matrices, part 1's shadow prices (`iteration_before` raises in a block), skipped households. After the
+last pass the steps after the loop run in blocks again (`tail`) and `stage3.finish(looped=)` writes `log.loops`, demand, the
+merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default

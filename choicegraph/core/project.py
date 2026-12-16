@@ -1693,9 +1693,9 @@ class Project:
         other tables are left out (what the summaries and tables of a run in blocks read, core.stage3).
         run_dir: where the project writes files; the project's runs/<run id> by default.
         skims: the skim versions to lay over the skims instead of the run's own (a run in blocks, core.passes)."""
-        return cls._open(Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only, skims=skims)[
-            0
-        ]
+        return cls._open(
+            Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only, skims=skims
+        )[0]
 
     @classmethod
     def resume(
@@ -1731,7 +1731,9 @@ class Project:
         if into.resolve() == folder.resolve():
             raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
         try:
-            project, meta = cls._open(folder, into, Layout(into).log, team=team, part=part, keep_log=keep_log, skims=skims)
+            project, meta = cls._open(
+                folder, into, Layout(into).log, team=team, part=part, keep_log=keep_log, skims=skims
+            )
             if project._upto is None:
                 raise SpecError(
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "

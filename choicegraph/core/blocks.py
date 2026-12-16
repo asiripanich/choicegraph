@@ -125,7 +125,6 @@ class Plan:
         out += self.notes
         return out
 
-
     def _loop_lines(self) -> list[str]:
         lp = self.loop
         assert lp is not None
@@ -140,7 +139,11 @@ class Plan:
         part1 = self.steps_in(TOGETHER, "in")
         out.append(
             f"  part 1 together: {len(part1)} steps"
-            + (f" ({'; '.join(sorted({s.why for s in part1 if s.why}))})" if part1 else " (none: blocks load what came before the loop)")
+            + (
+                f" ({'; '.join(sorted({s.why for s in part1 if s.why}))})"
+                if part1
+                else " (none: blocks load what came before the loop)"
+            )
         )
         inside = self.steps_in(BLOCKS, "in")
         if inside:
@@ -498,7 +501,10 @@ def run(
 
 def describe(outcome: Outcome) -> str:
     """The last line of a run: what `choicegraph run` prints."""
-    return f"{outcome.rows:,} choice rows in {outcome.blocks} blocks, {outcome.at_once} at once"
+    text = f"{outcome.rows:,} choice rows in {outcome.blocks} blocks, {outcome.at_once} at once"
+    if outcome.loop_passes:
+        text += f", {outcome.loop_passes} pass{'es' if outcome.loop_passes != 1 else ''} of the loop"
+    return text
 
 
 def _households(project) -> int:
