@@ -97,20 +97,20 @@ def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatc
         cg.run("travel", 2025)
     steps = cg.progress.frame()
     dest = steps.filter(name="tour_destination").row(0, named=True)
-    # the mode logsums run in the kernel; the destination model's own utilities read logsum.X, which the
-    # utility plan refuses until the values it is given are in (step B3), so NumPy scores them
-    assert dest["engine"] == "mixed" and dest["kernel_pairs"] > 0 and dest["numpy_pairs"] > 0
-    assert "logsum.tour_mode" in dest["kernel_note"]
+    # the mode logsums run in the kernel, and so do the destination model's own utilities, which read
+    # logsum.X as a value NumPy hands the kernel (a given): not a refusal, so the label is kernel
+    assert dest["engine"] == "kernel" and dest["kernel_pairs"] > 0
+    assert dest["kernel_note"] == "tour_destination: given logsum.tour_mode"
     assert steps.filter(name="tour_mode")["engine"].to_list() == [None]  # it scores no sub-model
     assert steps.filter(name="make_tours")["engine"].to_list() == [None]
     table = [r.getMessage() for r in caplog.records if r.getMessage().startswith("    ")]
     assert table[0].rstrip().endswith("engine")
-    assert any(re.search(r"tour_destination .* mixed\s*$", line) for line in table)
+    assert any(re.search(r"tour_destination .* kernel\s*$", line) for line in table)
     assert len({len(line) for line in table}) == 1
     out = cg.save(tmp_path / "out")
     import polars as pl
 
-    assert pl.read_csv(out / "steps.csv").filter(name="tour_destination")["engine"].to_list() == ["mixed"]
+    assert pl.read_csv(out / "steps.csv").filter(name="tour_destination")["engine"].to_list() == ["kernel"]
 
 
 def _refuse(monkeypatch, why="a term nobody can read"):

@@ -24,9 +24,9 @@ import numba
 import numpy as np
 
 from .kernel_source import TOP, ValueWriter
-from .logsum_numba import _SLICE, _compile_once, _load, _name, _pool
+from . import logsum_numba
 from .logsum_plan import ALT_END, Value
-from .utility_plan import ALT_KIND, UtilityCoefs, UtilityData, UtilityInputs, UtilityPart, UtilityPlan
+from .utility_plan import ALT_KIND, UtilityCoefs, UtilityData, UtilityInputs, UtilityPlan
 
 _HEADER = '''"""Written by choicegraph.utility_numba; do not edit."""
 import numpy as np
@@ -34,7 +34,7 @@ from numba import njit
 
 
 @njit(cache=True, nogil=True, error_model="numpy")
-def utilities(first, last, rows, R, A, alt_pos, ends, drawn, group, B, S, linear, fixed, avail):
+def utilities(first, last, rows, R, A, alt_pos, ends, drawn, group, B, S, G, base, linear, fixed, avail):
     for q in range(first, last):
         i = rows[q]
         g = group[i]
@@ -44,7 +44,7 @@ def utilities(first, last, rows, R, A, alt_pos, ends, drawn, group, B, S, linear
 class _Writer(ValueWriter):
     """The body of the loop over choosers and columns, from a plan."""
 
-    atoms = {"row": "R[i, {}]", ALT_KIND: "A[t, {}]", "coef": "B[g, {}]"}
+    atoms = {"row": "R[i, {}]", ALT_KIND: "A[t, {}]", "coef": "B[g, {}]", "given": "G[{}][i - base, c]"}
 
     def __init__(self, plan: UtilityPlan):
         self.plan = plan
@@ -107,17 +107,28 @@ def source(plan: UtilityPlan) -> str:
 
 def _in_ranges(compiled: Callable, args: tuple, n: int, step: int, threads: int) -> None:
     """compiled(first, last, *args) for each range of `step` choosers among n, on the threads."""
-    list(_pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
+    list(logsum_numba._pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
 
 
-def _arguments(data: UtilityData, coefs: UtilityCoefs, part: UtilityPart, linear, fixed, avail) -> tuple:
+def _arguments(
+    data: UtilityData,
+    coefs: UtilityCoefs,
+    rows: np.ndarray,
+    skims: tuple,
+    given: tuple[np.ndarray, ...],
+    base: int,
+    linear,
+    fixed,
+    avail,
+) -> tuple:
     """The arguments after (first, last), each in the one layout and type the kernel is
-    compiled for (a different layout would compile it again)."""
+    compiled for (a different layout would compile it again). `given` holds the givens of
+    the choosers from `base` on, float64 (see utility_plan.Givens)."""
     ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)  # noqa: E731
     floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)  # noqa: E731
     drawn = ints(data.drawn) if data.drawn is not None else np.empty((0, 0), dtype=np.int64)
     return (
-        ints(part.rows),
+        ints(rows),
         floats(data.row_values),
         floats(data.alt_values),
         ints(data.alt_pos),
@@ -125,7 +136,9 @@ def _arguments(data: UtilityData, coefs: UtilityCoefs, part: UtilityPart, linear
         drawn,
         ints(coefs.group),
         floats(coefs.coefs),
-        part.skims,
+        skims,
+        given,
+        base,
         linear,
         fixed,
         avail,
@@ -140,11 +153,20 @@ def warm(plan: UtilityPlan) -> tuple[float, bool]:
     skim = np.zeros((1, 1), dtype=np.float32)
     skim.flags.writeable = False  # as the skim store hands them over
     data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
-    part = UtilityPart(ints, (skim,) * len(plan.legs))
+    given = np.zeros((1, 1))
+    given.flags.writeable = False  # as Givens.block hands them over
     args = _arguments(
-        data, UtilityCoefs(ints, floats), part, floats.copy(), floats.copy(), np.zeros((1, 1), dtype=bool)
+        data,
+        UtilityCoefs(ints, floats),
+        ints,
+        (skim,) * len(plan.legs),
+        (given,) * len(plan.givens),
+        0,
+        floats.copy(),
+        floats.copy(),
+        np.zeros((1, 1), dtype=bool),
     )
-    return _compile_once(_load(text, "utilities"), _name(text), plan.model, args)
+    return logsum_numba._compile_once(logsum_numba._load(text, "utilities"), logsum_numba._name(text), plan.model, args)
 
 
 def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray, np.ndarray], None]:
@@ -152,21 +174,34 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
     (choosers, columns), for every chooser of every part. It runs on every core Numba would
     use (NUMBA_NUM_THREADS): the compiled loop holds no lock and each chooser writes its own
     rows, so plain threads each take a range of a part's choosers. Skims are read where they
-    are, as the logsum kernel reads them."""
+    are, as the logsum kernel reads them. A plan with givens runs a block of choosers at a
+    time, the block's givens worked out just before (`Givens.block`)."""
     text = source(plan)
-    compiled, name = _load(text, "utilities"), _name(text)
+    compiled, name = logsum_numba._load(text, "utilities"), logsum_numba._name(text)
 
     def run(inputs: UtilityInputs, linear: np.ndarray, fixed: np.ndarray, avail: np.ndarray) -> None:
         data, coefs = inputs.data, inputs.coefs
         threads, width = numba.get_num_threads(), max(linear.shape[1], 1)
-        for part in data.parts:
-            n = len(part.rows)
-            args = _arguments(data, coefs, part, linear, fixed, avail)
-            _compile_once(compiled, name, plan.model, args)
-            step = max(-(-_SLICE[0] // width), n // (8 * threads))  # choosers, about 4,096 cells at least
-            if threads == 1 or n <= step:
-                compiled(0, n, *args)
-            else:
-                _in_ranges(compiled, args, n, step, threads)
+        givens = data.givens
+        step_rows = linear.shape[0] if givens is None else givens.block_rows
+        for first in range(0, max(linear.shape[0], 1), max(step_rows, 1)):
+            last = min(first + step_rows, linear.shape[0])
+            given = () if givens is None else givens.block(first, last)
+            for part in data.parts:
+                rows = part.rows
+                if givens is not None:  # the part's choosers in this block (rows are in order)
+                    rows = rows[np.searchsorted(rows, first) : np.searchsorted(rows, last)]
+                n = len(rows)
+                if not n:
+                    continue
+                args = _arguments(data, coefs, rows, part.skims, given, first, linear, fixed, avail)
+                logsum_numba._compile_once(compiled, name, plan.model, args)
+                step = max(
+                    -(-logsum_numba._SLICE[0] // width), n // (8 * threads)
+                )  # choosers, about 4,096 cells at least
+                if threads == 1 or n <= step:
+                    compiled(0, n, *args)
+                else:
+                    _in_ranges(compiled, args, n, step, threads)
 
     return run

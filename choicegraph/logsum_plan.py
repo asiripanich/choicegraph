@@ -53,6 +53,7 @@ LEGS = {
 _NOT_ROW = {"alt", "logsum", "dp", "ov", "vd", "dv", "vo"}
 
 CONST, ROW, ZONE, PAIR = "const", "row", "zone", "pair"
+GIVEN = "given"  # a leaf only the engine can work out (utility_plan lifts these into givens)
 
 Value = tuple  # ("const", 1.0) | ("row", k) | ("zone", k) | ("skim", k) | ("coef", k) | (op, *values)
 
@@ -128,6 +129,8 @@ class _Values:
         self._row: dict[str, int] = {}
         self._alt: dict[str, int] = {}
         self._coef: dict[str, int] = {}
+        self._given: dict[str, int] = {}
+        self._givens: list[ast.AST] = []  # the plan's own list, when it has givens
         self._kind: dict[int, str] = {}
         self._value: dict[int, Value] = {}
         self._keep: list[ast.AST] = []  # trees whose id() is a key above
@@ -161,7 +164,9 @@ class _Values:
         kinds = {self.kind(c) for c in children} - {CONST}
         if not kinds:
             return CONST
-        return kinds.pop() if len(kinds) == 1 else PAIR
+        if len(kinds) == 1 and GIVEN not in kinds:
+            return kinds.pop()
+        return PAIR  # a given is a value for each chooser and alternative: anything around it varies with both
 
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
         raise NotImplementedError
@@ -185,6 +190,8 @@ class _Values:
             return ("row", self._slot(self._row, self._rows, node))
         if kind == self.ALT:
             return (self.ALT, self._slot(self._alt, self._alts, node))
+        if kind == GIVEN:
+            return self._lift(node)
         v = self.value
         if isinstance(node, ast.Attribute):
             return self._skim(node)
@@ -210,6 +217,10 @@ class _Values:
         return self._refuse(node, self.NOT_READ)
 
     NOT_READ = "not read by a kernel"
+
+    def _lift(self, node: ast.AST) -> Value:
+        """node as a value the engine works out for each chooser and column ("given")."""
+        return ("given", self._slot(self._given, self._givens, node))
 
     def _skim(self, node: ast.Attribute) -> Value:
         raise NotImplementedError
