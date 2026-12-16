@@ -155,10 +155,8 @@ def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
     text = pkg.read_text()
     old = (
         "    use: activitysim.joint_tour_frequency\n"
-        "    spec: models/joint_tour_frequency.yaml\n"
         "    with: {counts: jtf_alts}\n"
         "  - use: activitysim.joint_tour_composition\n"
-        "    spec: models/joint_tour_composition.yaml\n"
     )
     assert old in text
     new = "    use: activitysim.joint_tour_frequency_composition\n    spec: models/joint_tour_frequency_composition.yaml\n"
@@ -220,7 +218,7 @@ def test_arcs_trip_timing_lints_clean_in_place_of_trip_scheduling(tmp_path):
     shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
     steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
     text = steps.read_text()
-    old = "  - use: activitysim.trip_scheduling\n    spec: models/trip_scheduling.yaml\n    with:"
+    old = "  - use: activitysim.trip_scheduling\n    with:"
     assert old in text
     old = old + text.split(old)[1].split("\n")[0] + "\n"
     steps.write_text(
