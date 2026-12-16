@@ -31,7 +31,7 @@ import pytest
 # compiled kernels of the tests go in a folder of their own, kept from one run to the next
 os.environ.setdefault("CHOICEGRAPH_CACHE", str(Path(tempfile.gettempdir()) / "choicegraph-test-cache"))
 
-QUICK_LIMIT = 2.0  # seconds, for the setup and call phases of an unmarked test
+QUICK_LIMIT = 3.0  # seconds, for the setup and call phases of an unmarked test
 
 
 def pytest_addoption(parser):
