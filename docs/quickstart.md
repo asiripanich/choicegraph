@@ -165,8 +165,9 @@ Each pass goes round four stops. A pass takes about 15 seconds, a third of it th
 ```
 
 Each step prints its time and memory as it ends (the middle pass is left out
-here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. `--out` saves the world, the
-choice log and the project's [summaries](models/summaries.md) so you can query them
+here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. The run is saved to `runs/base` in the project (`--name` picks another name, `--out` another folder, `--no-save`
+keeps nothing): the world, the
+choice log and the project's [summaries](models/summaries.md), so you can query them
 later.
 
 ## 6. See the loop settle

@@ -34,6 +34,7 @@ import json
 import re
 import shutil
 import tempfile
+import time
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -76,6 +77,7 @@ from . import expr as cexpr
 from . import resume as saved_resume
 from .checkpoints import Checkpoint, Writer
 from .checkpoints import parse as parse_checkpoint
+from . import runs
 from . import state as saved_state
 from .catalog import Entry, build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
@@ -98,7 +100,7 @@ from .checks import check_inputs
 from .log import LOOP_COLUMNS, ChoiceLog, choice_column
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
-from .progress import Progress
+from .progress import Progress, memory
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, Skipper, parse_skip_limit, skipping
 from .reasons import (
     NONE,
@@ -272,7 +274,7 @@ class Project:
         self,
         decl: ProjectDecl,
         packages: list[str] | None = None,
-        run_id: str = "run",
+        run_id: str = "base",
         build: bool = True,
         run_dir: str | Path | None = None,
         team: Team = ALONE,
@@ -280,7 +282,7 @@ class Project:
     ):
         self.decl = decl
         self.team = team  # the workers this run is one of (core.team); ALONE for a run on one process
-        # where the run writes files while it runs (skim versions); runs/<run_id> by default
+        # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else decl.root / "runs" / run_id
         self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
         self.packages = packages or decl.packages
@@ -291,7 +293,12 @@ class Project:
             self.world.slice = (team.rank, team.size)
         self.log = ChoiceLog(world=self.world)
         self.progress = Progress()  # the steps run so far, with their time and memory
-        self.run_id = run_id
+        self.run_id = run_id  # the choice log's "run" column
+        self.name = (
+            run_id  # what run.json calls the run (a run carried on from a checkpoint is named by its own folder)
+        )
+        self.started = runs.now()
+        self._t0 = time.perf_counter()
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
         self._views: dict[
@@ -1401,7 +1408,7 @@ class Project:
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
     # ---------------------------------------------------------------- storage
-    def save(self, folder: str | Path, reuse: Any = None, final: bool = True) -> Path:
+    def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as summaries/<name>.csv, each step's time and memory as steps.csv,
@@ -1411,8 +1418,9 @@ class Project:
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
         final: False leaves out the summaries and the tables outputs: names, which a run split across
-        workers works out from the parts put together (core.merge)."""
-        folder = Path(folder)
+        workers works out from the parts put together (core.merge).
+        folder: left out, the run's own folder (run_dir: runs/<name> of the project)."""
+        folder = self.run_dir if folder is None else Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if self.outputs.saved_run:
             self.world.save(folder / "world", reuse)
@@ -1430,9 +1438,20 @@ class Project:
         (folder / "run.json").write_text(
             json.dumps(
                 {
-                    "project": str(self.decl.root.resolve()),
-                    "packages": self.packages,
+                    **runs.identity(
+                        self.decl.root,
+                        folder,
+                        self.name,
+                        self.decl.seed,
+                        self.started,
+                        git=final and self._upto is None,
+                    ),
                     "run_id": self.run_id,
+                    "status": "finished" if final and self._upto is None else "checkpoint",
+                    "ended": runs.now(),
+                    "seconds": round(time.perf_counter() - self._t0, 1),
+                    "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
+                    "packages": self.packages,
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
                     SKIP_OPTION: str(self.skip.limit),
@@ -1528,7 +1547,7 @@ class Project:
                 f"its tables, summaries and matrices are in the folder"
             )
         project = cls(
-            ProjectDecl.load(meta["project"]),
+            ProjectDecl.load(runs.project_of(folder, meta)),
             meta["packages"],
             meta["run_id"],
             build=False,

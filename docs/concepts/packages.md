@@ -62,7 +62,7 @@ column of steps.csv.
 sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` (see
 [the choice log](choice-log.md#whose-reasons-are-kept)).
 
-`outputs:` chooses what `choicegraph run --out` keeps (see [below](#what-a-run-keeps)).
+`outputs:` chooses what a saved run (`choicegraph run`) keeps (see [below](#what-a-run-keeps)).
 
 `checkpoint:` saves the run as it goes, so a long run can be carried on from a step
 (`all`, `none` or a list of steps; see [checkpoints](../models/call.md#checkpoints-as-the-run-goes)).
@@ -82,7 +82,7 @@ outputs:
   saved_run: false       # default: true
 ```
 
-Each table goes to `tables/<name>.parquet` in the `--out` folder. A
+Each table goes to `tables/<name>.parquet` in the run's folder. A
 column may be an attribute, a link, a derived column or one a step made. `all` leaves out
 derived columns, because they are formulas over the others; name the ones you want. Lint
 reports a table or column that doesn't exist before anything runs.

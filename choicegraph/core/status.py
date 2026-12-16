@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from ..spec import SpecError
-from . import resume
+from . import resume, runs
 
 
 @dataclass
@@ -86,7 +86,7 @@ def status(run: str | Path, project: str | Path | None = None) -> Status:
             f"{folder}: this run did not record what its steps read (it is from before choicegraph status). "
             "Run it again to get a record"
         )
-    root = Path(project or meta["project"])
+    root = Path(project) if project else runs.project_of(folder, meta)
     packages = list(meta["packages"])
     decl = ProjectDecl.load(root)
     light: Any = _Light(decl, packages)  # stands in for a Project: reads_of needs no more

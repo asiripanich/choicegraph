@@ -173,7 +173,7 @@ def roads(step):
 
 - A version is an ordinary store holding only the matrices the step wrote, under
   `<run folder>/skims/iter_01/`, `iter_02/` and so on. The run folder is
-  `choicegraph run --out`, or `runs/<run id>` in the project folder.
+  `runs/<name>` in the project folder (`choicegraph run --name`), or `--out`'s folder; with `--no-save`, a temporary one.
 - Models after the step read the newest version laid over the store: a
   matrix the version holds comes from it, any other from the store. Both must
   have the same zone ids.

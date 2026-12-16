@@ -141,8 +141,8 @@ origin-destination matrices the last assignment loaded. They are saved as
 
 `choicegraph run` writes each model step's choices and reasons to Parquet as soon as
 the step logs them, and keeps none of them in memory, so a run holds one step's
-choices at a time however long it runs. They go under `--out` (or to a
-folder that is deleted when the run ends, without `--out`):
+choices at a time however long it runs. They go into the run's folder (`runs/NAME`, or `--out`), or to a
+folder that is deleted when the run ends with `--no-save`:
 
 ```text
 runs/base/log/choices/iteration=0/model=tour_mode/part.parquet

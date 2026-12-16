@@ -11,7 +11,8 @@ that is small and not tables in run.json under "state":
     state/timetables.npz                     the windows, one set of arrays per timetable
     state/chains/<n>.parquet                 key, pos: the last choice of each chain
     run.json state.upto                      the step the run stopped before (run_until), or null
-    run.json state.skim_versions             the skim versions written, reopened from their folders
+    run.json state.skim_versions             the skim versions written, reopened from their folders (relative to
+                                             the run folder when they are inside the run's own folders)
     run.json state.reads, state.steps        what the steps run so far read (core.resume), checked on resume
 
 Not saved: the loop's averaged matrices (a checkpoint inside a loop cannot be carried on from) and
@@ -28,7 +29,7 @@ import numpy as np
 import polars as pl
 
 from ..timetable import Timetable
-from . import resume
+from . import resume, runs
 from .rounds import Chain
 
 if TYPE_CHECKING:
@@ -72,8 +73,31 @@ def write(project: Project, folder: Path) -> dict:
         "extra": extra,
         "timetables": timetables,
         "chains": chains,
-        "skim_versions": project.world.skim_catalog.version_records(),
+        "skim_versions": _versions_in(project, folder),
     }
+
+
+def _versions_in(project: Project, folder: Path) -> list[dict]:
+    """The skim versions written so far, with each folder relative to the run folder when it lies in the
+    run's own folder tree (project.run_dir), so that the run can be moved; else absolute."""
+    inside = project.run_dir.resolve()
+    out = []
+    for v in project.world.skim_catalog.version_records():
+        where = Path(v["folder"]).resolve()
+        shown = runs.relative_to(where, folder) if where == inside or inside in where.parents else str(where)
+        out.append({**v, "folder": shown})
+    return out
+
+
+def rebase(records: list[dict], old: Path, new: Path) -> list[dict]:
+    """Skim version records written for run folder `old`, written again for `new` (the parts of a run on
+    workers become one run in another folder)."""
+    out = []
+    for v in records:
+        where = runs.absolute(v["folder"], old)
+        shown = v["folder"] if Path(v["folder"]).is_absolute() else runs.relative_to(where, new)
+        out.append({**v, "folder": shown})
+    return out
 
 
 def read(project: Project, folder: Path, meta: dict) -> None:
@@ -95,7 +119,8 @@ def read(project: Project, folder: Path, meta: dict) -> None:
     for n, key in enumerate(saved["chains"]):
         df = pl.read_parquet(state / "chains" / f"{n}.parquet")
         project._chains[key[0], key[1], key[2]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
-    problems = project.world.skim_catalog.reopen(saved["skim_versions"])
+    versions = [{**v, "folder": str(runs.absolute(v["folder"], folder))} for v in saved["skim_versions"]]
+    problems = project.world.skim_catalog.reopen(versions)
     if problems:
         warnings.warn(
             f"{folder}: the skims this run wrote are not all there, so a model that read them will read the "

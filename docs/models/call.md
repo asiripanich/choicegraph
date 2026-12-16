@@ -309,4 +309,4 @@ checkpoint: {steps: all, keep: latest}
 - No checkpoint is made inside a loop, once a loop has averaged matrices (they
   are not saved), or after the run's last step, which is the finished run.
 - Checkpoints need the world and the choice log, so not `outputs: saved_run: false`, and
-  `--out` to put them in. `--until` saves one checkpoint and cannot go with `--checkpoint`.
+  the run's folder to put them in (not `--no-save`). `--until` saves one checkpoint and cannot go with `--checkpoint`.

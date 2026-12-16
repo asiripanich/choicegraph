@@ -5,7 +5,7 @@ choicegraph graph   examples/mtc_loop -o mtc_loop.html    # an interactive page,
 choicegraph graph   examples/mtc_loop -o mtc_loop.svg     # also .dot, .json, .mmd, .md
 choicegraph lint    examples/mtc_loop
 choicegraph compile examples/mtc_loop                  # build the kernels the models need, before the runs
-choicegraph run     examples/mtc_loop --out runs/base  # the run order in project.yaml
+choicegraph run     examples/mtc_loop              # the run order in project.yaml; saved to examples/mtc_loop/runs/base
 choicegraph run     examples/mtc_loop --mode fractional --option segment_size=50
 choicegraph explain runs/base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
@@ -223,7 +223,77 @@ def _show_steps():
         logger.propagate = before[1]
 
 
+class _Saved:
+    """Where a run is saved, and the run.json that says how it is going: running when it starts,
+    then finished, failed or stopped (core.runs). No folder when the run is not saved (--no-save)."""
+
+    def __init__(self, args, root: Path, seed: int, protect: tuple[Path, ...] = ()):
+        from .core import runs
+
+        if args.name:
+            runs.check_name(args.name)
+        self.folder: Path | None = (
+            None if args.no_save else Path(args.out) if args.out else runs.run_folder(root, args.name)
+        )
+        self.name = args.name or (self.folder.name if args.out and self.folder else runs.DEFAULT_NAME)
+        self.root, self.seed, self.protect = root, seed, protect
+        self.record: runs.Record | None = None
+        self.tee: runs.Tee | None = None
+        self._stdout = sys.stdout
+
+    def begin(self) -> None:
+        """Clear the run this one replaces, say so, and write run.json as running. console.txt keeps what
+        is printed from here."""
+        from .core import runs
+
+        if self.folder is None:
+            return
+        note = runs.prepare(self.folder, protect=self.protect)
+        if note:
+            print(note, flush=True)
+        self.record = runs.Record.start(self.folder, self.root, self.name, self.seed)
+        self.tee = runs.Tee(self.folder / "console.txt")
+        sys.stdout = self.tee
+
+    def end(self, status: str, message: str | None = None, peak: float | None = None) -> None:
+        if self.record is not None:
+            self.record.end(status, message, peak)
+            self.record = None
+
+    def close(self) -> None:
+        if self.tee is not None:
+            sys.stdout = self._stdout
+            self.tee.close()
+            self.tee = None
+
+
+def _refuse_same_run(args) -> None:
+    """`run --from RUN` writes a new run and leaves RUN as it was: the new run cannot be named like it."""
+    from .core import runs
+
+    if args.no_save:
+        return
+    source = Path(args.resume_from)
+    target = Path(args.out) if args.out else runs.run_folder(runs.project_of(source), args.name)
+    if target.resolve() == source.resolve():
+        raise SpecError(
+            f"--from {source} would write the new run over {source}, which is left as it is: "
+            f"give it another name, as in: choicegraph run --from {source} --name {target.name}2"
+        )
+
+
+def _check_save_flags(args) -> str | None:
+    """Why the flags about saving cannot go together, or None."""
+    if args.no_save:
+        given = [f for f, v in [("--out", args.out), ("--name", args.name), ("--until", args.until)] if v]
+        given += [f for f, v in [("--checkpoint", args.checkpoint), ("--checkpoint-keep", args.checkpoint_keep)] if v]
+        if given:
+            return f"--no-save keeps nothing, so it cannot go with {', '.join(given)}"
+    return None
+
+
 def cmd_run(args) -> int:
+    from .core import runs
     from .core.checkpoints import find as find_checkpoint
     from .core.checkpoints import parse as parse_checkpoint
     from .core.progress import memory
@@ -242,7 +312,6 @@ def cmd_run(args) -> int:
                 ("--option", args.option),
                 ("--mode", args.mode),
                 ("--until", args.until),
-                ("--run-id", args.run_id),
             ]
             if value
         ]
@@ -252,8 +321,15 @@ def cmd_run(args) -> int:
                 "the checkpoint holds the packages, options and mode it ran with"
             )
             return 1
-    if args.until and not args.out:
-        print("stopped: --until saves a checkpoint to --out")
+        if not (args.name or args.out or args.no_save):
+            print(
+                f"stopped: --from starts a new run and leaves {args.resume_from} as it is, so name it: "
+                f"choicegraph run --from {args.resume_from} --name NAME (or --out FOLDER, or --no-save)"
+            )
+            return 1
+    problem = _check_save_flags(args)
+    if problem:
+        print(f"stopped: {problem}")
         return 1
     if args.resume_after and not args.resume_from:
         print("stopped: --resume-after chooses a checkpoint of the run --from names")
@@ -286,6 +362,7 @@ def cmd_run(args) -> int:
     checkpoint = None
     if args.resume_from:
         try:
+            _refuse_same_run(args)
             checkpoint = _from_stale(args.resume_from) if _picks_stale(args) else None
             if checkpoint == "none":
                 return 0
@@ -302,34 +379,46 @@ def cmd_run(args) -> int:
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
+    decl = ProjectDecl.load(folder if args.resume_from else args.project)
+    saved = _Saved(args, decl.root, decl.seed, (Path(args.resume_from),) if args.resume_from else ())
+    try:
+        saved.begin()
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    folder_out = saved.folder
     t = time.perf_counter()
     background = None if args.no_compile or args.resume_from else _compile_ahead(args)
     # choices and reasons go to disk as each step logs them, so memory holds one step;
     # when the run doesn't keep them, they go to a folder that is deleted when it ends
-    scratch: str | Path | None = None
+    scratch: list[Path] = []  # folders that are removed when the run ends
     try:
         mode = args.mode or "micro"
         if args.resume_from:
-            into = Path(args.out) if args.out else None
             assert checkpoint is not None
-            project = Project.resume(checkpoint, into)
-            scratch = None if args.out else project.run_dir  # a temporary folder: gone when this ends
+            project = Project.resume(checkpoint, folder_out)
+            project.name = saved.name
+            if folder_out is None:
+                scratch.append(project.run_dir)  # a temporary folder: gone when this ends
             print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
         else:
+            if folder_out is None:  # skim versions and matrices go here
+                scratch.append(Path(tempfile.mkdtemp(prefix="choicegraph-run-")))
             project = Project(
-                ProjectDecl.load(args.project),
+                decl,
                 _packages(args.packages),
-                run_id=args.run_id or "run",
-                run_dir=args.out,
+                run_id=args.name or runs.DEFAULT_NAME,
+                run_dir=folder_out if folder_out is not None else scratch[0],
                 **_pairs(args.option, "--option"),
             )
+            project.name = saved.name
             if graph is not None:
                 project.graph = graph  # the run's cache keeps the columns this describes later steps read
-            if args.out and project.outputs.saved_run:
-                project.log.stream_to(Path(args.out) / "log")
+            if folder_out is not None and project.outputs.saved_run:
+                project.log.stream_to(folder_out / "log")
             else:
-                scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
-                project.log.stream_to(scratch)
+                scratch.append(Path(tempfile.mkdtemp(prefix="choicegraph-log-")))
+                project.log.stream_to(scratch[-1])
             if background is not None:
                 said, background = background.wait(), None
                 if said:
@@ -339,12 +428,10 @@ def cmd_run(args) -> int:
         if args.checkpoint_keep:
             every = replace(every, keep=args.checkpoint_keep)
         if every.on and not args.until:
-            if args.out:
-                project.checkpoint_to(Path(args.out) / "checkpoints", every.steps, every.keep)
-            elif args.checkpoint:
-                raise SpecError("--checkpoint saves into --out/checkpoints, so --out is needed")
+            if folder_out is not None:
+                project.checkpoint_to(folder_out / "checkpoints", every.steps, every.keep)
             else:
-                print("project.yaml asks for checkpoints, which go into --out/checkpoints; none without --out")
+                print("project.yaml asks for checkpoints, which a run with --no-save does not make")
         with contextlib.nullcontext() if args.quiet else _show_steps():
             if args.until:
                 project.run_until(args.until, mode=mode)
@@ -357,35 +444,44 @@ def cmd_run(args) -> int:
         print(f"done in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows{held}")
         if project.skip.skipped:
             n = project.skip.summary()
-            print(
-                f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative: "
-                f"{project.run_dir / 'skipped_households.parquet'}"
+            where = (
+                f": {folder_out / 'skipped_households.parquet'}" if folder_out else " (--no-save keeps no list of them)"
             )
+            print(f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}")
         if not args.quiet:
             print(f"slowest: {project.progress.slowest()}")
-        if args.until:
-            project.save(args.out)
-            print(f"stopped before {args.until}; checkpoint saved to {args.out}")
-            print(f"carry on with: choicegraph run --from {args.out} --out <folder>")
-        elif args.out:
-            project.save(args.out)
-            kept = ["the world and the choice log"] if project.outputs.saved_run else []
-            kept += [f"{len(project.outputs.tables)} tables"] if project.outputs.tables else []
-            print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {args.out}")
+        if folder_out is not None:
+            project.save(folder_out)
+            if args.until:
+                print(f"stopped before {args.until}; checkpoint saved to {folder_out}")
+                print(f"carry on with: choicegraph run --from {folder_out} --name NAME")
+            else:
+                kept = ["the world and the choice log"] if project.outputs.saved_run else []
+                kept += [f"{len(project.outputs.tables)} tables"] if project.outputs.tables else []
+                print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {folder_out}")
+            saved.end("checkpoint" if args.until else "finished", peak=peak)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
+        saved.end("failed", str(exc.args[0] if exc.args else exc))
         return 1
+    except KeyboardInterrupt:
+        saved.end("stopped", "interrupted")
+        raise
+    except Exception as exc:
+        saved.end("failed", f"{type(exc).__name__}: {exc}")
+        raise
     finally:
         if background is not None:  # the run stopped before it needed them: leave them whole in the cache
             background.wait()
-        if scratch is not None:
-            shutil.rmtree(scratch, ignore_errors=True)
+        for path in scratch:
+            shutil.rmtree(path, ignore_errors=True)
+        saved.close()
     return 0
 
 
 def _run_on_workers(args, size: int) -> int:
     """`run --workers N`: the project on N processes (core.workers)."""
-    from .core import workers
+    from .core import runs, workers
     from .core.graph import describe
     from .core.project import ProjectDecl
     from .data import DataError
@@ -393,6 +489,13 @@ def _run_on_workers(args, size: int) -> int:
     graph = describe(args.project, _packages(args.packages))
     if graph.problems:
         print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
+        return 1
+    decl = ProjectDecl.load(args.project)
+    saved = _Saved(args, decl.root, decl.seed)
+    try:
+        saved.begin()
+    except SpecError as exc:
+        print(f"stopped: {exc}")
         return 1
     t = time.perf_counter()
     background = None if args.no_compile else _compile_ahead(args)
@@ -403,7 +506,6 @@ def _run_on_workers(args, size: int) -> int:
                 print(f"kernels: {said}", flush=True)
             background = None
         mode = args.mode or "micro"
-        decl = ProjectDecl.load(args.project)
         print(f"running {decl.name} ({mode}) on {size} workers", flush=True)
         if decl.checkpoint.on:
             print("project.yaml asks for checkpoints, which a run on workers does not make")
@@ -412,27 +514,38 @@ def _run_on_workers(args, size: int) -> int:
             _packages(args.packages),
             size,
             mode=mode,
-            run_id=args.run_id or "run",
-            out=args.out,
+            run_id=args.name or runs.DEFAULT_NAME,
+            out=saved.folder,
+            name=saved.name,
             options=_pairs(args.option, "--option"),
             quiet=args.quiet,
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {workers.describe(outcome)}")
         if outcome.skipped["households"]:
+            where = saved.folder / "skipped_households.parquet" if saved.folder else "--no-save keeps no list of them"
             print(
                 f"skipped {outcome.skipped['households']:,} households ({outcome.skipped['share']:.4%}) with no "
-                f"available alternative: {Path(args.out) / 'skipped_households.parquet' if args.out else 'give --out to keep them'}"
+                f"available alternative: {where}"
             )
         if not args.quiet:
             print(f"slowest: {outcome.slowest}")
-        if args.out:
-            print(f"saved the run to {args.out}")
+        if saved.folder:
+            print(f"saved the run to {saved.folder}")
+            saved.end("finished", peak=None if outcome.peak_gb is None else outcome.peak_gb * 1e9)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
+        saved.end("failed", str(exc.args[0] if exc.args else exc))
         return 1
+    except KeyboardInterrupt:
+        saved.end("stopped", "interrupted")
+        raise
+    except Exception as exc:
+        saved.end("failed", f"{type(exc).__name__}: {exc}")
+        raise
     finally:
         if background is not None:
             background.wait()
+        saved.close()
     return 0
 
 
@@ -455,10 +568,12 @@ def _compile_ahead(args):
 
 def _checkpoint_project(folder: str | Path) -> str:
     """The project folder a saved run or checkpoint was made from."""
+    from .core import runs
+
     try:
-        return json.loads((Path(folder) / "run.json").read_text())["project"]
-    except (OSError, KeyError):
-        raise ValueError(f"{folder} is not a saved run (it has no run.json)") from None
+        return str(runs.project_of(folder))
+    except SpecError as exc:
+        raise ValueError(str(exc)) from None
 
 
 def cmd_explain(args) -> int:
@@ -662,17 +777,26 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--packages")
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
-    r.add_argument("--run-id", help="default run")
-    r.add_argument("--out", help="folder to save the world and the choice log in")
+    r.add_argument(
+        "--name",
+        help="the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun under the same name "
+        "replaces that run; another name keeps both",
+    )
+    r.add_argument("--out", help="save the run to exactly this folder, instead of PROJECT/runs/NAME")
+    r.add_argument(
+        "--no-save",
+        action="store_true",
+        help="keep nothing: the run's files go to a temporary folder that is removed when it ends",
+    )
     r.add_argument(
         "--until",
         metavar="STEP",
-        help="stop before this step and save a checkpoint to --out, to carry on from with --from",
+        help="stop before this step and save a checkpoint to the run's folder, to carry on from with --from",
     )
     r.add_argument(
         "--checkpoint",
         metavar="STEPS",
-        help="save a checkpoint to --out/checkpoints after these steps as the run goes: all, none "
+        help="save a checkpoint to the run's checkpoints/ folder after these steps as the run goes: all, none "
         "or step names a,b (default: checkpoint: in project.yaml, else none)",
     )
     r.add_argument(
@@ -690,7 +814,7 @@ def build_parser() -> argparse.ArgumentParser:
         dest="resume_from",
         metavar="FOLDER",
         help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
-        "rest of the run; --out then gets the finished run and the checkpoint is left as it was",
+        "rest of the run; --name (or --out) then gets the finished run and the checkpoint is left as it was",
     )
     r.add_argument(
         "--workers",
