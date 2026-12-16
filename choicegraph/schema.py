@@ -95,6 +95,31 @@ _DRAW = obj(
         "uniform": described(STR, "uniform draws between 0 and 1 of this name"),
     },
 )
+_LOOP = {
+    "type": "object",
+    "required": ["loop"],
+    "additionalProperties": False,
+    "properties": {
+        "loop": {
+            "type": "object",
+            "required": ["name", "max_iterations", "steps"],
+            "additionalProperties": False,
+            "properties": {
+                "name": STR,
+                "max_iterations": {"type": "integer", "minimum": 1},
+                "until": described(
+                    {"type": "object", "properties": {"demand_change": {"type": "number", "exclusiveMinimum": 0}}},
+                    "when to stop: the car trips moved less than demand_change (0.01 is 1%)",
+                ),
+                "average": ANY_MAP,
+                "keep_versions": {"anyOf": [{"type": "integer", "minimum": 1}, {"enum": ["all"]}]},
+                "description": STR,
+                "steps": described({"type": "array", "items": STR}, "the packages and stages it repeats, in order"),
+            },
+        }
+    },
+}
+
 _INPUT = obj(
     {
         "file": described(
@@ -129,7 +154,11 @@ PROJECT = obj(
             {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
         ),
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
-        "run": described({"type": "array", "items": STR}, "the packages a run runs, in order; default: all of them"),
+        "run": described(
+            {"type": "array", "items": {"anyOf": [STR, _LOOP]}},
+            "what a run runs, in order: a package, package.stage, or a loop over several of them; "
+            "default: every package that has steps",
+        ),
         "chunk_mb": CHUNK_MB,
         "memory": described(
             {"type": "number", "exclusiveMinimum": 0},
@@ -245,7 +274,11 @@ ENTITY = obj(
 )
 ENTITIES = {"type": "object", "additionalProperties": ENTITY}
 
-STAGE = described(STR, "starts a stage of this name, which runs until the next stage: (not inside a loop)")
+STAGE = described(
+    {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "starts a stage of this name (lowercase letters, digits and underscores), which runs until the next stage:; "
+    "project.yaml's run: arranges stages and loops",
+)
 _STEP_COMMON = {
     "stage": STAGE,
     "description": STR,
@@ -300,23 +333,6 @@ OD_STEP = obj(
     ("od_matrices",),
 )
 STEP = {"anyOf": [MODEL_STEP, PYTHON_STEP, USE_STEP, USE_NAME, OD_STEP]}
-LOOP_STEP = obj(
-    {
-        "loop": obj(
-            {
-                "name": STR,
-                "max_iterations": {"type": "integer", "minimum": 1},
-                "average": obj({"matrices": {"enum": ["msa"]}}),
-                "until": obj({"demand_change": {"type": "number", "exclusiveMinimum": 0}}),
-                "keep_versions": {"anyOf": [{"type": "integer", "minimum": 1}, {"enum": ["all"]}]},
-                "steps": {"type": "array", "items": STEP},
-                "description": STR,
-            },
-            ("name", "max_iterations", "steps"),
-        )
-    },
-    ("loop",),
-)
 PACKAGE = obj(
     {
         "package": STR,
@@ -324,7 +340,7 @@ PACKAGE = obj(
         "reads": described(NAMES, "measures this package reads from others"),
         "publishes": {"type": "object", "additionalProperties": obj({"key": STR, "by": NAMES}, ("key",))},
         "entities": ENTITIES,
-        "steps": {"type": "array", "items": {"anyOf": [*STEP["anyOf"], LOOP_STEP]}},
+        "steps": {"type": "array", "items": STEP},
     }
 )
 ENTITIES_FILE = obj({"entities": ENTITIES})

@@ -24,7 +24,7 @@ from typing import Any
 
 from ..spec import SpecError
 from . import resume, runs
-from .runplan import make_run_plan
+from .runplan import first_change, make_run_plan, saved as saved_plan
 
 
 @dataclass
@@ -122,8 +122,21 @@ def status(run: str | Path, project: str | Path | None = None) -> Status:
     label = {f"s:{n}:{i}": lab for n, i, lab in now.values()}
     stale: dict[str, tuple[str, bool]] = {s: (why, True) for s, why in own.items()}
     # a stale step in a loop makes the loop stale, then dependents of stale steps, until nothing is added
-    plan = make_run_plan(light.declarations, decl.run, packages)
+    plan = make_run_plan(light.declarations, decl.run, packages, packages=decl.packages)
     loops = [[f"s:{name}:{i}" for name, i in plan.steps[lp.first : lp.last + 1]] for lp in plan.loops]
+    # a run order that parts from the saved one makes every step from there on stale: what they read now comes
+    # from other steps, or the loop around them is another
+    was = saved.get("plan")
+    at = first_change(was, saved_plan(light.declarations, plan)) if was else None
+    if at is not None and at < len(plan.steps):
+        first = f"s:{plan.steps[at][0]}:{plan.steps[at][1]}"
+        for k, (name, i) in enumerate(plan.steps[at:], at):
+            sid = f"s:{name}:{i}"
+            if sid in label and sid not in stale:
+                stale[sid] = (
+                    ("run order changed here" if k == at else f"after {label[first]}, where the run order changed"),
+                    k == at,
+                )
     changed = True
     while changed:
         changed = False
@@ -139,8 +152,10 @@ def status(run: str | Path, project: str | Path | None = None) -> Status:
             if d.src in stale and d.dst not in stale and d.dst in label:
                 stale[d.dst] = (f"after {label[d.src]}", False)
                 changed = True
-    out = [Stale(name, lab, *stale[sid]) for name, i, lab in now.values() if (sid := f"s:{name}:{i}") in stale]
-    return Status(str(folder), str(root), len(now), out, gone, [(n, lab) for n, _, lab in now.values()])
+    where = {step: k for k, step in enumerate(plan.steps)}  # run order: the plan's steps, then any the run leaves out
+    ordered = sorted(now.values(), key=lambda v: where.get((v[0], v[1]), len(where)))
+    out = [Stale(name, lab, *stale[sid]) for name, i, lab in ordered if (sid := f"s:{name}:{i}") in stale]
+    return Status(str(folder), str(root), len(now), out, gone, [(n, lab) for n, _, lab in ordered])
 
 
 def _name(shown: str) -> str:

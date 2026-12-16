@@ -10,13 +10,22 @@ packages: [mtc, aequilibrae, activitysim]
 seed: 0
 inputs:
   households: {file: inputs/households, rename: {HHID: household_id}}   # which file fills which table
-run: [mtc, aequilibrae, activitysim]   # the packages a run runs, in order
+run:                                   # how the packages' steps fit together
+  - activitysim.empty_roads
+  - loop: {name: demand_supply, max_iterations: 10, until: {demand_change: 0.01}, steps: [activitysim]}
+  - activitysim.outputs
 ```
 
-`run:` is a plain list of the packages to run, in order. `choicegraph run` runs them,
-with a [loop](../models/loops.md) inside a package where demand
-and supply repeat. A run is one year; `base:`, `years:` and `each_year:` are refused.
-Leave `run:` out to run every package in the order of `packages:`.
+`run:` arranges the packages' stages, in order. An entry is a package (all its steps), a
+`package.stage` (the steps from that [stage](../models/steps.md#stages) to the next), or a
+`loop:` that repeats the entries under `steps:` ([loops](../models/loops.md)). So `run: [travel]`
+runs one package, `run: [travel, landuse]` several, and a loop can hold stages of several
+packages. A package named beside some of its stages stands for the stages no other entry
+names, in the package's order. Each stage runs at one place in the run, and a package that
+has no steps (it only declares entities or models) is listed under `packages:` alone.
+Leave `run:` out to run every package that has steps, in the order of `packages:`.
+`choicegraph lint` and the first lines of a run print the order this makes. A run is one year;
+`base:`, `years:` and `each_year:` are refused.
 
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.
@@ -169,7 +178,7 @@ A model step logs its choices and can then:
 - `then: steps.post_rents` call a Python function with the result,
 - `chunk_mb: 200` run in chunks that fit 200 MB, in place of the project's `chunk_mb:`.
 
-A `loop:` step repeats the steps inside it until the demand they sum with an
+A `loop:` of `run:` repeats the stages it names until the demand they sum with an
 `od_matrices` step stops changing; see [demand and supply loops](../models/loops.md).
 
 Packages share entities through the world. Land use and travel can both declare

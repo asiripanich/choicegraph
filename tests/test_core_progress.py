@@ -21,8 +21,8 @@ from choicegraph.core.progress import Progress, logger, memory
 def project(tmp_path):
     """The test city's travel loop, with a loop of two iterations."""
     proj = copy_loop(tmp_path / "loop")
-    package = proj / "packages" / "travel" / "package.yaml"
-    package.write_text(re.sub(r"max_iterations: \d+", "max_iterations: 2", package.read_text()))
+    project_yaml = proj / "project.yaml"
+    project_yaml.write_text(re.sub(r"max_iterations: \d+", "max_iterations: 2", project_yaml.read_text()))
     return choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
 
 
@@ -40,7 +40,7 @@ def test_a_run_logs_each_step_and_pass(tmp_path, caplog):
         cg.run("travel")
     lines = messages(caplog)
     pkg = cg.declarations.packages["travel"]
-    loop = pkg.loops[0]
+    loop = cg.plan.loops[0]
     runs = len(pkg.steps) + (loop.last - loop.first + 1)  # the loop's steps run twice
     assert lines[0] == f"travel, {len(pkg.steps)} steps"
     table = [x for x in lines[1:] if x.startswith("    ")]

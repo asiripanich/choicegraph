@@ -3,7 +3,7 @@ description: >
   SANDAG ABM3's resident models, in ABM3's order. The extension defines each model; this
   project gives its spec and coefficients.
 steps:
-  - stage: Accessibility
+  - stage: accessibility
     use: activitysim.accessibility
     spec: models/accessibility_peak.yaml
   - use: activitysim.accessibility
@@ -47,7 +47,7 @@ steps:
         othdiscr_accessibility_2: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr, auto_ownership: 2}}
       merge_on: [income_segment]
       nearest: {skim: DIST, period: MD}
-  - stage: Long-term choices
+  - stage: long_term
     model: models/av_ownership.yaml
     as: {av_ownership: owns_av}
   - use: activitysim.auto_ownership
@@ -81,7 +81,7 @@ steps:
   - use: activitysim.free_parking
   - use: activitysim.telecommute_frequency
   - use: activitysim.telecommute_status
-  - stage: Daily pattern and mandatory tours
+  - stage: daily_pattern
     use: activitysim.cdap
     with: {workers: [1, 2], children: [6, 7, 8]}   # cdap.yaml PERSON_TYPE_MAP
   - use: activitysim.mandatory_tour_frequency
@@ -94,7 +94,7 @@ steps:
     spec: models/mandatory_tour_scheduling_school.yaml
   - use: activitysim.mandatory_tour_scheduling
     spec: models/mandatory_tour_scheduling_univ.yaml
-  - stage: School escorting
+  - stage: school_escorting
     python: escorting.participants
     description: the children to escort to school and the adults who could take them, for the run
     reads: [persons.is_student, persons.age, persons.cdap_activity, persons.ptype, persons.sex]
@@ -118,7 +118,7 @@ steps:
       - tdd_alts
     writes: [escort_bundles, tours]
     with: {order: time_home_to_school}   # drop-off order: nearest school first
-  - stage: Joint tours
+  - stage: joint_tours
     use: activitysim.joint_tour_frequency_composition
   - use: activitysim.external_joint_tour_identification
     spec: models/external_tour_identification.yaml
@@ -129,7 +129,7 @@ steps:
   - use: activitysim.external_joint_tour_destination
     spec: models/external_tour_destination.yaml
   - use: activitysim.joint_tour_scheduling
-  - stage: Non-mandatory tours
+  - stage: non_mandatory_tours
     use: activitysim.non_mandatory_tour_frequency
     with:
       order: [escort, shopping, othmaint, eatout, social, othdiscr]   # in the order of ABM3's file
@@ -146,7 +146,7 @@ steps:
   - use: activitysim.external_non_mandatory_destination
     spec: models/external_tour_destination.yaml
   - use: activitysim.non_mandatory_tour_scheduling
-  - stage: Tour mode
+  - stage: tour_mode
     use: activitysim.vehicle_allocation
     with: {levels: [1, 2, 3.5], keep: [auto_operating_cost]}   # what a mile costs, for mode choice
   - use: activitysim.tour_mode_choice
@@ -154,14 +154,14 @@ steps:
     description: escorted children's school tours take their chauffeur's tour mode
     reads: [escort_bundles, tours.tour_mode]
     writes: [tours.tour_mode]
-  - stage: At-work subtours
+  - stage: atwork_subtours
     use: activitysim.atwork_subtour_frequency
     with: {counts: subtour_alts}
   - use: activitysim.atwork_subtour_destination
   - use: activitysim.atwork_subtour_scheduling
   - use: activitysim.atwork_subtour_mode_choice
     spec: models/tour_mode_choice.yaml
-  - stage: Trips
+  - stage: trips
     use: activitysim.stop_frequency
     with: {counts: stop_alts}
   - python: escorting.trips
@@ -193,7 +193,8 @@ steps:
   - use: activitysim.parking_location_choice
   # ABM3's write_trip_matrices: trips between large zones (TAZs) by mode and period, a joint trip counting all its
   # participants. The classes (trip_matrices.yaml) are named for ABM3's tables; the files and their tables are ABM3's
-  - od_matrices:
+  - stage: outputs
+    od_matrices:
       name: trip_matrices
       from: trips
       mode_column: trip_mode         # the column: escorted children's modes are set after the choice

@@ -21,7 +21,7 @@ options:
   data_dir: inputs               # land_use, households, persons (.parquet or .csv) and skims.omx
   skim_store: inputs/skims/base  # float32 skim store, made from skims.omx on first run
   households: null               # null: all; or a random 1000 or 10%, or ids: [12, 15]
-run: [mtc, activitysim]
+run: [activitysim]
 # outputs:                         # ActivitySim's output_tables: what `choicegraph run --out` keeps
 #   tables: {households: all, persons: all, tours: all, trips: all}
 #   saved_run: false               # true keeps what `choicegraph explain` reads, at several times the disk

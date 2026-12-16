@@ -2,6 +2,7 @@
 demand and supply loop around them. AequilibraE has no macOS wheels, so on a Mac the
 assignment tests run in scripts/container_checks.sh."""
 
+import re
 import importlib.util
 import sys
 from pathlib import Path
@@ -157,23 +158,27 @@ def test_bad_settings_are_refused(changes, error):
 
 # ------------------------------------------------------------------ in a project
 
-LOOP = f"""  - loop:
+RUN_ORDER = """run:
+  - travel
+  - loop:
       name: demand_supply
       max_iterations: 8
-      until: {{demand_change: 0.05}}
-      steps:
-        - model: models/tour_mode.yaml
-        - od_matrices:
-            from: tours
-            mode: tour_mode
-            origin: home_zone
-            destination: dest_zone
-            period: period
-            classes: supply.yaml#classes
-        - python: supply.assign
-          reads: [links, od_matrices.demand]
-          writes: [skims.car_time]
-          with:{WITH}"""
+      until: {demand_change: 0.05}
+      steps: [travel.demand_supply]
+"""
+LOOP = f"""  - stage: demand_supply
+    model: models/tour_mode.yaml
+  - od_matrices:
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: supply.assign
+    reads: [links, od_matrices.demand]
+    writes: [skims.car_time]
+    with:{WITH}"""
 SUPPLY = '''"""The roads."""
 
 from choicegraph.extensions.aequilibrae import assign_roads
@@ -201,7 +206,7 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
     )
     y = (proj / "project.yaml").read_text()
     y = y.replace("packages: [travel]", "packages: [aequilibrae, roads, travel]")
-    (proj / "project.yaml").write_text(y.replace("run: [travel]", "run: [aequilibrae, roads, travel]"))
+    (proj / "project.yaml").write_text(re.sub(r"^run: .*\n", RUN_ORDER, y, flags=re.M))
     zones = choicegraph.open(proj, households=1).world.skim_catalog.base().zone_ids
     n = len(zones)
     nodes = [1000 + i for i in range(n)]

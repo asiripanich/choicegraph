@@ -5,18 +5,18 @@ description: >
   spec and coefficients. School and workplace location come before work from home in
   MWCOG; until they are ported the work zones and logsums are an input (workplaces:).
 steps:
-  - stage: Accessibility
+  - stage: accessibility
     use: activitysim.accessibility
     spec: models/accessibility_peak.yaml
   - use: activitysim.accessibility
     spec: models/accessibility_offpeak.yaml
-  - stage: Long-term choices
+  - stage: long_term
     use: activitysim.work_from_home
   - use: activitysim.transit_pass_subsidy
   - use: activitysim.transit_pass_ownership
   - use: activitysim.auto_ownership
   - use: activitysim.free_parking
-  - stage: Telecommuting
+  - stage: telecommuting
     use: activitysim.telecommute_frequency
   # SANDAG ABM3's telecommute status, which ActivitySim runs right after telecommute frequency
   - use: activitysim.telecommute_status

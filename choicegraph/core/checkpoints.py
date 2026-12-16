@@ -121,11 +121,15 @@ class Writer:
         self.seq = 0
 
     def after(self, plan, done: int) -> Path | None:
-        """Called when the first `done` steps of the run plan have run."""
+        """Called when the first `done` steps of `plan` have run: the run's, or a package's own, the steps of
+        which stand where the run puts them."""
         project = self.project
-        if plan is not project.plan:
-            return None  # a package run by hand is not part of the run
         pkg, index = plan.steps[done - 1]
+        at = project.plan.position(pkg, index)
+        if at is None:
+            return None  # a package the run does not run
+        done = at + 1
+        plan = project.plan
         label = project.declarations.packages[pkg].steps[index].label
         if not self.spec.wants(label):
             return None

@@ -1,9 +1,21 @@
 """The run plan: the steps a run runs, in order, with the loops over them.
 
-`run:` in project.yaml names packages; a package lists steps and, for now, the loops over some of
-them. The plan flattens that, before anything runs, into one list of steps and loop spans over it:
-the one place that says what runs after what. Whatever walks a run (running, resuming, checkpoints,
-status, the graph, blocks) reads the plan and never asks which package a loop is in.
+project.yaml's `run:` arranges the stages of the packages into a run: a package, or one of its
+stages, or a loop over several of them. A package provides its steps, grouped into stages; the order
+inside a stage is the package's business, the order of stages and loops is the project's.
+
+    run:
+      - aequilibrae.free_flow
+      - loop:
+          name: demand_supply
+          max_iterations: 10
+          until: {demand_change: 0.01}
+          steps: [activitysim, aequilibrae.assign]
+      - activitysim.outputs
+
+`make_run_plan` resolves the entries, before anything runs, to one flat list of steps and loop spans
+over it: the one place that says what runs after what. Whatever walks a run (running, resuming,
+checkpoints, status, the graph, blocks) reads the plan and never asks which package a loop is in.
 
 A position is an index into `steps`. A step is (package, index in the package) while a program
 runs; a saved run names a step `package:label`, never an index, so that adding a step does not
@@ -12,23 +24,133 @@ shift every id (`step_id`, `saved`, `compare`).
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+import difflib
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ..spec import SpecError
 
 if TYPE_CHECKING:
-    from .decl import Declarations, LoopDecl, StepDecl
+    from .decl import Declarations, StepDecl
 
 Step = tuple[str, int]  # (package, index of the step in its package)
+STAGE_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
+# ===================================================================== run: entries
+@dataclass(frozen=True)
+class LoopDecl:
+    """A `loop:` of run:: its entries run again and again until the demand they sum (od_matrices)
+    stops changing, or max_iterations."""
+
+    name: str
+    max_iterations: int
+    demand_change: float | None = None  # until: {demand_change: 0.01}; None runs every iteration
+    keep_versions: int | None = 2  # skim versions kept; None keeps every one
+    average: str = "msa"  # how od_matrices inside it are averaged between iterations
+    description: str = ""
+
+
+@dataclass(frozen=True)
+class Ref:
+    """A package, or one stage of it, named in run:."""
+
+    package: str
+    stage: str | None = None
+
+    def __str__(self) -> str:
+        return self.package if self.stage is None else f"{self.package}.{self.stage}"
+
+
+@dataclass(frozen=True)
+class LoopEntry:
+    settings: LoopDecl
+    steps: tuple[Ref, ...]
+
+
+RunEntry = Ref | LoopEntry
+
+LOOP_KEYS = {"name", "max_iterations", "average", "until", "keep_versions", "steps", "description"}
+
+
+def parse_ref(text: object, where: str) -> Ref:
+    if not isinstance(text, str) or not text.strip():
+        raise SpecError(f"{where}: name a package or one of its stages, such as activitysim or activitysim.trips")
+    package, dot, stage = text.strip().partition(".")
+    if dot and not stage:
+        raise SpecError(f"{where}: {text!r} names no stage after the dot")
+    return Ref(package, stage or None)
+
+
+def parse_run(raw: object, where: str = "run") -> list[RunEntry]:
+    """The entries of project.yaml's `run:`: a package, package.stage, or a loop over several of them."""
+    if not isinstance(raw, list):
+        raise SpecError(f"{where}: a run is a list of packages, stages and loops, as in run: [travel]")
+    entries: list[RunEntry] = []
+    for i, item in enumerate(raw):
+        at = f"{where}[{i}]"
+        if isinstance(item, dict) and set(item) == {"loop"}:
+            entries.append(_loop(item["loop"], f"{at}.loop", [e for e in entries if isinstance(e, LoopEntry)]))
+        elif isinstance(item, dict):
+            raise SpecError(f"{at}: an entry is a package, package.stage or loop:; found keys {sorted(item)}")
+        else:
+            entries.append(parse_ref(item, at))
+    return entries
+
+
+def _loop(body: object, where: str, earlier: list[LoopEntry]) -> LoopEntry:
+    if not isinstance(body, dict):
+        raise SpecError(f"{where}: loop: must be a mapping (name, max_iterations, until, steps)")
+    unknown = set(body) - LOOP_KEYS
+    if unknown:
+        raise SpecError(f"{where}: loop has unknown keys {sorted(unknown)}; it takes {sorted(LOOP_KEYS)}")
+    name = body.get("name")
+    if not isinstance(name, str) or not name:
+        raise SpecError(f"{where}: a loop needs a name:")
+    if any(lp.settings.name == name for lp in earlier):
+        raise SpecError(f"{where}: two loops are named {name!r}")
+    n = body.get("max_iterations")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise SpecError(f"{where}: loop {name}: max_iterations: must be a whole number of 1 or more")
+    average = body.get("average", {"matrices": "msa"})
+    if average != {"matrices": "msa"}:
+        raise SpecError(f"{where}: loop {name}: average: takes {{matrices: msa}}, the only averaging for now")
+    until = body.get("until") or {}
+    if not isinstance(until, dict) or set(until) - {"demand_change"}:
+        raise SpecError(f"{where}: loop {name}: until: takes {{demand_change: 0.01}}")
+    change = until.get("demand_change")
+    if change is not None and (isinstance(change, bool) or not isinstance(change, (int, float)) or change <= 0):
+        raise SpecError(f"{where}: loop {name}: demand_change: must be a number above 0, such as 0.01 for 1%")
+    keep = body.get("keep_versions", 2)
+    if keep != "all" and (not isinstance(keep, int) or isinstance(keep, bool) or keep < 1):
+        raise SpecError(f"{where}: loop {name}: keep_versions: is a whole number of 1 or more, or all")
+    inner = body.get("steps")
+    if not isinstance(inner, list) or not inner:
+        raise SpecError(f"{where}: loop {name}: steps: lists the packages and stages it repeats")
+    refs = []
+    for j, item in enumerate(inner):
+        if isinstance(item, dict):
+            raise SpecError(f"{where}.steps[{j}]: a loop cannot hold another loop")
+        refs.append(parse_ref(item, f"{where}.steps[{j}]"))
+    settings = LoopDecl(
+        name,
+        n,
+        None if change is None else float(change),
+        None if keep == "all" else keep,
+        "msa",
+        body.get("description", ""),
+    )
+    return LoopEntry(settings, tuple(refs))
+
+
+# ===================================================================== the plan
 @dataclass(frozen=True)
 class PlanLoop:
     """A loop over plan positions first..last: its settings, and where it stands in the run."""
 
-    settings: "LoopDecl"
+    settings: LoopDecl
     first: int
     last: int
 
@@ -59,10 +181,8 @@ class PlanLoop:
 @dataclass
 class RunPlan:
     steps: list[Step] = field(default_factory=list)
+    stages: list[str] = field(default_factory=list)  # the stage of each step
     loops: list[PlanLoop] = field(default_factory=list)
-    spans: list[tuple[str, int, int]] = field(
-        default_factory=list
-    )  # (package, first, end) in run order, empty ones too
 
     def __post_init__(self) -> None:
         self._at: dict[Step, int] = {}
@@ -71,6 +191,11 @@ class RunPlan:
 
     def __len__(self) -> int:
         return len(self.steps)
+
+    @property
+    def packages(self) -> list[str]:
+        """The packages that have steps in the plan, in the order they first run."""
+        return list(dict.fromkeys(p for p, _ in self.steps))
 
     def position(self, package: str, index: int) -> int | None:
         """Where step `index` of the package stands in the plan; None when the plan does not run it."""
@@ -88,30 +213,161 @@ class RunPlan:
         k = self.position(package, index)
         return None if k is None else self.loop_of(k)
 
-    def groups(self) -> Iterator[tuple[str, int, int]]:
-        """(package, first position, end position) of each package of the run, in order. A package with no
-        steps has first == end."""
-        return iter(self.spans)
-
     def of_package(self, package: str) -> list[int]:
         return [k for k, (p, _) in enumerate(self.steps) if p == package]
 
+    def only(self, package: str) -> "RunPlan":
+        """The steps of one package in the order the plan runs them, each loop cut to those of its steps."""
+        keep = self.of_package(package)
+        at = {k: n for n, k in enumerate(keep)}
+        loops = []
+        for lp in self.loops:
+            inside = [at[k] for k in keep if lp.holds(k)]
+            if inside:
+                loops.append(PlanLoop(lp.settings, inside[0], inside[-1]))
+        return RunPlan([self.steps[k] for k in keep], [self.stages[k] for k in keep], loops)
 
-def make_run_plan(declarations: "Declarations", run: Sequence[str], loaded: Sequence[str] | None = None) -> RunPlan:
-    """The plan of the packages in `run` order that are loaded (those of `loaded`, else every package of
-    `declarations`): each package's steps in its order, and its loops as spans over them."""
+    def order(self, declarations: "Declarations") -> str:
+        """The plan on one line, as lint, graph and a run's first lines print it:
+        `aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign]
+        → activitysim.outputs`."""
+
+        def render(lo: int, hi: int) -> list[str]:  # the steps at positions lo..hi
+            out: list[str] = []
+            k = lo
+            while k <= hi:
+                p = self.steps[k][0]
+                names: list[str] = []
+                while k <= hi and self.steps[k][0] == p:
+                    if not names or names[-1] != self.stages[k]:
+                        names.append(self.stages[k])
+                    k += 1
+                every = list(declarations.packages[p].stage_ids) if p in declarations.packages else []
+                if names == every:
+                    out.append(p)
+                elif len(names) >= 3:
+                    out.append(f"{p}: {names[0]} .. {names[-1]}")
+                else:
+                    out += [f"{p}.{n}" for n in names]
+            return out
+
+        parts: list[str] = []
+        k = 0
+        while k < len(self.steps):
+            lp = self.loop_of(k)
+            if lp is None:
+                end = k
+                while end + 1 < len(self.steps) and self.loop_of(end + 1) is None:
+                    end += 1
+                parts += render(k, end)
+                k = end + 1
+            else:
+                parts.append(f"loop {lp.name} [{', '.join(render(lp.first, lp.last))}]")
+                k = lp.last + 1
+        return " → ".join(parts)
+
+
+def make_run_plan(
+    declarations: "Declarations",
+    run: Sequence[RunEntry] | None,
+    loaded: Sequence[str] | None = None,
+    *,
+    packages: Sequence[str] = (),
+) -> RunPlan:
+    """The plan of project.yaml's run: entries over the packages of `declarations` (those of `loaded`, when
+    given, else all): each entry's stages in the package's own order, and each loop as a span over its
+    entries' steps.
+
+    run None: every loaded package that has steps, whole, in the order of `packages` (or of `declarations`).
+
+    A stage runs once in a run, so a stage or a bare package named twice is an error. Beside named stages of
+    its package a bare package name means the rest: every stage no other entry names, in package order."""
     have = set(declarations.packages) if loaded is None else set(loaded) & set(declarations.packages)
-    plan = RunPlan()
-    for name in run:
-        if name not in have:
+    declared = list(packages) or list(declarations.packages)
+    if run is None:
+        run = [Ref(p) for p in declared if p in have and declarations.packages[p].steps]
+        explicit = False
+    else:
+        explicit = True
+    refs = [r for e in run for r in (e.steps if isinstance(e, LoopEntry) else (e,))]
+    for r in refs:
+        _check_ref(declarations, r, have, declared, explicit)
+    named: dict[str, set[str]] = {}  # package -> stages some entry names
+    bare: set[str] = set()
+    for r in refs:
+        if r.package not in have:
             continue
-        pkg = declarations.packages[name]
-        base = len(plan.steps)
-        plan.steps += [(name, i) for i in range(len(pkg.steps))]
-        plan.spans.append((name, base, len(plan.steps)))
-        plan.loops += [PlanLoop(lp, base + lp.first, base + lp.last) for lp in pkg.loops]
+        if r.stage is None:
+            if r.package in bare:
+                raise SpecError(f"run: {r.package} is named twice; a package runs once")
+            bare.add(r.package)
+        else:
+            if r.stage in named.setdefault(r.package, set()):
+                raise SpecError(f"run: {r.package}.{r.stage} is named twice; a stage runs once")
+            named[r.package].add(r.stage)
+    for p in bare & set(named):
+        if not [s for s in declarations.packages[p].stage_ids if s not in named[p]]:
+            raise SpecError(
+                f"run: {p} stands for the rest of its stages, and every stage of {p} is named elsewhere in run:; "
+                f"delete the bare {p}"
+            )
+
+    plan = RunPlan()
+
+    def add(ref: Ref) -> tuple[int, int] | None:
+        pkg = declarations.packages[ref.package]
+        stages = [ref.stage] if ref.stage else [s for s in pkg.stage_ids if s not in named.get(ref.package, ())]
+        first = len(plan.steps)
+        for stage in stages:
+            for i in pkg.stage_ids[stage]:
+                plan.steps.append((ref.package, i))
+                plan.stages.append(stage)
+        return (first, len(plan.steps) - 1) if len(plan.steps) > first else None
+
+    for entry in run:
+        if isinstance(entry, Ref):
+            if entry.package in have:
+                add(entry)
+            continue
+        present = [r for r in entry.steps if r.package in have]
+        if len(present) != len(entry.steps):
+            if present:
+                gone = sorted({r.package for r in entry.steps if r.package not in have})
+                raise SpecError(
+                    f"run: loop {entry.settings.name} repeats {', '.join(gone)}, which is not loaded; "
+                    f"load every package of a loop, or none"
+                )
+            continue
+        spans = [s for r in present if (s := add(r)) is not None]
+        if not spans:
+            raise SpecError(f"run: loop {entry.settings.name}: its entries have no steps")
+        plan.loops.append(PlanLoop(entry.settings, spans[0][0], spans[-1][1]))
     plan.__post_init__()
     return plan
+
+
+def _check_ref(declarations: "Declarations", ref: Ref, have: set[str], declared: Sequence[str], explicit: bool) -> None:
+    """A run: entry names a package of the project, with steps, and a stage it has."""
+    if ref.package not in declarations.packages:
+        if ref.package in have or ref.package in declared:
+            return  # declared but not loaded: a project run on some of its packages
+        near = difflib.get_close_matches(ref.package, list(declared), n=3)
+        raise SpecError(
+            f"run: {ref} names package {ref.package!r}, which is not under packages:"
+            + (f"; closest: {', '.join(near)}" if near else f"; the project's packages: {', '.join(declared)}")
+        )
+    pkg = declarations.packages[ref.package]
+    if explicit and not pkg.steps:
+        raise SpecError(
+            f"run: {ref} names package {ref.package!r}, which has no steps (it holds tables); "
+            f"list it under packages: and leave it out of run:"
+        )
+    if ref.stage is not None and ref.stage not in pkg.stage_ids:
+        near = difflib.get_close_matches(ref.stage, list(pkg.stage_ids), n=3)
+        raise SpecError(
+            f"run: {ref}: package {ref.package} has no stage {ref.stage!r}; its stages: "
+            f"{', '.join(pkg.stage_ids)}" + (f" (closest: {', '.join(near)})" if near else "")
+        )
 
 
 def step_id(step: "StepDecl") -> str:
@@ -124,11 +380,26 @@ def ids(declarations: "Declarations", plan: RunPlan) -> list[str]:
     return [step_id(declarations.packages[p].steps[i]) for p, i in plan.steps]
 
 
+def _loop_record(lp: PlanLoop, named: list[str]) -> dict:
+    s = lp.settings
+    return {
+        "first": named[lp.first],
+        "last": named[lp.last],
+        "max_iterations": s.max_iterations,
+        "demand_change": s.demand_change,
+        "keep_versions": s.keep_versions,
+    }
+
+
 def saved(declarations: "Declarations", plan: RunPlan) -> dict:
-    """The plan as run.json records it: the step ids in order, and each loop as its name and the ids of its
-    first and last step."""
+    """The plan as run.json records it: the step ids in order with each one's stage, and each loop by name
+    with the ids of its first and last step and its settings."""
     named = ids(declarations, plan)
-    return {"steps": named, "loops": {lp.name: [named[lp.first], named[lp.last]] for lp in plan.loops}}
+    return {
+        "steps": named,
+        "stages": list(plan.stages),
+        "loops": {lp.name: _loop_record(lp, named) for lp in plan.loops},
+    }
 
 
 def compare(was: dict, now: dict, upto: int) -> str | None:
@@ -140,10 +411,28 @@ def compare(was: dict, now: dict, upto: int) -> str | None:
             return f"step {k + 1} was {a.replace(':', '.')} and is {b.replace(':', '.')}"
     if len(new) < len(old):
         return f"the run now has {len(new)} steps before it, not {len(old)} ({old[len(new)].replace(':', '.')} is gone)"
-    seen = {n for n, (first, last) in was["loops"].items() if first in old and last in old}
-    for n in sorted(seen):
-        if now["loops"].get(n) != was["loops"][n]:
+    for n, rec in was["loops"].items():
+        if rec["first"] in old and rec["last"] in old and now["loops"].get(n) != rec:
             return f"loop {n} changed"
+    return None
+
+
+def first_change(was: dict, now: dict) -> int | None:
+    """The first position of the live plan where it is not the saved plan: another step there, or a loop that
+    starts there with other settings or another end. None when the live plan starts with the whole saved
+    plan (steps added after it are new steps, which status reports on its own)."""
+    old, new = was["steps"], now["steps"]
+    for k in range(min(len(old), len(new))):
+        if old[k] != new[k]:
+            return k
+    for n, rec in was["loops"].items():
+        live = now["loops"].get(n)
+        if live != rec:
+            at = rec["first"]
+            return new.index(at) if at in new else min(len(old), len(new))
+    for n, rec in now["loops"].items():
+        if n not in was["loops"]:
+            return new.index(rec["first"])
     return None
 
 

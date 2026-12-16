@@ -14,4 +14,16 @@ options:
 log:
   reasons: {households: [72220]}   # keeps why this household chose what it did, for `choicegraph explain` (the docs' example)
 chunk_mb: 256                     # a model step takes its choosers in parts this large
-run: [mtc, aequilibrae, activitysim]
+# The demand and supply loop. Every pass the models choose again on the latest skims, the long-term
+# choices first (accessibility, where people work and study, how many cars they own, and the
+# vehicles), then the day's trips; AequilibraE assigns the car trips to the roads, and the
+# congested times go back to the models until the car trips settle. Draws are keyed by model
+# and person, so a long-term choice changes only when the times it reads change.
+run:
+  - activitysim.empty_roads        # every model reads skims of one network, so the run starts on the empty roads
+  - loop:
+      name: demand_supply
+      max_iterations: 10
+      until: {demand_change: 0.01}   # stop when under 1% of the car trips moved since the round before
+      steps: [activitysim]           # every stage the run does not name: accessibility to the assignment
+  - activitysim.outputs              # the trip matrices, once the loop has settled

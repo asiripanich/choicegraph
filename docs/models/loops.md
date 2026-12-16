@@ -1,6 +1,6 @@
 # Demand and supply loops
 
-**A `loop:` block repeats its steps until the demand they make stops changing, so
+**A `loop:` entry in project.yaml's `run:` repeats its stages until the demand they make stops changing, so
 the skims the models read and the demand an assignment loads agree.**
 
 A loop runs its steps in order, again and again. Each iteration:
@@ -43,49 +43,68 @@ included, and a person may make fewer tours in a later iteration. What carries o
 A column does not carry over: to pass a value to the next iteration, publish it as a
 measure.
 
-## In package.yaml
+## In project.yaml
+
+A loop is not a step. It is an entry of `run:` in project.yaml over the packages and stages it
+repeats, so the steps stay in their packages and a loop can hold stages of several of them. A
+`loop:` in a package.yaml is refused, with a message that says where it goes.
 
 ```yaml
+# packages/travel/package.yaml: plain steps, in stages
 steps:
-  - python: steps.make_tours           # runs once, before the loop
+  - python: steps.make_tours           # the stage "travel": steps before the first stage:
     reads: [persons]
     writes: [tours]
-  - loop:
-      name: demand_supply
-      max_iterations: 8                # required
-      until: {demand_change: 0.01}     # stop under 1%; leave out to run every iteration
-      average: {matrices: msa}         # the default, and the only averaging for now
-      keep_versions: 2                 # skim versions kept (2: final and previous), or all
-      steps:
-        - model: models/tour_mode.yaml
-        - od_matrices:
-            name: demand               # the default
-            from: tours
-            mode: tour_mode            # the model whose choices give each row's mode
-            origin: home_zone
-            destination: dest_zone
-            period: period             # or {outbound: start_period, return: end_period}
-            classes: supply.yaml#classes
-        - python: assign.roads
-          reads: [od_matrices.demand]
-          writes: [skims.CAR_TIME]
-  - python: steps.accessibility        # runs once, after the loop, on the final choices
+  - stage: demand_supply
+    model: models/tour_mode.yaml
+  - od_matrices:
+      name: demand                     # the default
+      from: tours
+      mode: tour_mode                  # the model whose choices give each row's mode
+      origin: home_zone
+      destination: dest_zone
+      period: period                   # or {outbound: start_period, return: end_period}
+      classes: supply.yaml#classes
+  - python: assign.roads
+    reads: [od_matrices.demand]
+    writes: [skims.CAR_TIME]
+  - stage: accessibility
+    python: steps.accessibility        # runs once, after the loop, on the final choices
     reads: [log, tours, zones]
     writes: [travel.logsum]
 ```
 
-A loop is one [stage](steps.md#stages), named after the loop; its steps can't have a
-`stage:` of their own.
+```yaml
+# project.yaml
+run:
+  - travel.travel                      # once, before the loop
+  - loop:
+      name: demand_supply              # required
+      max_iterations: 8                # required
+      until: {demand_change: 0.01}     # stop under 1%; leave out to run every iteration
+      average: {matrices: msa}         # the default, and the only averaging for now
+      keep_versions: 2                 # skim versions kept (2: final and previous), or all
+      steps: [travel.demand_supply]    # packages and stages, in the order they run
+  - travel.accessibility
+```
+
+`steps:` lists what the loop repeats: `package.stage` or a bare `package` (every stage that no
+other entry of `run:` names), in the order they run. A loop does not hold another loop, and
+each stage is in one place of the run. `choicegraph lint` prints the order this makes, and
+checks that a loop's `until: {demand_change}` has an `od_matrices` step to measure, and
+warns of a loop whose steps write nothing that an earlier step of it reads (nothing would
+change from one pass to the next).
 
 Long-term choices such as car ownership or work location sit before the loop
-unless the project puts them inside, so that they react to the skims too: `examples/mtc_loop`
+unless the project puts their stages inside, so that they react to the skims too: `examples/mtc_loop`
 puts accessibility, school and work location, car ownership and vehicles inside, as MTC's
 Travel Model One does in each feedback pass. Put them before the loop when a project
 should keep them fixed, or to save the time of choosing them again (about 10% of a pass in
 that example). `choicegraph graph` shows each step of a loop
 with the loop's name, and `choicegraph lint` checks the loop's settings, the
 `od_matrices` columns and that every `od_matrices.NAME` a step reads is summed by
-an `od_matrices` step.
+an `od_matrices` step. A saved run records its run order, and `choicegraph status` calls every
+step from the first place where it differs from the project's stale.
 
 ## od_matrices
 

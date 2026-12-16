@@ -71,9 +71,9 @@ names cuts the network to the zones the run has:
 :start-at: "def region_links"
 ```
 
-**`packages/activitysim/package.yaml`** holds the order of the run. First, one step puts
+**`packages/activitysim/package.yaml`** holds the steps, in stages. First, one step puts
 the empty roads' times and distances into the skims, so that every model reads skims of
-one network. Its `with:` is the assignment's settings, which the loop's own assignment
+one network (its stage, `empty_roads`). Its `with:` is the assignment's settings, which the loop's own assignment
 step reuses (`&roads`): the periods and how many hours each lasts, which links columns
 are the time and the capacity, the delay curve, the six classes of driver (each with its
 cost, the links closed to it, and the skims it writes), and when AequilibraE stops:
@@ -82,24 +82,18 @@ cost, the links closed to it, and the skims it writes), and when AequilibraE sto
 :language: yaml
 :caption: examples/mtc_loop/packages/activitysim/package.yaml, the first step
 :start-at: "  # Every model reads skims of one network"
-:end-before: "  # The demand and supply loop"
+:end-before: "  # Long-term choices are made inside the loop"
 ```
 
-Then the loop, which holds every model from accessibility to trip mode choice (43 steps,
-the long-term choices among them: where people work and study, how many cars they own and
-what type; they are the starter project's, unchanged) and ends with two steps:
+Then every model from accessibility to trip mode choice (43 steps, the long-term choices
+among them: where people work and study, how many cars they own and what type; they are the
+starter project's, unchanged), each stage named. The `run:` in `project.yaml` above puts
+them in the loop. They end with two steps, in the `assignment` stage:
 
 ```{literalinclude} ../examples/mtc_loop/packages/activitysim/package.yaml
 :language: yaml
-:caption: examples/mtc_loop/packages/activitysim/package.yaml, the loop (the models in the middle are left out)
-:start-at: "  - loop:"
-:end-at: "      steps:"
-```
-
-```{literalinclude} ../examples/mtc_loop/packages/activitysim/package.yaml
-:language: yaml
-:start-at: "        # Only the drivers' trips"
-:dedent: 6
+:caption: examples/mtc_loop/packages/activitysim/package.yaml, the assignment stage (the models before it are left out)
+:start-at: "  # Only the drivers' trips"
 :end-at: "scale: 1169.83"
 ```
 
@@ -180,7 +174,7 @@ The choice log keeps one row for each pass:
 ```
 
 `demand_change` is the share of car trips that moved since the average of the passes
-before. The loop stops when it falls under the `until:` in `package.yaml`: here it takes
+before. The loop stops when it falls under the `until:` in `project.yaml`'s `run:`: here it takes
 three passes: 1.1% of the car trips move after the first and 0.3% after the second. `skim_change` is the most minutes any skim cell moved, and `gap` is AequilibraE's own gap in the last
 assignment (the target is 1e-4). `trips` counts the sample's car trips a day, before the
 scaling. The sample has only about 340 car trips, so a single trip is 0.3% of them.

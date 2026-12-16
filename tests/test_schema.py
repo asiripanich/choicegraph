@@ -82,7 +82,7 @@ def test_problems_name_the_key_and_what_is_wrong(data, kind, expected):
 def test_every_form_of_step_takes_a_stage():
     od = {"from": "trips", "origin": "o", "destination": "d", "classes": "c"}
     for step in ({"model": "a.yaml"}, {"python": "s.f"}, {"use": "x.y", "spec": "a.yaml"}, {"od_matrices": od}):
-        assert problems({"steps": [{**step, "stage": "Trips"}]}, "package") == []
+        assert problems({"steps": [{**step, "stage": "trips"}]}, "package") == []
         assert problems({"steps": [{**step, "stage": 3}]}, "package") != []
 
 

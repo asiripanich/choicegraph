@@ -222,4 +222,4 @@ def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
     assert any(name.endswith("entities.yaml") for name in state["declared"])
     plan = project.plan
     ids = [f"{p}:{project.declarations.packages[p].steps[i].label}" for p, i in plan.steps]
-    assert state["plan"] == {"steps": ids, "loops": {}}
+    assert state["plan"] == {"steps": ids, "stages": list(plan.stages), "loops": {}}

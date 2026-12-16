@@ -1,7 +1,7 @@
 package: activitysim
 description: ActivitySim's models in prototype_mtc's order. The extension defines each model; this project gives its spec and coefficients.
 steps:
-  - stage: Accessibility
+  - stage: accessibility
     use: activitysim.accessibility
     spec: models/accessibility_peak.yaml
   - use: activitysim.accessibility
@@ -34,7 +34,7 @@ steps:
   #     merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
   #     nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
   # prototype_mtc_extended's shadow_pricing.yaml
-  - stage: Long-term choices
+  - stage: long_term
     use: activitysim.school_location
     with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.workplace_location
@@ -42,14 +42,14 @@ steps:
   - use: activitysim.auto_ownership
   - use: activitysim.free_parking
   # from prototype_mtc_extended, which runs on the same data
-  - stage: Vehicles
+  - stage: vehicles
     python: vehicles.initialize_vehicles
     description: one vehicle per car each household owns, for the run
     reads: [households.auto_ownership]
     writes: [vehicles]
   - use: activitysim.vehicle_type_choice
   # prototype_mtc again
-  - stage: Daily pattern and mandatory tours
+  - stage: daily_pattern
     use: activitysim.cdap
     with: {workers: [1, 2], children: [6, 7, 8]}   # cdap.yaml PERSON_TYPE_MAP
   - use: activitysim.mandatory_tour_frequency
@@ -61,7 +61,7 @@ steps:
   - use: activitysim.mandatory_tour_scheduling
     spec: models/mandatory_tour_scheduling_school.yaml
   # prototype_mtc_extended's school escorting, in its order: after mandatory tour scheduling
-  - stage: School escorting
+  - stage: school_escorting
     python: escorting.participants
     description: the children to escort to school and the adults who could take them, for the run
     reads: [persons.is_student, persons.age, persons.cdap_activity, persons.ptype, persons.sex]
@@ -90,14 +90,14 @@ steps:
   # place of joint_tour_frequency and joint_tour_composition
   #   - use: activitysim.joint_tour_frequency_composition
   #     spec: models/joint_tour_frequency_composition.yaml
-  - stage: Joint tours
+  - stage: joint_tours
     use: activitysim.joint_tour_frequency
     with: {counts: jtf_alts}
   - use: activitysim.joint_tour_composition
   - use: activitysim.joint_tour_participation
   - use: activitysim.joint_tour_destination
   - use: activitysim.joint_tour_scheduling
-  - stage: Non-mandatory tours
+  - stage: non_mandatory_tours
     use: activitysim.non_mandatory_tour_frequency
     with:
       extend:
@@ -109,7 +109,7 @@ steps:
     writes: [tours.tour_num, tours.tour_count, tours.tour_type_num, tours.tour_type_count]
   - use: activitysim.non_mandatory_tour_destination
   - use: activitysim.non_mandatory_tour_scheduling
-  - stage: Tour mode
+  - stage: tour_mode
     use: activitysim.vehicle_allocation   # prototype_mtc_extended
     with: {levels: [1, 2, 3.5]}   # OCCUPANCY_LEVELS
   - use: activitysim.tour_mode_choice
@@ -117,14 +117,14 @@ steps:
     description: escorted children's school tours take their chauffeur's tour mode
     reads: [escort_bundles, tours.tour_mode]
     writes: [tours.tour_mode]
-  - stage: At-work subtours
+  - stage: atwork_subtours
     use: activitysim.atwork_subtour_frequency
     with: {counts: subtour_alts}
   - use: activitysim.atwork_subtour_destination
   - use: activitysim.atwork_subtour_scheduling
   - use: activitysim.atwork_subtour_mode_choice
     spec: models/tour_mode_choice.yaml
-  - stage: Trips
+  - stage: trips
     use: activitysim.stop_frequency
     with: {counts: stop_alts}
   - python: escorting.trips
@@ -160,7 +160,8 @@ steps:
     reads: [escort_bundles, trips.school_escort, trips.escort_participants, trips.trip_mode]
     writes: [trips.trip_mode]
   # ActivitySim's write_trip_matrices: trips by mode and period, origin to destination
-  - od_matrices:
+  - stage: outputs
+    od_matrices:
       name: trip_matrices
       from: trips
       mode_column: trip_mode         # the column: escorted children's modes are set after the choice

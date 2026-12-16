@@ -1,5 +1,6 @@
 $ choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --option links=examples/mtc_loop/inputs/network/links.parquet --out runs/mtc_loop
 running mtc_loop (micro)
+run order: activitysim.empty_roads → loop demand_supply [activitysim: accessibility .. assignment] → activitysim.outputs
 activitysim, 47 steps
     time      step                                   seconds       rows    memory      peak  engine
     11:10:39    1  free_flow                             2.6              0.28 GB   0.47 GB        

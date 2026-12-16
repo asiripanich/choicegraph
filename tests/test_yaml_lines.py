@@ -108,7 +108,7 @@ def test_a_package_step_problem_names_its_line_in_package_yaml(tmp_path, monkeyp
     assert any(p.startswith(f"packages/travel/package.yaml:{line}: travel.steps[2]") for p in problems), problems
 
 
-def test_a_loop_step_knows_its_line(tmp_path):
+def test_a_loop_in_a_package_names_its_line(tmp_path):
     from choicegraph.core.decl import load_package
 
     root = _copy(tmp_path)
@@ -118,9 +118,9 @@ def test_a_loop_step_knows_its_line(tmp_path):
         "  - loop:\n      name: feedback\n      max_iterations: 2\n      steps:\n        - model: models/tour_mode.yaml\n",
     )
     pkg.write_text(text)
-    decl = load_package(root / "packages" / "travel")
-    step = next(s for s in decl.steps if s.target and s.target.endswith("tour_mode.yaml"))
-    assert step.line == text.splitlines().index("        - model: models/tour_mode.yaml") + 1
+    line = text.splitlines().index("  - loop:") + 1
+    with pytest.raises(SpecError, match=rf"package\.yaml:{line}: .*loop: is not part of a package"):
+        load_package(root / "packages" / "travel")
 
 
 def test_a_project_yaml_error_names_its_line(tmp_path):
@@ -129,5 +129,5 @@ def test_a_project_yaml_error_names_its_line(tmp_path):
     text = path.read_text().replace("run: [travel, landuse, housing]", "run:\n  base: [travel]")
     path.write_text(text)
     line = next(i for i, t in enumerate(text.splitlines(), 1) if t.startswith("run:"))
-    with pytest.raises(SpecError, match=rf"project\.yaml:{line}: run: a run is one year; list the packages under run:"):
+    with pytest.raises(SpecError, match=rf"project\.yaml:{line}: run: a run is a list of packages, stages and loops"):
         ProjectDecl.load(root)

@@ -45,8 +45,23 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     assert top["options"]["links"] == str(tmp_path / "links.parquet")
     assert top["options"]["skim_store"] == str(tmp_path / "skims")
     steps = yaml.safe_load((project / "packages" / "activitysim" / "package.yaml").read_text())["steps"]
-    assigned = [s for s in build._walk(steps) if s.get("python") == "supply.assign"]
+    assigned = [s for s in steps if s.get("python") == "supply.assign"]
     assert [s["with"]["scale"] for s in assigned] == [57.5]
+
+
+def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
+    project = build.make_project(
+        tmp_path / "project", tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims", 57.5, passes=6
+    )
+    run = yaml.safe_load((project / "project.yaml").read_text())["run"]
+    (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
+    assert loop["max_iterations"] == 6 and loop["name"] == "demand_supply"
+    assert (
+        yaml.safe_load((ROOT / "examples" / "mtc_loop" / "project.yaml").read_text())["run"][1]["loop"][
+            "max_iterations"
+        ]
+        == 10
+    )  # the example's own is unchanged
 
 
 def test_project_holds_only_what_it_changes_of_the_loop(tmp_path):

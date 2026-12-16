@@ -8,8 +8,9 @@ The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million 
 network (11 MB). The households are a random sample of that example, or all of them with
 --households all. The project extends examples/mtc_loop (`extends:` in its project.yaml) with four changes
 (README.md): the data and road folders, the traffic scale that stands the sample for every household,
-no household 72220 to explain, and a limit on the loop's passes. Its package.yaml is the loop's with the
-scale and the limit set, the one file it replaces, so that the models and the loop stay the ones mtc_loop has.
+no household 72220 to explain, and a limit on the loop's passes. Its run: is the loop's with the limit set
+(a project's run: replaces its parent's whole), and its one package file is the loop's with the scale set,
+so that the models and the loop stay the ones mtc_loop has.
 """
 
 from __future__ import annotations
@@ -41,7 +42,8 @@ def make_project(
     chunk_mb: int = 256,
 ) -> Path:
     """A project in `out` that extends the loop example: its project.yaml sets the data, links and skims
-    folders, and its one package file is the loop's package.yaml with the trips scaled by `scale`.
+    folders, and its one package file is the loop's package.yaml with the trips scaled by `scale`; its run: is the loop's,
+    stopping at `passes`.
 
     The loop stops at `passes` if under 1% of the car trips haven't moved by then."""
     shutil.rmtree(out, ignore_errors=True)
@@ -54,25 +56,20 @@ def make_project(
         "log": {"reasons": "none"},  # household 72220 is the 25-zone example's; the sample may not hold it
         "chunk_mb": chunk_mb,  # 1,454 zones need smaller parts than 25
     }
+    run = yaml.safe_load((loop / "project.yaml").read_text())["run"]
+    loops = [e["loop"] for e in run if isinstance(e, dict) and "loop" in e]
+    if len(loops) != 1:
+        raise SystemExit(f"{loop}: expected one loop in run:, found {len(loops)}")
+    loops[0]["max_iterations"] = passes
+    top["run"] = run  # a project's run: replaces its parent's whole, so it says the loop again
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
     doc = yaml.safe_load((loop / "packages" / "activitysim" / "package.yaml").read_text())
-    assigned = [s for s in _walk(doc["steps"]) if s.get("python") == "supply.assign"]
+    assigned = [s for s in doc["steps"] if s.get("python") == "supply.assign"]
     if len(assigned) != 1:
         raise SystemExit(f"{loop}: expected one supply.assign step, found {len(assigned)}")
     assigned[0]["with"]["scale"] = round(scale, 4)
-    loops = [s["loop"] for s in doc["steps"] if "loop" in s]
-    if len(loops) != 1:
-        raise SystemExit(f"{loop}: expected one loop, found {len(loops)}")
-    loops[0]["max_iterations"] = passes
     package.write_text(yaml.safe_dump(doc, sort_keys=False))
     return out
-
-
-def _walk(steps: list[dict]):
-    for s in steps:
-        yield s
-        if "loop" in s:
-            yield from _walk(s["loop"]["steps"])
 
 
 def main() -> None:

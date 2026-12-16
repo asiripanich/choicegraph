@@ -184,6 +184,6 @@ def roads(step):
 - The choice log adds the version, its digest and its iteration to each model's
   record in `log.skims`.
 - `choicegraph lint` checks that a step writes only the skims it names.
-- Inside a [`loop:`](models/loops.md) the loop sets how many versions are kept
+- Inside a [`loop:`](models/loops.md) of `run:` the loop sets how many versions are kept
   (`keep_versions:`), and `log.loops` records the largest skim change of each
   iteration.

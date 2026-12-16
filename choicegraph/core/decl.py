@@ -48,7 +48,7 @@ from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
-from .runplan import check_labels
+from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, parse_summaries
 
 WEIGHT = "weight"
@@ -113,22 +113,6 @@ OD_MATRICES = "od_matrices"
 
 
 @dataclass
-class LoopDecl:
-    """A `loop:` block: steps[first..last] of its package run again and again until
-    the demand they sum (od_matrices) stops changing, or max_iterations. first and last count
-    in the package; the run plan (core.runplan) holds the loop's place in the run."""
-
-    name: str
-    first: int  # index of its first step in PackageDecl.steps
-    last: int  # index of its last step
-    max_iterations: int
-    demand_change: float | None = None  # until: {demand_change: 0.01}; None runs every iteration
-    keep_versions: int | None = 2  # skim versions kept; None keeps every one
-    average: str = "msa"  # how od_matrices inside it are averaged between iterations
-    description: str = ""
-
-
-@dataclass
 class MeasureDecl:
     package: str
     name: str  # published as package.name
@@ -150,12 +134,15 @@ class PackageDecl:
     reads: list[str] = field(default_factory=list)
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
-    loops: list[LoopDecl] = field(default_factory=list)
     summaries: dict[str, Summary] = field(default_factory=dict)  # summaries.yaml, by name
 
-    def loop_at(self, index: int) -> LoopDecl | None:
-        """The loop whose first step is steps[index]."""
-        return next((lp for lp in self.loops if lp.first == index), None)
+    @property
+    def stage_ids(self) -> dict[str, list[int]]:
+        """The package's stages in order: stage id -> the indexes of its steps."""
+        out: dict[str, list[int]] = {}
+        for i, s in enumerate(self.steps):
+            out.setdefault(s.stage, []).append(i)
+        return out
 
     @property
     def root(self) -> Path:
@@ -319,9 +306,7 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
         if isinstance(s, str):
             s = {"use": s}  # the bare form of a use: step, `- activitysim.school_location`
         if not isinstance(s, dict) or len({"model", "python", "use", OD_MATRICES} & set(s)) != 1:
-            raise SpecError(
-                f"{where}: each step needs exactly one of 'model', 'python', 'use', 'od_matrices' or 'loop'"
-            )
+            raise SpecError(f"{where}: each step needs exactly one of 'model', 'python', 'use', or 'od_matrices'")
         if OD_MATRICES in s:
             return _od_step(name, s, where, find)
         if "use" in s:
@@ -385,7 +370,6 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
         return StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind})
 
     steps: list[StepDecl] = []
-    loops: list[LoopDecl] = []
     stage = name  # steps before the first stage: go by the package's name
     stages: set[str] = set()
 
@@ -396,34 +380,25 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
         return new
 
     for i, s in enumerate(raw.get("steps") or []):
+        where = f"{name}.steps[{i}]"
         if isinstance(s, dict) and "loop" in s:
-            loop = _loop(s, f"{name}.steps[{i}]", len(steps), loops)
-            start(loop.name, f"{name}.steps[{i}]")  # a loop is a stage of its own
-            stage = f"after {loop.name}"
-            for j, inner in enumerate(s["loop"]["steps"]):
-                where = f"{name}.steps[{i}].loop.steps[{j}]"
-                if isinstance(inner, dict) and "loop" in inner:
-                    raise SpecError(f"{where}: a loop cannot hold another loop")
-                if isinstance(inner, dict) and "stage" in inner:
-                    raise SpecError(f"{where}: a loop is one stage, named after the loop; take stage: out")
-                st = parse(inner, where)
-                st.stage = loop.name
-                st.file, st.line = str(path), lines.get(("steps", i, "loop", "steps", j))
-                steps.append(st)
-            loop.last = len(steps) - 1
-            loops.append(loop)
-        else:
-            if isinstance(s, dict) and "stage" in s:
-                where = f"{name}.steps[{i}]"
-                if not isinstance(s["stage"], str) or not s["stage"].strip():
-                    raise SpecError(f"{where}: stage: is a name, such as Long-term choices")
-                stage = start(s["stage"].strip(), where)
-                s = {k: v for k, v in s.items() if k != "stage"}
-            elif stage not in stages:
-                start(stage, f"{name}.steps[{i}]")
-            st = parse(s, f"{name}.steps[{i}]")
-            st.file, st.line, st.stage = str(path), lines.get(("steps", i)), stage
-            steps.append(st)
+            raise SpecError(
+                f"{where}: loop: is not part of a package; put it in project.yaml, under run:, "
+                f"over the packages and stages it repeats (docs/models/loops.md)"
+            )
+        if isinstance(s, dict) and "stage" in s:
+            if not isinstance(s["stage"], str) or not STAGE_ID.match(s["stage"]):
+                raise SpecError(
+                    f"{where}: stage: is a name made of lowercase letters, digits and underscores, "
+                    f"such as long_term; got {s['stage']!r}"
+                )
+            stage = start(s["stage"], where)
+            s = {k: v for k, v in s.items() if k != "stage"}
+        elif stage not in stages:
+            start(stage, where)
+        st = parse(s, where)
+        st.file, st.line, st.stage = str(path), lines.get(("steps", i)), stage
+        steps.append(st)
     check_labels(name, steps)
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
@@ -442,12 +417,10 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
         _as_list(raw.get("reads")),
         publishes,
         raw.get("description", ""),
-        loops,
         summaries,
     )
 
 
-LOOP_KEYS = {"name", "max_iterations", "average", "until", "keep_versions", "steps", "description"}
 OD_KEYS = {
     "name",
     "from",
@@ -461,50 +434,6 @@ OD_KEYS = {
     "classes",
     "description",
 }
-
-
-def _loop(s: dict, where: str, first: int, loops: list[LoopDecl]) -> LoopDecl:
-    if set(s) != {"loop"}:
-        raise SpecError(f"{where}: a loop step holds only loop:; put its settings inside it")
-    body = s["loop"]
-    if not isinstance(body, dict):
-        raise SpecError(f"{where}: loop: must be a mapping (name, max_iterations, until, steps)")
-    unknown = set(body) - LOOP_KEYS
-    if unknown:
-        raise SpecError(f"{where}: loop has unknown keys {sorted(unknown)}; it takes {sorted(LOOP_KEYS)}")
-    name = body.get("name")
-    if not isinstance(name, str) or not name:
-        raise SpecError(f"{where}: a loop needs a name:")
-    if any(lp.name == name for lp in loops):
-        raise SpecError(f"{where}: two loops are named {name!r}")
-    n = body.get("max_iterations")
-    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
-        raise SpecError(f"{where}: loop {name}: max_iterations: must be a whole number of 1 or more")
-    average = body.get("average", {"matrices": "msa"})
-    if average != {"matrices": "msa"}:
-        raise SpecError(f"{where}: loop {name}: average: takes {{matrices: msa}}, the only averaging for now")
-    until = body.get("until") or {}
-    if not isinstance(until, dict) or set(until) - {"demand_change"}:
-        raise SpecError(f"{where}: loop {name}: until: takes {{demand_change: 0.01}}")
-    change = until.get("demand_change")
-    if change is not None and (isinstance(change, bool) or not isinstance(change, (int, float)) or change <= 0):
-        raise SpecError(f"{where}: loop {name}: demand_change: must be a number above 0, such as 0.01 for 1%")
-    keep = body.get("keep_versions", 2)
-    if keep != "all" and (not isinstance(keep, int) or isinstance(keep, bool) or keep < 1):
-        raise SpecError(f"{where}: loop {name}: keep_versions: is a whole number of 1 or more, or all")
-    inner = body.get("steps")
-    if not isinstance(inner, list) or not inner:
-        raise SpecError(f"{where}: loop {name}: steps: lists the steps it repeats")
-    return LoopDecl(
-        name,
-        first,
-        first,
-        n,
-        None if change is None else float(change),
-        None if keep == "all" else keep,
-        "msa",
-        body.get("description", ""),
-    )
 
 
 def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
