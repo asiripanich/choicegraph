@@ -240,3 +240,29 @@ def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
         "packages/a/package.yaml",
         "project.yaml",
     ]
+
+
+def test_runs_lists_the_projects_runs_and_names_stand_for_their_folders(city, loop, capsys, monkeypatch):
+    assert main(["runs", str(city)]) == 0
+    assert "no runs yet" in capsys.readouterr().out
+    assert main(["run", str(city), *OPT]) == 0
+    assert main(["run", str(city), "--name", "second", *OPT]) == 0
+    (city / "runs" / "half").mkdir()
+    (city / "runs" / "half" / "run.json").write_text('{"status": "running", "pid": 999999999}')
+    capsys.readouterr()
+    monkeypatch.chdir(city / "packages")  # the project is found from any folder inside it
+    assert main(["runs"]) == 0
+    rows = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert rows[0][:2] == ["name", "status"]
+    assert {r[0]: r[1] for r in rows[1:]} == {"base": "finished", "half": "stopped", "second": "finished"}
+    # a name stands for runs/NAME; a path that exists wins; lint and status need no project argument
+    assert main(["status", "second"]) in (0, 1)
+    capsys.readouterr()
+    assert main(["lint"]) == 0
+    assert main(["explain", "nope", "m"]) == 2
+    err = capsys.readouterr().err
+    assert "no run named nope" in err and "base" in err and "second" in err
+    monkeypatch.chdir(city.parent)
+    assert main(["explain", "base", "m"]) == 2
+    assert "no project.yaml" in capsys.readouterr().err
+    assert runs.resolve_run("base", city) == city / "runs" / "base"

@@ -56,6 +56,92 @@ def run_folder(root: str | Path, name: str | None) -> Path:
     return runs_folder(root) / check_name(name or DEFAULT_NAME)
 
 
+# --------------------------------------------------------------------------- finding things by name
+def find_project(start: str | Path | None = None) -> Path | None:
+    """The project the folder `start` (default: the current one) is in: the nearest folder at or above it
+    that holds a project.yaml, the way git finds its root."""
+    here = Path(start or Path.cwd()).resolve()
+    return next((p for p in (here, *here.parents) if (p / "project.yaml").is_file()), None)
+
+
+def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
+    """The run folder a command was given: a path that exists wins, else `runs/NAME` of `project`, else of the
+    project found from the current folder upwards."""
+    if Path(text).exists():
+        return Path(text)
+    root = Path(project) if project else find_project()
+    if root is None:
+        raise SpecError(
+            f"{text} is no folder, and there is no project.yaml in this folder or above to look for a run "
+            "of that name: give the run's folder, or run from inside the project"
+        )
+    folder = run_folder(root, str(text))
+    if not folder.exists():
+        names = sorted(p.parent.name for p in folder.parent.glob("*/run.json"))
+        raise SpecError(
+            f"{text} is no folder, and {root} has no run named {text} (runs: {', '.join(names) or 'none yet'})"
+        )
+    return folder
+
+
+def _disk(folder: Path) -> int:
+    return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file() and not f.is_symlink())
+
+
+def list_runs(root: str | Path) -> list[dict]:
+    """One record per run folder of the project (a folder that holds run.json or study.json), by name."""
+    out = []
+    for folder in sorted(p for p in run_folder(root, None).parent.glob("*") if p.is_dir()):
+        marker = next((m for m in ("run.json", "study.json") if (folder / m).exists()), None)
+        if marker is None:
+            continue
+        try:
+            meta = json.loads((folder / marker).read_text())
+        except (OSError, ValueError):
+            meta = {"status": "unreadable"}
+        if marker == "study.json":
+            n = len(list(folder.glob("*/seed_*/run.json")))
+            meta = {**meta, "status": meta.get("status", "study"), "n_runs": n}
+        elif meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not _alive(meta["pid"]):
+            meta["status"] = "stopped"  # the process is gone and wrote no end
+        out.append({"name": folder.name, "meta": meta, "bytes": _disk(folder), "study": marker == "study.json"})
+    return out
+
+
+def format_runs(rows: list[dict]) -> str:
+    """The table `choicegraph runs` prints."""
+
+    def size(n: int) -> str:
+        for unit in ("B", "KB", "MB", "GB"):
+            if n < 1000 or unit == "GB":
+                return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+            n /= 1000
+        return ""
+
+    table = [["name", "status", "started", "seconds", "peak GB", "households", "scenario", "seed", "disk"]]
+    for r in rows:
+        m = r["meta"]
+        opts = m.get("options") or {}
+        status = m.get("status", "?")
+        if r["study"]:
+            status = f"study ({m.get('n_runs', 0)} runs)"
+        table.append(
+            [
+                r["name"],
+                status,
+                (m.get("started") or "")[:16].replace("T", " ") or "-",
+                "-" if m.get("seconds") is None else f"{m['seconds']:g}",
+                "-" if m.get("peak_gb") is None else f"{m['peak_gb']:g}",
+                str(opts.get("households", "-")),
+                str(m.get("scenario") or "-"),
+                str(m.get("seed", "-")),
+                size(r["bytes"]),
+            ]
+        )
+    widths = [max(len(row[i]) for row in table) for i in range(len(table[0]))]
+    return "\n".join("  ".join(c.ljust(w) for c, w in zip(row, widths)).rstrip() for row in table)
+
+
 # --------------------------------------------------------------------------- project and paths
 def project_ref(root: str | Path, folder: str | Path) -> str:
     """How run.json names the project: relative to the run folder when the run is inside the project,
