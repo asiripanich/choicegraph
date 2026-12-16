@@ -253,7 +253,7 @@ def _blank_terms(view: "BoundModel", blank: np.ndarray, ids: np.ndarray, templat
                 if column.dtype.kind == "f":
                     gone = np.isnan(column)
                 elif column.dtype.kind == "O":  # a column with nulls that is not a number, such as true, false or null
-                    gone = np.equal(column, None) | (column != column)
+                    gone = np.fromiter((v is None or v != v for v in column.ravel()), bool, column.size).reshape(shape)
                 else:
                     continue
                 gone = gone & cells
