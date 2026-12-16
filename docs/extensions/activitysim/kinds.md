@@ -205,10 +205,10 @@ alternative's probability.
 The hour each trip leaves, from the hours its tour gave each leg (ARC's
 trip_departure_choice). The first trip out leaves at the tour's start and the last trip
 out `leg_duration` hours later; the first trip back leaves `leg_duration` hours before
-the tour's end and the last at its end. The spec scores each trip in between for every
+the tour's end and the last at its end. The spec computes utilities for each trip in between for every
 number of hours at the stop before it, among a grid of `stop_time_duration` values; its
 filter picks those trips and its `prepare:` block gives every trip its leg's hours as
-`leg_duration`. Each leg then draws one way to split its hours among its stops, scored by
+`leg_duration`. Each leg then draws one way to split its hours among its stops, with a utility that is
 the sum of its trips' utilities, and each trip leaves when the stops before it on the leg
 are done. As in ActivitySim the splits are ordered by name (0_10_2 before 0_1_11). It runs
 in micro mode only and takes no `with:` options.
@@ -283,7 +283,7 @@ chooses among zones from the origin in the chooser column its `od` block names
 column `origins` is true or above 0, with that zone in the column, and each tour draws
 one of all the (origin, destination) pairs from a single logit. With `sample:` the
 sample spec is run from every origin, each tour draws sample.size pairs from all of
-them at once, and the spec scores the drawn pairs with the correction for sampling, as
+them at once, and the spec computes utilities for the drawn pairs with the correction for sampling, as
 ActivitySim samples its od pairs. The choice sets the tours links `origin` and
 `destination` (with: can name others) and is logged as `<origin>_<destination>`; with
 `home`, each household moves to its first tour's origin. Micro mode only; the spec has

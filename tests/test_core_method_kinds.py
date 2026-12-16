@@ -188,7 +188,7 @@ def test_leg_departures_split_each_legs_hours_with_error_terms(tmp_path):
         ob, ib = tours[1]["outbound_duration"], tours[1]["inbound_duration"]
         assert d[11] == 8 and d[12] <= d[13] == 8 + ob
         assert d[14] == 16 - ib and d[15] == 16
-    # the spec's scores decide, as with Monte Carlo
+    # the spec's computes utilities for decide, as with Monte Carlo
     for sign, late in (("10", True), ("-10", False)):
         cg = run(eet(legs.make(tmp_path / sign, tdc=legs.TDC.replace("0 * alt", f"{sign} * alt"))))
         ob = cg.view("tours", 2025).filter(pl.col("tour_id") == 1)["outbound_duration"][0]

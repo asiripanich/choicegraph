@@ -478,16 +478,16 @@ class Project:
     def model(
         self, name: str, year: int | None = None, sample: int | str | None = None, shadow: Any = "run"
     ) -> "ModelCall":
-        """Score one model on the tables as they stand, with nothing drawn, logged or changed
+        """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
         (core.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
 
         name is the model step's name; year defaults to the last year its package ran in.
-        sample is for a destination model: "all" (the default) every zone, scored in chunks,
+        sample is for a destination model: "all" (the default) every zone, computed in chunks,
         "run" the sample the run draws, or a number of draws from the spec's sample model.
 
         shadow is for a step whose kind has shadow prices (activitysim.location): "run" (the
-        default) scores with the prices the run settled on, None without prices, or pass
+        default) computes utilities with the prices the run settled on, None without prices, or pass
         choicegraph.shadow.ShadowPrices of your own."""
         from .call import open_call  # here to avoid an import cycle
 
@@ -587,7 +587,7 @@ class Project:
         self, name: str, year: int | None = None, mode: str = "micro", save: str | Path | None = None
     ) -> "Project":
         """Run in run order up to the step `name` of `year` and stop before it, so the
-        tables are as the step found them: cg.model(name) then scores what the step scored.
+        tables are as the step found them: cg.model(name) then computes what the step computed.
         Nothing after the step runs. Called again with a later step it carries on from there.
 
         Inside a loop the loop runs to its end (its last iteration's choices are the ones a run

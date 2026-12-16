@@ -511,7 +511,7 @@ def choosing(method: str) -> Iterator[None]:
 class Tap:
     """A call (core.replay) looking over a model step's shoulder as it runs.
 
-    see(bound) is given the BoundModel of every chooser group run_named scores (a round, a chunk of
+    see(bound) is given the BoundModel of every chooser group run_named computes utilities for (a round, a chunk of
     one), before anything is drawn. logged, a table of key and option, makes micro choices come
     out as those the log holds in place of a draw (a finished run's choices, so the rounds after
     them see what the run saw); a chooser it has no row for is drawn as usual."""
@@ -642,7 +642,7 @@ def chunked(mb: float | None) -> Iterator[None]:
 def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, **bind) -> int:
     """How many choosers fit in `mb` megabytes: what one chooser holds (its data and terms,
     and a few numbers per alternative) is measured on the first chooser. Logsum models
-    score their pairs in blocks of their own (engine.LOGSUM_ROWS)."""
+    compute utilities for their pairs in blocks of their own (engine.LOGSUM_ROWS)."""
     one = compiled.bind(ctx, choosers.head(1), **bind)
     held = sum(
         v.size for v in one._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (1,) and any(v.strides)
@@ -757,7 +757,7 @@ def run_named(
     # with error terms a sample that names no method is a Poisson sample: a zone stays in
     # or out of a chooser's sample whatever happens to the other zones
     # a chunk none of whose choosers has reasons kept asks for no term values, so a model over an
-    # alternatives table scores it in a compiled kernel (keep_mask is None outside a project: all kept)
+    # alternatives table computes its utilities in a compiled kernel (keep_mask is None outside a project: all kept)
     skips = SKIPPER.get() is not None and not compiled.allow_stranded  # skip_failed_households is on
 
     def bind(rows: pl.DataFrame):

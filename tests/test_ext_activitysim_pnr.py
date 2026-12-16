@@ -1,5 +1,5 @@
 """park_and_ride_lot_choice: each eligible tour picks a lot among the zones with spaces,
-scored through the legs via the lot (ActivitySim's test_park_and_ride_models.py data)."""
+computed through the legs via the lot (ActivitySim's test_park_and_ride_models.py data)."""
 
 import numpy as np
 

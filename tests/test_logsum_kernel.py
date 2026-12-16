@@ -301,19 +301,19 @@ def test_destination_model_reads_the_kernels_logsums(ctx, plain, monkeypatch):
         {"b": 0.5},
         submodels={"tour_mode": mode},
     )
-    scored = {}
+    computed = {}
     for name, pairs in (("kernel", 0), ("numpy", 10**9)):
         monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", pairs)
         with np.errstate(all="ignore"):
-            scored[name] = (
+            computed[name] = (
                 dest.bind(ctx, tours).utilities(),
                 sampled.bind(ctx, tours, picks=picks).utilities(),
             )
-    assert np.array_equal(scored["kernel"][0], scored["numpy"][0])
-    assert np.array_equal(scored["kernel"][1], scored["numpy"][1])
+    assert np.array_equal(computed["kernel"][0], computed["numpy"][0])
+    assert np.array_equal(computed["kernel"][1], computed["numpy"][1])
 
 
-def test_a_sample_scores_a_logsum_from_each_drawn_zone_in_the_kernel(ctx, plain, monkeypatch):
+def test_a_sample_computes_a_logsum_from_each_drawn_zone_in_the_kernel(ctx, plain, monkeypatch):
     """logsum_inputs: {tour_mode: {home_zone: alt.zone_id}} (a trip's return leg): the
     sub-model's kernel with the origin varying, the same logsums as one row per pair."""
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
@@ -344,7 +344,7 @@ def test_a_sample_scores_a_logsum_from_each_drawn_zone_in_the_kernel(ctx, plain,
 
 # ---------------------------------------------------------------- rows with their own destination
 def _own_ends(ctx, monkeypatch, mode, kernel_rows, require=False):
-    """The rows a model with logsum_inputs: hands to _logsums_in_blocks, scored both ways."""
+    """The rows a model with logsum_inputs: hands to _logsums_in_blocks, computed both ways."""
     dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
     tours = ctx.table("tours")
     rng = np.random.default_rng(7)
@@ -366,7 +366,7 @@ def _own_ends(ctx, monkeypatch, mode, kernel_rows, require=False):
     return got, n
 
 
-def test_rows_with_their_own_ends_score_in_the_kernel(ctx, plain, monkeypatch):
+def test_rows_with_their_own_ends_compute_in_the_kernel(ctx, plain, monkeypatch):
     """Varying origins, destinations and periods: the kernel's logsums are NumPy's."""
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     got, n = _own_ends(ctx, monkeypatch, mode, kernel_rows=100)  # several blocks, the last one short
@@ -377,7 +377,7 @@ def test_rows_with_their_own_ends_score_in_the_kernel(ctx, plain, monkeypatch):
 
 
 def test_rows_fall_back_to_numpy_when_the_plan_refuses(ctx, plain, monkeypatch):
-    """No kernel for the model: every row is scored in NumPy, the refusal is noted, and
+    """No kernel for the model: every row has its utilities computed in NumPy, the refusal is noted, and
     kernels=require turns it into an error."""
     refusing = _model(["is_a * p.b * dp.dist", "is_z * p.b"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
     got, n = _own_ends(ctx, monkeypatch, refusing, kernel_rows=100)

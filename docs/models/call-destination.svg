@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" font-family="sans-serif" font-size="13">
-  <text x="10" y="18" font-weight="bold">A destination model scores every zone, a chunk of choosers at a time</text>
+  <text x="10" y="18" font-weight="bold">A destination model computes utilities for every zone, a chunk of choosers at a time</text>
   <rect x="10" y="34" width="150" height="150" rx="8" fill="#e8eef7" stroke="#4a6fa5"/>
   <text x="85" y="58" text-anchor="middle" font-weight="bold">Chooser rows</text>
   <text x="85" y="82" text-anchor="middle">prepared once,</text>

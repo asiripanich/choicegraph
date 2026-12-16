@@ -1,4 +1,4 @@
-"""Call one model on its own: what it would score on the tables as they stand now.
+"""Call one model on its own: what it would compute utilities for on the tables as they stand now.
 
     cg = choicegraph.open("examples/travel_loop")
     cg.run_until("tour_mode")                  # the steps before it, nothing after
@@ -7,12 +7,12 @@
     m.shares(by="period")                      # sum of weight x prob, share within each period
 
 A call reuses the functions a run uses up to the point where the run draws a choice, so it
-scores exactly what a run scores, and then stops: nothing is drawn, logged or written to
+computes exactly the utilities a run computes, and then stops: nothing is drawn, logged or written to
 the world, so calling twice gives the same answer. Every result is a long Polars table, one
 row per chooser and alternative, keyed by the chooser table's own key, so it joins back to
 `cg.view(table, year)`.
 
-A destination model scores every zone by default, in chunks that fit the step's chunk_mb, so
+A destination model computes utilities for every zone by default, in chunks that fit the step's chunk_mb, so
 many choosers over thousands of zones never sit in memory at once: logsums() and shares()
 stream over the choosers, and utilities() and probabilities() take the choosers (keys=) they
 are asked for.
@@ -70,12 +70,12 @@ class ModelCall:
 
     @functools.cached_property
     def _streamed(self) -> bool:
-        """A destination model that scores every zone: its choosers go through in chunks, never all at once."""
+        """A destination model that computes utilities for every zone: its choosers go through in chunks, never all at once."""
         return bool(self.spec.alternatives_from) and self.spec.sample is None and self.entity is None
 
     @functools.cached_property
     def _replayed(self) -> bool:
-        """A model that chooses in rounds, each seeing what the rounds before chose: scored by
+        """A model that chooses in rounds, each seeing what the rounds before chose: computed by
         running its round loop on scratch state (core.replay), not by one bind."""
         return self.spec.sequence is not None
 
@@ -108,7 +108,7 @@ class ModelCall:
         if wanted and not any(v.iteration == wanted for v in as_read.versions(self.year)):
             self._note(
                 f"{self.spec.name} read skim version {wanted} in the run, which is not on disk "
-                f"({rec.get('version')}); it is scored on the skims it has"
+                f"({rec.get('version')}); it has its utilities computed on the skims it has"
             )
         p.world.skim_catalog = as_read
         try:
@@ -138,7 +138,9 @@ class ModelCall:
         if at is None:
             return
         found = later_writes(p.declarations, g.touched, at)
-        found.pop(f"{self.spec.choosers} rows", None)  # more rows of the chooser table: only the logged ones are scored
+        found.pop(
+            f"{self.spec.choosers} rows", None
+        )  # more rows of the chooser table: only the logged ones have their utilities computed
         if self._replayed:  # the windows the model read are put back from the log's choices (core.replay)
             found = {k: v for k, v in found.items() if not k.endswith(" time windows")}
         if found:
@@ -146,14 +148,14 @@ class ModelCall:
                 f"{name} (written by {', '.join(sorted(set(steps)))})" for name, steps in sorted(found.items())
             )
             self._note(
-                f"{self.spec.name} is scored on the tables as the run ended, and steps after it wrote what it reads: {shown}"
+                f"{self.spec.name} has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: {shown}"
             )
         elif self.spec.prepare is not None and self.spec.prepare.python:
             self._note(f"{self.spec.name}: its prepare: python function may read columns that later steps wrote")
 
     @functools.cached_property
     def _prepared(self) -> tuple:
-        """(data context, the chooser rows it scores, the alternatives table of an entity choice):
+        """(data context, the chooser rows it computes utilities for, the alternatives table of an entity choice):
         the prepare: columns made, a finished run's rows limited to those that chose, the filter
         applied once. The rows are bound in whole or in chunks."""
         from .project import StepContext  # here to avoid an import cycle
@@ -190,7 +192,7 @@ class ModelCall:
             return data, rows, None
 
     def _entity_inputs(self, ctx, snap, logged) -> tuple:
-        """What run_entity scores: the chooser table and the alternatives' table, each after its
+        """What run_entity computes utilities for: the chooser table and the alternatives' table, each after its
         filter, with the measures the utilities read."""
         m, year = self.entity, self.year
         assert m is not None
@@ -209,9 +211,9 @@ class ModelCall:
 
     @functools.cached_property
     def _extra(self) -> dict:
-        """What the step's kind binds besides the spec (its scores hook): shadow prices."""
+        """What the step's kind binds besides the spec (its call_inputs hook): shadow prices."""
         kind = self.step.options.get("kind")
-        hook = find_kind(kind).scores if kind else None
+        hook = find_kind(kind).call_inputs if kind else None
         if hook is None:
             if not (self.shadow is None or (isinstance(self.shadow, str) and self.shadow == "run")):
                 raise SpecError(f"{self.spec.name}: shadow= is for a step whose kind has shadow prices")
@@ -265,7 +267,7 @@ class ModelCall:
         return list(_chunks(rows, n, None)) or [rows]
 
     def _parts(self, keys=None):
-        """The BoundModels that hold the scored choosers (those with these keys): one for a model
+        """The BoundModels that hold the choosers whose utilities are computed (those with these keys): one for a model
         that is not streamed, one per chunk for a streamed one, bound as they are asked for."""
         if not self._streamed:
             yield self._bound
@@ -285,15 +287,17 @@ class ModelCall:
             return replay(self, make)
         return [make(b) for b in self._parts(keys)]
 
-    def _scored_keys(self, keys) -> np.ndarray | None:
-        """The keys asked for, checked against the choosers the model scores."""
+    def _chooser_keys(self, keys) -> np.ndarray | None:
+        """The keys asked for, checked against the choosers the model computes utilities for."""
         if keys is None:
             return None
         asked = np.unique(np.atleast_1d(np.asarray(keys)))
         have = self._prepared[1][self._key].to_numpy() if self._streamed or self._replayed else self._bound.ids
         missing = np.setdiff1d(asked, have)
         if missing.size:
-            raise DataError(f"{self.spec.name}: no chooser with key {missing[0]} among the rows it scores")
+            raise DataError(
+                f"{self.spec.name}: no chooser with key {missing[0]} among the rows it computes utilities for"
+            )
         return asked
 
     def _guard(self, keys) -> None:
@@ -309,7 +313,7 @@ class ModelCall:
 
     @property
     def choosers(self) -> pl.DataFrame:
-        """The chooser rows the model scores: the table with its prepare: columns, after its filter."""
+        """The chooser rows the model computes utilities for: the table with its prepare: columns, after its filter."""
         return self._prepared[1] if self._streamed or self._replayed else self._bound.choosers
 
     @property
@@ -342,7 +346,7 @@ class ModelCall:
 
     def _frames(self, make, keys) -> pl.DataFrame:
         """make(bound) for each bound part, as one table, for the choosers asked for."""
-        keys = self._scored_keys(keys)
+        keys = self._chooser_keys(keys)
         out = [self._only(part, keys) for part in self._each(make, keys)]
         return out[0] if len(out) == 1 else pl.concat(out)
 
@@ -351,9 +355,9 @@ class ModelCall:
         utility (null). nests=True adds a row per nest with its inclusive value.
 
         keys limits it to those choosers (a list of keys of the chooser table). A destination
-        model that scores every zone has a row per chooser and zone, so asking for all of
+        model that computes utilities for every zone has a row per chooser and zone, so asking for all of
         many choosers is an error that says so."""
-        self._guard(keys := self._scored_keys(keys))
+        self._guard(keys := self._chooser_keys(keys))
 
         def make(b: BoundModel) -> pl.DataFrame:
             cells, _, _ = self._long(b)
@@ -385,7 +389,7 @@ class ModelCall:
     def probabilities(self, keys=None) -> pl.DataFrame:
         """key, alternative, prob: the alternatives each chooser has some chance of. keys limits
         it to those choosers, as for utilities()."""
-        self._guard(keys := self._scored_keys(keys))
+        self._guard(keys := self._chooser_keys(keys))
 
         def make(b: BoundModel) -> pl.DataFrame:
             cells, _, _ = self._long(b)
@@ -461,7 +465,7 @@ class ModelCall:
         Needs the run's choices in the log, so it works on a finished run (`choicegraph.load`,
         or a project that has run past the step). On a call made with other coefficients it
         says how far the logged choices are from what those coefficients give. A model with a
-        sample of zones is compared in the sample the run drew; a model that scores every zone
+        sample of zones is compared in the sample the run drew; a model that computes utilities for every zone
         streams, as shares() does."""
         if self._logged is None:
             raise DataError(
@@ -512,7 +516,7 @@ class ModelCall:
         its contribution (value = beta x x); the "= utility" row of an alternative sums them."""
         out = []
         for k in np.atleast_1d(keys):
-            self._scored_keys(k)
+            self._chooser_keys(k)
 
             def explain(b: BoundModel, k=k):
                 if not (b.ids == k).any():
@@ -529,7 +533,7 @@ class ModelCall:
         return pl.concat(out).select("key", pl.all().exclude("key"))
 
     def with_coefficients(self, changes) -> ModelCall:
-        """The same call with other coefficients, scored again without reading the tables or
+        """The same call with other coefficients, with utilities computed again without reading the tables or
         skims again: `m.with_coefficients({"asc[work/walk]": 0.3, "b_cost": -0.2})`.
 
         changes is a dict keyed the way the spec reads a coefficient, in the slash form of the
@@ -543,18 +547,18 @@ class ModelCall:
         What is worked out from data alone is kept (kept_mb says how much); a term that has a
         parameter inside it is worked out again, as is everything that depends on a changed
         value and anything not known to be free of one. When that would keep more than the
-        step's chunk_mb, or the model scores every zone in chunks, or reads other models,
+        step's chunk_mb, or the model computes utilities for every zone in chunks, or reads other models,
         nothing is kept and the new call binds afresh."""
         new, table = coef_edit.edit(self.compiled, changes)
         out = ModelCall(self.project, self.package, self.step, self.year, self.spec, new, self.entity, self.shadow)
-        if self._streamed or self._replayed:  # bound in chunks or rounds: scored afresh, with nothing kept
+        if self._streamed or self._replayed:  # bound in chunks or rounds: computed afresh, with nothing kept
             return out
         old, now = self._bound, None
         shape = lambda c: ([(t.coef, t.source) for a in c.spec.alternatives for t in a.terms], sorted(c.spec.effective))
         budget = self.project.step_chunk_mb(self.step)
         if shape(new) == shape(self.compiled) and not (budget and old.kept_mb > budget):
             try:
-                now = old.rescored(new, coef_edit.changed_names(self.compiled.coefficients, table))
+                now = old.recomputed(new, coef_edit.changed_names(self.compiled.coefficients, table))
             except SpecError:
                 now = None  # a destination model, a choice among entities or one with sub-models: bind again
         if now is not None:
@@ -563,8 +567,8 @@ class ModelCall:
 
     @property
     def kept_mb(self) -> float:
-        """Megabytes of values kept for re-scoring after a coefficient change (none for a
-        destination model scored in chunks)."""
+        """Megabytes of values kept for recomputing after a coefficient change (none for a
+        destination model computed in chunks)."""
         return 0.0 if self._streamed or self._replayed else self._bound.kept_mb
 
     def save_coefficients(self, path: str | Path) -> Path:
@@ -589,7 +593,7 @@ class ModelCall:
 def open_call(
     project: Project, name: str, year: int | None, sample: int | str | None, shadow: Any = "run"
 ) -> ModelCall:
-    """`Project.model`: find the step, check the model can be scored alone, and bind nothing yet."""
+    """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet."""
     pkg, step = project.step(name)
     model, compiled = project.compiled(step)
     kind = step.options.get("kind")
@@ -597,11 +601,11 @@ def open_call(
     entity = None
     if isinstance(model, EntityChoice):
         if model.match is not None:
-            raise SpecError(f"{pkg.name}.{step.label}: a choice with match: has no single-model scoring yet")
+            raise SpecError(f"{pkg.name}.{step.label}: a choice with match: has cannot be called on its own yet")
         entity, model = model, model.spec
     if not isinstance(model, ChoiceModel) or not plain_kind:
         what = kind or type(model).__name__
-        raise SpecError(f"{pkg.name}.{step.label}: {what} has no single-model scoring yet")
+        raise SpecError(f"{pkg.name}.{step.label}: {what} has cannot be called on its own yet")
     if year is None:
         year = project.call_year(pkg.name)
     destination = bool(model.alternatives_from) and entity is None

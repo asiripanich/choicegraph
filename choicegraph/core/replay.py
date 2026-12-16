@@ -1,7 +1,7 @@
 """A call on a model that chooses in rounds (a `sequence:`): the step run again on scratch state.
 
 A round sees what the rounds before it chose: the owners' time windows and the last choice of each
-chain. So the rounds cannot be scored one by one from the tables; a call runs the step's own round
+chain. So the rounds cannot have their utilities computed one by one from the tables; a call runs the step's own round
 loop (core.rounds.run_rounds) on a copy of the windows and chains, and a tap (core.choice.Tap) hands
 each round's bound model to the call, which reads utilities, probabilities or shares off it and lets it go.
 The project's windows, chains, tables and choice log are never touched.
@@ -9,7 +9,7 @@ The project's windows, chains, tables and choice log are never touched.
 The step must have run, so that the log holds its choices. The year's windows then hold every step's
 choices, so they are first set back to what the earlier steps of the year left (their logged choices put in an
 empty timetable), and each round applies the logged choice in place of a draw. A call with other coefficients
-then scores the run's own history, which is what calibrating one model needs. A project stopped before the step
+then computes utilities for the run's own history, which is what calibrating one model needs. A project stopped before the step
 (run_until) has no choices to replay and is refused; drawing the earlier rounds on scratch state was left out.
 
 A `sequence:` without a timetable (vehicle type) keeps what each round chose on the chooser rows, which the
@@ -52,7 +52,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     data, rows, _ = call._prepared
     if call._logged is None:
         raise DataError(
-            f"{model.name}: a model that chooses in rounds is scored on the choices the run logged for the rounds "
+            f"{model.name}: a model that chooses in rounds has its utilities computed on the choices the run logged for the rounds "
             f"before, and this project has none for {year}. Run it past the step, or open a finished run with "
             f"choicegraph.load(folder); a call on a project stopped before the step is not supported"
         )

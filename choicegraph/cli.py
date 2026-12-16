@@ -117,7 +117,7 @@ def cmd_compile(args) -> int:
         print(f"stopped: {exc}")
         return 1
     for model, why in refused.items():
-        print(f"  {model}: no kernel plan, so NumPy scores it: {why}")
+        print(f"  {model}: no kernel plan, so NumPy computes its utilities: {why}")
     if not kernels:
         print(f"{project.decl.name}: no model has a kernel to compile")
         return 0
@@ -321,7 +321,8 @@ def cmd_explain(args) -> int:
         return 1
     if args.analytic and args.where:
         print(
-            "--analytic scores every chooser the run logged; group them with --by instead of --where", file=sys.stderr
+            "--analytic computes utilities for every chooser the run logged; group them with --by instead of --where",
+            file=sys.stderr,
         )
         return 1
     filters = {"model": args.model, **_pairs(args.where, "--where")}

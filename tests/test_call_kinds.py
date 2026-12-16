@@ -29,7 +29,7 @@ def worst(call, cg, model, year=2025):
 
 
 @pytest.mark.parametrize("method", ["ctramp", "daysim"])
-def test_a_location_call_scores_with_the_prices_the_run_settled_on(tmp_path, method):
+def test_a_location_call_computes_with_the_prices_the_run_settled_on(tmp_path, method):
     cg = choicegraph.open(make_location(tmp_path, WITH % method))
     cg.simulate()
     assert worst(cg.model("workplace_location", sample="run"), cg, "workplace_location") < 1e-12
@@ -52,7 +52,7 @@ def test_the_prices_can_be_left_out_or_given(tmp_path):
     assert priced.logsums(shadow=False)["logsum"].to_list() != priced.logsums()["logsum"].to_list()
 
 
-def test_a_step_without_prices_scores_without_them(tmp_path):
+def test_a_step_without_prices_computes_without_them(tmp_path):
     cg = choicegraph.open(make_location(tmp_path))  # no shadow_pricing: in with:
     cg.simulate()
     call = cg.model("workplace_location", sample="run")
@@ -69,7 +69,7 @@ def test_a_live_project_before_the_step_has_no_prices_and_says_so(tmp_path):
     assert any("has none for 2025 yet" in w for w in call.warnings)
 
 
-def test_simulation_prices_are_scored_with_a_note(tmp_path):
+def test_simulation_prices_are_computed_with_a_note(tmp_path):
     cg = choicegraph.open(make_location(tmp_path, WITH % "simulation"))
     cg.simulate()
     with pytest.warns(UserWarning, match="moves some choosers again"):
@@ -83,7 +83,7 @@ def test_shadow_is_for_a_kind_that_has_prices():
         cg.model("tour_mode", shadow=ShadowPrices.zeros([1])).probabilities()
 
 
-def test_a_mode_step_with_park_and_ride_scores_the_tours_as_they_stand(tmp_path):
+def test_a_mode_step_with_park_and_ride_computes_the_tours_as_they_stand(tmp_path):
     cg = choicegraph.open(make_pnr(tmp_path, PNR % "latest"))
     cg.simulate()
     call = cg.model("tour_mode_choice")

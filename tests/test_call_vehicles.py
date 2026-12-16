@@ -58,7 +58,7 @@ def test_a_call_leaves_no_trace(done):
 
 
 def test_the_runs_history_stands_when_the_coefficients_change(done):
-    # each vehicle is scored with the household's vehicles chosen before it as the run logged them
+    # each vehicle has its utilities computed with the household's vehicles chosen before it as the run logged them
     kinds = logged(done).with_columns(kind=(pl.col("option") == pl.col("option").max()).cast(pl.Int64))
     hh = {10: 1, 11: 1, 20: 2, 30: 3, 31: 3, 32: 3}
     van, expected = {}, {}

@@ -6,7 +6,7 @@ ASIM_OUT is an ActivitySim prototype_arc output folder from a run with parking_l
 switched on (final_*.csv) holding asim_parking_probs.parquet from asim_parking_probs.py.
 ARC_DATA holds skims.omx. SPEC_DIR holds the choicegraph spec
 (tests/data/parking_location). The script builds a one-package choicegraph project on
-ActivitySim's own trips, tours, persons and land use, scores the same trips against the
+ActivitySim's own trips, tours, persons and land use, computes the utilities of the same trips against the
 same parking zones and prints one JSON line: trips matched, the largest probability
 difference and the share of trips at each parking zone in both."""
 
