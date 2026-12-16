@@ -1,0 +1,7 @@
+name,index,value
+dispersion_auto,"",-0.05
+dispersion_transit,"",-0.05
+dispersion_walk,"",-1.0
+max_walk_distance,"",3.0
+ovt_weight,"",2.0
+transit_scale,"",100.0

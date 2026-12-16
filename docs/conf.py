@@ -63,6 +63,7 @@ def _draw_graphs() -> None:
     jobs = [
         ("travel_loop", [], "travel-loop.svg"),
         ("travel_loop", [], "travel-loop.html"),
+        ("mtc_loop", [], "mtc-loop.html"),
         ("urban", [], "urban.svg"),
         ("urban", [], "urban.html"),
         ("urban", ["--packages", "travel"], "travel.svg"),

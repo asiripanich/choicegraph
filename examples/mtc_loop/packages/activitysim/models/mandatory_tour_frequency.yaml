@@ -1,0 +1,163 @@
+# ActivitySim's mandatory_tour_frequency.csv; persons with a mandatory pattern (cdap M) choose
+model: mandatory_tour_frequency
+type: mnl
+unit: persons
+filter: chooser.cdap_activity == 'M'
+coefficients: mandatory_tour_frequency.csv
+alternatives:
+- work1
+- work2
+- school1
+- school2
+- work_and_school
+attributes:
+  work1:
+    hh_income_gt_50k_work: (chooser.ptype == 3 and household.income_in_thousands > 50) + (chooser.ptype == 6 and household.income_in_thousands > 50) + (chooser.ptype == 7 and household.income_in_thousands > 50)
+    non_family_hh_category2: (chooser.ptype == 3 and household.non_family) + (chooser.ptype == 6 and household.non_family) + (chooser.ptype == 7 and household.non_family)
+  work2:
+    hh_income_gt_50k_work: chooser.ptype == 3 and household.income_in_thousands > 50
+    non_family_hh_category2: chooser.ptype == 3 and household.non_family
+  work_and_school:
+    non_family_hh_category2: (chooser.ptype == 3 and household.non_family) + (chooser.ptype == 6 and household.non_family)
+    non_student_goes_to_school: (chooser.ptype == 1 and chooser.nonstudent_to_school) + (chooser.ptype == 2 and chooser.nonstudent_to_school)
+    non_family_hh_category1: (chooser.ptype == 1 and household.non_family) + (chooser.ptype == 2 and household.non_family)
+    round_trip_auto_time_to_work_school2: (chooser.ptype == 1) * chooser.roundtrip_auto_time_to_work + (chooser.ptype == 2) * chooser.roundtrip_auto_time_to_work + (chooser.ptype == 3) * chooser.roundtrip_auto_time_to_work
+  school1:
+    non_student_goes_to_school: (chooser.ptype == 1 and chooser.nonstudent_to_school) + (chooser.ptype == 2 and chooser.nonstudent_to_school) + (chooser.ptype == 4 and chooser.nonstudent_to_school) + (chooser.ptype == 5 and chooser.nonstudent_to_school)
+    non_family_hh_category1: (chooser.ptype == 1 and household.non_family) + (chooser.ptype == 2 and household.non_family) + (chooser.ptype == 4 and household.non_family) + (chooser.ptype == 5 and household.non_family)
+  school2:
+    round_trip_auto_time_to_work_school2: (chooser.ptype == 3) * chooser.roundtrip_auto_time_to_school + (chooser.ptype == 6) * chooser.roundtrip_auto_time_to_school + (chooser.ptype == 7) * chooser.roundtrip_auto_time_to_school
+
+utilities:
+- p.coef_univ_asc[alt] * (chooser.ptype == 3)
+- p.coef_driving_age_child_asc[alt] * (chooser.ptype == 6)
+- p.coef_hh_income_gt_50k_work * hh_income_gt_50k_work
+- p.coef_non_family_hh_category2 * non_family_hh_category2
+- p.coef_non_student_goes_to_school * non_student_goes_to_school
+- p.coef_non_family_hh_category1 * non_family_hh_category1
+- p.coef_round_trip_auto_time_to_work_school2 * round_trip_auto_time_to_work_school2
+- p.coef_female[alt] * (chooser.ptype == 3 and chooser.female)
+- p.coef_female[alt] * (chooser.ptype == 6 and chooser.female)
+- p.coef_female[alt] * (chooser.ptype == 7 and chooser.female)
+- p.coef_under_35[alt] * (chooser.ptype == 3 and chooser.age <= 35)
+- p.coef_student_employed[alt] * (chooser.ptype == 3 and chooser.student_is_employed)
+- p.coef_student_employed[alt] * (chooser.ptype == 6 and chooser.student_is_employed)
+- p.coef_num_preschool_in_hh[alt] * ((chooser.ptype == 3) * household.num_young_children)
+- p.coef_num_preschool_in_hh[alt] * ((chooser.ptype == 6) * household.num_young_children)
+- p.coef_num_preschool_in_hh[alt] * ((chooser.ptype == 7) * household.num_young_children)
+- p.coef_home_urban[alt] * (chooser.ptype == 3 and household.home_is_urban)
+- p.coef_home_urban[alt] * (chooser.ptype == 6 and household.home_is_urban)
+- p.coef_home_urban[alt] * (chooser.ptype == 7 and household.home_is_urban)
+- p.coef_ft_worker_work2_asc[alt] * (chooser.ptype == 1)
+- p.coef_pt_worker_work2_asc[alt] * (chooser.ptype == 2)
+- p.coef_female_2[alt] * (chooser.ptype == 1 and chooser.female)
+- p.coef_female_2[alt] * (chooser.ptype == 2 and chooser.female)
+- p.coef_female_2[alt] * (chooser.ptype == 3 and chooser.female)
+- p.coef_female_2[alt] * (chooser.ptype == 4 and chooser.female)
+- p.coef_female_2[alt] * (chooser.ptype == 5 and chooser.female)
+- p.coef_under_35_work2[alt] * (chooser.ptype == 1 and chooser.age <= 35)
+- p.coef_under_35_work2[alt] * (chooser.ptype == 2 and chooser.age <= 35)
+- p.coef_under_35_work2[alt] * (chooser.ptype == 3 and chooser.age <= 35)
+- p.coef_under_35_work2[alt] * (chooser.ptype == 4 and chooser.age <= 35)
+- p.coef_can_walk_to_work_work2[alt] * (chooser.ptype == 1 and chooser.distance_to_work < 3)
+- p.coef_can_walk_to_work_work2[alt] * (chooser.ptype == 2 and chooser.distance_to_work < 3)
+- p.coef_can_walk_to_work_work2[alt] * (chooser.ptype == 3 and chooser.distance_to_work < 3)
+- p.coef_can_walk_to_work_work2[alt] * (chooser.ptype == 4 and chooser.distance_to_work < 3)
+- p.coef_can_walk_to_work_work2[alt] * (chooser.ptype == 5 and chooser.distance_to_work < 3)
+- p.coef_round_trip_auto_time_to_work_work2[alt] * ((chooser.ptype == 1) * chooser.roundtrip_auto_time_to_work)
+- p.coef_round_trip_auto_time_to_work_work2[alt] * ((chooser.ptype == 2) * chooser.roundtrip_auto_time_to_work)
+- p.coef_round_trip_auto_time_to_work_work2[alt] * ((chooser.ptype == 3) * chooser.roundtrip_auto_time_to_work)
+- p.coef_round_trip_auto_time_to_work_work2[alt] * ((chooser.ptype == 4) * chooser.roundtrip_auto_time_to_work)
+- p.coef_round_trip_auto_time_to_work_work2[alt] * ((chooser.ptype == 5) * chooser.roundtrip_auto_time_to_work)
+- p.coef_no_cars_in_hh_work2[alt] * (chooser.ptype == 1 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_work2[alt] * (chooser.ptype == 2 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_work2[alt] * (chooser.ptype == 3 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_work2[alt] * (chooser.ptype == 4 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_work2[alt] * (chooser.ptype == 5 and household.auto_ownership == 0)
+- p.coef_num_preschool_in_hh_work2[alt] * ((chooser.ptype == 1) * household.num_young_children)
+- p.coef_num_preschool_in_hh_work2[alt] * ((chooser.ptype == 2) * household.num_young_children)
+- p.coef_num_preschool_in_hh_work2[alt] * ((chooser.ptype == 3) * household.num_young_children)
+- p.coef_num_preschool_in_hh_work2[alt] * ((chooser.ptype == 4) * household.num_young_children)
+- p.coef_num_preschool_in_hh_work2[alt] * ((chooser.ptype == 5) * household.num_young_children)
+- p.coef_num_under_16_not_at_school_work2[alt] * ((chooser.ptype == 1) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_work2[alt] * ((chooser.ptype == 2) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_work2[alt] * ((chooser.ptype == 3) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_work2[alt] * ((chooser.ptype == 4) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_work2[alt] * ((chooser.ptype == 5) * household.num_under16_not_at_school)
+- p.coef_home_urban_work2[alt] * (chooser.ptype == 1 and household.home_is_urban)
+- p.coef_home_urban_work2[alt] * (chooser.ptype == 2 and household.home_is_urban)
+- p.coef_home_urban_work2[alt] * (chooser.ptype == 3 and household.home_is_urban)
+- p.coef_home_urban_work2[alt] * (chooser.ptype == 4 and household.home_is_urban)
+- p.coef_home_urban_work2[alt] * (chooser.ptype == 5 and household.home_is_urban)
+- p.coef_under_35_school1[alt] * (chooser.ptype == 1 and chooser.age <= 35)
+- p.coef_under_35_school1[alt] * (chooser.ptype == 2 and chooser.age <= 35)
+- p.coef_under_35_school1[alt] * (chooser.ptype == 4 and chooser.age <= 35)
+- p.coef_num_preschool_in_hh_school1[alt] * ((chooser.ptype == 1) * household.num_young_children)
+- p.coef_num_preschool_in_hh_school1[alt] * ((chooser.ptype == 2) * household.num_young_children)
+- p.coef_num_preschool_in_hh_school1[alt] * ((chooser.ptype == 4) * household.num_young_children)
+- p.coef_num_preschool_in_hh_school1[alt] * ((chooser.ptype == 5) * household.num_young_children)
+- p.coef_num_non_workers_in_hh_school1[alt] * ((chooser.ptype == 1) * household.num_non_workers)
+- p.coef_num_non_workers_in_hh_school1[alt] * ((chooser.ptype == 2) * household.num_non_workers)
+- p.coef_hh_income_gt_50k_school1[alt] * (chooser.ptype == 1 and household.income_in_thousands > 50)
+- p.coef_hh_income_gt_50k_school1[alt] * (chooser.ptype == 2 and household.income_in_thousands > 50)
+- p.coef_hh_income_gt_50k_school1[alt] * (chooser.ptype == 4 and household.income_in_thousands > 50)
+- p.coef_hh_income_gt_50k_school1[alt] * (chooser.ptype == 5 and household.income_in_thousands > 50)
+- p.coef_home_urban_school1[alt] * (chooser.ptype == 1 and household.home_is_urban)
+- p.coef_home_urban_school1[alt] * (chooser.ptype == 2 and household.home_is_urban)
+- p.coef_home_urban_school1[alt] * (chooser.ptype == 4 and household.home_is_urban)
+- p.coef_home_urban_school1[alt] * (chooser.ptype == 5 and household.home_is_urban)
+- p.coef_pre_driving_age_child_school2_asc[alt] * (chooser.ptype == 7)
+- p.coef_can_walk_to_work_school2[alt] * (chooser.ptype == 3 and chooser.distance_to_school < 3)
+- p.coef_can_walk_to_work_school2[alt] * (chooser.ptype == 6 and chooser.distance_to_school < 3)
+- p.coef_can_walk_to_work_school2[alt] * (chooser.ptype == 7 and chooser.distance_to_school < 3)
+- p.coef_no_cars_in_hh_school2[alt] * (chooser.ptype == 3 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_school2[alt] * (chooser.ptype == 6 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_school2[alt] * (chooser.ptype == 7 and household.auto_ownership == 0)
+- p.coef_few_cars_than_drivers_school2[alt] * (chooser.ptype == 3 and household.auto_ownership < household.num_drivers)
+- p.coef_few_cars_than_drivers_school2[alt] * (chooser.ptype == 6 and household.auto_ownership < household.num_drivers)
+- p.coef_few_cars_than_drivers_school2[alt] * (chooser.ptype == 7 and household.auto_ownership < household.num_drivers)
+- p.coef_num_under_16_not_at_school_school2[alt] * ((chooser.ptype == 3) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_school2[alt] * ((chooser.ptype == 6) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_school2[alt] * ((chooser.ptype == 7) * household.num_under16_not_at_school)
+- p.coef_female_work_and_school[alt] * (chooser.ptype == 1 and chooser.female)
+- p.coef_female_work_and_school[alt] * (chooser.ptype == 2 and chooser.female)
+- p.coef_female_work_and_school[alt] * (chooser.ptype == 3 and chooser.female)
+- p.coef_female_work_and_school[alt] * (chooser.ptype == 6 and chooser.female)
+- p.coef_under_35_work_and_school[alt] * (chooser.ptype == 1 and chooser.age <= 35)
+- p.coef_under_35_work_and_school[alt] * (chooser.ptype == 2 and chooser.age <= 35)
+- p.coef_under_35_work_and_school[alt] * (chooser.ptype == 3 and chooser.age <= 35)
+- p.coef_can_walk_to_work_and_school[alt] * (chooser.ptype == 1 and (chooser.distance_to_work < 3 or chooser.distance_to_school < 3))
+- p.coef_can_walk_to_work_and_school[alt] * (chooser.ptype == 2 and (chooser.distance_to_work < 3 or chooser.distance_to_school < 3))
+- p.coef_can_walk_to_work_and_school[alt] * (chooser.ptype == 3 and (chooser.distance_to_work < 3 or chooser.distance_to_school < 3))
+- p.coef_can_walk_to_work_and_school[alt] * (chooser.ptype == 6 and (chooser.distance_to_work < 3 or chooser.distance_to_school < 3))
+- p.coef_round_trip_auto_time_to_work_work_and_school[alt] * ((chooser.ptype == 3) * chooser.roundtrip_auto_time_to_school)
+- p.coef_round_trip_auto_time_to_work_work_and_school[alt] * ((chooser.ptype == 6) * chooser.roundtrip_auto_time_to_school)
+- p.coef_no_cars_in_hh_work_and_school[alt] * (chooser.ptype == 1 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_work_and_school[alt] * (chooser.ptype == 2 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_work_and_school[alt] * (chooser.ptype == 3 and household.auto_ownership == 0)
+- p.coef_no_cars_in_hh_work_and_school[alt] * (chooser.ptype == 6 and household.auto_ownership == 0)
+- p.coef_num_preschool_in_hh_work_and_school[alt] * ((chooser.ptype == 1) * household.num_young_children)
+- p.coef_num_preschool_in_hh_work_and_school[alt] * ((chooser.ptype == 2) * household.num_young_children)
+- p.coef_num_preschool_in_hh_work_and_school[alt] * ((chooser.ptype == 3) * household.num_young_children)
+- p.coef_num_preschool_in_hh_work_and_school[alt] * ((chooser.ptype == 6) * household.num_young_children)
+- p.coef_hh_income_gt_50k_worker_work_and_school[alt] * (chooser.ptype == 1 and household.income_in_thousands > 50)
+- p.coef_hh_income_gt_50k_worker_work_and_school[alt] * (chooser.ptype == 2 and household.income_in_thousands > 50)
+- p.coef_hh_income_gt_50k_student_work_and_school[alt] * (chooser.ptype == 3 and household.income_in_thousands > 50)
+- p.coef_hh_income_gt_50k_student_work_and_school[alt] * (chooser.ptype == 6 and household.income_in_thousands > 50)
+- p.coef_num_under_16_not_at_school_work_and_school[alt] * ((chooser.ptype == 1) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_work_and_school[alt] * ((chooser.ptype == 2) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_work_and_school[alt] * ((chooser.ptype == 3) * household.num_under16_not_at_school)
+- p.coef_num_under_16_not_at_school_work_and_school[alt] * ((chooser.ptype == 6) * household.num_under16_not_at_school)
+- p.coef_home_urban_work_and_school[alt] * (chooser.ptype == 1 and household.home_is_urban)
+- p.coef_home_urban_work_and_school[alt] * (chooser.ptype == 2 and household.home_is_urban)
+- p.coef_home_urban_work_and_school[alt] * (chooser.ptype == 3 and household.home_is_urban)
+- p.coef_home_urban_work_and_school[alt] * (chooser.ptype == 6 and household.home_is_urban)
+availability:
+  work1: not (chooser.ptype == 6) and not (chooser.ptype == 8) and not (not chooser.workplace_zone_id > -1)
+  work2: |-
+    not (chooser.ptype == 6) and not (chooser.ptype == 7) and not (chooser.ptype == 8) and not (not chooser.workplace_zone_id > -1)
+  school1: not (not chooser.school_zone_id > -1)
+  school2: |-
+    not (chooser.ptype == 1) and not (chooser.ptype == 2) and not (chooser.ptype == 4) and not (chooser.ptype == 5) and not (chooser.ptype == 8) and not (not chooser.school_zone_id > -1)
+  work_and_school: |-
+    not (chooser.ptype == 4) and not (chooser.ptype == 5) and not (chooser.ptype == 7) and not (chooser.ptype == 8) and not (not chooser.workplace_zone_id > -1) and not (not chooser.school_zone_id > -1)

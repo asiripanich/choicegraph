@@ -1,0 +1,44 @@
+model: auto_ownership
+type: mnl
+unit: households
+od:
+  orig: chooser.home_zone
+coefficients: auto_ownership.csv
+alternatives:
+- 0
+- 1
+- 2
+- 3
+- 4
+utilities:
+- p.coef_drivers_2[alt] * (chooser.num_drivers == 2)
+- p.coef_drivers_3[alt] * (chooser.num_drivers == 3)
+- p.coef_drivers_4_up[alt] * (chooser.num_drivers > 3)
+- p.coef_persons_16_17[alt] * chooser.num_children_16_to_17
+- p.coef_persons_18_24[alt] * chooser.num_college_age
+- p.coef_persons_25_34[alt] * chooser.num_young_adults
+- p.coef_presence_children_0_4[alt] * (chooser.num_young_children > 0)
+- p.coef_presence_children_5_17[alt] * (chooser.num_children_5_to_15 + chooser.num_children_16_to_17 > 0)
+- p.coef_num_workers_clip_3[alt] * min(chooser.num_workers, 3)
+- p.coef_hh_income_0_30k[alt] * min(max(chooser.income_in_thousands, 0), 30)
+- p.coef_asc[alt]
+- p.coef_asc_san_francisco[alt] * (orig.county_id == 1)
+- p.coef_asc_marin[alt] * (orig.county_id == 9)
+- p.coef_retail_auto_no_workers[alt] * ((chooser.num_workers == 0) * (0.66 * orig.auPkRetail + 0.34 * orig.auOpRetail))
+- p.coef_retail_auto_workers[alt] * ((chooser.num_workers > 0) * (0.66 * orig.auPkRetail + 0.34 * orig.auOpRetail))
+- p.coef_retail_transit_no_workers[alt] * ((chooser.num_workers == 0) * (0.66 * orig.trPkRetail + 0.34 * orig.trOpRetail))
+- p.coef_retail_transit_workers[alt] * ((chooser.num_workers > 0) * (0.66 * orig.trPkRetail + 0.34 * orig.trOpRetail))
+- p.coef_auto_time_saving_per_worker[alt] * where(chooser.num_workers > 0, chooser.hh_work_auto_savings_ratio / chooser.num_workers, 0)
+- p.coef_hh_income_30_up[alt] * min(max(chooser.income_in_thousands - 30, 0), 45)
+- p.coef_hh_income_30_up[alt] * min(max(chooser.income_in_thousands - 75, 0), 50)
+- p.coef_density_0_10_no_workers[alt] * ((chooser.num_workers == 0) * min(max(orig.density_index, 0), 10))
+- p.coef_density_0_10_no_workers[alt] * ((chooser.num_workers > 0) * min(max(orig.density_index, 0), 10))
+- p.coef_cars1_density_10_up_no_workers[alt] * ((chooser.num_workers == 0) * max(orig.density_index - 10, 0))
+- p.coef_cars1_density_10_up_workers[alt] * ((chooser.num_workers > 0) * max(orig.density_index - 10, 0))
+- p.coef_asc_county[alt] * (orig.county_id == 6)
+- p.coef_asc_county[alt] * (orig.county_id == 7)
+- p.coef_asc_county[alt] * (orig.county_id == 8)
+- p.coef_retail_non_motor[alt] * ((chooser.num_workers == 0) * orig.nmRetail)
+- p.coef_retail_non_motor[alt] * ((chooser.num_workers > 0) * orig.nmRetail)
+- p.coef_density_10_up_no_workers[alt] * ((chooser.num_workers == 0) * max(orig.density_index - 10, 0))
+- p.coef_density_10_up_no_workers[alt] * ((chooser.num_workers > 0) * max(orig.density_index - 10, 0))

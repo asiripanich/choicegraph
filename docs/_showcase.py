@@ -94,7 +94,7 @@ def build(docs: Path, root: Path) -> None:
     (out / "mode-shares-by-year.html").write_text(_figure(_lines(shares, modes, colour)))
     changes = dict(zip(loops["iteration"].to_list(), loops["demand_change"].to_list()))
     (out / "convergence.html").write_text(_figure(_convergence(changes, _until(root / "examples" / "travel_loop"))))
-    for diagram in ("workflow", "loop"):
+    for diagram in ("workflow", "loop", "mtc-cycle"):
         (out / f"{diagram}.html").write_text(_figure((docs / "_static" / f"{diagram}.svg").read_text()))
 
 
