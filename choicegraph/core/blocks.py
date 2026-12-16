@@ -104,7 +104,8 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     plan = Plan(graph)
     decl = project.declarations
     partitioned = partitioned_entities(decl)
-    order = [(decl.packages[p], i) for p in project.run_order() for i in range(len(decl.packages[p].steps))]
+    run = project.plan
+    order = [(decl.packages[p], i) for p, i in run.steps]
     touched = {t.step: t for t in graph.touched}
     if "households" not in decl.entities:
         plan.problems.append("--blocks: the project has no households table to divide into blocks")
@@ -116,7 +117,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         if why:
             reasons[k] = why
     last = max(reasons, default=-1)
-    lead = _leading(order, touched, partitioned)  # steps before any that touches a household table
+    lead = _leading(run, order, touched, partitioned)  # steps before any that touches a household table
     if lead > last + 1:
         for k in range(last + 1, lead):
             reasons[k] = ZONES_ONLY
@@ -127,11 +128,11 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     # steps in blocks: what a block cannot do
     where = {id(pkg.steps[i]): s for (pkg, i), s in zip(order, plan.steps)}
     writes_od: dict[str, Planned] = {}  # od_matrices NAME -> the step that sums it
-    for (pkg, i), planned in zip(order, plan.steps):
+    for k, ((pkg, i), planned) in enumerate(zip(order, plan.steps)):
         step = pkg.steps[i]
         if planned.stage == TOGETHER:
             continue
-        loop = next((lp for lp in pkg.loops if lp.first <= i <= lp.last), None)
+        loop = run.loop_of(k)
         if loop is not None:
             plan.problems.append(
                 f"--blocks: {planned} is in the loop {loop.name!r}, which runs in blocks in a later version; "
@@ -177,15 +178,15 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
 ZONES_ONLY = "no household table: runs once"
 
 
-def _leading(order, touched, partitioned: frozenset[str]) -> int:
+def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
     """How many steps at the start of the run touch no table that blocks divide (accessibility reads and writes
     zones): they run once, in stage 1, instead of again in every block."""
     n = 0
-    for pkg, i in order:
+    for k, (pkg, i) in enumerate(order):
         t = touched.get(f"s:{pkg.name}:{i}")
         if t is None or any(w[0] in partitioned or w[0] in ("log", "od_matrices") for w in (*t.reads, *t.writes)):
             break
-        if pkg.steps[i].kind == OD_MATRICES or any(lp.first <= i <= lp.last for lp in pkg.loops):
+        if pkg.steps[i].kind == OD_MATRICES or run.loop_of(k) is not None:
             break
         n += 1
     return n

@@ -146,7 +146,10 @@ def test_steps_that_changed_before_the_checkpoint_are_refused(city, tmp_path):
     package = city / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text().replace("models/tour_mode.yaml", "models/tour_mode_again.yaml"))
     shutil.copy(package.parent / "models" / "tour_mode.yaml", package.parent / "models" / "tour_mode_again.yaml")
-    with pytest.raises(SpecError, match=r"steps of travel before the checkpoint were \['make_tours', 'tour_mode'\]"):
+    with pytest.raises(
+        SpecError,
+        match=r"steps before the checkpoint changed: step 2 was travel.tour_mode and is travel.tour_mode_again",
+    ):
         choicegraph.resume(ck, into=tmp_path / "rest")
 
 
@@ -217,6 +220,6 @@ def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
     assert {k.split(":", 1)[1] for k in state["reads"]} == set(steps)
     assert any(files for files in state["reads"].values())
     assert any(name.endswith("entities.yaml") for name in state["declared"])
-    assert state["steps"]["package"] == [
-        s.label for s in project.declarations.packages[state["steps"]["order"][-1]].steps
-    ]
+    plan = project.plan
+    ids = [f"{p}:{project.declarations.packages[p].steps[i].label}" for p, i in plan.steps]
+    assert state["plan"] == {"steps": ids, "loops": {}}

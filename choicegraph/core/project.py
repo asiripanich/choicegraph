@@ -87,7 +87,6 @@ from .decl import (
     DEFAULT_CHUNK_MB,
     OD_MATRICES,
     Declarations,
-    LoopDecl,
     PackageDecl,
     WEIGHT,
     StepDecl,
@@ -107,6 +106,7 @@ from .log import LOOP_COLUMNS, ChoiceLog, choice_column
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress, memory
+from .runplan import PlanLoop, RunPlan, make_run_plan
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, Skipper, parse_skip_limit, skipping
 from .reasons import (
     NONE,
@@ -375,9 +375,11 @@ class Project:
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
         self._checkpoints: Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
         self._carried_shadow: Path | None = None  # a resumed checkpoint's shadow_prices/, kept in what is saved next
-        self._upto: tuple[int, int, bool] | None = (
-            None  # where run_until stopped: (run order position, step, in a loop)
+        self._upto: tuple[int, bool] | None = (
+            None  # where run_until stopped: (position in the run plan of the next step, in a loop)
         )
+        self._plan_made: RunPlan | None = None  # plan, made when first needed
+        self._solo: dict[str, RunPlan] = {}  # a package's own plan, for one that run: does not name
         # --option log.reasons=all sets whose reasons are kept for this run, over project and models
         override = data_options.pop(REASONS_OPTION, None)
         self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
@@ -456,6 +458,21 @@ class Project:
     @graph.setter
     def graph(self, graph: "SystemGraph") -> None:
         self._graph, self._places = graph, None
+
+    @property
+    def plan(self) -> RunPlan:
+        """The steps a run runs, in order, with the loops over them (core.runplan): `run:` over the loaded packages."""
+        if self._plan_made is None:
+            self._plan_made = make_run_plan(self.declarations, self.decl.run, self.packages)
+        return self._plan_made
+
+    def plan_of(self, package: str) -> RunPlan:
+        """The plan that holds the package's steps: the run's, else the package alone (one run by hand)."""
+        if any(name == package for name, _, _ in self.plan.groups()):
+            return self.plan
+        if package not in self._solo:
+            self._solo[package] = make_run_plan(self.declarations, [package], self.packages)
+        return self._solo[package]
 
     def _plan(self) -> bool:
         """Work out, once, from the described system what each step reads: False (and nothing
@@ -551,9 +568,12 @@ class Project:
         here = self._place(pkg, i)
         if here is None:
             return None
-        loop = next((lp for lp in pkg.loops if lp.first <= i <= lp.last), None)
-        if loop is not None and (i < loop.last or not after):
-            at = self._place(pkg, loop.first)
+        plan = self.plan_of(pkg.name)
+        here_at = plan.position(pkg.name, i)
+        loop = None if here_at is None else plan.loop_of(here_at)
+        if here_at is not None and loop is not None and (here_at < loop.last or not after):
+            first, index = plan.steps[loop.first]
+            at = self._place(self.declarations.packages[first], index)
         else:
             at = here + after
         if at is None:
@@ -573,11 +593,11 @@ class Project:
 
     def _specs(self):
         """(spec file, spec) of every model step, loaded but not compiled."""
-        for name in self.run_order():
-            for step in self.declarations.packages[name].steps:
-                if step.kind == "model":
-                    with at_file(step.target):
-                        yield Path(step.target).name, load_model(step.target, *step_model(step.options))
+        for name, i in self.plan.steps:
+            step = self.declarations.packages[name].steps[i]
+            if step.kind == "model":
+                with at_file(step.target):
+                    yield Path(step.target).name, load_model(step.target, *step_model(step.options))
 
     def models(self):
         """(package, step, model) for every model step, in run order."""
@@ -629,22 +649,20 @@ class Project:
 
     # ---------------------------------------------------------------- running
     def simulate(self, mode: str = "micro") -> None:
-        """The packages of run: in project.yaml, in order. Packages that are not loaded are
-        skipped, so a travel-only project runs travel alone."""
-        for name in self.decl.run:
-            if name in self.packages:
-                self._run_package(name, mode)
+        """The run plan, in order. Packages that are not loaded are skipped, so a travel-only project
+        runs travel alone."""
+        for name, first, end in self.plan.groups():
+            self._begin(name, mode)
+            self._walk(self.plan, first, end, mode)
 
     def run(self, package: str, mode: str = "micro") -> list[ChoiceResult]:
         """Run a package; the full results of its steps, rows and all, come back as a list
         that the caller holds. simulate() and the CLI do not keep it: project.results keeps
         the small part (ChoiceSummary) and the rows are in project.log."""
-        pkg = self._begin(package, mode)
-        return self._run_steps(pkg, mode, 0, len(pkg.steps), keep=True)
-
-    def _run_package(self, package: str, mode: str) -> None:
-        pkg = self._begin(package, mode)
-        self._run_steps(pkg, mode, 0, len(pkg.steps))
+        self._begin(package, mode)
+        plan = self.plan_of(package)
+        first, end = next((a, b) for name, a, b in plan.groups() if name == package)
+        return self._walk(plan, first, end, mode, keep=True)
 
     def _begin(self, package: str, mode: str) -> PackageDecl:
         from .._limits import raise_open_file_limit
@@ -662,30 +680,31 @@ class Project:
         self.progress.package(pkg)
         return pkg
 
-    def _run_steps(
-        self, pkg: PackageDecl, mode: str, first: int, stop: int, hold: bool = False, keep: bool = False
+    def _walk(
+        self, plan: RunPlan, first: int, stop: int, mode: str, hold: bool = False, keep: bool = False
     ) -> list[ChoiceResult]:
-        """Steps first..stop-1 of the package, loops whole. hold: stop is a step of a loop, which runs
+        """The steps of the plan at positions first..stop-1, loops whole. hold: stop is a step of a loop, which runs
         to the end; the tables are then put back as the loop's last iteration found them before step `stop`.
         keep: collect the steps' full results for the caller; otherwise each is dropped once logged."""
-        loop = next((lp for lp in pkg.loops if hold and lp.first <= stop <= lp.last), None)
+        loop = plan.loop_of(stop) if hold else None
         end = stop if loop is None else loop.first
         out: list[ChoiceResult] = []
-        i = first
-        while i < end:
-            lp = pkg.loop_at(i)
+        k = first
+        while k < end:
+            lp = plan.loop_at(k)
             if lp is not None:
-                out += self._run_loop(pkg, lp, mode, collect=keep)
-                i = lp.last + 1
+                out += self._run_loop(plan, lp, mode, collect=keep)
+                k = lp.last + 1
                 continue
-            result = self._run_logged(pkg, i, mode)
+            name, i = plan.steps[k]
+            result = self._run_logged(self.declarations.packages[name], i, mode)
             if keep and result is not None:
                 out.append(result)
-            i += 1
+            k += 1
             if self._checkpoints is not None:
-                self._checkpoints.after(pkg, i)
+                self._checkpoints.after(plan, k)
         if loop is not None:
-            out += self._run_loop(pkg, loop, mode, hold=stop, collect=keep)
+            out += self._run_loop(plan, loop, mode, hold=stop, collect=keep)
         return out
 
     def checkpoint_to(
@@ -700,10 +719,6 @@ class Project:
         )
         self._checkpoints = Writer(self, Path(folder), spec) if spec.on else None
         return self
-
-    def run_order(self) -> list[str]:
-        """The packages in the order simulate() runs them."""
-        return [p for p in self.decl.run if p in self.packages]
 
     def run_until(self, name: str, mode: str = "micro", save: str | Path | None = None) -> "Project":
         """Run in run order up to the step `name` and stop before it, so the
@@ -723,40 +738,44 @@ class Project:
         """run_until for the step at index `at` of `pkg` (a step with no name of its own to give)."""
         name = pkg.steps[at].label
         self._mode = mode
-        order = self.run_order()
-        if pkg.name not in order:
+        plan = self.plan
+        target = plan.position(pkg.name, at)
+        if target is None:
             raise SpecError(f"run_until: {pkg.name} is not in the run order")
-        target = order.index(pkg.name)
-        state = self._upto  # (position in the run order, next step, in a loop), where an earlier call stopped
-        if state is not None and state[2]:
-            if state[:2] != (target, at):
+        state = self._upto  # (position in the plan, in a loop), where an earlier call stopped
+        if state is not None and state[1]:
+            if state[0] != target:
                 raise SpecError(
-                    f"run_until: stopped inside a loop before {pkg.steps[state[1]].label}; it cannot carry on "
+                    f"run_until: stopped inside a loop before {self._label_at(state[0])}; it cannot carry on "
                     f"from there, open the project again to stop before {name!r}"
                 )
             return self
-        for k, p in enumerate(order[: target + 1]):
-            last = k == target
-            resuming = state is not None and k == state[0]
-            if state is not None and k < state[0]:
+        for p, first, end in plan.groups():
+            if first > target:
+                break
+            if state is not None and (end < state[0] or (end == state[0] and first < end)):
                 continue  # an earlier call ran it
+            last = first <= target < end
+            resuming = state is not None and first <= state[0] < end and p in self._ran
             if not resuming and p in self._ran:
                 if last:
                     raise SpecError(f"run_until: {p} has already run; open the project again to stop before {name!r}")
                 continue  # run by hand
-            first = state[1] if resuming and state is not None else 0
-            if last and at < first:
+            start = state[0] if resuming and state is not None else first
+            if last and target < start:
                 raise SpecError(f"run_until: the run is already past {name!r}; open the project again")
             if not resuming:
                 self._begin(p, mode)
-            end = at if last else len(self.declarations.packages[p].steps)
-            self._run_steps(self.declarations.packages[p], mode, first, end, hold=last)
+            self._walk(plan, start, target if last else end, mode, hold=last)
             state = None
-        in_loop = any(lp.first <= at <= lp.last for lp in pkg.loops)
-        self._upto = (target, at, in_loop)
+        self._upto = (target, plan.loop_of(target) is not None)
         if save is not None:
             self.save(save)
         return self
+
+    def _label_at(self, position: int) -> str:
+        name, i = self.plan.steps[position]
+        return self.declarations.packages[name].steps[i].label
 
     def finish(self, mode: str | None = None) -> "Project":
         """Run on from where run_until stopped, or from a resumed checkpoint: the rest of that
@@ -768,25 +787,23 @@ class Project:
         state = self._upto
         if state is None:
             raise SpecError("finish: the project is not stopped before a step (run_until, or choicegraph.resume)")
-        order = self.run_order()
-        k, at, in_loop = state
+        plan = self.plan
+        at, in_loop = state
         mode = mode or self._mode
         if in_loop:
-            pkg = self.declarations.packages[order[k]]
             raise SpecError(
-                f"finish: stopped inside a loop before {pkg.steps[at].label}, whose earlier iterations are not "
+                f"finish: stopped inside a loop before {self._label_at(at)}, whose earlier iterations are not "
                 f"in the tables; stop (or resume) before the loop instead"
             )
-        for j, name in enumerate(order):
-            if j < k:
+        for name, first, end in plan.groups():
+            if end < at or (end == at and first < end):
                 continue
-            pkg = self.declarations.packages[name]
-            first = 0
-            if j == k:
-                first = at
+            start = first
+            if first <= at < end and name in self._ran:
+                start = at
             else:
                 self._begin(name, mode)
-            self._run_steps(pkg, mode, first, len(pkg.steps))
+            self._walk(plan, start, end, mode)
             self._upto = None
         return self
 
@@ -874,7 +891,7 @@ class Project:
         return exc.with_households(households or {}, str(path), reason)
 
     def _run_loop(
-        self, pkg: PackageDecl, loop: LoopDecl, mode: str, hold: int | None = None, collect: bool = False
+        self, plan: RunPlan, loop: PlanLoop, mode: str, hold: int | None = None, collect: bool = False
     ) -> list[ChoiceResult]:
         """Run the loop's steps until the demand they sum stops changing or max_iterations.
         Every iteration starts from the tables as they stood before the loop, so a step
@@ -902,10 +919,11 @@ class Project:
                 self.log.logged.clear()
                 out = []
                 with self.progress.iteration(loop, k) as notes:
-                    for i in range(loop.first, loop.last + 1):
-                        if i == hold:
+                    for k_step in range(loop.first, loop.last + 1):
+                        if k_step == hold:
                             held = (self._checkpoint(), self.world.skim_catalog.copy(), dict(self._matrices))
-                        result = self._run_logged(pkg, i, mode)
+                        name, i = plan.steps[k_step]
+                        result = self._run_logged(self.declarations.packages[name], i, mode)
                         if collect and result is not None:
                             out.append(result)
                     change = state.change()
@@ -1012,7 +1030,7 @@ class Project:
         rate = self.sample_rate(table) if step.options["expand"] else 1.0
         if rate != 1.0:
             raw = raw.scaled(1 / rate)
-        if self._loop is not None and step.options.get("loop") == self._loop.loop.name:
+        if self._loop is not None:  # a step of the loop that runs now
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
         self._matrices[step.target] = raw
 
@@ -1654,10 +1672,9 @@ class Project:
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "
                     f"run_until(name, save=folder) saves a checkpoint to resume"
                 )
-            if project._upto[2]:
-                pkg = project.declarations.packages[project.run_order()[project._upto[0]]]
+            if project._upto[1]:
                 raise SpecError(
-                    f"cannot resume {folder}: it stopped inside a loop before {pkg.steps[project._upto[1]].label}, "
+                    f"cannot resume {folder}: it stopped inside a loop before {project._label_at(project._upto[0])}, "
                     f"whose earlier iterations are not in the tables. Save a checkpoint before the loop and "
                     f"resume that: the loop then runs from its start"
                 )
@@ -2014,6 +2031,12 @@ class StepContext:
     @property
     def snapshot(self):
         return self.world.snapshot()
+
+    @property
+    def loop(self) -> str | None:
+        """The name of the loop this step is running in; None outside one."""
+        running = self.project._loop
+        return None if running is None else running.loop.name
 
     def table(self, entity: str, *, small: bool = False) -> pl.DataFrame:
         """The entity's table. A python step or hook that reads the table gets every column; one that names
@@ -2426,7 +2449,7 @@ def open(root: str | Path, packages: list[str] | None = None, **options) -> Proj
 class _LoopState:
     """What one running loop keeps between its iterations."""
 
-    def __init__(self, loop: LoopDecl):
+    def __init__(self, loop: PlanLoop):
         self.loop = loop
         self.msa: dict[str, Msa] = {}
         self.iteration = 0

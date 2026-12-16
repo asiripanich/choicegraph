@@ -39,7 +39,8 @@ from typing import TYPE_CHECKING, NamedTuple
 import polars as pl
 
 if TYPE_CHECKING:
-    from .decl import LoopDecl, PackageDecl
+    from .decl import PackageDecl
+    from .runplan import PlanLoop
 
 logger = logging.getLogger("choicegraph.run")
 WAIT = 10.0  # seconds before a step that has not ended says it is running
@@ -138,7 +139,7 @@ class Progress:
         return max((len(s.label) for s in pkg.steps), default=0)
 
     @contextmanager
-    def iteration(self, loop: "LoopDecl", k: int) -> Iterator[list[str]]:
+    def iteration(self, loop: "PlanLoop", k: int) -> Iterator[list[str]]:
         """One pass of a loop. The block may append to the list it gets: what to say at its end."""
         notes: list[str] = []
         logger.info("  %s, pass %d of at most %d", loop.name, k, loop.max_iterations)

@@ -140,19 +140,19 @@ def _earlier(call: ModelCall, same: Callable[[ChoiceModel], bool]) -> list:
     [(model, logged choices)], those with choices in the log."""
     p = call.project
     found: list = []
-    for name in p.run_order():
+    for name, i in p.plan.steps:
         pkg = p.declarations.packages[name]
-        for step in pkg.steps:
-            if pkg is call.package and step is call.step:
-                return found
-            if step.kind != "model":
-                continue
-            model, _ = p.compiled(step)
-            if isinstance(model, ChoiceModel) and model.sequence is not None and same(model):
-                if model.name in p.log.models:
-                    got = p.log.choices(model.name).filter(pl.col("run") == p.run_id)
-                    if got.height:
-                        found.append((model, got.select("key", "option")))
+        step = pkg.steps[i]
+        if pkg is call.package and step is call.step:
+            return found
+        if step.kind != "model":
+            continue
+        model, _ = p.compiled(step)
+        if isinstance(model, ChoiceModel) and model.sequence is not None and same(model):
+            if model.name in p.log.models:
+                got = p.log.choices(model.name).filter(pl.col("run") == p.run_id)
+                if got.height:
+                    found.append((model, got.select("key", "option")))
     return found
 
 

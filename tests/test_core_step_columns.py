@@ -66,12 +66,14 @@ def project(tmp_path, steps: list[str]):
     (tmp_path / "project.yaml").write_text("packages: [p]\ndata: data.py:build\nrun: [p]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "steps.py").write_text(STEPS)
+    again = [f"\n\ndef everyone_{k}(step):\n    everyone(step)\n" for k in range(len(steps))]  # a label is one step's
+    (pkg / "steps.py").write_text(STEPS + "".join(again))
     (pkg / "models" / "coef.csv").write_text("name,value\nasc,0\n")
     body = ""
     for k, column in enumerate(steps):
         if column == "*":
-            body += "  - python: steps.everyone\n    reads: [persons]\n    writes: []\n"
+            name = "everyone" if "everyone" not in body else f"everyone_{k}"
+            body += f"  - python: steps.{name}\n    reads: [persons]\n    writes: []\n"
             continue
         if column.startswith("python:"):  # python:STEP:READS
             _, target, reads = column.split(":")

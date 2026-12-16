@@ -14,7 +14,7 @@ skims are warned about when the state is read (core.state).
 
     run.json state.reads    {"<package>:<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
     run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
-    run.json state.steps    the run order up to the stop and the labels of the steps run in its package
+    run.json state.plan     the run plan: the step ids (package:label) in order, and each loop's first and last step
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 
 from ..spec import SpecError
 from .choice import EntityChoice
+from . import runplan
 from .decl import StepDecl
 
 if TYPE_CHECKING:
@@ -75,45 +76,30 @@ def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
     """(package, step) for every step the project has run before its stop, each once.
     A project that is not stopped (a finished run) has run every step of the packages it ran."""
     state = project._upto
-    order = project.run_order()
+    plan = project.plan
+    packages = project.declarations.packages
     if state is None:
-        return [
-            (name, step) for name in order if name in project._ran for step in project.declarations.packages[name].steps
-        ]
-    k, at, _ = state
+        return [(name, packages[name].steps[i]) for name, i in plan.steps if name in project._ran]
     seen: dict[tuple[str, str], tuple[str, StepDecl]] = {}
-    for j, name in enumerate(order[: k + 1]):
-        steps = project.declarations.packages[name].steps
-        for step in steps[: at if j == k else len(steps)]:
-            seen.setdefault((name, step.label), (name, step))
+    for name, i in plan.steps[: state[0]]:
+        step = packages[name].steps[i]
+        seen.setdefault((name, step.label), (name, step))
     return list(seen.values())
 
 
 def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
-    order = project.run_order()
-    state = project._upto
     reads = {}
     for name, step in _steps_run(project):
         reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()}
     declared = {}
-    for name in order:
+    for name, _, _ in project.plan.groups():
         path = project.declarations.packages[name].find("entities.yaml")
         if path:
             declared[_shown(project, Path(path).resolve())] = _digest(Path(path))
-    if state is None:  # a finished run: every step of the packages it ran
-        ran = [n for n in order if n in project._ran]
-        if not ran:
-            return {}
-        labels = [s.label for s in project.declarations.packages[ran[-1]].steps]
-        return {
-            "reads": reads,
-            "declared": declared,
-            "steps": {"order": order[: order.index(ran[-1]) + 1], "package": labels},
-        }
-    k, at, _ = state
-    labels = [s.label for s in project.declarations.packages[order[k]].steps[:at]]
-    return {"reads": reads, "declared": declared, "steps": {"order": order[: k + 1], "package": labels}}
+    if project._upto is None and not any(name in project._ran for name, _, _ in project.plan.groups()):
+        return {}  # nothing has run
+    return {"reads": reads, "declared": declared, "plan": runplan.saved(project.declarations, project.plan)}
 
 
 def _shown(project: Project, path: Path) -> str:
@@ -127,21 +113,14 @@ def _shown(project: Project, path: Path) -> str:
 def check(project: Project, saved: dict, folder: Path) -> None:
     """Refuse to carry on when what a saved step read has changed, or the steps before the stop
     are not those the checkpoint holds. Raises SpecError naming each file and step."""
-    if not saved or "steps" not in saved:  # a checkpoint from before these were recorded
-        return
-    order = list(saved["steps"]["order"])
-    now = project.run_order()
-    if now[: len(order)] != order:
+    if not saved or "plan" not in saved:
+        raise SpecError(f"cannot resume {folder}: it was saved before runs recorded their plan; run it again")
+    upto = project._upto[0] if project._upto is not None else len(project.plan)
+    why = runplan.compare(saved["plan"], runplan.saved(project.declarations, project.plan), upto)
+    if why:
         raise SpecError(
-            f"cannot resume {folder}: the run order changed; it was {order} and is {now[: len(order)]}. "
-            "Run from the start, or put the run order back"
-        )
-    pkg = project.declarations.packages[order[-1]]
-    first = [s.label for s in pkg.steps[: len(saved["steps"]["package"])]]
-    if first != saved["steps"]["package"]:
-        raise SpecError(
-            f"cannot resume {folder}: the steps of {pkg.name} before the checkpoint were "
-            f"{saved['steps']['package']} and are {first}. Run from an earlier checkpoint, or put them back"
+            f"cannot resume {folder}: the steps before the checkpoint changed: {why}. "
+            "Run from the start, or put the steps back"
         )
     problems: dict[str, list[tuple[str, str]]] = {}
     for step_key, files in saved["reads"].items():

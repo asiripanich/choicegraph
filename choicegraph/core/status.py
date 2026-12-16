@@ -24,6 +24,7 @@ from typing import Any
 
 from ..spec import SpecError
 from . import resume, runs
+from .runplan import make_run_plan
 
 
 @dataclass
@@ -121,20 +122,19 @@ def status(run: str | Path, project: str | Path | None = None) -> Status:
     label = {f"s:{n}:{i}": lab for n, i, lab in now.values()}
     stale: dict[str, tuple[str, bool]] = {s: (why, True) for s, why in own.items()}
     # a stale step in a loop makes the loop stale, then dependents of stale steps, until nothing is added
-    loops = {name: [(lp.first, lp.last) for lp in light.declarations.packages[name].loops] for name in packages}
+    plan = make_run_plan(light.declarations, decl.run, packages)
+    loops = [[f"s:{name}:{i}" for name, i in plan.steps[lp.first : lp.last + 1]] for lp in plan.loops]
     changed = True
     while changed:
         changed = False
-        for name, spans in loops.items():
-            for first, last in spans:
-                ids = [f"s:{name}:{i}" for i in range(first, last + 1)]
-                hit = next((s for s in ids if s in stale), None)
-                if hit is None:
-                    continue
-                for s in ids:
-                    if s not in stale:
-                        stale[s] = (f"in the loop with {label[hit]}", False)
-                        changed = True
+        for ids in loops:
+            hit = next((s for s in ids if s in stale), None)
+            if hit is None:
+                continue
+            for s in ids:
+                if s not in stale:
+                    stale[s] = (f"in the loop with {label[hit]}", False)
+                    changed = True
         for d in g.depends:
             if d.src in stale and d.dst not in stale and d.dst in label:
                 stale[d.dst] = (f"after {label[d.src]}", False)

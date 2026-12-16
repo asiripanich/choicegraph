@@ -34,7 +34,6 @@ from ..spec import SpecError
 from .layout import Layout
 
 if TYPE_CHECKING:
-    from .decl import PackageDecl
     from .project import Project
 
 KEEP = ("all", "latest")
@@ -121,20 +120,22 @@ class Writer:
         self.made: list[Path] = []
         self.seq = 0
 
-    def after(self, pkg: PackageDecl, done: int) -> Path | None:
-        """Called when the first `done` steps of the package have run."""
+    def after(self, plan, done: int) -> Path | None:
+        """Called when the first `done` steps of the run plan have run."""
         project = self.project
-        if not self.spec.wants(pkg.steps[done - 1].label):
+        if plan is not project.plan:
+            return None  # a package run by hand is not part of the run
+        pkg, index = plan.steps[done - 1]
+        label = project.declarations.packages[pkg].steps[index].label
+        if not self.spec.wants(label):
             return None
-        order = project.run_order()
-        k = order.index(pkg.name)
-        if k == len(order) - 1 and done == len(pkg.steps):
+        if done == len(plan):
             return None  # the run is over: that is the finished run, saved as the run is
         if project._matrices:
             return None  # the loop's averaged matrices are not saved, so a run could not go on from here
         self.seq += 1
-        folder = self.root / f"{self.seq:03d}_{pkg.name}_{pkg.steps[done - 1].label}"
-        was, project._upto = project._upto, (k, done, False)
+        folder = self.root / f"{self.seq:03d}_{pkg}_{label}"
+        was, project._upto = project._upto, (done, False)
         reuse = self.reuse
         try:
             project.save(folder, reuse=reuse)
@@ -144,8 +145,8 @@ class Writer:
             json.dumps(
                 {
                     "seq": self.seq,
-                    "package": pkg.name,
-                    "step": pkg.steps[done - 1].label,
+                    "package": pkg,
+                    "step": label,
                     "wrote": reuse.wrote,
                     "linked": reuse.linked,
                 },
