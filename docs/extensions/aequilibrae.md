@@ -10,7 +10,11 @@ the next iteration. It assigns roads only, not transit.
 pip install "choicegraph[aequilibrae]"
 ```
 
-AequilibraE publishes wheels for Linux and Windows. On a Mac, run in a Linux container.
+The extension needs AequilibraE 2. AequilibraE publishes wheels for Linux and Windows. On
+a Mac, pip compiles it from source, which needs a compiler with OpenMP
+(`brew install llvm`, then `CC` and `CXX` set to its `clang` and `clang++`; see
+[AequilibraE's install guide](https://www.aequilibrae.com/latest/useful_links/installation.html)),
+or run in a Linux container.
 Its licence asks that work using it references AequilibraE, so cite it in reports made
 with this extension.
 
@@ -46,7 +50,7 @@ The project lists `aequilibrae` among its packages and calls the extension from 
 function of its own:
 
 ```python
-# packages/travel/supply.py
+# packages/activitysim/supply.py
 from choicegraph.extensions.aequilibrae import assign_roads
 
 
@@ -55,7 +59,7 @@ def assign(step):
 ```
 
 ```yaml
-# the last step of the loop in packages/travel/package.yaml
+# the last step of the loop in packages/activitysim/package.yaml
 - python: supply.assign
   reads: [links, od_matrices.demand]
   writes: [skims.CAR_TIME, skims.CAR_DIST]

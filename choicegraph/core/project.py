@@ -1,17 +1,17 @@
 """A project: packages on one world, run for one year.
 
-    cg = choicegraph.open("examples/travel_loop")
+    cg = choicegraph.open("examples/mtc_loop")
     cg.simulate()                      # the packages of run:, in order
-    cg.log.where(model="tour_mode", chosen_mode="car").explain()
+    cg.log.where(model="tour_mode_choice", option="WALK").explain()
 
 project.yaml names the packages, the function that loads the data and the run order,
 a plain list of packages:
 
-    name: travel_loop
-    packages: [travel]
-    seed: 42
-    data: data.py:build            # build(world, **options)
-    run: [travel]
+    name: mtc_loop
+    packages: [mtc, aequilibrae, activitysim]
+    seed: 0
+    data: inputs.py:build          # build(world, **options)
+    run: [mtc, aequilibrae, activitysim]
 
 A run is one year: there is one state of every table and no history.
 

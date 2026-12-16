@@ -1,17 +1,17 @@
 """The choicegraph command.
 
-choicegraph graph   examples/travel_loop                  # Mermaid text to stdout
-choicegraph graph   examples/travel_loop -o travel_loop.html    # an interactive page, with lint and Mermaid
-choicegraph graph   examples/travel_loop -o travel_loop.svg     # also .dot, .json, .mmd, .md
-choicegraph lint    examples/travel_loop
-choicegraph compile examples/travel_loop                  # build the kernels the models need, before the runs
-choicegraph run     examples/travel_loop --out runs/base  # the run order in project.yaml
-choicegraph run     examples/travel_loop --mode fractional --option segment_size=50
-choicegraph explain runs/base tour_mode --where chosen_zone=412
-choicegraph explain runs/base tour_mode --shares
-choicegraph explain runs/base tour_mode --shares --analytic --by period   # against the model's probabilities
-choicegraph coefficients examples/travel_loop/packages/travel/models/tour_mode.yaml asc
-choicegraph schema  examples/travel_loop --vscode         # JSON Schemas for editors, and VS Code's setting
+choicegraph graph   examples/mtc_loop                  # Mermaid text to stdout
+choicegraph graph   examples/mtc_loop -o mtc_loop.html    # an interactive page, with lint and Mermaid
+choicegraph graph   examples/mtc_loop -o mtc_loop.svg     # also .dot, .json, .mmd, .md
+choicegraph lint    examples/mtc_loop
+choicegraph compile examples/mtc_loop                  # build the kernels the models need, before the runs
+choicegraph run     examples/mtc_loop --out runs/base  # the run order in project.yaml
+choicegraph run     examples/mtc_loop --mode fractional --option segment_size=50
+choicegraph explain runs/base tour_mode_choice --where household=72220
+choicegraph explain runs/base tour_mode_choice --shares
+choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
+choicegraph coefficients examples/mtc_loop/packages/activitysim/models/auto_ownership.yaml coef_asc
+choicegraph schema  examples/mtc_loop --vscode         # JSON Schemas for editors, and VS Code's setting
 """
 
 from __future__ import annotations

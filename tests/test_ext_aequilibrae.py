@@ -146,6 +146,7 @@ def settings(**changes) -> dict:
         ({"classes": {"car": {}}}, "class car needs skims:"),
         ({"classes": {"car": {"toll": 1, "skims": {"time": "T"}}}}, r"unknown keys \['toll'\]"),
         ({"classes": {"a": {"skims": {"time": "T"}}, "b": {"skims": {"time": "T"}}}}, r"two classes write the skims"),
+        ({"classes": {f"c{i}": {"skims": {"time": f"T{i}"}} for i in range(53)}}, "takes 52 at most"),
     ],
 )
 def test_bad_settings_are_refused(changes, error):

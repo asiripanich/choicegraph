@@ -1,13 +1,12 @@
 """Checkpoints written as a run goes: choicegraph run --checkpoint, and resuming from any of them."""
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
 
 import choicegraph
-from citydata import copy_city
+from citydata import copy_city, copy_loop
 from choicegraph.cli import main
 from choicegraph.core.checkpoints import Checkpoint, find, parse
 from choicegraph.spec import SpecError
@@ -25,8 +24,7 @@ def city(tmp_path):
 @pytest.fixture()
 def loop(tmp_path):
     proj = tmp_path / "loop"
-    shutil.copytree(EXAMPLES / "travel_loop", proj, ignore=shutil.ignore_patterns("__pycache__", "runs"))
-    return proj
+    return copy_loop(proj)
 
 
 def tables(project):

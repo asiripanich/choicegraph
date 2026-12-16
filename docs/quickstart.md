@@ -239,9 +239,8 @@ shares = project.log.where(model="tour_mode_choice").shares()
 modes = project.log.view("tour_mode_choice")  # key, tour_mode, prob
 ```
 
-The smaller `examples/travel_loop` (about 2,600 workers in a synthetic city, a few
-seconds, no downloads) is the same kind of run in small; every page that shows output
-other than this one uses it.
+The tests use a small synthetic city instead, `tests/data/city` (no downloads, a few
+seconds); the pages of the guide that show its YAML say so.
 
 ## Other ways to run
 
@@ -257,6 +256,6 @@ $ choicegraph run tests/data/city --packages travel --mode fractional --option s
 ```
 
 Read how a [run holds one year](concepts/entities.md#one-year), and open
-<a href="graphs/travel-loop.html">this example's graph</a>.
+<a href="graphs/mtc-loop.html">this example's graph</a>.
 
 Next: the [concepts](concepts/index.md) behind entities, links and the choice log.

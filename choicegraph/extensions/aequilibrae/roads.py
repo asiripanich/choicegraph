@@ -43,7 +43,7 @@ from choicegraph.core.project import StepContext
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
-CLOSED = 1e9  # minutes added to a link a class can't use, so that no path with another way takes it
+MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
 _OPTIONAL = {"matrices", "scale"}
 
@@ -71,34 +71,34 @@ class Roads:
     beta: np.ndarray
     zones: np.ndarray  # the nodes where trips start and end, in the skims' order
 
-    def graph(self, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndarray] | None = None):
-        """AequilibraE's graph for a class, its paths chosen on `time` and the class's costs."""
+    def network(self, classes: list[RoadClass], sums: dict[str, np.ndarray] | None = None):
+        """AequilibraE's network. The i-th class is mode MODES[i], on the links it may use,
+        so its paths never take a closed link; fixed_i is its cost."""
         import pandas as pd
-        from aequilibrae.paths import Graph
+        from aequilibrae.routing import Network
 
         n = len(self.from_node)
-        fixed = cls.cost + np.where(cls.closed, CLOSED, 0.0)
-        g = Graph()
-        g.mode = "c"
-        g.network = pd.DataFrame(
-            {
-                "link_id": np.arange(1, n + 1),
-                "a_node": self.from_node,
-                "b_node": self.to_node,
-                "direction": np.ones(n, np.int8),
-                "free_time": self.time,
-                "capacity": self.capacity,
-                "alpha": self.alpha,
-                "beta": self.beta,
-                "fixed": fixed,
-                "cost": time + fixed,
-                "closed": cls.closed.astype(np.float64),
-                **{f"sum_{k}": v for k, v in (sums or {}).items()},  # so that a skim named cost stays its own
-            }
+        modes = np.full(n, "", dtype=object)
+        for mode, c in zip(MODES, classes, strict=False):
+            modes[~c.closed] += mode
+        return Network(
+            pd.DataFrame(
+                {
+                    "link_id": np.arange(1, n + 1),
+                    "a_node": self.from_node.astype(np.int64),
+                    "b_node": self.to_node.astype(np.int64),
+                    "direction": np.ones(n, np.int64),
+                    "modes": modes,
+                    "free_time": self.time,
+                    "capacity": self.capacity,
+                    "alpha": self.alpha,
+                    "beta": self.beta,
+                    **{f"fixed_{i}": c.cost for i, c in enumerate(classes)},
+                    **{f"sum_{k}": v for k, v in (sums or {}).items()},
+                }
+            ),
+            centroids=self.zones.astype(np.int64),
         )
-        g.prepare_graph(self.zones.astype(np.int64))
-        g.set_blocked_centroid_flows(True)
-        return g
 
 
 @dataclass
@@ -121,57 +121,53 @@ def equilibrium(
     if not driven:
         return Loaded(roads.time.copy(), volumes)
     from aequilibrae.matrix import AequilibraeMatrix
-    from aequilibrae.paths import TrafficAssignment, TrafficClass
+    from aequilibrae.traffic import TrafficAssignment, TrafficClass
+    from aequilibrae.traffic.vdf import bpr
 
     loaded = []
-    for c in driven:
-        m = AequilibraeMatrix()
-        m.create_empty(zones=len(roads.zones), matrix_names=["trips"], memory_only=True)
-        m.index[:] = roads.zones
-        m.matrix["trips"][:, :] = c.demand
-        m.computational_view(["trips"])
-        g = roads.graph(c, roads.time)
-        g.set_graph("free_time")
-        g.set_skimming([])
-        tc = TrafficClass(c.name, g, m)
-        tc.set_pce(c.pce)
-        tc.set_fixed_cost("fixed")
-        loaded.append(tc)
-    a = TrafficAssignment()
-    a.set_classes(loaded)
-    a.set_vdf("BPR")
-    a.set_vdf_parameters({"alpha": "alpha", "beta": "beta"})
-    a.set_capacity_field("capacity")
-    a.set_time_field("free_time")
-    a.set_algorithm(algorithm)
-    a.set_cores(cores)
-    a.max_iter = max_iterations
-    a.rgap_target = gap
-    a.execute(log_specification=False)
-    report = a.report()
-    for c, tc in zip(driven, loaded, strict=True):
-        v = tc.results.get_load_results()["trips_ab"]
-        volumes[c.name] = v.reindex(np.arange(1, n + 1), fill_value=0.0).to_numpy(np.float64)
-    last = report.iloc[-1]
-    return Loaded(np.array(a.congested_time), volumes, float(last["rgap"]), int(last["iteration"]))
+    for i, c in enumerate(driven):
+        m = AequilibraeMatrix(index=roads.zones.astype(np.int64))
+        m[f"trips_{i}"] = c.demand.astype(np.float64)  # AequilibraE's names, so that any class name works
+        loaded.append(
+            TrafficClass(
+                name=f"class_{i}",
+                mode=MODES[i],
+                cost="free_time",
+                demand=m,
+                pce=c.pce,
+                fixed_cost_field=f"fixed_{i}",
+            )
+        )
+    a = TrafficAssignment(
+        network=roads.network(driven),
+        classes=loaded,
+        time_field="free_time",
+        capacity_field="capacity",
+        vdf=bpr,
+        name_mapping={"alpha": "alpha", "beta": "beta"},
+        algorithm=algorithm,
+    )
+    out = a.execute(max_iterations=max_iterations, rgap=gap, cores=cores, log_specification=False)
+    for i, c in enumerate(driven):
+        volumes[c.name] = out[f"trips_{i}_ab"].reindex(np.arange(1, n + 1), fill_value=0.0).to_numpy(np.float64)
+    report = a.assignment.convergence_report
+    return Loaded(np.array(a.congested_time), volumes, float(report["rgap"][-1]), int(report["iteration"][-1]))
 
 
 def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndarray], cores: int) -> dict:
     """Each of `sums` (link values) added up along the class's cheapest paths at `time`."""
-    g = roads.graph(cls, time, sums)
-    g.set_graph("cost")
-    g.set_skimming(["cost", "closed", *(f"sum_{name}" for name in sums)])
+    g = roads.network([cls], sums).build_graph(MODES[0], "free_time", skimming=[f"sum_{k}" for k in sums])
+    g.set_costs(np.where(cls.closed, np.inf, time + cls.cost))  # an infinite cost closes a link
     skims = g.compute_skims(cores=cores).results.skims
-    cost = np.array(skims.matrix["cost"])
     away = ~np.eye(len(roads.zones), dtype=bool)
-    # a closed link on the cheapest path, not a high cost: jammed roads can cost anything
-    stuck = away & ((np.array(skims.matrix["closed"]) > 0) | ~np.isfinite(cost))
+    # a pair with no open path has infinite sums
+    stuck = away & ~np.isfinite(np.array(skims[f"sum_{next(iter(sums))}"]))
     if stuck.any():
         pairs = [(int(roads.zones[o]), int(roads.zones[d])) for o, d in np.argwhere(stuck)[:5]]
         raise DataError(f"class {cls.name}: no open path for {int(stuck.sum())} zone pairs, such as {pairs}")
     out = {}
     for name in sums:
-        m = np.array(skims.matrix[f"sum_{name}"])
+        m = np.array(skims[f"sum_{name}"])
         if len(m) > 1:
             np.fill_diagonal(m, np.where(away, m, np.inf).min(axis=1) / 2)
         out[name] = m
@@ -309,6 +305,8 @@ def _check(where: str, opts: dict) -> None:
     for key in ("periods", "classes"):
         if not isinstance(opts[key], dict) or not opts[key]:
             raise SpecError(f"{where}: {key}: is a mapping with at least one entry")
+    if len(opts["classes"]) > len(MODES):
+        raise SpecError(f"{where}: classes: has {len(opts['classes'])} entries; AequilibraE takes {len(MODES)} at most")
     written: set[str] = set()
     for name, c in opts["classes"].items():
         if not isinstance(c, dict) or not isinstance(c.get("skims"), dict) or not c["skims"]:

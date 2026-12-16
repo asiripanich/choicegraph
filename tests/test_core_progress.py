@@ -3,29 +3,24 @@
 import logging
 import mmap
 import re
-import shutil
 import sys
 import time
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
+from citydata import copy_loop
 from choicegraph.cli import _show_steps
 from choicegraph.core import progress
 from choicegraph.core.decl import PackageDecl, StepDecl
 from choicegraph.core.progress import Progress, logger, memory
 
-LOOP = Path(__file__).resolve().parents[1] / "examples" / "travel_loop"
-
 
 def project(tmp_path):
-    """The travel loop example, with a loop of two iterations."""
-    ignore = shutil.ignore_patterns("__pycache__", "runs")
-    proj = tmp_path / "travel_loop"
-    shutil.copytree(LOOP, proj, ignore=ignore)
+    """The test city's travel loop, with a loop of two iterations."""
+    proj = copy_loop(tmp_path / "loop")
     package = proj / "packages" / "travel" / "package.yaml"
     package.write_text(re.sub(r"max_iterations: \d+", "max_iterations: 2", package.read_text()))
     return choicegraph.open(proj, households=50, run_dir=tmp_path / "run")

@@ -24,7 +24,7 @@ assignment turns the trips into new skims, and the loop runs again until trips s
 
 | You want to | Start at |
 | --- | --- |
-| run something now | [Run an example](quickstart.md) |
+| run something now | [Run the MTC example](quickstart.md) |
 | know what works today | [Status](status.md) |
 | write or change a model | [Writing a model](models/index.md) |
 | understand the ideas | [Concepts](concepts/index.md) |
@@ -71,10 +71,11 @@ saved run. [Run an example](quickstart.md) shows each with its real output.
 ```
 
 Each iteration moves fewer trips than the one before, until the run stops. This is the
-example project, run when these docs were built:
+[MTC example](quickstart.md), captured from a run (`demand_change` is the share of car
+trips that moved):
 
-```{raw} html
-:file: _generated/showcase/convergence.html
+```{literalinclude} mtc_loop_output/loops.txt
+:language: pycon
 ```
 
 </details>

@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city
+from citydata import copy_city, copy_loop
 from choicegraph.core.depends import Touched, later_writes
 from choicegraph.core.rounds import Chain
 from choicegraph.timetable import Timetable
@@ -31,8 +31,7 @@ def city(tmp_path):
 @pytest.fixture()
 def loop(tmp_path):
     proj = tmp_path / "loop"
-    shutil.copytree(EXAMPLES / "travel_loop", proj, ignore=shutil.ignore_patterns("__pycache__", "runs"))
-    return proj
+    return copy_loop(proj)
 
 
 def test_a_checkpoint_calls_the_model_as_the_run_stood(city, tmp_path):

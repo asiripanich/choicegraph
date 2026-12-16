@@ -1,14 +1,12 @@
 """The loop: block and od_matrices: demand and supply repeated until demand settles."""
 
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from citydata import copy_city
+from citydata import copy_city, copy_loop
 from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
 from choicegraph.core.matrices import Cells, Msa, OdMatrices, sum_trips
@@ -422,8 +420,8 @@ def test_where_mode_column_and_weight_pick_and_multiply_rows():
         )
 
 
-def test_the_travel_loop_example_settles(tmp_path):
-    proj = Path(__file__).resolve().parents[1] / "examples" / "travel_loop"
+def test_the_travel_loop_settles(tmp_path):
+    proj = copy_loop(tmp_path / "loop")
     assert not describe(proj).problems
     cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
     cg.simulate()

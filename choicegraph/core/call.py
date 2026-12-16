@@ -1,10 +1,10 @@
 """Call one model on its own: what it would compute utilities for on the tables as they stand now.
 
-    cg = choicegraph.open("examples/travel_loop")
-    cg.run_until("tour_mode")                  # the steps before it, nothing after
-    m = cg.model("tour_mode")                  # a ModelCall
+    cg = choicegraph.open("examples/mtc_loop")
+    cg.run_until("tour_mode_choice")           # the steps before it, nothing after
+    m = cg.model("tour_mode_choice")           # a ModelCall
     m.probabilities()                          # key, alternative, prob
-    m.shares(by="period")                      # sum of weight x prob, share within each period
+    m.shares(by="tour_type")                   # sum of weight x prob, share within each tour type
 
 A call reuses the functions a run uses up to the point where the run draws a choice, so it
 computes exactly the utilities a run computes, and then stops: nothing is drawn, logged or written to
