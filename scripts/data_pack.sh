@@ -192,9 +192,11 @@ EOF
   for part in "${PARTS[@]}"; do
     [ -d "$out/$part" ] || continue
     rm -rf "$PACK/$part"
-    cp -r "$out/$part" "$PACK/$part"
-    if [ -f "$PACK/$part/skims.bin" ]; then  # the shared folder refuses a file over about 500 MB
-      (cd "$PACK/$part" && split -b 128M -d -a 3 skims.bin skims.bin.part && rm skims.bin)
+    if [ -f "$out/$part/skims.bin" ]; then  # the shared folder refuses a file over about 500 MB: keep it in pieces
+      mkdir "$PACK/$part"
+      (cd "$out/$part" && ls | grep -v '^skims\.bin$' | xargs cp -rt "$PACK/$part" && split -b 128M -d -a 3 skims.bin "$PACK/$part/skims.bin.part")
+    else
+      cp -r "$out/$part" "$PACK/$part"
     fi
   done
   cp "$out/PACK.json.new" "$PACK/PACK.json"
