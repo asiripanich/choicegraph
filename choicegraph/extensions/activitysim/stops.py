@@ -107,10 +107,12 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
     order = rows.select(pl.col(key).cast(pl.Int64), p.rnd, *p.leg)
     snap = step.snapshot
     seen: dict[str, pl.DataFrame] = {}  # the other tables, which no round changes
+    indexes: dict = {}  # the key index of each table a link path crosses, built once for every round
+    wide = {snap.world.zones, p.entity}  # the engine reads the zones' columns whole: they are handed wide
 
     def others(name: str) -> pl.DataFrame:
         if name not in seen:
-            seen[name] = step.table(name)
+            seen[name] = step.table(name, small=name not in wide)  # as stored: a chunk is widened when it is cut
         return seen[name]
 
     stale = {True: _reading(step, p, changed | {nxt_name}), False: _reading(step, p, changed)}
@@ -124,10 +126,10 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
             at = starts[-1].rename({key: "_k"})
             mine = (
                 mine.join(at, left_on=pl.col(key).cast(pl.Int64), right_on="_k", how="left", maintain_order="left")
-                .with_columns(pl.coalesce(pl.col("_at").cast(mine.schema[nxt_name]), pl.col(nxt_name)).alias(nxt_name))
+                .with_columns(pl.coalesce(pl.col("_at"), pl.col(nxt_name).cast(pl.Int64)).alias(nxt_name))
                 .drop("_at")
             )
-        mine = _derive(step, p, mine, stale[bool(starts)], snap)
+        mine = _derive(step, p, mine, stale[bool(starts)], snap, others, indexes)
         # the round's trips are prepared a chunk at a time as they are bound; the trips table the links read is theirs
         res = step.run(
             model,
@@ -189,7 +191,7 @@ def _reading(step, p: Plan, columns: frozenset[str] | set[str]) -> dict[str, Any
     return hit
 
 
-def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap) -> pl.DataFrame:
+def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap, table, indexes: dict) -> pl.DataFrame:
     """The derived columns in `stale` worked out again over the rows of df."""
     skims = step.project.world.current_skims()
     pending = dict(stale)
@@ -201,7 +203,7 @@ def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap) -> pl.
             tree = pending.pop(n)
             paths = sorted(cexpr.paths(tree))
             for path in paths:
-                df = df.with_columns(snap.path_values(p.chooser, df, path, step.table).alias(path))
+                df = df.with_columns(snap.path_values(p.chooser, df, path, table, indexes).alias(path))
             df = df.with_columns(cexpr.to_polars(tree, skims, df.schema).alias(n)).drop(paths)
     return df
 
@@ -216,7 +218,9 @@ def write(step, p: Plan, out: Stops) -> None:
 
 def stops(step, model, compiled):
     p = plan(step, model, compiled)
-    everyone = step.table(p.chooser)
+    everyone = step.table(
+        p.chooser, small=True
+    )  # as stored (narrow integers, Enum labels): each round widens its own chunks
     keys = everyone[p.key]  # the key alone: the writes below drop the table's views, and reading it again builds them
     out = choose(step, model, compiled, p, everyone)
     del everyone
