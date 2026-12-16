@@ -45,7 +45,7 @@ from . import expr as cexpr
 from .catalog import SkimCatalog, SkimSource
 from .decl import WEIGHT, Declarations
 
-HOUSEHOLDS = "households"  # the entity a run split across workers divides, and a skipped household ends
+HOUSEHOLDS = "households"  # the entity a run in blocks divides, and a skipped household ends
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000
@@ -241,7 +241,7 @@ class World:
         self._reads: dict[tuple[str, str], frozenset[str]] = {}
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
-        self.slice: tuple[int, int] | None = None  # (worker, workers): this world holds one share of the households
+        self.slice: tuple[int, int] | None = None  # (block, blocks): this world holds one share of the households
         self.share: dict[str, np.ndarray] | None = None  # table -> keys of its rows in that share, when loaded as one
 
     # ---------------------------------------------------------------- skims
@@ -274,7 +274,7 @@ class World:
 
     def in_slice(self, keys) -> np.ndarray:
         """Which of these household keys belong to this world's share of the households (all of them
-        when the world holds every household). A household's worker is its keyed draw, so it is the
+        when the world holds every household). A household's block is its keyed draw, so it is the
         same whatever else is loaded, and in every run."""
         keys = np.asarray(keys, np.int64)
         if self.slice is None:
@@ -283,9 +283,9 @@ class World:
         return np.minimum((self.draw("slice", keys) * size).astype(np.int64), size - 1) == rank
 
     def sample(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
-        """The rows of an input table that a run uses, for an input adapter, and in a run split across
-        workers only this worker's share of the households (`sample` of households first, so the
-        households a run uses do not depend on the number of workers):
+        """The rows of an input table that a run uses, for an input adapter, and in a run in blocks
+        only this block's share of the households (`sample` of households first, so the
+        households a run uses do not depend on the number of blocks):
 
             hh = world.sample("households", hh, households)   # the project's option
 

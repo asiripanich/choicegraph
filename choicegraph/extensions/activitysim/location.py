@@ -230,17 +230,12 @@ class _ShadowPricing:
         self.key = step.project.declarations.entities[compiled.spec.choosers].key
         ids, labels, targets, bound = self._scan()
         self.segment_ids, self.segment_labels = ids, labels  # each kept chooser's segment, by key
-        self.team = step.project.team
-        # in a run split across workers every worker has the same segments and targets: a worker with
-        # no chooser of a segment has zeros for its target, and the others have the target itself
-        self.segments = tuple(sorted(set().union(*self.team.gather("shadow segments", set(labels.tolist())))))
+        self.segments = tuple(sorted(set(labels.tolist())))
         self.zone_ids = np.asarray(bound.alt_ids)
         self.target = np.zeros((len(self.segments), len(self.zone_ids)))  # (segments, zones), as given
         for i, segment in enumerate(self.segments):
             if segment in targets:
                 self.target[i] = targets[segment]
-        if not self.team.alone:
-            self.target = np.max(self.team.gather("shadow targets", self.target), axis=0)
         # ctramp: size factors, else utility adjustments
         self.values = np.full(self.target.shape, 1.0 if self.method == "ctramp" else 0.0)
         self.history: list[dict] = []
@@ -312,16 +307,15 @@ class _ShadowPricing:
             again = self._update(final, modelled, i)
             if again is None:  # everyone chooses again, on the same draws
                 final = _choose(self.compiled, self.prepared, self.zones, shadow=self._prices())
-            elif self.team.sum("shadow: choosers to move", len(again)):
-                if again:  # this worker's share of them
-                    res = _choose(
-                        self.compiled,
-                        self.prepared.only(again),
-                        self.zones,
-                        shadow=self._prices(),
-                        stream=f"{name}_{i}",
-                    )
-                    final = merge_results(final, res)
+            elif len(again):
+                res = _choose(
+                    self.compiled,
+                    self.prepared.only(again),
+                    self.zones,
+                    shadow=self._prices(),
+                    stream=f"{name}_{i}",
+                )
+                final = merge_results(final, res)
             else:  # the simulation method has no one left to move
                 break
         else:
@@ -340,7 +334,7 @@ class _ShadowPricing:
         rows = np.array([seg[s] for s in self._segment_of(result.keys).tolist()], np.int64)
         cols = np.array([pos[int(z)] for z in result.options.tolist()], np.int64)
         np.add.at(out, (rows, cols), np.asarray(result.weight, float))
-        return self.team.sum("shadow: modelled", out)  # every worker's choosers
+        return out
 
     def _segment_of(self, keys: np.ndarray) -> np.ndarray:
         """The shadow price segment of each of these choosers."""

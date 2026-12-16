@@ -9,7 +9,7 @@ When it does not, it runs as many blocks at once as the cores (up to 8) and 85% 
 such pick it runs one block at a time, in the fewest blocks that fit. The same rule holds for a budget asked for
 and for the default. It counts all three parts of a run in blocks, not only
 the blocks: a project whose part 1 alone is over the budget is told so, because more blocks cannot help it.
-`--blocks` and `--at-once` override what is picked.
+`--workers N` runs N blocks at once (`for_workers` picks the blocks for them) and `--blocks` overrides the count.
 
 The estimates are straight lines through measured runs of the MTC region (`FIGURES`, the only place the
 numbers live). After a run, `report` sets what each part really took against its estimate and says the
@@ -189,8 +189,11 @@ class Pick:
             out = [head + f"; one piece, about {self.one_piece_gb:.1f} GB"]
         else:
             out = [
-                head + f"; one piece would take about {self.one_piece_gb:.1f} GB, so the run is in {self.blocks} "
-                f"blocks of about {self.block_households:,.0f} households, {self.at_once} at once",
+                head
+                + f"; one piece would take about {self.one_piece_gb:.1f} GB"
+                + (", so the run" if self.one_piece_gb > self.budget_gb else "; the run")
+                + f" is in {self.blocks} blocks of about {self.block_households:,.0f} households, "
+                f"{self.at_once} at once",
                 "  estimated peak by part: " + ", ".join(f"{k} {v:.1f} GB" for k, v in self.parts.items()),
             ]
         out += [f"  {n}" for n in self.notes]
@@ -273,6 +276,40 @@ def pick(
             "budget: more blocks cannot lower it"
         )
     return out
+
+
+def cores_at_once() -> int:
+    """How many blocks `--workers auto` runs at once when one piece fits the budget: the cores, up to MAX_AT_ONCE."""
+    return max(1, min(os.cpu_count() or 1, MAX_AT_ONCE))
+
+
+def for_workers(
+    households: float | None, budget_gb: float | None, workers: int, blocks: int | None = None
+) -> tuple[int, int, list[str]]:
+    """(blocks, at once, notes) for `--workers N`: N blocks at once, in blocks even when one piece would fit.
+
+    B is the smallest B >= N for which the hub and N blocks of households / B fit the budget (B = N when that fits);
+    when no B does, N is lowered to the most that fits, and a note says so. `blocks` (--blocks) fixes B. Without a
+    household count or a budget the blocks are N."""
+    notes: list[str] = []
+    if blocks is not None:
+        return blocks, min(workers, blocks), notes
+    if households is None or budget_gb is None:
+        return workers, workers, notes
+    most = max(1, int(households // MIN_BLOCK_HOUSEHOLDS))
+    for n in range(workers, 0, -1):
+        b = next((b for b in range(n, max(n, most) + 1) if stage2_gb(households, b, n) <= budget_gb), None)
+        if b is not None:
+            if n < workers:
+                notes.append(
+                    f"--workers {workers}: {workers} blocks at once would not fit {budget_gb:.1f} GB, so {n} run at once"
+                )
+            return b, n, notes
+    notes.append(
+        f"--workers {workers}: one block at a time is over the budget too ({budget_gb:.1f} GB); the run uses "
+        f"the smallest blocks"
+    )
+    return max(1, most), 1, notes
 
 
 def _several_at_once(households: float, budget_gb: float, cores: int, at_once: int | None) -> tuple[int, int] | None:

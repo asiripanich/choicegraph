@@ -1,8 +1,8 @@
 """A run in blocks against a run in one piece: memory summed over every live process, time and DIGEST.
 
-    uv run python benchmarks/memory/blocks.py PROJECT DATA SKIMS OUT [--blocks B --at-once K | --workers N] [--option k=v ...]
+    uv run python benchmarks/memory/blocks.py PROJECT DATA SKIMS OUT [--blocks B | --workers N] [--option k=v ...]
 
-Runs `choicegraph run PROJECT --out OUT/run [--blocks B --at-once K]` as a child and every 20 ms adds up the own
+Runs `choicegraph run PROJECT --out OUT/run [--blocks B] [--workers N]` as a child and every 20 ms adds up the own
 memory (resident minus shared pages: /proc/PID/statm, so the memory-mapped skims are left out) of the child and every
 process it has started. Prints
 
@@ -13,7 +13,7 @@ process it has started. Prints
   TIME  <seconds>                                    wall time of the whole command
   DIGEST {...}                                       height and row hash of households, persons, tours, trips
 
-The part is read from the command's own lines that start with "-> ", which say which part begins. Without --blocks it
+The part is read from the command's own lines that start with "-> ", which say which part begins. Without --blocks or --workers it
 is the run of one piece. Compare the DIGESTs of runs of the same project and households: they must be equal.
 Linux only. benchmarks/memory/README.md says how to get DATA and SKIMS.
 """
@@ -68,8 +68,7 @@ def main() -> None:
     ap.add_argument("skims")
     ap.add_argument("out", type=Path)
     ap.add_argument("--blocks", type=int)
-    ap.add_argument("--at-once", type=int)
-    ap.add_argument("--workers", type=int, help="run with --workers N (worker processes over household slices)")
+    ap.add_argument("--workers", type=int, help="run with --workers N (N blocks at once)")
     ap.add_argument("--option", action="append", default=[])
     ap.add_argument("--interval", type=float, default=0.02)
     args = ap.parse_args()
@@ -93,11 +92,15 @@ def main() -> None:
         cmd += ["--option", o]
     if args.blocks:
         cmd += ["--blocks", str(args.blocks)]
-    if args.at_once:
-        cmd += ["--at-once", str(args.at_once)]
     if args.workers:
         cmd += ["--workers", str(args.workers)]
-    state = {"peak": 0, "at": 0.0, "alive": 0, "stage": "start" if args.blocks else "one piece", "stages": {}}
+    state = {
+        "peak": 0,
+        "at": 0.0,
+        "alive": 0,
+        "stage": "start" if args.blocks or args.workers else "one piece",
+        "stages": {},
+    }
     stop = threading.Event()
     t0 = time.perf_counter()
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=REPO)

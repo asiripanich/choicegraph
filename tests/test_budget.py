@@ -7,7 +7,7 @@ from choicegraph.core import blocks, budget
 from choicegraph.core.project import ProjectDecl
 from choicegraph.spec import SpecError
 from test_blocks import plan_of, shadow_with_tours
-from test_workers import city_project
+from blockdata import city_project
 
 
 @pytest.mark.parametrize("value, want", [(None, None), (16, 16.0), ("12.5", 12.5), (0.5, 0.5)])
@@ -192,7 +192,7 @@ def test_blocks_given_override_the_pick_and_the_budget_is_default_half_the_machi
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
     monkeypatch.setattr(budget, "default_budget_gb", lambda: 16.0)
     asked = fake_blocks(monkeypatch)
-    assert main(["run", str(project), "--blocks", "3", "--at-once", "2", "--no-compile", "-q"]) == 0
+    assert main(["run", str(project), "--blocks", "3", "--workers", "2", "--no-compile", "-q"]) == 0
     assert asked == [(3, 2)]
     assert main(["run", str(project), "--no-compile", "-q"]) == 0  # no flags: half the machine's memory
     said = capsys.readouterr().out
@@ -214,14 +214,59 @@ def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_
     assert asked == [] and "memory: 8.0 GB asked for; 3,000 households fit in one piece" in said
 
 
-def test_a_budget_that_cannot_be_read_or_that_goes_with_workers_stops_the_command(tmp_path, capsys):
+def test_a_budget_that_cannot_be_read_or_that_goes_with_a_checkpoint_stops_the_command(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
     assert main(["run", str(project), "--memory", "lots"]) == 1
     assert "memory: is GB of memory" in capsys.readouterr().out
-    assert main(["run", str(project), "--memory", "8", "--workers", "2"]) == 1
-    assert "--workers cannot go with --memory" in capsys.readouterr().out
+    assert main(["run", str(project), "--memory", "8", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 1
+    assert "--until cannot go with --memory" in capsys.readouterr().out
+
+
+def test_workers_are_blocks_at_once_in_blocks_even_when_one_piece_fits(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    asked = fake_blocks(monkeypatch)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
+    assert main(["run", str(project), "--workers", "3", "--no-compile", "-q"]) == 0
+    said = capsys.readouterr().out
+    assert asked == [(3, 3)] and "in 3 blocks of about 1,000 households, 3 at once" in said
+    assert "so the run is in" not in said  # one piece would have fitted: the user asked for the cores
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
+    assert main(["run", str(project), "--workers", "4", "--memory", "16", "--no-compile", "-q"]) == 0
+    assert asked[1][1] == 4 and asked[1][0] >= 4
+    assert main(["run", str(project), "--workers", "4", "--blocks", "6", "--no-compile", "-q"]) == 0
+    assert asked[2] == (6, 4)
+    assert main(["run", str(project), "--workers", "auto", "--memory", "16", "--no-compile", "-q"]) == 0
+    assert asked[3][1] >= 1 and asked[3][0] >= asked[3][1]  # what the budget picks for 16 GB
+
+
+def test_workers_that_do_not_fit_are_lowered_and_it_is_said():
+    assert budget.for_workers(100_000, 8.0, 4) == (4, 4, [])
+    assert budget.for_workers(None, None, 3) == (3, 3, [])
+    assert budget.for_workers(100_000, 8.0, 4, blocks=6) == (6, 4, [])
+    blocks_n, at_once, notes = budget.for_workers(2_875_192, 16.0, 4)
+    assert at_once == 4 and blocks_n > 4 and not notes
+    assert budget.stage2_gb(2_875_192, blocks_n, 4) <= 16.0
+    blocks_n, at_once, notes = budget.for_workers(2_875_192, 3.0, 8)
+    assert at_once < 8 and notes and "would not fit 3.0 GB" in notes[0]
+    assert budget.stage2_gb(2_875_192, blocks_n, at_once) <= 6.0
+
+
+def test_workers_is_a_number_or_auto(tmp_path, capsys):
+    from choicegraph.cli import _workers, main
+    from choicegraph.spec import SpecError
+
+    assert _workers(None) is None and _workers("1") is None and _workers("3") == 3 and _workers("AUTO") == "auto"
+    with pytest.raises(SpecError, match="a number or auto"):
+        _workers("many")
+    with pytest.raises(SpecError, match="at least 1"):
+        _workers("0")
+    project = city_project(tmp_path)
+    assert main(["run", str(project), "--workers", "many"]) == 1
+    assert "a number or auto" in capsys.readouterr().out
 
 
 def test_lint_blocks_says_what_the_budget_would_pick(tmp_path, monkeypatch, capsys):

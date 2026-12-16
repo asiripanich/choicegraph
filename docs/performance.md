@@ -42,32 +42,36 @@ than of a full region.
 
 Threads help only the compiled kernels (1.85x on 4 cores on the MTC region, 50,000 households). The rest of
 a run is NumPy, Polars and Python that runs one call at a time, so threads stop near 1.6x however many cores
-there are. `choicegraph run --workers N` splits the households between N processes instead:
+there are. `choicegraph run --workers N` runs N blocks of households at the same time instead, so it is the
+same thing as the blocks below: `--workers` says how many run at once, `--blocks` says how many blocks there are,
+and `--memory` bounds the run. `--workers auto` takes what the memory budget picks.
 
 ```text
                        choicegraph run --workers 4
                                     |
-         worker 0         worker 1         worker 2         worker 3
-   households 25%     households 25%   households 25%   households 25%      each runs every step
-         |                  |                |                |             on its own households
-         +---------- add up where households meet ----------+
-          shadow prices (zone counts)   od_matrices (trips)   skipped households
+   part 1   every household together, up to the last step where households meet
+                                    |
+   part 2   block 0       block 1       block 2       block 3       each loads its share,
+            25%           25%           25%           25%           runs every step left on it
+                                    |
+   part 3   put the parts together, add up the trip matrices, run the steps that run once
                                     |
                        one saved run, as from one process
 ```
 
-A household goes to a worker by a keyed draw, so the split is the same in every run, and every draw in a run
-depends only on the seed, the step and the chooser: **the choices are the same whatever the number of workers**
-(on 50,000 MTC households, 0 of 3,026,371 choices differ between 1 and 4 workers). The memory-mapped skim store
-is shared through the page cache, so a worker costs about 0.5 GB beyond a run's own memory. Each worker gets its
-share of the cores for its threads. A step that changes nothing in the world, such as the trip matrices file,
-runs on worker 0 while the others wait.
+A household goes to a block by a keyed draw, so the split is the same in every run, and every draw in a run
+depends only on the seed, the step and the chooser: **the choices are the same whatever the number of blocks and
+how many run at once** (on 50,000 MTC households, 0 of 3,026,371 choices differ between one piece and 4 workers).
+The memory-mapped skim store is shared through the page cache, so each block costs about 0.5 GB beyond its own
+households. The blocks share the cores for their threads. With `--workers N` the run goes in blocks even when one piece
+would fit, because you asked for the cores; the number of blocks is the smallest one that is at least N and keeps the
+run inside the memory budget, and if N blocks at once do not fit the budget, fewer run at once and the run says so.
 
-A step that has households choose against one another (park and ride lots with capacity, `capacity:`, `match:`)
-and a step that adds up households into a whole table stop the run with an error that says so; run those on one
-worker. In a [demand and supply loop](models/loops.md) the matrices add up across workers, the road assignment
-runs once on worker 0 (with its own cores, while the others wait), and the other workers lay the skim version it
-wrote over their skims. `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
+Where households meet (shadow prices, `capacity:`, `match:`, `with: pnr`) the step runs in part 1, on every household, in
+one process: location choice with shadow pricing does not use the other cores. A project whose every step has
+households meet cannot be split, so `--workers` runs it in one piece and says so. A step that changes nothing in the
+world, such as the trip matrices file, runs once in part 3. In a [demand and supply loop](models/loops.md) each pass
+runs the three parts again (see below). `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
 
 ### Less memory: say how much you have
 
@@ -114,8 +118,8 @@ The estimates are straight lines through measured runs of the MTC region (`FIGUR
 process, 5.6 KB for each household in a block). They are meant to be a little high, and a project whose steps are
 bigger or smaller than MTC's will see the real figures differ.
 
-`--blocks B` and `--at-once K` override what is picked: `choicegraph run --blocks 4 --at-once 2` runs in four blocks,
-two at a time, whatever the budget. `choicegraph run --blocks 4` prints the plan first: which steps run together,
+`--workers N` sets how many blocks run at once and `--blocks B` sets how many there are, whatever the budget picks:
+`choicegraph run --blocks 4 --workers 2` runs in four blocks, two at a time. `choicegraph run --blocks 4` prints the plan first: which steps run together,
 which in blocks and which once. A step where households meet (`with: shadow_pricing`, `with: pnr`, `capacity:`,
 `match:`) ends part 1; if part 1 makes tour or trip rows, the plan says that blocks will not bound the peak and which
 step does it, and the picker keeps the run in one piece.
@@ -124,7 +128,7 @@ The choices are the same as in one process whatever B and K (on 50,000 MTC house
 off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
 zones, set the peak: at 100,000 households two blocks at once are no better than one piece. A python summary that
 reads a whole table keeps that table whole in part 3: name the columns it needs
-(`reads: [trips.auto_distance]`) so that part 3 loads only those. Blocks do not go with `--workers`, `--from`, `--until` or
+(`reads: [trips.auto_distance]`) so that part 3 loads only those. Blocks do not go with `--from`, `--until` or
 `--checkpoint`.
 
 The households are counted before the run from the file `inputs:` names for `households` and its `sample:`. A project

@@ -10,7 +10,7 @@ from choicegraph.core import blocks
 from choicegraph.core.graph import describe
 from choicegraph.core.project import Project, ProjectDecl, load
 from citydata import copy_loop
-from test_workers import ENTITIES, city_project, shadow_project, whole_run
+from blockdata import ENTITIES, city_project, shadow_project, whole_run
 
 
 def plan_of(project, **options):
@@ -256,7 +256,7 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
-    assert main(["run", str(project), "--blocks", "2", "--at-once", "2", "-q", "--no-compile"]) == 0
+    assert main(["run", str(project), "--workers", "2", "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
     assert "part 3 put off: travel.note" in said and "in 2 blocks, 2 at once" in said
     note = project / "runs" / "base" / "note.txt"
@@ -264,18 +264,102 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
 
 
 # ------------------------------------------------------------------ the command
-def test_blocks_do_not_go_with_workers_or_checkpoints(tmp_path, capsys):
+def test_blocks_and_workers_do_not_go_with_checkpoints(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
-    assert main(["run", str(project), "--blocks", "2", "--workers", "2"]) == 1
-    assert "--workers cannot go with --blocks" in capsys.readouterr().out
     assert main(["run", str(project), "--blocks", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 1
     assert "--until cannot go with --blocks" in capsys.readouterr().out
-    assert main(["run", str(project), "--at-once", "2"]) == 1
-    assert "needs --blocks" in capsys.readouterr().out
+    assert main(["run", str(project), "--workers", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 1
+    assert "--until cannot go with --workers" in capsys.readouterr().out
+    assert main(["run", str(project), "--workers", "2", "--checkpoint", "all"]) == 1
+    assert "--checkpoint cannot go with --workers" in capsys.readouterr().out
     assert main(["run", str(project), "--blocks", "0"]) == 1
     assert "at least 1" in capsys.readouterr().out
+    assert main(["run", str(project), "--workers", "0"]) == 1
+    assert "at least 1" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("workers", [1, 3, 4])
+def test_workers_are_blocks_at_once_and_the_run_is_the_run_of_one_process(tmp_path, capsys, workers):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    one = whole_run(project, tmp_path / "one")
+    assert main(["run", str(project), "--workers", str(workers), "--out", str(tmp_path / "many"), "-q"]) == 0
+    said = capsys.readouterr().out
+    if workers > 1:
+        assert f"in {workers} blocks, {workers} at once" in said
+    many = load(tmp_path / "many")
+    check_same_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    for model in ("workplace_location", "commute_mode"):
+        assert_frame_equal(one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option"))
+
+
+@pytest.mark.slow
+def test_a_demand_and_supply_loop_on_workers_is_the_loop_on_one(tmp_path):
+    from choicegraph.cli import main
+
+    project = copy_loop(tmp_path / "city")
+    one = whole_run(project, tmp_path / "one")
+    assert main(["run", str(project), "--workers", "3", "--out", str(tmp_path / "many"), "-q", "--no-compile"]) == 0
+    many = load(tmp_path / "many")
+    assert_frame_equal(one.log.loops, many.log.loops)
+    assert_frame_equal(
+        one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
+    )
+    assert [v["iteration"] for v in many.world.skim_catalog.version_records()] == [
+        v["iteration"] for v in one.world.skim_catalog.version_records()
+    ]
+
+
+@pytest.mark.slow
+def test_workers_on_a_project_blocks_cannot_split_run_in_one_piece_and_say_so(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = shadow_project(tmp_path / "project", "ctramp")  # every step has households meet
+    assert main(["run", str(project), "--workers", "3", "-q", "--no-compile", "--out", str(tmp_path / "out")]) == 0
+    said = capsys.readouterr().out
+    assert "--workers 3: every step of this project has households meet" in said and "in one piece" in said
+    assert load(tmp_path / "out").log.count() == 1000
+
+
+def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(tmp_path):
+    project = city_project(tmp_path)
+    entities = project / "packages" / "travel" / "entities.yaml"
+    text = entities.read_text()
+    assert "home_zone: {to: zones}" in text and "zones:      {key: zone_id, attrs: [parking_cost, is_cbd]}" in text
+    assert not plan_of(project).problems
+    entities.write_text(
+        text.replace("home_zone: {to: zones}", "home_zone: {to: zones, back: residents}").replace(
+            "zones:      {key: zone_id, attrs: [parking_cost, is_cbd]}",
+            "zones:      {key: zone_id, attrs: [parking_cost, is_cbd], derived: {n_households: count(residents)}}",
+        )
+    )
+    problems = plan_of(project).problems
+    assert any("zones.n_households works out from households" in p and "each block would add up" in p for p in problems)
+
+
+def test_a_part_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
+    from choicegraph.core.team import ALONE, Job, run_alone
+    from choicegraph.data import DataError
+
+    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
+    assert run_alone(job, _answer) == (0, 1, True)
+    with pytest.raises(DataError, match="no work"):
+        run_alone(job, _fails)
+    assert ALONE.sum("x", 4) == 4 and ALONE.once("x", lambda: 5) == 5
+
+
+def _answer(rank, size, job, team):
+    return rank, size, team.alone
+
+
+def _fails(rank, size, job, team):
+    from choicegraph.data import DataError
+
+    raise DataError("no work for this part")
 
 
 @pytest.mark.slow
@@ -357,8 +441,6 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
     assert team.add_skipped(2) == 7 and team.add_skipped(1) == 8
     with pytest.raises(TeamError, match="households meet in this step"):
         team.sum("shadow: modelled", 1)
-    with pytest.raises(TeamError, match="part 1"):
-        team.gather("shadow targets", 1)
 
 
 @pytest.mark.slow
@@ -460,7 +542,7 @@ LOOP_RUN = """run:
 
 def loop_with_part_1(tmp_path, method="ctramp"):
     """The test city's loop with a shadow priced work location first in it, and trip matrices and a note after it."""
-    from test_workers import NOTE
+    from blockdata import NOTE
 
     project = copy_loop(tmp_path / "city")
     travel = project / "packages" / "travel"

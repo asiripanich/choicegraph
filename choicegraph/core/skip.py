@@ -102,8 +102,7 @@ class Skipper:
         return len(self._skipped)
 
     def total(self) -> float:
-        """The households' weight (their count, with no weight column), over every worker of a run
-        split across workers."""
+        """The households' weight (their count, with no weight column), over every household of the run."""
         if self._total is None:
             self._total = self._weight()
         return self._total
@@ -111,11 +110,6 @@ class Skipper:
     def _weight(self) -> float:
         table = self.project.world.snapshot().raw(ROOT)
         return float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
-
-    def share_total(self, team) -> None:
-        """Workers: add up the households' weight now, while every worker is at this call, because
-        skipping asks for it when a worker finds a household to skip, and the others are not waiting."""
-        self._total = float(team.sum("skip: weight of the households", self._weight()))
 
     def summary(self) -> dict:
         """What run.json and the run's last line say: how many households, and which share."""
@@ -132,7 +126,7 @@ class Skipper:
         already = self._skipped
         limit = self.limit.households(self.total())
         team = self.project.team
-        # the households skipped by every worker so far, this step's included
+        # the households skipped by every block so far, this step's included
         so_far = len(already | fresh) if team.alone else team.add_skipped(len(fresh))
         if so_far > limit:
             reason = (

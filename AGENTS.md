@@ -154,21 +154,11 @@ These were decided by the project owner. Don't change them without being asked.
   starter project is a demo and parity check.
 - **Extensions use deep modules and shared APIs**, so there is less code to review.
 
-## Workers
-
-`choicegraph run --workers N` (`core/team.py`, `core/workers.py`, `core/merge.py`) gives each worker process
-its share of the households, picked by a keyed draw (`World.in_slice`; an `inputs:` entry takes its share with `sample:`, an adapter by
-calling `world.sample("households", ...)`). A household and everything linked to it (`partitioned_entities`)
-is in one worker; other tables are whole in every worker. Code where households meet must call the project's
-`team` (`sum`, `gather`, `once`, `add_skipped`), as shadow pricing and od_matrices do, and every worker must make
-the same calls in the same order. A new kind or step that couples households and has no such call must refuse
-`team.size > 1` with a `SpecError` (see `_check_team_model`), never give a different answer. Tests:
-`tests/test_workers.py` (the answer on workers equals the answer of one process).
-
 ## Blocks
 
-`choicegraph run --blocks B --at-once K` (`core/blocks.py`, `core/stage3.py`, `core/share.py`, `core/merge.py`) is a run in
-three parts: part 1 runs every household together up to the last step where households meet inside the step
+`choicegraph run --workers N` / `--blocks B` (N blocks at once; `core/blocks.py`, `core/stage3.py`, `core/share.py`, `core/merge.py`) is a run in
+three parts (a household goes to a block by a keyed draw, `World.in_slice`: an `inputs:` entry takes its share with `sample:`, an adapter by
+calling `world.sample("households", ...)`; a household and everything linked to it, `partitioned_entities`, is in one block and other tables are whole in every block): part 1 runs every household together up to the last step where households meet inside the step
 (`Kind.meets`, or `capacity:`/`match:`) and the steps at the start that touch no household table, in a child process,
 and saves a checkpoint; part 2 starts B blocks, K at a time, each `Project.resume(stage1, team=BlockTeam)`: it loads only its
 share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its part and exits;
@@ -194,7 +184,7 @@ The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` 
 half of the machine's) is the budget, and `core/budget.py` picks (`cli._route`): one piece when its estimate fits, else the
 fewest blocks that fit, then K up while K blocks fit, counting part 1 and part 3 too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
-prints each part's real peak beside its estimate to show when they have drifted. `--blocks`/`--at-once` override. In
+prints each part's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In
 everything a user reads, the three stages of a run in blocks are "parts" (`stage` is the name of a group of steps in
 project.yaml).
 

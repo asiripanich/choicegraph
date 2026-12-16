@@ -197,8 +197,8 @@ def households_of(world: World, entity: str, ids) -> dict[int, int] | None:
 
 
 def partitioned_entities(decl) -> frozenset[str]:
-    """The tables a run split across workers divides between them: households and every table linked
-    to them (persons, tours, trips, vehicles). The others (zones, alternatives) are whole in every worker."""
+    """The tables a run in blocks divides between them: households and every table linked
+    to them (persons, tours, trips, vehicles). The others (zones, alternatives) are whole in every block."""
     if ROOT not in decl.entities:
         return frozenset()
     return frozenset(e for e in decl.entities if link_path(decl, e, ROOT) is not None)
