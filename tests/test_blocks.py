@@ -41,20 +41,67 @@ def test_every_step_meeting_means_one_piece(tmp_path):
     assert plan.split is None and "one piece" in plan.lines()[0]
 
 
-def test_a_loop_in_blocks_is_refused_naming_it(tmp_path):
+def test_a_loop_runs_in_passes_of_parts(tmp_path):
     plan = plan_of(copy_loop(tmp_path / "city"))
-    assert any("loop 'demand_supply'" in p and "--blocks" in p for p in plan.problems)
+    assert not plan.problems, plan.problems
+    assert plan.loop is not None and plan.loop.name == "demand_supply"
+    stages = {str(s): s.stage for s in plan.steps}
+    assert stages == {
+        "travel.make_tours": blocks.TOGETHER,  # before the loop: once, in one process
+        "travel.tour_mode": blocks.BLOCKS,
+        "travel.od_matrices.demand": blocks.BLOCKS,
+        "travel.assign": blocks.ONCE,  # writes skims: needs every block's trips
+    }
+    said = "\n".join(plan.lines())
+    assert "before the loop: 1 steps together, once" in said
+    assert "part 1 together: 0 steps" in said and "part 2 in blocks: from travel.tour_mode to" in said
+    assert "once a pass, after the blocks: travel.assign" in said
 
 
-def test_a_step_that_reads_what_stage_3_adds_up_is_refused(tmp_path):
-    project = city_project(tmp_path)
-    travel = project / "packages" / "travel"
-    text = (travel / "package.yaml").read_text()
-    # a step that writes a column reads the matrices the od_matrices step adds up over the blocks: it runs in a block
-    assert "    writes: []\n" in text
-    (travel / "package.yaml").write_text(text.replace("    writes: []\n", "    writes: [tours.period]\n"))
+def again_model(project):
+    """A second mode choice (models/mode_again.yaml), for a step the test city's travel package does not have."""
+    models = project / "packages" / "travel" / "models"
+    (models / "mode_again.yaml").write_text((models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again"))
+
+
+def test_a_block_step_after_a_step_that_runs_once_is_refused(tmp_path):
+    project = copy_loop(tmp_path / "city")
+    package = project / "packages" / "travel" / "package.yaml"
+    text = package.read_text()
+    # a model after the road assignment would run in blocks, before the assignment it reads
+    again_model(project)
+    package.write_text(text + "        - model: models/mode_again.yaml\n")
     plan = plan_of(project)
-    assert any("reads od_matrices.demand" in p and "part 3" in p for p in plan.problems), plan.problems
+    assert any("runs in blocks but comes after travel.assign" in p for p in plan.problems), plan.problems
+
+
+SECOND_LOOP = """  - loop:
+      name: second
+      max_iterations: 2
+      steps:
+        - model: models/mode_again.yaml
+        - od_matrices:
+            name: demand_again
+            from: tours
+            mode: mode_again
+            origin: home_zone
+            destination: dest_zone
+            period: period
+            classes: supply.yaml#classes
+"""
+
+
+def two_loops(project):
+    """The test city's loop, and a second loop after it: blocks run one."""
+    again_model(project)
+    package = project / "packages" / "travel" / "package.yaml"
+    package.write_text(package.read_text() + SECOND_LOOP)
+    return project
+
+
+def test_two_loops_after_part_1_are_refused_naming_both(tmp_path):
+    plan = plan_of(two_loops(copy_loop(tmp_path / "city")))
+    assert any("'demand_supply' and 'second'" in p and "one loop" in p for p in plan.problems), plan.problems
 
 
 def test_stage_1_making_tours_is_said_plainly(tmp_path):
@@ -228,13 +275,15 @@ def test_blocks_do_not_go_with_workers_or_checkpoints(tmp_path, capsys):
     assert "at least 1" in capsys.readouterr().out
 
 
-def test_a_loop_in_blocks_stops_the_command_before_it_runs(tmp_path, capsys):
+@pytest.mark.slow
+def test_a_run_with_a_loop_in_blocks_says_its_passes(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = copy_loop(tmp_path / "city")
-    assert main(["run", str(project), "--blocks", "2", "--no-compile"]) == 1
+    assert main(["run", str(project), "--blocks", "2", "--no-compile"]) == 0
     said = capsys.readouterr().out
-    assert "blocks cannot run this project, so nothing was run" in said and "demand_supply" in said
+    assert "-> pass 1, part 2 in blocks" in said and "pass 1 done in" in said and "the demand has settled" in said
+    assert "pass 1, block 2 of 2 done" in said and "in 2 blocks, 2 at once" not in said
 
 
 def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
@@ -247,8 +296,9 @@ def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
     lines = said.splitlines()
     assert any(l.strip().startswith("part 3 put off") and "travel.note" in l for l in lines)
     assert any(l.strip().startswith("part 2 in blocks") and "travel.tour_mode" in l for l in lines)
-    assert main(["lint", str(copy_loop(tmp_path / "loop")), "--blocks"]) == 1
-    assert "demand_supply" in capsys.readouterr().out
+    assert main(["lint", str(copy_loop(tmp_path / "loop")), "--blocks"]) == 0
+    said = capsys.readouterr().out
+    assert "loop 'demand_supply'" in said and "once a pass" in said
 
 
 # ------------------------------------------------------------------ the parts
@@ -333,3 +383,143 @@ def test_a_block_loads_its_share_of_a_saved_world_and_the_shares_are_the_world(t
         assert set(tour_persons["person"].to_list()) <= set(persons["person_id"].to_list())
     # the zones, which are not households' own, are whole in every share
     assert all(w.snapshot().raw("zones").height == shares[0].snapshot().raw("zones").height for w in shares)
+
+
+# ------------------------------------------------------------------ a loop in blocks: passes of parts
+WORK_LOCATION = """model: work_location
+unit: persons
+alternatives_from: zones
+coefficients: work_location.csv
+sample: {size: 4, spec: work_location_sample.yaml}
+shadow_price:
+  segment: chooser.has_licence
+  target: WORK_TARGET
+alternatives: [zone]
+utilities:
+  - log(1 + WORK_TARGET)
+  - p.cbd * dest.is_cbd
+availability:
+  zone: WORK_TARGET > 0
+""".replace("WORK_TARGET", "(20 + 100 * dest.is_cbd)")
+WORK_LOCATION_SAMPLE = (
+    WORK_LOCATION.split("sample:")[0]
+    + "alternatives: [zone]"
+    + WORK_LOCATION.split("alternatives: [zone]")[1]
+).replace("model: work_location\n", "model: work_location_sample\n").replace(
+    "shadow_price:\n  segment: chooser.has_licence\n  target: (20 + 100 * dest.is_cbd)\n", ""
+)
+LOOP_WITH_PART_1 = """package: travel
+description: a work location with shadow prices, then the tours' modes, in a demand and supply loop
+steps:
+  - loop:
+      name: demand_supply
+      max_iterations: 12
+      until: {demand_change: 0.05}
+      steps:
+        - use: activitysim.workplace_location
+          spec: models/work_location.yaml
+          with: {shadow_pricing: {method: %(method)s, max_iterations: 8, target_threshold: 0}}
+        - python: steps.make_tours
+          description: one work tour per worker
+          reads: [persons]
+          writes: [tours]
+        - model: models/tour_mode.yaml
+          as: tour_mode
+        - od_matrices:
+            from: tours
+            mode: tour_mode
+            origin: home_zone
+            destination: dest_zone
+            period: period
+            classes: supply.yaml#classes
+        - python: steps.assign
+          description: car time to a zone rises with the cars arriving there
+          reads: [od_matrices.demand]
+          writes: [skims.car_time]
+  - od_matrices:
+      name: all_trips
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: steps.note
+    description: writes the trips of all the households to a file
+    reads: [od_matrices.all_trips]
+    writes: []
+"""
+
+
+def loop_with_part_1(tmp_path, method="ctramp"):
+    """The test city's loop with a shadow priced work location first in it, and trip matrices and a note after it."""
+    from test_workers import NOTE
+
+    project = copy_loop(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    (travel / "package.yaml").write_text(LOOP_WITH_PART_1 % {"method": method})
+    (travel / "models" / "work_location.yaml").write_text(WORK_LOCATION)
+    (travel / "models" / "work_location_sample.yaml").write_text(WORK_LOCATION_SAMPLE)
+    (travel / "models" / "work_location.csv").write_text("name,index,value\ncbd,,0.4\n")
+    with (travel / "steps.py").open("a") as f:
+        f.write(NOTE.replace("step.matrices(\"demand\")", "step.matrices(\"all_trips\")"))
+    return project
+
+
+def check_loop_run(one, many, tables):
+    """A run of a loop in blocks is the run of one process: the loop's rows, the choices and the tables."""
+    assert_frame_equal(one.log.loops, many.log.loops)
+    assert_frame_equal(one.log.demand.sort(one.log.demand.columns), many.log.demand.sort(many.log.demand.columns))
+    for table, key in tables:
+        assert_frame_equal(one.world.snapshot().raw(table).sort(key), many.world.snapshot().raw(table).sort(key))
+    assert [v["iteration"] for v in many.world.skim_catalog.version_records()] == [
+        v["iteration"] for v in one.world.skim_catalog.version_records()
+    ]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("blocks_at_once", [(1, 1), (3, 2)])
+def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
+    n, k = blocks_at_once
+    project = copy_loop(tmp_path / "city")
+    one = whole_run(project, tmp_path / "one")
+    outcome = blocks.run(project, None, plan_of(project), n, k, out=tmp_path / "many", quiet=True)
+    many = load(tmp_path / "many")
+    assert outcome.loop_passes == len(one.log.loops) > 2 and outcome.rows == one.log.count() > 1000
+    check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    assert_frame_equal(
+        one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
+    )
+    for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
+    for gone in ("stage1", "passes", "tail", "blocks"):
+        assert not (tmp_path / "many" / gone).exists()
+    # one saved skim version per pass the catalog keeps, inside the run's own folder
+    assert all((tmp_path / "many" / v["folder"]).is_dir() for v in many.world.skim_catalog.version_records())
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("method", ["ctramp", "simulation"])
+@pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 2)])
+def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process(tmp_path, method, blocks_at_once):
+    n, k = blocks_at_once
+    project = loop_with_part_1(tmp_path, method)
+    plan = plan_of(project)
+    assert not plan.problems, plan.problems
+    assert [str(s) for s in plan.steps_in(blocks.TOGETHER, "in")] == ["travel.work_location"]
+    assert [str(s) for s in plan.steps_in(blocks.BLOCKS, "after")] == ["travel.od_matrices.all_trips"]
+    one = whole_run(project, tmp_path / "one")
+    outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
+    many = load(tmp_path / "many")
+    assert outcome.loop_passes == len(one.log.loops) >= 2 and outcome.rows == one.log.count() > 1000
+    check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    for model in ("work_location", "tour_mode"):
+        a, b = one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option")
+        assert a.height == b.height > 0, model
+        assert_frame_equal(a, b)
+    prices = pl.read_parquet(tmp_path / "one" / "state" / "shadow_prices" / "work_location.parquet")
+    assert_frame_equal(
+        prices, pl.read_parquet(tmp_path / "many" / "state" / "shadow_prices" / "work_location.parquet")
+    )
+    # the steps after the loop saw every household's trips, on the last pass's skims
+    assert (tmp_path / "many" / "note.txt").read_text().split() == (tmp_path / "one" / "note.txt").read_text().split()

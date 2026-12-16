@@ -53,7 +53,9 @@ def needed(
                 for r in world.derived_reads(entity, c):
                     if r.startswith("rows:"):
                         add(r[5:], set())
-                    elif not r.startswith("link:"):
+                    elif r.startswith("link:"):
+                        add(r[5:].partition(".")[0], set())  # the table that holds the link: its links come with it
+                    else:
                         ent, _, col = r.partition(".")
                         add(ent, {col})
             else:
@@ -77,9 +79,22 @@ def needed(
     return want, frozenset(copied)
 
 
-def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict], saving: bool) -> dict:
+def finish(
+    folder: Path,
+    job: Job,
+    plan: Plan,
+    first: dict,
+    results: list[dict],
+    saving: bool,
+    *,
+    before: list[Path] | None = None,
+    parts: list[Path] | None = None,
+    looped=None,
+) -> dict:
     """Put the parts together in `folder` (the saved run when --out gave one), then do what blocks left for
-    the whole. Returns the memory this process held at its peak."""
+    the whole. Returns the memory this process held at its peak.
+    before, parts: the saves whose choices were made before the parts began, and the parts (blocks) themselves; a run
+    in blocks has part 1's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes)."""
     from .progress import memory
     from .project import Project, ProjectDecl
 
@@ -88,13 +103,19 @@ def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict],
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the parts ran
     stage1 = folder / "stage1"
-    parts = [block_folder(folder, r) / "save" for r in range(len(results))]
+    if parts is None:
+        parts = [block_folder(folder, r) / "save" for r in range(len(results))]
+    before = [stage1] if before is None else before
     run_dir = folder if saving else None
     if saving:
-        meta = merge(parts, folder, declarations, partitioned_entities(declarations), before=[stage1])
-        merge_skipped([stage1, *parts], folder)
-        _steps(stage1, parts, folder)
-        skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
+        meta = merge(parts, folder, declarations, partitioned_entities(declarations), before=before)
+        if looped is None:
+            merge_skipped([stage1, *parts], folder)
+            _steps(stage1, parts, folder)
+            skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
+        else:
+            _looped_files(looped, meta, folder)
+            skipped = len(looped.skipped_ids)
         meta["skipped"] = {
             "households": skipped,
             "share": skipped / first["skip_total"] if first["skip_total"] else 0.0,
@@ -115,7 +136,15 @@ def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict],
     if not saving:  # the first stage's save was a checkpoint: it has run nothing of what is left
         project._upto = None
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
+    if looped is not None:
+        project._matrices.update(looped.averages)  # what the loop's last pass left for the steps that read it
+        for row in looped.rows:
+            project.log.record_loop(run=project.run_id, loop=plan.loop.name, **row)
+        for average in looped.averages.values():
+            project.log.record_demand(project.run_id, average)
     for planned in plan.in_stage(BLOCKS):
+        if plan.loop is not None and plan.loop.holds(planned.position):
+            continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
         step = loaded.packages[planned.package].steps[planned.index]
         if step.kind == OD_MATRICES:
             shares = [OdMatrices.load(p / "sums" / f"{step.target}.npz") for p in parts]
@@ -130,8 +159,8 @@ def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict],
     peak = memory().peak
     del project
     if saving:
-        shutil.rmtree(folder / "blocks", ignore_errors=True)
-        shutil.rmtree(stage1, ignore_errors=True)
+        for name in ("blocks", "stage1", "passes", "tail"):
+            shutil.rmtree(folder / name, ignore_errors=True)
         if not outputs.saved_run:  # as a run on one process leaves it: the small tables only
             here = Layout(folder)
             shutil.rmtree(here.world, ignore_errors=True)
@@ -139,6 +168,27 @@ def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict],
                 shutil.rmtree(here.log / kind, ignore_errors=True)
             (here.log / "models.json").unlink(missing_ok=True)
     return {"peak": peak}
+
+
+def _looped_files(looped, meta: dict, folder: Path) -> None:
+    """What the passes of a loop kept for the saved run: the households skipped, the rows of every step, and the skim
+    versions the last pass left (in the run's own folder, named from it)."""
+    if looped.skipped:
+        Layout(folder).results.mkdir(parents=True, exist_ok=True)
+        pl.concat(looped.skipped).write_parquet(Layout(folder).results / "skipped_households.parquet")
+    if looped.steps:
+        pl.concat(looped.steps, how="diagonal_relaxed").write_csv(folder / "steps.csv")
+    meta["state"]["upto"] = None  # the parts stopped before the steps after the loop; the run did not
+    inside = folder.resolve()
+    meta["state"]["skim_versions"] = [
+        {
+            **v,
+            "folder": runs.relative_to(Path(v["folder"]), folder)
+            if Path(v["folder"]).resolve() == inside or inside in Path(v["folder"]).resolve().parents
+            else v["folder"],
+        }
+        for v in looped.versions
+    ]
 
 
 def _steps(stage1: Path, parts: list[Path], out: Path) -> None:
