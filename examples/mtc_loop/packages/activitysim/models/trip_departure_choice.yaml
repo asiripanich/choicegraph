@@ -2,7 +2,7 @@
 # an alternative to trip_scheduling, used by projects that swap it in. Converted from ARC's
 # trip_departure_choice.csv (columns outbound and inbound, here the index out and in of
 # each coefficient) and trip_departure_choice_preprocessor.csv. Each trip between a leg's
-# first and last scores every number of hours at the stop before it; the kind adds up a
+# first and last computes utilities for every number of hours at the stop before it; the kind adds up a
 # leg's trips for each split of the leg's hours (see the kind's description). ARC's row
 # that marks too many hours compares them with the hours out for trips back as well; kept.
 model: trip_departure_choice

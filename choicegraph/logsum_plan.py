@@ -1,7 +1,7 @@
 """A model's logsum as a plan a backend can compile: the spec-to-plan half of the
 compiled logsums.
 
-A location model scores a mode choice logsum for every chooser and sampled zone. The
+A location model computes utilities for a mode choice logsum for every chooser and sampled zone. The
 NumPy engine evaluates the mode model term by term on arrays of those pairs; a compiled
 kernel loops over the pairs instead, reads each skim once and writes one logsum. This
 module turns a spec into the plan such a kernel follows and makes the arrays it reads.
@@ -13,11 +13,11 @@ Every value in a utility is sorted by what it varies with:
 * row   : the chooser only (chooser columns, related tables, the origin zone, a
           parameter indexed by data). The NumPy engine evaluates these once per
           chooser, so text columns and parameter lookups stay there.
-* zone  : the zone being scored only (dest.<column>). Evaluated once per zone.
+* zone  : the zone being computed only (dest.<column>). Evaluated once per zone.
 * skim  : one cell of one matrix, for the pair's origin and destination.
 * pair  : anything that mixes those. Only these are compiled.
 
-The zone being scored is the pair's destination (`varies="dest"`, the plan of a location
+The zone being computed is the pair's destination (`varies="dest"`, the plan of a location
 model's tour mode logsum) or its origin (`varies="orig"`: the logsum from each drawn zone
 back to the chooser's own destination, a trip destination model's return leg). With the
 origin varying, orig.<column> and the chooser's origin column are the zone values, dest.
@@ -27,7 +27,7 @@ along the chooser's fixed zone; the arithmetic is the same.
 The plan keeps the NumPy engine's order of work (terms in spec order, the same sums for
 the nests), so a kernel gives the engine's logsums to rounding.
 
-Not planned (the engine then scores the model with NumPy): a model with
+Not planned (the engine then computes utilities for the model with NumPy): a model with
 alternatives_from, a sample or logsums of its own, legs through a third zone (dp., ov.
 and the like), alt. columns, and text that a pair-level expression would have to read.
 """
@@ -47,7 +47,7 @@ from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from .spec import ChoiceModel, Ref, _index_nodes, _is_param_leaf
 
 # The skim legs a kernel reads: namespace -> (from, to, period). An end is "alt", the zone
-# being scored (a logsum's pair, a model's alternative), or the name of a chooser's zone
+# being computed (a logsum's pair, a model's alternative), or the name of a chooser's zone
 # column in the spec's od: (orig, primary, via, dest). The period is the od: key that
 # names it, period (outbound) or back_period (return).
 ALT_END = "alt"
@@ -98,7 +98,7 @@ class LogsumPlan:
     """What a backend compiles, and what `inputs` evaluates for it."""
 
     model: str
-    varies: str = "dest"  # the od: end the zone being scored takes: dest, or orig for a logsum from the zone
+    varies: str = "dest"  # the od: end the zone being computed takes: dest, or orig for a logsum from the zone
     rows: list[ast.AST] = field(default_factory=list)  # one value per chooser
     zones: list[ast.AST] = field(default_factory=list)  # one value per destination zone
     legs: list[Leg] = field(default_factory=list)
@@ -362,7 +362,7 @@ def plan_logsums(spec: ChoiceModel, varies: str = "dest") -> LogsumPlan:
 
 def varies_for(sub: ChoiceModel, given: dict, id_column: str | None = None) -> str | None:
     """ "orig" when a parent's logsum_inputs `given` for sub-model `sub` set only the sub-model's
-    origin column to the zone being scored (alt.<id_column>), so its logsum from each zone is
+    origin column to the zone being computed (alt.<id_column>), so its logsum from each zone is
     planned with the origin varying; else None. Without id_column any alternatives column fits."""
     orig = sub.od.get("orig")
     if not (isinstance(orig, Ref) and orig.ns == "chooser" and set(given) == {orig.name}):

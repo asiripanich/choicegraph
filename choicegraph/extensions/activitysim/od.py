@@ -8,7 +8,7 @@ read the origin with `orig.x`, the origin-destination skims with `od.x` and the 
 mode logsum from that origin; each tour then chooses among every (origin, destination)
 pair. With `sample:` the pairs are sampled as ActivitySim does: the sample model is run
 for every origin, each tour draws sample.size pairs from all of them at once, and the
-model scores the drawn pairs only, each with the correction for how often it was drawn.
+model computes utilities for the drawn pairs only, each with the correction for how often it was drawn.
 
 The origins are the zones where the zones column `origins` is true or above 0 (SANDAG's
 ORIG_FILTER, original_MAZ > 0, as a zones column). The choice sets the tours' links

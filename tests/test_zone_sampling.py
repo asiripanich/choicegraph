@@ -115,7 +115,7 @@ def test_draws_depend_only_on_the_chooser(ctx):
     assert whole.equals(chunked)
 
 
-def test_the_sample_model_scores_like_choosers_once(ctx, monkeypatch):
+def test_the_sample_model_computes_like_choosers_once(ctx, monkeypatch):
     """The sample model reads the home zone and the period: it is bound to one chooser of
     each pair of them, in blocks, and every chooser still draws their own sample."""
     from choicegraph import engine
@@ -125,20 +125,20 @@ def test_the_sample_model_scores_like_choosers_once(ctx, monkeypatch):
     tours = ctx.table("tours")
     pairs = tours.select("home_zone", "period").n_unique()
     assert pairs < tours.height / 10
-    scored = []
+    computed = []
     real = engine.CompiledModel.bind
 
     def bind(self, ctx, choosers=None, **kw):
         if self.spec.name == "place_sample":
-            scored.append(choosers.height)
+            computed.append(choosers.height)
         return real(self, ctx, choosers, **kw)
 
     monkeypatch.setattr(engine.CompiledModel, "bind", bind)
     whole = model.bind(ctx, draws=draws)
-    assert scored == [pairs]
+    assert computed == [pairs]
     monkeypatch.setattr(engine, "SAMPLE_BLOCK_MB", 0)  # a block of one group
     blocks = model.bind(ctx, draws=draws)
-    assert scored[1:] == [1] * pairs
+    assert computed[1:] == [1] * pairs
     alone = [model.bind(ctx, tours[i : i + 1], draws=draws) for i in (0, 7, 2999)]
     for b in (blocks, *alone):
         rows = [0, 7, 2999] if b is blocks else np.flatnonzero(np.isin(whole.ids, b.ids))
@@ -148,31 +148,33 @@ def test_the_sample_model_scores_like_choosers_once(ctx, monkeypatch):
     assert np.array_equal(blocks.drawn, whole.drawn)
 
 
-def test_a_run_in_chunks_scores_each_group_once(ctx, monkeypatch):
-    """Between chunks the sample model's rows are kept, so a group is scored in the first
+def test_a_run_in_chunks_computes_each_group_once(ctx, monkeypatch):
+    """Between chunks the sample model's rows are kept, so a group has its utilities computed in the first
     chunk that holds one of its choosers. The choices are those of one chunk."""
     from choicegraph import engine
 
     model = compile_model(_dest(PLACE, sample=3), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
     pairs = ctx.table("tours").select("home_zone", "period").n_unique()
-    scored = []
+    computed = []
     real = engine.CompiledModel.bind
 
     def bind(self, ctx, choosers=None, **kw):
         if self.spec.name == "place_sample":
-            scored.append(choosers.height)
+            computed.append(choosers.height)
         return real(self, ctx, choosers, **kw)
 
     monkeypatch.setattr(engine.CompiledModel, "bind", bind)
     whole = model.simulate(ctx, RandomStreams(9))
-    assert scored == [pairs]
-    del scored[:]
+    assert computed == [pairs]
+    del computed[:]
     assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
-    assert sum(scored) == pairs and len(scored) <= 6
-    del scored[:]
-    monkeypatch.setattr(engine, "SAMPLE_BLOCK_MB", 0)  # no room to keep a row: every chunk scores its groups
+    assert sum(computed) == pairs and len(computed) <= 6
+    del computed[:]
+    monkeypatch.setattr(
+        engine, "SAMPLE_BLOCK_MB", 0
+    )  # no room to keep a row: every chunk computes utilities for its groups
     assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
-    assert sum(scored) > 3 * pairs
+    assert sum(computed) > 3 * pairs
 
 
 def test_a_sampled_model_needs_draws_and_a_destination_model(ctx):

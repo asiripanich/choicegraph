@@ -1,15 +1,15 @@
-"""Which engine scored what: the compiled kernel or the NumPy reference.
+"""Which engine computed what: the compiled kernel or the NumPy reference.
 
-A model that has no kernel, or whose data a kernel cannot read, is scored in NumPy, which
+A model that has no kernel, or whose data a kernel cannot read, has its utilities computed in NumPy, which
 gives the same numbers more slowly. That used to happen silently. A project wraps each model
-step in `collecting()`; the engine reports into it as it scores, and the step's row in
+step in `collecting()`; the engine reports into it as it computes, and the step's row in
 `steps.csv` (core/progress.py) shows what came of it:
 
     engine        kernel: every bind a kernel was asked for ran in it; mixed: some did and
                   at least one was refused (kernel_note says why); numpy: none did;
-                  empty for a step that scores nothing
-    kernel_pairs  rows (or chooser x alternative pairs) a kernel scored
-    numpy_pairs   rows NumPy scored, for want of a kernel or because there were too few to pay
+                  empty for a step that computes no utilities
+    kernel_pairs  rows (or chooser x alternative pairs) a kernel computed
+    numpy_pairs   rows NumPy computed, for want of a kernel or because there were too few to pay
     kernel_note   why a kernel was refused, from the last refusal of each sub-model
 
 `collecting(require=True)` (run option `kernels=require`) turns a refusal into an error naming
@@ -17,7 +17,7 @@ the model and the reason, for tests and benchmarks that must not fall back. A mo
 to be worth a kernel is not a refusal: its rows count as `numpy_pairs`, so the share stays
 visible, but they do not change the `engine` label, which only a refusal does.
 
-Every kernel reports through `scored`, so later kernels (utilities, not only logsums) show up
+Every kernel reports through `computed`, so later kernels (utilities, not only logsums) show up
 in the same columns. Outside `collecting()` nothing is counted and nothing is required.
 """
 
@@ -37,7 +37,7 @@ class KernelRefused(DataError):
 
 @dataclass
 class Report:
-    """What the engines scored in one step: rows by kernel and by NumPy, per model."""
+    """What the engines computed in one step: rows by kernel and by NumPy, per model."""
 
     require: bool = False
     kernel: dict[str, int] = field(default_factory=dict)
@@ -74,7 +74,7 @@ _REPORT: ContextVar[Report | None] = ContextVar("kernel_report", default=None)
 
 @contextmanager
 def collecting(require: bool = False) -> Iterator[Report]:
-    """Collect what the engines score inside the block."""
+    """Collect what the engines compute inside the block."""
     report = Report(require)
     token = _REPORT.set(report)
     try:
@@ -83,8 +83,8 @@ def collecting(require: bool = False) -> Iterator[Report]:
         _REPORT.reset(token)
 
 
-def scored(model: str, n: int, kernel: bool) -> None:
-    """n rows of `model` were scored by its kernel or, if kernel is false, by NumPy."""
+def computed(model: str, n: int, kernel: bool) -> None:
+    """n rows of `model` have their utilities computed by its kernel or, if kernel is false, by NumPy."""
     report = _REPORT.get()
     if report is not None and n:
         counts = report.kernel if kernel else report.numpy

@@ -835,7 +835,7 @@ def _leaves(value) -> list:
 
 
 def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases, detail, seen=()) -> None:
-    """Each logsum.<name> a spec reads names its spec under logsums:; that model scores
+    """Each logsum.<name> a spec reads names its spec under logsums:; that model computes utilities for
     the same choosers, so its chooser columns are checked on them too."""
     wanted = {r.name for r in model.requires() if r.ns == "logsum"}
     _note_utilities_without_kernel(g, where, model)
@@ -868,7 +868,7 @@ def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases
 
 def _note_utilities_without_kernel(g, where, model: ChoiceModel) -> None:
     """Say, from the spec alone, what a model over an alternatives table does not give its
-    kernel: no plan at all (a run scores it in NumPy and stops under kernels=require), or the
+    kernel: no plan at all (a run computes its utilities in NumPy and stops under kernels=require), or the
     expressions NumPy works out for the kernel (a sub-model's logsum, a timetable feature, a
     comparison of text), which a spec author may want to know are not compiled."""
     if not model.alternatives_from:
@@ -879,7 +879,7 @@ def _note_utilities_without_kernel(g, where, model: ChoiceModel) -> None:
     try:
         plan = plan_utilities(model)
     except NotPlanned as exc:
-        note = f"{where} {model.name}: no utility kernel plan, so NumPy scores it: {exc}"
+        note = f"{where} {model.name}: no utility kernel plan, so NumPy computes its utilities: {exc}"
     else:
         if not plan.givens:
             return
@@ -890,20 +890,20 @@ def _note_utilities_without_kernel(g, where, model: ChoiceModel) -> None:
 
 def _note_without_kernel(g, where, model: ChoiceModel, name: str, sub: ChoiceModel) -> None:
     """Say, from the specs alone, when a sub-model whose logsum a model reads has no
-    kernel plan: a run then scores it in NumPy, shows engine numpy in steps.csv with this
+    kernel plan: a run then computes its utilities in NumPy, shows engine numpy in steps.csv with this
     reason, and stops under --option kernels=require."""
     from ..logsum_plan import NotPlanned, plan_logsums
 
     try:
         plan_logsums(sub)
     except NotPlanned as exc:
-        note = f"{where} {model.name}: logsum.{name} has no kernel plan, so NumPy scores it: {exc}"
+        note = f"{where} {model.name}: logsum.{name} has no kernel plan, so NumPy computes its utilities: {exc}"
         if note not in g.notes:
             g.notes.append(note)
 
 
 def _check_sample(g, decl, t: Touched, where, model: ChoiceModel, made, aliases, detail) -> None:
-    """A sample model scores the same choosers, so its columns are checked on them too."""
+    """A sample model computes utilities for the same choosers, so its columns are checked on them too."""
     if not model.sample:
         return
     try:
