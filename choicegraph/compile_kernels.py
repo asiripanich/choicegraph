@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from . import logsum_numba, utility_numba
-from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums, varies_for
-from .spec import Ref
+from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums, varies_for, worth_a_row_kernel
+from .spec import ChoiceModel, Ref
 from .utility_plan import UtilityPlan, plan_utilities
 
 MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
@@ -30,7 +30,8 @@ MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
 
 @dataclass
 class Kernel:
-    """One kernel to build, and the models whose utilities it computes: their logsums (a LogsumPlan) or their
+    """One kernel to build, and the models whose utilities it computes: their logsums or their own
+    utilities, when they have named alternatives (a LogsumPlan: one function does both), or their
     utilities over a table of alternatives (a UtilityPlan)."""
 
     plan: LogsumPlan | UtilityPlan
@@ -80,14 +81,20 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
 
     def computed(name: str, model: object, sample: bool = False) -> None:
         spec = getattr(model, "spec", None)
-        if spec is not None and getattr(spec, "alternatives_from", None):  # the utilities of a table
-            try:
+        if not isinstance(spec, ChoiceModel):  # an extension's own model (a joint model) computes itself
+            return
+        try:
+            if getattr(spec, "alternatives_from", None):  # the utilities of a table
                 plan = plan_utilities(spec)
                 add(name, plan)
                 if sample and not plan.givens:  # a sample model draws in a kernel of its own
                     add(name, plan, sample=True)
-            except NotPlanned as exc:
-                refused.setdefault(name, str(exc))
+            else:  # named alternatives: the model itself is chosen from
+                row_plan = plan_logsums(spec)
+                if worth_a_row_kernel(row_plan):
+                    add(name, row_plan)
+        except NotPlanned as exc:
+            refused.setdefault(name, str(exc))
 
     def walk(parent: str, given: dict, submodels: dict[str, CompiledModel]) -> None:
         for name, sub in submodels.items():
