@@ -1,13 +1,16 @@
 """School escorting: the participants step and the three MTC specs."""
 
+import re
 import types
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph import compile_model, load_spec
+from choicegraph import compile_model, load_spec, parse_spec
+from choicegraph.data import DataContext
 from choicegraph.extensions.activitysim import escorting
 from choicegraph.spec import SpecError
 
@@ -73,3 +76,77 @@ def test_mtc_specs_compile(stage):
     model = load_spec(MODELS / f"school_escorting_{stage}.yaml")
     assert model.alternatives_from == "escort_alts"
     compile_model(model)
+
+
+def _inbound_availability(text: str, **chooser) -> np.ndarray:
+    """The inbound availability text bound to one household: a (157,) mask over escort_alts."""
+    alts = pl.read_csv(MODELS / "school_escorting_alts.csv", comment_prefix="#").drop("Description")
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "households",
+            "alternatives_from": "escort_alts",
+            "alternatives": ["alt"],
+            "utilities": ["alt.nbundles"],
+            "availability": {"alt": text},
+        }
+    )
+    columns = set(re.findall(r"chooser\.(\w+)", text))
+    # a household whose two chauffeurs are workers at home, every other clause passing
+    row = dict.fromkeys(columns, 0) | {
+        "num_children_going_to_school": 3,
+        "num_potential_chauffeurs": 2,
+        "cdap_chauf1": "M",
+        "cdap_chauf2": "M",
+        "ptype_chauf1": 1,
+        "ptype_chauf2": 1,
+        "avail_multiple_bundles": True,
+    }
+    row |= chooser
+    hh = pl.DataFrame({"household_id": [1], **{k: [v] for k, v in row.items()}})
+    ctx = DataContext({"households": hh, "escort_alts": alts}, {"households": "household_id", "escort_alts": "Alt"})
+    empty = pl.DataFrame({"name": [], "value": []}, schema={"name": pl.String, "value": pl.Float64})
+    return compile_model(spec, empty).bind(ctx)._accumulate()[1][0]
+
+
+def test_inbound_pure_escort_cannot_end_before_the_same_chauffeurs_ride_share():
+    """Household 2612751 on full MTC: a ride share stretches the chauffeur's work tour to the later
+    school end (19), so the pure escort that ends at 18 sat inside it and had no window."""
+    source = load_spec(MODELS / "school_escorting_inbound.yaml").alternatives[0].available.source
+    clauses = [
+        f"not ((alt.chauf{i} == {ride} and alt.chauf{j} == {pure})"
+        f" and chooser.pref_depart_time_school{j} < chooser.pref_depart_time_school{i})"
+        for ride, pure in ((1, 2), (3, 4))
+        for i in (1, 2, 3)
+        for j in (1, 2, 3)
+        if i != j
+    ]
+    assert len(clauses) == 12
+    assert all(c in source for c in clauses)
+    without = source
+    for c in clauses:
+        without = without.replace(f" and ({c})", "")
+    assert len(without) < len(source)
+    # child 1 rides along to a school that ends at 19 (the chauffeur works until 16, then 134 minutes away),
+    # children 2 and 3 are pure-escort candidates with school ends at 18
+    household = {
+        "pref_depart_time_chauf1": 16,
+        "pref_depart_time_chauf2": 16,
+        "time_mand1_to_school1": 134,
+        "time_mand2_to_school1": 134,
+        "pref_depart_time_school1": 19,
+        "pref_depart_time_school2": 18,
+        "pref_depart_time_school3": 18,
+    }
+    alts = pl.read_csv(MODELS / "school_escorting_alts.csv", comment_prefix="#")
+    chauf = alts.select("chauf1", "chauf2", "chauf3").to_numpy()
+    before, after = _inbound_availability(without, **household), _inbound_availability(source, **household)
+    removed = before & ~after
+    assert removed.any() and not (after & ~before).any()
+    for c in chauf[removed]:  # child 1 (school ends last) rides with a chauffeur who also pure-escorts child 2 or 3
+        assert (c[0], c[1]) in ((1, 2), (3, 4)) or (c[0], c[2]) in ((1, 2), (3, 4))
+    # the pure escort ending at 18 beside the ride share ending at 19 is out; the same hour is allowed
+    out = [(r.tolist()) for r in chauf[removed]]
+    assert [1, 2, 0] in out
+    same = household | {"pref_depart_time_school2": 19, "pref_depart_time_school3": 19}
+    assert np.array_equal(_inbound_availability(without, **same), _inbound_availability(source, **same))

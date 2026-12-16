@@ -57,6 +57,23 @@ TOUR_RE = re.compile(
     r"reindex\(tours\[\(tours\.(tour_type|tour_category) == '(school|mandatory)'\) & \(tours\.tour_num == (\d)\)\]"
     r"\.set_index\('person_id'\)\.(start|end), (df\.\w+)\)"
 )
+# choicegraph's addition to the inbound availability, which ActivitySim's configs lack: a chauffeur can't
+# pure-escort a child whose school ends before the end of the child she ride-shares (see INBOUND_NOTE).
+INBOUND_ESCORT_RULE = "".join(
+    f" and not ((alt.chauf{i} == {ride} and alt.chauf{j} == {pure})"
+    f" and chooser.pref_depart_time_school{j} < chooser.pref_depart_time_school{i})"
+    for ride, pure in ((1, 2), (3, 4))
+    for i in (1, 2, 3)
+    for j in (1, 2, 3)
+    if i != j
+)
+INBOUND_NOTE = [
+    "choicegraph addition, not in ActivitySim's prototype_mtc_extended: the last 12 clauses of alt: keep a chauffeur's",
+    "pure escort from ending before her ride share (same chauffeur, a child whose school ends earlier). The ride share",
+    "stretches her work tour to the later school end, so the pure escort would sit inside it and non-mandatory",
+    "scheduling would find no window for it (household 2612751 on full MTC). Strictly earlier: a pure escort that ends",
+    "in the same hour as the ride share can still be the zero-length tour at that hour.",
+]
 FILLNA_RE = re.compile(r"\.fillna\(persons\[persons\.\w+ > 0\]\.\w+\.mode\(\)\[0\]\)")
 SKIM_RE = re.compile(r"skim_dict\.lookup\(([^,]+), ([^,]+), \('(\w+)', '(\w+)'\)\)")
 MOD_RE = re.compile(r"\b(?:df\.)?(chauf\d) % 2 == ([01])")
@@ -199,6 +216,8 @@ def stage_spec(cfg: Path, stage: str, settings: dict, out: Path, source: str) ->
     if got.skipped:
         raise SystemExit(f"{model}: rows not converted: {got.skipped}")
     spec = got.yaml
+    if stage == "inbound":
+        spec["availability"]["alt"] += INBOUND_ESCORT_RULE
     texts = [str(t) for t in spec["utilities"]]
     texts += list((spec.get("availability") or {}).values())
     formulas = derived | prev
@@ -219,6 +238,8 @@ def stage_spec(cfg: Path, stage: str, settings: dict, out: Path, source: str) ->
         "them on the way to their own tour (ride share, odd chauf) or as a trip of its own (pure",
         "escort, even chauf). ActivitySim's coef_unavail terms are the availability: conditions.",
     ]
+    if stage == "inbound":
+        head += INBOUND_NOTE
     body = {"model": model, "type": "mnl", "unit": "households", "alternatives_from": "escort_alts"}
     body["coefficients"] = f"{model}.csv"
     body["prepare"] = {"derived": {k: v for k, v in formulas.items() if k in keep}}
