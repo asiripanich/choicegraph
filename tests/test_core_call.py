@@ -1,24 +1,21 @@
 """cg.model(name): one model computed on the tables as they stand, and run_until to stop before it."""
 
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
-from citydata import CITY
+from citydata import CITY, copy_loop
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
-
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-LOOP = EXAMPLES / "travel_loop"
 
 
 @pytest.fixture(scope="module")
 def full_run(tmp_path_factory):
     """The travel loop run to the end: the choices a call must reproduce."""
-    cg = choicegraph.open(LOOP, households=150, run_dir=tmp_path_factory.mktemp("full_run"))
+    cg = choicegraph.open(
+        copy_loop(tmp_path_factory.mktemp("loop") / "loop"), households=150, run_dir=tmp_path_factory.mktemp("full_run")
+    )
     cg.simulate()
     return cg
 
@@ -26,7 +23,7 @@ def full_run(tmp_path_factory):
 @pytest.fixture()
 def stopped(tmp_path):
     """A fresh project stopped before tour_mode, a step inside the loop."""
-    cg = choicegraph.open(LOOP, households=150, run_dir=tmp_path)
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=150, run_dir=tmp_path / "run")
     cg.run_until("tour_mode")
     return cg
 

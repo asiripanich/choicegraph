@@ -19,7 +19,8 @@ What it has today:
   choice log that every model writes to (outputs are views of it, `explain()` says
   why), capacity balancing for any chooser (shadow, price or target), and loops that
   repeat demand and supply until they agree. A run is one year: one state of every
-  table, no history and no year in the project. `examples/travel_loop` runs it.
+  table, no history and no year in the project. `examples/mtc_loop` runs it on
+  ActivitySim's MTC example.
 - **A `choicegraph` command:** `lint`, `graph` (draws the model system as HTML,
   SVG, Mermaid, DOT or JSON), `run` and `explain`.
 
@@ -45,7 +46,7 @@ choicegraph/          the package (spec, data, engine, logsum kernels, rng, shad
 choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
 choicegraph/extensions/  packages that ship with choicegraph (found like any installed extension)
 tests/                pytest suite, with the specs and toy data it reads in tests/data and tests/toy_data.py
-examples/             the example projects (travel_loop, mtc_loop) and their scripts
+examples/             the example project (mtc_loop: ActivitySim's MTC example with a road assignment loop)
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
 benchmarks/skims/     skim file formats: why OMX is slow, and the skim store
 ```
@@ -107,19 +108,25 @@ Keep new tests to well under a second; mark anything slower.
 
 ## Running an example
 
+`examples/mtc_loop` is ActivitySim's prototype_mtc example (25 zones of San Francisco, 5,000
+households) with AequilibraE assigning the car trips, run one year until demand and supply
+agree. About 90 seconds on 4 cores. [Its README](examples/mtc_loop/README.md) has the data
+setup (an ActivitySim download and one 11 MB road network script); then:
+
 ```
-uv run python examples/travel_loop/choice_log_tour.py   # the choice log on a small city: what it keeps and how to query it
+uv sync --extra aequilibrae                       # Linux or Windows
+uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
 ```
 
 ## The command line
 
 ```
-choicegraph lint    examples/travel_loop                    # declarations, models, links, measures; no data loaded
-choicegraph graph   examples/travel_loop                    # Mermaid text to stdout
-choicegraph graph   examples/travel_loop -o travel.html     # an interactive page: stages open into steps
-choicegraph run     examples/travel_loop --out runs/travel  # one year, demand and supply until they agree
-choicegraph explain runs/travel tour_mode --shares
-choicegraph explain runs/travel tour_mode --shares --analytic --by period   # do the draws match the probabilities?
+choicegraph lint    examples/mtc_loop                       # declarations, models, links, measures; no data loaded
+choicegraph graph   examples/mtc_loop                       # Mermaid text to stdout
+choicegraph graph   examples/mtc_loop -o mtc.html           # an interactive page: stages open into steps
+choicegraph run     examples/mtc_loop --option data_dir=... --out runs/mtc_loop   # one year, demand and supply until they agree
+choicegraph explain runs/mtc_loop tour_mode_choice --shares
+choicegraph explain runs/mtc_loop tour_mode_choice --shares --analytic   # do the draws match the probabilities?
 ```
 
 Inside the repository, `uv run choicegraph ...` runs the command from the project's environment.

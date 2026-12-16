@@ -1,13 +1,13 @@
 """outputs: in project.yaml: the tables and columns a run writes, and whether it keeps
 the world and the choice log."""
 
-import shutil
 from pathlib import Path
 
 import polars as pl
 import pytest
 
 import choicegraph
+from citydata import copy_loop
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
 from choicegraph.core.graph import describe
@@ -17,8 +17,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 def project(tmp_path, outputs=""):
-    proj = tmp_path / "travel_loop"
-    shutil.copytree(EXAMPLES / "travel_loop", proj, dirs_exist_ok=True)
+    proj = copy_loop(tmp_path / "loop")
     path = proj / "project.yaml"
     path.write_text(path.read_text() + "\n" + outputs)
     return proj

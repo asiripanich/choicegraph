@@ -27,3 +27,4 @@ entities:
     derived:
       home_zone: person.household.home_zone
       dest_zone: person.work_zone
+      income_group: person.household.income_group

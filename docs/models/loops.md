@@ -17,15 +17,15 @@ A loop runs its steps in order, again and again. Each iteration:
 :file: ../_generated/showcase/loop.html
 ```
 
-`examples/travel_loop` is a small project built around one. It stops when under 5% of
-its trips moved:
+`examples/mtc_loop`, the MTC example, is built around one. It stops when under 1% of its
+car trips moved, after three passes:
 
-```{literalinclude} ../_generated/showcase/run-short.txt
+```{literalinclude} ../mtc_loop_output/run-short.txt
 :language: console
 ```
 
-```{raw} html
-:file: ../_generated/showcase/convergence.html
+```{literalinclude} ../mtc_loop_output/loops.txt
+:language: pycon
 ```
 
 [Run an example](../quickstart.md) goes through it step by step.

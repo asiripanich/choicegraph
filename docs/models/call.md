@@ -5,7 +5,7 @@ logged or written. It gives the utilities, probabilities, logsums and shares a r
 would have used, without running the rest of the chain.
 
 ```python
-cg = choicegraph.open("examples/travel_loop")
+cg = choicegraph.open("tests/data/city")  # the small test city; on examples/mtc_loop the model is tour_mode_choice
 cg.run_until("tour_mode")  # the steps before it, nothing after
 m = cg.model("tour_mode")  # a ModelCall
 
