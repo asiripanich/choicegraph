@@ -96,6 +96,20 @@ choosers that fail, and the error lists the clauses that matter most, for exampl
 ids and their households. Every stranded chooser and clause is written to
 `<run folder>/no_alternative/<model>.parquet`.
 
+To go on without them, set `skip_failed_households:` in `project.yaml`, or
+`--option skip_failed_households=0.01%` for one run. It is `none` (stop, the default), a
+number of households (`10`) or a share of the households by weight (`0.01%`; on a small
+test a share rounds to 0, so use a count). A household with a chooser that has no
+available alternative is then left out of that step, and out of every table from then on
+(its persons, tours, trips and the rest). Each is written to `<run folder>/skipped_households.parquet`:
+the household, the model and chooser, the clauses that left nothing, and a command that
+runs the household alone. A run that would skip more than the limit stops with the error
+above, checked after every chunk. Nothing is scaled up for the missing households: the
+run's last line and `run.json` say how many were skipped and their share, and a
+comparison of two scenarios should leave out the households either one skipped. The
+skipped households are not a random sample (they have tight schedules), so a share above
+a few hundredths of a percent says the spec needs fixing, not a bigger limit.
+
 Each term is worked out once where it is the same for every alternative, then
 multiplied by each alternative's coefficient. Explain output names a term at each
 alternative as `term @ alternative`: the choice log's reasons, which

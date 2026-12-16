@@ -118,3 +118,79 @@ def test_a_run_that_stops_names_the_households_and_writes_every_row(tmp_path):
     rows = pl.read_parquet(path)
     assert sorted(rows["tours"].unique().to_list()) == [3, 7] and sorted(rows["household"].unique().to_list()) == [3, 7]
     assert {"clause", "alternative", "leaves", "others_leave", "of"} <= set(rows.columns)
+
+
+def run_skipping(tmp_path, limit):
+    import choicegraph
+    from no_alt_project import make
+
+    cg = choicegraph.open(make(tmp_path / "p", f"skip_failed_households: {limit}\n"))
+    cg.simulate()
+    return cg
+
+
+def test_skipped_households_leave_every_table_and_are_written_out(tmp_path):
+    cg = run_skipping(tmp_path, 2)
+    assert sorted(cg.view("tours", 2025)["tour_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    assert sorted(cg.view("households", 2025)["hh_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    assert sorted(cg.view("persons", 2025)["person_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    # the second step ran without them, and nobody's choice was made for them
+    assert cg.log.choices("choose", 2025).height == 8 and cg.log.choices("after", 2025).height == 8
+    out = pl.read_parquet(cg.run_dir / "skipped_households.parquet").sort("household")
+    assert out["household"].to_list() == [3, 7] and set(out["model"]) == {"choose"}
+    assert out["chooser"].to_list() == [3, 7]
+    assert "chooser.bad == 0" in out["diagnosis"][0]
+    assert '--option households="[3]"' in out["rerun"][0] and "log.reasons" in out["rerun"][0]
+    assert cg.skip.summary() == {"households": 2, "share": 0.2}
+
+
+def test_a_share_is_of_the_households(tmp_path):
+    assert run_skipping(tmp_path / "a", "20%").skip.skipped == 2
+    with pytest.raises(NoAlternative, match=r"over skip_failed_households: 10% \(1\)"):
+        run_skipping(tmp_path / "b", "10%")
+
+
+def test_more_than_the_count_stops_with_the_diagnosis(tmp_path):
+    with pytest.raises(NoAlternative) as e:
+        run_skipping(tmp_path, 1)
+    text = str(e.value)
+    assert "choose: 2 choosers have no available alternative" in text and "households 3, 7" in text
+    assert "over skip_failed_households: 1 (1)" in text and "no_alternative/choose.parquet" in text
+
+
+def test_the_default_is_to_stop(tmp_path):
+    import choicegraph
+    from no_alt_project import make
+
+    with pytest.raises(NoAlternative):
+        choicegraph.open(make(tmp_path / "p")).simulate()
+    with pytest.raises(NoAlternative):
+        choicegraph.open(make(tmp_path / "q", "skip_failed_households: none\n")).simulate()
+
+
+def test_the_limit_is_read_as_a_count_a_share_or_none():
+    from choicegraph.core.skip import NONE, SkipLimit, parse_skip_limit
+
+    assert parse_skip_limit(None, "w") == NONE and parse_skip_limit("none", "w") == NONE
+    assert parse_skip_limit(10, "w") == SkipLimit(count=10) and parse_skip_limit("10", "w") == SkipLimit(count=10)
+    assert parse_skip_limit("0.01%", "w") == SkipLimit(share=0.0001)
+    for bad in (0, -1, "0%", "101%", "many", True, 1.5):
+        with pytest.raises(Exception, match="skip_failed_households"):
+            parse_skip_limit(bad, "w")
+
+
+def test_chunks_and_loops_keep_the_households_out(tmp_path):
+    import choicegraph
+    from no_alt_project import make
+
+    # one chooser to a chunk: the second bad household is found in a later chunk
+    cg = choicegraph.open(make(tmp_path / "a", "skip_failed_households: 2\nchunk_mb: 0.0001\n"))
+    cg.simulate()
+    assert cg.skip.skipped == 2 and cg.view("tours", 2025).height == 8
+    with pytest.raises(NoAlternative, match="over skip_failed_households: 1"):
+        choicegraph.open(make(tmp_path / "b", "skip_failed_households: 1\nchunk_mb: 0.0001\n")).simulate()
+    # a loop starts its second iteration from the tables before the loop: the households stay out
+    cg = choicegraph.open(make(tmp_path / "c", "skip_failed_households: 2\n", loop=True))
+    cg.simulate()
+    assert cg.skip.skipped == 2 and cg.view("tours", 2025).height == 8
+    assert cg.log.choices("after", 2025).height == 8

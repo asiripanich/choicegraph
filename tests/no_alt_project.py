@@ -45,7 +45,7 @@ availability:
 """
 
 
-def make(tmp_path: Path, extra_project: str = "") -> Path:
+def make(tmp_path: Path, extra_project: str = "", loop: bool = False) -> Path:
     pkg = tmp_path / "packages" / "t"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
@@ -58,5 +58,9 @@ def make(tmp_path: Path, extra_project: str = "") -> Path:
         (pkg / "models" / f"{name}.yaml").write_text(SPEC.format(name=name))
         (pkg / "models" / f"{name}.csv").write_text("name,index,value\nk,,1.0\n")
         steps += f"  - model: models/{name}.yaml\n"
+    if loop:  # both steps in a loop of two iterations: each one starts from the tables as they were before it
+        steps = "  - loop:\n      name: l\n      max_iterations: 2\n      steps:\n" + steps.replace(
+            "  - model", "        - model"
+        )
     (pkg / "package.yaml").write_text("package: t\nsteps:\n" + steps)
     return tmp_path

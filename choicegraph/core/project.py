@@ -95,6 +95,7 @@ from .log import LOOP_COLUMNS, ChoiceLog
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
+from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, Skipper, parse_skip_limit, skipping
 from .reasons import NONE, Reasons, Scope, households_of, link_path, logging_reasons, parse_reasons
 from .store import World
 from .summaries import compute
@@ -126,6 +127,7 @@ class ProjectDecl:
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
     checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
+    skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -164,6 +166,7 @@ class ProjectDecl:
                 _parse_method(raw.get("method"), "project.yaml"),
                 parse_outputs(raw.get("outputs"), "project.yaml"),
                 parse_checkpoint(raw.get("checkpoint"), "project.yaml"),
+                parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -316,6 +319,10 @@ class Project:
         override = data_options.pop(REASONS_OPTION, None)
         self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
         self.kernels_required = _parse_kernels(data_options.pop(KERNELS_OPTION, None))
+        skip = data_options.pop(SKIP_OPTION, None)  # --option skip_failed_households=10 or 0.01%
+        self.skip = Skipper(
+            self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
+        )
         saved_run = data_options.pop(SAVED_RUN_OPTION, None)  # --option outputs.saved_run=false
         self.outputs = decl.outputs
         if saved_run is not None:
@@ -613,15 +620,23 @@ class Project:
             chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
             choosing(self.decl.method),
             logging_reasons(self.reasons_scope(step, year)),
+            skipping(self.skip if self.skip.limit.on else None),
         ):
+            self.skip.year = year
             try:
-                return self._run_model(ctx)
+                result = self._run_model(ctx)
             except NoAlternative as exc:
                 raise self._explain_stop(exc, year) from None
+            finally:
+                self.skip.flush()
+            self.skip.remove(year)  # the households this step skipped leave every table
+            return result
 
-    def _explain_stop(self, exc: NoAlternative, year: int) -> NoAlternative:
+    def _explain_stop(self, exc: NoAlternative, year: int, reason: str | None = None) -> NoAlternative:
         """The error of a model that stops on choosers with no available alternative, with their
         households, and every row and clause written to <run dir>/no_alternative/<model>.parquet."""
+        if exc.explained:
+            return exc
         households = households_of(self.world, year, exc.unit, exc.ids)
         path = self.run_dir / "no_alternative" / f"{exc.model}.parquet"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -629,7 +644,7 @@ class Project:
         if households:
             rows = rows.with_columns(pl.col(exc.unit).replace_strict(households, default=None).alias("household"))
         rows.write_parquet(path)
-        return exc.with_households(households or {}, str(path))
+        return exc.with_households(households or {}, str(path), reason)
 
     def _run_loop(
         self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str, hold: int | None = None, collect: bool = False
@@ -713,6 +728,7 @@ class Project:
         """Back to a checkpoint, which can be restored again: what steps fill in place is copied."""
         world, views, extra, timetables, chains = checkpoint
         self.world.restore(world)
+        self.skip.remove_all()  # households skipped since the checkpoint stay out
         self._views = {k: dict(v) for k, v in views.items()}
         self._extra = dict(extra)
         self._timetables = {k: tt.copy() for k, tt in timetables.items()}
@@ -1231,6 +1247,7 @@ class Project:
             for (y, e), cols in self._views.items()
             for c, (m, label) in cols.items()
         ]
+        self.skip.flush(folder)  # skipped_households.parquet, beside run.json
         (folder / "run.json").write_text(
             json.dumps(
                 {
@@ -1239,6 +1256,8 @@ class Project:
                     "run_id": self.run_id,
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
+                    SKIP_OPTION: str(self.skip.limit),
+                    "skipped": self.skip.summary(),
                     "sample_rates": self.world.sample_rates,
                     "views": views,
                     "state": saved_state.write(self, folder),
@@ -1328,6 +1347,7 @@ class Project:
             build=False,
             run_dir=run_dir,
             **meta["options"],
+            **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         project.world = World.load(folder / "world", project.declarations)

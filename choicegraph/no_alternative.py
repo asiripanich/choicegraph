@@ -32,9 +32,12 @@ class NoAlternative(DataError):
 
     def __init__(self, model: str, unit: str, ids: np.ndarray, rows: pl.DataFrame):
         self.model, self.unit, self.ids, self.rows = model, unit, ids, rows
+        self.explained = False  # the project has added the households and where the rows are
         super().__init__(self.describe())
 
-    def describe(self, households: dict[int, int] | None = None, path: str | None = None) -> str:
+    def describe(
+        self, households: dict[int, int] | None = None, path: str | None = None, reason: str | None = None
+    ) -> str:
         """The message: the model, a few choosers (and their households, when the caller knows
         them), and the clauses that matter most; path says where every row is written."""
         n = len(self.ids)
@@ -45,12 +48,18 @@ class NoAlternative(DataError):
         text += clause_lines(self.rows)
         if path:
             text += f"\n  every row and clause: {path}"
+        if reason:
+            text += f"\n  {reason}"
         return text
 
-    def with_households(self, households: dict[int, int], path: str | None) -> "NoAlternative":
-        """The same error with the households of the choosers and where the rows were written."""
+    def with_households(
+        self, households: dict[int, int], path: str | None, reason: str | None = None
+    ) -> "NoAlternative":
+        """The same error with the households of the choosers, where the rows were written, and
+        why the run stops here rather than skipping them (when skip_failed_households is on)."""
         out = NoAlternative(self.model, self.unit, self.ids, self.rows)
-        out.args = (self.describe(households, path),)
+        out.args = (self.describe(households, path, reason),)
+        out.explained = True
         return out
 
 
