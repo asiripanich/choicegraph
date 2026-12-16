@@ -744,6 +744,10 @@ def _python_edges(
             maker = next((n.id for n in g.nodes.values() if n.kind == "python" and n.label == name), None)
             if maker is not None:
                 g.edge(maker, sid, "uses", "matrices")
+    for ent, cols in sorted(c.read_columns.items()):  # a column read by name is declared or made before the step
+        known = _known(decl, ent) | made.get(ent, set()) | made.get("*", set())
+        for col in sorted(cols - known):
+            g.problems.append(f"{c.where}: reads {ent}.{col}, which {ent} does not declare and no earlier step makes")
     for ent in sorted(c.rows):
         g.edge(sid, _eid(ent), "writes", "rows", dashed=True)
     for ent, cols in sorted(c.columns.items()):
@@ -796,7 +800,7 @@ def _python_touches(t: Touched, decl: Declarations, step: StepDecl, c: Contract,
     for name in c.reads:
         head, _, rest = name.partition(".")
         if name in decl.entities:
-            t.read(name, [ALL])
+            t.read(name, c.columns_read(name) or [ALL])
         elif name in decl.measures:
             t.read("measures", [name])
         elif head == OD_MATRICES:

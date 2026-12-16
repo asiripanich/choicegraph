@@ -2,6 +2,10 @@
 
 from dataclasses import replace
 
+import sys
+
+import pytest
+
 import choicegraph
 from choicegraph.core.project import StepContext
 from choicegraph.core.graph import describe
@@ -23,8 +27,25 @@ def build(world, **_):
 """
 
 STEPS = """
+GOT = {}
+
+
 def everyone(step):
     step.table("persons")  # the whole table: no column of it is named
+
+
+def some(step):
+    GOT["columns"] = step.table("persons").columns
+    GOT["senior"] = step.table("persons")["senior"].to_list()
+
+
+def too_much(step):
+    step.table("persons").select("young")  # not under reads:
+
+
+def by_table(persons):
+    GOT["table_step"] = persons.columns
+    return {}
 """
 
 MODEL = """
@@ -51,6 +72,10 @@ def project(tmp_path, steps: list[str]):
     for k, column in enumerate(steps):
         if column == "*":
             body += "  - python: steps.everyone\n    reads: [persons]\n    writes: []\n"
+            continue
+        if column.startswith("python:"):  # python:STEP:READS
+            _, target, reads = column.split(":")
+            body += f"  - python: steps.{target}\n    reads: [{reads}]\n    writes: []\n"
             continue
         (pkg / "models" / f"m{k}.yaml").write_text(MODEL.format(name=f"m{k}", column=column))
         body += f"  - model: models/m{k}.yaml\n"
@@ -104,3 +129,68 @@ def test_a_spec_reads_a_derived_column_of_a_linked_table_by_the_links_name(tmp_p
     cg = choicegraph.open(tmp_path)
     cg.simulate()  # the step was given households.big, so it ran
     assert cg.log.frame.height == 3
+
+
+def test_a_python_step_that_names_columns_is_given_those_columns_and_no_others(tmp_path):
+    cg = project(tmp_path, ["python:some:persons.senior"])
+    cg.run("p")
+    got = _got(tmp_path)
+    assert sorted(got["columns"]) == ["age", "person_id", "senior", "weight"]  # senior is worked out from age
+    assert got["senior"] == [False, False, False, True]
+
+
+def test_a_table_read_whole_gives_every_column_even_beside_a_named_column(tmp_path):
+    cg = project(tmp_path, ["python:some:persons"])
+    cg.run("p")
+    assert {"age", "adult", "senior", "young", "elder"} <= set(_got(tmp_path)["columns"])
+    cg2 = project(tmp_path / "again", ["python:some:persons, persons.senior"])
+    cg2.run("p")
+    assert {"age", "young"} <= set(_got(tmp_path / "again")["columns"])
+
+
+def test_a_python_step_that_uses_a_column_it_did_not_name_fails_naming_it(tmp_path):
+    cg = project(tmp_path, ["python:too_much:persons.senior"])
+    with pytest.raises(Exception, match=r"persons\.young is a column the step is not given.*reads:"):
+        cg.run("p")
+
+
+def test_a_table_step_is_given_only_the_columns_its_reads_name(tmp_path):
+    cg = project(tmp_path, ["python:by_table:persons.age"])
+    cg.run("p")
+    assert sorted(_got(tmp_path)["table_step"]) == ["age", "person_id", "weight"]
+
+
+def test_lint_names_a_column_read_that_nothing_declares(tmp_path):
+    project(tmp_path, ["python:some:persons.nobody"])
+    problems = describe(tmp_path).problems
+    assert any("persons.nobody" in p and "does not declare" in p for p in problems), problems
+
+
+def test_a_column_read_is_a_read_of_that_column_in_the_run_order(tmp_path):
+    project(tmp_path, ["python:some:persons.senior"])
+    g = describe(tmp_path)
+    assert ("persons", "senior") in g.touched[0].reads and ("persons", "*") not in g.touched[0].reads
+
+
+def test_a_hooks_cut_is_not_kept_as_its_models(tmp_path):
+    """A hook shares its model step's kept tables: the tables are kept by the columns each reads."""
+    from choicegraph.core.contract import Contract
+
+    cg = project(tmp_path, ["senior"])
+    pkg = cg.declarations.packages["p"]
+    ctx = StepContext(cg, pkg, pkg.steps[0], "micro")
+    ctx.table("persons")
+    hook = replace(
+        ctx, contract=Contract("hook", reads=frozenset({"persons"}), read_columns={"persons": frozenset({"adult"})})
+    )
+    hook.table("persons")
+    assert {key[2] for key in ctx._tables} == {None, frozenset({"adult"})}
+
+
+def _got(root):
+    """What the python steps of the project saw, from its steps module (they ran in this process)."""
+
+    for module in list(sys.modules.values()):
+        if getattr(module, "__file__", None) == str(root / "packages" / "p" / "steps.py"):
+            return module.GOT
+    raise AssertionError("steps module not loaded")

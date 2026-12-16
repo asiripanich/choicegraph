@@ -74,7 +74,7 @@ steps:
     spec: models/transit_pass_ownership.yaml
   - python: vehicles.initialize_vehicles
     description: one vehicle per car each household owns, for the run
-    reads: [households]
+    reads: [households.auto_ownership]
     writes: [vehicles]
   - use: activitysim.vehicle_type_choice
     spec: models/vehicle_type_choice.yaml
@@ -109,7 +109,7 @@ steps:
   - stage: School escorting
     python: escorting.participants
     description: the children to escort to school and the adults who could take them, for the run
-    reads: [persons]
+    reads: [persons.is_student, persons.age, persons.cdap_activity, persons.ptype, persons.sex]
     writes: [households.child1, households.child2, households.child3, households.chauf1, households.chauf2]
   - use: activitysim.school_escorting_outbound
     spec: models/school_escorting_outbound.yaml
@@ -119,7 +119,18 @@ steps:
     spec: models/school_escorting_outbound_cond.yaml
   - python: escorting.tours
     description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
-    reads: [persons, households, tours, escort_alts, tdd_alts]
+    reads:
+      - persons.time_home_to_school            # the order: option below
+      - households.escort_outbound_cond
+      - households.escort_inbound
+      - tours.tour_type
+      - tours.tour_num
+      - tours.tour_category
+      - tours.start
+      - tours.end
+      - tours.num_escortees
+      - escort_alts
+      - tdd_alts
     writes: [escort_bundles, tours]
     with: {order: time_home_to_school}   # drop-off order: nearest school first
   - stage: Joint tours
@@ -146,7 +157,7 @@ steps:
         by: [ptype, has_mandatory_tour, has_joint_tour]
   - python: escorting.number_tours
     description: each person's tours numbered again, the pure escort tours among them
-    reads: [tours]
+    reads: [tours.tour_type]
     writes: [tours.tour_num, tours.tour_count, tours.tour_type_num, tours.tour_type_count]
   - use: activitysim.external_non_mandatory_identification
     spec: models/external_tour_identification.yaml
@@ -164,7 +175,7 @@ steps:
     spec: models/tour_mode_choice.yaml
   - python: escorting.tour_modes
     description: escorted children's school tours take their chauffeur's tour mode
-    reads: [escort_bundles, tours]
+    reads: [escort_bundles, tours.tour_mode]
     writes: [tours.tour_mode]
   - stage: At-work subtours
     use: activitysim.atwork_subtour_frequency
@@ -182,7 +193,15 @@ steps:
     with: {counts: stop_alts}
   - python: escorting.trips
     description: the school escort trips in place of the escorted half tours' trips
-    reads: [escort_bundles, households, tours, trips]
+    reads:
+      - escort_bundles
+      - households.home_zone
+      - tours.tour_type
+      - tours.school_escort_direction
+      - tours.school_esc_outbound
+      - tours.school_esc_inbound
+      - trips.direction
+      - trips.school_escort
     writes: [trips, tours.stop_frequency]
   - use: activitysim.trip_purpose
     spec: models/trip_purpose.yaml
@@ -200,7 +219,7 @@ steps:
     spec: models/trip_mode_choice.yaml
   - python: escorting.trip_modes
     description: escorted children's school escort trips take their chauffeur's trip mode
-    reads: [escort_bundles, trips]
+    reads: [escort_bundles, trips.school_escort, trips.escort_participants, trips.trip_mode]
     writes: [trips.trip_mode]
   - use: activitysim.parking_location_choice
     spec: models/parking_location_choice.yaml

@@ -441,6 +441,26 @@ class Project:
                     )
         return exc
 
+    def _left_out_python(self, step: StepDecl, c: Contract, exc: Exception) -> Exception:
+        """A python step that reads a table by column (reads: [persons.age]) is given those columns and no
+        others. When it then lacks one, say so, naming the step, the table and the column, instead of a bare
+        missing column: name it under reads:, or read the table whole."""
+        text = str(exc)
+        asked = re.sub(r"valid columns: \[[^\]]*\]", "", text)  # polars lists the columns that are there
+        for entity, named in c.read_columns.items():
+            e = self.declarations.entities[entity]
+            extra = self._extra.get(entity)
+            candidates = {*e.attrs, *e.derived, *(link.name for link in self.declarations.one_links(entity))}
+            candidates |= {*self._views.get(entity, ()), *(extra.columns if extra is not None else ())}
+            for col in sorted(candidates - named - {e.key}):
+                if re.search(rf"[\"']{re.escape(col)}[\"']", asked):
+                    return DataError(
+                        f"{c.where}: {entity}.{col} is a column the step is not given, because reads: names "
+                        f"{', '.join(f'{entity}.{n}' for n in sorted(named))} and not {entity}.{col}; "
+                        f"add {entity}.{col} to reads:, or read {entity} whole ({text})"
+                    )
+        return exc
+
     def _derived_wanted(self, pkg: PackageDecl, i: int, after: bool) -> frozenset[tuple[str, str]] | None:
         """The derived columns (entity, column) that step i of the package (after: the steps
         after it) and every step later in the run order read by name; the world keeps only
@@ -710,11 +730,15 @@ class Project:
     def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
         ctx = StepContext(self, pkg, step, mode)
         if step.kind == "python":
-            ctx = replace(ctx, contract=self.contract(step))
-            if self.team.alone:
-                self._run_python(ctx)
-            else:
-                self._run_python_in_team(ctx)
+            c = self.contract(step)
+            ctx = replace(ctx, contract=c)
+            try:
+                if self.team.alone:
+                    self._run_python(ctx)
+                else:
+                    self._run_python_in_team(ctx)
+            except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
+                raise self._left_out_python(step, c, exc) from exc
             return None
         if step.kind == OD_MATRICES:
             self._run_od(ctx)
@@ -1146,7 +1170,18 @@ class Project:
         if ent.key not in df.columns:
             raise SpecError(f"{c.where}: returns {table} without its key column {ent.key!r}")
         if table in c.rows:  # written whole: its stored columns, and the new ones
-            have = set(ctx.table(table).columns)
+            if c.columns_read(table) is None:
+                have = set(ctx.table(table).columns)
+            else:  # read by column: the table's columns, without reading them all
+                extra = self._extra.get(table)
+                have = {
+                    ent.key,
+                    WEIGHT,
+                    *ent.attrs,
+                    *ent.derived,
+                    *(link.name for link in self.declarations.one_links(table)),
+                }
+                have |= {*self._views.get(table, ()), *(extra.columns if extra is not None else ())}
             keep = [col for col in df.columns if col in ent.attrs or col not in have]
         else:
             wanted = c.columns[table]
@@ -1544,7 +1579,7 @@ class StepContext:
     mode: str
     contract: Contract | None = None  # what a python step or then: hook may touch; None for a model
     whole: bool = False  # a model step's python (prepare:) takes whole tables, not only the columns the spec reads
-    _tables: dict = field(default_factory=dict, repr=False, compare=False)  # (entity, whole) -> (stamp, table)
+    _tables: dict = field(default_factory=dict, repr=False, compare=False)  # (entity, whole, columns) -> (stamp, table)
 
     @property
     def world(self) -> World:
@@ -1563,12 +1598,14 @@ class StepContext:
         return self.world.snapshot()
 
     def table(self, entity: str) -> pl.DataFrame:
-        """The entity's table. A python step or hook gets every column; a model step gets the
-        derived columns its spec and kind read by name (describe lists them), and no others."""
+        """The entity's table. A python step or hook that reads the table gets every column; one that names
+        columns (reads: [persons.age]) and a model step get the columns they read by name (describe lists
+        them), with the key, the links and the weight, and no others."""
+        whole = self.whole
         if self.contract is not None:
             self.contract.read(entity)
-            return self.project.view(entity)
-        # a model step reads the same table many times: cut and widen it once, until the world, the choices
+            whole = self.contract.columns_read(entity) is None
+        # a step reads the same table many times: cut and widen it once, until the world, the choices
         # made or the columns attached change
         p = self.project
         stamp = (
@@ -1576,15 +1613,20 @@ class StepContext:
             tuple(p._views.get(entity, {}).items()),
             p._extra.get(entity),
         )
-        found = self._tables.get((entity, self.whole))
+        found = self._tables.get((entity, whole, self._cut(entity)))
         if found is not None and found[0][0] is stamp[0] and found[0][1:] == stamp[1:2] and found[0][2] is stamp[2]:
             return found[1]
-        named = None if self.whole else p.named_columns(self.package, self.step)
-        read = None if self.whole else p.named_reads(self.package, self.step)
+        named = None if whole else p.named_columns(self.package, self.step)
+        read = None if whole else p.named_reads(self.package, self.step)
         columns = None if read is None else read.get(entity, frozenset())
         table = p.view(entity, None if named is None else set(named.get(entity, ())), columns)
-        self._tables[entity, self.whole] = (stamp, table)
+        self._tables[entity, whole, self._cut(entity)] = (stamp, table)
         return table
+
+    def _cut(self, entity: str) -> frozenset[str] | None:
+        """The columns a python step or hook that reads the table by column is given (None: not by column),
+        part of the key of the tables kept, so a hook's cut is not a model's."""
+        return None if self.contract is None else self.contract.columns_read(entity)
 
     def new_keys(self, entity: str, parents, ordinals=None) -> np.ndarray:
         """Keys for new rows of `entity`, one per parent key (a tour's person, a trip's
@@ -1743,29 +1785,42 @@ class DeclaredWorld:
         return self._w.measure(measure)
 
     def snapshot(self) -> "DeclaredSnapshot":
-        return DeclaredSnapshot(self._w.snapshot(), self._c)
+        return DeclaredSnapshot(self._w.snapshot(), self._c, self._w.decl)
 
 
 class DeclaredSnapshot:
-    """The world as it stands, read through a python step's reads:."""
+    """The world as it stands, read through a python step's reads:. A table the step reads by column
+    (reads: [persons.age]) comes with those columns, the key, the links and the weight, and no others."""
 
-    def __init__(self, snap, c: Contract):
-        self._s, self._c = snap, c
+    def __init__(self, snap, c: Contract, decl: Declarations):
+        self._s, self._c, self._decl = snap, c, decl
 
     def __getattr__(self, name: str):
         return getattr(self._s, name)
 
+    def _cut(self, name: str, df: pl.DataFrame) -> pl.DataFrame:
+        """df as the step is given it: only the columns it names, when it reads the table by column."""
+        named = self._c.columns_read(name)
+        if named is None:
+            return df
+        keep = {self._decl.entities[name].key, WEIGHT, *(link.name for link in self._decl.one_links(name))} | named
+        return df.select([c for c in df.columns if c in keep])
+
     def table(self, name: str) -> pl.DataFrame:
         self._c.read(name)
-        return handed(self._s.table(name))
+        named = self._c.columns_read(name)
+        if named is None:
+            return handed(self._s.table(name))
+        derived = named & set(self._decl.entities[name].derived)
+        return handed(self._cut(name, self._s.columns(name, derived)))
 
     def raw(self, name: str) -> pl.DataFrame:
         self._c.read(name)
-        return widen(self._s.raw(name))
+        return widen(self._cut(name, self._s.raw(name)))
 
     def columns(self, name: str, need: set[str]) -> pl.DataFrame:
         self._c.read(name)
-        return handed(self._s.columns(name, need))
+        return handed(self._cut(name, self._s.columns(name, need)))
 
     def links(self, name: str) -> pl.DataFrame:
         self._c.read(name.partition(".")[0])
