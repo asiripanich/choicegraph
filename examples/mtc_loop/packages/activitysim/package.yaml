@@ -21,65 +21,71 @@ steps:
       gap: 1.0e-4
       max_iterations: 500
       cores: 4
-  - stage: Accessibility
-    use: activitysim.accessibility
-    spec: models/accessibility_peak.yaml
-  - use: activitysim.accessibility
-    spec: models/accessibility_offpeak.yaml
-  # prototype_mtc_extended's disaggregate accessibility (disaggregate_accessibility.yaml):
-  # location logsums of a made-up population in every zone, onto the households. No model in
-  # this list reads them, and the step's time grows with the square of the number of zones, so
-  # it is off. Uncomment it for a model that does, such as SANDAG ABM3's specs:
-  # - python: disaggregate.accessibility
-  #   description: destination choice logsums of made-up households in each zone, averaged onto the households
-  #   skims: [DIST]
-  #   reads: [zones, households]
-  #   writes:
-  #     - households.workplace_location_accessibility
-  #     - households.school_location_accessibility
-  #     - households.shopping_accessibility
-  #     - households.othdiscr_accessibility
-  #   with:
-  #     templates:
-  #       households: models/proto_households.csv
-  #       persons: models/proto_persons.csv
-  #       tours: models/proto_tours.csv
-  #     origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
-  #     destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
-  #     columns:
-  #       workplace_location_accessibility: {step: workplace_location}
-  #       school_location_accessibility: {step: school_location}
-  #       shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
-  #       othdiscr_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr}}
-  #     merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
-  #     nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
-  # prototype_mtc_extended's shadow_pricing.yaml
-  - stage: Long-term choices
-    use: activitysim.school_location
-    spec: models/school_location.yaml
-
-  - use: activitysim.workplace_location
-    spec: models/workplace_location.yaml
-
-  - use: activitysim.auto_ownership
-    spec: models/auto_ownership.yaml
-  - use: activitysim.free_parking
-    spec: models/free_parking.yaml
-  # from prototype_mtc_extended, which runs on the same data
-  - stage: Vehicles
-    python: vehicles.initialize_vehicles
-    description: one vehicle per car each household owns, for the run
-    reads: [households]
-    writes: [vehicles]
-  - use: activitysim.vehicle_type_choice
-    spec: models/vehicle_type_choice.yaml
-  # The demand and supply loop: the models make the day's trips, AequilibraE assigns the car trips
-  # to the roads, and the congested times go back to the models until the car trips settle.
+  # The demand and supply loop. Every pass the models choose again on the latest skims, the long-term
+  # choices first (accessibility, where people work and study, how many cars they own, and the
+  # vehicles), then the day's trips; AequilibraE assigns the car trips to the roads, and the
+  # congested times go back to the models until the car trips settle. Draws are keyed by model
+  # and person, so a long-term choice changes only when the times it reads change.
   - loop:
       name: demand_supply
       max_iterations: 10
       until: {demand_change: 0.01}   # stop when under 1% of the car trips moved since the round before
       steps:
+        # Long-term choices are made inside the loop, as MTC's Travel Model One does in each feedback
+        # pass, so people react to congestion. Every pass starts from the tables as they were before the
+        # loop: the choices, the zones' accessibilities and the vehicles are made again, not added to.
+        # stage: Accessibility
+        - use: activitysim.accessibility
+          spec: models/accessibility_peak.yaml
+        - use: activitysim.accessibility
+          spec: models/accessibility_offpeak.yaml
+        # prototype_mtc_extended's disaggregate accessibility (disaggregate_accessibility.yaml):
+        # location logsums of a made-up population in every zone, onto the households. No model in
+        # this list reads them, and the step's time grows with the square of the number of zones, so
+        # it is off. Uncomment it for a model that does, such as SANDAG ABM3's specs:
+        # - python: disaggregate.accessibility
+        #   description: destination choice logsums of made-up households in each zone, averaged onto the households
+        #   skims: [DIST]
+        #   reads: [zones, households]
+        #   writes:
+        #     - households.workplace_location_accessibility
+        #     - households.school_location_accessibility
+        #     - households.shopping_accessibility
+        #     - households.othdiscr_accessibility
+        #   with:
+        #     templates:
+        #       households: models/proto_households.csv
+        #       persons: models/proto_persons.csv
+        #       tours: models/proto_tours.csv
+        #     origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+        #     destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
+        #     columns:
+        #       workplace_location_accessibility: {step: workplace_location}
+        #       school_location_accessibility: {step: school_location}
+        #       shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
+        #       othdiscr_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr}}
+        #     merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
+        #     nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
+        # prototype_mtc_extended's shadow_pricing.yaml
+        # stage: Long-term choices
+        - use: activitysim.school_location
+          spec: models/school_location.yaml
+
+        - use: activitysim.workplace_location
+          spec: models/workplace_location.yaml
+
+        - use: activitysim.auto_ownership
+          spec: models/auto_ownership.yaml
+        - use: activitysim.free_parking
+          spec: models/free_parking.yaml
+        # from prototype_mtc_extended, which runs on the same data
+        # stage: Vehicles
+        - python: vehicles.initialize_vehicles
+          description: one vehicle per car each household owns, for the run
+          reads: [households]
+          writes: [vehicles]
+        - use: activitysim.vehicle_type_choice
+          spec: models/vehicle_type_choice.yaml
         # prototype_mtc again
         # stage: Daily pattern and mandatory tours
         - use: activitysim.cdap

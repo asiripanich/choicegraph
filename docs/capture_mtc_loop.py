@@ -13,6 +13,7 @@ assignment/links.parquet every pass, so the run is watched and each version copi
 appears. That needs the network's nodes (CACHE_DIR, where network.py downloaded them).
 """
 
+from html import escape
 import shutil
 import subprocess
 import sys
@@ -21,10 +22,12 @@ import threading
 import time
 from pathlib import Path
 
+import choicegraph as cg
 import numpy as np
 import polars as pl
 
 HOUSEHOLD = 72220  # the one whose reasons project.yaml keeps
+UNTIL = 0.01  # the loop's `until:` in package.yaml
 ROOT = Path(__file__).resolve().parents[1]
 LOOPS = 'cg.load("runs/mtc_loop").log.loops.select("iteration", "demand_change", "trips", "skim_change", "gap", "converged")'
 
@@ -47,7 +50,9 @@ def main(data: Path, links: Path, cache: Path, out: Path) -> None:
             if done.returncode:
                 raise RuntimeError(f"{shown} failed:\n{done.stdout}")
             text = "\n".join(
-                line for line in done.stdout.splitlines() if "Warning" not in line and not line.startswith("  return ")
+                line
+                for line in done.stdout.splitlines()
+                if "Warning" not in line and not line.startswith(("  return ", "  val = "))
             )
             (out / f"{name}.txt").write_text(
                 (shown + "\n" + text.replace(f"{ROOT}/", "").replace(f"{tmp}/", "")).rstrip() + "\n"
@@ -79,6 +84,26 @@ def main(data: Path, links: Path, cache: Path, out: Path) -> None:
         shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS})"])  # fmt: skip
         command("explain-shares", "explain", "runs/mtc_loop", "tour_mode_choice", "--shares")
         command("explain-household", "explain", "runs/mtc_loop", "tour_mode_choice", "--where", f"household={HOUSEHOLD}", "--top", "3")  # fmt: skip
+        saved = cg.load(Path(tmp) / "runs" / "mtc_loop")
+        tour = min(saved.log.where(model="tour_mode_choice").where(household=HOUSEHOLD).frame["key"].to_list())
+        command("explain-tour", "explain", "runs/mtc_loop", "tour_mode_choice", "--where", f"key={tour}")
+        command(
+            "explain-option", "explain", "runs/mtc_loop", "tour_mode_choice", "--where", "option=WALK", "--top", "3"
+        )
+        command("explain-analytic", "explain", "runs/mtc_loop", "tour_mode_choice", "--shares", "--analytic", "--by", "tour_type")  # fmt: skip
+        rows = (out / "explain-analytic.txt").read_text().splitlines()
+        (out / "explain-analytic.txt").write_text(
+            "\n".join([*rows[:14], "...", ""])
+        )  # one tour type's modes are enough
+        (out / "run-folder.txt").write_text(_tree(Path(tmp) / "runs" / "mtc_loop", "runs/mtc_loop"))
+        steps = (Path(tmp) / "runs" / "mtc_loop" / "steps.csv").read_text().splitlines()
+        (out / "steps.txt").write_text("\n".join(["$ head -5 runs/mtc_loop/steps.csv", *steps[:5]]) + "\n")
+        table = saved.log.where(model="tour_mode_choice").shares().sort("share", descending=True)
+        (out / "mode-shares.html").write_text(
+            _figure(_bars(dict(zip(table["label"], table["share"])), "Tours by mode"))
+        )
+        loops = saved.log.loops
+        (out / "convergence.html").write_text(_figure(_convergence(dict(zip(loops["iteration"], loops["demand_change"])), UNTIL)))  # fmt: skip
         summary = (Path(tmp) / "runs" / "mtc_loop" / "summaries" / "trips_by_mode_count.csv").read_text()
         (out / "summary.txt").write_text("$ cat runs/mtc_loop/summaries/trips_by_mode_count.csv\n" + summary)
         passes = sorted((Path(tmp) / "passes").glob("*.parquet"))
@@ -110,6 +135,7 @@ INK, MUTED, GRID = "#191919", "#666666", "#d9d9d9"
 def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
     """Four maps of the roads that the sample's drivers load: the PM peak's volume over capacity in the
     first pass, then the change in each link's PM time since the pass before (the first against empty roads)."""
+    passes = passes[:3]  # the maps of the first three passes show it settling
     sys.path.insert(0, str(ROOT / "benchmarks" / "aequilibrae"))
     import network
 
@@ -205,6 +231,101 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
         out.append("</g>")
     out.append("</svg>")
     return "\n".join(out) + "\n"
+
+
+def _tree(folder: Path, name: str, depth: int = 2) -> str:
+    """The saved run's folders and files, down to `depth` levels."""
+    lines = [f"{name}/"]
+
+    def walk(path: Path, indent: str, level: int) -> None:
+        for entry in sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name)):
+            lines.append(f"{indent}{entry.name}{'/' if entry.is_dir() else ''}")
+            if entry.is_dir() and level < depth:
+                walk(entry, indent + "  ", level + 1)
+            elif entry.is_dir():
+                lines[-1] += "  ..."
+
+    walk(folder, "  ", 1)
+    return "\n".join(lines) + "\n"
+
+
+# ---- charts -----------------------------------------------------------------
+
+
+def _figure(svg: str) -> str:
+    return f'<div class="cg-figure">\n{svg}</div>\n'
+
+
+def _svg(width: int, height: int, label: str, body: list[str]) -> str:
+    head = (
+        f'<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'role="img" aria-label="{escape(label)}">'
+    )
+    return "\n".join([head, *body, "</svg>"]) + "\n"
+
+
+def _bars(shares: dict[str, float], title: str) -> str:
+    """Horizontal bars, largest first, each with its share at the end."""
+    width, row, left, right, top = 640, 30, 110, 60, 34
+    span = width - left - right
+    top_share = max(shares.values())
+    body = [f'<text class="cg-title" x="0" y="16">{escape(title)}</text>']
+    for i, (mode, share) in enumerate(shares.items()):
+        y = top + i * row
+        w = max(span * share / top_share, 4)
+        r = min(4.0, w)
+        bar = f"M{left},{y} h{w - r:.1f} a{r},{r} 0 0 1 {r},{r} v{18 - 2 * r} a{r},{r} 0 0 1 -{r},{r} h-{w - r:.1f} z"
+        body += [
+            f'<text class="cg-label" x="{left - 10}" y="{y + 13}" text-anchor="end">{escape(mode)}</text>',
+            f'<path class="cg-bar" d="{bar}"><title>{escape(mode)}: {share:.1%} of tours</title></path>',
+            f'<text class="cg-value" x="{left + w + 8:.1f}" y="{y + 13}">{share:.1%}</text>',
+        ]
+    height = top + len(shares) * row
+    body.append(f'<line class="cg-axis" x1="{left}" y1="{top - 6}" x2="{left}" y2="{height - 6}"/>')
+    summary = ", ".join(f"{mode} {share:.0%}" for mode, share in shares.items())
+    return _svg(width, height, f"{title}: {summary}", body)
+
+
+def _convergence(changes: dict[int, float | None], until: float) -> str:
+    """How far demand moved in each iteration of the loop, against the loop's until:."""
+    width, height, left, right, top, bottom = 640, 260, 44, 120, 34, 30
+    moved = {k: v for k, v in changes.items() if v is not None}  # the first iteration has nothing before it
+    last = max(changes)
+    step = 0.01
+    y_max = step * (int(max(moved.values()) / step) + 1)
+
+    def x(iteration: int) -> float:
+        return left + (width - left - right) * (iteration - 1) / max(last - 1, 1)
+
+    def y(change: float) -> float:
+        return top + (height - top - bottom) * (1 - change / y_max)
+
+    body = ['<text class="cg-title" x="0" y="16">Share of car trips that moved, by iteration of the loop</text>']
+    for i in range(int(round(y_max / step)) + 1):
+        tick = i * step
+        body += [
+            f'<line class="cg-grid" x1="{left}" y1="{y(tick):.1f}" x2="{x(last):.1f}" y2="{y(tick):.1f}"/>',
+            f'<text class="cg-tick" x="{left - 8}" y="{y(tick) + 4:.1f}" text-anchor="end">{tick:.0%}</text>',
+        ]
+    for iteration in changes:
+        body.append(
+            f'<text class="cg-tick" x="{x(iteration):.1f}" y="{height - 8}" text-anchor="middle">{iteration}</text>'
+        )
+    body += [
+        f'<line class="cg-rule" x1="{left}" y1="{y(until):.1f}" x2="{x(last):.1f}" y2="{y(until):.1f}"/>',
+        f'<text class="cg-label" x="{x(last) + 10:.1f}" y="{y(until) + 4:.1f}">until: {until:.1%}</text>',
+    ]
+    points = [(x(k), y(v)) for k, v in moved.items()]
+    path = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f},{py:.1f}" for i, (px, py) in enumerate(points))
+    body.append(f'<path class="cg-line cg-s1" d="{path}"/>')
+    for (k, v), (px, py) in zip(moved.items(), points):
+        body.append(
+            f'<circle class="cg-point cg-s1" cx="{px:.1f}" cy="{py:.1f}" r="4">'
+            f"<title>iteration {k}: {v:.1%} of trips moved</title></circle>"
+        )
+    first, final = next(iter(moved.values())), moved[last]
+    label = f"Demand change fell from {first:.0%} in iteration 2 to {final:.1%} in iteration {last}; the loop stops under {until:.1%}"
+    return _svg(width, height, label, body)
 
 
 if __name__ == "__main__":

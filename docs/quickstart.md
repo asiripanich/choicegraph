@@ -4,8 +4,9 @@
 Francisco, 5,000 households) on choicegraph's models, run the way most runs go: one year,
 with demand and supply repeated until they agree. The models make the day's trips,
 AequilibraE assigns the car trips to MTC's own 2015 road network, and the congested times
-go back to the models, until under 1% of the car trips move. It takes about 90 seconds
-on 4 cores and peaks near 1 GB.
+go back to the models, until under 1% of the car trips move. Where people work and study
+and how many cars they own are chosen again in every pass, on the latest skims. It takes
+about two minutes on 4 cores and peaks under 1 GB.
 
 Four commands take you from the project folder to an answer.
 
@@ -80,12 +81,12 @@ cost, the links closed to it, and the skims it writes), and when AequilibraE sto
 :language: yaml
 :caption: examples/mtc_loop/packages/activitysim/package.yaml, the first step
 :start-at: "  # Every model reads skims of one network"
-:end-before: "  - stage: Accessibility"
+:end-before: "  # The demand and supply loop"
 ```
 
-Then the models that choose where people live and work, how many cars they own and what
-type, which run once. Then the loop, which holds the models from the daily pattern to trip
-mode choice (33 steps; they are the starter project's, unchanged) and ends with two steps:
+Then the loop, which holds every model from accessibility to trip mode choice (43 steps,
+the long-term choices among them: where people work and study, how many cars they own and
+what type; they are the starter project's, unchanged) and ends with two steps:
 
 ```{literalinclude} ../examples/mtc_loop/packages/activitysim/package.yaml
 :language: yaml
@@ -134,22 +135,25 @@ for a picture; <a href="graphs/mtc-loop.html">open this example's page</a>.
 
 ## 4. One pass of the loop
 
-Each pass goes round four stops. A pass takes about 30 seconds, half of it the assignment.
+Each pass goes round four stops. A pass takes about 15 seconds, a third of it the assignment.
 
 ```{raw} html
 :file: _generated/showcase/mtc-cycle.html
 ```
 
 1. **The MTC models run** on the skims they have: the empty roads' in the first pass, the
-   last assignment's after that. They make the day's tours and trips for the 5,000
-   households, the last of them `trip_mode_choice`.
+   last assignment's after that. First the long-term choices (the zones' accessibilities,
+   where each person works or studies, how many cars each household owns and which
+   vehicles), then the day's tours and trips for the 5,000 households, the last of them
+   `trip_mode_choice`. Every pass chooses all of them again, as MTC's own Travel Model One
+   does in each feedback pass, so that people can react to congestion.
 2. **They produce the trip matrices.** `od_matrices.road_trips` sums the trips whose mode
    drives into a matrix for each class and period (EA, AM, MD, PM, EV), counting people, or
    vehicles where occupancy is given. The loop averages them with the earlier passes' and
    `scale` scales them up (see the note above).
 3. **They pass to AequilibraE.** `supply.assign` loads each period's matrices onto the
-   roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4: up to 77 of its
-   own iterations in the busiest period.
+   roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4: up to 141 of its
+   own iterations in the busiest pass.
 4. **AequilibraE feeds the skims back.** The congested times and distances between the
    zones become a new version of the skims (`SOV_TIME`, `HOV2_TIME` and the rest), and
    the next pass's models read them.
@@ -175,22 +179,46 @@ The choice log keeps one row for each pass:
 
 `demand_change` is the share of car trips that moved since the average of the passes
 before. The loop stops when it falls under the `until:` in `package.yaml`: here it takes
-three passes, with 1.7% and then 0.85% of the car trips moving. `skim_change` is how many
-minutes the skims moved on average, and `gap` is AequilibraE's own gap in the last
+eight passes, with 5.7% of the car trips moving after the first and under 1% after the
+eighth. `skim_change` is the most minutes any skim cell moved, and `gap` is AequilibraE's own gap in the last
 assignment (the target is 1e-4). `trips` counts the sample's car trips a day, before the
-scaling.
+scaling. The sample has only about 400 car trips, so a single trip is 0.25% of them, and
+`demand_change` is as much noise from the draws as it is the roads.
+
+```{raw} html
+:file: mtc_loop_output/convergence.html
+```
 
 The roads show the same thing. The maps are the PM peak on the links that the sample's
-drivers load, 489 of the network's 28,500 between the zones. The first shows how full they
+drivers load, 502 of the network's 28,500 between the zones. The first shows how full they
 are after the first pass (volume over capacity). The other three show how much each
 link's time moved: from empty roads to the first pass, then from each pass to the next.
-Each map has its own colour scale, given under it: the biggest move is 0.5 minutes on
-one link, then 0.03, then 0.02.
+Each map has its own colour scale, given under it: the biggest move is 0.9 minutes on
+one link, then 0.10, then 0.02.
 
 ```{image} mtc_loop_output/network.svg
-:alt: Four maps of the roads the sample's drivers load. The first colours them by volume over capacity in the PM peak after pass 1. The next three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 2 to pass 3, each on its own scale, shrinking from half a minute to a few hundredths.
+:alt: Four maps of the roads the sample's drivers load. The first colours them by volume over capacity in the PM peak after pass 1. The next three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 2 to pass 3, each on its own scale, shrinking from nearly a minute to a few hundredths.
 :width: 100%
 ```
+
+### Do the long-term choices move?
+
+Each pass chooses where people work and study and how many cars they own again, on the
+skims of the pass before. Draws are keyed by model and person, not by pass, so a person's
+choice changes only when the roads moved their utilities enough to cross their own draw.
+This is how many changed, comparing each pass with the one before:
+
+| passes | workers who changed work zone | students who changed school | households who changed cars | free parking, vehicle types |
+| --- | --- | --- | --- | --- |
+| 1 to 2 | 9 of 4,361 (0.21%) | 0 of 1,633 | 8 of 5,000 (0.16%) | none |
+| 2 to 3 | 1 | 0 | 0 | none |
+| 3 to 8 | 2 in all | 0 | 0 | none |
+
+This example is 25 zones of downtown San Francisco, where even the scaled-up traffic
+changes times by under a minute, so almost nobody has a reason to move. The point is
+that they can: on a region where congestion changes the zones' accessibilities, these
+choices follow it. Choosing them again costs about 1.5 seconds a pass here (15 seconds against
+13.5), with the same peak memory.
 
 [Demand and supply loops](models/loops.md) has the details.
 
@@ -207,6 +235,10 @@ The shares of the tours' modes come from the log:
 
 ```{literalinclude} mtc_loop_output/explain-shares.txt
 :language: console
+```
+
+```{raw} html
+:file: mtc_loop_output/mode-shares.html
 ```
 
 ## 8. Ask why

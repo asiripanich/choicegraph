@@ -177,9 +177,12 @@ and load it.
 | `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |
 | `-q` | no row per step, only the start and the result |
 
-With `--out` the folder holds `world/` (the tables), `log/` (the choice log), `state/`,
-`run.json`, `steps.csv` and each package's [summaries](models/summaries.md) as
-`summaries/<name>.csv`.
+With `--out` the folder holds the world, the choice log and each package's
+[summaries](models/summaries.md) as `summaries/<name>.csv` (the listing stops two levels down):
+
+```{literalinclude} mtc_loop_output/run-folder.txt
+:language: text
+```
 
 Each step prints one row when it ends: the time of day, its number in the package, how long
 it took, the choice rows it logged, the memory held, and `engine`: what computed the
@@ -201,7 +204,11 @@ with how far demand moved.
   too small to need a kernel.
 
 With `--out`, the same rows go to `steps.csv`, `-q` or not, so you can compare time and
-memory between scenarios.
+memory between scenarios:
+
+```{literalinclude} mtc_loop_output/steps.txt
+:language: text
+```
 
 A Python script that calls `cg.run()` prints nothing by default. To see the same rows, turn
 on Python's logging first (`cg.progress.frame()` holds them as a table either way):
@@ -224,10 +231,27 @@ The choices of one household, each with its probability:
 :language: console
 ```
 
-Why the choosers of one option chose it (`--where option=WALK`), and shares instead of reasons:
+One tour, by its key:
+
+```{literalinclude} mtc_loop_output/explain-tour.txt
+:language: console
+```
+
+Why the choosers of one option chose it (`--where option=WALK`; this run kept no reasons for
+them, and says how to):
+
+```{literalinclude} mtc_loop_output/explain-option.txt
+:language: console
+```
+
+Shares instead of reasons:
 
 ```{literalinclude} mtc_loop_output/explain-shares.txt
 :language: console
+```
+
+```{raw} html
+:file: mtc_loop_output/mode-shares.html
 ```
 
 | option | meaning |
@@ -240,10 +264,10 @@ Why the choosers of one option chose it (`--where option=WALK`), and shares inst
 
 Whether the draws agree with the probabilities is `--shares --analytic`, which computes utilities for the
 model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
-and compares, by group (`--by` names a chooser column):
+and compares, by group (`--by` names a chooser column; the first rows of its table):
 
-```console
-$ choicegraph explain runs/mtc_loop tour_mode_choice --shares --analytic
+```{literalinclude} mtc_loop_output/explain-analytic.txt
+:language: console
 ```
 
 `z` is the difference in shares over the spread chance alone gives a run that draws one
