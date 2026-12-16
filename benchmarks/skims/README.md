@@ -160,3 +160,24 @@ all periods of a skim share one width of codes, and a skim with any period over 
 every period (this costs 3% of the compact size: 2.85 GB instead of 2.76 GB of the matrices the specs read).
 `choicegraph compile` reads the store's manifest to build kernels for the coded legs; with no store built yet it
 builds them for float32 and says so.
+
+### Winning back trip_destination (follow-up, 2026-12-16)
+
+The cost above was not the `cell` call and not the decoding. Numba counted a reference to every skim
+array on each call to an alternative's function, with an atomic operation on a count all threads share, and a coded
+skim is two arrays. A logsum kernel's functions make no arrays, so they now switch counting off
+(`_nrt=False`, `logsum_numba.py`, `kernel_source.CELL`). Same machine and data as above (50,000
+households, whole region, 4 vCPU), the step resumed from the checkpoint before it, medians of 3 taking
+turns, kernels warm:
+
+| `trip_destination` | pre-255 main (f3ad990) | main with #255 | this change |
+| --- | --- | --- | --- |
+| float32 store | 7.23 s | 6.86 s | 5.83 s (-19% against pre-255) |
+| compact store | | 8.04 s | 5.83 s (-27% against main) |
+
+The trip mode logsum kernel alone, 485,812 pairs, 148 skims: 0.28 s to 0.145 s on float32, 0.39 s to 0.125 s
+compact. 0 of 3,035,369 choices differ from the pre-255 run on either store (largest logsum and probability
+difference 0). `choicegraph compile` on an empty cache and the compact store: 46.8 s against 48.2 s on main.
+A whole run on the compact store, one run each, warm: 63.2 s against 63.0 s (other steps hardly use the logsum kernels).
+Taking each skim out of the tuple before the loop (instead of `_nrt=False`) gave a similar speed but compiled the mode
+kernels in 88 s instead of 21 s, so it was dropped.
