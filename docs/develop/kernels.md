@@ -39,6 +39,51 @@ runs compiled.
 </details>
 
 <details>
+<summary>What makes a kernel compile again</summary>
+
+A kernel is named by the hash of the source generated from its spec, so it compiles
+again only when that source changes:
+
+- the spec's terms or expressions, alternatives, nests or availability rules;
+- the skims or columns it reads;
+- a coefficient cell filled that was blank, which adds a term;
+- a change to choicegraph's code generator.
+
+Outside the spec, a new Numba or NumPy version, another CPU type or an emptied cache
+also compile again. Kernels not loaded for 30 days are removed (`STALE_DAYS` in
+`_cache.py`).
+
+Changing a coefficient's value, the data, the skims or the number of households never
+compiles again. Compile time depends on the size of the spec, not on the input.
+
+</details>
+
+<details>
+<summary>Why compiling is quicker than in sharrow</summary>
+
+ActivitySim's sharrow also compiles utilities with Numba. Compiling the MTC models took
+it about 11 minutes, against 28 s for `choicegraph compile` (4 processes, 28 kernels,
+cloud machine with 4 cores). The two generate different code:
+
+| | sharrow 2.16 | choicegraph |
+| --- | --- | --- |
+| Code split | one function per spec row, plus one that calls them all | one function per alternative, holding only its terms |
+| Loop over choosers | compiled in Numba's parallel mode | plain loop; Python splits choosers across threads |
+| Compiles again when | spec, data types or category codes change | spec changes |
+
+Numba's compile time grows faster than the code it is given, so the split matters:
+moving to one function per alternative halved tour mode's compile, 37 s to 17 s
+(#227).
+
+Sharrow's choices fit its job. It had to take ActivitySim's existing spec unchanged,
+where any pandas-style expression is a row, and return every row's value for tracing.
+Compiling for exact data types lets it compare text as integer codes and read
+dictionary-coded skims inline. choicegraph designed the spec and the kernels together, so
+the spec knows each alternative's terms and the code can split by alternative.
+
+</details>
+
+<details>
 <summary>Compiling ahead of a run</summary>
 
 `choicegraph compile PROJECT` builds every kernel the project's models need without
