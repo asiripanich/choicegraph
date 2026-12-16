@@ -31,8 +31,8 @@ from __future__ import annotations
 import ast
 import functools
 import re
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -409,6 +409,7 @@ class ChoiceResult:
     groups: pl.DataFrame | None = None  # a model that chooses for groups: each group's pick
     shadow: pl.DataFrame | None = None  # shadow pricing: segment, zone, target, modelled, value, iterations, converged
     margin: np.ndarray | None = None  # method: eet: how far ahead of the runner-up each choice came
+    kept: pl.DataFrame | None = None  # run_prepared(keep=...): the key and the named chooser columns, one row per key
 
     def summary(self) -> ChoiceSummary:
         """The part Project.results keeps after the rows are logged."""
@@ -663,14 +664,16 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
     """How many choosers fit in `mb` megabytes: what one chooser holds (its data and terms,
     and a few numbers per alternative) is measured on two choosers, because on one every term
     array broadcasts (stride 0) and would pass for a constant. Logsum models compute utilities
-    for their pairs in blocks of their own (engine.LOGSUM_ROWS)."""
+    for their pairs in blocks of their own (engine.LOGSUM_ROWS). The choosers are the prepared
+    ones, and a prepared row's own columns are counted too."""
     k = min(2, choosers.height)
-    probe = compiled.bind(ctx, choosers.head(k), **bind)
+    head = choosers.head(k)
+    probe = compiled.bind(ctx, head, **bind)
     held = (
         sum(v.size for v in probe._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (k,) and v.strides[0])
         / k
     )
-    per = 8 * (held + probe.J * _WORKING_COPIES)
+    per = 8 * (held + probe.J * _WORKING_COPIES) + head.estimated_size() / k
     return max(int(mb * 2**20 // per), 1)
 
 
@@ -760,6 +763,7 @@ def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:
         reasons=pl.concat(reasons) if reasons else None,
         alt_ids=first.alt_ids,
         margin=np.concatenate([p.margin for p in parts]) if first.margin is not None else None,
+        kept=pl.concat([p.kept for p in parts if p.kept is not None]) if first.kept is not None else None,
     )
 
 
@@ -772,6 +776,16 @@ def _chunker(run: Callable) -> Callable:
             return run(*args, **kw)
 
     return wrapped
+
+
+def _stream(compiled: CompiledModel, streams: RandomStreams, kind: str, stream: str | None) -> tuple[bool, str, Any]:
+    """(with error terms, the name the draws come from, the sample's draws or None) of a run of the model."""
+    # with error terms every run of the model draws from one stream, so a chooser
+    # keeps their sample and their errors from one shadow price iteration to the next
+    eet = METHOD.get() == "eet" and kind == "micro"
+    sname = compiled.spec.name if eet else stream or compiled.spec.name
+    sampled = getattr(compiled.spec, "sample", None)
+    return eet, sname, streams.step(f"{sname}.sample") if sampled else None
 
 
 @_chunker
@@ -810,12 +824,7 @@ def run_named(
     Inside chunked(mb), the choosers run in chunks that fit mb megabytes. Every draw is
     keyed by chooser, so the choices are the same for any chunk size.
     """
-    # with error terms every run of the model draws from one stream, so a chooser
-    # keeps their sample and their errors from one shadow price iteration to the next
-    eet = METHOD.get() == "eet" and kind == "micro"
-    sname = compiled.spec.name if eet else stream or compiled.spec.name
-    sampled = getattr(compiled.spec, "sample", None)
-    draws = streams.step(f"{sname}.sample") if sampled else None
+    eet, sname, draws = _stream(compiled, streams, kind, stream)
     mb = CHUNK_MB.get()
     if mb and choosers.height > 1:
         rows = chunk_rows(compiled, ctx, choosers, mb, draws=draws, shadow=shadow)
@@ -913,6 +922,101 @@ def run_named(
         stream=sname,
         errors=bound.pick_with_errors,
     )
+
+
+# What a model step does to a chunk of its chooser rows before the model sees them: the rows with
+# their prepare: columns, and the data context that holds them (core.project.StepContext.run).
+Prepare = Callable[[pl.DataFrame], tuple[pl.DataFrame, Any]]
+
+
+def chunk_slices(
+    compiled: CompiledModel, prepare: Prepare, rows: pl.DataFrame, *, together: str | None = None, **bind
+) -> list[pl.DataFrame]:
+    """The rows cut into chunks that fit the step's chunk_mb (one chunk when it is None). The size of
+    a chunk is probed on two prepared rows, so the rows' own columns and what the model works out for
+    them are both counted. The cuts are views of the rows, so they cost nothing to hold.
+    `together` names a column of the rows (not a prepare: column) whose runs stay in one chunk."""
+    mb = CHUNK_MB.get()
+    n = rows.height
+    per = n
+    if mb and n > 1:
+        probe, pctx = prepare(rows.head(2))
+        per = chunk_rows(compiled, pctx, probe, mb, **bind)
+        del probe, pctx
+    return list(_chunks(rows, max(per, 1), together)) or [rows]  # no rows: one empty chunk, so the model still runs
+
+
+def prepared_chunks(
+    compiled: CompiledModel, prepare: Prepare, rows: pl.DataFrame, *, together: str | None = None, **bind
+) -> Iterator[tuple[pl.DataFrame, Any]]:
+    """(prepared choosers, data context) for the rows a chunk at a time; nothing larger than a chunk
+    is prepared."""
+    for part in chunk_slices(compiled, prepare, rows, together=together, **bind):
+        yield prepare(part)
+
+
+def model_chunks(
+    compiled: CompiledModel, prepare: Prepare, rows: pl.DataFrame, *, together: str | None = None, **bind
+) -> Iterator:
+    """The model bound to the prepared rows a chunk at a time, for a kind that binds the model itself
+    (bound.choosers is the prepared chunk). Each bound model is dropped before the next is made, so
+    keep only small arrays of it, never the model."""
+    with opened():  # while each chunk is worked on, too: its sub-models bind as utilities are asked for
+        for choosers, ctx in prepared_chunks(compiled, prepare, rows, together=together, **bind):
+            yield compiled.bind(ctx, choosers, **bind)
+
+
+@_chunker
+def run_prepared(
+    compiled: CompiledModel,
+    prepare: Prepare,
+    rows: pl.DataFrame,
+    *,
+    streams: RandomStreams,
+    kind: str = "micro",
+    keep: Sequence[str] = (),
+    entity: str | None = None,
+    redraw=None,
+    together: str | None = None,
+    shadow=None,
+    stream: str | None = None,
+) -> ChoiceResult:
+    """run_named over chooser rows that are prepared one chunk at a time: each chunk is sliced,
+    prepared (`prepare(rows) -> (choosers, context)`), bound and chosen, and what leaves a chunk is
+    its choices and the columns in `keep` (prepare: columns too), so nothing the size of the whole
+    table is made. Every draw is keyed by chooser, so the choices are the same for any chunk size.
+    `result.kept` holds the key and the `keep` columns of the rows that were chosen for."""
+    _, _, draws = _stream(compiled, streams, kind, stream)
+    slices = chunk_slices(compiled, prepare, rows, together=together, draws=draws, shadow=shadow)
+    parts: list[ChoiceResult] = []
+    # with more than one chunk, the sample rows of a group of like choosers serve the chunks after the first
+    with chunked(None), keeping_sample_rows() if len(slices) > 1 else nullcontext():  # the sizes are decided
+        for part in slices:
+            choosers, ctx = prepare(part)
+            res = run_named(
+                compiled,
+                ctx,
+                choosers,
+                streams=streams,
+                kind=kind,
+                entity=entity,
+                redraw=redraw,
+                shadow=shadow,
+                stream=stream,
+            )
+            if keep:
+                res.kept = _kept_rows(choosers, ctx.id_column(compiled.spec.choosers), res.keys, keep)
+            parts.append(res)
+            del choosers, ctx
+    return parts[0] if len(parts) == 1 else _concat_results(parts)
+
+
+def _kept_rows(choosers: pl.DataFrame, key: str, keys: np.ndarray, keep: Sequence[str]) -> pl.DataFrame:
+    """The key and the `keep` columns of the rows `keys` name, in the order of `keys`."""
+    have = choosers.select(key, *keep)
+    if have.height == len(keys) and (have[key].to_numpy() == keys).all():  # nobody was skipped
+        return have
+    return pl.DataFrame({key: keys}).join(have, on=key, how="left", maintain_order="left")
 
 
 def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world) -> pl.DataFrame:

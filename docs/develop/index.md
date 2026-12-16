@@ -51,8 +51,14 @@ ActivitySim extension's kinds are listed in
 [ActivitySim kinds](../extensions/activitysim/kinds.md). A new kind should reuse
 `core/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
 
-A kind computes utilities within the step's memory budget (`chunk_mb`): it binds its model
-through `step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
+A kind computes utilities within the step's memory budget (`chunk_mb`). A kind that
+chooses with the step's model calls `step.run(model, compiled, rows=None, keep=...)`: core slices the
+rows (default: the step's table of the choosers) a chunk at a time, gives each chunk its `prepare:`
+columns, binds and chooses, so nothing the size of the whole table is prepared; `keep` names chooser
+columns (`prepare:` ones too) handed back in `result.kept`. A kind that binds the model itself
+iterates `step.model_chunks(compiled, model, rows=None)`, which yields the model bound to one prepared
+chunk at a time (`bound.choosers` is the chunk). With choosers it prepared itself, it binds through
+`step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
 choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
 memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
 chunk. A computation that needs every row at once (capacity balancing, a stable match) runs
