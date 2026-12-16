@@ -85,3 +85,25 @@ def test_sample_draws_households_and_their_people(tmp_path):
     assert (out / "skims.omx").is_symlink()
     assert region.sample(files, out, 5, seed=1) == (5, 10)  # again, over the first
     assert region.sample(files, out, None)[0] == 20  # everyone
+
+
+def test_a_downloaded_file_that_fails_its_check_is_downloaded_again(tmp_path):
+    import hashlib
+
+    import pytest
+
+    network = sys.modules["network"]  # loaded by region.py's `from network import fetch`
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "a.bin").write_bytes(b"the right bytes")
+    want = {"a.bin": hashlib.sha256(b"the right bytes").hexdigest()}
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "a.bin").write_bytes(b"left by a download that went wrong")
+    (cache / "a.bin.part").write_bytes(b"half")
+    got = network.fetch(cache, source.as_uri(), want)
+    assert got["a.bin"].read_bytes() == b"the right bytes"
+    (source / "a.bin").write_bytes(b"changed on the way, every time")  # what no retry can fix
+    (cache / "a.bin").unlink()
+    with pytest.raises(SystemExit, match="Downloaded twice"):
+        network.fetch(cache, source.as_uri(), want)
