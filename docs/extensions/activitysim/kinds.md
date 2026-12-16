@@ -322,9 +322,11 @@ the chosen name. Micro mode only; no `with:` options.
 ## stops
 
 Each stop's zone, one round at a time (ActivitySim's trip_destination). Trips choose
-in ascending order of the `round` column; after each round the chosen zone becomes the
-trip's link (`link:`) and the `next` link of the trip with the same `leg` columns and
-the next round number. A trip with no zone available fails as in ActivitySim: it keeps
+in ascending order of the `round` column; each round starts the trip with the same `leg`
+columns and the next round number at the zone chosen (its `next` link). The rounds work
+on one table of the trips, so only the round's trips are prepared and the derived columns
+that read the `next` link are worked out again for them; the zones become the trips' link
+(`link:`) and the `next` links once, after the last round. A trip with no zone available fails as in ActivitySim: it keeps
 its destination, the next trip starts where it started, and the trip's `failed` column
 is set (the chooser table must declare `failed` if any stop fails). It runs in micro
 mode only.
