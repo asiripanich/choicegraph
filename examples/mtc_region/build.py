@@ -78,7 +78,7 @@ def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("work", type=Path, help="the folder to build in: data/, links.parquet and project/")
     cli.add_argument(
-        "--households", type=int, default=DEFAULT_HOUSEHOLDS, help="a random sample; 0 for all 2.8 million"
+        "--households", default=str(DEFAULT_HOUSEHOLDS), help="a number for a random sample, or `all` for 2.8 million"
     )
     cli.add_argument("--seed", type=int, default=0, help="the sample's seed")
     cli.add_argument(
