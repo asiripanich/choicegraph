@@ -79,7 +79,8 @@ on is stale (the arrows of [`graph`](#graph)). A stale step in a loop makes the 
 It exits with 1 when anything is stale, and `--json` prints the list. The project defaults to the
 one the run was made from; pass another folder after the run to compare against it.
 
-Input data and skims are not hashed, so a change to them is not seen.
+Input data and skims are not hashed, so a change to them is not seen. A finished run also holds
+`graph.html`, the [interactive graph page](#the-interactive-page) of the project it ran.
 
 ## graph
 

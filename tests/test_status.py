@@ -77,3 +77,8 @@ def test_run_from_a_run_starts_at_the_latest_checkpoint_before_the_first_stale_s
     assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "early"), "-q"]) == 1
     out = capsys.readouterr().out
     assert "no checkpoint" in out and "--checkpoint all" in out
+
+
+def test_a_finished_run_folder_holds_its_step_graph_page(run):
+    _, folder = run
+    assert "<html" in (folder / "graph.html").read_text(encoding="utf-8")[:2000].lower()

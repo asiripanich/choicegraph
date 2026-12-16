@@ -1462,8 +1462,12 @@ class Project:
         return folder
 
     def write_results(self, folder: Path) -> None:
-        """The tables outputs: names and the summaries, from the run as it stands."""
+        """The tables outputs: names, the summaries and graph.html (the run's step graph, to open
+        beside what `choicegraph status` says), from the run as it stands."""
         write_tables(self, self.outputs, folder)
+        from .graph import to_html  # here to avoid an import cycle
+
+        (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
         tables = self.summaries()
         if tables:
             (folder / "summaries").mkdir(exist_ok=True)
