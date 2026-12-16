@@ -1,32 +1,25 @@
-"""A project: packages on one world, run year by year.
+"""A project: packages on one world, run for one year.
 
-    cg = choicegraph.open("examples/urban")
-    for year in range(2026, 2041):
-        cg.run("demography", year=year)
-        cg.run("landuse",    year=year)
-        cg.run("travel",     year=year)
-    cg.log.where(model="firm_location", year=2031, chosen_zone=412).explain()
+    cg = choicegraph.open("examples/travel_loop")
+    cg.simulate()                      # the packages of run:, in order
+    cg.log.where(model="tour_mode", chosen_mode="car").explain()
 
-project.yaml names the packages, the base year, the function that loads
-base-year data and the run order:
+project.yaml names the packages, the function that loads the data and the run order,
+a plain list of packages:
 
-    name: urban
-    packages: [demography, landuse, travel]
-    base_year: 2025
+    name: travel_loop
+    packages: [travel]
     seed: 42
     data: data.py:build            # build(world, year, **options)
-    run:
-      base: [travel]               # packages run once in the base year
-      years: 2026-2040
-      each_year: [demography, landuse, travel]
+    run: [travel]
 
-so `cg.simulate()` (or `choicegraph run examples/urban`) does the loop above.
+A run is one year: there is one state of every table and no history.
 
 Each package runs its steps in order. A model step logs every choice, then
 
     as: relocating     makes the choice a column of the chooser for the rest
                        of the year (a view of the log, not a stored column)
-    link: building     moves the chooser to the chosen entity (a dated link)
+    link: building     moves the chooser to the chosen entity (a link)
     then: steps.fn     calls fn(step, result) to apply anything else; the step's
                        reads: and writes: say what fn may touch (core.contract)
 """
@@ -120,9 +113,7 @@ class ProjectDecl:
     seed: int
     data: str | None
     options: dict = field(default_factory=dict)
-    base: list[str] = field(default_factory=list)  # packages run in the base year
-    each_year: list[str] = field(default_factory=list)  # packages run every year, in order
-    years: tuple[int, int] | None = None  # first and last simulated year
+    run: list[str] = field(default_factory=list)  # the packages a run runs, in order
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: dict = field(default_factory=dict)  # year (None: every year) -> catalog.Entry
     reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
@@ -140,15 +131,12 @@ class ProjectDecl:
         with at_file(path):
             raw = load_yaml(path.read_text()) or {}
             packages = list(raw.get("packages") or [])
-            run = raw.get("run") or {}
-            unknown = set(run) - {"base", "years", "each_year"}
-            if unknown:
-                raise SpecError(
-                    f"project.yaml: run has unknown keys {sorted(unknown)}; allowed: base, years, each_year"
-                )
+            run = raw.get("run")
+            if run is not None and not isinstance(run, list):
+                raise SpecError("run: a run is one year; list the packages under run:, as in run: [travel]")
             base_year = int(raw.get("base_year", 0))
-            base, each = list(run.get("base") or []), list(run.get("each_year") or packages)
-            for name in base + each:
+            run = list(run) if run is not None else list(packages)
+            for name in run:
                 if name not in packages:
                     raise SpecError(f"project.yaml: run names package {name!r}, which is not under packages:")
             return cls(
@@ -159,9 +147,7 @@ class ProjectDecl:
                 int(raw.get("seed", 0)),
                 raw.get("data"),
                 dict(raw.get("options") or {}),
-                base,
-                each,
-                parse_years(run.get("years"), base_year),
+                run,
                 chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
                 _parse_log(raw.get("log"), "project.yaml"),
@@ -204,24 +190,6 @@ def _parse_kernels(raw: object) -> bool:
     if str(raw).lower() == "require":
         return True
     raise SpecError(f"--option {KERNELS_OPTION} is require or auto, not {raw!r}")
-
-
-def parse_years(text, base_year: int = 0) -> tuple[int, int] | None:
-    """2026-2040, 2031 or [2026, 2040] -> (first, last)."""
-    if text is None or text == "":
-        return None
-    if isinstance(text, int):
-        return text, text
-    if isinstance(text, (list, tuple)) and len(text) == 2:
-        first, last = int(text[0]), int(text[1])
-    else:
-        a, _, b = str(text).partition("-")
-        first, last = int(a), int(b or a)
-    if last < first:
-        raise SpecError(f"years {text!r}: the last year comes before the first")
-    if base_year and first < base_year:
-        raise SpecError(f"years {text!r}: the base year is {base_year}, so years cannot start before it")
-    return first, last
 
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
@@ -494,21 +462,12 @@ class Project:
         return open_call(self, name, year, sample, shadow)
 
     # ---------------------------------------------------------------- running
-    def simulate(self, years=None, mode: str = "micro", base: bool = True) -> None:
-        """The run order in project.yaml: the base packages in the base year,
-        then every year's packages in order. Packages that are not loaded are
+    def simulate(self, mode: str = "micro") -> None:
+        """The packages of run: in project.yaml, in order. Packages that are not loaded are
         skipped, so a travel-only project runs travel alone."""
-        span = parse_years(years, self.decl.base_year) if years is not None else self.decl.years
-        if base:
-            for name in self.decl.base:
-                if name in self.packages:
-                    self._run_package(name, self.decl.base_year, mode)
-        if span is None:
-            return
-        for year in range(span[0], span[1] + 1):
-            for name in self.decl.each_year:
-                if name in self.packages:
-                    self._run_package(name, year, mode)
+        for name in self.decl.run:
+            if name in self.packages:
+                self._run_package(name, self.decl.base_year, mode)
 
     def run(self, package: str, year: int, mode: str = "micro") -> list[ChoiceResult]:
         """Run a package in a year; the full results of its steps, rows and all, come back as a list
@@ -576,12 +535,7 @@ class Project:
 
     def run_order(self) -> list[tuple[int, str]]:
         """(year, package) in the order simulate() runs them."""
-        span = self.decl.years
-        order = [(self.decl.base_year, p) for p in self.decl.base if p in self.packages]
-        if span is not None:
-            for year in range(span[0], span[1] + 1):
-                order += [(year, p) for p in self.decl.each_year if p in self.packages]
-        return order
+        return [(self.decl.base_year, p) for p in self.decl.run if p in self.packages]
 
     def run_until(
         self, name: str, year: int | None = None, mode: str = "micro", save: str | Path | None = None
@@ -732,12 +686,13 @@ class Project:
             return result
 
     def _explain_stop(self, exc: NoAlternative, year: int, reason: str | None = None) -> NoAlternative:
-        """The error of a model that stops on choosers with no available alternative, with their
-        households, and every row and clause written to <run dir>/no_alternative/<model>.parquet."""
+        """The error of a model that stops on choosers with no available alternative or blank
+        utilities, with their households, and every row written to <run dir>/no_alternative/<model>.parquet
+        (blank_utilities/ for the blank ones)."""
         if exc.explained:
             return exc
         households = households_of(self.world, year, exc.unit, exc.ids)
-        path = self.run_dir / "no_alternative" / f"{exc.model}.parquet"
+        path = self.run_dir / exc.folder / f"{exc.model}.parquet"
         path.parent.mkdir(parents=True, exist_ok=True)
         rows = exc.rows.rename({"id": exc.unit})
         if households:

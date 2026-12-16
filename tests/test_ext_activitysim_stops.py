@@ -50,7 +50,7 @@ def make(tmp_path, open3=True, with_=STEP, attrs="[tour, direction, trip_num, tr
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: {base: [travel]}\n"
+        "packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: [travel]\n"
     )
     failed = ', "failed": [False] * 5' if "failed" in attrs else ""
     (tmp_path / "data.py").write_text(DATA.replace("OPEN3", str(open3)).replace("FAILED", failed))

@@ -1,6 +1,6 @@
 """The model system as a graph, read from a project folder without its data.
 
-    g = describe("examples/urban")
+    g = describe("examples/travel_loop")
     g.problems                 # what `choicegraph lint` reports
     to_mermaid(g), to_dot(g), to_json(g), to_svg(g), to_html(g)
 
@@ -67,9 +67,7 @@ class Edge:
 class SystemGraph:
     name: str
     base_year: int
-    years: tuple[int, int] | None
-    base: list[str]
-    each_year: list[str]
+    run: list[str]
     packages: list[str]
     descriptions: dict[str, str] = field(default_factory=dict)
     nodes: dict[str, Node] = field(default_factory=dict)
@@ -90,22 +88,12 @@ class SystemGraph:
 
     @property
     def packages_in_order(self) -> list[str]:
-        """The packages as a year runs them; those that run in the base year only come first."""
-        return list(
-            dict.fromkeys([*(p for p in self.base if p not in self.each_year), *self.each_year, *self.packages])
-        )
+        """The packages as a run runs them: those of run: first, then the others."""
+        return list(dict.fromkeys([*self.run, *self.packages]))
 
     @property
     def run_order(self) -> str:
-        parts = []
-        if self.base:
-            parts.append(f"{self.base_year}: {' → '.join(self.base)}")
-        if self.years:
-            span = f"{self.years[0]}–{self.years[1]}" if self.years[1] != self.years[0] else str(self.years[0])
-            parts.append(f"{span}, each year: {' → '.join(self.each_year)}")
-        elif not self.base:
-            parts.append(f"each year: {' → '.join(self.each_year)}")
-        return "; ".join(parts)
+        return " → ".join(self.run)
 
 
 def _eid(name: str) -> str:
@@ -270,9 +258,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     g = SystemGraph(
         title,
         pdecl.base_year,
-        pdecl.years,
-        [p for p in pdecl.base if p in names],
-        [p for p in pdecl.each_year if p in names],
+        [p for p in pdecl.run if p in names],
         list(names),
     )
     decl = Declarations()
@@ -400,7 +386,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
         g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
     g.touched = ran
-    g.depends = dependencies(decl, ran, yearly=g.years is not None)
+    g.depends = dependencies(decl, ran)
     return g
 
 

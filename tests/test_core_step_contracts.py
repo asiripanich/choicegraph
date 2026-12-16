@@ -1,18 +1,15 @@
 """A python step names what it reads and writes (reads:, writes:); lint checks the
 names and the code, and the step can touch nothing else while it runs."""
 
-import shutil
-from pathlib import Path
-
 import pytest
 
 import choicegraph
+from citydata import CITY, copy_city
 from choicegraph.core.contract import contract
 from choicegraph.core.decl import StepDecl, load_package
 from choicegraph.core.graph import describe
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 STEPS = '''
 
@@ -56,9 +53,9 @@ def bare_tours(tours):
 
 
 def project(tmp_path, target: str, reads: str, writes: str):
-    """The urban example's travel package with one more python step before tour mode."""
+    """The city's travel package with one more python step before tour mode."""
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel"
     (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEPS)
     extra = f"  - python: steps.{target}\n    reads: {reads}\n    writes: {writes}\n"
@@ -66,7 +63,7 @@ def project(tmp_path, target: str, reads: str, writes: str):
     (pkg / "package.yaml").write_text(
         text.replace("  - model: models/tour_mode.yaml", extra + "  - model: models/tour_mode.yaml")
     )
-    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    y = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(y)
     return proj
 
@@ -184,7 +181,7 @@ def test_a_table_step_returns_what_it_writes(tmp_path):
 
 def test_a_then_hook_is_held_to_its_step(tmp_path):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("__pycache__"))
+    copy_city(proj, "travel", "landuse")
     pkg = proj / "packages" / "landuse" / "package.yaml"
     pkg.write_text(pkg.read_text().replace("writes: [buildings.price]", "writes: [buildings.floorspace]"))
     cg = choicegraph.open(proj, households=60)
@@ -196,7 +193,7 @@ def test_a_then_hook_is_held_to_its_step(tmp_path):
 
 
 def test_the_urban_example_names_what_its_steps_touch():
-    g = describe(URBAN)
+    g = describe(CITY)
     assert not g.problems
     vacant = next(n.id for n in g.nodes.values() if n.label == "vacant_dwellings")
     assert {e.src for e in g.edges if e.kind == "uses" and e.dst == vacant} == {"e:households", "e:zones"}

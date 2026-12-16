@@ -58,6 +58,5 @@ ActivitySim extension's kinds are listed in
 - `extensions/activitysim/`: every ActivitySim model and its kinds, with starter
   projects for MTC, MWCOG and SANDAG (being ported).
 - `extensions/aequilibrae/`: road assignment inside the demand and supply loop.
-- `extensions/demography/`: household changes for runs over many years.
 
 </details>

@@ -50,7 +50,7 @@ def project(tmp_path, seed=1, expand=""):
     pkg = tmp_path / "packages" / "base"
     pkg.mkdir(parents=True, exist_ok=True)
     (tmp_path / "project.yaml").write_text(
-        f"packages: [base]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: {{base: [base]}}\n"
+        f"packages: [base]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [base]\n"
     )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)

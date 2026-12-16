@@ -5,7 +5,7 @@ you work; CI is the gate before merge.
 
 ```text
  branch from main  -->  quick tests  -->  pull request  -->  CI on the self-hosted runner  -->  merged by the owner
-                        uv run pytest                        lint (3.11), tests (3.11, 3.12)
+                        uv run pytest                        lint and tests (3.11)
 ```
 
 | Command | When |

@@ -1,27 +1,20 @@
 """Entity derived columns that read skims: skim('NAME', 'PERIOD', orig, dest)."""
 
-import shutil
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.core import expr as cexpr
 from choicegraph.core.graph import describe, to_html, to_svg
 from choicegraph.spec import SpecError
-
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 
 @pytest.fixture
 def project(tmp_path):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN / "packages" / "travel", proj / "packages" / "travel")
-    shutil.copy(URBAN / "data.py", proj / "data.py")
-    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]", "packages: [travel]")
-    (proj / "project.yaml").write_text(text.replace("each_year: [demography, landuse, travel]", "each_year: [travel]"))
+    copy_city(proj)
     ent = proj / "packages" / "travel" / "entities.yaml"
     ent.write_text(
         ent.read_text().replace(

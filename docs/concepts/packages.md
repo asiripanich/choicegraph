@@ -10,24 +10,13 @@ packages: [travel]
 base_year: 2025
 seed: 42
 data: data.py:build
-run:
-  base: [travel]          # packages run once, in the base year
+run: [travel]             # the packages a run runs, in order
 ```
 
-`choicegraph run` runs the packages under `base:` in order, for the base year. That is
-the whole run for most projects, with a [loop](../models/loops.md) inside a package
-where demand and supply repeat.
-
-A project that also moves through time adds the years after the base year, and the
-packages that run in each:
-
-```yaml
-packages: [demography, landuse, travel]
-run:
-  base: [travel]
-  years: 2026-2040
-  each_year: [demography, landuse, travel]
-```
+`run:` is a plain list of the packages to run, in order. `choicegraph run` runs them for
+the one year of the run, with a [loop](../models/loops.md) inside a package where demand
+and supply repeat. A run is one year; `base:`, `years:` and `each_year:` are refused.
+Leave `run:` out to run every package in the order of `packages:`.
 
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.

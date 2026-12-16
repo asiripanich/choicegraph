@@ -5,7 +5,7 @@ import polars as pl
 
 
 def make_tours(step):
-    """One work tour per working person aged under 67, alive for this year only.
+    """One work tour per working person aged under 67.
 
     In a fractional run the persons are weighted segments, and each tour row
     carries its person's weight.
@@ -27,7 +27,6 @@ def make_tours(step):
     )
     step.world.add("tours", tours, step.year)
     step.world.link("tours.person", keys, p["person_id"].to_numpy(), step.year)
-    step.world.remove("tours", keys, step.year + 1)  # tours last one year
 
 
 def assign(step):

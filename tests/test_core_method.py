@@ -1,22 +1,18 @@
 """project.yaml method: how model steps draw their micro choices."""
 
-import shutil
-from pathlib import Path
-
 import polars as pl
 import pytest
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.spec import SpecError
-
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 
 def project(tmp_path, method: str | None, name: str = "proj"):
-    """The urban example's travel package, with method: in project.yaml."""
+    """The city's travel package, with method: in project.yaml."""
     proj = tmp_path / name
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
-    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    copy_city(proj)
+    y = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(y + (f"\nmethod: {method}\n" if method else ""))
     return proj
 

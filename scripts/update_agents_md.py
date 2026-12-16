@@ -61,7 +61,7 @@ CHECKS = {
     "Lint": "lint (bug rules only); CI fails on any finding",
     "Format check": "formatting; run `uv run ruff format .` to fix",
     "Type check": "mypy on choicegraph/ at its default level; CI fails on any error",
-    "Coverage": "tests with coverage; CI fails below the floor in pyproject.toml",
+    "Coverage": "tests with coverage; a manual CI job fails below the floor in pyproject.toml",
 }
 
 
