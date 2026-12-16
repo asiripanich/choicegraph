@@ -57,7 +57,9 @@ project (`choicegraph run`, `load()`) carry the same prefix, and the error's
 
 Lint loads no data. When every [skim store](skims.md) that `project.yaml` names is
 already there, it also reads their manifests and reports skims a step reads that no
-store holds; `--option skim_store=...` says where the stores are, as for `run`.
+store holds; `--option skim_store=...` says where the stores are, as for `run`. It also reads the
+header of each file that `inputs:` names (never its rows) and reports the columns the steps read
+that a file lacks, and the tables with no entry ([what the models need from inputs](models/inputs.md#what-the-models-need-from-inputs)).
 
 Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
 that is never used, that only one alternative has, or that an alternative's own entry
@@ -391,7 +393,8 @@ $ choicegraph tables examples/mtc_loop --out tables.md
 Writes a Markdown section for each table, from what
 [`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds): type,
 unit, range or codes, whether it may be missing and what it means, then its links, derived
-columns and checks. Without `--out` the text goes to the terminal.
+columns and checks. A last column marks the columns and links an input must fill, with the step
+that reads each first. Without `--out` the text goes to the terminal.
 
 ## schema
 

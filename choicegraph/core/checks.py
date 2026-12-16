@@ -39,6 +39,17 @@ def check_inputs(world: World) -> None:
         warnings.warn(_report(notes), stacklevel=2)
 
 
+def check_needed(world: World, graph) -> None:
+    """Raise DataError when a column or link that steps read before any step writes it (the graph's
+    `needs`) is missing from the loaded tables or holds no value in any row: a model would stop on it,
+    far into the run, as blank utilities."""
+    from .inputs import missing_columns
+
+    errors = missing_columns(world, graph.needs, graph.nodes) if graph.touched else []
+    if errors:
+        raise DataError(_report(errors))
+
+
 def _report(found: list[str]) -> str:
     return f"input checks found {len(found)} problem{'s' * (len(found) != 1)}:\n  " + "\n  ".join(found)
 

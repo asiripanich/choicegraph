@@ -700,9 +700,12 @@ def cmd_spec_show(args) -> int:
 
 def cmd_tables(args) -> int:
     from .core.columns import to_markdown
+    from .core.graph import describe
     from .core.project import ProjectDecl
 
-    text = to_markdown(ProjectDecl.load(args.project).declarations(_packages(args.packages)))
+    packages = _packages(args.packages)
+    g = describe(args.project, packages, {})  # what the steps read, for the columns an input must fill
+    text = to_markdown(ProjectDecl.load(args.project).declarations(packages), g.needs, g.nodes)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
         print(f"wrote {args.out}", file=sys.stderr)
