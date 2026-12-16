@@ -106,7 +106,8 @@ main at `10ef41a` before the results were trimmed (#232) and the trip matrices m
 | Other | 1,305,276 | 1,305,276 |
 | Trip matrices | 58,616 | 220,200 |
 
-7,259 per household without the trip matrices and the compiled models (8,331 before); the
-ceilings are 8,000 and 64,500 bytes. Sparse matrices cost by trips, not by zones squared, so
+7,259 per household without the trip matrices and the compiled models (8,331 before); after
+the derived cache is released (PR E) 6,722 (derived cache 0; the snapshot holds 21 MB because the
+final view works out every column); the ceilings are 7,400 and 64,500 bytes. Sparse matrices cost by trips, not by zones squared, so
 the region's 1,475 zones hold the same few MB per 50,000 households as here; the dense 1,741 MB
 in the table above is gone.
