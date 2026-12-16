@@ -10,7 +10,7 @@ A call reuses the functions a run uses up to the point where the run draws a cho
 computes exactly the utilities a run computes, and then stops: nothing is drawn, logged or written to
 the world, so calling twice gives the same answer. Every result is a long Polars table, one
 row per chooser and alternative, keyed by the chooser table's own key, so it joins back to
-`cg.view(table, year)`.
+`cg.view(table)`.
 
 A destination model computes utilities for every zone by default, in chunks that fit the step's chunk_mb, so
 many choosers over thousands of zones never sit in memory at once: logsums() and shares()
@@ -48,7 +48,7 @@ DEFAULT_CHUNK_MB = 256.0  # the memory a streamed call works in when neither the
 
 
 class ModelCall:
-    """One model step, bound to the chooser rows and tables of one year as they stand.
+    """One model step, bound to the chooser rows and tables as they stand.
 
     Built by `Project.model(name)`. The tables are read when the first result is asked
     for and kept, so later results (and a later run on the same project) do not change it."""
@@ -58,13 +58,12 @@ class ModelCall:
         project: Project,
         pkg: PackageDecl,
         step: StepDecl,
-        year: int,
         model: ChoiceModel,
         compiled: CompiledModel,
         entity: EntityChoice | None = None,
         shadow: Any = "run",
     ):
-        self.project, self.package, self.step, self.year = project, pkg, step, year
+        self.project, self.package, self.step = project, pkg, step
         self.spec, self.compiled, self.entity, self.shadow = model, compiled, entity, shadow
         self.warnings: list[str] = []  # what a finished run's tables cannot say exactly
 
@@ -86,26 +85,26 @@ class ModelCall:
     # ---------------------------------------------------------------- binding
     @functools.cached_property
     def _logged(self) -> pl.DataFrame | None:
-        """The model's choices of this run and year when the run is over, else None. A finished
-        run holds the tables as the year ended; the log says which rows chose and which skims they read."""
+        """The model's choices of this run when the run is over, else None. A finished
+        run holds the tables as the run ended; the log says which rows chose and which skims they read."""
         p = self.project
         if p._upto is not None or self.spec.name not in p.log.models:
             return None
-        keys = p.log.choices(self.spec.name, self.year).filter(pl.col("run") == p.run_id)["key"]
+        keys = p.log.choices(self.spec.name).filter(pl.col("run") == p.run_id)["key"]
         return None if not keys.len() else keys.to_frame()
 
     @contextlib.contextmanager
     def _skims_as_read(self):
-        """The year's skims as the model read them in the run, for a finished run."""
+        """The skims as the model read them in the run, for a finished run."""
         p, rec = self.project, None
         if self._logged is not None:
-            rec = p.log.skims_read(p.run_id, self.year, self.spec.name)
+            rec = p.log.skims_read(p.run_id, self.spec.name)
         if rec is None:
             yield
             return
         catalog, wanted = p.world.skim_catalog, rec.get("iteration")
-        as_read = catalog.as_read_at(self.year, wanted)
-        if wanted and not any(v.iteration == wanted for v in as_read.versions(self.year)):
+        as_read = catalog.as_read_at(wanted)
+        if wanted and not any(v.iteration == wanted for v in as_read.versions()):
             self._note(
                 f"{self.spec.name} read skim version {wanted} in the run, which is not on disk "
                 f"({rec.get('version')}); it has its utilities computed on the skims it has"
@@ -161,7 +160,7 @@ class ModelCall:
         from .project import StepContext  # here to avoid an import cycle
 
         p, model = self.project, self.spec
-        ctx = StepContext(p, self.package, self.step, self.year, "micro")
+        ctx = StepContext(p, self.package, self.step, "micro")
         snap = p.world.snapshot()
         if self._logged is not None:
             self._warn_later_columns()
@@ -194,7 +193,7 @@ class ModelCall:
     def _entity_inputs(self, ctx, snap, logged) -> tuple:
         """What run_entity computes utilities for: the chooser table and the alternatives' table, each after its
         filter, with the measures the utilities read."""
-        m, year = self.entity, self.year
+        m = self.entity
         assert m is not None
         choosers, alts = ctx.table(m.chooser), ctx.table(m.alternatives)
         if logged is not None:
@@ -204,7 +203,7 @@ class ModelCall:
         if m.alt_filter:
             alts = alts.filter(cexpr.to_polars(cexpr.parse(m.alt_filter), schema=alts.schema))
         if not alts.height:
-            raise DataError(f"{m.name}: no {m.alternatives} pass the filter {m.alt_filter!r} in {year}")
+            raise DataError(f"{m.name}: no {m.alternatives} pass the filter {m.alt_filter!r}")
         alts = _with_measures(m.name, m.measures, alts, m.alternatives, self.project.world)
         data = snap.context(m.chooser, choosers=choosers, alternatives=m.alternatives, alt_table=alts, table=ctx.table)
         return data, choosers, alts
@@ -223,7 +222,7 @@ class ModelCall:
     @functools.cached_property
     def _bind_kw(self) -> dict:
         p, model = self.project, self.spec
-        draws = p.streams.step(f"{model.name}.sample@{self.year}") if model.sample else None
+        draws = p.streams.step(f"{model.name}.sample") if model.sample else None
         method = "poisson" if p.decl.method == "eet" else None  # the sample a run takes under method: eet
         return {"apply_filter": False, "draws": draws, "sample_method": method, **self._extra}
 
@@ -469,12 +468,12 @@ class ModelCall:
         streams, as shares() does."""
         if self._logged is None:
             raise DataError(
-                f"{self.spec.name}: check() compares with the choices the run logged in {self.year}, and "
+                f"{self.spec.name}: check() compares with the choices the run logged, and "
                 f"this project has none; run it past the step, or open a finished run with choicegraph.load(folder)"
             )
         p = self.project
         groups, tally = self._tally(by, weight, variance=True)
-        logged = p.log.choices(self.spec.name, self.year).filter(pl.col("run") == p.run_id)
+        logged = p.log.choices(self.spec.name).filter(pl.col("run") == p.run_id)
         info = p.log.models[self.spec.name]
         if info.labels is not None:
             alt = pl.Series(info.labels, dtype=pl.String).gather(logged["option"])
@@ -550,7 +549,7 @@ class ModelCall:
         step's chunk_mb, or the model computes utilities for every zone in chunks, or reads other models,
         nothing is kept and the new call binds afresh."""
         new, table = coef_edit.edit(self.compiled, changes)
-        out = ModelCall(self.project, self.package, self.step, self.year, self.spec, new, self.entity, self.shadow)
+        out = ModelCall(self.project, self.package, self.step, self.spec, new, self.entity, self.shadow)
         if self._streamed or self._replayed:  # bound in chunks or rounds: computed afresh, with nothing kept
             return out
         old, now = self._bound, None
@@ -590,9 +589,7 @@ class ModelCall:
 
 
 # ---------------------------------------------------------------------------- opening
-def open_call(
-    project: Project, name: str, year: int | None, sample: int | str | None, shadow: Any = "run"
-) -> ModelCall:
+def open_call(project: Project, name: str, sample: int | str | None, shadow: Any = "run") -> ModelCall:
     """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet."""
     pkg, step = project.step(name)
     model, compiled = project.compiled(step)
@@ -606,8 +603,6 @@ def open_call(
     if not isinstance(model, ChoiceModel) or not plain_kind:
         what = kind or type(model).__name__
         raise SpecError(f"{pkg.name}.{step.label}: {what} has cannot be called on its own yet")
-    if year is None:
-        year = project.call_year(pkg.name)
     destination = bool(model.alternatives_from) and entity is None
     if sample is None:
         sample = "all" if destination else "run"
@@ -625,4 +620,4 @@ def open_call(
         if drawn != model.sample:
             model = replace(model, sample=drawn)
             compiled = project.compile_variant(model, step)
-    return ModelCall(project, pkg, step, year, model, compiled, entity, shadow)
+    return ModelCall(project, pkg, step, model, compiled, entity, shadow)

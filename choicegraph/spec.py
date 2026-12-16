@@ -306,8 +306,8 @@ class Sequence:
                  defaults to `timetable`
     carry        alternatives columns that the next round sees as `<col>_previous`
     keep         alternatives columns written onto the chooser rows: those the
-                 chooser entity declares are stored in the world from this year,
-                 others are kept for the year (start, end, duration)
+                 chooser entity declares are stored in the world,
+                 others are kept for the run (start, end, duration)
     inside       [start, end] columns of the timetable owner: only the owner's own
                  span is free (at-work subtours inside their parent tour)
 

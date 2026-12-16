@@ -1,6 +1,6 @@
 """A run's progress: one row per step, with its time, the rows it logged and the memory held.
 
-    activitysim 2025, 44 steps
+    activitysim, 44 steps
         time      step                        seconds       rows    memory      peak  engine
         21:24:20   3  school_location             1.4      1,633   0.13 GB   0.71 GB  kernel
 
@@ -45,7 +45,6 @@ logger = logging.getLogger("choicegraph.run")
 WAIT = 10.0  # seconds before a step that has not ended says it is running
 
 SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
-    "year": pl.Int64,
     "package": pl.String,
     "step": pl.Int64,  # its number in the package
     "name": pl.String,
@@ -122,12 +121,12 @@ class Progress:
         self.rows: list[dict] = []
         self._at: tuple[str | None, int | None] = (None, None)  # the loop running now and its iteration
 
-    def package(self, pkg: "PackageDecl", year: int) -> None:
+    def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""
         n = len(pkg.steps)
         if not n:  # a package of tables alone
             return
-        logger.info("%s %d, %d step%s", pkg.name, year, n, "" if n == 1 else "s")
+        logger.info("%s, %d step%s", pkg.name, n, "" if n == 1 else "s")
         logger.info(
             "    %-8s  %-*s  %7s  %9s  %8s  %8s  %-6s",
             *("time", self._width(pkg) + 5, "step", "seconds", "rows", "memory", "peak", "engine"),
@@ -151,7 +150,7 @@ class Progress:
         logger.info("  pass %d done in %.1f s%s", k, time.perf_counter() - start, said)
 
     @contextmanager
-    def step(self, pkg: "PackageDecl", i: int, year: int) -> Iterator[dict]:
+    def step(self, pkg: "PackageDecl", i: int) -> Iterator[dict]:
         """Step i of the package. The block may set "rows", and the fields of
         kernel_report.Report.row(), in the dict it gets."""
         name = pkg.steps[i].label
@@ -173,7 +172,7 @@ class Progress:
                 waiting.cancel()
         seconds, held, (loop, k) = time.perf_counter() - start, memory(), self._at
         row = {
-            **{"year": year, "package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k},
+            **{"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k},
             **{"ended": datetime.now(), "seconds": round(seconds, 3), "rows": row["rows"]},
             **{k: row.get(k) for k in ("engine", "kernel_pairs", "numpy_pairs", "kernel_note")},
             **{"memory_gb": _gb(held.own), "memory_with_files_gb": _gb(held.total), "peak_gb": _gb(held.peak)},
@@ -187,7 +186,7 @@ class Progress:
         return pl.DataFrame(self.rows, schema=SCHEMA)
 
     def slowest(self, n: int = 3) -> str:
-        """The steps that took longest, each over all its passes and years."""
+        """The steps that took longest, each over all its passes."""
         total: dict[str, float] = {}
         for row in self.rows:
             total[row["name"]] = total.get(row["name"], 0.0) + row["seconds"]

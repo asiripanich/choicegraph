@@ -22,13 +22,13 @@ def _corr(a, b):
 
 def test_streams_are_independent_across_seeds_models_and_keys():
     ids = np.arange(20_000)
-    base = RandomStreams(0).step("m@2025").uniform(ids, 2)
+    base = RandomStreams(0).step("m").uniform(ids, 2)
     tol = 4 / np.sqrt(len(ids))  # four standard errors
     assert _corr(base[:, 0], base[:, 1]) < tol  # draw index
     assert _corr(base[:-1, 0], base[1:, 0]) < tol  # neighbouring keys
-    assert _corr(RandomStreams(0).step("other@2025").uniform(ids)[:, 0], base[:, 0]) < tol
+    assert _corr(RandomStreams(0).step("other").uniform(ids)[:, 0], base[:, 0]) < tol
     for s in (1, 2, 7):  # no ActivitySim-style overlap: seed s, key p is not seed 0, key p + s
-        shifted = RandomStreams(s).step("m@2025").uniform(ids)[:, 0]
+        shifted = RandomStreams(s).step("m").uniform(ids)[:, 0]
         assert _corr(shifted, base[:, 0]) < tol
         assert _corr(shifted[:-s], base[s:, 0]) < tol
 

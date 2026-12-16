@@ -26,7 +26,7 @@ entities:
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4, 5],
         "jobs1": [100.0, 150.0, 200.0, 50.0, 100.0], "jobs2": [40.0, 60.0, 100.0, 150.0, 50.0],
         "pull": [0, 0, 0, 0, 1]}))
@@ -71,9 +71,7 @@ availability:
 def make(tmp_path, with_=None):
     pkg = tmp_path / "packages" / "work"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [work]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: [work]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [work]\nseed: 3\ndata: data.py:build\nrun: [work]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "models" / "workplace_location.yaml").write_text(SPEC)
@@ -89,7 +87,7 @@ def make(tmp_path, with_=None):
 def counts(proj):
     cg = choicegraph.open(proj)
     cg.simulate()
-    p = cg.view("persons", 2025)
+    p = cg.view("persons")
     got = p.group_by("seg", "work_zone").len().sort("seg", "work_zone")
     out = np.zeros((2, 5))
     for seg, z, n in got.iter_rows():
@@ -113,7 +111,7 @@ def test_ctramp_and_daysim_bring_counts_to_the_targets(tmp_path, method):
     got, cg = counts(proj)
     # the pull toward zone 5 is priced away: within sampling noise of each target
     assert np.all(np.abs(got - TARGETS) <= 4 * np.sqrt(TARGETS) + 5), got
-    reasons = cg.log.view("workplace_location", year=2025, name="zone")
+    reasons = cg.log.view("workplace_location", name="zone")
     assert reasons.height == 1000
 
 
@@ -135,7 +133,7 @@ def test_no_choosers_is_not_an_error(tmp_path, method):
     spec.write_text(spec.read_text().replace("unit: persons\n", "unit: persons\nfilter: chooser.seg > 2\n"))
     cg = choicegraph.open(proj)
     cg.simulate()
-    assert cg.view("persons", 2025)["work_zone"].null_count() == 1000
+    assert cg.view("persons")["work_zone"].null_count() == 1000
 
 
 def test_ctramp_term_is_the_size_factor():
@@ -192,7 +190,7 @@ def test_keep_stores_a_logsum_at_the_zone_each_chose(tmp_path):
     )
     cg = choicegraph.open(proj)
     cg.simulate()
-    p = cg.view("persons", 2025)
+    p = cg.view("persons")
     there = (p["work_zone"] == 5).to_numpy()
     assert 0 < there.sum() < len(p)
     assert np.allclose(p["reach"].to_numpy(), np.log1p(np.exp(1.5 * there * p["seg"].to_numpy())))
@@ -239,7 +237,7 @@ def test_target_formula_reads_parameters_by_segment():
 
 # ---------------------------------------------------------------- saved prices, samples
 def shadow(cg):
-    return cg.results[2025, "workplace_location"].shadow
+    return cg.results["workplace_location"].shadow
 
 
 def in_a_loop(proj, n):
@@ -292,7 +290,7 @@ def test_a_run_starts_from_a_saved_run(tmp_path, method):
     cg = choicegraph.open(proj, shadow_prices="runs/base")  # relative to the project
     cg.simulate()
     assert shadow(cg)["iterations"][0] == 1 < shadow(base)["iterations"][0]
-    assert cg.view("persons", 2025).equals(base.view("persons", 2025))
+    assert cg.view("persons").equals(base.view("persons"))
 
 
 def test_a_run_without_its_world_still_keeps_its_prices(tmp_path):
@@ -301,14 +299,14 @@ def test_a_run_without_its_world_still_keeps_its_prices(tmp_path):
     base.simulate()
     folder = base.save(tmp_path / "runs" / "base")
     assert not (folder / "world").exists()
-    assert (folder / "shadow_prices" / "workplace_location_2025.parquet").exists()
+    assert (folder / "shadow_prices" / "workplace_location.parquet").exists()
 
 
 def test_saved_prices_for_some_zones_and_segments(tmp_path):
     proj = make(tmp_path, WITH.format("ctramp", ", max_iterations_saved: 1"))
     _, base = counts(proj)
     folder = base.save(tmp_path / "runs" / "base")
-    path = folder / "shadow_prices" / "workplace_location_2025.parquet"
+    path = folder / "shadow_prices" / "workplace_location.parquet"
     pl.read_parquet(path).filter((pl.col("segment") == "1") & (pl.col("zone") != 5)).write_parquet(path)
     cg = choicegraph.open(proj, shadow_prices=str(folder))
     cg.simulate()

@@ -92,8 +92,7 @@ These were decided by the project owner. Don't change them without being asked.
   year anywhere (not as an argument, not in `project.yaml`, not in formulas, not in the
   log's folders). A record that needs an age carries it. `run:` is a plain list of
   packages. Never add a year back; if many years are ever needed, each year will be a new
-  run started from the saved run before it. Code that still mentions a year is being
-  removed in steps (see `docs/concepts/entities.md#one-year`), not to be built on.
+  run started from the saved run before it. See `docs/concepts/entities.md#one-year`.
 - **One PR per model or feature.** It may include the small core change that feature
   needs. Core changes that alter shared design or other projects (like link naming)
   get their own PR first.

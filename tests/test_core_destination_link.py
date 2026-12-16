@@ -23,7 +23,7 @@ coefficients: coef.csv
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("zones", pl.DataFrame({"zone_id": [11, 12, 13], "jobs": [0.0, 1.0, 50.0]}))
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [40, 41, 9, 30]}))
 """
@@ -32,7 +32,7 @@ def build(world, year, **_):
 def make(tmp_path, step):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "models" / "work_place.yaml").write_text(MODEL)
@@ -43,7 +43,7 @@ def make(tmp_path, step):
 
 def test_link_moves_each_chooser_to_the_chosen_zone(tmp_path):
     cg = choicegraph.open(make(tmp_path, "    link: work_zone\n"))
-    cg.run("travel", 2025)
+    cg.run("travel")
     zones = cg.world.snapshot().table("persons").sort("person_id")["work_zone"].to_list()
     assert zones == [13, 13, 13, 13]  # 50 jobs outweigh 1: every draw lands in zone 13
     frame = cg.log.frame.filter(pl.col("model") == "work_place")
@@ -52,5 +52,5 @@ def test_link_moves_each_chooser_to_the_chosen_zone(tmp_path):
 
 def test_as_names_a_column_of_zone_keys(tmp_path):
     cg = choicegraph.open(make(tmp_path, "    as: work_zone_id\n"))
-    cg.run("travel", 2025)
-    assert cg.view("persons", 2025)["work_zone_id"].to_list() == [13, 13, 13, 13]
+    cg.run("travel")
+    assert cg.view("persons")["work_zone_id"].to_list() == [13, 13, 13, 13]

@@ -218,12 +218,12 @@ def inventory(project: Project) -> dict[str, Any]:
         for n, df in snap._tables.items():
             inv.walk("snapshot.tables", n, df)
         inv.walk("snapshot.counted", "counted", snap._counted)
-    for (_, e), df in project._extra.items():
+    for e, df in project._extra.items():
         inv.walk("project.extra", e, df)
     for key, r in project.results.items():
-        inv.walk("project.results", key[1], r)
+        inv.walk("project.results", key, r)
     for key, m in project._matrices.items():
-        inv.walk("project.matrices", key[1], m)
+        inv.walk("project.matrices", key, m)
     inv.walk("project.timetables", "timetables", project._timetables)
     inv.walk("project.chains", "chains", project._chains)
     inv.walk("project.models", "models", project._models)
@@ -276,7 +276,7 @@ def digest(project: Project) -> dict[str, list[Any]]:
     run that stores columns narrower gives the same digest when its values are the same."""
     out = {}
     for name in ("households", "persons", "tours", "trips"):
-        t = project.view(name, project.decl.base_year)
+        t = project.view(name)
         t = t.sort(t.columns[0]).select(sorted(t.columns))
         t = t.with_columns(
             pl.col(c).cast(pl.Int64) if t[c].dtype.is_integer() else pl.col(c).cast(pl.String)
@@ -284,6 +284,18 @@ def digest(project: Project) -> dict[str, list[Any]]:
             if d.is_integer() or isinstance(d, pl.Enum | pl.Categorical)
         )
         out[name] = [t.height, str(t.select(pl.all().exclude(pl.Null)).hash_rows(seed=7).sum())]
+    return out
+
+
+def shares(project: Project) -> dict[str, dict[str, int]]:
+    """Counts of tours and trips by purpose and mode, for comparing two runs that draw differently."""
+    out: dict[str, dict[str, int]] = {}
+    for table, columns in {"tours": ["tour_type", "tour_mode"], "trips": ["purpose", "trip_mode"]}.items():
+        t = project.view(table)
+        for c in columns:
+            if c in t.columns:
+                counts = t.group_by(c).len().sort(c)
+                out[f"{table}.{c}"] = {str(k): int(n) for k, n in counts.iter_rows()}
     return out
 
 
@@ -388,9 +400,9 @@ def main() -> None:
         steps.append(row)
         print(text, flush=True)
 
-    def run_logged(pkg: Any, i: int, year: int, mode: str) -> Any:
+    def run_logged(pkg: Any, i: int, mode: str) -> Any:
         t = time.perf_counter()
-        result = original(pkg, i, year, mode)
+        result = original(pkg, i, mode)
         seconds = time.perf_counter() - t
         keep = result
         del result
@@ -407,6 +419,7 @@ def main() -> None:
     d = digest(project)
     print("  DIGEST", json.dumps(d), flush=True)
     (args.out / "digest.json").write_text(json.dumps(d))
+    (args.out / "shares.json").write_text(json.dumps(shares(project)))
     (args.out / "steps.json").write_text(json.dumps(steps, indent=1))
     project.progress.frame().write_csv(args.out / "progress.csv")
     counts = {n: project.world.snapshot().raw(n).height for n in project.world._rows}

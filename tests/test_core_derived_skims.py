@@ -29,9 +29,9 @@ def project(tmp_path):
 
 def test_derived_columns_read_skims(project):
     cg = choicegraph.open(project, households=200)
-    cg.run("travel", 2025)
+    cg.run("travel")
     tours = cg.world.snapshot().table("tours")
-    sk = cg.world.skims_for()
+    sk = cg.world.current_skims()
     o, d = tours["home_zone"].to_numpy(), tours["dest_zone"].to_numpy()
     assert np.allclose(tours["commute_km"].to_numpy(), sk.lookup("dist", o, d, "AM"))
     expect = sk.lookup("car_time", o, d, "AM") + sk.lookup("car_time", d, o, "IP")

@@ -202,7 +202,7 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
     y = (proj / "project.yaml").read_text()
     y = y.replace("packages: [travel]", "packages: [aequilibrae, roads, travel]")
     (proj / "project.yaml").write_text(y.replace("run: [travel]", "run: [aequilibrae, roads, travel]"))
-    zones = choicegraph.open(proj, households=1).world.skim_catalog.base(2025).zone_ids
+    zones = choicegraph.open(proj, households=1).world.skim_catalog.base().zone_ids
     n = len(zones)
     nodes = [1000 + i for i in range(n)]
     ring = [(nodes[i], nodes[(i + 1) % n], 3.0) for i in range(n)]
@@ -222,14 +222,14 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
 _build = build
 
 
-def build(world, year, **options):
+def build(world, **options):
     from pathlib import Path
 
     from choicegraph.extensions.aequilibrae import read_links
 
-    _build(world, year, **options)
+    _build(world, **options)
     zones = {[int(z) for z in zones]}
-    read_links(world, year, Path(__file__).parent / "links.csv", zones=zones, centroids=(999_000, 999_999))
+    read_links(world, Path(__file__).parent / "links.csv", zones=zones, centroids=(999_000, 999_999))
 """
     )
     return proj
@@ -241,17 +241,17 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
     proj = project(tmp_path, capacity=10.0)
     assert not describe(proj).problems
     cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
-    cg.run("travel", 2025)
+    cg.run("travel")
     loops = cg.log.loops
     assert loops["converged"][-1] and loops.height > 2
     assert loops["gap"].max() <= 1e-5 and loops["vehicle_hours"].min() > 0
     links = pl.read_parquet(tmp_path / "run" / "assignment" / "links.parquet")
     assert 999_999 not in links["from_node"].to_list() + links["to_node"].to_list()
-    free = cg.view("links", 2025).select("link_id", "minutes")
+    free = cg.view("links").select("link_id", "minutes")
     worst = links.join(free, on="link_id").select((pl.col("time") / pl.col("minutes")).max()).item()
     assert worst > 1.05  # the roads did fill up
     # what leaves the zones is what the averaged matrices hold
-    zones = cg.world.skim_catalog.base(2025).zone_ids.tolist()
+    zones = cg.world.skim_catalog.base().zone_ids.tolist()
     demand = cg.log.demand.filter(pl.col("origin") != pl.col("destination"))["trips"].sum()
     assert links.filter(pl.col("from_node").is_in(zones))["volume"].sum() == pytest.approx(demand, rel=1e-6)
 
@@ -262,7 +262,7 @@ def test_a_class_the_matrices_do_not_have_is_refused(tmp_path):
     proj = project(tmp_path, capacity=15.0, loop=LOOP.replace("              car: {cost", "              cars: {cost"))
     cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
     with pytest.raises(DataError, match=r"od_matrices.demand has no classes \['cars'\]; it has \['car'\]"):
-        cg.run("travel", 2025)
+        cg.run("travel")
 
 
 def test_a_links_file_without_a_declared_column_is_refused(tmp_path):

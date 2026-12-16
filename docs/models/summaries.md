@@ -14,8 +14,7 @@ summaries:
 
 A run saved with `choicegraph run --out FOLDER` or `project.save(folder)` writes each
 one to `FOLDER/summaries/<name>.csv`, and `project.summaries()` returns them as
-tables. The first column is `year`: a package that ran in several years has its rows
-for each.
+tables.
 
 ## The four kinds
 
@@ -26,7 +25,7 @@ for each.
 | statistic by group | `stat`, `value`, optional `by` | `count`, and the `sum`, `mean`, `min` or `max` of `value`; `stat: count` takes no `value` |
 | Python | `python`, `reads` | anything else: the function takes the tables under `reads:` as its arguments and returns one table |
 
-The first three take `from:`, the table as of the year, and `where:`, an expression for
+The first three take `from:`, the table as the run ends, and `where:`, an expression for
 the rows to take. `value:` and `where:` are [expressions](spec.md) over the table's
 columns: its attributes, derived columns, the choices a step wrote with `as:` and the
 columns python steps made. A column of a linked row, such as the household's income,

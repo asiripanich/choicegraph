@@ -17,7 +17,7 @@ def done(tmp_path):
 
 
 def logged(cg, model):
-    return cg.log.choices(model, 2025).select("key", "option", "prob").sort("key")
+    return cg.log.choices(model).select("key", "option", "prob").sort("key")
 
 
 def chosen_probability(cg, model, call=None):
@@ -52,7 +52,7 @@ def test_a_call_leaves_no_trace(done):
     windows = {k: v.windows.copy() for k, v in p._timetables.items()}
     chains = {k: v.copy() for k, v in p._chains.items()}
     frames = {n: df for n, df in p.world._rows.items()}
-    rows = p.log.choices("work_schedule", 2025).height
+    rows = p.log.choices("work_schedule").height
     m = done.model("other_schedule")
     first = m.probabilities()
     m.shares()
@@ -60,13 +60,13 @@ def test_a_call_leaves_no_trace(done):
     assert {k: v.windows.tolist() for k, v in p._timetables.items()} == {k: v.tolist() for k, v in windows.items()}
     assert {k: v.copy() for k, v in p._chains.items()} == chains
     assert all(p.world._rows[n] is df for n, df in frames.items())
-    assert p.log.choices("work_schedule", 2025).height == rows
+    assert p.log.choices("work_schedule").height == rows
 
 
 def test_the_runs_history_stands_when_the_coefficients_change(done):
     # person 1's work tours 10 and 11 are logged; a call with other coefficients still sees tour 10's hours
     # filled when it computes utilities for tour 11, so tour 11 has no chance of an hour in the middle of tour 10
-    t = pl.concat([done.log.choices("work_schedule", 2025)]).filter(pl.col("key") == 10)
+    t = pl.concat([done.log.choices("work_schedule")]).filter(pl.col("key") == 10)
     m = done.model("work_schedule").with_coefficients({"b_dur": -0.4})
     alts = done.compiled(next(s for _, s, mm in done.models() if mm.name == "work_schedule"))[0].alternatives_table
     first = alts.with_row_index("i").filter(pl.col("i") == int(t["option"][0])).row(0, named=True)

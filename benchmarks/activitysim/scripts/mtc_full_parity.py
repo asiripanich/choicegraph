@@ -46,7 +46,7 @@ def run(seed: int, out: Path, data: str, skims: str, method: str | None = None) 
     d = out / f"run{seed}"
     d.mkdir(parents=True, exist_ok=True)
     for ent in ENTITIES:
-        p.view(ent, p.decl.base_year).write_parquet(d / f"{ent}.parquet")
+        p.view(ent).write_parquet(d / f"{ent}.parquet")
     for (_, model), r in p.results.items():
         if r.shadow is not None:
             r.shadow.write_parquet(d / f"shadow_{model}.parquet")

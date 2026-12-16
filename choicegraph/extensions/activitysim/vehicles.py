@@ -6,13 +6,13 @@ A project lists it as a python step after auto ownership, naming the households
 column that holds the number of cars:
 
     - python: vehicles.initialize_vehicles
-      description: one vehicle per car each household owns, for the year
+      description: one vehicle per car each household owns
 
 Each household with n cars gets vehicles numbered 1..n (vehicle_num), keyed
 household_id * 10 + vehicle_num as in ActivitySim, linked to the household
 (vehicles.household). Columns the project declares on vehicles beyond
 vehicle_num start empty, for vehicle_type_choice to fill. The rows last for the
-year, since next year's auto ownership makes them again.
+run.
 
 scale_operating_cost is SANDAG ABM3's adjust_auto_operating_cost: after vehicle_type_choice, it
 multiplies every vehicle's operating cost by one number, so that their mean is the cost per mile

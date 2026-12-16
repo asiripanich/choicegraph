@@ -44,7 +44,7 @@ availability:
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4], "open": [True, True, True, True]}))
     # 40 tours from zone 1 to zone 4 and back, with two stops out and one back
     ids, tour, direction, num, count = [], [], [], [], []
@@ -78,7 +78,7 @@ def make(tmp_path, tries=8, steps=STEPS, seed=1):
     pkg = tmp_path / "packages" / "activitysim"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        f"packages: [activitysim]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n"
+        f"packages: [activitysim]\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n"
     )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
@@ -91,7 +91,7 @@ def make(tmp_path, tries=8, steps=STEPS, seed=1):
 def run(proj):
     cg = choicegraph.open(proj)
     cg.simulate()
-    trips = cg.view("trips", 2025).sort("tour", pl.col("direction") != "out", "trip_num")
+    trips = cg.view("trips").sort("tour", pl.col("direction") != "out", "trip_num")
     return cg, trips
 
 

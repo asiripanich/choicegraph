@@ -16,9 +16,9 @@ compatibility. [Status](status.md) says what works today.
 :file: _generated/showcase/run-flow.html
 ```
 
-You write the files at the top. Inside the year, the highlighted box does the work: each
+You write the files at the top. Inside a run, the highlighted box does the work: each
 model step reads the world and the shared skims, and every choice lands in one log. Road
-assignment turns the trips into new skims, and the year runs again until trips settle.
+assignment turns the trips into new skims, and the loop runs again until trips settle.
 
 ## Where to go
 
@@ -47,7 +47,7 @@ assignment turns the trips into new skims, and the year runs again until trips s
   on a machine, with only the matrices a model uses read from disk.
 - **A command line:** `lint`, `graph`, `compile`, `run` and `explain`.
 - **Land use and housing too:** they share one data model with travel, so a project
-  that needs them can run beside it in the same year.
+  that needs them can run beside it in the same run.
 
 </details>
 

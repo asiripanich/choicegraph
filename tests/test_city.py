@@ -1,4 +1,4 @@
-"""The test city: travel, land use and housing on one world, in one year."""
+"""The test city: travel, land use and housing on one world, in one run."""
 
 import polars as pl
 import pytest
@@ -6,8 +6,6 @@ from citydata import CITY
 
 import choicegraph
 from choicegraph.spec import SpecError
-
-YEAR = 2025
 
 
 @pytest.fixture(scope="module")
@@ -20,12 +18,11 @@ def city():
 def test_project_runs_every_package_and_logs_every_model(city):
     models = set(city.log.frame["model"].unique())
     assert models == {"household_move", "residential_location", "firm_relocation", "firm_location", "tour_mode"}
-    assert set(city.log.frame["year"].unique()) == {YEAR}
     assert city.world.measure("travel.logsum").height > 0  # published by travel, read by the others
 
 
 def test_link_step_moves_choosers(city):
-    chosen = city.log.view("firm_location", year=YEAR)
+    chosen = city.log.view("firm_location")
     firms = city.world.snapshot().table("firms").select("firm_id", "building")
     joined = chosen.join(firms, left_on="key", right_on="firm_id")
     assert joined.height == chosen.height > 0
@@ -33,13 +30,13 @@ def test_link_step_moves_choosers(city):
 
 
 def test_as_makes_a_view_column(city):
-    v = city.view("firms", YEAR)
-    moved = city.log.where(model="firm_relocation", year=YEAR, option="move").frame["key"]
+    v = city.view("firms")
+    moved = city.log.where(model="firm_relocation", option="move").frame["key"]
     assert v.filter(pl.col("relocating"))["firm_id"].sort().to_list() == moved.sort().to_list()
 
 
 def test_explain_names_reasons(city):
-    q = city.log.where(model="firm_location", year=YEAR)
+    q = city.log.where(model="firm_location")
     e = q.explain()
     assert e.count == q.frame.height
     assert e.text.startswith(f"{e.count:,.0f} firms made the firm_location choice; top reasons:")
@@ -48,7 +45,7 @@ def test_explain_names_reasons(city):
     picked = q.frame.join(zone, left_on="option", right_on="bldg_id")
     top = picked["zone"].mode()[0]
     assert (
-        city.log.where(model="firm_location", year=YEAR, chosen_zone=top).explain().count
+        city.log.where(model="firm_location", chosen_zone=top).explain().count
         == picked.filter(pl.col("zone") == top).height
     )
 
@@ -64,10 +61,10 @@ def test_runs_are_reproducible():
 def test_as_needs_micro_mode():
     cg = choicegraph.open(CITY, households=200, firms=100)
     with pytest.raises(SpecError, match="micro"):
-        cg.run("landuse", YEAR, mode="fractional")
+        cg.run("landuse", mode="fractional")
 
 
 def test_capacity_holds_firms_within_floorspace(city):
-    res = city.results[(YEAR, "firm_location")]
+    res = city.results["firm_location"]
     assert res.capacity.converged
     assert (res.capacity.demand <= res.capacity.supply * 1.01).all()

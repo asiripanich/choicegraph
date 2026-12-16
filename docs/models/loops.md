@@ -54,7 +54,7 @@ steps:
       max_iterations: 8                # required
       until: {demand_change: 0.01}     # stop under 1%; leave out to run every iteration
       average: {matrices: msa}         # the default, and the only averaging for now
-      keep_versions: 2                 # skim versions kept per year (2: final and previous), or all
+      keep_versions: 2                 # skim versions kept (2: final and previous), or all
       steps:
         - model: models/tour_mode.yaml
         - od_matrices:
@@ -85,7 +85,7 @@ an `od_matrices` step.
 ## od_matrices
 
 An `od_matrices` step sums the rows of a table (tours or trips) into matrices, zones
-by zones, one per class and period, in the zone order of the year's skims. A matrix
+by zones, one per class and period, in the zone order of the skims. A matrix
 holds only the cells that have trips, so memory follows the trips and not the zones
 squared. Classes come from the step or from a file in the package
 (`supply.yaml#classes`), which the assignment step can read too:
@@ -151,7 +151,7 @@ A loop whose skims stop moving therefore stops on the next iteration.
 
 ## What a run keeps
 
-- **Choices:** the last iteration's. A model run again in the same run and year
+- **Choices:** the last iteration's. A model run again in the same run
   replaces its rows, so each tour keeps one mode. A model that logged nothing in the
   last iteration has no choices in the log. `log.skims` records the skim
   version each model read, with its iteration.
@@ -163,7 +163,6 @@ A loop whose skims stop moving therefore stops on the next iteration.
   loop, the demand the last assignment loaded, as rows of name, class, period,
   origin, destination and trips (cells with trips only), saved as
   `log/demand.parquet` beside the choices.
-- **Skim versions:** the newest `keep_versions` of the year. Each year starts its
-  loop from that year's base skims.
+- **Skim versions:** the newest `keep_versions`. The loop starts from the catalog's skims.
 
-Matrices summed outside a loop last the year and are not saved.
+Matrices summed outside a loop last the run and are not saved.

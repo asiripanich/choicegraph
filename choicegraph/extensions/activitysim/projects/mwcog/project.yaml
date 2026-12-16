@@ -4,11 +4,9 @@
 # `activitysim create -e prototype_mwcog -d <folder>` and point data_dir at its data folder.
 name: activitysim_mwcog
 packages: [mwcog, activitysim]
-base_year: 2018
 seed: 0
 data: inputs.py:build
-skims:                             # year -> skim store; {option} reads the options below
-  2018: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
+skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
   data_dir: prototype_mwcog/data   # LU_taz3722_rnd91a_2018_adj_enrollment.csv, combined_synthetic_*.csv, skims.omx
   skim_store: skims                # float32 skim store, made from skims.omx on first run

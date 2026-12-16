@@ -10,7 +10,7 @@ files, and `choicegraph lint` can check it before anything runs.
 
 ```
 small-city/
-  project.yaml            name, packages, base year, seed, run order
+  project.yaml            name, packages, seed, run order
   inputs.yaml             data files and their schemas
   constants.yaml          named numbers, used as c.name
   targets/mode_share.csv  observed values with their source
@@ -30,7 +30,7 @@ small-city/
 `project.yaml`, packages, entities, model specs, coefficients and a package's
 [`summaries.yaml`](summaries.md) work today, as in `examples/mtc_loop`. `inputs.yaml`,
 `constants.yaml`, `scenarios/` and targets are designed and being built; until then,
-base-year data comes from a Python function named by `data:` in `project.yaml`.
+the data comes from a Python function named by `data:` in `project.yaml`.
 :::
 
 ## Where Python is allowed

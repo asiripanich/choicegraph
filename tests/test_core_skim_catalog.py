@@ -1,4 +1,4 @@
-"""The skims catalog: each year reads the store of the latest year at or before it."""
+"""The skims catalog: one store, named by project.yaml's skims:, and the versions written over it."""
 
 from pathlib import Path
 
@@ -7,7 +7,7 @@ import pytest
 
 import choicegraph
 from citydata import copy_city
-from choicegraph.core.catalog import EVERY_YEAR, MissingSkims, SkimCatalog, SkimSource, build_catalog, parse_catalog
+from choicegraph.core.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
 from choicegraph.core.log import ChoiceLog
 from choicegraph.data import DataError, Skims
 from choicegraph.skimstore import SkimStoreWriter, store_digest
@@ -23,21 +23,21 @@ def store(folder, zones, scale=1.0):
     return Path(folder)
 
 
-def test_parse_takes_one_store_or_years():
-    assert parse_catalog(None, "p") == {}
-    assert parse_catalog("skims/base", "p") == {EVERY_YEAR: ("skims/base", [], None)}
-    got = parse_catalog({2026: "a", 2036: {"store": "b", "omx": "b.omx"}}, "p")
-    assert got == {2026: ("a", [], None), 2036: ("b", ["b.omx"], None)}
+def test_parse_takes_one_store():
+    assert parse_catalog(None, "p") is None
+    assert parse_catalog("skims/base", "p") == ("skims/base", [], None)
+    assert parse_catalog({"store": "b", "omx": "b.omx"}, "p") == ("b", ["b.omx"], None)
+    assert parse_catalog({"store": "b", "small_zones": "s"}, "p") == ("b", [], "s")
 
 
 @pytest.mark.parametrize(
     ("raw", "message"),
     [
-        ({"2026": "a"}, "not a year"),
-        ({2026: {"store": "a", "files": "x"}}, "unknown keys"),
-        ({2026: {"omx": "a.omx"}}, "store: names"),
-        ({2026: 3}, "give a store folder"),
-        ([], "mapping of years"),
+        ({2026: "a", 2036: "b"}, "a run is one year"),
+        ({"store": "a", "files": "x"}, "unknown keys"),
+        ({"omx": "a.omx"}, "store: names"),
+        (3, "give a store folder"),
+        ([], "give a store folder"),
     ],
 )
 def test_parse_names_the_problem(raw, message):
@@ -45,33 +45,23 @@ def test_parse_names_the_problem(raw, message):
         parse_catalog(raw, "p")
 
 
-def test_a_year_reads_the_latest_store_at_or_before_it(tmp_path):
-    zones = [1, 2, 3]
-    cat = build_catalog({2026: ("a", [], None), 2036: ("b", [], None)}, tmp_path, {})
-    store(tmp_path / "a", zones)
-    store(tmp_path / "b", zones, scale=2.0)
-    assert cat.for_year(2031).lookup("dist", [1], [3], "AM")[0] == 2.0
-    assert cat.for_year(2036).lookup("dist", [1], [3], "AM")[0] == 4.0
-    rec = cat.record(2040)
-    assert (rec["skims_year"], rec["store"], rec["digest"]) == (2036, str(tmp_path / "b"), store_digest(tmp_path / "b"))
+def test_the_catalog_reads_its_store_and_records_it(tmp_path):
+    cat = build_catalog(("a", [], None), tmp_path, {})
+    store(tmp_path / "a", [1, 2, 3])
+    assert cat.current().lookup("dist", [1], [3], "AM")[0] == 2.0
+    rec = cat.record()
+    assert (rec["store"], rec["digest"]) == (str(tmp_path / "a"), store_digest(tmp_path / "a"))
     assert rec["version"] is None
-    early = cat.for_year(2020)
-    assert isinstance(early, MissingSkims)
-    with pytest.raises(DataError, match="no store at or before 2020; skims: starts in 2026"):
-        early.names()
-    assert cat.record(2020) is None
+    assert SkimCatalog().current() is None and SkimCatalog().record() is None
 
 
-def test_every_year_entry_fills_years_without_their_own():
+def test_skims_held_in_memory_are_the_entry():
     cat = SkimCatalog()
     base = Skims([1, 2], {("dist", "AM"): np.ones((2, 2))})
-    cat.add(EVERY_YEAR, SkimSource(skims=base))
-    cat.add(2030, SkimSource(skims=Skims([1, 2], {("dist", "AM"): np.zeros((2, 2))})))
-    assert cat.for_year(2020) is base
-    assert cat.for_year(2031) is not base
-    rec = cat.record(2020)
-    assert (rec["skims_year"], rec["store"], rec["digest"], rec["iteration"]) == (None, "in memory", None, None)
-    assert SkimCatalog().for_year(2020) is None
+    cat.add(SkimSource(skims=base))
+    assert cat.current() is base
+    rec = cat.record()
+    assert (rec["store"], rec["digest"], rec["iteration"]) == ("in memory", None, None)
 
 
 def test_options_fill_paths_and_omx_converts_on_first_use(tmp_path, monkeypatch):
@@ -82,19 +72,19 @@ def test_options_fill_paths_and_omx_converts_on_first_use(tmp_path, monkeypatch)
         store(folder, [1, 2])
 
     monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
-    cat = build_catalog({2026: ("{out}", ["{data}/skims.omx"], None)}, tmp_path, {"out": "store", "data": "in"})
-    assert not made  # nothing opens until a year needs it
-    assert cat.for_year(2026).lookup("dist", [1], [2], "AM")[0] == 1.0
-    cat.for_year(2027)
+    cat = build_catalog(("{out}", ["{data}/skims.omx"], None), tmp_path, {"out": "store", "data": "in"})
+    assert not made  # nothing opens until a model needs it
+    assert cat.current().lookup("dist", [1], [2], "AM")[0] == 1.0
+    cat.current()
     assert made == [([str(tmp_path / "in" / "skims.omx")], tmp_path / "store")]
 
 
 def test_unknown_option_and_missing_store_are_errors(tmp_path):
     with pytest.raises(SpecError, match=r"names options \['data'\]"):
-        build_catalog({2026: ("{data}/s", [], None)}, tmp_path, {})
-    cat = build_catalog({2026: ("nowhere", [], None)}, tmp_path, {})
+        build_catalog(("{data}/s", [], None), tmp_path, {})
+    cat = build_catalog(("nowhere", [], None), tmp_path, {})
     with pytest.raises(DataError, match="not a skim store"):
-        cat.for_year(2026)
+        cat.current()
 
 
 def project(tmp_path):
@@ -106,18 +96,18 @@ def project(tmp_path):
 def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
     proj = project(tmp_path)
     cg = choicegraph.open(proj, households=100)
-    cg.run("travel", 2025)
+    cg.run("travel")
     early = cg.log.skims
     assert early.height and set(early["store"]) == {"in memory"}  # the skims data.py adds
     # a store with longer distances, named by project.yaml
-    base = cg.world.skims_for()
+    base = cg.world.current_skims()
     with SkimStoreWriter(proj / "skims" / "city", base.zone_ids) as w:
         for name in sorted(base.names()):
             for period in base.periods():
                 w.add(name, period, base.matrix(name, period) * (2.0 if name == "dist" else 1.0))
-    (proj / "project.yaml").write_text((proj / "project.yaml").read_text() + "skims:\n  2025: skims/city\n")
+    (proj / "project.yaml").write_text((proj / "project.yaml").read_text() + "skims: skims/city\n")
     cg = choicegraph.open(proj, households=100)
-    cg.run("travel", 2025)
+    cg.run("travel")
     used = cg.log.skims
     assert used.height and set(used["digest"]) == {store_digest(proj / "skims" / "city")}
     assert set(used["model"]) == set(cg.log.frame["model"])
@@ -131,5 +121,5 @@ def test_activitysim_starters_name_their_store_through_options():
     root = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = ProjectDecl.load(root)
     cat = build_catalog(decl.skims, decl.root, {**decl.options, "data_dir": "/data"})
-    source = cat.entry(2025)[1]
+    source = cat._source
     assert source.store == root / "skims" and source.omx == [Path("/data/skims.omx")]

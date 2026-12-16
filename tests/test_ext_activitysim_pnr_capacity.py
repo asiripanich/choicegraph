@@ -24,7 +24,7 @@ import numpy as np
 import polars as pl
 from choicegraph import Skims
 
-def build(world, year, **_):
+def build(world, **_):
     zones = [1, 2, 3, 4]
     world.add("zones", pl.DataFrame({{"zone_id": zones, "pnr_spaces": [20, {spaces2}, 0, 0],
         "pnr_lot_full": [0, 0, 0, 0]}}))
@@ -88,9 +88,7 @@ steps:
 def make(tmp_path, pnr: str, spaces2: int = 1000, asc: float = -8.0):
     pkg = tmp_path / "packages" / "trips"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [trips]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: [trips]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [trips]\nseed: 1\ndata: data.py:build\nrun: [trips]\n")
     (tmp_path / "data.py").write_text(DATA.format(spaces2=spaces2))
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "models" / "lots.yaml").write_text(LOT)
@@ -108,7 +106,7 @@ def run(proj):
     assert describe(proj).problems == []
     cg = choicegraph.open(proj)
     cg.simulate()
-    return cg, cg.view("tours", 2025).sort("tour_id")
+    return cg, cg.view("tours").sort("tour_id")
 
 
 def test_latest_tours_leave_a_full_lot_for_the_next_lot(tmp_path):
@@ -117,7 +115,7 @@ def test_latest_tours_leave_a_full_lot_for_the_next_lot(tmp_path):
     at1 = pnr.filter(pl.col("pnr_zone") == 1)
     assert at1.height == 20  # exactly lot 1's spaces stay
     # those who chose lot 1 again were the latest starts
-    again = cg.log.view("park_and_ride_lot_choice_1", year=2025)
+    again = cg.log.view("park_and_ride_lot_choice_1")
     assert again.height > 100
     moved = tours.filter(pl.col("tour_id").is_in(again["key"].implode()))
     assert set(moved["pnr_zone"].to_list()) == {2}  # lot 1 was full, so all took lot 2
@@ -134,7 +132,7 @@ def test_random_resampling_brings_a_lot_near_its_spaces(tmp_path):
 
 def test_tours_get_no_lot_when_every_lot_is_full(tmp_path):
     cg, tours = run(make(tmp_path, PNR % "latest", spaces2=5, asc=4.0))  # all want park and ride
-    again = cg.log.view("park_and_ride_lot_choice_1", year=2025)
+    again = cg.log.view("park_and_ride_lot_choice_1")
     assert again.height  # the first rerun still found lot 2 open
     none = tours.filter(pl.col("pnr_zone").is_null())
     assert none.height > 100

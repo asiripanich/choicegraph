@@ -4,14 +4,14 @@ Each of these has its own YAML file at the top of the project.
 
 :::{note}
 **Planned:** `inputs.yaml`, `constants.yaml` and `scenarios/` are designed and
-being built. Today, base-year data comes from a Python function named by `data:`
+being built. Today, the run's data comes from a Python function named by `data:`
 in `project.yaml` (`data: data.py:build`), and options are passed with
 `choicegraph run --option name=value`.
 :::
 
 ## Input checks
 
-A run checks its base-year tables once they are loaded, before any model runs, against
+A run checks its tables once they are loaded, before any model runs, against
 [what `entities.yaml` says each column holds](../concepts/entities.md#what-a-column-holds).
 One report lists every problem:
 
@@ -40,8 +40,8 @@ tables:
     links: {home_zone: zone_id}     # this column fills the home_zone link
 ```
 
-Skims are not inputs here: `skims:` in `project.yaml` names the store each year
-reads (see [the skims catalog](../skims.md)).
+Skims are not inputs here: `skims:` in `project.yaml` names the run's store
+(see [the skims catalog](../skims.md)).
 
 An input that needs real work to read, such as a population synthesiser's output
 in an unusual shape, names an **adapter**:

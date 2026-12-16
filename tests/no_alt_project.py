@@ -8,7 +8,7 @@ from pathlib import Path
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     n = 10
     ids = list(range(1, n + 1))
     world.add("households", pl.DataFrame({"hh_id": ids, "size": [1] * n}))
@@ -63,9 +63,7 @@ utilities:
 def make(tmp_path: Path, extra_project: str = "", loop: bool = False, blank: bool = False) -> Path:
     pkg = tmp_path / "packages" / "t"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [t]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: [t]\n" + extra_project
-    )
+    (tmp_path / "project.yaml").write_text("packages: [t]\nseed: 1\ndata: data.py:build\nrun: [t]\n" + extra_project)
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     steps = ""

@@ -37,12 +37,12 @@ def messages(caplog):
 def test_a_run_logs_each_step_and_pass(tmp_path, caplog):
     cg = project(tmp_path)
     with caplog.at_level(logging.INFO, logger="choicegraph.run"):
-        cg.run("travel", 2025)
+        cg.run("travel")
     lines = messages(caplog)
     pkg = cg.declarations.packages["travel"]
     loop = pkg.loops[0]
     runs = len(pkg.steps) + (loop.last - loop.first + 1)  # the loop's steps run twice
-    assert lines[0] == f"travel 2025, {len(pkg.steps)} steps"
+    assert lines[0] == f"travel, {len(pkg.steps)} steps"
     table = [x for x in lines[1:] if x.startswith("    ")]
     assert len(table) == runs + 1 and len({len(x) for x in table}) == 1  # the header and the rows line up
     assert f"  {loop.name}, pass 2 of at most 2" in lines
@@ -54,7 +54,7 @@ def test_a_run_logs_each_step_and_pass(tmp_path, caplog):
     assert steps.height == runs
     tour_mode = steps.filter(name="tour_mode")
     assert tour_mode["iteration"].to_list() == [1, 2] and tour_mode["loop"].to_list() == [loop.name] * 2
-    assert tour_mode["rows"].to_list() == [cg.view("tours", 2025).height] * 2
+    assert tour_mode["rows"].to_list() == [cg.view("tours").height] * 2
     assert steps.filter(name="make_tours")["iteration"].to_list() == [None]
     out = cg.save(tmp_path / "out")
     assert pl.read_csv(out / "steps.csv").height == runs
@@ -64,7 +64,7 @@ def test_a_run_logs_each_step_and_pass(tmp_path, caplog):
 def test_a_step_that_fails_says_so(caplog):
     p = Progress()
     with caplog.at_level(logging.INFO, logger="choicegraph.run"), pytest.raises(ValueError):
-        with p.step(package(), 0, 2025):
+        with p.step(package(), 0):
             raise ValueError
     (line,) = messages(caplog)
     assert "slow  stopped after " in line and not p.rows
@@ -72,7 +72,7 @@ def test_a_step_that_fails_says_so(caplog):
 
 def test_a_long_step_says_it_is_running(caplog, monkeypatch):
     monkeypatch.setattr(progress, "WAIT", 0.01)
-    with caplog.at_level(logging.INFO, logger="choicegraph.run"), Progress().step(package(), 0, 2025):
+    with caplog.at_level(logging.INFO, logger="choicegraph.run"), Progress().step(package(), 0):
         until = time.perf_counter() + 1
         while not caplog.records and time.perf_counter() < until:
             time.sleep(0.005)
@@ -82,10 +82,10 @@ def test_a_long_step_says_it_is_running(caplog, monkeypatch):
 
 def test_nothing_is_printed_until_asked(capsys):
     p = Progress()
-    with p.step(package(), 0, 2025):
+    with p.step(package(), 0):
         pass
     assert capsys.readouterr() == ("", "") and len(p.rows) == 1  # kept all the same
-    with _show_steps(), p.step(package(), 0, 2025):
+    with _show_steps(), p.step(package(), 0):
         pass
     assert " slow " in capsys.readouterr().out
     assert not logger.handlers and logger.propagate

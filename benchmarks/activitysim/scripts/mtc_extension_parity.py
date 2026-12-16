@@ -75,7 +75,7 @@ check(
     ["household_density", "employment_density", "density_index", "is_cbd"],
 )
 cg.simulate()
-check("accessibility", cg.view("zones", 2025), aa, "zone_id", [c for c in aa.columns if c != "zone_id"], tol=1e-3)
+check("accessibility", cg.view("zones"), aa, "zone_id", [c for c in aa.columns if c != "zone_id"], tol=1e-3)
 hcols = [
     "income_in_thousands",
     "income_segment",
@@ -93,7 +93,7 @@ hcols = [
     "home_is_urban",
     "home_is_rural",
 ]
-check("households", cg.view("households", 2025), ah, "household_id", hcols)
+check("households", cg.view("households"), ah, "household_id", hcols)
 pcols = [
     "age_16_to_19",
     "age_16_p",
@@ -118,7 +118,7 @@ pcols = [
     "is_worker",
     "pstudent",
 ]
-check("persons", cg.view("persons", 2025), ap, "person_id", pcols, tol=1e-3)
+check("persons", cg.view("persons"), ap, "person_id", pcols, tol=1e-3)
 
 zones = np.sort(al["zone_id"].to_numpy())
 rows = {k: [] for k in ("work_c", "work_a", "school_c", "school_a", "dist_c", "dist_a", "cars_c", "cars_a")}
@@ -126,7 +126,7 @@ for seed in SEEDS:
     if seed:
         cg = project(seed)
         cg.simulate()
-    per, hh = cg.view("persons", 2025), cg.view("households", 2025)
+    per, hh = cg.view("persons"), cg.view("households")
     a = pl.read_csv(RUNS[seed] / "final_persons.csv", infer_schema_length=None)
     ah_s = pl.read_csv(RUNS[seed] / "final_households.csv", infer_schema_length=None)
 

@@ -47,7 +47,7 @@ EXTRA = INDIV.replace("cdap_indiv", "cdap_extra")
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}))
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
                                        "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
@@ -64,9 +64,7 @@ KIND = "    kind: activitysim.cdap\n    with: {workers: [1], children: [3]}\n"
 def make(tmp_path, cdap=CDAP, step_extra="    as: cdap_activity\n" + KIND):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 2\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(f"package: travel\nsteps:\n  - model: models/cdap.yaml\n{step_extra}")
@@ -84,7 +82,7 @@ def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):
     assert sorted(log["key"]) == list(range(1, 10))
     assert "(cdap does not record reasons)" in cg.log.where(model="cdap").explain().text
     assert log["prob"].is_between(0, 1).all() and (log["prob"] > 0).all()
-    persons = cg.view("persons", 2025)
+    persons = cg.view("persons")
     assert set(persons["cdap_activity"]) <= {"M", "N", "H"} and persons["cdap_activity"].null_count() == 0
     # members of a household share the household's logsum
     ls = log.join(persons.select(pl.col("person_id").alias("key"), "household"), on="key")
@@ -96,7 +94,7 @@ def test_runs_are_reproducible(tmp_path):
     a.simulate()
     b = choicegraph.open(make(tmp_path / "b"))
     b.simulate()
-    pick = lambda cg: cg.view("persons", 2025).sort("person_id")["cdap_activity"].to_list()
+    pick = lambda cg: cg.view("persons").sort("person_id")["cdap_activity"].to_list()
     assert pick(a) == pick(b)
 
 
@@ -116,7 +114,7 @@ def test_lint_catches_wrong_group_and_member(tmp_path):
 def test_micro_only(tmp_path):
     cg = choicegraph.open(make(tmp_path, step_extra=KIND))
     with pytest.raises(SpecError, match="micro mode"):
-        cg.run("travel", 2025, mode="fractional")
+        cg.run("travel", mode="fractional")
 
 
 def test_member_model_must_be_a_file(tmp_path):

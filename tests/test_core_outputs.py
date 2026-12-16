@@ -43,14 +43,14 @@ def test_tables_hold_the_columns_asked_for(tmp_path):
     proj = project(tmp_path, TABLES)
     assert describe(proj).problems == []
     cg = run(proj, out)
-    tours, seen = pl.read_parquet(out / "tables" / "tours.parquet"), cg.view("tours", 2025)
-    assert tours.columns == ["year", "tour_id", "tour_mode", "person", "income_group"]
-    assert tours.drop("year").equals(seen.select(tours.columns[1:]))
+    tours, seen = pl.read_parquet(out / "tables" / "tours.parquet"), cg.view("tours")
+    assert tours.columns == ["tour_id", "tour_mode", "person", "income_group"]
+    assert tours.equals(seen.select(tours.columns))
     persons = pl.read_parquet(out / "tables" / "persons.parquet")
     e = cg.declarations.entities["persons"]
     assert {e.key, *e.attrs, "household"} <= set(persons.columns)
     assert not set(e.derived) & set(persons.columns)
-    assert choicegraph.load(out).view("tours", 2025).height == tours.height  # still a saved run
+    assert choicegraph.load(out).view("tours").height == tours.height  # still a saved run
 
 
 def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
@@ -75,7 +75,7 @@ def test_the_command_line_streams_choices_elsewhere_and_leaves_none(tmp_path, ca
     assert cli(["run", str(proj), "--option", "households=100", "--out", str(out), "-q"]) == 0
     assert "saved 2 tables, with steps.csv, to" in capsys.readouterr().out
     assert not (out / "log" / "choices").exists() and not (out / "world").exists()
-    assert pl.read_csv(out / "tables" / "tours.csv")["year"].unique().to_list() == [2025]
+    assert pl.read_csv(out / "tables" / "tours.csv").columns[0] == "tour_id"
 
 
 def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):
@@ -83,9 +83,9 @@ def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):
     problems = describe(proj).problems
     assert any("'tour' is not a declared table" in p for p in problems)
     assert any("outputs.tables.tours: no column 'mod'" in p for p in problems) and len(problems) == 2
-    with pytest.warns(UserWarning, match="no column mod in 2025"):  # from Python, without lint
+    with pytest.warns(UserWarning, match="no column mod"):  # from Python, without lint
         run(proj, tmp_path / "out")
-    assert pl.read_parquet(tmp_path / "out" / "tables" / "tours.parquet").columns == ["year", "tour_id", "tour_mode"]
+    assert pl.read_parquet(tmp_path / "out" / "tables" / "tours.parquet").columns == ["tour_id", "tour_mode"]
 
 
 @pytest.mark.parametrize(

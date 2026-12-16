@@ -81,7 +81,6 @@ def travel():
 def test_travel_runs_on_the_core(travel):
     f = travel.log.frame
     assert set(f["model"].unique()) == {"tour_mode"}
-    assert set(f["year"].unique()) == {2025}
     tours = travel.world.snapshot().table("tours")
     assert f.height == tours.height > 0
     assert tours["home_zone"].null_count() == 0 and tours["dest_zone"].null_count() == 0
@@ -96,7 +95,7 @@ def test_runs_are_reproducible(travel):
 
 def test_fractional_travel_keeps_weights():
     cg = choicegraph.open(CITY, packages=["travel"], households=600, segment_size=20)
-    cg.run("travel", 2025, mode="fractional")
+    cg.run("travel", mode="fractional")
     f = cg.log.frame
     tours = cg.world.snapshot().table("tours")
     assert np.isclose(f["weight"].sum(), tours["weight"].sum())
@@ -110,7 +109,7 @@ def test_run_order_must_name_loaded_packages(tmp_path):
 
 
 def test_a_run_is_one_year_so_run_is_a_list_of_packages(tmp_path):
-    for old in ("{base: [travel]}", "{each_year: [travel], years: 2026-2030}"):
+    for old in ("{base: [travel]}", "{each_year: [travel]}"):
         (tmp_path / "project.yaml").write_text(f"packages: [travel]\nrun: {old}\n")
         with pytest.raises(SpecError, match="a run is one year; list the packages under run:"):
             ProjectDecl.load(tmp_path)
@@ -122,7 +121,7 @@ def test_save_and_load_run(travel, tmp_path):
     travel.save(tmp_path / "run")
     again = choicegraph.load(tmp_path / "run")
     assert again.log.frame.equals(travel.log.frame)
-    assert again.view("tours", 2025).equals(travel.view("tours", 2025))
-    assert str(again.log.where(model="tour_mode", year=2025, option="bus").explain()) == str(
-        travel.log.where(model="tour_mode", year=2025, option="bus").explain()
+    assert again.view("tours").equals(travel.view("tours"))
+    assert str(again.log.where(model="tour_mode", option="bus").explain()) == str(
+        travel.log.where(model="tour_mode", option="bus").explain()
     )

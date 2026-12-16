@@ -41,13 +41,13 @@ def _table(profile: cProfile.Profile, order: str, *restrict) -> str:
 _run_step = project.Project._run_step
 
 
-def _profiled(self, pkg, step, year, mode):
+def _profiled(self, pkg, step, mode):
     if _name(step) not in STEPS:
-        return _run_step(self, pkg, step, year, mode)
+        return _run_step(self, pkg, step, mode)
     profile = cProfile.Profile()
     profile.enable()
     try:
-        return _run_step(self, pkg, step, year, mode)
+        return _run_step(self, pkg, step, mode)
     finally:
         profile.disable()
         print(f"\n== {_name(step)}: choicegraph functions by cumulative time")

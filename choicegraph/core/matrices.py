@@ -22,7 +22,7 @@ so the matrices hold everyone's trips; `expand: false` leaves the sample's own. 
 period and destination to origin in the return period.
 
 Matrices are zones by zones, one per class and period, in the zone order of the
-year's skims. They are held sparse: each holds only the cells that hold trips (a sorted
+skims. They are held sparse: each holds only the cells that hold trips (a sorted
 array of cell numbers, origin position x zones + destination position, and a float64
 array of trips), so a matrix costs memory by its trips, not by its zones squared.
 `OdMatrices.dense(key)` makes one full zones x zones float64 array when a reader needs
@@ -42,7 +42,6 @@ from ..data import DataError
 
 DEMAND_SCHEMA = {
     "run": pl.String,
-    "year": pl.Int32,
     "name": pl.String,
     "class": pl.String,
     "period": pl.String,

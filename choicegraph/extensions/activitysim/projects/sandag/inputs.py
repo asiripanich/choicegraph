@@ -33,9 +33,7 @@ HOUSEHOLDS = {
 PERSONS = {"hhid": "household_id", "perid": "person_id", "pnum": "PNUM", "pstudent": "pstudent_input"}
 
 
-def build(
-    world, year, *, data_dir, skim_store, zone_skims, ignore_skims, pair_skims, alternatives, households=None, **_
-):
+def build(world, *, data_dir, skim_store, zone_skims, ignore_skims, pair_skims, alternatives, households=None, **_):
     root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl
@@ -84,7 +82,7 @@ def build(
     world.add("persons", keep("persons", per))
     world.link("persons.household", per["person_id"], per["household_id"])
 
-    read_alternatives(world, year, root, alternatives)
+    read_alternatives(world, root, alternatives)
 
 
 def _normal(world, name: str, keys) -> pl.Series:

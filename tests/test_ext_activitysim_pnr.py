@@ -22,7 +22,7 @@ import numpy as np
 import polars as pl
 from choicegraph import Skims
 
-def build(world, year, **_):
+def build(world, **_):
     zones = [1, 2, 3, 4, 5]
     world.add("zones", pl.DataFrame({"zone_id": zones, "pnr_spaces": [10, 10, 0, 0, 0],
         "pnr_lot_full": [0, 1, 0, 0, 0], "pnr_eligible": [False, False, False, False, True]}))
@@ -64,9 +64,7 @@ COEFS = "name,index,value\ndrive,,-0.5\ntransit,,-0.5\ncapacity,,-1.0\n"
 def make(tmp_path):
     pkg = tmp_path / "packages" / "trips"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [trips]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: [trips]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [trips]\nseed: 1\ndata: data.py:build\nrun: [trips]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "models" / "park_and_ride_lot_choice.yaml").write_text(SPEC)
@@ -83,7 +81,7 @@ def test_eligible_tours_choose_a_lot_with_spaces(tmp_path):
     assert describe(proj).problems == []
     cg = choicegraph.open(proj)
     cg.simulate()
-    tours = cg.view("tours", 2025).sort("tour_id")
+    tours = cg.view("tours").sort("tour_id")
     n = tours.height
     # tours to zone 4 aren't eligible and get no lot (ActivitySim's -1)
     assert tours["pnr_zone"][n // 2 :].null_count() == n // 2

@@ -16,7 +16,7 @@ HOUSEHOLDS = {"NP": "hhsize", "VEH": "auto_ownership_input", "TAZ": "home_zone",
 PERSONS = {"AGEP": "age"}
 
 
-def build(world, year, *, data_dir, households=None, workplaces=None, **_):
+def build(world, *, data_dir, households=None, workplaces=None, **_):
     root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl

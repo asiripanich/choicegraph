@@ -30,7 +30,7 @@ from choicegraph.data import Skims
 
 N = 400
 
-def build(world, year, households=None, flip=False, **_):
+def build(world, households=None, flip=False, **_):
     world.use_skims(Skims(np.array([1, 2]), {"T": np.ones((2, 2))}))
     world.add("zones", pl.DataFrame({"zone_id": [1, 2]}))
     hh = pl.DataFrame({"household_id": np.arange(1, N + 1)})
@@ -49,9 +49,7 @@ OD = "{name: %s, from: %s, origin: origin, destination: destination, classes: {a
 def project(tmp_path, seed=1, expand=""):
     pkg = tmp_path / "packages" / "base"
     pkg.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "project.yaml").write_text(
-        f"packages: [base]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [base]\n"
-    )
+    (tmp_path / "project.yaml").write_text(f"packages: [base]\nseed: {seed}\ndata: data.py:build\nrun: [base]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     steps = [OD % ("people", "trips", expand), OD % ("freight", "trucks", "")]
@@ -60,7 +58,7 @@ def project(tmp_path, seed=1, expand=""):
 
 
 def ids(cg):
-    return set(cg.view("households", 2025)["household_id"].to_list())
+    return set(cg.view("households")["household_id"].to_list())
 
 
 def test_a_sample_is_random_follows_the_seed_and_grows(tmp_path):
@@ -84,10 +82,10 @@ def test_every_row_has_the_same_chance(tmp_path):
 
 def test_matrices_of_linked_tables_are_scaled_up(tmp_path):
     cg = choicegraph.open(project(tmp_path), households=40)
-    cg.run("base", 2025)
+    cg.run("base")
     assert cg.sample_rate("trips") == 0.1 and cg.sample_rate("trucks") == 1
-    assert cg._matrices[2025, "people"].total() == pytest.approx(400)
-    assert cg._matrices[2025, "freight"].total() == 3  # trucks have no household
+    assert cg._matrices["people"].total() == pytest.approx(400)
+    assert cg._matrices["freight"].total() == 3  # trucks have no household
     assert load(cg.save(tmp_path / "out")).sample_rate("trips") == 0.1
 
 
@@ -96,8 +94,8 @@ def test_matrices_of_linked_tables_are_scaled_up(tmp_path):
 )
 def test_what_is_not_scaled(tmp_path, households, expand, trips):
     cg = choicegraph.open(project(tmp_path, expand=expand), households=households)
-    cg.run("base", 2025)
-    assert cg._matrices[2025, "people"].total() == trips
+    cg.run("base")
+    assert cg._matrices["people"].total() == trips
 
 
 def test_ids_are_the_rows_asked_for(tmp_path):

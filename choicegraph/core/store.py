@@ -42,7 +42,7 @@ from ..narrow import label_type, narrow, narrowable
 from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
 from . import expr as cexpr
-from .catalog import EVERY_YEAR, SkimCatalog, SkimSource
+from .catalog import SkimCatalog, SkimSource
 from .decl import WEIGHT, Declarations
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
@@ -178,10 +178,7 @@ class World:
             raise DataError("declarations do not fit together:\n  " + "\n  ".join(problems))
         self.decl = decl
         self._streams = streams or RandomStreams(0)
-        self.skim_catalog = SkimCatalog()  # year -> skims; project.yaml's skims: fills it
-        # TEMPORARY: the skim catalog is still keyed by year. The project sets this from base_year
-        # and only skims_for reads it. The year-out-of-the-plumbing step removes it.
-        self.year = 0
+        self.skim_catalog = SkimCatalog()  # the run's skims; project.yaml's skims: fills it
         if skims is not None:
             self.use_skims(skims, zones)
         self.zones = zones
@@ -199,17 +196,17 @@ class World:
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
 
     # ---------------------------------------------------------------- skims
-    def use_skims(self, skims: Skims, zones: str = "zones", year: int | None = EVERY_YEAR) -> None:
-        """Add skims held in memory to the catalog, for `year` and the years after it
-        up to the next entry (no year: every year that has no entry of its own). An
-        input adapter that builds its skims calls this; stores on disk go under
-        skims: in project.yaml instead."""
-        self.skim_catalog.add(year, SkimSource(skims=skims))
+    def use_skims(self, skims: Skims, zones: str = "zones") -> None:
+        """Give the run skims held in memory. An input adapter that builds its skims calls
+        this; a store on disk goes under skims: in project.yaml instead, and when project.yaml
+        names one, it is the run's and the adapter's are not used."""
+        if not self.skim_catalog:
+            self.skim_catalog.add(SkimSource(skims=skims))
         self.zones = zones
 
-    def skims_for(self) -> Skims | None:
-        """The skims a model reads: the catalog's latest entry at or before the run's year."""
-        return self.skim_catalog.for_year(self.year)
+    def current_skims(self) -> Skims | None:
+        """The skims a model reads: the catalog's store, with the newest version laid over it."""
+        return self.skim_catalog.current()
 
     @property
     def skims(self):
@@ -718,7 +715,7 @@ class Snapshot:
         if found is None or (name, d) in self._building:
             return None
         stamp, skims, values = found
-        same = skims is self.world.skims_for() and stamp == self.world._stamp(name, d)
+        same = skims is self.world.current_skims() and stamp == self.world._stamp(name, d)
         return values if same else None
 
     def _derive(self, name: str, d: str) -> None:
@@ -739,7 +736,7 @@ class Snapshot:
             self._partial[name] = self._partial[name].with_columns(values.alias(d))
             world = self.world
             if world._wanted is None or (name, d) in world._wanted:
-                world._derived[name, d] = (world._stamp(name, d), world.skims_for(), values.alias(d))
+                world._derived[name, d] = (world._stamp(name, d), world.current_skims(), values.alias(d))
         finally:
             self._building.discard((name, d))
 
@@ -757,7 +754,7 @@ class Snapshot:
                 df = df.with_columns(self._counted[name, col].alias(col))
         for p in sorted(cexpr.paths(tree)):
             df = df.with_columns(self.path_values(name, df, p).alias(p))
-        value = cexpr.to_polars(tree, self.world.skims_for(), df.schema)
+        value = cexpr.to_polars(tree, self.world.current_skims(), df.schema)
         return df.with_columns(value.alias("_value"))["_value"]
 
     def _aggregate_with_others(self, name: str, agg: ast.Call) -> None:
@@ -805,7 +802,7 @@ class Snapshot:
             pairs = rows.select(pl.col(rkey), pl.col(link.name).alias("_owner"))
         for p in sorted({p for inner in inners if inner is not None for p in cexpr.paths(inner)}):
             rows = rows.with_columns(self.path_values(related, rows, p).alias(p))
-        skims = self.world.skims_for()
+        skims = self.world.current_skims()
         rows = rows.select(
             rkey,
             *[
@@ -840,8 +837,8 @@ class Snapshot:
     def path_values(self, name: str, df: pl.DataFrame, path: str, table=None) -> pl.Series:
         """Values of a link path (parcel.zone_id) aligned to the rows of df.
 
-        `table(entity)`, when given, is the entity with the columns earlier steps this
-        year attached (zone accessibility); the path may end at one of them."""
+        `table(entity)`, when given, is the entity with the columns earlier steps
+        attached (zone accessibility); the path may end at one of them."""
         decl, made = self.world.decl, None
         if table is not None:
             current: str | None = name
@@ -884,7 +881,7 @@ class Snapshot:
         """A DataContext for the engine, with namespaces from the declared links.
 
         `table(name)` supplies every table (default: this snapshot's); a project
-        passes its year view, so columns a choice or step made this year are
+        passes its view, so columns a choice or step made are
         seen through links too (person.household.cars)."""
         table = table or self.table
         decl = self.world.decl
@@ -899,4 +896,6 @@ class Snapshot:
         if alt_table is not None:
             tables[zones] = alt_table
         ids = {n: decl.entities[n].key for n in tables}
-        return DataContext(tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world.skims_for(), zones)
+        return DataContext(
+            tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world.current_skims(), zones
+        )

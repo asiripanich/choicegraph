@@ -24,7 +24,7 @@ def _one(body):
 
 
 def _run(body, df=TRIPS):
-    return compute(_one(body), type("P", (), {"name": "p"}), lambda name: df, 2025).to_dicts()
+    return compute(_one(body), type("P", (), {"name": "p"}), lambda name: df).to_dicts()
 
 
 def test_share_counts_each_row_by_its_weight():
@@ -86,17 +86,17 @@ def test_python_summary_takes_the_tables_it_reads(tmp_path):
     (tmp_path / "summaries.yaml").write_text("summaries:\n  total: {python: summaries.total, reads: [trips]}\n")
     (tmp_path / "summaries.py").write_text("def total(trips):\n    return trips.select('miles').sum()\n")
     pkg = load_package(tmp_path)
-    out = compute(pkg.summaries["total"], pkg, lambda name: TRIPS, 2025)
+    out = compute(pkg.summaries["total"], pkg, lambda name: TRIPS)
     assert out.to_dicts() == [{"miles": 8.0}]
 
 
 def test_a_run_writes_its_summaries(tmp_path):
     project = choicegraph.open(CITY, packages=["travel"])
-    project.run("travel", 2025)
+    project.run("travel")
     project.save(tmp_path / "out")
     shares = pl.read_csv(tmp_path / "out" / "summaries" / "tour_periods.csv")
-    assert shares.columns == ["year", "purpose", "period", "count", "share"]
-    tours = project.view("tours", 2025)
+    assert shares.columns == ["purpose", "period", "count", "share"]
+    tours = project.view("tours")
     assert shares["count"].sum() == tours.height
     assert shares.group_by("purpose").agg(pl.col("share").sum())["share"].to_list() == pytest.approx(
         [1.0] * tours["purpose"].n_unique()

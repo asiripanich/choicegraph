@@ -27,7 +27,7 @@ class World:
 
 def run(persons):
     world = World()
-    ctx = types.SimpleNamespace(table=lambda name: persons, world=world, year=2025)
+    ctx = types.SimpleNamespace(table=lambda name: persons, world=world)
     escorting.participants(ctx)
     return world
 

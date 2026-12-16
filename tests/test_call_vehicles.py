@@ -25,7 +25,7 @@ def done(request, tmp_path):
 
 
 def logged(cg):
-    return cg.log.choices("vehicle_kind", 2025).select("key", "option", "prob").sort("key")
+    return cg.log.choices("vehicle_kind").select("key", "option", "prob").sort("key")
 
 
 def probabilities(m):
@@ -43,15 +43,15 @@ def test_a_call_leaves_no_trace(done):
     p = done
     frames = dict(p.world._rows)
     extra, views = dict(p._extra), {k: dict(v) for k, v in p._views.items()}
-    vehicles = p.view("vehicles", 2025).sort("vehicle_id")
-    households = p.view("households", 2025).sort("household_id")
+    vehicles = p.view("vehicles").sort("vehicle_id")
+    households = p.view("households").sort("household_id")
     rows = p.log.frame.height
     m = done.model("vehicle_kind")
     first = m.probabilities()
     m.shares()
     assert m.probabilities().equals(first)
-    assert p.view("vehicles", 2025).sort("vehicle_id").equals(vehicles)
-    assert p.view("households", 2025).sort("household_id").equals(households)
+    assert p.view("vehicles").sort("vehicle_id").equals(vehicles)
+    assert p.view("households").sort("household_id").equals(households)
     assert p.world._rows.keys() == frames.keys() and all(p.world._rows[n] is df for n, df in frames.items())
     assert p._extra == extra and {k: dict(v) for k, v in p._views.items()} == views
     assert p.log.frame.height == rows
@@ -71,7 +71,7 @@ def test_the_runs_history_stands_when_the_coefficients_change(done):
     p1 = dict(zip(*got.filter(pl.col("option") == top).select("key", "prob").to_dict(as_series=False).values()))
     assert p1 == pytest.approx(expected, abs=1e-12)
     # the run's own tables are as the run left them
-    assert done.view("vehicles", 2025).sort("vehicle_id")["kind"].is_not_null().all()
+    assert done.view("vehicles").sort("vehicle_id")["kind"].is_not_null().all()
 
 
 def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):

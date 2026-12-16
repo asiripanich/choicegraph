@@ -196,15 +196,15 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
 
 def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     large, small = folders
-    spec = parse_catalog({2022: {"store": "{at}/large", "small_zones": "{at}/small"}}, "p")
+    spec = parse_catalog({"store": "{at}/large", "small_zones": "{at}/small"}, "p")
     cat = build_catalog(spec, tmp_path, {"at": str(large.parent)})
-    before = cat.for_year(2022)
+    before = cat.current()
     assert isinstance(before, TwoZoneSkims) and before.whole.zone_ids.tolist() == LARGE.tolist()
-    assert cat.record(2022)["digest"] == f"{store_digest(large)}+{store_digest(small)}"
+    assert cat.record()["digest"] == f"{store_digest(large)}+{store_digest(small)}"
     with SkimStoreWriter(tmp_path / "v1", LARGE) as w:
         w.add("TIME", "AM", np.full((4, 4), 99.0))
-    cat.add_version(2022, tmp_path / "v1")
-    after = cat.for_year(2022)
+    cat.add_version(tmp_path / "v1")
+    after = cat.current()
     get = lambda s, name, p: s.lookup(name, SMALL, SMALL[::-1], p)  # noqa: E731
     assert (get(after, "TIME", "AM") == 99).all()
     for name, p in (("TIME", "PM"), ("DISTWALK", "AM"), ("BIKE", "AM")):
@@ -228,11 +228,10 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\n"
-        f"skims:\n  2025: {{store: '{large}', small_zones: '{small}'}}\n"
+        f"packages: [travel]\ndata: data.py:build\nrun: [travel]\nskims: {{store: '{large}', small_zones: '{small}'}}\n"
     )
     (tmp_path / "data.py").write_text(
-        "import polars as pl\n\ndef build(world, year, **_):\n"
+        "import polars as pl\n\ndef build(world, **_):\n"
         f"    zones = {SMALL.tolist()}\n"
         "    world.add('zones', pl.DataFrame({'zone_id': zones}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': range(300), 'home': [zones[i % 12] for i in range(300)]}))\n"
@@ -256,8 +255,8 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     )
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
-    cg.run("travel", 2025)
-    now = cg.world.skims_for()
+    cg.run("travel")
+    now = cg.world.current_skims()
     assert isinstance(now, TwoZoneSkims) and now.whole.version.shape == (4, 4)
     assert (now.lookup("TIME", SMALL, SMALL[::-1], "AM") == 7).all()
     assert set(cg.log.frame["option"].to_list()) <= set(SMALL.tolist())

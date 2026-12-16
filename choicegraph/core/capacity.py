@@ -9,7 +9,7 @@ chooser's utility of that alternative and adjusted until demand fits supply:
     price  : the same constraint, reported as a price. With utility linear in
              price, a constant c is the same as raising the price by c / b_price,
              so the balanced prices are written back to the alternatives and
-             the next year starts from the market price.
+             a later run starts from the market price.
     target : demand == supply scaled to total demand (the existing shadow
              pricing for work and school places): c += damping * ln(T / D).
 

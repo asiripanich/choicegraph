@@ -1,7 +1,6 @@
 # A small synthetic city for the tests: one year of travel, land use and housing. Data is made by data.py.
 name: city
 packages: [travel, landuse, housing]
-base_year: 2025
 seed: 42
 data: data.py:build
 log:

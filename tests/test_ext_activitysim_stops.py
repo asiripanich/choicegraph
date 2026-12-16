@@ -32,7 +32,7 @@ coefficients: coef.csv
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4, 5, 6],
                                      "open": [True, True, OPEN3, True, True, True]}))
     # tour 1 leaves zone 1 for zone 6 with two stops; tour 2 leaves zone 4 for zone 6 with one
@@ -49,9 +49,7 @@ STEP = "{round: trip_num, leg: [tour, direction], next: origin}"
 def make(tmp_path, open3=True, with_=STEP, attrs="[tour, direction, trip_num, trip_count, failed]"):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 3\ndata: data.py:build\nrun: [travel]\n")
     failed = ', "failed": [False] * 5' if "failed" in attrs else ""
     (tmp_path / "data.py").write_text(DATA.replace("OPEN3", str(open3)).replace("FAILED", failed))
     (pkg / "entities.yaml").write_text(ENTITIES.replace("[tour, direction, trip_num, trip_count, failed]", attrs))
@@ -65,7 +63,7 @@ def make(tmp_path, open3=True, with_=STEP, attrs="[tour, direction, trip_num, tr
 
 
 def trips(cg):
-    return cg.view("trips", 2025).sort("trip_id").select("trip_id", "origin", "destination", "failed")
+    return cg.view("trips").sort("trip_id").select("trip_id", "origin", "destination", "failed")
 
 
 def test_each_stop_starts_where_the_one_before_ended(tmp_path):

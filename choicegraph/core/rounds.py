@@ -13,8 +13,8 @@ A sequence without a timetable (a household's vehicles, one at a time) is run by
 the project instead: each round makes the choosers' prepare: columns again after
 the round before stored its kept columns, so no windows are involved.
 
-The windows belong to the project for the year, one timetable per owner entity
-and alternatives table, so later scheduling steps in the same year (joint, then
+The windows belong to the project, one timetable per owner entity
+and alternatives table, so later scheduling steps (joint, then
 non-mandatory tours) see the windows earlier steps filled, as in ActivitySim.
 A joint tour's timetable link goes to its participants: it reads the union of
 their windows and fills all of them. An at-work subtour's goes to its parent
@@ -80,7 +80,7 @@ def inside_timetable(
 def timetable_for(
     store: dict, key: tuple, alts: pl.DataFrame, id_col: str, owners: np.ndarray, model: str
 ) -> Timetable:
-    """The year's timetable for (year, owner entity, alternatives table), made empty on first use."""
+    """The timetable for (owner entity, alternatives table), made empty on first use."""
     for col in ("start", "end"):
         if col not in alts.columns:
             raise SpecError(f"{model}: a sequence model's alternatives need start and end columns")
@@ -154,7 +154,6 @@ def run_rounds(
     tt: Timetable,
     alts: pl.DataFrame,
     *,
-    year: int,
     streams,
     members: pl.DataFrame | None = None,
     last: Chain | None = None,
@@ -188,7 +187,7 @@ def run_rounds(
             m = members.filter(pl.col("owner").is_in(df[id_col].implode()))
             group = tt.union(df[id_col].to_numpy(), m["owner"].to_numpy(), m["member"].to_numpy(), tt)
             data.timetables = {**data.timetables, "tt": (group, id_col)}
-        res = run_named(compiled, data, df, year=year, streams=streams, kind="micro")
+        res = run_named(compiled, data, df, streams=streams, kind="micro")
         if len(res.keys) == 0:
             continue
         chosen = df.join(

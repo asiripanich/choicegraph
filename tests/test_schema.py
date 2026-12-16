@@ -63,7 +63,7 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
         ({"steps": [{"python": "s.f", "reads": 3}]}, "package", "steps[0].reads: a name, or a list of names"),
         ({"model": "m", "type": "activitysim.joint", "group": "g"}, "model", "needs member:"),
         ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
-        ({"run": {"years": 2030}}, "project", "run: expected a list, got a mapping"),
+        ({"run": {"base": ["travel"]}}, "project", "run: expected a list, got a mapping"),
         ({"chunk_mb": 0}, "project", "chunk_mb: must be above 0"),
         ({"log": {"reasons": "lots"}}, "project", "log.reasons: all, none, or a percent such as 1%"),
         (

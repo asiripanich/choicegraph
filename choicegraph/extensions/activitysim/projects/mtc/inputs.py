@@ -28,7 +28,6 @@ PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}  # pstudent is co
 
 def build(
     world,
-    year,
     *,
     data_dir,
     alternatives,
@@ -62,4 +61,4 @@ def build(
     world.add("persons", keep("persons", per))
     world.link("persons.household", per["person_id"], per["household_id"])
 
-    read_alternatives(world, year, root, alternatives)
+    read_alternatives(world, root, alternatives)

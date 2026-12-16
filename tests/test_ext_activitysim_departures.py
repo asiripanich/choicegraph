@@ -42,7 +42,7 @@ PROBS = "kind,h8,h9,h10,h11,h12,h13,h14\nany,1,1,1,1,1,1,1\n"
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     # tour 1: 8 to 14 with an at-work subtour (2) from 10 to 12; tour 3: 9 to 9
     world.add("tours", pl.DataFrame({"tour_id": [1, 2, 3], "tour_category": ["mandatory", "atwork", "x"],
                                      "tour_num": [1, 1, 1], "tour_count": [1, 1, 1],
@@ -60,9 +60,7 @@ def build(world, year, **_):
 def make(tmp_path, with_="{first_hour: 8, max_iterations: 5}", seed=3):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        f"packages: [travel]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text(f"packages: [travel]\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(
@@ -78,7 +76,7 @@ def test_trips_leave_in_order_within_the_tour_and_around_its_subtour(tmp_path):
     for seed in range(5):
         cg = choicegraph.open(make(tmp_path / str(seed), seed=seed))
         cg.simulate()
-        d = dict(cg.view("trips", 2025).select("trip_id", "depart").iter_rows())
+        d = dict(cg.view("trips").select("trip_id", "depart").iter_rows())
         assert d[11] == 8 and d[15] == 14  # the first trip out and the last trip back
         assert d[21] == 10 and d[22] == 12  # the subtour's trips: its start and end
         assert d[31] == d[32] == 9
@@ -104,9 +102,9 @@ def test_a_trip_with_no_share_in_its_window_makes_its_direction_draw_again():
     )
     hours = np.array([5, 6])
     P = np.array([[0.5, 0.5], [1.0, 0.0]])  # trip 3 only ever leaves at 5
-    got = schedule(trips, P, {2: 0, 3: 1}, hours, 200, RandomStreams(1), "ts", 2025)
+    got = schedule(trips, P, {2: 0, 3: 1}, hours, 200, RandomStreams(1), "ts")
     assert got[2][0] == 5 and got[3][0] == 5  # trip 2 at 6 would leave trip 3 no hour
-    one = schedule(trips, P, {2: 0, 3: 1}, hours, 1, RandomStreams(4), "ts", 2025)
+    one = schedule(trips, P, {2: 0, 3: 1}, hours, 1, RandomStreams(4), "ts")
     assert one[3][0] in (5, one[2][0])  # last try: a failed trip leaves at its earliest hour
 
 
@@ -138,7 +136,7 @@ def test_relative_mode_draws_how_long_after_the_trip_before(tmp_path):
     (models / "rel.csv").write_text(REL)
     cg = choicegraph.open(proj)
     cg.simulate()
-    d = dict(cg.view("trips", 2025).select("trip_id", "depart").iter_rows())
+    d = dict(cg.view("trips").select("trip_id", "depart").iter_rows())
     # out: 11 leaves at the tour's start (8); 12 has 8 to the subtour's start (10), 2 left: +1
     assert (d[11], d[12]) == (8, 9)
     # back: from the last trip out (9, in place of the subtour's end), 5 left: +2, then +2

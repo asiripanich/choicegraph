@@ -27,7 +27,7 @@ def explained(cg, model):
 
 
 def households_of(cg, entity, keys):
-    """The household each of these persons or tours belongs to, in 2025."""
+    """The household each of these persons or tours belongs to."""
     snap = cg.world.snapshot()
     persons = snap.table("persons").select("person_id", "household")
     if entity == "tours":
@@ -75,15 +75,11 @@ def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
     cg = run(root)
     assert cg.log.frame.height > 0
     assert cg.log.reasons.height == 0
-    why = (
-        cg.log.where(model="tour_mode", year=2025, key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
-    )
+    why = cg.log.where(model="tour_mode", key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
     assert "no reasons were kept" in why and "rerun with --option log.reasons=all" in why
     again = run(root, **{"log.reasons": "all"})
     assert again.log.reasons.height > 0
-    assert again.log.frame.sort("model", "year", "key").equals(
-        cg.log.frame.sort("model", "year", "key")
-    )  # same choices
+    assert again.log.frame.sort("model", "key").equals(cg.log.frame.sort("model", "key"))  # same choices
 
 
 def test_the_hint_names_the_households_asked_about(tmp_path):
@@ -91,7 +87,7 @@ def test_the_hint_names_the_households_asked_about(tmp_path):
     shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     (root / "project.yaml").write_text((root / "project.yaml").read_text().replace("log:\n  reasons: all", "# no log:"))
     cg = run(root)
-    text = cg.log.where(model="household_move", year=2025, key=7).explain().text
+    text = cg.log.where(model="household_move", key=7).explain().text
     assert '--option log.reasons="{households: [7]}"' in text
 
 
@@ -99,7 +95,7 @@ def test_none_keeps_choices_but_no_reasons():
     cg = run(**{"log.reasons": "none"})
     assert cg.log.frame.height > 0
     assert cg.log.reasons.height == 0
-    q = cg.log.where(model="tour_mode", year=2025)
+    q = cg.log.where(model="tour_mode")
     assert "no reasons were kept" in q.explain().text
 
 
@@ -118,8 +114,8 @@ def test_sample_keeps_whole_households():
     assert not households_of(cg, "tours", missed) & sampled
     survivors = explained(cg, "survival")
     assert households_of(cg, "persons", survivors) <= sampled
-    q = cg.log.where(model="tour_mode", year=2025)
-    kept = cg.log.reasons.filter((pl.col("model") == "tour_mode") & (pl.col("year") == 2025))["key"].n_unique()
+    q = cg.log.where(model="tour_mode")
+    kept = cg.log.reasons.filter(pl.col("model") == "tour_mode")["key"].n_unique()
     assert f"(from the {kept:,} of {q.frame.height:,} choices whose reasons were kept)" in q.explain().text
 
 

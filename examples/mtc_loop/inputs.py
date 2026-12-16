@@ -28,7 +28,6 @@ PERSONS = {"PERID": "person_id", "pstudent": "pstudent_input"}  # pstudent is co
 
 def build(
     world,
-    year,
     *,
     data_dir,
     alternatives,
@@ -62,15 +61,15 @@ def build(
     world.add("persons", keep("persons", per))
     world.link("persons.household", per["person_id"], per["household_id"])
 
-    read_alternatives(world, year, root, alternatives)
+    read_alternatives(world, root, alternatives)
 
 
 _build = build
 
 
-def build(world, year, *, links, data_dir, **options):
+def build(world, *, links, data_dir, **options):
     from choicegraph.extensions.aequilibrae import read_links
 
-    _build(world, year, data_dir=data_dir, **options)
+    _build(world, data_dir=data_dir, **options)
     # the network numbers its zone centroids 1 to 1,475; the example's 25 zones are the first 25
-    read_links(world, year, links, zones=world.skims_for().zone_ids.tolist(), centroids=(1, 1475))
+    read_links(world, links, zones=world.current_skims().zone_ids.tolist(), centroids=(1, 1475))

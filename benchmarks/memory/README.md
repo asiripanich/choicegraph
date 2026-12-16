@@ -75,9 +75,16 @@ person-id order, and CDAP ties in age and type break by person id). Main gives t
 50,000 households of the 100,000 sample, seed 0, and it is the same when the rows of
 `households.csv` and `persons.csv` are shuffled:
 
-- DIGEST (columns sorted by name):
-  households `[50000, "2248946751013537982"]`, persons `[130982, "15881988247005771864"]`,
-  tours `[189161, "3568532732257145870"]`, trips `[474078, "4172863321016583569"]`.
+- DIGEST (columns sorted by name), since the year left the random stream names (single year,
+  step 3; every draw changed, like a new seed):
+  households `[50000, "7758243950016477689"]`, persons `[130982, "1155117607248616433"]`,
+  tours `[189055, "12951996133409419416"]`, trips `[473934, "8824127198480405595"]`.
+  Before step 3 (names ended in `@<year>`): households `2248946751013537982`, persons
+  `15881988247005771864`, tours `[189161, "3568532732257145870"]`, trips `[474078, "4172863321016583569"]`.
+  Counts and shares of tours and trips by purpose and mode, before and after, differ by no more
+  than sampling noise (largest 3.2 standard errors of 62 comparisons; trips of one purpose
+  cluster by tour, so their standard error is larger than the one used); the table is in
+  `/mnt/project-files/single-year/step-3-noise-check.txt`.
 - Before this change, with the same sorted input, the households hash was `13354532471299426146`
   (the last bits of the float sums over members, such as `total_hh_dist_to_work`) and the other
   three tables were the same as above. With the input shuffled, the old code gave other results in

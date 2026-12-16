@@ -49,7 +49,7 @@ coefficients: coef.csv
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}))
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5, 6, 7, 8],
                                        "adult": [True, True, False, True, True, True, False, False],
@@ -66,9 +66,7 @@ def build(world, year, **_):
 def make(tmp_path, with_="{participate: participate, max_iterations: 5000}"):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 3\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(
@@ -82,9 +80,9 @@ def make(tmp_path, with_="{participate: participate, max_iterations: 5000}"):
 def test_every_party_fits_and_tours_point_to_participant_one(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.simulate()
-    parts = cg.view("tour_participants", 2025).sort("participant_id")
-    tours = cg.view("tours", 2025).sort("tour_id")
-    persons = cg.view("persons", 2025).select(pl.col("person_id").alias("person"), "adult")
+    parts = cg.view("tour_participants").sort("participant_id")
+    tours = cg.view("tours").sort("tour_id")
+    persons = cg.view("persons").select(pl.col("person_id").alias("person"), "adult")
     p = parts.join(persons, on="person")
     by = p.group_by("tour").agg(
         pl.len().alias("n"),
@@ -118,11 +116,7 @@ def test_a_run_is_reproducible(tmp_path):
     b = choicegraph.open(make(tmp_path / "b"))
     a.simulate()
     b.simulate()
-    assert (
-        a.view("tour_participants", 2025)
-        .sort("participant_id")
-        .equals(b.view("tour_participants", 2025).sort("participant_id"))
-    )
+    assert a.view("tour_participants").sort("participant_id").equals(b.view("tour_participants").sort("participant_id"))
 
 
 def test_chunks_keep_each_party_whole(tmp_path):
@@ -132,7 +126,7 @@ def test_chunks_keep_each_party_whole(tmp_path):
             f.write(mb)
         cg = choicegraph.open(root)
         cg.simulate()
-        return cg.log.frame.sort("model", "key"), cg.view("tour_participants", 2025).sort("participant_id")
+        return cg.log.frame.sort("model", "key"), cg.view("tour_participants").sort("participant_id")
 
     whole, small = run(tmp_path / "whole", ""), run(tmp_path / "small", "chunk_mb: 0.000001\n")  # one tour a chunk
     assert small[0].equals(whole[0]) and small[1].equals(whole[1])
@@ -152,4 +146,4 @@ def test_force_takes_everyone_who_could_go_when_no_party_fits(tmp_path):
         choicegraph.open(tmp_path / "a").simulate()
     cg = choicegraph.open(tmp_path / "b")
     cg.simulate()
-    assert cg.view("tours", 2025).sort("tour_id")["number_of_participants"].to_list() == [3, 2, 2, 3]
+    assert cg.view("tours").sort("tour_id")["number_of_participants"].to_list() == [3, 2, 2, 3]

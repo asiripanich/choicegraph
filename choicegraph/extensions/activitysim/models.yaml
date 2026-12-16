@@ -164,7 +164,7 @@ models:
       Who goes on each joint tour (ActivitySim's joint_tour_participation). Each member of the
       tour's household whom its composition allows is a candidate (a tour_participants row);
       tours whose party does not fit the composition draw again. The participants stay as
-      tour_participants rows for the year, numbered by person; the tour's person becomes
+      tour_participants rows for the run, numbered by person; the tour's person becomes
       participant 1 and tours.participants links the tour to them.
     choosers: tour_participants
     kind: participation

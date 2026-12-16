@@ -27,7 +27,7 @@ utilities:
   spec: models/accessibility_peak.yaml
 ```
 
-The columns go on the zones for the year. Nothing is chosen, so the step logs nothing.
+The columns go on the zones. Nothing is chosen, so the step logs nothing.
 
 ## allocation
 
@@ -38,7 +38,7 @@ the level in the choosers' `occup` column, which the spec's `prepare:` block dec
 (`occup: 1`) and the kind sets. Each level is logged as `<model>_<level>` and written to
 the tours column `<prefix>_<level>` (prefix `vehicle_occup` by default; 3.5 becomes
 `3_5`): the chosen vehicle's `<body_type>_<age>_<fuel_type>` from the vehicles table, or
-`non_hh_veh`. A declared tours column is stored; any other lasts for the year.
+`non_hh_veh`. A declared tours column is stored; any other lasts for the run.
 
 ```yaml
 - use: activitysim.vehicle_allocation
@@ -250,7 +250,7 @@ chooser, that logsum of the spec's `logsums:` at the zone chosen
 
 The adjustment applies to the sample model too, is explained as the term
 `shadow_price`. The step's result carries the prices and the fit by segment and zone
-(`result.shadow`), and a saved run keeps them in `shadow_prices/<model>_<year>.parquet`.
+(`result.shadow`), and a saved run keeps them in `shadow_prices/<model>.parquet`.
 
 **Samples.** ctramp and daysim scale each segment's targets to the number of people
 choosing, so they also fit a run on a sample of households. ActivitySim does this only

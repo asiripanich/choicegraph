@@ -10,7 +10,7 @@ a plain list of packages:
     name: mtc_loop
     packages: [mtc, aequilibrae, activitysim]
     seed: 0
-    data: inputs.py:build          # build(world, year, **options)
+    data: inputs.py:build          # build(world, **options)
     run: [mtc, aequilibrae, activitysim]
 
 A run is one year: there is one state of every table and no history.
@@ -18,7 +18,7 @@ A run is one year: there is one state of every table and no history.
 Each package runs its steps in order. A model step logs every choice, then
 
     as: relocating     makes the choice a column of the chooser for the rest
-                       of the year (a view of the log, not a stored column)
+                       of the run (a view of the log, not a stored column)
     link: building     moves the chooser to the chosen entity (a link)
     then: steps.fn     calls fn(step, result) to apply anything else; the step's
                        reads: and writes: say what fn may touch (core.contract)
@@ -69,7 +69,7 @@ from . import resume as saved_resume
 from .checkpoints import Checkpoint, Writer
 from .checkpoints import parse as parse_checkpoint
 from . import state as saved_state
-from .catalog import build_catalog, parse_catalog
+from .catalog import Entry, build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
 from .decl import (
     DEFAULT_CHUNK_MB,
@@ -111,13 +111,12 @@ class ProjectDecl:
     name: str
     root: Path
     packages: list[str]
-    base_year: int
     seed: int
     data: str | None
     options: dict = field(default_factory=dict)
     run: list[str] = field(default_factory=list)  # the packages a run runs, in order
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
-    skims: dict = field(default_factory=dict)  # year (None: every year) -> catalog.Entry
+    skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
     reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
     method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
@@ -136,7 +135,8 @@ class ProjectDecl:
             run = raw.get("run")
             if run is not None and not isinstance(run, list):
                 raise SpecError("run: a run is one year; list the packages under run:, as in run: [travel]")
-            base_year = int(raw.get("base_year", 0))
+            if "base_year" in raw:
+                raise SpecError("base_year: a run is one year and has no year; delete base_year:")
             run = list(run) if run is not None else list(packages)
             for name in run:
                 if name not in packages:
@@ -145,7 +145,6 @@ class ProjectDecl:
                 raw.get("name", root.name),
                 root,
                 packages,
-                base_year,
                 int(raw.get("seed", 0)),
                 raw.get("data"),
                 dict(raw.get("options") or {}),
@@ -262,25 +261,24 @@ class Project:
         self.decl = decl
         # where the run writes files while it runs (skim versions); runs/<run_id> by default
         self.run_dir = Path(run_dir) if run_dir is not None else decl.root / "runs" / run_id
-        self.keep_versions: int | None = 2  # skim versions kept per year: the final one and the one before
+        self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
-        self.world.year = decl.base_year  # for the skim catalog until it stops being keyed by year
         self.log = ChoiceLog(world=self.world)
         self.progress = Progress()  # the steps run so far, with their time and memory
         self.run_id = run_id
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
-        self._views: dict[tuple[int, str], dict[str, tuple]] = {}  # (year, entity) -> {column: (model, label)}
+        self._views: dict[str, dict[str, tuple]] = {}  # entity -> {column: (model, label)}
         self._saved_from: Path | None = None  # the folder a loaded project was read from
-        self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
-        self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
-        self._timetables: dict[tuple, Timetable] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
-        self._chains: dict[tuple, Chain] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
-        self.results: dict[tuple[int, str], ChoiceSummary] = {}
-        self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
+        self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
+        self._ran: list[str] = []  # the packages run so far, for the summaries
+        self._timetables: dict[tuple, Timetable] = {}  # (owner entity, alternatives) -> windows (sequence models)
+        self._chains: dict[tuple, Chain] = {}  # (choosers, previous_by, alternatives) -> last choice per chain
+        self.results: dict[str, ChoiceSummary] = {}
+        self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
         self._graph: SystemGraph | None = None  # describe() of this project, made when first needed
         self._places: dict[str, int] | None = None  # step id -> its place in the run order ({}: no clean describe)
@@ -310,8 +308,8 @@ class Project:
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build and decl.data:
             options = {**decl.options, **data_options}
-            _load_function(decl.root, decl.data)(self.world, decl.base_year, packages=self.packages, **options)
-            check_inputs(self.world, decl.base_year)
+            _load_function(decl.root, decl.data)(self.world, packages=self.packages, **options)
+            check_inputs(self.world)
 
     # ---------------------------------------------------------------- the described system
     @property
@@ -446,11 +444,6 @@ class Project:
             raise KeyError(f"{'no step' if not found else 'several steps'} called {name!r}; have {have}")
         return found[0]
 
-    def call_year(self, package: str) -> int:
-        """The year a call defaults to: the last year the package ran in, else the base year."""
-        years = [y for y, p in self._ran if p == package]
-        return years[-1] if years else self.decl.base_year
-
     def step_chunk_mb(self, step: StepDecl) -> float | None:
         """The memory budget of a step, in MB: its own chunk_mb, else the project's (None: unlimited)."""
         return step.options.get("chunk_mb", self.decl.chunk_mb)
@@ -459,14 +452,12 @@ class Project:
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
         return compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
 
-    def model(
-        self, name: str, year: int | None = None, sample: int | str | None = None, shadow: Any = "run"
-    ) -> "ModelCall":
+    def model(self, name: str, sample: int | str | None = None, shadow: Any = "run") -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
         (core.call): `cg.model("tour_mode").probabilities()`. Stop a run before the model with
         run_until, so it sees what the model saw.
 
-        name is the model step's name; year defaults to the last year its package ran in.
+        name is the model step's name.
         sample is for a destination model: "all" (the default) every zone, computed in chunks,
         "run" the sample the run draws, or a number of draws from the spec's sample model.
 
@@ -475,7 +466,7 @@ class Project:
         choicegraph.shadow.ShadowPrices of your own."""
         from .call import open_call  # here to avoid an import cycle
 
-        return open_call(self, name, year, sample, shadow)
+        return open_call(self, name, sample, shadow)
 
     # ---------------------------------------------------------------- running
     def simulate(self, mode: str = "micro") -> None:
@@ -483,35 +474,34 @@ class Project:
         skipped, so a travel-only project runs travel alone."""
         for name in self.decl.run:
             if name in self.packages:
-                self._run_package(name, self.decl.base_year, mode)
+                self._run_package(name, mode)
 
-    def run(self, package: str, year: int, mode: str = "micro") -> list[ChoiceResult]:
-        """Run a package in a year; the full results of its steps, rows and all, come back as a list
+    def run(self, package: str, mode: str = "micro") -> list[ChoiceResult]:
+        """Run a package; the full results of its steps, rows and all, come back as a list
         that the caller holds. simulate() and the CLI do not keep it: project.results keeps
         the small part (ChoiceSummary) and the rows are in project.log."""
-        pkg = self._begin(package, year, mode)
-        return self._run_steps(pkg, year, mode, 0, len(pkg.steps), keep=True)
+        pkg = self._begin(package, mode)
+        return self._run_steps(pkg, mode, 0, len(pkg.steps), keep=True)
 
-    def _run_package(self, package: str, year: int, mode: str) -> None:
-        pkg = self._begin(package, year, mode)
-        self._run_steps(pkg, year, mode, 0, len(pkg.steps))
+    def _run_package(self, package: str, mode: str) -> None:
+        pkg = self._begin(package, mode)
+        self._run_steps(pkg, mode, 0, len(pkg.steps))
 
-    def _begin(self, package: str, year: int, mode: str) -> PackageDecl:
+    def _begin(self, package: str, mode: str) -> PackageDecl:
         if mode not in KINDS:
             raise ValueError(f"mode must be one of {KINDS}")
         pkg = self.declarations.packages.get(package)
         if pkg is None:
             raise KeyError(f"package {package!r} is not loaded; loaded: {self.packages}")
-        self._matrices = {k: v for k, v in self._matrices.items() if k[0] == year}  # a year's own sums
-        if (year, package) not in self._ran:
-            self._ran.append((year, package))
+        if package not in self._ran:
+            self._ran.append(package)
         self._upto = None  # a run_until stop is over once steps run another way
         self._mode = mode
-        self.progress.package(pkg, year)
+        self.progress.package(pkg)
         return pkg
 
     def _run_steps(
-        self, pkg: PackageDecl, year: int, mode: str, first: int, stop: int, hold: bool = False, keep: bool = False
+        self, pkg: PackageDecl, mode: str, first: int, stop: int, hold: bool = False, keep: bool = False
     ) -> list[ChoiceResult]:
         """Steps first..stop-1 of the package, loops whole. hold: stop is a step of a loop, which runs
         to the end; the tables are then put back as the loop's last iteration found them before step `stop`.
@@ -523,17 +513,17 @@ class Project:
         while i < end:
             lp = pkg.loop_at(i)
             if lp is not None:
-                out += self._run_loop(pkg, lp, year, mode, collect=keep)
+                out += self._run_loop(pkg, lp, mode, collect=keep)
                 i = lp.last + 1
                 continue
-            result = self._run_logged(pkg, i, year, mode)
+            result = self._run_logged(pkg, i, mode)
             if keep and result is not None:
                 out.append(result)
             i += 1
             if self._checkpoints is not None:
-                self._checkpoints.after(pkg, year, i)
+                self._checkpoints.after(pkg, i)
         if loop is not None:
-            out += self._run_loop(pkg, loop, year, mode, hold=stop, collect=keep)
+            out += self._run_loop(pkg, loop, mode, hold=stop, collect=keep)
         return out
 
     def checkpoint_to(
@@ -549,14 +539,12 @@ class Project:
         self._checkpoints = Writer(self, Path(folder), spec) if spec.on else None
         return self
 
-    def run_order(self) -> list[tuple[int, str]]:
-        """(year, package) in the order simulate() runs them."""
-        return [(self.decl.base_year, p) for p in self.decl.run if p in self.packages]
+    def run_order(self) -> list[str]:
+        """The packages in the order simulate() runs them."""
+        return [p for p in self.decl.run if p in self.packages]
 
-    def run_until(
-        self, name: str, year: int | None = None, mode: str = "micro", save: str | Path | None = None
-    ) -> "Project":
-        """Run in run order up to the step `name` of `year` and stop before it, so the
+    def run_until(self, name: str, mode: str = "micro", save: str | Path | None = None) -> "Project":
+        """Run in run order up to the step `name` and stop before it, so the
         tables are as the step found them: cg.model(name) then computes what the step computed.
         Nothing after the step runs. Called again with a later step it carries on from there.
 
@@ -569,11 +557,10 @@ class Project:
         pkg, step = self.step(name, models_only=False)
         at = pkg.steps.index(step)
         self._mode = mode
-        year = year if year is not None else self._default_year(pkg.name)
         order = self.run_order()
-        if (year, pkg.name) not in order:
-            raise SpecError(f"run_until: {pkg.name} does not run in {year}")
-        target = order.index((year, pkg.name))
+        if pkg.name not in order:
+            raise SpecError(f"run_until: {pkg.name} is not in the run order")
+        target = order.index(pkg.name)
         state = self._upto  # (position in the run order, next step, in a loop), where an earlier call stopped
         if state is not None and state[2]:
             if state[:2] != (target, at):
@@ -582,24 +569,22 @@ class Project:
                     f"from there, open the project again to stop before {name!r}"
                 )
             return self
-        for k, (y, p) in enumerate(order[: target + 1]):
+        for k, p in enumerate(order[: target + 1]):
             last = k == target
             resuming = state is not None and k == state[0]
             if state is not None and k < state[0]:
                 continue  # an earlier call ran it
-            if not resuming and (y, p) in self._ran:
+            if not resuming and p in self._ran:
                 if last:
-                    raise SpecError(
-                        f"run_until: {p} has already run in {y}; open the project again to stop before {name!r}"
-                    )
+                    raise SpecError(f"run_until: {p} has already run; open the project again to stop before {name!r}")
                 continue  # run by hand
             first = state[1] if resuming and state is not None else 0
             if last and at < first:
                 raise SpecError(f"run_until: the run is already past {name!r}; open the project again")
             if not resuming:
-                self._begin(p, y, mode)
+                self._begin(p, mode)
             end = at if last else len(self.declarations.packages[p].steps)
-            self._run_steps(self.declarations.packages[p], y, mode, first, end, hold=last)
+            self._run_steps(self.declarations.packages[p], mode, first, end, hold=last)
             state = None
         in_loop = any(lp.first <= at <= lp.last for lp in pkg.loops)
         self._upto = (target, at, in_loop)
@@ -609,7 +594,7 @@ class Project:
 
     def finish(self, mode: str | None = None) -> "Project":
         """Run on from where run_until stopped, or from a resumed checkpoint: the rest of that
-        package, then every later package and year in run order, as simulate() runs them, in the
+        package, then every later package in run order, as simulate() runs them, in the
         mode the steps before ran in unless mode says another.
 
         A project stopped inside a loop cannot go on, as the loop's earlier iterations are not
@@ -621,30 +606,23 @@ class Project:
         k, at, in_loop = state
         mode = mode or self._mode
         if in_loop:
-            pkg = self.declarations.packages[order[k][1]]
+            pkg = self.declarations.packages[order[k]]
             raise SpecError(
                 f"finish: stopped inside a loop before {pkg.steps[at].label}, whose earlier iterations are not "
                 f"in the tables; stop (or resume) before the loop instead"
             )
-        for j, (year, name) in enumerate(order):
+        for j, name in enumerate(order):
             if j < k:
                 continue
             pkg = self.declarations.packages[name]
             first = 0
             if j == k:
                 first = at
-                self._matrices = {m: v for m, v in self._matrices.items() if m[0] == year}
             else:
-                self._begin(name, year, mode)
-            self._run_steps(pkg, year, mode, first, len(pkg.steps))
+                self._begin(name, mode)
+            self._run_steps(pkg, mode, first, len(pkg.steps))
             self._upto = None
         return self
-
-    def _default_year(self, package: str) -> int:
-        years = [y for y, p in self.run_order() if p == package]
-        if not years:
-            raise SpecError(f"run_until: {package} is not in the run order")
-        return years[0]
 
     def reasons_setting(self, step: StepDecl) -> Reasons:
         """Whose reasons a model step logs: --option log.reasons, else the model's own
@@ -659,15 +637,15 @@ class Project:
         )
         return self.reasons_override or own or self.decl.reasons
 
-    def reasons_scope(self, step: StepDecl, year: int) -> Scope:
-        return Scope(self.reasons_setting(step), self.world, year)
+    def reasons_scope(self, step: StepDecl) -> Scope:
+        return Scope(self.reasons_setting(step), self.world)
 
-    def _run_logged(self, pkg: PackageDecl, i: int, year: int, mode: str) -> ChoiceResult | None:
+    def _run_logged(self, pkg: PackageDecl, i: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.progress)."""
         self.world.keep_derived(self._derived_wanted(pkg, i, after=False))
-        with self.progress.step(pkg, i, year) as row, collecting(self.kernels_required) as engines:
+        with self.progress.step(pkg, i) as row, collecting(self.kernels_required) as engines:
             try:
-                result = self._run_step(pkg, pkg.steps[i], year, mode)
+                result = self._run_step(pkg, pkg.steps[i], mode)
             finally:
                 self.world.keep_derived(self._derived_wanted(pkg, i, after=True))
             if result is not None:
@@ -675,8 +653,8 @@ class Project:
             row.update(engines.row())
         return result
 
-    def _run_step(self, pkg: PackageDecl, step: StepDecl, year: int, mode: str) -> ChoiceResult | None:
-        ctx = StepContext(self, pkg, step, year, mode)
+    def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
+        ctx = StepContext(self, pkg, step, mode)
         if step.kind == "python":
             self._run_python(replace(ctx, contract=self.contract(step)))
             return None
@@ -686,28 +664,27 @@ class Project:
         with (
             chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
             choosing(self.decl.method),
-            logging_reasons(self.reasons_scope(step, year)),
+            logging_reasons(self.reasons_scope(step)),
             skipping(self.skip if self.skip.limit.on else None),
         ):
-            self.skip.year = year
             try:
                 result = self._run_model(ctx)
             except NoAlternative as exc:
-                raise self._explain_stop(exc, year) from None
+                raise self._explain_stop(exc) from None
             except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
                 raise self._left_out(pkg, step, exc) from exc
             finally:
                 self.skip.flush()
-            self.skip.remove(year)  # the households this step skipped leave every table
+            self.skip.remove()  # the households this step skipped leave every table
             return result
 
-    def _explain_stop(self, exc: NoAlternative, year: int, reason: str | None = None) -> NoAlternative:
+    def _explain_stop(self, exc: NoAlternative, reason: str | None = None) -> NoAlternative:
         """The error of a model that stops on choosers with no available alternative or blank
         utilities, with their households, and every row written to <run dir>/no_alternative/<model>.parquet
         (blank_utilities/ for the blank ones)."""
         if exc.explained:
             return exc
-        households = households_of(self.world, year, exc.unit, exc.ids)
+        households = households_of(self.world, exc.unit, exc.ids)
         path = self.run_dir / exc.folder / f"{exc.model}.parquet"
         path.parent.mkdir(parents=True, exist_ok=True)
         rows = exc.rows.rename({"id": exc.unit})
@@ -717,7 +694,7 @@ class Project:
         return exc.with_households(households or {}, str(path), reason)
 
     def _run_loop(
-        self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str, hold: int | None = None, collect: bool = False
+        self, pkg: PackageDecl, loop: LoopDecl, mode: str, hold: int | None = None, collect: bool = False
     ) -> list[ChoiceResult]:
         """Run the loop's steps until the demand they sum stops changing or max_iterations.
         Every iteration starts from the tables as they stood before the loop, so a step
@@ -748,7 +725,7 @@ class Project:
                     for i in range(loop.first, loop.last + 1):
                         if i == hold:
                             held = (self._checkpoint(), self.world.skim_catalog.copy(), dict(self._matrices))
-                        result = self._run_logged(pkg, i, year, mode)
+                        result = self._run_logged(pkg, i, mode)
                         if collect and result is not None:
                             out.append(result)
                     change = state.change()
@@ -756,13 +733,12 @@ class Project:
                         notes.append(f"demand changed {change:.2%}")
                 # a step with no choosers may log nothing: its earlier choices are not this iteration's
                 for model in sorted(logged - self.log.logged):
-                    self.log.forget(self.run_id, year, model)
-                    self.results.pop((year, model), None)
+                    self.log.forget(self.run_id, model)
+                    self.results.pop(model, None)
                 logged = set(self.log.logged)
                 done = loop.demand_change is not None and change is not None and change < loop.demand_change
                 self.log.record_loop(
                     run=self.run_id,
-                    year=year,
                     loop=loop.name,
                     iteration=k,
                     demand_change=change,
@@ -777,15 +753,15 @@ class Project:
             self.keep_versions, self._loop = keep, None
         for name, msa in state.msa.items():
             if msa.average is not None:
-                self.log.record_demand(self.run_id, year, msa.average)
+                self.log.record_demand(self.run_id, msa.average)
         if held is not None:
             self._restore(held[0])
             self.world.skim_catalog, self._matrices = held[1], held[2]
         return out
 
     def _checkpoint(self) -> tuple:
-        """What steps change in the tables: the world's rows and links, the columns made
-        for the year, and the time windows and chains that scheduling models fill."""
+        """What steps change in the tables: the world's rows and links, the columns made,
+        and the time windows and chains that scheduling models fill."""
         return (
             self.world.checkpoint(),
             {k: dict(v) for k, v in self._views.items()},
@@ -798,7 +774,7 @@ class Project:
         """Back to a checkpoint, which can be restored again: what steps fill in place is copied."""
         world, views, extra, timetables, chains = checkpoint
         self.world.restore(world)
-        self.skip.remove_all()  # households skipped since the checkpoint stay out
+        self.skip.remove()  # households skipped since the checkpoint stay out
         self._views = {k: dict(v) for k, v in views.items()}
         self._extra = dict(extra)
         self._timetables = {k: tt.copy() for k, tt in timetables.items()}
@@ -816,12 +792,12 @@ class Project:
             self._views, self._extra = views, extra
 
     def _run_od(self, ctx: "StepContext") -> None:
-        step, year = ctx.step, ctx.year
+        step = ctx.step
         o = step.options
         where = f"{ctx.package.name}.{step.label}"
-        skims = self.world.skims_for()
+        skims = self.world.current_skims()
         if skims is None:
-            raise DataError(f"{where}: needs the year's skims for its zone order; the project has none for {year}")
+            raise DataError(f"{where}: needs the skims for its zone order; the project has none")
         table = o["from"]
         if table not in self.declarations.entities:
             raise SpecError(f"{where}: from: {table!r} is not a declared table")
@@ -831,9 +807,9 @@ class Project:
             model = o["mode"]
             if model not in self.log.models:
                 raise DataError(f"{where}: mode model {model!r} has no choices in the log; run it before this step")
-            df = self.log.choices(model, year).filter(pl.col("run") == self.run_id)  # its partition alone
+            df = self.log.choices(model).filter(pl.col("run") == self.run_id)  # its partition alone
             if not df.height:
-                raise DataError(f"{where}: mode model {model!r} made no choices in {year}")
+                raise DataError(f"{where}: mode model {model!r} made no choices")
             modes = self.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
         large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
         raw = sum_trips(
@@ -851,7 +827,7 @@ class Project:
             raw = raw.scaled(1 / rate)
         if self._loop is not None and step.options.get("loop") == self._loop.loop.name:
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
-        self._matrices[(year, step.target)] = raw
+        self._matrices[step.target] = raw
 
     def sample_rate(self, entity: str) -> float:
         """The share of all its rows that this run has of an entity: the rate at which the
@@ -871,7 +847,7 @@ class Project:
         return p
 
     def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:
-        step, year = ctx.step, ctx.year
+        step = ctx.step
         model, compiled = self.compiled(step)
         snap = self.world.snapshot()
         if "kind" in step.options:  # an extension's model kind runs the project's spec
@@ -888,7 +864,6 @@ class Project:
                 ctx.table(model.chooser),
                 ctx.table(model.alternatives),
                 self.world,
-                year=year,
                 streams=self.streams,
                 kind=ctx.mode,
                 table=ctx.table,
@@ -901,7 +876,6 @@ class Project:
                 ctx.table(model.chooser),
                 ctx.table(model.alternatives),
                 self.world,
-                year=year,
                 streams=self.streams,
                 kind=ctx.mode,
                 table=ctx.table,
@@ -926,14 +900,12 @@ class Project:
                     compiled,
                     data,
                     choosers,
-                    year=year,
                     streams=self.streams,
                     kind=ctx.mode,
                     entity=entity,
                 )
         self.log.record(
             run=self.run_id,
-            year=year,
             model=result.model,
             chooser=result.chooser,
             keys=result.keys,
@@ -947,7 +919,7 @@ class Project:
             reasons=result.reasons,
             margin=result.margin,
         )
-        self.results[(year, result.model)] = result.summary()
+        self.results[result.model] = result.summary()
         if "as" in step.options:
             if ctx.mode != "micro":
                 raise SpecError(
@@ -961,12 +933,12 @@ class Project:
                 raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
             e = self.declarations.entities[result.chooser]
             if column in e.attrs:  # a declared column is stored, so formulas over it see it
-                v = self.log.view(result.model, year=year, run=self.run_id, name=column).select("key", column)
+                v = self.log.view(result.model, run=self.run_id, name=column).select("key", column)
                 if label is not None:
                     v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
                 self.world.update(result.chooser, v.rename({"key": e.key}))
             else:
-                self._views.setdefault((year, result.chooser), {})[column] = (result.model, label)
+                self._views.setdefault(result.chooser, {})[column] = (result.model, label)
         if "link" in step.options:
             if ctx.mode != "micro":
                 raise SpecError(f"{result.model}: 'link:' moves each chooser to one entity, which needs micro mode")
@@ -1000,7 +972,7 @@ class Project:
         """The step's digit in the keys it makes for `entity` from parent rows: its place
         among the loaded packages' steps that may add rows of the entity, in the order
         package.yaml lists them. It is read from the declarations, not from what has run,
-        so a step that had no choosers this year does not move the others' digits."""
+        so a step that had no choosers does not move the others' digits."""
         makers = self._key_makers.get(entity)
         if makers is None:
             makers = self._key_makers[entity] = [
@@ -1062,7 +1034,7 @@ class Project:
             self._write_table(ctx, c, table, df)
 
     def _write_table(self, ctx: "StepContext", c: Contract, table: str, df: pl.DataFrame) -> None:
-        """A table step's columns: declared ones are stored from this year, others last the year."""
+        """A table step's columns: declared ones are stored, others last the run."""
         ent = self.declarations.entities.get(table)
         if ent is None or table not in c.written():
             raise SpecError(f"{c.where}: returns columns of {table!r}, which is not under writes:")
@@ -1084,7 +1056,7 @@ class Project:
         if stored:
             self.world.update(table, df.select(ent.key, *stored))
         if temporary:
-            self.attach(table, ctx.year, df.select(ent.key, *temporary))
+            self.attach(table, df.select(ent.key, *temporary))
 
     def _prepare(self, model: ChoiceModel, ctx: "StepContext", snap, df: pl.DataFrame | None = None) -> pl.DataFrame:
         """The choosers (df, or the whole table) with the columns in the model's prepare:
@@ -1113,7 +1085,7 @@ class Project:
                 for path in sorted(cexpr.paths(tree)):
                     df = df.with_columns(snap.path_values(model.choosers, df, path, ctx.table).alias(path))
                     tmp.append(path)
-                df = df.with_columns(cexpr.to_polars(tree, self.world.skims_for(), df.schema).alias(n)).drop(tmp)
+                df = df.with_columns(cexpr.to_polars(tree, self.world.current_skims(), df.schema).alias(n)).drop(tmp)
         if p.python and not set(p.adds) & set(df.columns):
             df = self._prepare_python(model, ctx, df)
         if p.lookup is not None:
@@ -1163,15 +1135,15 @@ class Project:
             tt = inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
         else:
             owners = snap.columns(owner, set())[own_key].to_numpy()
-            tt = timetable_for(timetables, (ctx.year, owner, model.alternatives_from), alts, alt_id, owners, model.name)
+            tt = timetable_for(timetables, (owner, model.alternatives_from), alts, alt_id, owners, model.name)
         members = None
         if link.many:
             members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
-        last = chains.setdefault((ctx.year, model.choosers, seq.previous_by, model.alternatives_from), Chain())
+        last = chains.setdefault((model.choosers, seq.previous_by, model.alternatives_from), Chain())
         return data, tt, alts, members, last
 
     def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext", choosers) -> ChoiceResult:
-        """A `sequence:` model: round by round, on the year's windows of the timetable owner."""
+        """A `sequence:` model: round by round, on the windows of the timetable owner."""
         data, tt, alts, members, last = self._round_setup(model, snap, data, ctx, self._timetables, self._chains)
         result = run_rounds(
             compiled,
@@ -1179,15 +1151,12 @@ class Project:
             choosers,
             tt,
             alts,
-            year=ctx.year,
             streams=self.streams,
             members=members,
             last=last,
         )
         if model.sequence.keep and len(result.keys):  # the chosen times, on the chooser rows
-            self._keep(
-                model, ctx.year, result.keys, {c: alts[c].to_numpy()[result.options] for c in model.sequence.keep}
-            )
+            self._keep(model, result.keys, {c: alts[c].to_numpy()[result.options] for c in model.sequence.keep})
         return result
 
     def _run_plain_rounds(self, model, compiled, ctx: "StepContext") -> ChoiceResult:
@@ -1198,7 +1167,7 @@ class Project:
                 f"{model.name}: sequence: chooses round by round, each round seeing the "
                 f"choices the one before made, so it runs in micro mode only"
             )
-        chooser, seq, year = model.choosers, model.sequence, ctx.year
+        chooser, seq = model.choosers, model.sequence
         if chooser not in self.declarations.entities:
             raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
         first = ctx.table(chooser)
@@ -1216,7 +1185,7 @@ class Project:
             data = snap.context(chooser, choosers=choosers, table=ctx.table)
             if entity is not None and entity not in data.tables:  # alternatives from a table like vehicle_types
                 data = data.with_table(entity, ctx.table(entity), self.declarations.entities[entity].key)
-            res = run_named(compiled, data, choosers, year=year, streams=self.streams, kind="micro", entity=entity)
+            res = run_named(compiled, data, choosers, streams=self.streams, kind="micro", entity=entity)
             if len(res.keys) == 0:
                 continue
             if seq.keep:
@@ -1227,13 +1196,13 @@ class Project:
                     .with_columns(pl.col(alt_id).cast(alts[alt_id].dtype))
                     .join(alts.select(alt_id, *seq.keep), on=alt_id, how="left", maintain_order="left")
                 )
-                self._keep(model, year, res.keys, {c: got[c] for c in seq.keep})
+                self._keep(model, res.keys, {c: got[c] for c in seq.keep})
             parts.append(res)
         return combine(parts, model)
 
-    def _keep(self, model, year: int, keys, values: dict) -> None:
+    def _keep(self, model, keys, values: dict) -> None:
         """A sequence's kept columns on the chooser rows: the ones the chooser entity
-        declares are stored in the world from `year`, the others kept for the year."""
+        declares are stored in the world, the others kept for the run."""
         e = self.declarations.entities[model.choosers]
         new = pl.DataFrame({e.key: keys, **values})
         stored = [c for c in values if c in e.attrs]
@@ -1242,22 +1211,20 @@ class Project:
         rest = [c for c in values if c not in e.attrs]
         if rest:
             new = new.select(e.key, *rest)
-            have = self._extra.get((year, model.choosers))
+            have = self._extra.get(model.choosers)
             if have is not None and all(c in have.columns for c in rest):  # another step kept them for other rows
                 new = have.select(e.key, *rest).update(new, on=e.key, how="full")
-            self.attach(model.choosers, year, new)
+            self.attach(model.choosers, new)
 
-    def view(
-        self, entity: str, year: int, derived: set[str] | None = None, columns: frozenset[str] | None = None
-    ) -> pl.DataFrame:
-        """The entity as of `year`, with the columns that this year's choices made.
+    def view(self, entity: str, derived: set[str] | None = None, columns: frozenset[str] | None = None) -> pl.DataFrame:
+        """The entity, with the columns that the run's choices made.
         derived: the derived columns to work out (None: all of them); others may be there.
         columns: the only columns to give besides the key, the links and the weight (None: every column)."""
         e = self.declarations.entities[entity]
         snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
-        for column, (model, label) in self._views.get((year, entity), {}).items():
-            v = self.log.view(model, year=year, run=self.run_id, name=column).select("key", column)
+        for column, (model, label) in self._views.get(entity, {}).items():
+            v = self.log.view(model, run=self.run_id, name=column).select("key", column)
             if label is not None:  # as: {relocating: move} -> True / False
                 v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
             df = df.drop(column, strict=False).join(
@@ -1265,7 +1232,7 @@ class Project:
             )
             if label is not None:
                 df = df.with_columns(pl.col(column).fill_null(False))
-        extra = self._extra.get((year, entity))
+        extra = self._extra.get(entity)
         if extra is not None:
             df = df.drop([c for c in extra.columns if c != e.key], strict=False).join(
                 extra, on=e.key, how="left", maintain_order="left"
@@ -1275,28 +1242,27 @@ class Project:
             df = df.select([c for c in df.columns if c in keep])
         return handed(df)
 
-    def attach(self, entity: str, year: int, df: pl.DataFrame) -> None:
-        """Columns a python step works out for this year only (vacant floorspace):
+    def attach(self, entity: str, df: pl.DataFrame) -> None:
+        """Columns a python step works out for this run only (vacant floorspace):
         later steps see them, nothing is stored in the world."""
         key = self.declarations.entities[entity].key
         if key not in df.columns:
             raise DataError(f"attach {entity}: needs the key column {key!r}")
-        have = self._extra.get((year, entity))
+        have = self._extra.get(entity)
         if have is not None:
             df = have.drop([c for c in df.columns if c != key], strict=False).join(
                 df, on=key, how="full", coalesce=True
             )
-        self._extra[(year, entity)] = narrow_frame(df, {key})
+        self._extra[entity] = narrow_frame(df, {key})
 
     def summaries(self) -> dict[str, pl.DataFrame]:
-        """Each package's summaries.yaml, over every year the package ran: name ->
-        table, its first column the year."""
+        """Each package's summaries.yaml, over the packages that ran: name -> table."""
         parts: dict[str, list[pl.DataFrame]] = {}
-        for year, name in self._ran:
+        for name in self._ran:
             pkg = self.declarations.packages[name]
             for s in pkg.summaries.values():
-                df = compute(s, pkg, lambda t, y=year: self.view(t, y), year, self.world.skims_for())
-                parts.setdefault(s.name, []).append(df.select(pl.lit(year).alias("year"), pl.all()))
+                df = compute(s, pkg, self.view, self.world.current_skims())
+                parts.setdefault(s.name, []).append(df)
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
     # ---------------------------------------------------------------- storage
@@ -1306,7 +1272,7 @@ class Project:
         summaries as summaries/<name>.csv, each step's time and memory as steps.csv,
         and the tables outputs: names. With outputs: saved_run: false, the world and
         the choices are left out. Shadow prices always go in
-        shadow_prices/<model>_<year>.parquet, for a later run to start from.
+        shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again."""
         folder = Path(folder)
@@ -1319,8 +1285,8 @@ class Project:
                 shutil.rmtree(folder / "world")
             self.log.save_record(folder / "log")
         views = [
-            {"year": y, "entity": e, "column": c, "model": m, "label": label}
-            for (y, e), cols in self._views.items()
+            {"entity": e, "column": c, "model": m, "label": label}
+            for e, cols in self._views.items()
             for c, (m, label) in cols.items()
         ]
         self.skip.flush(folder)  # skipped_households.parquet, beside run.json
@@ -1349,10 +1315,10 @@ class Project:
             for f in self._carried_shadow.glob("*.parquet"):
                 if f.parent.resolve() != (folder / "shadow_prices").resolve():
                     shutil.copy2(f, folder / "shadow_prices" / f.name)
-        for (year, model), result in self.results.items():
+        for model, result in self.results.items():
             if result.shadow is not None:
                 (folder / "shadow_prices").mkdir(exist_ok=True)
-                result.shadow.write_parquet(folder / "shadow_prices" / f"{model}_{year}.parquet")
+                result.shadow.write_parquet(folder / "shadow_prices" / f"{model}.parquet")
         if self._upto is not None:  # a checkpoint: summaries and tables: need a finished run
             return folder
         write_tables(self, self.outputs, folder)
@@ -1393,7 +1359,7 @@ class Project:
                     f"run_until(name, save=folder) saves a checkpoint to resume"
                 )
             if project._upto[2]:
-                pkg = project.declarations.packages[project.run_order()[project._upto[0]][1]]
+                pkg = project.declarations.packages[project.run_order()[project._upto[0]]]
                 raise SpecError(
                     f"cannot resume {folder}: it stopped inside a loop before {pkg.steps[project._upto[1]].label}, "
                     f"whose earlier iterations are not in the tables. Save a checkpoint before the loop and "
@@ -1427,13 +1393,10 @@ class Project:
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         project.world = World.load(folder / "world", project.declarations)
-        project.world.year = project.decl.base_year
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
-            _load_function(project.decl.root, project.decl.data)(
-                scratch, project.decl.base_year, packages=project.packages, **project.options
-            )
+            _load_function(project.decl.root, project.decl.data)(scratch, packages=project.packages, **project.options)
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         log = folder / "log"
@@ -1446,7 +1409,7 @@ class Project:
         project.log.world = project.world
         project._saved_from = folder  # the folder a call reads the run's shadow prices from
         for v in meta["views"]:
-            project._views.setdefault((v["year"], v["entity"]), {})[v["column"]] = (v["model"], v["label"])
+            project._views.setdefault(v["entity"], {})[v["column"]] = (v["model"], v["label"])
         saved_state.read(project, folder, meta)
         return project, meta
 
@@ -1467,7 +1430,6 @@ class StepContext:
     project: Project
     package: PackageDecl
     step: StepDecl
-    year: int
     mode: str
     contract: Contract | None = None  # what a python step or then: hook may touch; None for a model
     whole: bool = False  # a model step's python (prepare:) takes whole tables, not only the columns the spec reads
@@ -1494,14 +1456,14 @@ class StepContext:
         derived columns its spec and kind read by name (describe lists them), and no others."""
         if self.contract is not None:
             self.contract.read(entity)
-            return self.project.view(entity, self.year)
+            return self.project.view(entity)
         # a model step reads the same table many times: cut and widen it once, until the world, the choices
-        # made this year or the columns attached change
+        # made or the columns attached change
         p = self.project
         stamp = (
             p.world.snapshot(),
-            tuple(p._views.get((self.year, entity), {}).items()),
-            p._extra.get((self.year, entity)),
+            tuple(p._views.get(entity, {}).items()),
+            p._extra.get(entity),
         )
         found = self._tables.get((entity, self.whole))
         if found is not None and found[0][0] is stamp[0] and found[0][1:] == stamp[1:2] and found[0][2] is stamp[2]:
@@ -1509,7 +1471,7 @@ class StepContext:
         named = None if self.whole else p.named_columns(self.package, self.step)
         read = None if self.whole else p.named_reads(self.package, self.step)
         columns = None if read is None else read.get(entity, frozenset())
-        table = p.view(entity, self.year, None if named is None else set(named.get(entity, ())), columns)
+        table = p.view(entity, None if named is None else set(named.get(entity, ())), columns)
         self._tables[entity, self.whole] = (stamp, table)
         return table
 
@@ -1534,38 +1496,36 @@ class StepContext:
     def skims(self) -> "DeclaredSkims":
         """The skims this step names under skims: in package.yaml, and no others."""
         return DeclaredSkims(
-            self.project.world.skims_for(),
+            self.project.world.current_skims(),
             self.step.options.get("skims") or [],
             f"{self.package.name}.{self.step.label}",
         )
 
     def write_skims(self, zone_ids=None) -> "SkimVersionWriter":
-        """A new skim version for this year, holding the skims this step names as
+        """A new skim version, holding the skims this step names as
         skims.NAME under writes:. Models after the step read it laid over the
-        year's skims:
+        catalog's skims:
 
             with step.write_skims() as w:
                 w.add("CAR_TIME", "AM", congested_minutes)
         """
         cat = self.project.world.skim_catalog
-        base = cat.base(self.year)
+        base = cat.base()
         if zone_ids is None:
             if base is None:
-                raise DataError(f"{self.package.name}.{self.step.label}: no skims this year; pass zone_ids")
+                raise DataError(f"{self.package.name}.{self.step.label}: no skims; pass zone_ids")
             zone_ids = base.whole.zone_ids
-        folder = self.project.run_dir / "skims" / str(self.year) / f"iter_{cat.next_iteration(self.year):02d}"
+        folder = self.project.run_dir / "skims" / f"iter_{cat.next_iteration():02d}"
         return SkimVersionWriter(self, folder, zone_ids)
 
     def matrices(self, name: str) -> OdMatrices:
-        """The matrices an od_matrices step summed this year (inside a loop, their average
+        """The matrices an od_matrices step summed (inside a loop, their average
         over the iterations so far), named under reads: as od_matrices.NAME."""
         if self.contract is not None:
             self.contract.read(f"od_matrices.{name}")
-        m = self.project._matrices.get((self.year, name))
+        m = self.project._matrices.get(name)
         if m is None:
-            raise DataError(
-                f"{self.package.name}.{self.step.label}: no od_matrices step has summed {name!r} in {self.year}"
-            )
+            raise DataError(f"{self.package.name}.{self.step.label}: no od_matrices step has summed {name!r}")
         return m
 
     def iteration_before(self, model: str) -> ChoiceSummary | None:
@@ -1574,7 +1534,7 @@ class StepContext:
         state = self.project._loop
         if state is None or state.iteration < 2:
             return None
-        return self.project.results.get((self.year, model))
+        return self.project.results.get(model)
 
     def report(self, **numbers: float) -> None:
         """Numbers for this loop iteration's summary row in log.loops, such as the
@@ -1590,10 +1550,10 @@ class StepContext:
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         if self.contract is not None:
             self.contract.columns_of(entity, df, self.project.declarations.entities[entity].key, "attaches")
-        self.project.attach(entity, self.year, df)
+        self.project.attach(entity, df)
 
     def timetable(self, owner: str, alternatives: str) -> Timetable:
-        """The year's time windows of `owner` (e.g. persons) over the start-end table
+        """The time windows of `owner` (e.g. persons) over the start-end table
         `alternatives` (e.g. tdd_alts): the windows scheduling models fill and read. A
         python step that adds or moves scheduled tours writes their footprints here
         (Timetable.assign), so later scheduling steps see them."""
@@ -1605,7 +1565,7 @@ class StepContext:
         owners = self.table(owner)[decl.entities[owner].key].to_numpy()
         return timetable_for(
             self.project._timetables,
-            (self.year, owner, alternatives),
+            (owner, alternatives),
             alts,
             decl.entities[alternatives].key,
             owners,
@@ -1621,9 +1581,7 @@ class StepContext:
 
     def draw(self, name: str, keys) -> np.ndarray:
         """Keyed uniform draws for a python step (same rules as model draws)."""
-        return self.project.streams.step(f"{self.package.name}.{name}@{self.year}").uniform(np.asarray(keys, np.int64))[
-            :, 0
-        ]
+        return self.project.streams.step(f"{self.package.name}.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
 
 class DeclaredWorld:
@@ -1721,7 +1679,7 @@ class DeclaredLog:
 
 class SkimVersionWriter:
     """Writes a skim version for a step (StepContext.write_skims), one matrix at a
-    time; on leaving the `with` block the version joins the year's skims."""
+    time; on leaving the `with` block the version joins the skims."""
 
     def __init__(self, ctx: StepContext, folder: Path, zone_ids):
         from ..skimstore import SkimStoreWriter
@@ -1734,7 +1692,7 @@ class SkimVersionWriter:
             self._ctx.contract.write_skim(name)
         state = self._ctx.project._loop
         if state is not None and period is not None:  # how far this skim moved, for the loop's summary
-            skims = self._ctx.project.world.skims_for()
+            skims = self._ctx.project.world.current_skims()
             now = None if skims is None else skims.whole
             if now is not None and name in now.names() and period in now.periods():
                 moved = np.abs(np.asarray(array, np.float64) - now.matrix(name, period))
@@ -1750,7 +1708,7 @@ class SkimVersionWriter:
             return
         folder = self._w.close()
         p = self._ctx.project
-        p.world.skim_catalog.add_version(self._ctx.year, folder, keep=p.keep_versions)
+        p.world.skim_catalog.add_version(folder, keep=p.keep_versions)
 
 
 class DeclaredSkims:
@@ -1803,7 +1761,7 @@ class DeclaredSkims:
 
 
 def open(root: str | Path, packages: list[str] | None = None, **options) -> Project:  # noqa: A001
-    """Load a project folder: its packages, its base-year data and an empty log."""
+    """Load a project folder: its packages, its data and an empty log."""
     return Project(ProjectDecl.load(root), packages, **options)
 
 

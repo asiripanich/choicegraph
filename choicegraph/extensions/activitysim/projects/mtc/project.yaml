@@ -3,11 +3,9 @@
 # and point data_dir at its data folder.
 name: activitysim_mtc
 packages: [mtc, activitysim]
-base_year: 2025
 seed: 0
 data: inputs.py:build
-skims:                             # year -> skim store; {option} reads the options below
-  2025: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
+skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
   data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
   skim_store: skims              # float32 skim store, made from skims.omx on first run

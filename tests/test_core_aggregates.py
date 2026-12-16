@@ -34,7 +34,7 @@ entities:
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"hh_id": [1, 2, 3], "cars": [2, 0, 1]}))
     world.add("persons", pl.DataFrame({"person_id": [11, 12, 13, 21], "age": [40, 38, 9, 70],
                                        "worker": [1, 1, 0, 0]}))
@@ -47,7 +47,7 @@ def build(world, year, **_):
 def make(tmp_path, entities=ENTITIES):
     pkg = tmp_path / "packages" / "travel"
     pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\n")
+    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(entities)
     (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")
@@ -147,10 +147,10 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
     for order in (ids, ids[::-1], [3, 1, 8, 5, 2, 7, 4, 6]):
         root = tmp_path / f"order{len(answers)}"
         (root / "packages" / "travel").mkdir(parents=True)
-        (root / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\n")
+        (root / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\n")
         (root / "data.py").write_text(
             "import polars as pl\n"
-            "def build(world, year, **_):\n"
+            "def build(world, **_):\n"
             '    world.add("households", pl.DataFrame({"hh_id": [1]}))\n'
             f"    ids, ages = {order!r}, dict(zip({ids!r}, {ages!r}))\n"
             '    world.add("persons", pl.DataFrame({"person_id": ids, "age": [ages[i] for i in ids]}))\n'

@@ -5,7 +5,7 @@ order, and every spec, coefficients file and constant in it is this project's ow
 
 | File | What it holds |
 |---|---|
-| `project.yaml` | Packages, base year, seed and where the input data is |
+| `project.yaml` | Packages, seed and where the input data is |
 | `inputs.py` | Reads ActivitySim's land_use, households and persons CSV files and the skims |
 | `packages/mtc/entities.yaml` | MTC's columns, and ActivitySim's annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |

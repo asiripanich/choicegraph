@@ -18,7 +18,7 @@ entities:
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [10, 25, 40, 70]}))
 """
 
@@ -42,7 +42,7 @@ def project(tmp_path, steps: list[str]):
     or `everyone`, a python step that takes the whole table."""
     pkg = tmp_path / "packages" / "p"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [p]\nbase_year: 2025\ndata: data.py:build\nrun: [p]\n")
+    (tmp_path / "project.yaml").write_text("packages: [p]\ndata: data.py:build\nrun: [p]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "steps.py").write_text(STEPS)
@@ -60,7 +60,7 @@ def project(tmp_path, steps: list[str]):
 
 def test_a_model_step_is_given_only_the_derived_columns_it_reads(tmp_path):
     cg = project(tmp_path, ["senior"])
-    ctx = StepContext(cg, cg.declarations.packages["p"], cg.declarations.packages["p"].steps[0], 2025, "micro")
+    ctx = StepContext(cg, cg.declarations.packages["p"], cg.declarations.packages["p"].steps[0], "micro")
     assert {"senior", "adult"}.isdisjoint(set(ctx.table("persons").columns) - {"senior"})
     assert "senior" in ctx.table("persons").columns
     assert "young" not in ctx.table("persons").columns
@@ -81,9 +81,9 @@ def test_a_spec_reads_a_derived_column_of_a_linked_table_by_the_links_name(tmp_p
     """household.big, from a person, goes by the link persons.household: describe lists the read."""
     pkg = tmp_path / "packages" / "p"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [p]\nbase_year: 2025\ndata: data.py:build\nrun: [p]\n")
+    (tmp_path / "project.yaml").write_text("packages: [p]\ndata: data.py:build\nrun: [p]\n")
     (tmp_path / "data.py").write_text(
-        "import polars as pl\n\ndef build(world, year, **_):\n"
+        "import polars as pl\n\ndef build(world, **_):\n"
         '    world.add("households", pl.DataFrame({"hh_id": [1, 2], "size": [1, 4]}))\n'
         '    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3]}))\n'
         '    world.link("persons.household", [1, 2, 3], [1, 2, 2])\n'

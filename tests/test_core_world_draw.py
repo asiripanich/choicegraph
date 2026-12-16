@@ -7,7 +7,7 @@ import choicegraph
 DATA = """
 import polars as pl
 
-def build(world, year, keys=(1, 2, 3, 4), **_):
+def build(world, keys=(1, 2, 3, 4), **_):
     keys = list(keys)
     world.add("persons", pl.DataFrame({"person_id": keys, "luck": world.draw("luck", keys)}))
 """
@@ -16,9 +16,7 @@ def build(world, year, keys=(1, 2, 3, 4), **_):
 def make(tmp_path, seed):
     pkg = tmp_path / "packages" / "base"
     pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        f"packages: [base]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [base]\n"
-    )
+    (tmp_path / "project.yaml").write_text(f"packages: [base]\nseed: {seed}\ndata: data.py:build\nrun: [base]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text("entities:\n  persons: {key: person_id, attrs: [luck]}\n")
     (pkg / "package.yaml").write_text("package: base\nsteps: []\n")

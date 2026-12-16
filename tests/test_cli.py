@@ -114,10 +114,10 @@ def test_cli(tmp_path, capsys):
         == 0
     )
     capsys.readouterr()
-    assert cli(["explain", str(out), "firm_location", "--year", "2025"]) == 0
+    assert cli(["explain", str(out), "firm_location"]) == 0
     assert "firms made the firm_location choice" in capsys.readouterr().out
-    assert cli(["explain", str(out), "tour_mode", "--year", "2025", "--shares"]) == 0
-    assert cli(["explain", str(out), "firm_location", "--year", "1999"]) == 0
+    assert cli(["explain", str(out), "tour_mode", "--shares"]) == 0
+    assert cli(["explain", str(out), "firm_location", "--where", "key=-1"]) == 0
     assert "0 firms made the firm_location choice" in capsys.readouterr().out
 
     # shares print every option: polars hides the middle of a table of more than 10 rows
@@ -131,7 +131,7 @@ def test_cli(tmp_path, capsys):
     for args, says in [
         (["nosuch"], "has no model 'nosuch'; its models: tour_mode, "),
         (["nosuch", "--shares"], "has no model 'nosuch'"),
-        (["firm_location", "--where", "foo=1"], "unknown filter 'foo'; use model, year, "),
+        (["firm_location", "--where", "foo=1"], "unknown filter 'foo'; use model, run, "),
         (["firm_location", "--where", "chosen_foo=1"], "buildings has no attribute 'foo'"),
         (["tour_mode", "--where", "chosen_zone=1"], "options are named alternatives"),
         (["firm_location", "--where", "chosen_zone=abc"], "cannot compare string"),

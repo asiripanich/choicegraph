@@ -61,8 +61,8 @@ def stopped(made):
 
 def test_a_destination_call_gives_what_the_run_logged(made, stopped):
     ran = choicegraph.open(made, households=60)
-    ran.run("travel", 2025)
-    logged = ran.log.choices("tour_destination", 2025)
+    ran.run("travel")
+    logged = ran.log.choices("tour_destination")
     m = stopped.model("tour_destination")
     assert m._streamed and len(m.alternatives) == 25
     got = m.probabilities().join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
@@ -203,7 +203,7 @@ def test_a_choice_among_entities_gives_what_the_run_logged():
     f = firms.model("firm_location")  # a price: capacity
     P = f.probabilities()
     firms.run_until("household_move")
-    logged = firms.log.choices("firm_location", 2025)
+    logged = firms.log.choices("firm_location")
     both = P.join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
     assert both.height == logged.height and logged.height > 0
     assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=1e-9)
@@ -215,19 +215,19 @@ def test_capacity_constants_are_found_as_a_run_finds_them():
     """With dwellings short in the popular zones the balance bites, and the call sees the same prices."""
     cg = choicegraph.open(CITY, households=400, firms=60)
     cg.run_until("residential_location")
-    zones = cg.view("zones", 2025).select("zone_id")
+    zones = cg.view("zones").select("zone_id")
     movers = cg.model("residential_location").choosers.height
     tight = zones.with_columns(vacant_dwellings=pl.lit(np.ceil(movers / zones.height * 1.3)))
-    cg._extra[(2025, "zones")] = tight  # the column the python step wrote, tighter
+    cg._extra["zones"] = tight  # the column the python step wrote, tighter
     m = cg.model("residential_location")
     demand = lambda c: c.shares(weight=None).join(tight, left_on="alternative", right_on="zone_id")  # noqa: E731
-    free = ModelCall(m.project, m.package, m.step, m.year, m.spec, m.compiled, replace(m.entity, capacity=None))
+    free = ModelCall(m.project, m.package, m.step, m.spec, m.compiled, replace(m.entity, capacity=None))
     assert (demand(free)["weight"] > demand(free)["vacant_dwellings"] * 1.01).any()  # without it, a zone is over
     held = demand(m)
     assert (held["weight"] <= held["vacant_dwellings"] * 1.01 + 1e-9).all()  # with it, none is
     P = m.probabilities()
     cg.finish()  # the rest of the run: residential_location is its last model
-    logged = cg.log.choices("residential_location", 2025)
+    logged = cg.log.choices("residential_location")
     both = P.join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
     assert both.height == logged.height > 0
     assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=1e-9)

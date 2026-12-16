@@ -43,7 +43,7 @@ def peek(step):
 
 
 def flag_tours(tours, households):
-    """A table step: period is declared, so it is stored; long only lasts the year."""
+    """A table step: period is declared, so it is stored; long only lasts the run."""
     return tours.with_columns(period=pl.lit("IP"), long=pl.lit(True))
 
 
@@ -70,7 +70,7 @@ def project(tmp_path, target: str, reads: str, writes: str):
 
 def run(proj):
     cg = choicegraph.open(proj, households=60)
-    cg.run("travel", 2025)
+    cg.run("travel")
     return cg
 
 
@@ -140,7 +140,7 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
 def test_a_step_that_names_what_it_touches_runs_and_draws(tmp_path):
     proj = project(tmp_path, "renumber", "[tours]", "[tours.period]")
     cg = run(proj)
-    assert set(cg.view("tours", 2025)["period"]) == {"AM"}
+    assert set(cg.view("tours")["period"]) == {"AM"}
     g = describe(proj)
     assert not g.problems
     step = next(n.id for n in g.nodes.values() if n.label == "renumber")
@@ -154,20 +154,20 @@ def test_keys_made_from_parents_carry_the_steps_digit(tmp_path):
     # make_tours is the first step that adds tours (digit 0), second_tours the next (1):
     # a person's tours are person * 1000 + digit * 100 + 1, whoever else has tours
     cg = run(project(tmp_path, "second_tours", "[tours]", "[tours]"))
-    t = cg.view("tours", 2025)
+    t = cg.view("tours")
     assert t.height and t.height % 2 == 0
     assert sorted(t["tour_id"]) == sorted(p * 1000 + d * 100 + 1 for p in t["person"].unique() for d in (0, 1))
-    cg.run("travel", 2025)  # the year again: the same keys, the rows replaced
-    assert sorted(cg.view("tours", 2025)["tour_id"]) == sorted(t["tour_id"])
+    cg.run("travel")  # the run again: the same keys, the rows replaced
+    assert sorted(cg.view("tours")["tour_id"]) == sorted(t["tour_id"])
 
 
 # ---------------------------------------------------------------- table steps
 def test_a_table_step_takes_tables_and_returns_columns(tmp_path):
     cg = run(project(tmp_path, "flag_tours", "[tours, households]", "[tours.period, tours.long]"))
-    tours = cg.view("tours", 2025)
+    tours = cg.view("tours")
     assert set(tours["period"]) == {"IP"} and set(tours["long"]) == {True}
     stored = cg.world.snapshot().raw("tours")
-    assert "period" in stored.columns and "long" not in stored.columns  # long lasts the year
+    assert "period" in stored.columns and "long" not in stored.columns  # long lasts the run
 
 
 def test_a_table_step_returns_what_it_writes(tmp_path):
@@ -185,11 +185,11 @@ def test_a_then_hook_is_held_to_its_step(tmp_path):
     pkg = proj / "packages" / "landuse" / "package.yaml"
     pkg.write_text(pkg.read_text().replace("writes: [buildings.price]", "writes: [buildings.floorspace]"))
     cg = choicegraph.open(proj, households=60)
-    cg.run("travel", 2025)
+    cg.run("travel")
     with pytest.raises(
         SpecError, match=r"firm_location then steps.post_rents: updates buildings.price, not under writes:"
     ):
-        cg.run("landuse", 2025)
+        cg.run("landuse")
 
 
 def test_the_urban_example_names_what_its_steps_touch():

@@ -17,7 +17,7 @@ CITY = Path(__file__).resolve().parent / "data" / "city"
 @pytest.fixture(scope="module")
 def ran():
     cg = choicegraph.open(CITY, households=1500, packages=["travel"])
-    cg.run("travel", 2025)
+    cg.run("travel")
     return cg
 
 
@@ -34,7 +34,7 @@ def test_a_micro_run_lies_within_chance_of_its_probabilities(ran):
 
 def test_a_fractional_run_is_its_probabilities_exactly():
     cg = choicegraph.open(CITY, households=150, packages=["travel"])
-    cg.run("travel", 2025, mode="fractional")
+    cg.run("travel", mode="fractional")
     got = cg.model("tour_mode").check()
     assert np.allclose(got["analytic"], got["simulated"], rtol=0, atol=1e-12)
     assert got["z"].abs().max() < 1e-9
@@ -48,7 +48,7 @@ def test_other_coefficients_show_how_far_the_logged_choices_are(ran):
 
 def test_an_alternative_nobody_took_still_has_a_row():
     cg = choicegraph.open(CITY, households=12, packages=["travel"])
-    cg.run("travel", 2025)
+    cg.run("travel")
     got = cg.model("tour_mode").check()
     assert got.height == 7 and (got["simulated"] == 0).any()  # seven modes, a dozen households
     assert got["analytic"].sum() == pytest.approx(1.0) and got["simulated"].sum() == pytest.approx(1.0)
@@ -56,7 +56,7 @@ def test_an_alternative_nobody_took_still_has_a_row():
 
 def test_a_destination_model_streams_through_check(tmp_path):
     cg = choicegraph.open(project(tmp_path, DEST), households=1500)
-    cg.run("travel", 2025)
+    cg.run("travel")
     got = cg.model("tour_destination").check(by="period")
     assert got["alternative"].dtype == pl.Int64 and got["z"].abs().max() < 5
 
@@ -84,12 +84,12 @@ def test_explain_shares_analytic(tmp_path, capsys):
     ]
     assert cli([*args, "-q"]) == 0
     capsys.readouterr()
-    assert cli(["explain", str(out), "tour_mode", "--year", "2025", "--shares", "--analytic", "--by", "period"]) == 0
+    assert cli(["explain", str(out), "tour_mode", "--shares", "--analytic", "--by", "period"]) == 0
     printed = capsys.readouterr().out
     assert "analytic" in printed and "simulated" in printed and "period" in printed and "walk" in printed
     for bad, says in [
         (["--analytic"], "go with --shares"),
-        (["--shares", "--analytic", "--where", "year=2025"], "group them with --by"),
+        (["--shares", "--analytic", "--where", "weight=2"], "group them with --by"),
         (["--shares", "--analytic", "--by", "nosuch"], "cannot compare: tour_mode: by ['nosuch'] are not columns"),
     ]:
         assert cli(["explain", str(out), "tour_mode", *bad]) == 1

@@ -17,12 +17,12 @@ m.terms(3001)  # one chooser, term by term
 ```
 
 Every result is a long Polars table, one row per chooser and alternative, keyed by the
-chooser table's own key, so it joins to `cg.view("tours", 2025)`. Calling twice gives the
+chooser table's own key, so it joins to `cg.view("tours")`. Calling twice gives the
 same answer, and a call does not change a later run.
 
 ## Seeing what the model saw
 
-The world keeps rows by year, so after a whole run the tables are as the year ended.
+The world keeps one state of every table, so after a whole run the tables are as the run ended.
 `cg.run_until(name)` runs in run order up to the step and stops before it, so the call
 sees the tables the step saw. Called again with a later step it carries on from there.
 
@@ -81,7 +81,7 @@ ActivitySim's are:
 | `activitysim.generation` | the frequency choice (mandatory, non-mandatory, joint tour frequency): its probabilities and shares; the tour rows the step makes are left out and the world is not touched |
 
 `shadow=` says which prices a call on a `location` step computes utilities with: `"run"` (the default)
-the prices the run saved, in `result.shadow` or `shadow_prices/<model>_<year>.parquet` of a
+the prices the run saved, in `result.shadow` or `shadow_prices/<model>.parquet` of a
 loaded run; `None` none; or a `choicegraph.shadow.ShadowPrices` of your own. With the ctramp
 and daysim methods every chooser's last choice used the final prices, so the call's
 probabilities equal the logged ones. With the simulation method the choosers who moved
@@ -111,7 +111,7 @@ not touched, and calling twice gives the same answer.
 ![A call runs the round loop on a copy](call-rounds.svg)
 
 - **The step must have run**, so the log holds its choices (a finished run, a loaded one, or a live project that has run past the step). The windows hold every step's choices, so they
-  are first set back to what the steps of the year before this one left, by putting their
+  are first set back to what the steps before this one left, by putting their
   logged choices into empty windows (and chains), and each round then takes the logged
   choice. `with_coefficients` computes utilities for the run's own history under other coefficients, which
   is what calibrating one model needs: a second tour has no chance on hours its logged first
@@ -222,10 +222,10 @@ the skim versions a loop wrote (as paths with digests, reopened on load), so a c
 is exact. Loading a project rebuilds its skims from `skims:` in project.yaml, or from its
 data adapter when that builds them in memory.
 
-A **finished run** holds the tables as the year ended, so the call does three things to
+A **finished run** holds the tables as the run ended, so the call does three things to
 get the model's own view back:
 
-- it computes utilities for only the rows the choice log holds for that model and year, not rows made
+- it computes utilities for only the rows the choice log holds for that model, not rows made
   since;
 - it reads the skim version the log says the model read (a loop's last iteration sees the
   version before it), and says so if that version is no longer on disk;
@@ -293,7 +293,7 @@ checkpoint: {steps: all, keep: latest}
 
 ![Checkpoints share the files a step did not change](call-checkpoints.svg)
 
-- Each is a folder `<out>/checkpoints/<n>_<year>_<package>_<step>/`, the same folder
+- Each is a folder `<out>/checkpoints/<n>_<package>_<step>/`, the same folder
   `run_until(save=)` makes, so `choicegraph.load` and `choicegraph.resume` read it.
   `checkpoint.json` lists what the step wrote and what it linked.
 - **Only what the step changed is written.** A table or choice-log partition the step did
@@ -305,9 +305,8 @@ checkpoint: {steps: all, keep: latest}
   in memory until the next one, which costs only the columns the step replaced.
 - `--checkpoint-keep latest` deletes each checkpoint when the next is written, for tight
   disks. What the newest links stays, as those files are its own.
-- `--resume-after STEP` picks the checkpoint made after that step (`--year` when it ran in
-  several years); without it, the latest. A resume is checked as any other (see above).
-- No checkpoint is made inside a loop, in a year once a loop has averaged matrices (they
+- `--resume-after STEP` picks the checkpoint made after that step; without it, the latest. A resume is checked as any other (see above).
+- No checkpoint is made inside a loop, once a loop has averaged matrices (they
   are not saved), or after the run's last step, which is the finished run.
 - Checkpoints need the world and the choice log, so not `outputs: saved_run: false`, and
   `--out` to put them in. `--until` saves one checkpoint and cannot go with `--checkpoint`.

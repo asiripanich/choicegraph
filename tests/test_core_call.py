@@ -30,7 +30,7 @@ def stopped(tmp_path):
 
 def test_a_call_gives_the_probability_and_logsum_a_run_logged(full_run, stopped):
     """Inside a loop the call sees the last iteration's tables: the choices the log kept."""
-    logged = full_run.log.labelled(full_run.log.choices("tour_mode", 2025)).select("key", "label", "prob", "logsum")
+    logged = full_run.log.labelled(full_run.log.choices("tour_mode")).select("key", "label", "prob", "logsum")
     m = stopped.model("tour_mode")
     taken = m.probabilities().join(logged, left_on=["key", "alternative"], right_on=["key", "label"])
     assert taken.height == logged.height
@@ -101,15 +101,15 @@ def test_coefficients_and_inspection(stopped):
 def test_run_until_stops_before_the_step_and_carries_on_from_there():
     cg = choicegraph.open(CITY, households=150, packages=["travel"])
     cg.run_until("tour_mode")
-    assert cg.log.frame.height == 0 and cg.view("tours", 2025).height > 0  # tours made, none chosen
+    assert cg.log.frame.height == 0 and cg.view("tours").height > 0  # tours made, none chosen
     m = cg.model("tour_mode")
     assert m.probabilities().height > 0
     cg.run_until("accessibility")  # the next step: tour_mode runs now
-    assert cg.log.choices("tour_mode", 2025).height == m.choosers.height
+    assert cg.log.choices("tour_mode").height == m.choosers.height
     with pytest.raises(SpecError, match="already past"):
         cg.run_until("tour_mode")
-    with pytest.raises(SpecError, match="does not run in 1999"):
-        choicegraph.open(CITY, households=150, packages=["travel"]).run_until("tour_mode", year=1999)
+    with pytest.raises(KeyError, match="no step"):
+        choicegraph.open(CITY, households=150, packages=["travel"]).run_until("nosuch")
 
 
 def test_run_until_inside_a_loop_cannot_carry_on(stopped):
@@ -128,8 +128,8 @@ def test_the_step_is_found_by_name(stopped):
 
 def test_shares_equal_what_a_fractional_run_logs():
     ran = choicegraph.open(CITY, households=150, packages=["travel"])
-    ran.run("travel", 2025, mode="fractional")
-    logged = ran.log.labelled(ran.log.choices("tour_mode", 2025)).group_by("label").agg(pl.col("weight").sum())
+    ran.run("travel", mode="fractional")
+    logged = ran.log.labelled(ran.log.choices("tour_mode")).group_by("label").agg(pl.col("weight").sum())
     cg = choicegraph.open(CITY, households=150, packages=["travel"])
     cg.run_until("tour_mode")
     got = cg.model("tour_mode").shares().join(logged, left_on="alternative", right_on="label")

@@ -93,9 +93,8 @@ PROJECT = obj(
     {
         "name": STR,
         "packages": described({"type": "array", "items": STR}, "the packages, in the order they are read"),
-        "base_year": INT,
         "seed": INT,
-        "data": described(STR, "the base-year data: a folder, or file.py:function"),
+        "data": described(STR, "the run's data: a folder, or file.py:function"),
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
         "run": described({"type": "array", "items": STR}, "the packages a run runs, in order; default: all of them"),
         "chunk_mb": CHUNK_MB,
@@ -109,8 +108,8 @@ PROJECT = obj(
             "how micro choices are drawn: monte_carlo (the default) or eet, explicit error terms",
         ),
         "skims": {
-            "anyOf": [STR, {"type": "object", "additionalProperties": _SKIM_ENTRY}],
-            "description": "a skim store, or years to stores; each year reads the latest at or before it",
+            **_SKIM_ENTRY,
+            "description": "the run's skim store: a folder, or store: and omx: (and small_zones:)",
         },
         "log": obj({"reasons": REASONS}),
         "checkpoint": {

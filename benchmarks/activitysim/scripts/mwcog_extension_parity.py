@@ -26,7 +26,6 @@ from choicegraph.rng import RandomStreams
 R, D, S = (str(Path(a).resolve()) for a in sys.argv[1:4])
 SEEDS = int(sys.argv[4]) if len(sys.argv) > 4 else 5
 MWCOG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mwcog"
-YEAR = 2018
 
 
 def read(seed, table):
@@ -68,8 +67,8 @@ check(
 )
 cg.simulate()
 acc = read(0, "accessibility")  # ActivitySim writes zone ids as TAZ numbers
-check("accessibility", cg.view("zones", YEAR), acc, "zone_id", [c for c in acc.columns if c != "zone_id"], tol=1e-3)
-hh = cg.view("households", YEAR)
+check("accessibility", cg.view("zones"), acc, "zone_id", [c for c in acc.columns if c != "zone_id"], tol=1e-3)
+hh = cg.view("households")
 check(
     "households",
     hh,
@@ -101,7 +100,7 @@ check(
         "hh_work_auto_savings_ratio",
     ],
 )
-per = cg.view("persons", YEAR)
+per = cg.view("persons")
 wp = pl.read_parquet(f"{R}/ref0/pipeline.parquetpipeline/persons/workplace_location.parquet")
 check(
     "persons",
@@ -184,7 +183,7 @@ for seed in range(SEEDS):
     cg = project(seed)
     cg.simulate()
     for table, column, values in MODELS:
-        v = cg.view(table, YEAR)[column]
+        v = cg.view(table)[column]
         a = read(seed, table)[column]
         if a.dtype in (pl.Int64,) and isinstance(values[0], bool):
             a = a == 1

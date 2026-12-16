@@ -35,7 +35,7 @@ import numpy as np
 import polars as pl
 from choicegraph import Skims
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3], "areatype": [1, 1, 3],
         "PARKTOT": [100, 50, 0], "PROPFREE": [0.2, 0.8, 0.0], "PARKLNG": [10, 0, 0],
         "PARKRATE": [2.0, 1.0, 0.0], "PARKING_ZONE": [1, 1, 0]}))
@@ -58,9 +58,7 @@ def build(world, year, **_):
 def make(tmp_path):
     pkg = tmp_path / "packages" / "trips"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [trips]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: [trips]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [trips]\nseed: 1\ndata: data.py:build\nrun: [trips]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     for f in SPEC.iterdir():
@@ -77,7 +75,7 @@ def test_drive_trips_to_the_cbd_choose_a_parking_zone(tmp_path):
     assert describe(proj).problems == []
     cg = choicegraph.open(proj)
     cg.simulate()
-    trips = cg.view("trips", 2025).sort("trip_id")
+    trips = cg.view("trips").sort("trip_id")
     eligible = trips[:4000]
     # driving home (not the CBD) and walking don't park: ActivitySim's -1
     assert trips[4000:]["parking_zone"].null_count() == 2000
@@ -86,7 +84,7 @@ def test_drive_trips_to_the_cbd_choose_a_parking_zone(tmp_path):
     u1 = -0.2572 * 2.0 - 3.181 * 0.1 + 5 - 1.025 * 0.2 + 0.1441 * np.log(11) - 2.291 * 1.7 * 2.0 + 0.4377
     u2 = -0.2572 * 3.0 - 3.181 * 0.4 - 1.025 * 0.8 + 0.1441 * np.log(1) - 2.291 * 1.7 * 1.0 + 0.4377
     p1 = 1 / (1 + np.exp(u2 - u1))
-    log = cg.log.view("parking_location_choice", year=2025, name="option")
+    log = cg.log.view("parking_location_choice", name="option")
     assert np.allclose(log.filter(pl.col("option") == 1)["prob"].to_numpy(), p1)
     got = (eligible["parking_zone"] == 1).mean()
     assert abs(got - p1) < 3 * np.sqrt(p1 * (1 - p1) / 4000), (got, p1)

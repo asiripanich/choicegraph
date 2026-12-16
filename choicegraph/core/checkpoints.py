@@ -1,9 +1,9 @@
 """Checkpoints written while a run goes, to carry on from later (Project.resume).
 
     choicegraph run examples/mtc_loop --out runs/base --checkpoint all
-    choicegraph run --from runs/base --resume-after tour_mode --year 2026 --out runs/what_if
+    choicegraph run --from runs/base --resume-after tour_mode --out runs/what_if
 
-After each wanted step the run saves itself to `<out>/checkpoints/<n>_<year>_<package>_<step>/`,
+After each wanted step the run saves itself to `<out>/checkpoints/<n>_<package>_<step>/`,
 the folder a run_until(save=) makes, which resume reads. A table the step did not replace is
 not written again: its file is a hard link to the same file of the checkpoint before (a copy
 where the disk cannot link), so a checkpoint costs the disk of what the step changed, and
@@ -12,7 +12,7 @@ the same way. What is written afresh each time: the small tables, the time windo
 of scheduling models, the columns python steps attached, and any table a step replaced (a
 table is one file, so a step that adds a column to persons writes persons again).
 
-A checkpoint is not made inside a loop, nor in a year once a loop has averaged matrices
+A checkpoint is not made inside a loop, nor once a loop has averaged matrices
 (they are not saved, so a run could not carry on from there), nor after the last step of the
 run (that is the finished run). checkpoint.json in each folder says what the step wrote and
 what it linked.
@@ -120,19 +120,19 @@ class Writer:
         self.made: list[Path] = []
         self.seq = 0
 
-    def after(self, pkg: PackageDecl, year: int, done: int) -> Path | None:
-        """Called when the first `done` steps of the package have run in `year`."""
+    def after(self, pkg: PackageDecl, done: int) -> Path | None:
+        """Called when the first `done` steps of the package have run."""
         project = self.project
         if not self.spec.wants(pkg.steps[done - 1].label):
             return None
         order = project.run_order()
-        k = order.index((year, pkg.name))
+        k = order.index(pkg.name)
         if k == len(order) - 1 and done == len(pkg.steps):
             return None  # the run is over: that is the finished run, saved as the run is
-        if any(key[0] == year for key in project._matrices):
+        if project._matrices:
             return None  # the loop's averaged matrices are not saved, so a run could not go on from here
         self.seq += 1
-        folder = self.root / f"{self.seq:03d}_{year}_{pkg.name}_{pkg.steps[done - 1].label}"
+        folder = self.root / f"{self.seq:03d}_{pkg.name}_{pkg.steps[done - 1].label}"
         was, project._upto = project._upto, (k, done, False)
         reuse = self.reuse
         try:
@@ -143,7 +143,6 @@ class Writer:
             json.dumps(
                 {
                     "seq": self.seq,
-                    "year": year,
                     "package": pkg.name,
                     "step": pkg.steps[done - 1].label,
                     "wrote": reuse.wrote,
@@ -161,9 +160,9 @@ class Writer:
         return folder
 
 
-def find(folder: str | Path, step: str | None = None, year: int | None = None) -> Path:
+def find(folder: str | Path, step: str | None = None) -> Path:
     """The checkpoint to resume from: `folder` when it is one; else, in a run's folder, the one made
-    after `step` (in `year` when the step ran in several), or the latest when no step is named."""
+    after `step`, or the latest when no step is named."""
     folder = Path(folder)
     made = folder / "checkpoints"
     if (folder / "run.json").exists() and not made.exists():  # a checkpoint (or a run with none: resume says so)
@@ -177,13 +176,8 @@ def find(folder: str | Path, step: str | None = None, year: int | None = None) -
         raise SpecError(f"{folder} has no checkpoints; run with --checkpoint, or save one with --until")
     if step is None:
         return found[-1][0]
-    hits = [(f, m) for f, m in found if m["step"] == step and (year is None or m["year"] == year)]
+    hits = [(f, m) for f, m in found if m["step"] == step]
     if not hits:
-        have = ", ".join(sorted({f"{m['step']} ({m['year']})" for _, m in found}))
-        raise SpecError(
-            f"{folder} has no checkpoint after {step!r}" + (f" in {year}" if year else "") + f"; it has {have}"
-        )
-    years = sorted({m["year"] for _, m in hits})
-    if len(years) > 1:
-        raise SpecError(f"{step!r} was checkpointed in {years}: give --year")
+        have = ", ".join(sorted({m["step"] for _, m in found}))
+        raise SpecError(f"{folder} has no checkpoint after {step!r}; it has {have}")
     return hits[-1][0]

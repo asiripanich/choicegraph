@@ -43,14 +43,14 @@ PEOPLE = {
 def project(tmp_path, households=(), persons=(), homes=(1, 1, 2), entities=ENTITIES):
     pkg = tmp_path / "packages" / "p"
     pkg.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "project.yaml").write_text("name: t\npackages: [p]\nbase_year: 2025\ndata: data.py:build\n")
+    (tmp_path / "project.yaml").write_text("name: t\npackages: [p]\ndata: data.py:build\n")
     (pkg / "package.yaml").write_text("package: p\n")
     (pkg / "entities.yaml").write_text(entities)
     hh, people = {**HH, **dict(households)}, {**PEOPLE, **dict(persons)}
     (tmp_path / "data.py").write_text(
         f"""import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({hh!r}, strict=False))
     world.add("persons", pl.DataFrame({people!r}, strict=False))
     world.link("persons.household", {people["person_id"]!r}, {list(homes)!r})
@@ -68,7 +68,7 @@ def report(tmp_path, **kw):
 def test_good_inputs_pass_and_are_left_as_they_are(tmp_path, recwarn):
     cg = choicegraph.open(project(tmp_path))
     assert not recwarn.list
-    assert cg.view("households", 2025)["income"].dtype == pl.Int64  # whole numbers will do for a float
+    assert cg.view("households")["income"].dtype == pl.Int64  # whole numbers will do for a float
 
 
 def test_one_report_lists_every_problem(tmp_path):
@@ -153,7 +153,7 @@ def test_packages_share_a_column(tmp_path):
     proj = project(tmp_path)
     other = proj / "packages" / "q"
     other.mkdir()
-    (proj / "project.yaml").write_text("name: t\npackages: [p, q]\nbase_year: 2025\ndata: data.py:build\n")
+    (proj / "project.yaml").write_text("name: t\npackages: [p, q]\ndata: data.py:build\n")
     (other / "package.yaml").write_text("package: q\n")
     (other / "entities.yaml").write_text("entities: {persons: {key: person_id, attrs: [age]}}")
     assert choicegraph.open(proj).declarations.entities["persons"].attrs["age"].max == 120

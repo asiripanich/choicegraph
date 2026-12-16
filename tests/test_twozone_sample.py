@@ -139,7 +139,7 @@ def test_shadow_prices_are_drawn_with(skims):
 def test_a_model_step_logs_the_same_choices_and_reasons(skims, method):
     model = place()
     run = lambda s: run_named(  # noqa: E731
-        model, make(s), make(s).table("tours"), year=2022, streams=RandomStreams(4), entity="zones"
+        model, make(s), make(s).table("tours"), streams=RandomStreams(4), entity="zones"
     )
     with choosing(method):
         two, full = (run(s) for s in skims)

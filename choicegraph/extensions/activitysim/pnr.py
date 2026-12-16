@@ -84,7 +84,6 @@ def _choose(step, compiled, choosers, *, table=None, entity=None, name=None) -> 
         compiled,
         data,
         choosers,
-        year=step.year,
         streams=step.project.streams,
         kind=step.mode,
         entity=entity,
@@ -202,7 +201,7 @@ class _Capacity:
             return ranked.filter(pl.col("rank") <= pl.col("over")).select(self.key, "lot")
         rate = (pl.col("over") / pl.col("count")).clip(0, 1).fill_nan(0)
         at_full = at_full.with_columns(rate.alias("rate"))
-        stream = self.step.project.streams.step(f"{self.lot_model.name}.resample_{i}@{self.step.year}")
+        stream = self.step.project.streams.step(f"{self.lot_model.name}.resample_{i}")
         u = stream.uniform(at_full[self.key].to_numpy().astype(np.int64))[:, 0]
         return at_full.filter(pl.Series(u >= 1 - at_full["rate"].to_numpy())).select(self.key, "lot")
 
@@ -227,7 +226,6 @@ class _Capacity:
         )
         step.log.record(
             run=step.project.run_id,
-            year=step.year,
             model=name,
             chooser=res.chooser,
             keys=res.keys,

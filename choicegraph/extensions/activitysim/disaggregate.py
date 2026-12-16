@@ -88,9 +88,7 @@ def accessibility(ctx) -> None:
         if step is None:
             raise SpecError(f"{where}: columns: {column}: step {how.get('step')!r} is not a model step of the project")
         if step.label not in computed:
-            computed[step.label] = sandbox.model(
-                f"{step.package}.{step.label}", ctx.year, sample=size or "all"
-            ).logsums()
+            computed[step.label] = sandbox.model(f"{step.package}.{step.label}", sample=size or "all").logsums()
         ls = computed[step.label]
         chooser = sandbox.compiled(step)[0].choosers
         if chooser not in owner:
@@ -100,7 +98,7 @@ def accessibility(ctx) -> None:
         if conditions:
             for col, value in conditions.items():
                 for table, key in ((chooser, "key"), (hh_entity, HOUSEHOLD)):
-                    rows = sandbox.view(table, ctx.year)
+                    rows = sandbox.view(table)
                     if col in rows.columns:
                         break
                 else:
@@ -141,7 +139,7 @@ def _sample_size(value, n_zones: int, where: str) -> int:
 
 
 def _copy_zones(ctx, sandbox, zone_entity: str) -> None:
-    """The zones as this project has them this year, with the columns steps attached."""
+    """The zones as this project has them, with the columns steps attached."""
     e = ctx.project.declarations.entities[zone_entity]
     raw = ctx.snapshot.raw(zone_entity)
     sandbox.world.add(zone_entity, raw)
@@ -149,7 +147,7 @@ def _copy_zones(ctx, sandbox, zone_entity: str) -> None:
     links = {lk.name for lk in ctx.project.declarations.links.values() if lk.source == zone_entity}
     extra = [c for c in view.columns if c not in raw.columns and c not in e.derived and c not in links]
     if extra:
-        sandbox.attach(zone_entity, ctx.year, view.select(e.key, *extra))
+        sandbox.attach(zone_entity, view.select(e.key, *extra))
 
 
 def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, where: str) -> dict:
@@ -234,7 +232,7 @@ def _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, w
     decl = ctx.project.declarations
     merge_on = [str(c) for c in opts.get("merge_on") or []]
     columns = list(opts["columns"])
-    proto = sandbox.view(hh_entity, ctx.year)
+    proto = sandbox.view(hh_entity)
     hk = decl.entities[hh_entity].key
     missing = [c for c in merge_on if c not in proto.columns]
     if missing:

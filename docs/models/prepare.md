@@ -5,7 +5,7 @@ Each column lives in one place, chosen by who uses it:
 | who uses it | where it goes | example |
 |---|---|---|
 | only one model | that model's `prepare:` block | `cars_per_worker`, `dist_band` |
-| several models, and it's a formula | the entity in `entities.yaml` | `age: year - birth_year` |
+| several models, and it's a formula | the entity in `entities.yaml` | `age_group: age // 10` |
 | several models, and it needs code or makes rows | a [step](steps.md) with `reads:` and `writes:` | `make_tours`, `number_tours` |
 | a model chose it | that model's choice fills it | `households.cars` from car ownership |
 

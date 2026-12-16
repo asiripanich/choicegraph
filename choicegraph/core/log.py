@@ -1,7 +1,7 @@
 """The choice log: one record of every choice every model made.
 
-Each row says who chose (chooser entity and key), in which model, run and
-year, which option, with what probability, the chooser's logsum and the
+Each row says who chose (chooser entity and key), in which model and run,
+which option, with what probability, the chooser's logsum and the
 weight the row carries. Micro runs log one row per chooser with the drawn
 option; fractional runs log one row per chooser and option with weight x
 probability, so they store probabilities instead of draws.
@@ -9,8 +9,8 @@ probability, so they store probabilities instead of draws.
 Columns such as tours.tour_mode are views of the log, not stored columns, so
 explain, calibration and appraisal read one source:
 
-    log.view("tour_mode", year=2026)          # key, tour_mode, prob
-    log.where(model="firm_location", year=2031, chosen_zone=412).explain()
+    log.view("tour_mode")                     # key, tour_mode, prob
+    log.where(model="firm_location", chosen_zone=412).explain()
 
 Options are stored as integers: the alternative's entity key when the
 alternatives are entities (buildings, zones), otherwise the position of a
@@ -43,7 +43,6 @@ _WHOLE = re.compile(r"-?\d+")
 
 SCHEMA = {
     "run": pl.String,
-    "year": pl.Int32,
     "model": pl.String,
     "chooser": pl.String,
     "key": pl.Int64,
@@ -55,9 +54,7 @@ SCHEMA = {
 }
 SKIMS_SCHEMA = {
     "run": pl.String,
-    "year": pl.Int32,
     "model": pl.String,
-    "skims_year": pl.Int32,  # the catalog entry the year read (null: the entry for every year)
     "store": pl.String,  # the store folder, or "in memory"
     "digest": pl.String,  # the store's manifest digest (null in memory)
     "version": pl.String,  # the skim version written during the run and laid over the store (null: none)
@@ -66,7 +63,6 @@ SKIMS_SCHEMA = {
 }
 LOOP_SCHEMA = {  # one row per loop iteration; numbers a step reports (gap, vehicle_hours) add columns
     "run": pl.String,
-    "year": pl.Int32,
     "loop": pl.String,
     "iteration": pl.Int32,
     "demand_change": pl.Float64,  # sum |trips - previous average| / previous average's trips (null on the first)
@@ -77,7 +73,6 @@ LOOP_SCHEMA = {  # one row per loop iteration; numbers a step reports (gap, vehi
 LOOP_COLUMNS = frozenset(LOOP_SCHEMA)
 REASON_SCHEMA = {
     "run": pl.String,
-    "year": pl.Int32,
     "model": pl.String,
     "key": pl.Int64,
     "option": pl.Int64,
@@ -100,17 +95,17 @@ class ChoiceLog:
     """Every choice, held in memory or streamed to Parquet as the run goes.
 
     stream_to(folder) writes each model step's choices and reasons as soon as they are
-    logged, partitioned by year, iteration and model, and keeps none of them in memory,
+    logged, partitioned by iteration and model, and keeps none of them in memory,
     so a run's memory stays at one step's worth. Reads (view, where, explain) then read
     only the partitions they need. A saved run has the same layout:
 
-        log/choices/year=2026/iteration=0/model=tour_mode/part.parquet
-        log/reasons/year=2026/iteration=0/model=tour_mode/part.parquet
+        log/choices/iteration=0/model=tour_mode/part.parquet
+        log/reasons/iteration=0/model=tour_mode/part.parquet
         log/models.json, log/skims.parquet
 
-    iteration is the skim version the step read (0: the year's skims from the catalog;
-    1, 2, ...: versions a demand-supply loop wrote). A model step logged again in the
-    same year replaces its earlier choices; with keep_iterations, choices made in
+    iteration is the skim version the step read (0: the skims from the catalog;
+    1, 2, ...: versions a demand-supply loop wrote). A model step logged again
+    replaces its earlier choices; with keep_iterations, choices made in
     earlier iterations are kept beside the final one.
     """
 
@@ -119,13 +114,13 @@ class ChoiceLog:
     keep_iterations: bool = False  # keep every iteration's choices, not just the final one
 
     def __post_init__(self) -> None:
-        # (run, year, iteration, model) -> choices, reasons (in memory, when not streaming)
-        self._parts: dict[tuple[str, int, int, str], tuple[pl.DataFrame, pl.DataFrame | None]] = {}
+        # (run, iteration, model) -> choices, reasons (in memory, when not streaming)
+        self._parts: dict[tuple[str, int, str], tuple[pl.DataFrame, pl.DataFrame | None]] = {}
         self._frame: pl.DataFrame | None = None
         self._reason_frame: pl.DataFrame | None = None
-        self._skims: dict[tuple[str, int, str], dict] = {}  # (run, year, model) -> skims read
-        self._loops: dict[tuple[str, int, str], list[dict]] = {}  # (run, year, loop) -> a row per iteration
-        self._demand: dict[tuple[str, int, str], pl.DataFrame] = {}  # (run, year, name) -> a loop's final matrices
+        self._skims: dict[tuple[str, str], dict] = {}  # (run, model) -> skims read
+        self._loops: dict[tuple[str, str], list[dict]] = {}  # (run, loop) -> a row per iteration
+        self._demand: dict[tuple[str, str], pl.DataFrame] = {}  # (run, name) -> a loop's final matrices
         self.logged: set[str] = set()  # models recorded since a loop's iteration began
         self.folder: Path | None = None  # where choices are streamed to (None: in memory)
 
@@ -146,7 +141,6 @@ class ChoiceLog:
         self,
         *,
         run: str,
-        year: int,
         model: str,
         chooser: str,
         keys,
@@ -176,7 +170,6 @@ class ChoiceLog:
         part = pl.DataFrame(
             {
                 "run": np.full(n, run, dtype=object).astype(str),
-                "year": np.full(n, year, np.int32),
                 "model": np.full(n, model, dtype=object).astype(str),
                 "chooser": np.full(n, chooser, dtype=object).astype(str),
                 "key": np.asarray(keys, np.int64),
@@ -194,72 +187,68 @@ class ChoiceLog:
         why = None
         if reasons is not None and reasons.height:
             why = (
-                reasons.with_columns(
-                    pl.lit(run).alias("run"), pl.lit(year, pl.Int32).alias("year"), pl.lit(model).alias("model")
-                )
+                reasons.with_columns(pl.lit(run).alias("run"), pl.lit(model).alias("model"))
                 .select(list(REASON_SCHEMA))
                 .cast(REASON_SCHEMA)  # type: ignore[arg-type]  # polars stub: invariant Mapping key union
             )
-        used = self.world.skim_catalog.record(year) if self.world is not None else None
+        used = self.world.skim_catalog.record() if self.world is not None else None
         iteration = int((used or {}).get("iteration") or 0)
-        # a re-run replaces the earlier record of the same run, year and model (and of
+        # a re-run replaces the earlier record of the same run and model (and of
         # earlier iterations too, unless keep_iterations)
-        for k in [k for k in self._parts if self._replaces(k, (run, year, iteration, model))]:
+        for k in [k for k in self._parts if self._replaces(k, (run, iteration, model))]:
             del self._parts[k]
         if self.folder is None:
-            self._parts[(run, year, iteration, model)] = (part, why)
+            self._parts[(run, iteration, model)] = (part, why)
         else:
-            self._drop_partitions(year, iteration, model)
-            _write(self.folder, "choices", year, iteration, model, part)
+            self._drop_partitions(iteration, model)
+            _write(self.folder, "choices", iteration, model, part)
             if why is not None:
-                _write(self.folder, "reasons", year, iteration, model, why)
-        self._skims.pop((run, year, model), None)
+                _write(self.folder, "reasons", iteration, model, why)
+        self._skims.pop((run, model), None)
         if used is not None:
-            self._skims[(run, year, model)] = used
+            self._skims[(run, model)] = used
         if self.folder is not None:
             self._write_meta(models=changed)
         self._frame = self._reason_frame = None
 
-    def forget(self, run: str, year: int, model: str) -> None:
-        """Drop a model's choices in a year: a loop's last iteration did not run it. With
+    def forget(self, run: str, model: str) -> None:
+        """Drop a model's choices: a loop's last iteration did not run it. With
         keep_iterations they stay, beside the iterations that did."""
         if self.keep_iterations:
             return
-        for k in [k for k in self._parts if (k[0], k[1], k[3]) == (run, year, model)]:
+        for k in [k for k in self._parts if (k[0], k[2]) == (run, model)]:
             del self._parts[k]
-        self._skims.pop((run, year, model), None)
+        self._skims.pop((run, model), None)
         if self.folder is not None:
-            self._drop_partitions(year, 0, model)
+            self._drop_partitions(0, model)
             self._write_meta(models=False)
         self._frame = self._reason_frame = None
 
-    def record_loop(self, *, run: str, year: int, loop: str, iteration: int, reported: dict, **row) -> None:
-        """One iteration of a loop: a re-run of the year starts the loop's rows afresh."""
-        rows = [] if iteration == 1 else self._loops.get((run, year, loop), [])
-        self._loops[(run, year, loop)] = [
+    def record_loop(self, *, run: str, loop: str, iteration: int, reported: dict, **row) -> None:
+        """One iteration of a loop: a re-run starts the loop's rows afresh."""
+        rows = [] if iteration == 1 else self._loops.get((run, loop), [])
+        self._loops[(run, loop)] = [
             *rows,
-            {"run": run, "year": year, "loop": loop, "iteration": iteration, **row, **reported},
+            {"run": run, "loop": loop, "iteration": iteration, **row, **reported},
         ]
         if self.folder is not None:
             self._write_meta(models=False)
 
-    def record_demand(self, run: str, year: int, matrices: "OdMatrices") -> None:
+    def record_demand(self, run: str, matrices: "OdMatrices") -> None:
         """A loop's final averaged matrices: the demand its last assignment saw."""
-        df = matrices.frame().with_columns(
-            pl.lit(run).alias("run"), pl.lit(year, pl.Int32).alias("year"), pl.lit(matrices.name).alias("name")
-        )
-        self._demand[(run, year, matrices.name)] = df.select(list(DEMAND_SCHEMA))
+        df = matrices.frame().with_columns(pl.lit(run).alias("run"), pl.lit(matrices.name).alias("name"))
+        self._demand[(run, matrices.name)] = df.select(list(DEMAND_SCHEMA))
         if self.folder is not None:
             self._write_meta(models=False)
 
-    def _replaces(self, have: tuple[str, int, int, str], new: tuple[str, int, int, str]) -> bool:
-        same = have[0] == new[0] and have[1] == new[1] and have[3] == new[3]
-        return same and (have[2] == new[2] or not self.keep_iterations)
+    def _replaces(self, have: tuple[str, int, str], new: tuple[str, int, str]) -> bool:
+        same = have[0] == new[0] and have[2] == new[2]
+        return same and (have[1] == new[1] or not self.keep_iterations)
 
-    def _drop_partitions(self, year: int, iteration: int, model: str) -> None:
+    def _drop_partitions(self, iteration: int, model: str) -> None:
         assert self.folder is not None
         for kind in TABLES:
-            for d in (self.folder / kind / f"year={year}").glob(f"iteration=*/model={model}"):
+            for d in (self.folder / kind).glob(f"iteration=*/model={model}"):
                 if not self.keep_iterations or d.parent.name == f"iteration={iteration}":
                     shutil.rmtree(d)
                     if not any(d.parent.iterdir()):
@@ -275,17 +264,17 @@ class ChoiceLog:
         self._write_small(self.folder)
 
     def _write_small(self, folder: Path) -> None:
-        """The tables that stay small (one row per model, year or loop iteration)."""
+        """The tables that stay small (one row per model or loop iteration)."""
         self.skims.write_parquet(folder / "skims.parquet")
         self.loops.write_parquet(folder / "loops.parquet")
         self.demand.write_parquet(folder / "demand.parquet")
 
     def _write_all(self, folder: Path) -> None:
         """Write what is held in memory to folder, in the streamed layout."""
-        for (_, year, iteration, model), (part, why) in self._parts.items():
-            _write(folder, "choices", year, iteration, model, part)
+        for (_, iteration, model), (part, why) in self._parts.items():
+            _write(folder, "choices", iteration, model, part)
             if why is not None:
-                _write(folder, "reasons", year, iteration, model, why)
+                _write(folder, "reasons", iteration, model, why)
 
     # ---------------------------------------------------------------- reads
     @property
@@ -298,25 +287,25 @@ class ChoiceLog:
 
     @property
     def demand(self) -> pl.DataFrame:
-        """The final averaged matrices of each loop, by year: name, class, period,
+        """The final averaged matrices of each loop: name, class, period,
         origin, destination, trips (cells with trips only)."""
         return pl.concat([pl.DataFrame(schema=DEMAND_SCHEMA), *self._demand.values()])
 
-    def skims_read(self, run: str, year: int, model: str) -> dict | None:
-        """What a model read as skims in a run and year (the record of `skims`), or None."""
-        return self._skims.get((run, year, model))
+    def skims_read(self, run: str, model: str) -> dict | None:
+        """What a model read as skims in a run (the record of `skims`), or None."""
+        return self._skims.get((run, model))
 
     @property
     def skims(self) -> pl.DataFrame:
-        """The skims each model read in each run and year: the catalog year, the store
+        """The skims each model read in each run: the store
         and its digest, so any result traces back to the exact skims it used."""
-        rows = [{"run": r, "year": y, "model": m, **v} for (r, y, m), v in self._skims.items()]
+        rows = [{"run": r, "model": m, **v} for (r, m), v in self._skims.items()]
         return pl.DataFrame(rows, schema=SKIMS_SCHEMA)
 
     @property
     def frame(self) -> pl.DataFrame:
         """Every choice. A streamed log reads them all from disk on each call: prefer
-        where(model=..., year=...) or view(), which read only their partitions."""
+        where(model=...) or view(), which read only their partitions."""
         if self.folder is not None:
             return self.choices()
         if self._frame is None:
@@ -331,31 +320,31 @@ class ChoiceLog:
             self._reason_frame = self.reasons_for()
         return self._reason_frame
 
-    def choices(self, model: str | None = None, year: int | None = None) -> pl.DataFrame:
-        """The choices of one model, one year, or both, read from only their partitions."""
-        return self._read("choices", SCHEMA, model, year)
+    def choices(self, model: str | None = None) -> pl.DataFrame:
+        """The choices of one model (default: all), read from only its partitions."""
+        return self._read("choices", SCHEMA, model)
 
-    def reasons_for(self, model: str | None = None, year: int | None = None) -> pl.DataFrame:
-        """The reasons of one model, one year, or both, read from only their partitions."""
-        return self._read("reasons", REASON_SCHEMA, model, year)
+    def reasons_for(self, model: str | None = None) -> pl.DataFrame:
+        """The reasons of one model (default: all), read from only its partitions."""
+        return self._read("reasons", REASON_SCHEMA, model)
 
     def count(self) -> int:
         """How many choice rows the log holds, without reading them."""
         if self.folder is None:
             return sum(p.height for p, _ in self._parts.values())
-        files = _files(self.folder, "choices", None, None)
+        files = _files(self.folder, "choices", None)
         return int(pl.scan_parquet(files).select(pl.len()).collect().item()) if files else 0
 
-    def _read(self, kind: str, schema: dict, model: str | None, year: int | None) -> pl.DataFrame:
+    def _read(self, kind: str, schema: dict, model: str | None) -> pl.DataFrame:
         if self.folder is None:
             parts: list[pl.DataFrame] = []
-            for (_, y, _, m), (choices, why) in self._parts.items():
-                if (model is None or m == model) and (year is None or y == year):
+            for (_, _, m), (choices, why) in self._parts.items():
+                if model is None or m == model:
                     df = choices if kind == "choices" else why
                     if df is not None:
                         parts.append(df)
             return pl.concat(parts) if parts else pl.DataFrame(schema=schema)
-        files = _files(self.folder, kind, model, year)
+        files = _files(self.folder, kind, model)
         return pl.read_parquet(files) if files else pl.DataFrame(schema=schema)
 
     def labelled(self, df: pl.DataFrame) -> pl.DataFrame:
@@ -370,9 +359,7 @@ class ChoiceLog:
             parts.append(sub)
         return pl.concat(parts) if parts else df.with_columns(label=pl.lit(None, pl.String))
 
-    def view(
-        self, model: str, year: int | None = None, run: str | None = None, name: str | None = None
-    ) -> pl.DataFrame:
+    def view(self, model: str, run: str | None = None, name: str | None = None) -> pl.DataFrame:
         """A model's choices as a column: key, <name>, prob (and weight for fractional runs).
 
         Alternatives named by whole numbers (alternatives: [0, 1, 2, 3, 4]) give
@@ -383,15 +370,12 @@ class ChoiceLog:
         info = self.models.get(model)
         if info is None:
             raise KeyError(f"model {model!r} has no choices in the log")
-        df = self.choices(model, year)
+        df = self.choices(model)
         if run is not None:
             df = df.filter(pl.col("run") == run)
         runs = df["run"].unique()
         if len(runs) > 1:
             raise ValueError(f"model {model!r} has choices from several runs {runs.to_list()}; pass run=")
-        years = df["year"].unique()
-        if len(years) > 1:
-            raise ValueError(f"model {model!r} has choices in several years; pass year=")
         df = self.labelled(df)
         name = name or model
         value = pl.col("label") if info.labels is not None else pl.col("option")
@@ -401,10 +385,9 @@ class ChoiceLog:
         return df.select(cols)
 
     def where(self, **filters) -> "LogQuery":
-        """Choices filtered by log columns or chosen attributes; model= and year= read
-        only their partitions of a streamed log."""
-        model, year = filters.get("model"), filters.get("year")
-        return LogQuery(self, self.choices(model, None if year is None else int(year)), {}).where(**filters)
+        """Choices filtered by log columns or chosen attributes; model= reads
+        only its partitions of a streamed log."""
+        return LogQuery(self, self.choices(filters.get("model")), {}).where(**filters)
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path, link: bool = False) -> None:
@@ -451,32 +434,29 @@ class ChoiceLog:
         log = cls(models={k: ModelInfo(**v) for k, v in json.loads((folder / "models.json").read_text()).items()})
         log.folder = folder
         for row in pl.read_parquet(folder / "skims.parquet").iter_rows(named=True):
-            log._skims[(row.pop("run"), row.pop("year"), row.pop("model"))] = row
-        for (run, year, loop), rows in pl.read_parquet(folder / "loops.parquet").group_by(
-            "run", "year", "loop", maintain_order=True
+            log._skims[(row.pop("run"), row.pop("model"))] = row
+        for (run, loop), rows in pl.read_parquet(folder / "loops.parquet").group_by("run", "loop", maintain_order=True):
+            log._loops[(str(run), str(loop))] = rows.to_dicts()
+        for (run, name), rows in pl.read_parquet(folder / "demand.parquet").group_by(
+            "run", "name", maintain_order=True
         ):
-            log._loops[(str(run), int(year), str(loop))] = rows.to_dicts()
-        for (run, year, name), rows in pl.read_parquet(folder / "demand.parquet").group_by(
-            "run", "year", "name", maintain_order=True
-        ):
-            log._demand[(str(run), int(year), str(name))] = rows
+            log._demand[(str(run), str(name))] = rows
         return log
 
 
 TABLES = ("choices", "reasons")
 
 
-def _write(folder: Path, kind: str, year: int, iteration: int, model: str, df: pl.DataFrame) -> None:
-    d = folder / kind / f"year={year}" / f"iteration={iteration}" / f"model={model}"
+def _write(folder: Path, kind: str, iteration: int, model: str, df: pl.DataFrame) -> None:
+    d = folder / kind / f"iteration={iteration}" / f"model={model}"
     d.mkdir(parents=True, exist_ok=True)
     df.write_parquet(d / "part.tmp")  # then renamed: a checkpoint's hard link to the old file keeps its content
     (d / "part.tmp").replace(d / "part.parquet")
 
 
-def _files(folder: Path, kind: str, model: str | None, year: int | None) -> list[Path]:
-    y = "*" if year is None else str(year)
+def _files(folder: Path, kind: str, model: str | None) -> list[Path]:
     m = "*" if model is None else model
-    return sorted((folder / kind).glob(f"year={y}/iteration=*/model={m}/*.parquet"))
+    return sorted((folder / kind).glob(f"iteration=*/model={m}/*.parquet"))
 
 
 def _signed(v: float) -> str:
@@ -505,9 +485,9 @@ class Explanation:
 
 
 class LogQuery:
-    """A filtered piece of the log. Filters on log columns (model, year, run,
+    """A filtered piece of the log. Filters on log columns (model, run,
     key, option), on the option's label (option="bus"), or on an attribute of
-    the chosen alternative entity as of the year (chosen_zone=412)."""
+    the chosen alternative entity (chosen_zone=412)."""
 
     def __init__(self, log: ChoiceLog, frame: pl.DataFrame, filters: dict):
         self.log, self.frame, self.filters = log, frame, filters
@@ -515,7 +495,7 @@ class LogQuery:
     def where(self, **filters) -> "LogQuery":
         df = self.frame
         for k, v in filters.items():
-            if k in ("model", "run", "chooser", "key", "year"):
+            if k in ("model", "run", "chooser", "key"):
                 df = df.filter(pl.col(k) == v)
             elif k == "option":
                 df = self.log.labelled(df).filter(pl.col("label") == str(v)).drop("label")
@@ -525,21 +505,21 @@ class LogQuery:
                 df = self._linked_to(df, target, v)
             else:
                 raise KeyError(
-                    f"unknown filter {k!r}; use model, year, run, key, option, chosen_<attribute>, "
+                    f"unknown filter {k!r}; use model, run, key, option, chosen_<attribute>, "
                     "or an entity the choosers link to, such as household"
                 )
         return LogQuery(self.log, df, {**self.filters, **filters})
 
     def _linked_to(self, df: pl.DataFrame, target: str, value) -> pl.DataFrame:
         """Choices whose chooser is, or links to, these target ids (household=165: the
-        household, its persons, their tours), through the links as of each choice's year."""
+        household, its persons, their tours), through the links."""
         world = self.log.world
         assert world is not None
         ids = value if isinstance(value, list) else [value]
         keep = []
-        for (model, year), sub in df.partition_by(["model", "year"], as_dict=True, maintain_order=True).items():
+        for (model,), sub in df.partition_by(["model"], as_dict=True, maintain_order=True).items():
             chooser = self.log.models[model].chooser
-            keys = linked_keys(world, int(year), chooser, target, ids)
+            keys = linked_keys(world, chooser, target, ids)
             if keys is None:
                 raise ValueError(f"{model}: its choosers ({chooser}) do not link to {target}")
             keep.append(sub.filter(pl.col("key").is_in(pl.Series(keys, dtype=pl.Int64).implode())))
@@ -550,7 +530,7 @@ class LogQuery:
         if world is None:
             raise ValueError("chosen_<attribute> filters need the world; open the project instead of the log alone")
         keep = []
-        for (model, year), sub in df.partition_by(["model", "year"], as_dict=True, maintain_order=True).items():
+        for (model,), sub in df.partition_by(["model"], as_dict=True, maintain_order=True).items():
             info = self.log.models[model]
             if info.alternatives is None:
                 raise ValueError(f"{model}: options are named alternatives, so chosen_{attr} does not apply")
@@ -582,9 +562,8 @@ class LogQuery:
         options), weighted by the rows' weights."""
         df = self.frame
         n = self.count()
-        pairs = df.select("model", "year").unique().iter_rows()
-        held = [self.log.reasons_for(m, int(y)) for m, y in pairs]
-        on = ["run", "year", "model", "key", "option"]
+        held = [self.log.reasons_for(m) for m in df["model"].unique()]
+        on = ["run", "model", "key", "option"]
         # a choice made in several iterations (keep_iterations) has one row here, of their total weight
         choices = df.group_by(on).agg(pl.col("weight").mean(), over=pl.col("weight").sum(), rows=pl.len())
         reasons = (pl.concat(held) if held else pl.DataFrame(schema=REASON_SCHEMA)).join(choices, on=on, how="inner")
@@ -641,18 +620,18 @@ class LogQuery:
     def _each(self, df: pl.DataFrame) -> list[str]:
         """One line per choice: tour_id 584 chose shared_ride (p 0.489). A choice made with
         error terms adds the margin it won by: (p 0.489, ahead by 0.31)."""
-        df = self.log.labelled(df).sort("model", "year", "key")
+        df = self.log.labelled(df).sort("model", "key")
         world = self.log.world
-        many_models, many_years = df["model"].n_unique() > 1, df["year"].n_unique() > 1
+        many_models = df["model"].n_unique() > 1
         lines = []
-        cols = ("model", "year", "key", "label", "prob", "margin")
-        for model, year, key, label, prob, margin in df.select(cols).iter_rows():
+        cols = ("model", "key", "label", "prob", "margin")
+        for model, key, label, prob, margin in df.select(cols).iter_rows():
             chooser = self.log.models[model].chooser
             name = world.decl.entities[chooser].key if world is not None and chooser in world.decl.entities else "key"
             alts = self.log.models[model].alternatives
             if alts is not None and world is not None and alts in world.decl.entities:
                 label = f"{world.decl.entities[alts].key} {label}"  # chose zone_id 423
-            where = " ".join(str(x) for x, show in ((model, many_models), (year, many_years)) if show)
+            where = model if many_models else ""
             ahead = ""
             if margin is not None and np.isfinite(margin):  # 0.139, 12.3, 1,005: no exponents
                 ahead = f", ahead by {margin:,.0f}" if margin >= 1000 else f", ahead by {margin:.3g}"

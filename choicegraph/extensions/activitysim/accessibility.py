@@ -16,7 +16,7 @@ destination's columns, p.X the constants in the coefficients file):
       auPkRetail:
         - dest.RETEMPN * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
 
-The columns go on the zones for this year, for later steps to read. Nothing is
+The columns go on the zones, for later steps to read. Nothing is
 chosen, so the step logs nothing. Columns at other periods go in a second spec
 and step.
 """

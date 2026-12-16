@@ -232,7 +232,6 @@ Why the choosers of one option chose it (`--where option=WALK`), and shares inst
 
 | option | meaning |
 |---|---|
-| `--year` | one year |
 | `--where name=value` | a filter on the log, the chosen option's attributes, or an entity the choosers link to (`household=165`), repeatable |
 | `--top` | how many reasons to list (default 2) |
 | `--shares` | weighted shares by option instead of reasons, one row for every option chosen |

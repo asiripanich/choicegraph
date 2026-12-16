@@ -41,22 +41,22 @@ def test_a_checkpoint_calls_the_model_as_the_run_stood(city, tmp_path):
     saved = choicegraph.load(tmp_path / "before")
     assert saved._upto == cg._upto and saved._ran == cg._ran
     assert sort(saved.model("tour_mode").probabilities()).equals(sort(live.probabilities()))
-    assert saved.log.frame.height == 0 and saved.view("tours", 2025).height == cg.view("tours", 2025).height
+    assert saved.log.frame.height == 0 and saved.view("tours").height == cg.view("tours").height
 
 
 def test_what_steps_attach_and_scheduling_fills_in_is_saved_and_comes_back(city, tmp_path):
     cg = choicegraph.open(city, households=50)
     cg.run_until("tour_mode")
-    cg._extra[2025, "persons"] = pl.DataFrame({"person_id": [1, 2], "shoe": [3, 4]})
+    cg._extra["persons"] = pl.DataFrame({"person_id": [1, 2], "shoe": [3, 4]})
     alts = pl.DataFrame({"tdd": [1, 2, 3], "start": [5, 6, 7], "end": [8, 9, 9]})
     tt = Timetable.from_alternatives(alts, [10, 20])
     tt.windows[0, 2:4] = 7
-    cg._timetables[2025, "persons", "tdd"] = tt
-    cg._chains[2025, "tours", "household", "tdd"] = Chain([1, 2], [5, 7])
+    cg._timetables["persons", "tdd"] = tt
+    cg._chains["tours", "household", "tdd"] = Chain([1, 2], [5, 7])
     cg.save(tmp_path / "ck")
     back = choicegraph.load(tmp_path / "ck")
-    assert back._extra[2025, "persons"].equals(cg._extra[2025, "persons"])
-    got = back._timetables[2025, "persons", "tdd"]
+    assert back._extra["persons"].equals(cg._extra["persons"])
+    got = back._timetables["persons", "tdd"]
     assert np.array_equal(got.windows, tt.windows) and np.array_equal(got.owners, tt.owners)
     assert np.array_equal(got.fp, tt.fp)
     assert back._chains == cg._chains
@@ -75,17 +75,17 @@ def test_a_finished_run_is_called_on_the_rows_that_chose_and_the_skims_they_read
         assert sort(live.probabilities()).equals(want)
         loaded = choicegraph.load(tmp_path / "done").model("tour_mode")
         assert sort(loaded.probabilities()).equals(want)
-    assert loaded.warnings == [] and loaded.choosers.height == ran.log.choices("tour_mode", 2025).height
+    assert loaded.warnings == [] and loaded.choosers.height == ran.log.choices("tour_mode").height
 
 
 def test_a_model_is_computed_on_the_rows_the_log_holds_not_those_made_since(city):
     cg = choicegraph.open(city, households=100)
     cg.simulate()
-    chose = cg.log.choices("tour_mode", 2025).height
+    chose = cg.log.choices("tour_mode").height
     tours = cg.declarations.entities["tours"]
     stored = cg.world.snapshot().table("tours").select(tours.key, *tours.attrs)
     cg.world.add("tours", stored.head(3).with_columns(tour_id=pl.col("tour_id") + 10_000_000))  # made after the run
-    assert cg.view("tours", 2025).height == chose + 3
+    assert cg.view("tours").height == chose + 3
     assert cg.model("tour_mode").choosers.height == chose
 
 

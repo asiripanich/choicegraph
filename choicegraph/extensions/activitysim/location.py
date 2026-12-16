@@ -106,7 +106,7 @@ def location(step, model, compiled):
     final = _simulate(step, model, compiled, choosers, opts, where)
     if keep and len(final.keys):
         values = {column: _logsum_at(step, compiled, choosers, final, name) for column, name in keep.items()}
-        step.project._keep(model, step.year, final.keys, values)
+        step.project._keep(model, final.keys, values)
     return final
 
 
@@ -146,15 +146,15 @@ def call_inputs(call, shadow):
     if spec.shadow_price is None or "shadow_pricing" not in (call.step.options.get("with") or {}):
         return {}  # the step runs without prices
     project, name = call.project, spec.name
-    result = project.results.get((call.year, name))
+    result = project.results.get(name)
     saved = getattr(result, "shadow", None)
     folder = getattr(project, "_saved_from", None)
     if saved is None and folder is not None:
-        path = Path(folder) / "shadow_prices" / f"{name}_{call.year}.parquet"
+        path = Path(folder) / "shadow_prices" / f"{name}.parquet"
         saved = pl.read_parquet(path) if path.exists() else None
     if saved is None or not saved.height:
         call._note(
-            f"{name} asks for shadow prices and the run has none for {call.year} yet; "
+            f"{name} asks for shadow prices and the run has none yet; "
             f"it has its utilities computed without them (shadow=None says so)"
         )
         return {}
@@ -207,7 +207,6 @@ def _choose(step, compiled, choosers, zones, *, shadow=None, stream=None) -> Cho
         compiled,
         data,
         choosers,
-        year=step.year,
         streams=step.project.streams,
         kind=step.mode,
         entity=zones,
@@ -254,7 +253,7 @@ class _ShadowPricing:
             return before.shadow
         if not folder:
             return None
-        path = step.project.decl.root / Path(folder) / "shadow_prices" / f"{name}_{step.year}.parquet"
+        path = step.project.decl.root / Path(folder) / "shadow_prices" / f"{name}.parquet"
         if not path.exists():
             raise DataError(f"{name}: the shadow_prices option names {folder}, which has no {path}")
         saved = pl.read_parquet(path)
@@ -374,7 +373,7 @@ class _ShadowPricing:
         zone_of = dict(zip(final.keys.tolist(), final.options.tolist(), strict=True))
         pos = {int(z): j for j, z in enumerate(self.zone_ids.tolist())}
         again: list = []
-        stream = self.step.project.streams.step(f"{self.compiled.spec.name}.shadow_{i}@{self.step.year}")
+        stream = self.step.project.streams.step(f"{self.compiled.spec.name}.shadow_{i}")
         for s, seg in enumerate(self.segments):
             d, m = self.target[s], self._together(M, s)
             with np.errstate(divide="ignore", invalid="ignore"):

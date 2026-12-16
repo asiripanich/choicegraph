@@ -1,13 +1,13 @@
 """What a project holds in memory besides the world and the log, saved with a run.
 
-A step changes more than the world's rows: python steps attach columns for the year
+A step changes more than the world's rows: python steps attach columns
 (`_extra`), scheduling models fill time windows (`_timetables`) and the last choice of each
 chain (`_chains`), and a loop's iterations write skim versions. A run saved after all of its
 steps does not need them, but a run saved before a step does, to call the model as it stood
 or to carry on from there. They go in `state/` beside `world/` and `log/`, and the part
 that is small and not tables in run.json under "state":
 
-    state/extra/<year>_<table>.parquet       columns python steps attached
+    state/extra/<table>.parquet              columns python steps attached
     state/timetables.npz                     the windows, one set of arrays per timetable
     state/chains/<n>.parquet                 key, pos: the last choice of each chain
     run.json state.upto                      the step the run stopped before (run_until), or null
@@ -45,10 +45,10 @@ def write(project: Project, folder: Path) -> dict:
             for f in old.glob("*.parquet"):
                 f.unlink()
     extra = []
-    for (year, entity), df in project._extra.items():
+    for entity, df in project._extra.items():
         (state / "extra").mkdir(parents=True, exist_ok=True)
-        df.write_parquet(state / "extra" / f"{year}_{entity}.parquet")
-        extra.append([year, entity])
+        df.write_parquet(state / "extra" / f"{entity}.parquet")
+        extra.append(entity)
     timetables = []
     arrays: list[np.ndarray] = []  # six per timetable, in the order of _TIMETABLE_ARRAYS
     for key, tt in project._timetables.items():
@@ -68,7 +68,7 @@ def write(project: Project, folder: Path) -> dict:
         **(resume.record(project) if project._upto is not None else {}),
         "mode": project._mode,
         "upto": project._upto,
-        "ran": [list(r) for r in project._ran],
+        "ran": list(project._ran),
         "extra": extra,
         "timetables": timetables,
         "chains": chains,
@@ -84,17 +84,17 @@ def read(project: Project, folder: Path, meta: dict) -> None:
         return
     upto = saved["upto"]
     project._upto = None if upto is None else (int(upto[0]), int(upto[1]), bool(upto[2]))
-    project._ran = [(int(y), p) for y, p in saved["ran"]]
-    for year, entity in saved["extra"]:
-        project._extra[int(year), entity] = pl.read_parquet(state / "extra" / f"{year}_{entity}.parquet")
+    project._ran = list(saved["ran"])
+    for entity in saved["extra"]:
+        project._extra[entity] = pl.read_parquet(state / "extra" / f"{entity}.parquet")
     if saved["timetables"]:
         with np.load(state / "timetables.npz") as z:
             for n, key in enumerate(saved["timetables"]):
                 got = {name: z[f"arr_{n * len(_TIMETABLE_ARRAYS) + k}"] for k, name in enumerate(_TIMETABLE_ARRAYS)}
-                project._timetables[int(key[0]), key[1], key[2]] = Timetable(**got)
+                project._timetables[key[0], key[1]] = Timetable(**got)
     for n, key in enumerate(saved["chains"]):
         df = pl.read_parquet(state / "chains" / f"{n}.parquet")
-        project._chains[int(key[0]), key[1], key[2], key[3]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
+        project._chains[key[0], key[1], key[2]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
     problems = project.world.skim_catalog.reopen(saved["skim_versions"])
     if problems:
         warnings.warn(

@@ -79,8 +79,7 @@ def test_mtc_households_with_children_get_escort_tours_and_trips(tmp_path):
     decl = replace(ProjectDecl.load(MTC), seed=1)
     p = Project(decl, data_dir=str(kids), skim_store=str(tmp_path / "skims"))
     p.simulate()
-    year = decl.base_year
-    bundles, tours, trips = (p.view(t, year) for t in ("escort_bundles", "tours", "trips"))
+    bundles, tours, trips = (p.view(t) for t in ("escort_bundles", "tours", "trips"))
     assert bundles.height > 0
     esc = trips.filter(pl.col("school_escort"))
     assert esc["bundle"].n_unique() == bundles.height

@@ -66,7 +66,6 @@ class Edge:
 @dataclass
 class SystemGraph:
     name: str
-    base_year: int
     run: list[str]
     packages: list[str]
     descriptions: dict[str, str] = field(default_factory=dict)
@@ -114,7 +113,7 @@ class _Scan:
     reads: list[str] = field(default_factory=list)
     skims: list[str] = field(default_factory=list)  # names passed to .matrix / .lookup
     skim_writes: list[str] = field(default_factory=list)  # names added to a step.write_skims() writer
-    world_skims: bool = False  # touches world.skims, skims_for or skim_catalog
+    world_skims: bool = False  # touches world.skims, current_skims or skim_catalog
     strings: set[str] = field(default_factory=set)
     doc: str = ""
     params: list[str] = field(default_factory=list)  # the function's arguments
@@ -183,7 +182,7 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
             out.strings.add(node.value)
         if (
             isinstance(node, ast.Attribute)
-            and node.attr in ("skims", "skims_for", "skim_catalog")
+            and node.attr in ("skims", "current_skims", "skim_catalog")
             and isinstance(node.value, ast.Attribute)
             and node.value.attr == "world"
         ):
@@ -257,7 +256,6 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(
         title,
-        pdecl.base_year,
         [p for p in pdecl.run if p in names],
         list(names),
     )
@@ -393,7 +391,8 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[str]:
     """Skims that steps read and no store holds. Only the stores' manifests are read,
     and only when every store project.yaml names is there."""
     try:
-        folders = [f for store, _, small in pdecl.skims.values() for f in (store, small) if f is not None]
+        store, _, small = pdecl.skims or (None, [], None)
+        folders = [f for f in (store, small) if f is not None]
         stores = [pdecl.root / f.format(**options) for f in folders]
     except (KeyError, IndexError):
         return []  # an option the store's path needs is not set: run reports it
@@ -594,7 +593,7 @@ def _add_step(
                     g.problems.append(
                         f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}"
                     )
-                elif not seq.inside:  # the year's windows, which every such model reads and fills
+                elif not seq.inside:  # the windows, which every such model reads and fills
                     t.read("timetable", [link.target])
                     t.write("timetable", [link.target])
         _check_named_refs(g, decl, t, where, model, refs, made, aliases)

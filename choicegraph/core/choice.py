@@ -377,7 +377,7 @@ def compile_any(model, submodels: dict | None = None):
 class ChoiceSummary:
     """What Project.results keeps of a step once its rows are logged: the parts that are small
     (shadow prices, capacity, one value per alternative) and how many rows there were. The rows
-    themselves are in the choice log: project.log.choices(model, year)."""
+    themselves are in the choice log: project.log.choices(model)."""
 
     model: str
     chooser: str
@@ -488,8 +488,8 @@ def _fixed_name(compiled: CompiledModel) -> str:
     return found.pop() if len(found) == 1 else "terms without a coefficient"
 
 
-def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str, year: int) -> np.ndarray:
-    return pick(P, streams.step(f"{model}@{year}").uniform(keys)[:, 0])
+def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str) -> np.ndarray:
+    return pick(P, streams.step(model).uniform(keys)[:, 0])
 
 
 # How micro choices are drawn (project.yaml method:), set by the project around each model step.
@@ -553,7 +553,6 @@ def _finish(
     w,
     kind,
     streams,
-    year,
     bound,
     fixed,
     fixed_name: str,
@@ -577,15 +576,15 @@ def _finish(
         if forced is not None:  # the run's own choices, as a call on a finished run replays it
             j = forced
             if (forced < 0).any():  # no logged choice: drawn, as the run would
-                j = np.where(forced < 0, _draw(P, bound_ids, streams, stream or model, year), forced)
+                j = np.where(forced < 0, _draw(P, bound_ids, streams, stream or model), forced)
         elif eet:
-            j, margin = errors(streams.step(f"{model}@{year}"), None)  # one stream, whatever the iteration
+            j, margin = errors(streams.step(model), None)  # one stream, whatever the iteration
         else:
-            j = _draw(P, bound_ids, streams, stream or model, year)
+            j = _draw(P, bound_ids, streams, stream or model)
         if redraw is not None:  # a kind draws some choices again (participation retries)
 
             def again(name: str, rows: np.ndarray) -> np.ndarray:
-                draws = streams.step(f"{name}@{year}")
+                draws = streams.step(name)
                 if not eet:
                     return pick(P[rows], draws.uniform(bound_ids[rows])[:, 0])
                 assert margin is not None
@@ -695,7 +694,6 @@ def run_named(
     ctx,
     choosers: pl.DataFrame,
     *,
-    year: int,
     streams: RandomStreams,
     kind: str = "micro",
     weight: str = "weight",
@@ -726,12 +724,12 @@ def run_named(
     Inside chunked(mb), the choosers run in chunks that fit mb megabytes. Every draw is
     keyed by chooser, so the choices are the same for any chunk size.
     """
-    # with error terms every run of the model in a year draws from one stream, so a chooser
+    # with error terms every run of the model draws from one stream, so a chooser
     # keeps their sample and their errors from one shadow price iteration to the next
     eet = METHOD.get() == "eet" and kind == "micro"
     sname = compiled.spec.name if eet else stream or compiled.spec.name
     sampled = getattr(compiled.spec, "sample", None)
-    draws = streams.step(f"{sname}.sample@{year}") if sampled else None
+    draws = streams.step(f"{sname}.sample") if sampled else None
     mb = CHUNK_MB.get()
     if mb and choosers.height > 1:
         rows = chunk_rows(compiled, ctx, choosers, mb, draws=draws, shadow=shadow)
@@ -742,7 +740,6 @@ def run_named(
                         compiled,
                         ctx,
                         part,
-                        year=year,
                         streams=streams,
                         kind=kind,
                         weight=weight,
@@ -799,7 +796,6 @@ def run_named(
             w,
             kind,
             streams,
-            year,
             bound,
             fixed,
             _fixed_name(compiled),
@@ -821,7 +817,6 @@ def run_named(
         w,
         kind,
         streams,
-        year,
         bound,
         fixed,
         _fixed_name(compiled),
@@ -865,7 +860,6 @@ def run_entity(
     alternatives: pl.DataFrame,
     world,
     *,
-    year: int,
     streams: RandomStreams,
     kind: str = "micro",
     table=None,
@@ -878,7 +872,7 @@ def run_entity(
     if model.alt_filter:
         alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema))
     if not alternatives.height:
-        raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r} in {year}")
+        raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
     if not choosers.height:
         return ChoiceResult(
@@ -931,7 +925,6 @@ def run_entity(
         w,
         kind,
         streams,
-        year,
         bound,
         bound.fixed,
         _fixed_name(compiled),
@@ -957,7 +950,6 @@ def run_match(
     alternatives: pl.DataFrame,
     world,
     *,
-    year: int,
     streams: RandomStreams,
     kind: str = "micro",
     table=None,
@@ -999,7 +991,7 @@ def run_match(
     reply = compile_model(m.spec, model.spec.coefficients)
     for c in (compiled, reply):
         c.allow_stranded = True  # a row may have nobody it would pair with
-    stream = streams.step(f"{model.name}.match@{year}")
+    stream = streams.step(f"{model.name}.match")
     if m.by:
         groups = choosers.select(m.by).unique().join(alternatives.select(m.by).unique(), on=list(m.by)).rows()
     else:

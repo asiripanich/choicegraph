@@ -7,8 +7,7 @@
       format: csv                                # default: parquet
       saved_run: false                           # leave out the world and the choice log
 
-A table holds each row as it stands at the end of each year the run covered, with the year
-in its first column. A named column may be an attribute, a link, a derived column or one
+A table holds each row as it stands at the end of the run. A named column may be an attribute, a link, a derived column or one
 that a step made (as:, or a python step's). all leaves out derived columns, which are
 formulas over the others and often outnumber them; name the ones to keep.
 
@@ -77,25 +76,24 @@ def write_tables(project: Project, outputs: Outputs, folder: Path) -> None:
     folder = folder / "tables"
     if folder.exists():
         shutil.rmtree(folder)
-    years = sorted({year for year, _ in project._ran})
     for name, columns in outputs.tables.items():
-        if name not in project.declarations.entities or not years:  # a run of some of the packages
+        if name not in project.declarations.entities or not project._ran:  # a run of some of the packages
             continue
-        df = pl.concat([_table(project, name, columns, year) for year in years], how="diagonal_relaxed")
+        df = _table(project, name, columns)
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{name}.{outputs.format}"
         df.write_csv(path) if outputs.format == "csv" else df.write_parquet(path)
 
 
-def _table(project: Project, name: str, columns: tuple[str, ...] | None, year: int) -> pl.DataFrame:
+def _table(project: Project, name: str, columns: tuple[str, ...] | None) -> pl.DataFrame:
     key = project.declarations.entities[name].key
     derived = set(project.declarations.entities[name].derived)
-    df = project.view(name, year, derived=derived & set(columns or ()))
+    df = project.view(name, derived=derived & set(columns or ()))
     if columns is None:
         keep = [c for c in df.columns if c not in derived]
     else:
         keep = [key, *(c for c in columns if c in df.columns and c != key)]
         missing = [c for c in columns if c not in df.columns]
         if missing:  # after the run: say so, and keep what there is
-            warnings.warn(f"outputs.tables.{name}: no column {', '.join(missing)} in {year}", stacklevel=2)
-    return df.select(pl.lit(year, pl.Int32).alias("year"), *keep)
+            warnings.warn(f"outputs.tables.{name}: no column {', '.join(missing)}", stacklevel=2)
+    return df.select(*keep)

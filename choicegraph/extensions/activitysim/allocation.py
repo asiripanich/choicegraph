@@ -10,7 +10,7 @@ logged as `<model>_<level>` and written to the tours column `<prefix>_<level>`
 vehicle's type as ActivitySim names it, `<body_type>_<age>_<fuel_type>`, or
 non_hh_veh. A tour's household is its person's; the vehicles table gives each
 household's vehicles (household link, vehicle_num, body_type, age, fuel_type). A declared tours column is stored; any other
-lasts for the year, for later steps to read. The step's with: names the options:
+lasts for the run, for later steps to read. The step's with: names the options:
 
     with: {levels: [1, 2, 3.5]}
 
@@ -59,7 +59,7 @@ def allocation(step, model, compiled):
         ids = np.asarray(bound.ids).astype(np.int64)
         P = np.asarray(bound.probabilities(), dtype=np.float64)
         suffix = _suffix(level)
-        draws = step.project.streams.step(f"{model.name}_{suffix}@{step.year}")
+        draws = step.project.streams.step(f"{model.name}_{suffix}")
         cum = np.cumsum(P, axis=1)
         margin = None
         if METHOD.get() == "eet":  # an error per tour and vehicle, new at each level (its own stream)
@@ -69,7 +69,6 @@ def allocation(step, model, compiled):
             chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
         step.log.record(
             run=step.project.run_id,
-            year=step.year,
             model=f"{model.name}_{suffix}",
             chooser=model.choosers,
             keys=ids,

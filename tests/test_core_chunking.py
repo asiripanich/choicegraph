@@ -21,10 +21,10 @@ def _project(tmp_path, chunk=None, step_chunk=None):
     """A sampled destination model then a plain mode choice, on 2,000 persons."""
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True, exist_ok=True)
-    head = "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\nlog: {reasons: all}\n"
+    head = "packages: [travel]\ndata: data.py:build\nrun: [travel]\nlog: {reasons: all}\n"
     (tmp_path / "project.yaml").write_text(head + ("" if chunk is None else f"chunk_mb: {chunk}\n"))
     (tmp_path / "data.py").write_text(
-        "import polars as pl\n\ndef build(world, year, **_):\n"
+        "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 2001)), "
         "'age': [20 + i % 50 for i in range(2000)]}))\n"
@@ -52,7 +52,7 @@ def _project(tmp_path, chunk=None, step_chunk=None):
 
 def _choices(root):
     cg = choicegraph.open(root)
-    cg.run("travel", 2025)
+    cg.run("travel")
     return cg.log.frame.sort("model", "key").select("model", "key", "option", "prob", "logsum")
 
 
@@ -98,7 +98,7 @@ def test_any_chunk_size_gives_the_same_reasons(tmp_path):
         coef = mode.with_name("coef.csv")
         coef.write_text(coef.read_text() + "b_old,-1\n")
         cg = choicegraph.open(root)
-        cg.run("travel", 2025)
+        cg.run("travel")
         return cg.log
 
     whole, small = run(_project(tmp_path / "whole")), run(_project(tmp_path / "small", chunk=0.004))
@@ -112,7 +112,7 @@ def test_any_chunk_size_gives_the_same_reasons(tmp_path):
 
 def test_reasons_tell_the_size_term_from_the_sample_correction(tmp_path):
     cg = choicegraph.open(_project(tmp_path, chunk=0.004))
-    cg.run("travel", 2025)
+    cg.run("travel")
     why = cg.log.reasons.filter(model="place").pivot("term", index=["key", "option"], values="value")
     assert set(why.columns) == {"key", "option", "log(dest.jobs)", "sample_correction"}
     # log(dest.jobs) at the chosen zone, less its mean over the (at most 3) zones drawn
@@ -130,7 +130,7 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
         "availability: {walk: chooser.age > 20}\ncoefficients: coef.csv\n"
     )
     cg = choicegraph.open(root)
-    cg.run("travel", 2025)
+    cg.run("travel")
     why = cg.log.reasons.filter(model="mode")
     assert why["value"].is_finite().all() and why["value"].abs().max() > 0
     assert set(why["term"]) == {"b_age", "walks * log(chooser.age - 20)"}
@@ -140,7 +140,7 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
     (root / "project.yaml").write_text((root / "project.yaml").read_text() + "chunk_mb: 0.00001\n")
     seen = _count_chunks(monkeypatch)
     small = choicegraph.open(root)
-    small.run("travel", 2025)
+    small.run("travel")
     assert max(seen) == 100  # one chooser each
     assert "reasons were kept" not in small.log.where(model="mode").explain().text
 
@@ -197,6 +197,6 @@ def test_urban_city_chunked_matches_whole():
         cg = choicegraph.open(CITY, households=300, firms=200)
         with choice.chunked(mb):
             cg.simulate()
-        return cg.log.frame.sort("year", "model", "key").select(pl.exclude("^_.*$"))
+        return cg.log.frame.sort("model", "key").select(pl.exclude("^_.*$"))
 
     assert run(0.005).equals(run(None))

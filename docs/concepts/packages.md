@@ -7,14 +7,13 @@ A project folder holds `project.yaml` and one folder per package:
 ```yaml
 name: mtc_loop
 packages: [mtc, aequilibrae, activitysim]
-base_year: 2025
 seed: 0
 data: inputs.py:build
 run: [mtc, aequilibrae, activitysim]   # the packages a run runs, in order
 ```
 
-`run:` is a plain list of the packages to run, in order. `choicegraph run` runs them for
-the one year of the run, with a [loop](../models/loops.md) inside a package where demand
+`run:` is a plain list of the packages to run, in order. `choicegraph run` runs them,
+with a [loop](../models/loops.md) inside a package where demand
 and supply repeat. A run is one year; `base:`, `years:` and `each_year:` are refused.
 Leave `run:` out to run every package in the order of `packages:`.
 
@@ -36,7 +35,7 @@ with `sequence:`, trip destinations), choices among entities with or without cap
 joint models such as CDAP (an error per group and combination of its members'
 alternatives), and the ActivitySim kinds for vehicle allocation, joint tour participation,
 origin and destination pairs and the hours of a leg's stops. A model that runs more than
-once in a year keeps one stream, so only what changed moves a chooser: shadow price
+once in a run keeps one stream, so only what changed moves a chooser: shadow price
 iterations, and a tour that chooses a lot and a mode again when its park and ride lot is
 full, which then takes the best lot left. A joint tour's candidates who must choose again
 until the party fits do draw new errors each time, since the same ones would give the
@@ -63,8 +62,7 @@ sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` 
 `checkpoint:` saves the run as it goes, so a long run can be carried on from a step
 (`all`, `none` or a list of steps; see [checkpoints](../models/call.md#checkpoints-as-the-run-goes)).
 
-`skims:` maps years to skim stores; each year reads the latest store at or before
-it (see [the skims catalog](../skims.md)).
+`skims:` names the run's skim store (see [the skims catalog](../skims.md)).
 
 ### What a run keeps
 
@@ -79,7 +77,7 @@ outputs:
   saved_run: false       # default: true
 ```
 
-Each table goes to `tables/<name>.parquet` in the `--out` folder, with the year first. A
+Each table goes to `tables/<name>.parquet` in the `--out` folder. A
 column may be an attribute, a link, a derived column or one a step made. `all` leaves out
 derived columns, because they are formulas over the others; name the ones you want. Lint
 reports a table or column that doesn't exist before anything runs.
@@ -124,7 +122,7 @@ A python step names what it reads and writes; see [python steps](../models/steps
 
 A model step logs its choices and can then:
 
-- `as: relocating` make the choice a column of the chooser for the rest of the year
+- `as: relocating` make the choice a column of the chooser for the rest of the run
   (`as: {relocating: move}` makes it true or false instead; alternatives named by whole
   numbers, `alternatives: [0, 1, 2, 3, 4]`, make a number column that later specs can
   count and compare with),

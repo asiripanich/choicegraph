@@ -126,7 +126,7 @@ def test_a_loop_step_knows_its_line(tmp_path):
 def test_a_project_yaml_error_names_its_line(tmp_path):
     root = _copy(tmp_path)
     path = root / "project.yaml"
-    text = path.read_text().replace("run: [travel, landuse, housing]", "run:\n  years: 2026-2040")
+    text = path.read_text().replace("run: [travel, landuse, housing]", "run:\n  base: [travel]")
     path.write_text(text)
     line = next(i for i, t in enumerate(text.splitlines(), 1) if t.startswith("run:"))
     with pytest.raises(SpecError, match=rf"project\.yaml:{line}: run: a run is one year; list the packages under run:"):
