@@ -292,7 +292,7 @@ availability rule that reads only the chooser's segment and the zone (`log(1 + p
 is worked out once for each distinct segment and each zone, not for each chooser. A skim from each zone to
 the chooser's own (the distance from a drawn stop to the tour's end, `dp.DIST`) is read along a row of a
 transposed copy of the matrix, which the skim store keeps in a file next to the matrix
-(`<NAME>__<PERIOD>__T.npy`) and every scenario on the store shares through the page cache, so
+(`transposed/<NAME>__<PERIOD>.npy`) and every scenario on the store shares through the page cache, so
 the walk down a column that would touch a cache line for each zone is gone. And a model with
 shadow prices, or one that samples by `method: poisson`, computes its sample model as above.
 

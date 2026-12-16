@@ -103,7 +103,6 @@ def test_a_converted_store_reads_like_the_float_store_and_is_smaller(tmp_path):
     coded = SkimStore(convert_omx(omx, tmp_path / "coded"))
     kinds = {e["name"]: e.get("codes") for e in coded.manifest["matrices"]}
     assert kinds == {"A": "uint8", "B": "uint16", "C": None}
-    assert plain_store.manifest["format"] == coded.manifest["format"] == "choicegraph-skims/2"
     assert store_digest(tmp_path / "float") != store_digest(tmp_path / "coded")
     rng = np.random.default_rng(1)
     o, d = rng.integers(1, 301, (2, 5000))
@@ -129,7 +128,7 @@ def test_a_coded_matrix_is_transposed_by_its_codes_and_shares_its_values(tmp_pat
     store = SkimStore(convert_omx(omx, tmp_path / "coded"))
     m, t = store.matrix("A", "AM"), store.transposed("A", "AM")
     assert isinstance(t, CodedMatrix) and t.codes.dtype == np.uint8 and t.values is m.values
-    assert (tmp_path / "coded" / "A__AM__T.npy").stat().st_size < 300 * 300 * 2
+    assert (tmp_path / "coded" / "transposed" / "A__AM.npy").stat().st_size < 300 * 300 * 2
     assert np.array_equal(_bits(t[:]), _bits(m[:].T))
 
 

@@ -96,7 +96,7 @@ def test_nothing_is_read_until_asked(omx, tmp_path):
     s.lookup("CAR_TIME", [11], [12], "AM")
     assert list(s._open) == [("CAR_TIME", "AM")]
     m = s.matrix("CAR_TIME", "AM")
-    assert isinstance(m, np.memmap) and not m.flags.writeable
+    assert isinstance(m, np.ndarray) and not m.flags.writeable and m.base is not None  # a view of the map
 
 
 def test_unknown_zone_error_names_the_zone_and_position(omx, tmp_path):
@@ -176,9 +176,9 @@ def test_sync_to_local_copy_and_reuse(omx, tmp_path):
     src = convert_omx(path, tmp_path / "network_drive" / "store")
     s = SkimStore.open(src, local_copy=tmp_path / "local")
     assert s.folder == tmp_path / "local" and store_digest(src) == store_digest(s.folder)
-    first = (tmp_path / "local" / "CAR_TIME__AM.npy").stat().st_mtime_ns
+    first = (tmp_path / "local" / "skims.bin").stat().st_mtime_ns
     sync_store(src, tmp_path / "local")  # identical: nothing copied
-    assert (tmp_path / "local" / "CAR_TIME__AM.npy").stat().st_mtime_ns == first
+    assert (tmp_path / "local" / "skims.bin").stat().st_mtime_ns == first
 
 
 def test_memory_plan_and_prefetch(omx, tmp_path):
@@ -271,7 +271,7 @@ def test_a_store_keeps_one_transposed_file_for_every_process_to_share(omx, tmp_p
     t = s.transposed("CAR_TIME", "AM")
     assert np.array_equal(t, s.matrix("CAR_TIME", "AM").T)
     assert t.flags.c_contiguous and not t.flags.writeable and isinstance(t, np.memmap)  # mapped from its file
-    (kept,) = [f for f in folder.glob("*__T.npy") if f.name.startswith("CAR_TIME__AM")]
+    kept = folder / "transposed" / "CAR_TIME__AM.npy"
     stamp = kept.stat().st_mtime_ns
     again = SkimStore(folder).transposed("CAR_TIME", "AM")  # another process: the file, not a new one
     assert np.array_equal(again, t) and kept.stat().st_mtime_ns == stamp
@@ -285,11 +285,11 @@ def test_a_transposed_file_older_than_its_matrix_is_made_again(omx, tmp_path):
     path, _, _ = omx
     folder = convert_omx(path, tmp_path / "store", codes="off")
     SkimStore(folder).transposed("CAR_TIME", "AM")
-    (kept,) = [f for f in folder.glob("*__T.npy") if f.name.startswith("CAR_TIME__AM")]
-    source = folder / kept.name.replace("__T", "")
+    kept = folder / "transposed" / "CAR_TIME__AM.npy"
     os.utime(kept, ns=(1, 1))
-    got = SkimStore(folder).transposed("CAR_TIME", "AM")
-    assert np.array_equal(got, np.load(source).T) and kept.stat().st_mtime_ns > source.stat().st_mtime_ns - 10**9
+    s = SkimStore(folder)
+    got = s.transposed("CAR_TIME", "AM")
+    assert np.array_equal(got, s.matrix("CAR_TIME", "AM").T) and kept.stat().st_mtime_ns > 1
 
 
 def test_a_store_that_cannot_be_written_gives_a_copy_of_its_own(omx, tmp_path, monkeypatch):
@@ -302,7 +302,7 @@ def test_a_store_that_cannot_be_written_gives_a_copy_of_its_own(omx, tmp_path, m
     s = SkimStore(convert_omx(omx[0], tmp_path / "store", codes="off"))
     t = s.transposed("CAR_TIME", "AM")
     assert np.array_equal(t, s.matrix("CAR_TIME", "AM").T) and not t.flags.writeable
-    assert not list((tmp_path / "store").glob("*__T.npy"))
+    assert not list((tmp_path / "store").glob("transposed/*"))
     with pytest.raises(DataError, match="no period"):
         s.transposed("CAR_TIME", "XX")
 
@@ -349,3 +349,104 @@ def test_converting_in_several_processes_makes_the_same_store_as_one(omx, tmp_pa
     assert _store_files(tmp_path / "two") == _store_files(tmp_path / "one")
     names = [e["source_name"] for e in SkimStore(tmp_path / "two").manifest["matrices"]]
     assert names == ["CAR_TIME__AM", "CAR_TIME__PM", "DIST", "PT_FARE__AM", "CAR_TIME__EV", "FARE__AM"]
+
+
+# ---------------------------------------------------------------- the packed file
+def _packed(tmp_path, n=30, zones=5, name="store"):
+    """A store of n small matrices: every third coded (few values), the rest float32."""
+    rng = np.random.default_rng(7)
+    mats = {}
+    with SkimStoreWriter(tmp_path / name, np.arange(1, zones + 1)) as w:
+        for k in range(n):
+            m = rng.integers(0, 3, (zones, zones)).astype(np.float32) if k % 3 == 0 else rng.random((zones, zones))
+            mats[f"S{k}", "AM"] = m.astype(np.float32)
+            w.add(f"S{k}", "AM", m)
+            if k % 3 == 0:
+                w.encode(f"S{k}")
+    return SkimStore(tmp_path / name), mats
+
+
+def test_a_store_of_many_matrices_is_one_data_file_and_holds_one_handle(tmp_path):
+    import os
+    import sys
+
+    if not sys.platform.startswith("linux"):
+        pytest.skip("counts /proc/self/fd")
+    folder = _packed(tmp_path)[0].folder
+    assert sorted(f.name for f in folder.iterdir()) == ["manifest.json", "skims.bin", "zones.npy"]
+    before = len(os.listdir("/proc/self/fd"))
+    store = SkimStore(folder)
+    for n in store.names():
+        np.asarray(store.matrix(n, "AM")).sum()
+        store.matrix(n, "AM")
+    assert len(os.listdir("/proc/self/fd")) - before <= 2  # not one per matrix (and two for a coded one)
+
+
+def test_every_matrix_starts_on_a_boundary_and_regions_do_not_overlap(tmp_path):
+    store, mats = _packed(tmp_path)
+    data = store.manifest["data"]
+    assert data["align"] == 16384 and data["bytes"] == (store.folder / "skims.bin").stat().st_size
+    spans = []
+    for e in store.manifest["matrices"]:
+        assert e["offset"] % 16384 == 0
+        spans.append((e["offset"], e["offset"] + 25 * np.dtype(e["dtype"]).itemsize))
+        if "codes" in e:
+            assert e["values_offset"] % 64 == 0 and e["dtype"] == e["codes"]
+            spans.append((e["values_offset"], e["values_offset"] + 4 * e["distinct"]))
+    spans.sort()
+    assert all(a_end <= b_start for (_, a_end), (b_start, _) in zip(spans, spans[1:])) and spans[-1][1] <= data["bytes"]
+    for (n, p), want in mats.items():  # every cell, bit for bit, coded or not
+        assert np.array_equal(np.asarray(store.matrix(n, p)).view(np.uint32), want.view(np.uint32))
+    assert store.memory_plan()["matrices"] == len(mats)
+
+
+def test_a_view_of_the_pack_has_the_type_a_memory_mapped_file_had(tmp_path):
+    import numba
+
+    store, _ = _packed(tmp_path, n=2)
+    for kind, file in ((np.float32, "f"), (np.uint8, "u"), (np.float32, "v")):
+        np.save(tmp_path / f"{file}.npy", np.zeros((5, 5) if file != "v" else (3,), kind))
+    mapped = {k: np.load(tmp_path / f"{k}.npy", mmap_mode="r") for k in "fuv"}
+    coded = store.matrix("S0", "AM")
+    # so that the kernels compiled for the loose files still fit
+    assert numba.typeof(store.matrix("S1", "AM")) == numba.typeof(mapped["f"])
+    assert numba.typeof(coded.codes) == numba.typeof(mapped["u"])
+    assert numba.typeof(coded.values) == numba.typeof(mapped["v"])
+
+
+def test_a_half_written_store_and_an_older_format_are_refused(tmp_path):
+    import json
+
+    w = SkimStoreWriter(tmp_path / "half", [1, 2])
+    w.add("A", "AM", np.ones((2, 2)))  # never closed: no manifest
+    with pytest.raises(DataError, match="not a skim store"):
+        SkimStore(tmp_path / "half")
+    store, _ = _packed(tmp_path, n=2)
+    mf = store.folder / "manifest.json"
+    whole = json.loads(mf.read_text())
+    mf.write_text(json.dumps({k: v for k, v in whole.items() if k != "data"}))  # the layout before skims.bin
+    with pytest.raises(DataError, match="convert_omx"):
+        SkimStore(store.folder)
+    mf.write_text(json.dumps(whole))
+    (store.folder / "skims.bin").write_bytes(b"short")
+    with pytest.raises(DataError, match="bytes"):
+        SkimStore(store.folder)
+
+
+def test_a_version_over_a_packed_store_reads_its_own_matrices_and_the_stores_others(tmp_path):
+    from choicegraph.skimstore import SkimStack
+
+    base, mats = _packed(tmp_path, n=4)
+    with SkimStoreWriter(tmp_path / "version", base.zone_ids) as w:
+        w.add("S1", "AM", np.full((5, 5), 9.0))
+    stack = SkimStack(base, SkimStore(tmp_path / "version"))
+    assert (stack.matrix("S1", "AM") == 9).all()  # the version's
+    assert np.array_equal(np.asarray(stack.matrix("S0", "AM")), mats["S0", "AM"])  # the store's, coded
+    assert stack.warm({"S0", "S1"}, ["AM"]) >= 0
+
+
+def test_release_unmaps_so_that_a_deleted_version_frees_its_space(tmp_path):
+    store, _ = _packed(tmp_path, n=2)
+    store.matrix("S1", "AM")
+    store.release()
+    assert store._map is None and store._open == {}
