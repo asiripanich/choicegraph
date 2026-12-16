@@ -12,6 +12,7 @@ model: stop_frequency
 type: mnl
 unit: tours
 coefficients: stop_frequency.csv
+files: {stop_alts: stop_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
 prepare:
   derived:
     origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)

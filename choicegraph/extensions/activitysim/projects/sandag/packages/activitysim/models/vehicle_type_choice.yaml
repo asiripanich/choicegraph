@@ -10,6 +10,7 @@
 model: vehicle_type_choice
 unit: vehicles
 alternatives_from: vehicle_types
+files: {vehicle_types: vehicle_type_data.csv}   # where the table comes from: a file beside this spec
 coefficients: vehicle_type_choice.csv
 alternatives: [vehicle_type]
 utilities:

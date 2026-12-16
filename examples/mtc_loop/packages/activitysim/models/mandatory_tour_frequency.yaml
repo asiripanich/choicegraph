@@ -4,6 +4,7 @@ type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M'
 coefficients: mandatory_tour_frequency.csv
+files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
 alternatives:
 - work1
 - work2

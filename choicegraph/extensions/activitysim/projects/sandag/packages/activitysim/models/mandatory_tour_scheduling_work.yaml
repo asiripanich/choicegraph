@@ -12,6 +12,7 @@ filter: chooser.tour_type == 'work'
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
 coefficients: mandatory_tour_scheduling_work.csv
 prepare:
   python: waits.ride_hail_draws

@@ -7,6 +7,7 @@ type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
 alternatives_from: nmtf_alts
+files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
 coefficients: non_mandatory_tour_frequency.csv
 prepare:
   python: windows.person_windows

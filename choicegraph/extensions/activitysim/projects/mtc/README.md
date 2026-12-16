@@ -5,10 +5,10 @@ order, and every spec, coefficients file and constant in it is this project's ow
 
 | File | What it holds |
 |---|---|
-| `project.yaml` | Packages, seed, where the input data is (`inputs:` says which of ActivitySim's land_use, households and persons files and which alternatives files fill which table) and the skims |
+| `project.yaml` | Packages, seed, where the input data is (`inputs:` says which of ActivitySim's land_use, households and persons files) and the skims |
 | `packages/mtc/entities.yaml` | MTC's columns, and ActivitySim's annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model, with the alternatives files they use (as ActivitySim keeps them beside its configs) |
+| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model, with the alternatives files they use, each named under `files:` in the specs that read it (as ActivitySim keeps them beside its configs) |
 
 The tables and links (zones, households, persons, tours, `home_zone`, `work_zone` and
 so on) come from the activitysim extension itself.

@@ -30,6 +30,7 @@ utilities:
   - is_work1 * p.b_work * chooser.worker
   - is_work_and_school * p.b_both * chooser.worker
 coefficients: coef.csv
+files: {mtf_alts: counts.csv}
 """
 
 COUNTS = "alt,work,school\nnone,0,0\nwork1,1,0\nwork_and_school,1,1\n"
@@ -40,21 +41,12 @@ WITH = (
     "type_count: tour_type_count}, set: {tour_category: mandatory}}"
 )
 
-READ_ALTS = """    from pathlib import Path
-    from choicegraph.core.inputs import load_inputs, parse_inputs
-    entry = {"mtf_alts": {"file": "packages/travel/models/counts.csv", "number_rows": True}}
-    load_inputs(world, parse_inputs(entry, "test"), Path(__file__).parent, {})
-"""
-
-DATA = (
-    """
+DATA = """
 import polars as pl
 
 def build(world, **_):
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "worker": [1, 1, 1, 0]}))
 """
-    + READ_ALTS
-)
 
 
 def make(tmp_path, with_=WITH):
@@ -235,7 +227,6 @@ def build(world, **_):
     world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "worker": [1, 1, 1], "lead": [1, 2, 3]}))
     world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}))
 """
-        + READ_ALTS
     )
     assert not describe(root).problems
     cg = choicegraph.open(root)
@@ -440,3 +431,16 @@ def test_rows_are_numbered_within_each_choice_and_each_type():
     assert df["_last"].to_list() == [tn == tc for *_, tn, tc in expected]
     assert df["weight"].to_list() == [1.0, 1.0, 1.0, 3.0, 3.0, 3.0, 3.0]
     assert make_rows(result, np.zeros((3, 3), dtype=int), {"types": ["a", "b", "c"], "columns": cols}).height == 0
+
+
+def test_model_files_read_once_and_must_agree(tmp_path):
+    from types import SimpleNamespace
+
+    from choicegraph.core.model_files import model_files
+
+    a, b = str(tmp_path / "a.csv"), str(tmp_path / "b.csv")
+    spec = lambda files: SimpleNamespace(files=files)  # noqa: E731 - a stand-in model
+    found = model_files([("m1.yaml", spec({"a_alts": a})), ("m2.yaml", spec({"a_alts": a, "b_alts": b}))])
+    assert found == {"a_alts": (a, "m1.yaml"), "b_alts": (b, "m2.yaml")}  # a file two models name, once
+    with pytest.raises(SpecError, match=r"m2.yaml: files: reads a_alts from .*b.csv, but m1.yaml reads it from"):
+        model_files([("m1.yaml", spec({"a_alts": a})), ("m2.yaml", spec({"a_alts": b}))])
