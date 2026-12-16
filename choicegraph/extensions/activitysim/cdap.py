@@ -78,7 +78,7 @@ def _store_option(step, model, groups, where: str) -> None:
         pl.col(model.spec.group).cast(pl.Int64).alias(key), pl.col("option").cast(pl.Int64).alias(OPTION_COLUMN)
     )
     if OPTION_COLUMN in decl.entities["households"].attrs:
-        step.world.update("households", out, step.year)
+        step.world.update("households", out)
     else:
         step.attach("households", out)
 

@@ -15,9 +15,9 @@ entities:
       child3: {to: persons}
       chauf1: {to: persons}
       chauf2: {to: persons}
-      escort_outbound:      {to: escort_alts, dated: true}
-      escort_inbound:       {to: escort_alts, dated: true}
-      escort_outbound_cond: {to: escort_alts, dated: true}
+      escort_outbound:      {to: escort_alts}
+      escort_inbound:       {to: escort_alts}
+      escort_outbound_cond: {to: escort_alts}
   persons:
     key: person_id
     attrs: []
@@ -68,7 +68,7 @@ entities:
       parent_tour:  {to: tours}                # at-work subtours
       destination:  {to: zones}
       pnr_zone:     {to: zones}                # park_and_ride_lot_choice: the tour's lot
-      leg_schedule: {to: schedule_alts, dated: true}  # trip_scheduling_choice: the hours out and back with stops
+      leg_schedule: {to: schedule_alts}  # trip_scheduling_choice: the hours out and back with stops
   tour_participants:                          # who goes on each joint tour (joint_tour_participation)
     key: participant_id
     attrs: [participant_num]

@@ -65,11 +65,11 @@ def build(
     def add(entity, df):
         e = decl.entities.get(entity)
         if e is not None:
-            world.add(entity, df.select([c for c in df.columns if c in e.columns]), year)
+            world.add(entity, df.select([c for c in df.columns if c in e.columns]))
 
     def link(name, src, dst):
         if name in decl.links:
-            world.link(name, src, dst, year)
+            world.link(name, src, dst)
 
     xy, jobs, dist = _zones(rng)
     world.use_skims(_skims(dist), "zones")

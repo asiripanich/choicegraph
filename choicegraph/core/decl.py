@@ -21,7 +21,7 @@ that holds its entity and link declarations):
         key: firm_id
         attrs: [sector, employees]
         weight: true
-        links: {building: {to: buildings, dated: true}}
+        links: {building: {to: buildings}}
 
 A link is declared under the entity that holds it and named after the thing it
 points to (building, home_zone, participants for a link to many rows), so paths
@@ -74,7 +74,6 @@ class LinkDecl:
     name: str
     source: str  # from entity
     target: str  # to entity
-    dated: bool = False  # can change over time (a move, a new job)
     many: bool = False  # a source can hold several targets at once
     packages: list[str] = field(default_factory=list)
     back: str | None = None  # name of the reverse rows, seen from the target (members)
@@ -247,7 +246,7 @@ def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
 
 
 def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
-    """The links an entity declares under links:, each {to:, dated:, many:, back:}."""
+    """The links an entity declares under links:, each {to:, many:, back:}."""
     raw = body.get("links") or {}
     if not isinstance(raw, dict):
         raise SpecError(f"{pkg}.entities.{entity}.links: must map each link's name to {{to: entity, ...}}")
@@ -256,7 +255,7 @@ def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
         where = f"{pkg}.entities.{entity}.links.{name}"
         if not isinstance(b, dict) or "to" not in b:
             raise SpecError(f"{where}: needs 'to' (the entity it points to)")
-        unknown = set(b) - {"to", "dated", "many", "back"}
+        unknown = set(b) - {"to", "many", "back"}
         if unknown:
             raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
         back = b.get("back")
@@ -267,7 +266,6 @@ def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
                 str(name),
                 entity,
                 b["to"],
-                bool(b.get("dated", False)),
                 bool(b.get("many", False)),
                 [pkg],
                 str(back) if back is not None else None,
@@ -675,7 +673,7 @@ class Declarations:
             lhave = self.links.get(link.id)
             if lhave is None:
                 self.links[link.id] = LinkDecl(
-                    link.name, link.source, link.target, link.dated, link.many, list(link.packages), link.back
+                    link.name, link.source, link.target, link.many, list(link.packages), link.back
                 )
             elif (lhave.target, lhave.many) != (link.target, link.many):
                 raise SpecError(f"link {link.id!r} is declared differently in {pkg.name} and {lhave.packages}")
@@ -683,7 +681,6 @@ class Declarations:
                 raise SpecError(f"link {link.id!r}: back: is {link.back!r} in {pkg.name} but {lhave.back!r} elsewhere")
             else:
                 lhave.back = lhave.back or link.back
-                lhave.dated = lhave.dated or link.dated
                 lhave.packages.append(pkg.name)
         for m in pkg.publishes.values():
             self.measures[m.qualified] = m

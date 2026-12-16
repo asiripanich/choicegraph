@@ -110,7 +110,7 @@ def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
     early = cg.log.skims
     assert early.height and set(early["store"]) == {"in memory"}  # the skims data.py adds
     # a store with longer distances, named by project.yaml
-    base = cg.world.skims_for(2025)
+    base = cg.world.skims_for()
     with SkimStoreWriter(proj / "skims" / "city", base.zone_ids) as w:
         for name in sorted(base.names()):
             for period in base.periods():

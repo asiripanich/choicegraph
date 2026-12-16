@@ -162,7 +162,7 @@ class ModelCall:
 
         p, model = self.project, self.spec
         ctx = StepContext(p, self.package, self.step, self.year, "micro")
-        snap = p.world.snapshot(self.year)
+        snap = p.world.snapshot()
         if self._logged is not None:
             self._warn_later_columns()
         logged = None if self._logged is None else self._logged.rename({"key": self._key})
@@ -200,12 +200,12 @@ class ModelCall:
         if logged is not None:
             choosers = choosers.join(logged, on=self._key, how="semi", maintain_order="left")
         if m.chooser_filter:
-            choosers = choosers.filter(cexpr.to_polars(cexpr.parse(m.chooser_filter), year))
+            choosers = choosers.filter(cexpr.to_polars(cexpr.parse(m.chooser_filter)))
         if m.alt_filter:
-            alts = alts.filter(cexpr.to_polars(cexpr.parse(m.alt_filter), year))
+            alts = alts.filter(cexpr.to_polars(cexpr.parse(m.alt_filter)))
         if not alts.height:
             raise DataError(f"{m.name}: no {m.alternatives} pass the filter {m.alt_filter!r} in {year}")
-        alts = _with_measures(m.name, m.measures, alts, m.alternatives, self.project.world, year)
+        alts = _with_measures(m.name, m.measures, alts, m.alternatives, self.project.world)
         data = snap.context(m.chooser, choosers=choosers, alternatives=m.alternatives, alt_table=alts, table=ctx.table)
         return data, choosers, alts
 

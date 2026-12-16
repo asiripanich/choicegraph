@@ -21,12 +21,12 @@ def test_project_runs_every_package_and_logs_every_model(city):
     models = set(city.log.frame["model"].unique())
     assert models == {"household_move", "residential_location", "firm_relocation", "firm_location", "tour_mode"}
     assert set(city.log.frame["year"].unique()) == {YEAR}
-    assert city.world.measure("travel.logsum", YEAR)["_year"][0] == YEAR  # published by travel, read by the others
+    assert city.world.measure("travel.logsum").height > 0  # published by travel, read by the others
 
 
 def test_link_step_moves_choosers(city):
     chosen = city.log.view("firm_location", year=YEAR)
-    firms = city.world.snapshot(YEAR).table("firms").select("firm_id", "building")
+    firms = city.world.snapshot().table("firms").select("firm_id", "building")
     joined = chosen.join(firms, left_on="key", right_on="firm_id")
     assert joined.height == chosen.height > 0
     assert (joined["firm_location"] == joined["building"]).all()
@@ -44,7 +44,7 @@ def test_explain_names_reasons(city):
     assert e.count == q.frame.height
     assert e.text.startswith(f"{e.count:,.0f} firms made the firm_location choice; top reasons:")
     assert {"access", "rent"} <= set(e.terms["term"].to_list())
-    zone = city.world.snapshot(YEAR).table("buildings").select("bldg_id", "zone")
+    zone = city.world.snapshot().table("buildings").select("bldg_id", "zone")
     picked = q.frame.join(zone, left_on="option", right_on="bldg_id")
     top = picked["zone"].mode()[0]
     assert (

@@ -1,19 +1,18 @@
-"""The world: entities, links and published measures, all dated.
+"""The world: entities, links and published measures, in one state.
 
-Time is a column. Every entity row is a version valid from one year
-(inclusive) to another (exclusive), and so is every link. A snapshot for a
-year is the set of versions valid in that year, so a 2026 travel run reads the
-2026 population the demographic model wrote, and nothing is rewritten in
-place: a move is a closed link plus a new one, a rent rise is a new version of
-the building row. Only changed rows are stored, which keeps a 15-year run
-close to the size of one year.
+A run is one year, so the world holds one version of every table and no history. An
+entity's stored frame has its key, its attributes, its weight and one Int64 column per
+one-target link it declares (the target's key; null: no target). Links to many rows are
+kept as source and target pairs. A write that changes a column makes a new frame that
+shares every column it did not write, so `checkpoint` holds old frames without copying
+them, and an update never moves a row.
 
-    world.add("firms", df, year=2026)
-    world.link("firms.building", firm_ids, bldg_ids, year=2026)   # closes the old link
-    world.update("buildings", df_with_new_price, year=2031)
-    world.remove("persons", dead_ids, year=2031)              # also ends their links
-    snap = world.snapshot(2031)
-    snap.table("buildings")     # attrs + links as columns + derived attrs, as of 2031
+    world.add("firms", df)
+    world.link("firms.building", firm_ids, bldg_ids)       # sets the column; a move overwrites it
+    world.update("buildings", df_with_new_price)           # rows keep their place
+    world.remove("persons", dead_ids)                      # also nulls and drops the links to them
+    snap = world.snapshot()
+    snap.table("buildings")     # attrs + links as columns + derived attrs
     snap.context("tours")       # a DataContext for the choice engine
 """
 
@@ -39,12 +38,10 @@ from . import expr as cexpr
 from .catalog import EVERY_YEAR, SkimCatalog, SkimSource
 from .decl import WEIGHT, Declarations
 
-FOREVER = 2**31 - 1
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000
 KEY_ROWS = 100
 _PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
-_FROM, _TO = "_from", "_to"
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 
 
@@ -128,10 +125,13 @@ def _stack(frames: list[pl.DataFrame]) -> pl.DataFrame:
     return pl.concat(frames, how="vertical_relaxed", rechunk=True)
 
 
-def _drop_never_valid(df: pl.DataFrame) -> pl.DataFrame:
-    """Without the versions closed in the year they began (_to == _from): valid in no year, so
-    never read. A table with none comes back as it was, so a view of it need not filter."""
-    return df.filter(pl.col(_FROM) < pl.col(_TO))
+def _wider(old: pl.Series, new: pl.Series) -> pl.DataType:
+    """The type that holds both, as stacking the two columns would give (an all-null column
+    takes the other's type; an integer and a float give a float)."""
+    if old.dtype == new.dtype:
+        return old.dtype
+    both = [pl.DataFrame({"x": old.head(0)}), pl.DataFrame({"x": new.head(0)})]
+    return pl.concat(both, how="vertical_relaxed")["x"].dtype
 
 
 class World:
@@ -144,6 +144,9 @@ class World:
         self.decl = decl
         self._streams = streams or RandomStreams(0)
         self.skim_catalog = SkimCatalog()  # year -> skims; project.yaml's skims: fills it
+        # TEMPORARY: the skim catalog is still keyed by year. The project sets this from base_year
+        # and only skims_for reads it. The year-out-of-the-plumbing step removes it.
+        self.year = 0
         if skims is not None:
             self.use_skims(skims, zones)
         self.zones = zones
@@ -151,11 +154,11 @@ class World:
         self._links: dict[str, pl.DataFrame] = {}
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
-        self._snapshots: dict[int, Snapshot] = {}
+        self._snapshot: Snapshot | None = None
         # Derived columns outlive a snapshot: each is kept with the version of every table
         # column and link it read, and worked out again only when one of those has changed.
         self._versions: dict[str, int] = {}
-        self._derived: dict[tuple[str, str], tuple] = {}  # (entity, column) -> year, stamp, skims, values
+        self._derived: dict[tuple[str, str], tuple] = {}  # (entity, column) -> stamp, skims, values
         self._reads: dict[tuple[str, str], frozenset[str]] = {}
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
@@ -169,9 +172,9 @@ class World:
         self.skim_catalog.add(year, SkimSource(skims=skims))
         self.zones = zones
 
-    def skims_for(self, year: int) -> Skims | None:
-        """The skims a model reads in `year`: the catalog's latest entry at or before it."""
-        return self.skim_catalog.for_year(year)
+    def skims_for(self) -> Skims | None:
+        """The skims a model reads: the catalog's latest entry at or before the run's year."""
+        return self.skim_catalog.for_year(self.year)
 
     @property
     def skims(self):
@@ -247,7 +250,7 @@ class World:
     def _changed(self, *what: str) -> None:
         """what: the columns (persons.age), rows (rows:persons) and links (link:persons.household)
         written. Name everything written: derived columns that read none of it are kept."""
-        self._snapshots.clear()
+        self._snapshot = None
         for w in what:
             self._versions[w] = self._versions.get(w, 0) + 1
 
@@ -325,26 +328,27 @@ class World:
             raise DataError(f"{name}: key {e.key!r} has duplicates")
         return df.with_columns(pl.col(e.key).cast(pl.Int64))
 
-    def add(self, name: str, df: pl.DataFrame, year: int) -> None:
-        """New entities, valid from `year`. Rows added again in the year they were first
-        added replace the earlier ones, with their links: a step that runs again in a year
-        (a loop's next iteration, a re-run) makes the same rows with the same keys."""
+    def _link_columns(self, name: str) -> list[str]:
+        return [link.name for link in self.decl.one_links(name)]
+
+    def add(self, name: str, df: pl.DataFrame) -> None:
+        """New entities. Rows added again replace the earlier ones, with their links (the
+        links to them from other tables go too): a step that runs again (a loop's next
+        iteration, a re-run) makes the same rows with the same keys. The new rows go last,
+        and their one-target links are null until `link` sets them."""
         e = self._entity(name)
         df = self._conform(name, df, partial=False)
+        df = df.with_columns([pl.lit(None, pl.Int64).alias(c) for c in self._link_columns(name)])
         current = self._rows.get(name)
-        if current is not None:
-            alive = current.filter((pl.col(_TO) > year) & pl.col(e.key).is_in(df[e.key].implode()))
-            older = alive.filter(pl.col(_FROM) < year)
-            if older.height:
-                raise DataError(f"{name}: {older.height} keys already exist, e.g. {older[e.key][:3].to_list()}")
-            if alive.height:
-                self.remove(name, alive[e.key].to_numpy(), year)
+        if current is not None and current.height and df.height:
+            again = current.filter(pl.col(e.key).is_in(df[e.key].implode()))
+            if again.height:
+                self.remove(name, again[e.key].to_numpy())
                 current = self._rows[name]
-        rows = df.with_columns(pl.lit(year, pl.Int32).alias(_FROM), pl.lit(FOREVER, pl.Int32).alias(_TO))
-        self._rows[name] = _stack([rows] if current is None else [current, rows])
+        self._rows[name] = _stack([df] if current is None else [current, df])
         if df.height:
             self._max_key[name] = max(self._max_key.get(name, 0), int(df[e.key].max()))
-        self._changed(f"rows:{name}")
+        self._changed(f"rows:{name}", *self._touching(name))
 
     def new_keys(self, name: str, n: int | None = None, *, parents=None, ordinals=None, maker: int = 0) -> np.ndarray:
         """Keys for new entities.
@@ -367,63 +371,88 @@ class World:
             raise DataError(f"{name}: new_keys was asked for {n} keys and given {len(keys)} parents")
         return keys
 
-    def update(self, name: str, df: pl.DataFrame, year: int) -> None:
-        """New versions of existing entities from `year`; columns not in df keep their values."""
+    def _touching(self, name: str) -> list[str]:
+        """The stamps of the links that start or end at an entity."""
+        return [f"link:{n}" for n, k in self.decl.links.items() if name in (k.source, k.target)]
+
+    def _put(self, name: str, df: pl.DataFrame, what: str) -> None:
+        """Set the columns of df (after its key) for the rows with its keys. Rows keep their
+        places and the new frame shares every column that is not written. A key with no row
+        is an error. A column takes the type that holds its old and new values."""
+        e = self._entity(name)
+        rows = self._rows[name]
+        columns = [c for c in df.columns if c != e.key]
+        aligned = df.height == rows.height and df[e.key].equals(rows[e.key])  # every row, in order
+        if not aligned:
+            keyed = pl.DataFrame({e.key: rows[e.key]}).join(
+                df.with_columns(pl.lit(True).alias("_hit")), on=e.key, how="left", maintain_order="left"
+            )
+            hit = keyed["_hit"].fill_null(False)
+            if int(hit.sum()) != df.height:
+                raise DataError(f"{name}: {df.height - int(hit.sum())} keys to {what} have no row")
+        out = []
+        for c in columns:
+            old, fresh = rows[c], (df[c] if aligned else keyed[c])
+            wider = _wider(old, fresh)
+            fresh = fresh if fresh.dtype == wider else fresh.cast(wider)
+            if not aligned:
+                fresh = fresh.zip_with(hit, old if old.dtype == wider else old.cast(wider))
+            out.append(fresh.alias(c))
+        self._rows[name] = rows.with_columns(out)
+
+    def update(self, name: str, df: pl.DataFrame) -> None:
+        """Set columns of existing entities; columns not in df keep their values and rows keep
+        their places. A key with no row is an error."""
         e = self._entity(name)
         df = self._conform(name, df, partial=True)
         if not df.height and name not in self._rows:
             return  # a model with no choosers, over a table nothing was ever added to
-        rows = self._rows[name]
-        keys = df[e.key].implode()
-        active = (pl.col(_FROM) <= year) & (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)
-        current = rows.filter(active)
-        if current.height != df.height:
-            raise DataError(f"{name}: {df.height - current.height} keys to update are not alive in {year}")
-        new = current.drop([c for c in df.columns if c != e.key]).join(df, on=e.key, how="left")
-        new = new.select(rows.columns).with_columns(pl.lit(year, pl.Int32).alias(_FROM))
-        # close the old versions; a version that started this year is replaced instead
-        rows = rows.filter(~(active & (pl.col(_FROM) == year)))
-        rows = rows.with_columns(pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
-        before = self._rows[name][e.key]
-        self._rows[name] = _stack([rows, new])
-        moved = [] if before.equals(self._rows[name][e.key]) else [f"rows:{name}"]  # rows changed or changed order
-        self._changed(*(f"{name}.{c}" for c in df.columns if c != e.key), *moved)
+        if name not in self._rows:
+            raise DataError(f"{name}: {df.height} keys to update have no row; nothing was added to it")
+        if not df.height:
+            return
+        self._put(name, df, "update")
+        self._changed(*(f"{name}.{c}" for c in df.columns if c != e.key))
 
-    def remove(self, name: str, keys, year: int) -> None:
-        """End entities (a death, a demolition) and every link that touches them."""
+    def remove(self, name: str, keys) -> None:
+        """Remove entities (a death, a demolition) and every link that touches them: the links
+        to them from other rows become null, and pairs of links to many rows go."""
         e = self._entity(name)
-        keys = pl.Series(np.asarray(keys, dtype=np.int64)).implode()
-        rows = self._rows[name]
-        active = (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)
-        self._rows[name] = _drop_never_valid(
-            rows.with_columns(pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
-        )
+        rows = self._rows.get(name)
+        if rows is None:
+            return
+        keys = pl.Series(np.asarray(keys, dtype=np.int64))
+        gone = rows[e.key].is_in(keys.implode())
+        if not gone.any():
+            return
+        dead = rows.filter(gone)[e.key]
+        self._rows[name] = rows.filter(~gone)
         for lname, link in self.decl.links.items():
-            if lname not in self._links:
-                continue
-            cond = None
-            if link.source == name:
-                cond = pl.col("source").is_in(keys)
-            if link.target == name:
-                t = pl.col("target").is_in(keys)
-                cond = t if cond is None else (cond | t)
-            if cond is not None:
-                lf = self._links[lname]
-                self._links[lname] = _drop_never_valid(
-                    lf.with_columns(
-                        pl.when(cond & (pl.col(_TO) > year))
-                        .then(pl.lit(year, pl.Int32))
-                        .otherwise(pl.col(_TO))
-                        .alias(_TO)
+            if link.many:
+                pairs = self._links.get(lname)
+                if pairs is None:
+                    continue
+                drop = None
+                if link.source == name:
+                    drop = pairs["source"].is_in(dead.implode())
+                if link.target == name:
+                    t = pairs["target"].is_in(dead.implode())
+                    drop = t if drop is None else (drop | t)
+                if drop is not None and drop.any():
+                    self._links[lname] = pairs.filter(~drop)
+            elif link.target == name and link.source in self._rows:
+                table = self._rows[link.source]
+                pointing = table[link.name].is_in(dead.implode())
+                if pointing.any():
+                    self._rows[link.source] = table.with_columns(
+                        pl.when(~pointing).then(table[link.name]).otherwise(None).alias(link.name)
                     )
-                )
-        self._changed(
-            f"rows:{name}", *(f"link:{n}" for n, k in self.decl.links.items() if name in (k.source, k.target))
-        )
+        self._changed(f"rows:{name}", *self._touching(name))
 
-    def link(self, name: str, sources, targets, year: int) -> None:
-        """Start links from `year`; `name` is the link's entity and name, persons.household.
-        For a one-target link the source's current link is closed first (a move, a new job)."""
+    def link(self, name: str, sources, targets) -> None:
+        """Set links; `name` is the link's entity and name, persons.household. A one-target link
+        overwrites the source's target (a move, a new job); a link to many rows adds pairs.
+        A source with no row is an error."""
         decl = self.decl.links.get(name)
         if decl is None:
             raise DataError(
@@ -433,48 +462,50 @@ class World:
         targets = np.asarray(targets, dtype=np.int64)
         if sources.shape != targets.shape:
             raise DataError(f"link {name}: {len(sources)} sources but {len(targets)} targets")
-        current = self._links.get(name)
-        if not decl.many:
+        if not len(sources):
+            return
+        key = self._entity(decl.source).key
+        if decl.many:
+            have = self._rows.get(decl.source)
+            if have is None or not bool(pl.Series(sources).is_in(have[key].implode()).all()):
+                raise DataError(f"link {name}: a source has no row in {decl.source}")
+            pairs = pl.DataFrame({"source": sources, "target": targets})
+            current = self._links.get(name)
+            self._links[name] = _stack([pairs] if current is None else [current, pairs])
+        else:
             if len(np.unique(sources)) != len(sources):
                 raise DataError(f"link {name}: a source is linked twice in one call, but it allows one target")
-            if current is not None:
-                src = pl.Series(sources).implode()
-                open_ = (pl.col(_TO) > year) & pl.col("source").is_in(src)
-                if not decl.dated and current.filter(open_ & (pl.col(_FROM) < year)).height:
-                    raise DataError(
-                        f"link {name} is not dated, so it cannot change after it is set; declare it with dated: true"
-                    )
-                current = current.filter(~(open_ & (pl.col(_FROM) == year)))
-                current = current.with_columns(
-                    pl.when(open_).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO)
-                )
-        new = pl.DataFrame(
-            {
-                "source": sources,
-                "target": targets,
-                _FROM: np.full(len(sources), year, np.int32),
-                _TO: np.full(len(sources), FOREVER, np.int32),
-            }
-        )
-        self._links[name] = _stack([new] if current is None else [current, new])
+            if decl.source not in self._rows:
+                raise DataError(f"link {name}: {decl.source} has no rows, so the sources have none")
+            self._put(decl.source, pl.DataFrame({key: sources, decl.name: targets}), f"link in {name}")
         self._changed(f"link:{name}")
 
-    def unlink(self, name: str, sources, year: int) -> None:
-        if name not in self._links:
-            return
-        src = pl.Series(np.asarray(sources, dtype=np.int64)).implode()
-        lf = self._links[name]
-        self._links[name] = _drop_never_valid(
-            lf.with_columns(
-                pl.when((pl.col(_TO) > year) & pl.col("source").is_in(src))
-                .then(pl.lit(year, pl.Int32))
-                .otherwise(pl.col(_TO))
-                .alias(_TO)
+    def unlink(self, name: str, sources) -> None:
+        """Take away the links of these sources: a one-target link becomes null, and a link to
+        many rows loses its pairs. A source with no row or no link is left as it is."""
+        decl = self.decl.links.get(name)
+        if decl is None:
+            raise DataError(f"link {name!r} is not declared")
+        sources = pl.Series(np.asarray(sources, dtype=np.int64))
+        if decl.many:
+            pairs = self._links.get(name)
+            if pairs is None:
+                return
+            self._links[name] = pairs.filter(~pairs["source"].is_in(sources.implode()))
+        else:
+            rows = self._rows.get(decl.source)
+            if rows is None:
+                return
+            key = self._entity(decl.source).key
+            drop = rows[key].is_in(sources.implode())
+            if not drop.any():
+                return
+            self._rows[decl.source] = rows.with_columns(
+                pl.when(~drop).then(rows[decl.name]).otherwise(None).alias(decl.name)
             )
-        )
         self._changed(f"link:{name}")
 
-    def publish(self, measure: str, df: pl.DataFrame, year: int) -> None:
+    def publish(self, measure: str, df: pl.DataFrame) -> None:
         """A measure other packages read, such as travel.logsum by zone and purpose."""
         m = self.decl.measures.get(measure)
         if m is None:
@@ -483,42 +514,22 @@ class World:
         missing = [c for c in need if c not in df.columns]
         if missing:
             raise DataError(f"measure {measure}: columns {missing} missing")
-        df = df.select(need).with_columns(pl.lit(year, pl.Int32).alias("_year"), pl.col("key").cast(pl.Int64))
-        old = self._measures.get(measure)
-        if old is not None:
-            old = old.filter(pl.col("_year") != year)
-        self._measures[measure] = df if old is None else pl.concat([old, df], how="vertical_relaxed")
+        self._measures[measure] = df.select(need).with_columns(pl.col("key").cast(pl.Int64))
         self._changed()
 
-    def measure(self, measure: str, year: int) -> pl.DataFrame | None:
-        """The latest values published in or before `year` (None if there are none)."""
-        df = self._measures.get(measure)
-        if df is None:
-            return None
-        df = df.filter(pl.col("_year") <= year)
-        if not df.height:
-            return None
-        return df.filter(pl.col("_year") == df["_year"].max())
+    def measure(self, measure: str) -> pl.DataFrame | None:
+        """The values last published (None if there are none)."""
+        return self._measures.get(measure)
 
     # ---------------------------------------------------------------- reads
-    def snapshot(self, year: int) -> "Snapshot":
-        snap = self._snapshots.get(year)
-        if snap is None:
-            snap = self._snapshots[year] = Snapshot(self, year)
-        return snap
-
-    def history(self, name: str) -> pl.DataFrame:
-        """Every version of an entity, with its _from and _to years."""
-        return self._rows[name]
-
-    def link_history(self, name: str) -> pl.DataFrame:
-        return self._links.get(
-            name, pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64, _FROM: pl.Int32, _TO: pl.Int32})
-        )
+    def snapshot(self) -> "Snapshot":
+        if self._snapshot is None:
+            self._snapshot = Snapshot(self)
+        return self._snapshot
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path, reuse: Any = None) -> None:
-        """Every version of every entity, link and measure, one parquet file each.
+        """Every entity (with its one-target links as columns), many-link and measure, one parquet file each.
         Skims are inputs and are not saved. reuse (core.checkpoints.Reuse): a table the checkpoint
         before saved and a step did not replace is linked to its file, not written again."""
         folder = Path(folder)
@@ -542,7 +553,7 @@ class World:
         return world
 
     def memory(self) -> dict[str, int]:
-        """Bytes held per table: versions are stored once, not per year."""
+        """Bytes held per table."""
         out = {f"entity:{k}": int(v.estimated_size()) for k, v in self._rows.items()}
         out.update({f"link:{k}": int(v.estimated_size()) for k, v in self._links.items()})
         out.update({f"measure:{k}": int(v.estimated_size()) for k, v in self._measures.items()})
@@ -582,7 +593,6 @@ def relations_of(decl: Declarations, chooser: str) -> dict[str, tuple[str, str]]
 @dataclass
 class Snapshot:
     world: World
-    year: int
 
     def __post_init__(self) -> None:
         self._tables: dict[str, pl.DataFrame] = {}
@@ -590,23 +600,34 @@ class Snapshot:
         self._counted: dict[tuple[str, str], pl.Series] = {}  # (entity, aggregate's text): worked out together
         self._building: set[tuple[str, str]] = set()  # (entity, derived column) being worked out
 
-    def _active(self, df: pl.DataFrame) -> pl.DataFrame:
-        """The versions valid in this year, without their years. Where every version is (a run
-        of one year), the view is the stored columns themselves: nothing is filtered or copied."""
-        if df.height and cast(int, df[_FROM].max()) <= self.year < cast(int, df[_TO].min()):
-            return df.drop(_FROM, _TO)
-        return df.filter((pl.col(_FROM) <= self.year) & (pl.col(_TO) > self.year)).drop(_FROM, _TO)
-
     def links(self, name: str) -> pl.DataFrame:
-        return self._active(self.world.link_history(name))
+        """Source and target of a link: from the source's column for a one-target link (rows
+        with no target left out), from the stored pairs for a link to many rows."""
+        link = self.world.decl.links.get(name)
+        if link is None:
+            raise DataError(f"link {name!r} is not declared")
+        if link.many:
+            pairs = self.world._links.get(name)
+            return pairs if pairs is not None else pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64})
+        rows = self.world._rows.get(link.source)
+        if rows is None:
+            return pl.DataFrame(schema={"source": pl.Int64, "target": pl.Int64})
+        key = self.world._entity(link.source).key
+        return rows.select(pl.col(key).alias("source"), pl.col(link.name).alias("target")).drop_nulls("target")
 
-    def raw(self, name: str) -> pl.DataFrame:
-        """The entity's live rows; before any row is added, its columns have no type yet, so
-        formulas over them (count(vehicles, body == 'Van')) work on strings and numbers alike."""
+    def _stored(self, name: str) -> pl.DataFrame:
+        """The entity's stored frame as it is: key, attributes, weight and its links as columns.
+        Before any row is added, its columns have no type yet, so formulas over them
+        (count(vehicles, body == 'Van')) work on strings and numbers alike."""
         if name not in self.world._rows:
             e = self.world._entity(name)
-            return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Null for a in e.attrs}, WEIGHT: pl.Float64})
-        return self._active(self.world._rows[name])
+            links = {c: pl.Int64 for c in self.world._link_columns(name)}
+            return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Null for a in e.attrs}, WEIGHT: pl.Float64, **links})
+        return self.world._rows[name]
+
+    def raw(self, name: str) -> pl.DataFrame:
+        """The entity's rows: its key, attributes and weight, without the link columns."""
+        return self._stored(name).drop(self.world._link_columns(name))
 
     def table(self, name: str) -> pl.DataFrame:
         """Attributes, one-target links as columns (the target key) and derived attributes."""
@@ -632,11 +653,7 @@ class Snapshot:
             return self._tables[name]
         e = self.world._entity(name)
         if name not in self._partial:
-            df = self.raw(name)
-            for link in self.world.decl.one_links(name):
-                lf = self.links(link.id).select(pl.col("source").alias(e.key), pl.col("target").alias(link.name))
-                df = df.join(lf, on=e.key, how="left", maintain_order="left")
-            self._partial[name] = df
+            self._partial[name] = self._stored(name)  # as stored: no filter, no join, no copy
         have = set(self._partial[name].columns)
         kept = [k for d in sorted(set(need) & set(e.derived) - have) if (k := self._kept(name, d)) is not None]
         if kept:
@@ -650,8 +667,8 @@ class Snapshot:
         found = self.world._derived.get((name, d))
         if found is None or (name, d) in self._building:
             return None
-        year, stamp, skims, values = found
-        same = year == self.year and skims is self.world.skims_for(self.year) and stamp == self.world._stamp(name, d)
+        stamp, skims, values = found
+        same = skims is self.world.skims_for() and stamp == self.world._stamp(name, d)
         return values if same else None
 
     def _derive(self, name: str, d: str) -> None:
@@ -670,12 +687,7 @@ class Snapshot:
             self._partial[name] = self._partial[name].with_columns(values.alias(d))
             world = self.world
             if world._wanted is None or (name, d) in world._wanted:
-                world._derived[name, d] = (
-                    self.year,
-                    world._stamp(name, d),
-                    world.skims_for(self.year),
-                    values.alias(d),
-                )
+                world._derived[name, d] = (world._stamp(name, d), world.skims_for(), values.alias(d))
         finally:
             self._building.discard((name, d))
 
@@ -693,7 +705,7 @@ class Snapshot:
                 df = df.with_columns(self._counted[name, col].alias(col))
         for p in sorted(cexpr.paths(tree)):
             df = df.with_columns(self.path_values(name, df, p).alias(p))
-        value = cexpr.to_polars(tree, self.year, self.world.skims_for(self.year))
+        value = cexpr.to_polars(tree, self.world.skims_for())
         return df.with_columns(value.alias("_value"))["_value"]
 
     def _aggregate_with_others(self, name: str, agg: ast.Call) -> None:
@@ -741,11 +753,11 @@ class Snapshot:
             pairs = rows.select(pl.col(rkey), pl.col(link.name).alias("_owner"))
         for p in sorted({p for inner in inners if inner is not None for p in cexpr.paths(inner)}):
             rows = rows.with_columns(self.path_values(related, rows, p).alias(p))
-        skims = self.world.skims_for(self.year)
+        skims = self.world.skims_for()
         rows = rows.select(
             rkey,
             *[
-                (pl.lit(True) if inner is None else cexpr.to_polars(inner, self.year, skims)).alias(f"_v{i}")
+                (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims)).alias(f"_v{i}")
                 for i, inner in enumerate(inners)
             ],
         )
@@ -831,6 +843,4 @@ class Snapshot:
         if alt_table is not None:
             tables[zones] = alt_table
         ids = {n: decl.entities[n].key for n in tables}
-        return DataContext(
-            tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world.skims_for(self.year), zones
-        )
+        return DataContext(tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world.skims_for(), zones)

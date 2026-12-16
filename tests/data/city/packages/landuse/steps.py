@@ -32,4 +32,4 @@ def post_rents(step, result):
     )
     b = b.filter((pl.col("new_price") - pl.col("price")).abs() > 1e-9)
     if b.height:
-        step.world.update("buildings", b.select("bldg_id", pl.col("new_price").alias("price")), step.year)
+        step.world.update("buildings", b.select("bldg_id", pl.col("new_price").alias("price")))

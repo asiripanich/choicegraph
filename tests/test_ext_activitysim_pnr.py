@@ -25,7 +25,7 @@ from choicegraph import Skims
 def build(world, year, **_):
     zones = [1, 2, 3, 4, 5]
     world.add("zones", pl.DataFrame({"zone_id": zones, "pnr_spaces": [10, 10, 0, 0, 0],
-        "pnr_lot_full": [0, 1, 0, 0, 0], "pnr_eligible": [False, False, False, False, True]}), year)
+        "pnr_lot_full": [0, 1, 0, 0, 0], "pnr_eligible": [False, False, False, False, True]}))
     drive, transit = np.full((5, 5), 50.0), np.full((5, 5), 50.0)
     for (o, d), v in {(3, 1): 2, (3, 2): 6, (4, 1): 7, (4, 2): 1}.items():
         drive[o - 1, d - 1] = drive[d - 1, o - 1] = v
@@ -34,9 +34,9 @@ def build(world, year, **_):
     world.use_skims(Skims(zones, {("DRIVE_TIME", "AM"): drive, ("TRANSIT_TIME", "AM"): transit}), "zones")
     n = 4000
     tours = list(range(1, n + 1))
-    world.add("tours", pl.DataFrame({"tour_id": tours, "period": ["AM"] * n}), year)
-    world.link("tours.origin", tours, [3, 4] * (n // 2), year)
-    world.link("tours.destination", tours, [5] * (n // 2) + [4] * (n // 2), year)
+    world.add("tours", pl.DataFrame({"tour_id": tours, "period": ["AM"] * n}))
+    world.link("tours.origin", tours, [3, 4] * (n // 2))
+    world.link("tours.destination", tours, [5] * (n // 2) + [4] * (n // 2))
 """
 
 SPEC = """

@@ -30,7 +30,7 @@
   <text class="cg-sub" x="518" y="329">extensions/aequilibrae: roads</text>
   <rect class="cg-box" x="40" y="392" width="216" height="104" rx="10"/>
   <text class="cg-name" x="54" y="417">World store</text>
-  <text class="cg-sub" x="54" y="437">core/store.py: dated tables</text>
+  <text class="cg-sub" x="54" y="437">core/store.py: the tables</text>
   <text class="cg-sub" x="54" y="453">core/decl.py: entities, links</text>
   <text class="cg-sub" x="54" y="469">core/expr.py: derived columns</text>
   <rect class="cg-box" x="272" y="392" width="216" height="104" rx="10"/>

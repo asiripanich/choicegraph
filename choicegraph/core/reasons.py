@@ -164,7 +164,7 @@ def _linked(world: World, year: int, entity: str, hops: list[str]) -> tuple[np.n
     """Every row of entity in year, with the key it reaches through the links in hops."""
     # columns(..., set()) has the links but no derived columns: those may read skims,
     # which a saved run does not have
-    snap = world.snapshot(year)
+    snap = world.snapshot()
     decl = world.decl
     key = decl.entities[entity].key
     t = snap.columns(entity, set())

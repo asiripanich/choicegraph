@@ -2,8 +2,8 @@
 
 Four ideas carry everything else:
 
-- [Entities, links and time](entities.md): what the world holds, and how its rows are
-  joined and dated.
+- [Entities and links](entities.md): what the world holds (one state of every table),
+  and how its rows are joined.
 - [The choice log](choice-log.md): one record of every choice, which every output
   and explanation reads.
 - [Packages and extensions](packages.md): how a model system is split into parts

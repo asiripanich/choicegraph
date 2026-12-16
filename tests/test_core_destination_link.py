@@ -24,8 +24,8 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("zones", pl.DataFrame({"zone_id": [11, 12, 13], "jobs": [0.0, 1.0, 50.0]}), year)
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [40, 41, 9, 30]}), year)
+    world.add("zones", pl.DataFrame({"zone_id": [11, 12, 13], "jobs": [0.0, 1.0, 50.0]}))
+    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [40, 41, 9, 30]}))
 """
 
 
@@ -44,7 +44,7 @@ def make(tmp_path, step):
 def test_link_moves_each_chooser_to_the_chosen_zone(tmp_path):
     cg = choicegraph.open(make(tmp_path, "    link: work_zone\n"))
     cg.run("travel", 2025)
-    zones = cg.world.snapshot(2025).table("persons").sort("person_id")["work_zone"].to_list()
+    zones = cg.world.snapshot().table("persons").sort("person_id")["work_zone"].to_list()
     assert zones == [13, 13, 13, 13]  # 50 jobs outweigh 1: every draw lands in zone 13
     frame = cg.log.frame.filter(pl.col("model") == "work_place")
     assert frame["option"].to_list() == [13, 13, 13, 13]

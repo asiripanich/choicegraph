@@ -37,5 +37,5 @@ def nearest_station(ctx) -> None:
     d = skims.block(str(how["skim"]), how.get("period"), skims.positions(ids), skims.positions(stations))
     at = d.argmin(axis=1)
     distance = d[np.arange(len(ids)), at].astype(np.float64)
-    ctx.world.update("zones", pl.DataFrame({key: ids, "dist_to_external_zone": distance}), ctx.year)
-    ctx.world.link("zones.closest_external_zone", ids, stations[at], ctx.year)
+    ctx.world.update("zones", pl.DataFrame({key: ids, "dist_to_external_zone": distance}))
+    ctx.world.link("zones.closest_external_zone", ids, stations[at])

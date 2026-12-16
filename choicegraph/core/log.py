@@ -554,7 +554,7 @@ class LogQuery:
             info = self.log.models[model]
             if info.alternatives is None:
                 raise ValueError(f"{model}: options are named alternatives, so chosen_{attr} does not apply")
-            t = world.snapshot(int(year)).table(info.alternatives)
+            t = world.snapshot().table(info.alternatives)
             key = world.decl.entities[info.alternatives].key
             if attr not in t.columns:
                 raise KeyError(f"{info.alternatives} has no attribute {attr!r}")

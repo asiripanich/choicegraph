@@ -43,8 +43,8 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("zones", pl.DataFrame({"zone_id": [1, 2], "jobs": [10.0, 10.0], "fare": [0.0, 3.0]}), year)
-    world.add("persons", pl.DataFrame({"person_id": list(range(1, 2001)), "age": [30] * 2000}), year)
+    world.add("zones", pl.DataFrame({"zone_id": [1, 2], "jobs": [10.0, 10.0], "fare": [0.0, 3.0]}))
+    world.add("persons", pl.DataFrame({"person_id": list(range(1, 2001)), "age": [30] * 2000}))
 """
 
 

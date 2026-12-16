@@ -29,4 +29,4 @@ def read_links(world, year: int, path: str | Path, zones=None, centroids: tuple[
         for node in ("from_node", "to_node"):
             other_zone = pl.col(node).is_between(*centroids) & ~pl.col(node).is_in(list(zones))
             df = df.filter(~other_zone)
-    world.add("links", df.select([c for c in df.columns if c in columns]), year)
+    world.add("links", df.select([c for c in df.columns if c in columns]))

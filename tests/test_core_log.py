@@ -16,16 +16,16 @@ def world(tmp_path):
     (root / "package.yaml").write_text("""package: p
 entities:
   zones: {key: zone_id, attrs: [cbd]}
-  buildings: {key: bldg_id, attrs: [rent], links: {zone: {to: zones, dated: true}}}
+  buildings: {key: bldg_id, attrs: [rent], links: {zone: {to: zones}}}
   firms: {key: firm_id}
   tours: {key: tour_id}
 """)
     decl = Declarations()
     decl.add(load_package(root))
     w = World(decl)
-    w.add("zones", pl.DataFrame({"zone_id": [1, 2], "cbd": [True, False]}), 2025)
-    w.add("buildings", pl.DataFrame({"bldg_id": [10, 11, 12], "rent": [5.0, 4.0, 3.0]}), 2025)
-    w.link("buildings.zone", [10, 11, 12], [1, 1, 2], 2025)
+    w.add("zones", pl.DataFrame({"zone_id": [1, 2], "cbd": [True, False]}))
+    w.add("buildings", pl.DataFrame({"bldg_id": [10, 11, 12], "rent": [5.0, 4.0, 3.0]}))
+    w.link("buildings.zone", [10, 11, 12], [1, 1, 2])
     return w
 
 
@@ -187,7 +187,7 @@ def test_chosen_attribute_reads_the_world_as_of_the_year(world):
         alternatives="buildings",
     )
     assert log.where(model="firm_location", year=2026, chosen_zone=1).frame["key"].to_list() == [1, 2]
-    world.link("buildings.zone", [11], [2], 2026)  # building 11 is in zone 2 from 2026
+    world.link("buildings.zone", [11], [2])  # building 11 is in zone 2 from 2026
     assert log.where(model="firm_location", year=2026, chosen_zone=1).frame["key"].to_list() == [1]
     assert log.view("firm_location", year=2026)["firm_location"].to_list() == [10, 11, 12]
 
@@ -231,7 +231,7 @@ entities:
   households: {key: hh_id}
   persons:
     key: person_id
-    links: {household: {to: households, dated: true}}
+    links: {household: {to: households}}
     # no skims are loaded, as in a saved run: following links must not work this out
     derived: {km: "skim('dist', 'AM', person_id, person_id)"}
   tours: {key: tour_id, links: {person: {to: persons}}}
@@ -240,12 +240,11 @@ entities:
     decl = Declarations()
     decl.add(load_package(root))
     w = World(decl)
-    w.add("households", pl.DataFrame({"hh_id": [1, 2]}), 2025)
-    w.add("persons", pl.DataFrame({"person_id": [10, 11, 12]}), 2025)
-    w.link("persons.household", [10, 11, 12], [1, 1, 2], 2025)
-    w.link("persons.household", [11], [2], 2027)  # person 11 moves to household 2
-    w.add("tours", pl.DataFrame({"tour_id": [100, 101, 102]}), 2025)
-    w.link("tours.person", [100, 101, 102], [10, 11, 12], 2025)
+    w.add("households", pl.DataFrame({"hh_id": [1, 2]}))
+    w.add("persons", pl.DataFrame({"person_id": [10, 11, 12]}))
+    w.link("persons.household", [10, 11, 12], [1, 1, 2])
+    w.add("tours", pl.DataFrame({"tour_id": [100, 101, 102]}))
+    w.link("tours.person", [100, 101, 102], [10, 11, 12])
     log = ChoiceLog(w)
     for year in (2026, 2027):
         for model, chooser, keys in (
@@ -276,13 +275,13 @@ def test_household_filter_follows_links_to_persons_and_tours(family):
         for m in ("move", "survival", "tour_mode")
     }
     assert keys == {"move": [1], "survival": [10, 11], "tour_mode": [100, 101]}
-    assert family.where(model="tour_mode", year=2027, household=1).frame["key"].to_list() == [100]  # 11 moved
     assert family.where(model="tour_mode", year=2026, households=[1, 2]).frame.height == 3  # entity name, a list
     text = family.where(model="tour_mode", household=1).explain().text
     assert text.splitlines()[1:] == [
         "  2026: tour_id 100 chose a (p 0.25)",
         "  2026: tour_id 101 chose a (p 0.25)",
         "  2027: tour_id 100 chose a (p 0.25)",
+        "  2027: tour_id 101 chose a (p 0.25)",
     ]
 
 

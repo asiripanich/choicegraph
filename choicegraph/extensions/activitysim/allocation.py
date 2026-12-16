@@ -152,6 +152,6 @@ def _write(step, model, key, ids, chosen, types, column, n, keep=()) -> None:
     stored = [c for c in values if c in declared]
     out = picked.select(key, **values)
     if stored:
-        step.world.update(model.choosers, out.select(key, *stored), step.year)
+        step.world.update(model.choosers, out.select(key, *stored))
     if len(stored) < len(values):
         step.attach(model.choosers, out.drop(stored))

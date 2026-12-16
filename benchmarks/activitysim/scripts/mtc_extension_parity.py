@@ -69,7 +69,7 @@ def compare(title, ours, theirs, labels):
 cg = project()
 check(
     "land_use",
-    cg.world.snapshot(2025).table("zones"),
+    cg.world.snapshot().table("zones"),
     al,
     "zone_id",
     ["household_density", "employment_density", "density_index", "is_cbd"],

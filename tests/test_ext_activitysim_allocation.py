@@ -50,15 +50,15 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "cars": [2, 1, 0]}), year)
-    world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}), year)
-    world.link("persons.household", [10, 20, 30], [1, 2, 3], year)
+    world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "cars": [2, 1, 0]}))
+    world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}))
+    world.link("persons.household", [10, 20, 30], [1, 2, 3])
     world.add("tours", pl.DataFrame({"tour_id": [100, 200, 300], "vehicle_occup_1": [None, None, None]},
-                                    schema={"tour_id": pl.Int64, "vehicle_occup_1": pl.String}), year)
-    world.link("tours.person", [100, 200, 300], [10, 20, 30], year)
+                                    schema={"tour_id": pl.Int64, "vehicle_occup_1": pl.String}))
+    world.link("tours.person", [100, 200, 300], [10, 20, 30])
     world.add("vehicles", pl.DataFrame({"vehicle_id": [11, 12, 21], "vehicle_num": [1, 2, 1],
-        "body_type": ["Car", "SUV", "Van"], "age": [3, 7, 12], "fuel_type": ["Gas", "BEV", "Hybrid"]}), year)
-    world.link("vehicles.household", [11, 12, 21], [1, 1, 2], year)
+        "body_type": ["Car", "SUV", "Van"], "age": [3, 7, 12], "fuel_type": ["Gas", "BEV", "Hybrid"]}))
+    world.link("vehicles.household", [11, 12, 21], [1, 1, 2])
 """
 
 

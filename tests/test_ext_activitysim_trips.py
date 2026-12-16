@@ -45,7 +45,7 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4], "open": [True, True, True, True]}), year)
+    world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4], "open": [True, True, True, True]}))
     # 40 tours from zone 1 to zone 4 and back, with two stops out and one back
     ids, tour, direction, num, count = [], [], [], [], []
     for t in range(1, 41):
@@ -53,11 +53,11 @@ def build(world, year, **_):
             ids.append(t * 10 + len([i for i in ids if i // 10 == t]))
             tour.append(t); direction.append(d); num.append(n); count.append(c)
     world.add("trips", pl.DataFrame({"trip_id": ids, "tour": tour, "direction": direction, "trip_num": num,
-        "trip_count": count, "purpose": [None] * len(ids), "failed": [False] * len(ids)}), year)
+        "trip_count": count, "purpose": [None] * len(ids), "failed": [False] * len(ids)}))
     origin = [1 if (d == "out" and n == 1) else 4 if (d == "in" and n == 1) else 1 for d, n in zip(direction, num)]
     dest = [4 if (d == "out" and n == c) else 1 if (d == "in" and n == c) else 1 for d, n, c in zip(direction, num, count)]
-    world.link("trips.origin", ids, origin, year)
-    world.link("trips.destination", ids, dest, year)
+    world.link("trips.origin", ids, origin)
+    world.link("trips.destination", ids, dest)
 """
 
 STEPS = """

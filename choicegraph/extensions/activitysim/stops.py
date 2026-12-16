@@ -188,7 +188,7 @@ def _reading(step, p: Plan, columns: frozenset[str] | set[str]) -> dict[str, Any
 
 def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap) -> pl.DataFrame:
     """The derived columns in `stale` worked out again over the rows of df."""
-    skims = step.project.world.skims_for(step.year)
+    skims = step.project.world.skims_for()
     pending = dict(stale)
     while pending:
         ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]
@@ -199,16 +199,16 @@ def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap) -> pl.
             paths = sorted(cexpr.paths(tree))
             for path in paths:
                 df = df.with_columns(snap.path_values(p.chooser, df, path, step.table).alias(path))
-            df = df.with_columns(cexpr.to_polars(tree, step.year, skims).alias(n)).drop(paths)
+            df = df.with_columns(cexpr.to_polars(tree, skims).alias(n)).drop(paths)
     return df
 
 
 def write(step, p: Plan, out: Stops) -> None:
     """Link the chosen zones and the next trips' origins, once for all the rounds."""
     if len(out.zones[0]):
-        step.world.link(p.out_link.id, *out.zones, step.year)
+        step.world.link(p.out_link.id, *out.zones)
     if out.starts.height:
-        step.world.link(p.next_link.id, out.starts[p.key].to_numpy(), out.starts["_at"].to_numpy(), step.year)
+        step.world.link(p.next_link.id, out.starts[p.key].to_numpy(), out.starts["_at"].to_numpy())
 
 
 def stops(step, model, compiled):
@@ -266,5 +266,4 @@ def _mark_failed(step, chooser: str, key: str, ids: np.ndarray) -> None:
     step.world.update(
         chooser,
         t.with_columns(pl.col(key).is_in(pl.Series(ids, dtype=t[key].dtype).implode()).alias("failed")),
-        step.year,
     )

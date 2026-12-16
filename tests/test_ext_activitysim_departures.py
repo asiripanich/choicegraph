@@ -46,14 +46,14 @@ def build(world, year, **_):
     # tour 1: 8 to 14 with an at-work subtour (2) from 10 to 12; tour 3: 9 to 9
     world.add("tours", pl.DataFrame({"tour_id": [1, 2, 3], "tour_category": ["mandatory", "atwork", "x"],
                                      "tour_num": [1, 1, 1], "tour_count": [1, 1, 1],
-                                     "start": [8, 10, 9], "end": [14, 12, 9]}), year)
-    world.link("tours.parent_tour", [2], [1], year)
+                                     "start": [8, 10, 9], "end": [14, 12, 9]}))
+    world.link("tours.parent_tour", [2], [1])
     ids = [11, 12, 13, 14, 15, 21, 22, 31, 32]
     world.add("trips", pl.DataFrame({"trip_id": ids,
         "direction": ["out", "out", "in", "in", "in", "out", "in", "out", "in"],
         "trip_num": [1, 2, 1, 2, 3, 1, 1, 1, 1], "trip_count": [2, 2, 3, 3, 3, 1, 1, 1, 1],
-        "depart": [None] * 9}), year)
-    world.link("trips.tour", ids, [1, 1, 1, 1, 1, 2, 2, 3, 3], year)
+        "depart": [None] * 9}))
+    world.link("trips.tour", ids, [1, 1, 1, 1, 1, 2, 2, 3, 3])
 """
 
 

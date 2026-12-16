@@ -51,9 +51,9 @@ def project(tmp_path, households=(), persons=(), homes=(1, 1, 2), entities=ENTIT
         f"""import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({hh!r}, strict=False), year)
-    world.add("persons", pl.DataFrame({people!r}, strict=False), year)
-    world.link("persons.household", {people["person_id"]!r}, {list(homes)!r}, year)
+    world.add("households", pl.DataFrame({hh!r}, strict=False))
+    world.add("persons", pl.DataFrame({people!r}, strict=False))
+    world.link("persons.household", {people["person_id"]!r}, {list(homes)!r})
 """
     )
     return tmp_path

@@ -9,7 +9,7 @@ import polars as pl
 
 def build(world, year, keys=(1, 2, 3, 4), **_):
     keys = list(keys)
-    world.add("persons", pl.DataFrame({"person_id": keys, "luck": world.draw("luck", keys)}), year)
+    world.add("persons", pl.DataFrame({"person_id": keys, "luck": world.draw("luck", keys)}))
 """
 
 
@@ -26,7 +26,7 @@ def make(tmp_path, seed):
 
 
 def luck(project):
-    return dict(project.world.snapshot(2025).table("persons").select("person_id", "luck").iter_rows())
+    return dict(project.world.snapshot().table("persons").select("person_id", "luck").iter_rows())
 
 
 def test_draws_follow_the_seed_and_each_key(tmp_path):

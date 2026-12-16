@@ -144,7 +144,7 @@ def _copy_zones(ctx, sandbox, zone_entity: str) -> None:
     """The zones as this project has them this year, with the columns steps attached."""
     e = ctx.project.declarations.entities[zone_entity]
     raw = ctx.snapshot.raw(zone_entity)
-    sandbox.world.add(zone_entity, raw, ctx.year)
+    sandbox.world.add(zone_entity, raw)
     view = ctx.table(zone_entity)
     links = {lk.name for lk in ctx.project.declarations.links.values() if lk.source == zone_entity}
     extra = [c for c in view.columns if c not in raw.columns and c not in e.derived and c not in links]
@@ -198,11 +198,11 @@ def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, 
         table = rows.select(pl.col("_new").alias(e.key), *[c for c in t.columns if c in e.attrs]).with_columns(
             pl.lit(None).alias(a) for a in e.attrs if a not in t.columns
         )
-        sandbox.world.add(name, table, ctx.year)
+        sandbox.world.add(name, table)
         if name == link.source:
-            sandbox.world.link(link.id, keys, rows[ORIGIN].to_numpy(), ctx.year)
+            sandbox.world.link(link.id, keys, rows[ORIGIN].to_numpy())
         for lk in tlinks.values():
-            sandbox.world.link(lk.id, keys, rows[f"_to_{lk.name}"].to_numpy(), ctx.year)
+            sandbox.world.link(lk.id, keys, rows[f"_to_{lk.name}"].to_numpy())
         owner[name] = rows.select(pl.col("_new").alias("key"), HOUSEHOLD, ORIGIN)
     return owner
 
@@ -275,7 +275,7 @@ def _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, w
         .join(means.with_columns(pl.col(c).cast(real[c].dtype) for c in merge_on), on=by, how="left")
         .select(hk, *columns)
     )
-    ctx.world.update(hh_entity, out, ctx.year)
+    ctx.world.update(hh_entity, out)
 
 
 def _nearest(ctx, zones: np.ndarray, origins: np.ndarray, how: dict, where: str) -> pl.DataFrame:

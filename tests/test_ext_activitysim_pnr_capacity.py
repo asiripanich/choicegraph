@@ -27,7 +27,7 @@ from choicegraph import Skims
 def build(world, year, **_):
     zones = [1, 2, 3, 4]
     world.add("zones", pl.DataFrame({{"zone_id": zones, "pnr_spaces": [20, {spaces2}, 0, 0],
-        "pnr_lot_full": [0, 0, 0, 0]}}), year)
+        "pnr_lot_full": [0, 0, 0, 0]}}))
     drive, transit = np.full((4, 4), 30.0), np.full((4, 4), 30.0)
     for (o, d), v in {{(3, 1): 2, (3, 2): 6, (3, 4): 20}}.items():
         drive[o - 1, d - 1] = drive[d - 1, o - 1] = v
@@ -37,9 +37,9 @@ def build(world, year, **_):
     n = 300
     tours = list(range(1, n + 1))
     world.add("tours", pl.DataFrame({{"tour_id": tours, "period": ["AM"] * n,
-        "start": [5 + t % 17 for t in tours], "tour_category": ["mandatory"] * n, "tour_mode": [None] * n}}), year)
-    world.link("tours.origin", tours, [3] * n, year)
-    world.link("tours.destination", tours, [4] * n, year)
+        "start": [5 + t % 17 for t in tours], "tour_category": ["mandatory"] * n, "tour_mode": [None] * n}}))
+    world.link("tours.origin", tours, [3] * n)
+    world.link("tours.destination", tours, [4] * n)
 """
 
 LOT = """

@@ -80,11 +80,11 @@ from choicegraph.data import Skims
 def build(world, year, **_):
     d = np.array({dist})
     world.use_skims(Skims([11, 12, 13], {{("DIST", "MD"): d}}), "zones")
-    world.add("zones", pl.DataFrame({{"zone_id": [11, 12, 13], "jobs": {jobs}, "shops": {shops}, "pop": {pop}}}), year)
+    world.add("zones", pl.DataFrame({{"zone_id": [11, 12, 13], "jobs": {jobs}, "shops": {shops}, "pop": {pop}}}))
     hh = pl.DataFrame({{"household_id": [1, 2, 3, 4], "income": [1, 1, 2, 1], "cars": [0, 1, 0, 3]}})
     hh = hh.with_columns(work_access=pl.lit(None), shop_access=pl.lit(None), other_access=pl.lit(None))
-    world.add("households", hh, year)
-    world.link("households.home_zone", [1, 2, 3, 4], [11, 12, 13, 11], year)
+    world.add("households", hh)
+    world.link("households.home_zone", [1, 2, 3, 4], [11, 12, 13, 11])
 """
 
 # made-up households: one worker on their own (income 1), and a worker with a partner
@@ -190,8 +190,8 @@ def test_origin_sample_draws_size_zones_by_weight(tmp_path):
 
 def test_destination_sample_draws_from_the_sample_model(tmp_path):
     cg = choicegraph.open(make(tmp_path))
-    cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}), 2025)
-    cg.world.link("persons.household", [1, 2], [1, 1], 2025)
+    cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}))
+    cg.world.link("persons.household", [1, 2], [1, 1])
     full = cg.model("work_place", 2025, sample="all").logsums()
     assert full["key"].to_list() == [1]  # the filter keeps the worker
     assert full["logsum"][0] == pytest.approx(work(1)[0])
@@ -204,8 +204,8 @@ def test_destination_sample_draws_from_the_sample_model(tmp_path):
 
 def test_a_destination_call_computes_the_sample_or_every_zone(tmp_path):
     cg = choicegraph.open(make(tmp_path))
-    cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}), 2025)
-    cg.world.link("persons.household", [1, 2], [1, 1], 2025)
+    cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}))
+    cg.world.link("persons.household", [1, 2], [1, 1])
     every = cg.model("work_place", 2025, sample="all").probabilities()
     assert every["prob"].sum() == pytest.approx(1.0) and every["alternative"].n_unique() > 2  # all zones
     drawn = cg.model("work_place", 2025, sample=2)

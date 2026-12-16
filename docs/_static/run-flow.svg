@@ -22,7 +22,7 @@
   <text class="cg-name" x="54" y="205">World store</text>
   <text class="cg-sub" x="54" y="225">households, persons, tours,</text>
   <text class="cg-sub" x="54" y="241">trips as Polars tables</text>
-  <text class="cg-sub" x="54" y="257">links between them, dated</text>
+  <text class="cg-sub" x="54" y="257">links between them</text>
   <rect class="cg-cmd" x="280" y="180" width="200" height="88" rx="10"/>
   <text class="cg-name" x="294" y="205">Model steps</text>
   <text class="cg-sub" x="294" y="225">in run order, each a kind:</text>

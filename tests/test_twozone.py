@@ -234,8 +234,8 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, year, **_):\n"
         f"    zones = {SMALL.tolist()}\n"
-        "    world.add('zones', pl.DataFrame({'zone_id': zones}), year)\n"
-        "    world.add('persons', pl.DataFrame({'person_id': range(300), 'home': [zones[i % 12] for i in range(300)]}), year)\n"
+        "    world.add('zones', pl.DataFrame({'zone_id': zones}))\n"
+        "    world.add('persons', pl.DataFrame({'person_id': range(300), 'home': [zones[i % 12] for i in range(300)]}))\n"
     )
     (pkg / "entities.yaml").write_text(
         "entities:\n  zones: {key: zone_id, attrs: []}\n"
@@ -257,7 +257,7 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
     cg.run("travel", 2025)
-    now = cg.world.skims_for(2025)
+    now = cg.world.skims_for()
     assert isinstance(now, TwoZoneSkims) and now.whole.version.shape == (4, 4)
     assert (now.lookup("TIME", SMALL, SMALL[::-1], "AM") == 7).all()
     assert set(cg.log.frame["option"].to_list()) <= set(SMALL.tolist())

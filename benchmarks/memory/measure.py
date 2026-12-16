@@ -210,9 +210,9 @@ def inventory(project: Project) -> dict[str, Any]:
         inv.walk("world.links", n, df)
     for n, df in w._measures.items():
         inv.walk("world.measures", n, df)
-    for (e, _), (_, _, _, values) in w._derived.items():
+    for (e, _), (_, _, values) in w._derived.items():
         inv.walk("world.derived", e, values)
-    for snap in w._snapshots.values():
+    for snap in [w._snapshot] if w._snapshot is not None else []:
         for n, df in snap._partial.items():
             inv.walk("snapshot.partial", n, df)
         for n, df in snap._tables.items():
@@ -298,7 +298,7 @@ def teardown(project: Project, out: Path) -> None:
     drops = [
         ("(before)", lambda: None),
         ("derived cache", w._derived.clear),
-        ("snapshots", w._snapshots.clear),
+        ("snapshot", lambda: setattr(w, "_snapshot", None)),
         ("results", project.results.clear),
         ("links", w._links.clear),
         ("rows", w._rows.clear),
@@ -402,8 +402,7 @@ def main() -> None:
     (args.out / "digest.json").write_text(json.dumps(d))
     (args.out / "steps.json").write_text(json.dumps(steps, indent=1))
     project.progress.frame().write_csv(args.out / "progress.csv")
-    base = project.decl.base_year
-    counts = {n: project.world.snapshot(base).raw(n).height for n in project.world._rows}
+    counts = {n: project.world.snapshot().raw(n).height for n in project.world._rows}
     (args.out / "counts.json").write_text(json.dumps(counts, indent=1))
     if args.teardown:
         teardown(project, args.out)

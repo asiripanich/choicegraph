@@ -293,7 +293,6 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
             _eid(link.target),
             "link",
             link.name + (" (many)" if link.many else ""),
-            dashed=link.dated,
         )
     for m in decl.measures.values():
         g.add(
@@ -1420,7 +1419,7 @@ def to_svg(g: SystemGraph, io: bool = False) -> str:
     items += [
         ("reads", "reads / publishes", False),
         ("next", "next step", False),
-        ("link", "link (dashed: dated)", True),
+        ("link", "link", False),
     ]
     x = 20
     for kind, text, dashed in items:

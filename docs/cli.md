@@ -122,7 +122,7 @@ steps numbered in run order, then the entities with link arcs between them.
 | arrow | means |
 |---|---|
 | dark grey | next step in the run order |
-| amber | a link between entities; dashed when the link is dated |
+| amber | a link between entities |
 | purple | publishes or reads a measure |
 | blue (`--io`) | the model's chooser |
 | orange (`--io`) | where the alternatives come from |

@@ -53,11 +53,11 @@ def test_nested_probabilities_sum_to_one_and_nests_show_their_inclusive_values(s
 
 
 def test_calling_twice_changes_nothing(stopped):
-    before = (stopped.log.frame.height, stopped.world.snapshot(2025).table("tours").height)
+    before = (stopped.log.frame.height, stopped.world.snapshot().table("tours").height)
     first = stopped.model("tour_mode")
     a, b = first.probabilities(), stopped.model("tour_mode").probabilities()
     assert a.equals(b) and first.utilities().equals(first.utilities())
-    assert (stopped.log.frame.height, stopped.world.snapshot(2025).table("tours").height) == before
+    assert (stopped.log.frame.height, stopped.world.snapshot().table("tours").height) == before
 
 
 def test_shares_sum_weight_times_probability_within_groups(stopped):

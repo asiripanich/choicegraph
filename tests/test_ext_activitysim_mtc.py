@@ -116,7 +116,6 @@ def test_initialize_vehicles_makes_one_row_per_car():
     world = SimpleNamespace(
         add=lambda *a: calls.append(("add", *a)),
         link=lambda *a: calls.append(("link", *a)),
-        remove=lambda *a: calls.append(("remove", *a)),
     )
     hh = pl.DataFrame({"household_id": [1, 2, 3], "auto_ownership": [2, 0, 1], "weight": [1.0, 1.0, 2.0]})
     vehicles = SimpleNamespace(attrs=["vehicle_num", "body_type"])
@@ -127,11 +126,12 @@ def test_initialize_vehicles_makes_one_row_per_car():
         project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": vehicles})),
     )
     initialize_vehicles(ctx)
-    (_, table, df, year), (_, link, ids, parents, _), (_, _, gone, until) = calls
-    assert (table, year, link, until) == ("vehicles", 2020, "vehicles.household", 2021)
+    assert [c[0] for c in calls] == ["add", "link"]  # the rows stay: a run is one year
+    (_, table, df), (_, link, ids, parents) = calls
+    assert (table, link) == ("vehicles", "vehicles.household")
     assert df["vehicle_id"].to_list() == [11, 12, 31] and df["vehicle_num"].to_list() == [1, 2, 1]
     assert df["body_type"].null_count() == 3 and df["weight"].to_list() == [1.0, 1.0, 2.0]
-    assert parents.tolist() == [1, 1, 3] and gone.tolist() == ids.tolist() == [11, 12, 31]
+    assert parents.tolist() == [1, 1, 3] and ids.tolist() == [11, 12, 31]
 
 
 def test_joint_tour_frequency_composition_spec_compiles():

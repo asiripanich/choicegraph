@@ -35,12 +35,12 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"hh_id": [1, 2, 3], "cars": [2, 0, 1]}), year)
+    world.add("households", pl.DataFrame({"hh_id": [1, 2, 3], "cars": [2, 0, 1]}))
     world.add("persons", pl.DataFrame({"person_id": [11, 12, 13, 21], "age": [40, 38, 9, 70],
-                                       "worker": [1, 1, 0, 0]}), year)
-    world.link("persons.household", [11, 12, 13, 21], [1, 1, 1, 2], year)
-    world.add("tours", pl.DataFrame({"tour_id": [100, 200, 300], "purpose": ["shop", "eat", "none"]}), year)
-    world.link("tours.participants", [100, 100, 200, 200], [11, 13, 12, 21], year)
+                                       "worker": [1, 1, 0, 0]}))
+    world.link("persons.household", [11, 12, 13, 21], [1, 1, 1, 2])
+    world.add("tours", pl.DataFrame({"tour_id": [100, 200, 300], "purpose": ["shop", "eat", "none"]}))
+    world.link("tours.participants", [100, 100, 200, 200], [11, 13, 12, 21])
 """
 
 
@@ -55,7 +55,7 @@ def make(tmp_path, entities=ENTITIES):
 
 
 def test_aggregates_over_back_and_many_links(tmp_path):
-    snap = choicegraph.open(make(tmp_path)).world.snapshot(2025)
+    snap = choicegraph.open(make(tmp_path)).world.snapshot()
     hh = snap.table("households").sort("hh_id")
     assert hh["n_people"].to_list() == [3, 1, 0]
     assert hh["n_workers"].to_list() == [2, 0, 0]
@@ -95,7 +95,7 @@ def test_households_count_persons_while_persons_read_household_columns(tmp_path)
       household_cars: household.cars
 """,
     ).replace("      has_child: any(members, age < 18)", "      has_child: any(members, child)")
-    snap = choicegraph.open(make(tmp_path, both_ways)).world.snapshot(2025)
+    snap = choicegraph.open(make(tmp_path, both_ways)).world.snapshot()
     p = snap.table("persons").sort("person_id")
     assert p["other_workers"].to_list() == [1, 1, 2, 0]
     assert p["household_cars"].to_list() == [2, 2, 2, 0]
@@ -111,7 +111,7 @@ def test_aggregates_over_the_same_rows_are_worked_out_together(tmp_path, monkeyp
     with_child = with_child.replace(
         "      n_people: count(members)", "      n_children: count(members, child)\n      n_people: count(members)"
     )
-    snap = choicegraph.open(make(tmp_path, with_child)).world.snapshot(2025)
+    snap = choicegraph.open(make(tmp_path, with_child)).world.snapshot()
     asked = []
     real = type(snap)._aggregates
     monkeypatch.setattr(
@@ -134,6 +134,6 @@ def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):
       busy: household.n_people > 2
 """,
     ).replace("      n_people: count(members)", "      n_people: count(members, busy)")
-    snap = choicegraph.open(make(tmp_path, loop)).world.snapshot(2025)
+    snap = choicegraph.open(make(tmp_path, loop)).world.snapshot()
     with pytest.raises(choicegraph.DataError, match="n_people.*loop"):
         snap.table("households")

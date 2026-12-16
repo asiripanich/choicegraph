@@ -36,7 +36,7 @@ print(mode.head(4))
 print(log.where(model="tour_mode").shares().select("label", "weight", "share").head(4))
 
 print("\n3. Queries. Work tours to zone 412 (the CBD), by mode (log joined to the tours):")
-tours = cg.world.snapshot(cg.decl.base_year).table("tours").select("tour_id", "home_zone", "dest_zone")
+tours = cg.world.snapshot().table("tours").select("tour_id", "home_zone", "dest_zone")
 to_412 = mode.join(tours, left_on="key", right_on="tour_id").filter(pl.col("dest_zone") == 412)
 print(to_412.group_by("tour_mode").len().sort("len", descending=True).head(4))
 

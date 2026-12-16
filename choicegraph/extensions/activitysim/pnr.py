@@ -246,9 +246,9 @@ class _Capacity:
         was = self._lots(self.choosers).rename({self.link.name: "was"})
         moved = lots.join(was, on=self.key).filter(pl.col(self.link.name).ne_missing(pl.col("was")))
         has = moved.filter(pl.col(self.link.name).is_not_null())
-        world, year = self.step.world, self.step.year
+        world = self.step.world
         if has.height:
-            world.link(self.link.id, has[self.key].to_numpy(), has[self.link.name].to_numpy(), year)
+            world.link(self.link.id, has[self.key].to_numpy(), has[self.link.name].to_numpy())
         none = moved.filter(pl.col(self.link.name).is_null())[self.key]
         if none.len():
-            world.unlink(self.link.id, none.to_numpy(), year)
+            world.unlink(self.link.id, none.to_numpy())

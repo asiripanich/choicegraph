@@ -4,7 +4,7 @@ The same safe subset as model specs (no attribute calls, no imports), turned
 into Polars expressions so filters and derived columns run inside Polars:
 
     vacant_floorspace > 0
-    year - birth_year
+    age - 3
     where(income_k < 60, 'low', where(income_k < 120, 'mid', 'high'))
     clip(income / 1000, 10, 250)
     skim('DIST', 'MD', household.home_zone, school_zone)
@@ -13,8 +13,8 @@ into Polars expressions so filters and derived columns run inside Polars:
 are written out, so lint, the graph and the skim store see every skim a table
 reads. A row with no origin or destination (null or negative) gets null.
 
-Bare names are columns of the table the expression runs on; `year` is the
-simulation year. Link paths such as parcel.zone_id are resolved by the
+Bare names are columns of the table the expression runs on (a record that needs an
+age carries it). Link paths such as parcel.zone_id are resolved by the
 store before the expression runs, so they never reach this module.
 """
 
@@ -107,15 +107,11 @@ def _outside_aggregates(tree: ast.AST) -> set[int]:
 
 
 def names(tree: ast.AST) -> set[str]:
-    """Bare column names an expression reads (`year` excluded, aggregates' insides excluded)."""
+    """Bare column names an expression reads (aggregates' insides excluded)."""
     skip = _outside_aggregates(tree)
     called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)} | skip
     inner = {id(c) for a in ast.walk(tree) if isinstance(a, ast.Attribute) for c in ast.walk(a.value)}
-    return {
-        n.id
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner and n.id != "year"
-    }
+    return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner}
 
 
 def paths(tree: ast.AST) -> set[str]:
@@ -168,7 +164,7 @@ def _skim_lookup(skims, name: str, period: str):
     return look
 
 
-def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
+def to_polars(tree: ast.AST, skims=None) -> pl.Expr:
     def go(n):
         if isinstance(n, ast.Call) and n.func.id == "skim":
             if skims is None:
@@ -183,10 +179,6 @@ def to_polars(tree: ast.AST, year: int | None = None, skims=None) -> pl.Expr:
         if isinstance(n, ast.Constant):
             return pl.lit(n.value)
         if isinstance(n, ast.Name):
-            if n.id == "year":
-                if year is None:
-                    raise SpecError("`year` is used outside a dated snapshot")
-                return pl.lit(year)
             return pl.col(n.id)
         if isinstance(n, ast.Attribute):
             return pl.col(ast.unparse(n))  # link path, materialised by the store

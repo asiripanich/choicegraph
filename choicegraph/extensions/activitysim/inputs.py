@@ -39,4 +39,4 @@ def read_alternatives(world, year, root: Path, files: dict[str, str]) -> None:
         missing = [a for a in entity.attrs if a not in df.columns]
         if missing:
             raise SpecError(f"alternatives: {rel} lacks {name}'s columns {missing}")
-        world.add(name, df.select(entity.key, *entity.attrs), year)
+        world.add(name, df.select(entity.key, *entity.attrs))

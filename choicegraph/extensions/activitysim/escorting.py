@@ -101,8 +101,7 @@ def participants(ctx) -> None:
             got = df.filter(pl.col("_rank") == k)
             name = f"households.{role}{k + 1}"
             if got.height:
-                ctx.world.link(name, got[hh].to_numpy(), got["person_id"].to_numpy(), ctx.year)
-                ctx.world.unlink(name, got[hh].to_numpy(), ctx.year + 1)
+                ctx.world.link(name, got[hh].to_numpy(), got["person_id"].to_numpy())
 
 
 # ---- escort bundles, pure escort tours and the school tours' times (escorting.tours) ----
@@ -159,10 +158,9 @@ def tours(ctx) -> None:
         ),
     )
     ids = b["bundle_id"].to_numpy()
-    ctx.world.add("escort_bundles", rows, ctx.year)
+    ctx.world.add("escort_bundles", rows)
     for link, col in (("household", "household"), ("chauffeur", "chauffeur"), ("chauffeur_tour", "chauffeur_tour")):
-        ctx.world.link(f"escort_bundles.{link}", ids, b[col].to_numpy(), ctx.year)
-    ctx.world.remove("escort_bundles", ids, ctx.year + 1)
+        ctx.world.link(f"escort_bundles.{link}", ids, b[col].to_numpy())
     _move_tours(ctx, b, tkey)
     _fill_windows(ctx, tkey)
 
@@ -276,10 +274,9 @@ def _pure_escort_tours(ctx, b: pl.DataFrame) -> pl.DataFrame:
     attrs = ctx.project.declarations.entities["tours"].attrs
     rows = rows.with_columns(pl.lit(None).alias(a) for a in attrs if a not in rows.columns)
     ids = pe[tkey].to_numpy()
-    ctx.world.add("tours", rows, ctx.year)
-    ctx.world.link("tours.person", ids, pe["chauffeur"].to_numpy(), ctx.year)
-    ctx.world.link("tours.destination", ids, pe["destination"].to_numpy(), ctx.year)
-    ctx.world.remove("tours", ids, ctx.year + 1)
+    ctx.world.add("tours", rows)
+    ctx.world.link("tours.person", ids, pe["chauffeur"].to_numpy())
+    ctx.world.link("tours.destination", ids, pe["destination"].to_numpy())
     return pe
 
 
@@ -328,7 +325,7 @@ def _move_tours(ctx, b: pl.DataFrame, tkey: str) -> None:
     bad = upd.join(alts, on=["start", "end"], how="anti")
     if bad.height:
         raise SpecError(f"escorting.tours: {bad.height} escorted tours get hours that are not in {TDD}")
-    ctx.world.update("tours", upd, ctx.year)
+    ctx.world.update("tours", upd)
 
 
 def _fill_windows(ctx, tkey: str) -> None:
@@ -364,7 +361,7 @@ def number_tours(ctx) -> None:
         tour_type_num=pl.int_range(1, pl.len() + 1).over("person", "tour_type"),
         tour_type_count=pl.len().over("person", "tour_type"),
     ).with_columns(pl.exclude(tkey).cast(pl.Int64))
-    ctx.world.update("tours", upd, ctx.year)
+    ctx.world.update("tours", upd)
 
 
 # ---- the school escort trips (escorting.trips) ----
@@ -418,7 +415,7 @@ def trips(ctx) -> None:
         )
     )
     if gone.height:
-        ctx.world.remove("trips", gone[rkey].to_numpy(), ctx.year)
+        ctx.world.remove("trips", gone[rkey].to_numpy())
     # keyed by tour, then outbound trips before inbound, each in trip order
     half = (KEY_ROWS - 1) // 2
     ids = ctx.new_keys(
@@ -440,10 +437,9 @@ def trips(ctx) -> None:
     )
     attrs = ctx.project.declarations.entities["trips"].attrs
     rows = rows.with_columns(pl.lit(None).alias(a) for a in attrs if a not in rows.columns)
-    ctx.world.add("trips", rows, ctx.year)
+    ctx.world.add("trips", rows)
     for link in ("tour", "person", "origin", "destination", "bundle"):
-        ctx.world.link(f"trips.{link}", ids, new[link].to_numpy(), ctx.year)
-    ctx.world.remove("trips", ids, ctx.year + 1)
+        ctx.world.link(f"trips.{link}", ids, new[link].to_numpy())
     _stop_frequency(ctx, tkey, new["tour"].unique())
 
 
@@ -507,7 +503,7 @@ def _stop_frequency(ctx, tkey: str, tours_changed: pl.Series) -> None:
         pl.col("tour").alias(tkey),
         stop_frequency=pl.format("{}out_{}in", "o", "i"),
     )
-    ctx.world.update("tours", upd, ctx.year)
+    ctx.world.update("tours", upd)
 
 
 # ---- escorted children travel by their chauffeur's mode (escorting.tour_modes, trip_modes) ----
@@ -530,7 +526,7 @@ def tour_modes(ctx) -> None:
         .unique(tkey, keep="last", maintain_order=True)
         .select(tkey, "tour_mode")
     )
-    ctx.world.update("tours", m, ctx.year)
+    ctx.world.update("tours", m)
 
 
 def trip_modes(ctx) -> None:
@@ -544,4 +540,4 @@ def trip_modes(ctx) -> None:
     drivers = t.filter(pl.col("person") == pl.col("chauffeur")).select(*on, pl.col("trip_mode").alias("_mode"))
     kids = t.filter(pl.col("person") != pl.col("chauffeur")).join(drivers.unique(on), on=on, how="inner")
     if kids.height:
-        ctx.world.update("trips", kids.select(rkey, pl.col("_mode").alias("trip_mode")), ctx.year)
+        ctx.world.update("trips", kids.select(rkey, pl.col("_mode").alias("trip_mode")))

@@ -834,20 +834,18 @@ def run_named(
     )
 
 
-def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world, year: int) -> pl.DataFrame:
+def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world) -> pl.DataFrame:
     """The table with a column for each measure a utility reads, looked up at its attribute."""
     for m in measures:
-        values = world.measure(m.measure, year)
+        values = world.measure(m.measure)
         if values is None:
-            raise DataError(
-                f"{name}: no package has published {m.measure} by {year}; run the package that publishes it first"
-            )
+            raise DataError(f"{name}: no package has published {m.measure}; run the package that publishes it first")
         for k, v in m.by:
             if k not in values.columns:
                 raise DataError(f"{name}: {m.measure} has no index {k!r}")
             values = values.filter(pl.col(k).cast(pl.String) == v)
         if not values.height:
-            raise DataError(f"{name}: {m} has no values in {year}")
+            raise DataError(f"{name}: {m} has no values")
         if m.at not in table.columns:
             raise DataError(f"{name}: {entity} has no attribute {m.at!r} for {m}")
         looked = table.select(pl.col(m.at).cast(pl.Int64).alias("key")).join(
@@ -876,12 +874,12 @@ def run_entity(
     decl = world.decl
     akey = decl.entities[model.alternatives].key
     if model.chooser_filter:
-        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), year))
+        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter)))
     if model.alt_filter:
-        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), year))
+        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter)))
     if not alternatives.height:
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r} in {year}")
-    alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world, year)
+    alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
     if not choosers.height:
         return ChoiceResult(
             model.name,
@@ -978,9 +976,9 @@ def run_match(
     decl = world.decl
     ckey, akey = decl.entities[model.chooser].key, decl.entities[model.alternatives].key
     if model.chooser_filter:
-        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), year))
+        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter)))
     if model.alt_filter:
-        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), year))
+        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter)))
     for side, df in (("choosers", choosers), ("alternatives", alternatives)):
         if df.height and (df["weight"] != 1).any():
             raise DataError(f"{where}: the {side} have weights other than 1; a match pairs single rows")
@@ -996,8 +994,8 @@ def run_match(
                 f"{where}: {both.size} {model.chooser} are both choosers and alternatives "
                 f"(e.g. {both[:3].tolist()}); a match needs two sides that don't overlap"
             )
-    alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world, year)
-    choosers = _with_measures(model.name, m.measures, choosers, model.chooser, world, year)
+    alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
+    choosers = _with_measures(model.name, m.measures, choosers, model.chooser, world)
     reply = compile_model(m.spec, model.spec.coefficients)
     for c in (compiled, reply):
         c.allow_stranded = True  # a row may have nobody it would pair with

@@ -53,9 +53,9 @@ def participation(step, model, compiled):
     cand = candidates(step)
     if not cand.height:
         return None
-    step.world.add(TABLE, cand.select("participant_id", pl.lit(None).alias("participant_num")), step.year)
-    step.world.link(f"{TABLE}.tour", cand["participant_id"].to_numpy(), cand["tour_id"].to_numpy(), step.year)
-    step.world.link(f"{TABLE}.person", cand["participant_id"].to_numpy(), cand["person_id"].to_numpy(), step.year)
+    step.world.add(TABLE, cand.select("participant_id", pl.lit(None).alias("participant_num")))
+    step.world.link(f"{TABLE}.tour", cand["participant_id"].to_numpy(), cand["tour_id"].to_numpy())
+    step.world.link(f"{TABLE}.person", cand["participant_id"].to_numpy(), cand["person_id"].to_numpy())
 
     choosers = step.choosers(model).sort("participant_id")  # each tour's candidates next to each other
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
@@ -170,11 +170,10 @@ def _keep_participants(step, cand, going_ids) -> None:
     going = going.with_columns(pl.int_range(1, pl.len() + 1).over("tour_id").alias("participant_num"))
     gone = cand.filter(~pl.col("participant_id").is_in(going_ids))["participant_id"].to_numpy()
     if gone.size:
-        step.world.remove(TABLE, gone, step.year)  # never alive: candidates who stay home
-    step.world.update(TABLE, going.select("participant_id", "participant_num"), step.year)
-    step.world.remove(TABLE, going["participant_id"].to_numpy(), step.year + 1)
+        step.world.remove(TABLE, gone)  # never alive: candidates who stay home
+    step.world.update(TABLE, going.select("participant_id", "participant_num"))
     lead = going.filter(pl.col("participant_num") == 1)
-    step.world.link("tours.person", lead["tour_id"].to_numpy(), lead["person_id"].to_numpy(), step.year)
-    step.world.link("tours.participants", going["tour_id"].to_numpy(), going["person_id"].to_numpy(), step.year)
+    step.world.link("tours.person", lead["tour_id"].to_numpy(), lead["person_id"].to_numpy())
+    step.world.link("tours.participants", going["tour_id"].to_numpy(), going["person_id"].to_numpy())
     n = going.group_by("tour_id").len().rename({"tour_id": tkey, "len": "number_of_participants"})
-    step.world.update("tours", n.with_columns(pl.col("number_of_participants").cast(pl.Int64)), step.year)
+    step.world.update("tours", n.with_columns(pl.col("number_of_participants").cast(pl.Int64)))

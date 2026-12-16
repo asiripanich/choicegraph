@@ -44,7 +44,7 @@ def _report(found: list[str]) -> str:
 
 def problems(world: World, year: int) -> tuple[list[str], list[str]]:
     """(errors, warnings), one line each."""
-    snap, decl = world.snapshot(year), world.decl
+    snap, decl = world.snapshot(), world.decl
     errors: list[str] = []
     notes: list[str] = []
     for e in decl.entities.values():

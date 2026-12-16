@@ -5,7 +5,7 @@ entities:
     key: hh_id
     attrs: [income, cars]
     as: hh
-    links: {home_zone: {to: zones, dated: true}}
+    links: {home_zone: {to: zones}}
     derived:
       income_k: clip(income / 1000, 10, 250)
       income_group: where(income_k < 60, 'low', where(income_k < 120, 'mid', 'high'))
@@ -14,8 +14,8 @@ entities:
     attrs: [age, has_licence, worker]
     as: person
     links:
-      household: {to: households, dated: true}
-      work_zone: {to: zones, dated: true}
+      household: {to: households}
+      work_zone: {to: zones}
     derived:
       licensed_adult: age >= 17 and has_licence
       has_transit_pass: age < 26 or age >= 65

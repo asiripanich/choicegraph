@@ -15,8 +15,8 @@ entities:
     key: person_id
     attrs: [age, female, seeking]
     links:
-      household: {to: households, dated: true}
-      partner:   {to: persons, dated: true}
+      household: {to: households}
+      partner:   {to: persons}
     derived: {region: household.region}
 """
 
@@ -35,14 +35,14 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"hh_id": [1, 2, 3, 4, 5, 6], "region": [1, 1, 1, 2, 2, 2]}), year)
+    world.add("households", pl.DataFrame({"hh_id": [1, 2, 3, 4, 5, 6], "region": [1, 1, 1, 2, 2, 2]}))
     world.add("persons", pl.DataFrame({
         "person_id": [10, 11, 12, 13, 14, 15, 16, 17, 18],
         "age":       [25, 26, 40, 41, 30, 30, 60, 33, 34],
         "female":    [True, False, True, False, True, False, True, False, False],
         "seeking":   [True, True, True, True, True, True, False, True, True],
-    }), year)
-    world.link("persons.household", [10, 11, 12, 13, 14, 15, 16, 17, 18], [1, 1, 2, 3, 4, 5, 6, 6, 4], year)
+    }))
+    world.link("persons.household", [10, 11, 12, 13, 14, 15, 16, 17, 18], [1, 1, 2, 3, 4, 5, 6, 6, 4])
 """
 
 
@@ -97,7 +97,7 @@ def test_match_pairs_each_person_once_never_within_a_household(tmp_path):
     log = cg.log.frame.filter(pl.col("model") == "partner_match")
     women, men = log["key"].to_list(), log["option"].to_list()
     assert len(set(women)) == len(women) and len(set(men)) == len(men)
-    persons = cg.world.snapshot(2025).table("persons")
+    persons = cg.world.snapshot().table("persons")
     hh = dict(zip(persons["person_id"], persons["household"]))
     assert all(hh[w] != hh[m] for w, m in zip(women, men))
     assert 16 not in women  # not seeking
@@ -121,7 +121,7 @@ def test_by_splits_the_market(tmp_path):
     cg = choicegraph.open(make(tmp_path, match="{by: [region]}"))
     cg.run("demo", 2025)
     log = cg.log.frame.filter(pl.col("model") == "partner_match")
-    persons = cg.world.snapshot(2025).table("persons")
+    persons = cg.world.snapshot().table("persons")
     region = dict(zip(persons["person_id"], persons["region"]))
     assert len(log) and all(region[w] == region[m] for w, m in zip(log["key"], log["option"]))
 
