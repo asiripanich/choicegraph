@@ -1,0 +1,47 @@
+# ABM3's write_trip_matrices.yaml and its annotate preprocessor: one class a matrix, counting people (the tour's
+# participants), or vehicles for a shared ride: they divide by OCC_SHARED2 (2.0) and OCC_SHARED3 (3.33).
+# Auto trips go by value-of-time bin (the trips' da_<bin>_<transponder> columns), taxi and ride-hail trips are
+# left out as in ABM3. A drive to transit trip counts as <mode>OUT on the way out and <mode>IN on the way back.
+# The files' names and tables are in package.yaml.
+classes:
+  SOVNOTRPDR_low: {modes: [DRIVEALONE], where: da_low_notr}
+  SOVTRPDR_low: {modes: [DRIVEALONE], where: da_low_tr}
+  SR2NOTRPDR_low: {modes: [SHARED2], where: s2_low_notr, occupancy: {SHARED2: 2.0}}
+  SR2TRPDR_low: {modes: [SHARED2], where: s2_low_tr, occupancy: {SHARED2: 2.0}}
+  SR3NOTRPDR_low: {modes: [SHARED3], where: s3_low_notr, occupancy: {SHARED3: 3.33}}
+  SR3TRPDR_low: {modes: [SHARED3], where: s3_low_tr, occupancy: {SHARED3: 3.33}}
+  SOVNOTRPDR_med: {modes: [DRIVEALONE], where: da_med_notr}
+  SOVTRPDR_med: {modes: [DRIVEALONE], where: da_med_tr}
+  SR2NOTRPDR_med: {modes: [SHARED2], where: s2_med_notr, occupancy: {SHARED2: 2.0}}
+  SR2TRPDR_med: {modes: [SHARED2], where: s2_med_tr, occupancy: {SHARED2: 2.0}}
+  SR3NOTRPDR_med: {modes: [SHARED3], where: s3_med_notr, occupancy: {SHARED3: 3.33}}
+  SR3TRPDR_med: {modes: [SHARED3], where: s3_med_tr, occupancy: {SHARED3: 3.33}}
+  SOVNOTRPDR_high: {modes: [DRIVEALONE], where: da_high_notr}
+  SOVTRPDR_high: {modes: [DRIVEALONE], where: da_high_tr}
+  SR2NOTRPDR_high: {modes: [SHARED2], where: s2_high_notr, occupancy: {SHARED2: 2.0}}
+  SR2TRPDR_high: {modes: [SHARED2], where: s2_high_tr, occupancy: {SHARED2: 2.0}}
+  SR3NOTRPDR_high: {modes: [SHARED3], where: s3_high_notr, occupancy: {SHARED3: 3.33}}
+  SR3TRPDR_high: {modes: [SHARED3], where: s3_high_tr, occupancy: {SHARED3: 3.33}}
+  WALK_SET_set1: {modes: [WALK_LOC]}
+  KNROUT_SET_set1: {modes: [KNR_LOC], where: outbound}
+  KNRIN_SET_set1: {modes: [KNR_LOC], where: inbound}
+  PNROUT_SET_set1: {modes: [PNR_LOC], where: outbound}
+  PNRIN_SET_set1: {modes: [PNR_LOC], where: inbound}
+  TNCOUT_SET_set1: {modes: [TNC_LOC], where: outbound}
+  TNCIN_SET_set1: {modes: [TNC_LOC], where: inbound}
+  WALK_SET_set2: {modes: [WALK_PRM]}
+  KNROUT_SET_set2: {modes: [KNR_PRM], where: outbound}
+  KNRIN_SET_set2: {modes: [KNR_PRM], where: inbound}
+  PNROUT_SET_set2: {modes: [PNR_PRM], where: outbound}
+  PNRIN_SET_set2: {modes: [PNR_PRM], where: inbound}
+  TNCOUT_SET_set2: {modes: [TNC_PRM], where: outbound}
+  TNCIN_SET_set2: {modes: [TNC_PRM], where: inbound}
+  WALK_SET_set3: {modes: [WALK_MIX]}
+  KNROUT_SET_set3: {modes: [KNR_MIX], where: outbound}
+  KNRIN_SET_set3: {modes: [KNR_MIX], where: inbound}
+  PNROUT_SET_set3: {modes: [PNR_MIX], where: outbound}
+  PNRIN_SET_set3: {modes: [PNR_MIX], where: inbound}
+  TNCOUT_SET_set3: {modes: [TNC_MIX], where: outbound}
+  TNCIN_SET_set3: {modes: [TNC_MIX], where: inbound}
+  WALK: {modes: [WALK]}
+  BIKE: {modes: [BIKE]}

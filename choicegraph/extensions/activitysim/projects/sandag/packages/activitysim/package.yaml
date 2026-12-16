@@ -204,3 +204,68 @@ steps:
     writes: [trips.trip_mode]
   - use: activitysim.parking_location_choice
     spec: models/parking_location_choice.yaml
+  # ABM3's write_trip_matrices: trips between large zones (TAZs) by mode and period, a joint trip counting all its
+  # participants. The classes (trip_matrices.yaml) are named for ABM3's tables; the files and their tables are ABM3's
+  - od_matrices:
+      name: trip_matrices
+      from: trips
+      mode_column: trip_mode         # the column: escorted children's modes are set after the choice
+      weight: num_participants       # a joint trip is one row
+      origin: origin
+      destination: destination
+      period: depart_period
+      classes: trip_matrices.yaml#classes
+  - python: matrices.write_trip_matrices
+    description: the trip matrices as OMX files in the run folder's matrices/, grouped as ABM3's are
+    reads: [od_matrices.trip_matrices]
+    writes: []
+    with:
+      matrices: trip_matrices
+      periods: [EA, AM, MD, PM, EV]
+      tables:
+        "autotrips_{period}_low.omx":
+          SOVNOTRPDR: SOVNOTRPDR_low
+          SOVTRPDR: SOVTRPDR_low
+          SR2NOTRPDR: SR2NOTRPDR_low
+          SR2TRPDR: SR2TRPDR_low
+          SR3NOTRPDR: SR3NOTRPDR_low
+          SR3TRPDR: SR3TRPDR_low
+        "autotrips_{period}_med.omx":
+          SOVNOTRPDR: SOVNOTRPDR_med
+          SOVTRPDR: SOVTRPDR_med
+          SR2NOTRPDR: SR2NOTRPDR_med
+          SR2TRPDR: SR2TRPDR_med
+          SR3NOTRPDR: SR3NOTRPDR_med
+          SR3TRPDR: SR3TRPDR_med
+        "autotrips_{period}_high.omx":
+          SOVNOTRPDR: SOVNOTRPDR_high
+          SOVTRPDR: SOVTRPDR_high
+          SR2NOTRPDR: SR2NOTRPDR_high
+          SR2TRPDR: SR2TRPDR_high
+          SR3NOTRPDR: SR3NOTRPDR_high
+          SR3TRPDR: SR3TRPDR_high
+        "trantrips_{period}.omx":
+          WALK_SET_set1: WALK_SET_set1
+          KNROUT_SET_set1: KNROUT_SET_set1
+          PNROUT_SET_set1: PNROUT_SET_set1
+          TNCOUT_SET_set1: TNCOUT_SET_set1
+          KNRIN_SET_set1: KNRIN_SET_set1
+          PNRIN_SET_set1: PNRIN_SET_set1
+          TNCIN_SET_set1: TNCIN_SET_set1
+          WALK_SET_set2: WALK_SET_set2
+          KNROUT_SET_set2: KNROUT_SET_set2
+          PNROUT_SET_set2: PNROUT_SET_set2
+          TNCOUT_SET_set2: TNCOUT_SET_set2
+          KNRIN_SET_set2: KNRIN_SET_set2
+          PNRIN_SET_set2: PNRIN_SET_set2
+          TNCIN_SET_set2: TNCIN_SET_set2
+          WALK_SET_set3: WALK_SET_set3
+          KNROUT_SET_set3: KNROUT_SET_set3
+          PNROUT_SET_set3: PNROUT_SET_set3
+          TNCOUT_SET_set3: TNCOUT_SET_set3
+          KNRIN_SET_set3: KNRIN_SET_set3
+          PNRIN_SET_set3: PNRIN_SET_set3
+          TNCIN_SET_set3: TNCIN_SET_set3
+        "nmottrips_{period}.omx":
+          WALK: WALK
+          BIKE: BIKE
