@@ -201,7 +201,7 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
 
     from choicegraph import compile_kernels
 
-    def pretend(kernels, processes=None):
+    def pretend(kernels, processes=None, coding=None):
         assert processes == 2 and len(kernels) == KERNELS
         for k in kernels:
             yield compile_kernels.Result(k, 1.5, True)

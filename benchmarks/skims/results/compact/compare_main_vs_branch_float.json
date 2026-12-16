@@ -1,0 +1,502 @@
+{
+ "runs": {
+  "before": 3,
+  "after": 3
+ },
+ "choices": 3035470,
+ "differ": 0,
+ "seconds": {
+  "before": 86.45699999999998,
+  "after": 89.79600000000002
+ },
+ "memory_gb": {
+  "before": 1.316,
+  "after": 1.284
+ },
+ "steps": [
+  {
+   "name": "accessibility_peak",
+   "seconds": 2.17,
+   "rows": null,
+   "memory_gb": 0.261,
+   "peak_gb": 0.887,
+   "seconds_after": 2.092,
+   "rows_after": null,
+   "memory_gb_after": 0.261,
+   "peak_gb_after": 0.888
+  },
+  {
+   "name": "accessibility_offpeak",
+   "seconds": 1.698,
+   "rows": null,
+   "memory_gb": 0.26,
+   "peak_gb": 0.947,
+   "seconds_after": 1.586,
+   "rows_after": null,
+   "memory_gb_after": 0.261,
+   "peak_gb_after": 0.947
+  },
+  {
+   "name": "school_location",
+   "seconds": 1.89,
+   "rows": 37187,
+   "memory_gb": 0.374,
+   "peak_gb": 2.224,
+   "seconds_after": 1.487,
+   "rows_after": 37187,
+   "memory_gb_after": 0.374,
+   "peak_gb_after": 2.223
+  },
+  {
+   "name": "workplace_location",
+   "seconds": 2.662,
+   "rows": 69795,
+   "memory_gb": 0.382,
+   "peak_gb": 2.383,
+   "seconds_after": 2.537,
+   "rows_after": 69795,
+   "memory_gb_after": 0.386,
+   "peak_gb_after": 2.386
+  },
+  {
+   "name": "auto_ownership",
+   "seconds": 0.37,
+   "rows": 50000,
+   "memory_gb": 0.451,
+   "peak_gb": 2.383,
+   "seconds_after": 0.351,
+   "rows_after": 50000,
+   "memory_gb_after": 0.457,
+   "peak_gb_after": 2.386
+  },
+  {
+   "name": "free_parking",
+   "seconds": 0.205,
+   "rows": 69795,
+   "memory_gb": 0.461,
+   "peak_gb": 2.383,
+   "seconds_after": 0.188,
+   "rows_after": 69795,
+   "memory_gb_after": 0.46,
+   "peak_gb_after": 2.386
+  },
+  {
+   "name": "initialize_vehicles",
+   "seconds": 0.677,
+   "rows": null,
+   "memory_gb": 0.506,
+   "peak_gb": 2.428,
+   "seconds_after": 0.673,
+   "rows_after": null,
+   "memory_gb_after": 0.514,
+   "peak_gb_after": 2.434
+  },
+  {
+   "name": "vehicle_type_choice",
+   "seconds": 3.306,
+   "rows": 87216,
+   "memory_gb": 0.514,
+   "peak_gb": 2.442,
+   "seconds_after": 3.084,
+   "rows_after": 87216,
+   "memory_gb_after": 0.515,
+   "peak_gb_after": 2.442
+  },
+  {
+   "name": "cdap",
+   "seconds": 1.32,
+   "rows": 131787,
+   "memory_gb": 0.588,
+   "peak_gb": 2.532,
+   "seconds_after": 1.299,
+   "rows_after": 131787,
+   "memory_gb_after": 0.59,
+   "peak_gb_after": 2.527
+  },
+  {
+   "name": "mandatory_tour_frequency",
+   "seconds": 1.26,
+   "rows": 78685,
+   "memory_gb": 0.562,
+   "peak_gb": 2.532,
+   "seconds_after": 1.313,
+   "rows_after": 78685,
+   "memory_gb_after": 0.566,
+   "peak_gb_after": 2.527
+  },
+  {
+   "name": "mandatory_tour_scheduling_work",
+   "seconds": 5.906,
+   "rows": 55721,
+   "memory_gb": 0.565,
+   "peak_gb": 6.309,
+   "seconds_after": 6.329,
+   "rows_after": 55721,
+   "memory_gb_after": 0.56,
+   "peak_gb_after": 6.307
+  },
+  {
+   "name": "mandatory_tour_scheduling_school",
+   "seconds": 4.312,
+   "rows": 26029,
+   "memory_gb": 0.593,
+   "peak_gb": 6.309,
+   "seconds_after": 4.523,
+   "rows_after": 26029,
+   "memory_gb_after": 0.552,
+   "peak_gb_after": 6.307
+  },
+  {
+   "name": "participants",
+   "seconds": 0.453,
+   "rows": null,
+   "memory_gb": 0.669,
+   "peak_gb": 6.339,
+   "seconds_after": 0.466,
+   "rows_after": null,
+   "memory_gb_after": 0.624,
+   "peak_gb_after": 6.323
+  },
+  {
+   "name": "school_escorting_outbound",
+   "seconds": 0.563,
+   "rows": 11504,
+   "memory_gb": 0.629,
+   "peak_gb": 6.339,
+   "seconds_after": 0.613,
+   "rows_after": 11504,
+   "memory_gb_after": 0.603,
+   "peak_gb_after": 6.323
+  },
+  {
+   "name": "school_escorting_inbound",
+   "seconds": 0.687,
+   "rows": 11504,
+   "memory_gb": 0.625,
+   "peak_gb": 6.339,
+   "seconds_after": 0.657,
+   "rows_after": 11504,
+   "memory_gb_after": 0.591,
+   "peak_gb_after": 6.323
+  },
+  {
+   "name": "school_escorting_outbound_cond",
+   "seconds": 0.54,
+   "rows": 11504,
+   "memory_gb": 0.614,
+   "peak_gb": 6.339,
+   "seconds_after": 0.594,
+   "rows_after": 11504,
+   "memory_gb_after": 0.591,
+   "peak_gb_after": 6.323
+  },
+  {
+   "name": "tours",
+   "seconds": 1.085,
+   "rows": null,
+   "memory_gb": 0.807,
+   "peak_gb": 6.474,
+   "seconds_after": 1.037,
+   "rows_after": null,
+   "memory_gb_after": 0.778,
+   "peak_gb_after": 6.441
+  },
+  {
+   "name": "joint_tour_frequency",
+   "seconds": 0.638,
+   "rows": 32546,
+   "memory_gb": 0.738,
+   "peak_gb": 6.476,
+   "seconds_after": 0.641,
+   "rows_after": 32546,
+   "memory_gb_after": 0.71,
+   "peak_gb_after": 6.443
+  },
+  {
+   "name": "joint_tour_composition",
+   "seconds": 0.958,
+   "rows": 3078,
+   "memory_gb": 0.73,
+   "peak_gb": 6.476,
+   "seconds_after": 0.84,
+   "rows_after": 3078,
+   "memory_gb_after": 0.717,
+   "peak_gb_after": 6.443
+  },
+  {
+   "name": "joint_tour_participation",
+   "seconds": 1.783,
+   "rows": 11063,
+   "memory_gb": 0.653,
+   "peak_gb": 6.476,
+   "seconds_after": 1.711,
+   "rows_after": 11063,
+   "memory_gb_after": 0.629,
+   "peak_gb_after": 6.443
+  },
+  {
+   "name": "joint_tour_destination",
+   "seconds": 0.431,
+   "rows": 3078,
+   "memory_gb": 0.645,
+   "peak_gb": 6.476,
+   "seconds_after": 0.429,
+   "rows_after": 3078,
+   "memory_gb_after": 0.625,
+   "peak_gb_after": 6.443
+  },
+  {
+   "name": "joint_tour_scheduling",
+   "seconds": 0.476,
+   "rows": 3078,
+   "memory_gb": 0.684,
+   "peak_gb": 6.476,
+   "seconds_after": 0.5,
+   "rows_after": 3078,
+   "memory_gb_after": 0.662,
+   "peak_gb_after": 6.443
+  },
+  {
+   "name": "non_mandatory_tour_frequency",
+   "seconds": 2.974,
+   "rows": 116643,
+   "memory_gb": 0.752,
+   "peak_gb": 6.476,
+   "seconds_after": 3.063,
+   "rows_after": 116643,
+   "memory_gb_after": 0.719,
+   "peak_gb_after": 6.443
+  },
+  {
+   "name": "number_tours",
+   "seconds": 0.502,
+   "rows": null,
+   "memory_gb": 0.839,
+   "peak_gb": 6.514,
+   "seconds_after": 0.464,
+   "rows_after": null,
+   "memory_gb_after": 0.806,
+   "peak_gb_after": 6.474
+  },
+  {
+   "name": "non_mandatory_tour_destination",
+   "seconds": 2.857,
+   "rows": 75165,
+   "memory_gb": 0.589,
+   "peak_gb": 6.514,
+   "seconds_after": 2.848,
+   "rows_after": 75165,
+   "memory_gb_after": 0.59,
+   "peak_gb_after": 6.479
+  },
+  {
+   "name": "non_mandatory_tour_scheduling",
+   "seconds": 4.006,
+   "rows": 91233,
+   "memory_gb": 0.767,
+   "peak_gb": 6.514,
+   "seconds_after": 4.194,
+   "rows_after": 91233,
+   "memory_gb_after": 0.739,
+   "peak_gb_after": 6.479
+  },
+  {
+   "name": "vehicle_allocation",
+   "seconds": 2.08,
+   "rows": null,
+   "memory_gb": 0.695,
+   "peak_gb": 6.789,
+   "seconds_after": 2.458,
+   "rows_after": null,
+   "memory_gb_after": 0.685,
+   "peak_gb_after": 6.785
+  },
+  {
+   "name": "tour_mode_choice",
+   "seconds": 2.318,
+   "rows": 176061,
+   "memory_gb": 0.684,
+   "peak_gb": 6.789,
+   "seconds_after": 2.592,
+   "rows_after": 176061,
+   "memory_gb_after": 0.685,
+   "peak_gb_after": 6.785
+  },
+  {
+   "name": "tour_modes",
+   "seconds": 0.211,
+   "rows": null,
+   "memory_gb": 0.756,
+   "peak_gb": 6.789,
+   "seconds_after": 0.21,
+   "rows_after": null,
+   "memory_gb_after": 0.752,
+   "peak_gb_after": 6.785
+  },
+  {
+   "name": "atwork_subtour_frequency",
+   "seconds": 1.054,
+   "rows": 55721,
+   "memory_gb": 0.765,
+   "peak_gb": 6.789,
+   "seconds_after": 1.042,
+   "rows_after": 55721,
+   "memory_gb_after": 0.749,
+   "peak_gb_after": 6.785
+  },
+  {
+   "name": "atwork_subtour_destination",
+   "seconds": 0.72,
+   "rows": 14583,
+   "memory_gb": 0.683,
+   "peak_gb": 6.789,
+   "seconds_after": 0.821,
+   "rows_after": 14583,
+   "memory_gb_after": 0.649,
+   "peak_gb_after": 6.785
+  },
+  {
+   "name": "atwork_subtour_scheduling",
+   "seconds": 0.912,
+   "rows": 14583,
+   "memory_gb": 0.732,
+   "peak_gb": 6.789,
+   "seconds_after": 0.981,
+   "rows_after": 14583,
+   "memory_gb_after": 0.73,
+   "peak_gb_after": 6.785
+  },
+  {
+   "name": "atwork_subtour_mode_choice",
+   "seconds": 0.547,
+   "rows": 14583,
+   "memory_gb": 0.699,
+   "peak_gb": 6.789,
+   "seconds_after": 0.672,
+   "rows_after": 14583,
+   "memory_gb_after": 0.698,
+   "peak_gb_after": 6.785
+  },
+  {
+   "name": "stop_frequency",
+   "seconds": 3.996,
+   "rows": 190644,
+   "memory_gb": 0.733,
+   "peak_gb": 6.789,
+   "seconds_after": 4.374,
+   "rows_after": 190644,
+   "memory_gb_after": 0.738,
+   "peak_gb_after": 6.785
+  },
+  {
+   "name": "trips",
+   "seconds": 2.48,
+   "rows": null,
+   "memory_gb": 1.316,
+   "peak_gb": 6.995,
+   "seconds_after": 2.869,
+   "rows_after": null,
+   "memory_gb_after": 1.284,
+   "peak_gb_after": 6.962
+  },
+  {
+   "name": "trip_purpose",
+   "seconds": 0.555,
+   "rows": 84160,
+   "memory_gb": 1.122,
+   "peak_gb": 6.995,
+   "seconds_after": 0.604,
+   "rows_after": 84160,
+   "memory_gb_after": 1.124,
+   "peak_gb_after": 6.962
+  },
+  {
+   "name": "trip_destination",
+   "seconds": 8.361,
+   "rows": 84160,
+   "memory_gb": 0.975,
+   "peak_gb": 6.995,
+   "seconds_after": 9.54,
+   "rows_after": 84160,
+   "memory_gb_after": 1.026,
+   "peak_gb_after": 6.962
+  },
+  {
+   "name": "trip_purpose_and_destination",
+   "seconds": 0.085,
+   "rows": null,
+   "memory_gb": 0.946,
+   "peak_gb": 6.995,
+   "seconds_after": 0.09,
+   "rows_after": null,
+   "memory_gb_after": 1.001,
+   "peak_gb_after": 6.962
+  },
+  {
+   "name": "trip_scheduling",
+   "seconds": 4.281,
+   "rows": 418133,
+   "memory_gb": 1.08,
+   "peak_gb": 6.995,
+   "seconds_after": 4.61,
+   "rows_after": 418133,
+   "memory_gb_after": 1.125,
+   "peak_gb_after": 6.962
+  },
+  {
+   "name": "trip_mode_choice",
+   "seconds": 5.547,
+   "rows": 478048,
+   "memory_gb": 1.062,
+   "peak_gb": 6.995,
+   "seconds_after": 5.608,
+   "rows_after": 478048,
+   "memory_gb_after": 1.129,
+   "peak_gb_after": 6.962
+  },
+  {
+   "name": "trip_modes",
+   "seconds": 0.648,
+   "rows": null,
+   "memory_gb": 1.072,
+   "peak_gb": 6.995,
+   "seconds_after": 0.611,
+   "rows_after": null,
+   "memory_gb_after": 1.121,
+   "peak_gb_after": 6.962
+  },
+  {
+   "name": "od_matrices.trip_matrices",
+   "seconds": 0.364,
+   "rows": null,
+   "memory_gb": 0.966,
+   "peak_gb": 6.995,
+   "seconds_after": 0.384,
+   "rows_after": null,
+   "memory_gb_after": 1.024,
+   "peak_gb_after": 6.962
+  },
+  {
+   "name": "write_trip_matrices",
+   "seconds": 7.617,
+   "rows": null,
+   "memory_gb": 0.746,
+   "peak_gb": 6.995,
+   "seconds_after": 7.897,
+   "rows_after": null,
+   "memory_gb_after": 0.807,
+   "peak_gb_after": 7.001
+  },
+  {
+   "name": "trip_distances",
+   "seconds": 0.952,
+   "rows": null,
+   "memory_gb": 0.889,
+   "peak_gb": 6.995,
+   "seconds_after": 0.914,
+   "rows_after": null,
+   "memory_gb_after": 0.953,
+   "peak_gb_after": 7.001
+  }
+ ]
+}

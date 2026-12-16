@@ -36,14 +36,14 @@ Three things make a destination model's kernel fast on a big table of zones:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 
 import numba
 import numpy as np
 
-from .kernel_source import TOP, ValueWriter
+from .kernel_source import CELL, TOP, ValueWriter
 from . import logsum_numba
-from .logsum_plan import ALT_END, Value
+from .logsum_plan import ALT_END, Value, example_legs
 from .utility_plan import (
     ALT_KIND,
     TABLE_KIND,
@@ -254,7 +254,7 @@ class _Writer(ValueWriter):
         ends = [("a" if end == ALT_END else f"e{self.plan.ends.index(end)}") for end in (one.frm, one.to)]
         x, y = ends
         cell = f"{y}, {x}" if reads_a_column(one) else f"{x}, {y}"
-        return f"(np.float64(S[{leg}][{cell}]) if ({x} >= 0 and {y} >= 0) else np.nan)"
+        return f"(cell(S[{leg}], {cell}) if ({x} >= 0 and {y} >= 0) else np.nan)"
 
     def body(self, finish: Callable[[str, str], list[str]], miss: list[str]) -> list[str]:
         """The lines that compute one cell: `finish(linear, fixed)` says what to do with an
@@ -299,7 +299,7 @@ class _TableWriter(ValueWriter):
 
 
 def _head(plan: UtilityPlan, helpers: str = "") -> str:
-    return _HEADER + helpers + (_TableWriter(plan).function() if plan.tables else "")
+    return _HEADER + (CELL if plan.legs else "") + helpers + (_TableWriter(plan).function() if plan.tables else "")
 
 
 def source(plan: UtilityPlan) -> str:
@@ -453,12 +453,6 @@ def _arguments(
     )
 
 
-def _example_skim() -> np.ndarray:
-    skim = np.zeros((1, 1), dtype=np.float32)
-    skim.flags.writeable = False  # as the skim store hands them over
-    return skim
-
-
 def _warm_tables(plan: UtilityPlan, text: str) -> tuple[float, bool]:
     """Compile the tables' function, or load it from the cache: (seconds, whether it was compiled)."""
     if not plan.tables:
@@ -468,9 +462,10 @@ def _warm_tables(plan: UtilityPlan, text: str) -> tuple[float, bool]:
     return logsum_numba._compile_once(compiled, name, plan.model, (floats, floats, np.zeros((1, 1, 1))))
 
 
-def warm(plan: UtilityPlan) -> tuple[float, bool]:
+def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None) -> tuple[float, bool]:
     """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
-    run would on its first call: (seconds, whether it was compiled). `choicegraph compile`."""
+    run would on its first call: (seconds, whether it was compiled). `coding` says which of
+    the store's skims are coded, as `logsum_numba.warm` takes it. `choicegraph compile`."""
     text = source(plan)
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
@@ -480,7 +475,7 @@ def warm(plan: UtilityPlan) -> tuple[float, bool]:
         data,
         UtilityCoefs(ints, floats),
         ints,
-        (_example_skim(),) * len(plan.legs),
+        example_legs(plan, coding),
         (given,) * len(plan.givens),
         0,
         floats.copy(),
@@ -581,7 +576,7 @@ def _sample_arguments(
     )
 
 
-def warm_sample(plan: UtilityPlan) -> tuple[float, bool]:
+def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None) -> tuple[float, bool]:
     """`warm` for the sample kernel of the plan."""
     text = sample_source(plan)
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
@@ -590,7 +585,7 @@ def warm_sample(plan: UtilityPlan) -> tuple[float, bool]:
         data,
         UtilityCoefs(ints, floats),
         ints,
-        (_example_skim(),) * len(plan.legs),
+        example_legs(plan, coding),
         np.zeros((1, 1, 1)),
         ints,
         ints,

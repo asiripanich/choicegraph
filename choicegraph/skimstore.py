@@ -9,11 +9,19 @@ This store keeps OMX as the exchange format (convert once, export back when a
 tool needs it) and gives the engine plain float32 arrays that the operating
 system pages in only where they are touched and shares between processes.
 
-Layout (format "choicegraph-skims/1")
+Layout (format "choicegraph-skims/2")
 -----------------------------------
     <store>/manifest.json   format, shape, dtype, zone mapping name, matrices, source
     <store>/zones.npy       zone ids, in matrix row order (from the OMX mapping)
     <store>/<NAME>__<PERIOD>.npy   one standard .npy per matrix (NumPy can open it alone)
+    <store>/<NAME>__<PERIOD>__V.npy   of a coded matrix: its distinct values (float32, sorted by bit pattern)
+
+A matrix with few distinct values is kept as integer codes (uint8 for at most 256 values,
+uint16 for at most 65,536) and a table of its values: the manifest entry then has
+``codes`` (the code type), ``values`` (the table's file) and ``distinct``, and the
+matrix file holds the codes. A cell is ``values[codes[o, d]]``, bit for bit the float32 the
+plain store holds (``data.CodedMatrix``). Any other matrix is float32. Skim versions a run
+writes are float32.
 
 Matrices without a period are stored under period "ALL" and are returned for
 any period asked for.
@@ -34,9 +42,10 @@ from typing import Any
 
 import numpy as np
 
-from .data import DataError, PeriodGroups, Skims
+from .data import CodedMatrix, DataError, PeriodGroups, Skims
 
-FORMAT = "choicegraph-skims/1"
+FORMAT = "choicegraph-skims/2"
+MAX_CODES = 1 << 16  # distinct values a matrix may have to be kept as codes
 ALL = "ALL"
 
 
@@ -89,8 +98,8 @@ class SkimStore(IndexedSkims):
             raise DataError(f"{mf}: unknown skim store format {self.manifest.get('format')!r}")
         self.access = access
         self._entries = {(e["name"], e["period"]): e for e in self.manifest["matrices"]}
-        self._open: dict[tuple[str, str], np.ndarray] = {}
-        self._transposed: dict[tuple[str, str], np.ndarray] = {}
+        self._open: dict[tuple[str, str], Any] = {}
+        self._transposed: dict[tuple[str, str], Any] = {}
         super().__init__(np.load(self.folder / "zones.npy"), self._open)
         self.dtype = np.dtype(self.manifest["dtype"])
         self.shape = tuple(self.manifest["shape"])
@@ -99,11 +108,20 @@ class SkimStore(IndexedSkims):
     def names(self) -> set[str]:
         return {n for n, _ in self._entries}
 
+    @property
+    def coding(self) -> dict[str, str]:
+        """The skims kept as codes, by name: "uint8" or "uint16" (the type of the codes in every period)."""
+        kinds: dict[str, set[str]] = {}
+        for (name, _), e in self._entries.items():
+            kinds.setdefault(name, set()).add(e.get("codes", "float32"))
+        return {name: next(iter(k)) for name, k in kinds.items() if len(k) == 1 and next(iter(k)) != "float32"}
+
     def periods(self) -> list[str]:
         ps = sorted({p for _, p in self._entries if p != ALL})
         return ps or [ALL]
 
-    def matrix(self, name: str, period: str) -> np.ndarray:
+    def matrix(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
+        """The matrix, memory-mapped: a float32 array, or a `CodedMatrix` when the store keeps it as codes."""
         key = (name, period) if (name, period) in self._entries else (name, ALL)
         m = self._open.get(key)
         if m is None:
@@ -118,19 +136,23 @@ class SkimStore(IndexedSkims):
                 # no read-ahead. Measured slower for OD lookups at 5,000 zones (59 s vs 6 s for
                 # 1M tours x 12 skims, cold), so only for very sparse use on slow storage
                 _madvise(m, "MADV_RANDOM")
+            if "codes" in e:
+                m = CodedMatrix(m, np.load(self.folder / e["values"], mmap_mode="r"))
             self._open[key] = m
         return m
 
-    def transposed(self, name: str, period: str) -> np.ndarray:
+    def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         """The matrix with its zone axes swapped (`Skims.transposed`), kept in a file next to
-        the matrix's own, memory-mapped like it. It is made the first time a kernel asks (by
+        the matrix's own, memory-mapped like it (a coded matrix's file holds its codes, and the
+        table of values is the matrix's own). It is made the first time a kernel asks (by
         whichever process gets there first, under a temporary name and renamed whole), so
         every process and scenario on the store shares one copy in the page cache. A folder
         that cannot be written to gives a copy held by this object instead."""
         key = (name, period) if (name, period) in self._entries else (name, ALL)
         held = self._transposed
         if key not in held:
-            source = self.matrix(*key)  # the error of a skim the store lacks
+            matrix = self.matrix(*key)  # the error of a skim the store lacks
+            source = matrix.codes if isinstance(matrix, CodedMatrix) else matrix
             path = self.folder / self._entries[key]["file"]
             path = path.with_name(f"{path.stem}__T.npy")
             try:
@@ -142,7 +164,7 @@ class SkimStore(IndexedSkims):
             except OSError:
                 found = np.ascontiguousarray(source.T)
                 found.flags.writeable = False
-            held[key] = found
+            held[key] = CodedMatrix(found, matrix.values) if isinstance(matrix, CodedMatrix) else found
         return held[key]
 
     def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
@@ -172,13 +194,18 @@ class SkimStore(IndexedSkims):
         """Bytes the run may touch. Shared by all processes on the machine,
         held in the page cache (not counted against each process)."""
         keys = self.keys_for(names, periods)
-        nbytes = len(keys) * int(np.prod(self.shape)) * self.dtype.itemsize
+        nbytes = sum(self._nbytes(self._entries[k]) for k in keys)
         return {
             "matrices": len(keys),
             "bytes": nbytes,
             "gb": round(nbytes / 1e9, 2),
             "per_matrix_mb": round(float(np.prod(self.shape)) * self.dtype.itemsize / 1e6, 1),
         }
+
+    def _nbytes(self, e: dict) -> int:
+        """Bytes of the files that hold one matrix: its cells (codes or float32) and its table of values."""
+        cell = np.dtype(e["codes"]).itemsize if "codes" in e else self.dtype.itemsize
+        return int(np.prod(self.shape)) * cell + (4 * e["distinct"] if "codes" in e else 0)
 
     def prefetch(self, names=None, periods=None) -> float:
         """Read the chosen matrices once, sequentially, into the page cache.
@@ -221,9 +248,10 @@ class SkimStore(IndexedSkims):
         t = time.perf_counter()
         buf = bytearray(16 << 20)
         for key in keys:
-            with open(self.folder / self._entries[key]["file"], "rb", buffering=0) as fh:
-                while fh.readinto(buf):
-                    pass
+            for file in _files(self._entries[key]):
+                with open(self.folder / file, "rb", buffering=0) as fh:
+                    while fh.readinto(buf):
+                        pass
         return time.perf_counter() - t
 
     def release(self) -> None:
@@ -285,10 +313,10 @@ class SkimStack(Skims):
         ps = sorted({p for layer in self.layers for p in layer.periods() if p != ALL})
         return ps or [ALL]
 
-    def matrix(self, name: str, period: str) -> np.ndarray:
+    def matrix(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         return self._layer(name, period).matrix(name, period)
 
-    def transposed(self, name: str, period: str) -> np.ndarray:
+    def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         return self._layer(name, period).transposed(name, period)
 
     def positions(self, zones) -> np.ndarray:
@@ -311,6 +339,11 @@ class SkimStack(Skims):
 
     def __repr__(self) -> str:
         return f"SkimStack(version {str(self.version.folder)!r} over {self.base!r})"
+
+
+def _files(entry: dict) -> list[str]:
+    """The files that hold a manifest entry's matrix: its cells, and a coded matrix's values."""
+    return [entry["file"], *([entry["values"]] if "values" in entry else [])]
 
 
 def _newer(path: Path, than: Path) -> bool:
@@ -372,7 +405,7 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
     dst.mkdir(parents=True, exist_ok=True)
     (dst / "manifest.json").unlink(missing_ok=True)
     m = json.loads(want)
-    for f in m.get("files") or ["zones.npy"] + [e["file"] for e in m["matrices"]]:
+    for f in m.get("files") or ["zones.npy"] + [f for e in m["matrices"] for f in _files(e)]:
         s, d = src / f, dst / f
         if not d.exists() or d.stat().st_size != s.stat().st_size:
             shutil.copyfile(s, d)
@@ -387,6 +420,9 @@ class _Entry:
     period: str
     file: str
     source: str | None = None
+    codes: str | None = None  # the type of a coded matrix's codes; the file then holds them
+    values: str | None = None  # and the file of its distinct values
+    distinct: int | None = None
 
 
 class SkimStoreWriter:
@@ -434,6 +470,29 @@ class SkimStoreWriter:
         t.flush()
         del t
 
+    def encode(self, name: str) -> bool:
+        """Keep a skim's float32 matrices, all written (flushed and closed), as codes and a table of
+        each one's values, when none has more than MAX_CODES distinct values: each file is replaced by
+        its codes, whole or not at all, and checked to give back every cell bit for bit. False when
+        one has more: the skim stays float32 in every period. The codes of all of a skim's periods
+        have one width (uint8 when every period has at most 256 values), so that a kernel, which
+        Numba compiles for the types of its arrays, is the same for every pair of periods."""
+        if self.dtype != np.float32:
+            raise DataError("only a float32 store can keep codes")
+        entries = [e for e in self.entries if e.name == name]
+        found = []
+        for e in entries:
+            values = _distinct_values(self.folder / e.file)
+            if values is None:
+                return False
+            found.append(values)
+        kind = np.uint8 if max(len(v) for v in found) <= 256 else np.uint16
+        for e, values in zip(entries, found):
+            e.values = f"{e.name}__{e.period}__V.npy"
+            _write_codes(self.folder / e.file, self.folder / e.values, values, kind)
+            e.codes, e.distinct = np.dtype(kind).name, len(values)
+        return True
+
     def close(self) -> Path:
         manifest = {
             "format": FORMAT,
@@ -448,6 +507,7 @@ class SkimStoreWriter:
                     "period": e.period,
                     "file": e.file,
                     **({"source_name": e.source} if e.source else {}),
+                    **({"codes": e.codes, "values": e.values, "distinct": e.distinct} if e.codes else {}),
                     **({"note": self.notes[e.file]} if e.file in self.notes else {}),
                 }
                 for e in self.entries
@@ -472,6 +532,54 @@ def _check_name(s: str) -> None:
         raise DataError(f"{s!r} can't be used as a skim or period name")
 
 
+def _band_rows(shape: tuple[int, ...], itemsize: int) -> int:
+    """Rows of the bands (about 32 MB each) a matrix is read in."""
+    return max(1, (32 << 20) // max(1, shape[1] * itemsize))
+
+
+def _distinct_values(path: Path) -> np.ndarray | None:
+    """The distinct values of the float32 matrix at `path` as bit patterns, sorted, or None when
+    there are more than MAX_CODES. Cells are compared by bit pattern, so -0.0, every NaN payload
+    and infinity are values of their own and come back exactly. Reads one band at a time."""
+    source = np.load(path, mmap_mode="r")
+    if source.dtype != np.float32 or source.ndim != 2:
+        raise DataError(f"{path} is not a float32 matrix")
+    bits = source.view(np.uint32)
+    found = np.empty(0, dtype=np.uint32)
+    step = _band_rows(bits.shape, 4)
+    for first in range(0, bits.shape[0], step):
+        found = np.union1d(found, np.unique(bits[first : first + step]))
+        if len(found) > MAX_CODES:
+            return None
+    return found
+
+
+def _write_codes(path: Path, values_path: Path, found: np.ndarray, kind: type) -> None:
+    """Replace the float32 matrix at `path` by its codes among `found` (its distinct bit patterns,
+    sorted), and write the values to `values_path`. Reads and writes one band at a time and
+    checks each band's codes against its cells."""
+    bits = np.load(path, mmap_mode="r").view(np.uint32)
+    step = _band_rows(bits.shape, 4)
+    handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    os.close(handle)
+    try:
+        out = np.lib.format.open_memmap(scratch, mode="w+", dtype=kind, shape=bits.shape)
+        for first in range(0, bits.shape[0], step):
+            band = bits[first : first + step]
+            codes = np.searchsorted(found, band).astype(kind)
+            if not np.array_equal(found[codes], band):
+                raise DataError(f"{path.name}: its codes do not give back its cells")
+            out[first : first + step] = codes
+        out.flush()
+        del out
+        np.save(values_path, found.view(np.float32))
+        os.chmod(scratch, 0o644)
+        os.replace(scratch, path)
+    except BaseException:
+        Path(scratch).unlink(missing_ok=True)
+        raise
+
+
 # ------------------------------------------------------------------ OMX in / out
 def convert_omx(
     omx_paths,
@@ -486,6 +594,7 @@ def convert_omx(
     zones=None,
     overwrite: bool = False,
     check_precision: bool = True,
+    codes: str = "exact",
 ) -> Path:
     """One-off conversion of one or more OMX files to a skim store.
 
@@ -499,11 +608,18 @@ def convert_omx(
       be in the file); then a matrix is read whole, one at a time, to pick them from.
     * Reads each matrix straight into its float32 file: memory use stays at a
       few MB whatever the file size (with ``zones``: one matrix of the file).
+    * ``codes="exact"`` keeps the matrices of a skim (all its periods) as integer codes and a
+      table of each one's values when none has more than 65,536 distinct values
+      (``SkimStoreWriter.encode``); every cell reads back the same float32. This is done once
+      every matrix is written (the store holds them all as float32 meanwhile). ``codes="off"``
+      keeps every matrix float32.
     * Records, per matrix, the largest change float32 storage made, so a
       modeller can see that nothing important was lost.
     """
     import h5py
 
+    if codes not in ("exact", "off"):
+        raise DataError(f"codes is 'exact' or 'off', not {codes!r}")
     if isinstance(omx_paths, (str, Path)):
         omx_paths = [omx_paths]
     omx_paths = [Path(p) for p in omx_paths]
@@ -604,6 +720,9 @@ def convert_omx(
                 if attrs:
                     note["attrs"] = attrs
                 w.notes[f"{n}__{per}.npy"] = note
+    if codes == "exact" and w.dtype == np.float32:
+        for name in dict.fromkeys(e.name for e in w.entries):
+            w.encode(name)
     return w.close()
 
 
@@ -646,7 +765,7 @@ def export_omx(
         for e in store.manifest["matrices"]:
             n, per = e["name"], e["period"]
             key = e.get("source_name") or (n if per == ALL else f"{n}{sep}{per}")
-            m = store.matrix(n, per)
+            m = np.asarray(store.matrix(n, per))  # a coded matrix, one at a time, decoded
             g.create_dataset(key, data=m if dtype is None else m.astype(dtype), **kw)
     return Path(path)
 
