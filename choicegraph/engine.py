@@ -32,7 +32,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .no_alternative import NoAlternative, diagnose
+from .no_alternative import BlankUtilities, NoAlternative, diagnose, diagnose_blank
 from .rng import (
     PARALLEL_PICK_MIN,
     NestKeys,
@@ -74,6 +74,8 @@ LOGSUM_ROWS = 2**15  # rows a logsum sub-model computes utilities for at once: b
 # chooser and zone pairs from which a location model's logsums run in the compiled kernel
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
 KERNEL_MIN_PAIRS = 4096
+BLANK_STOPS = True  # a blank (NaN) utility stops the bind; tests that compare engines on NaN turn it off
+BLANK_PAIRS_SHOWN = 200  # pairs of a logsum kernel with blank utilities that NumPy computes again, to name the term
 # chooser and alternative cells from which a model over an alternatives table gets its utilities
 # from a compiled kernel (utility_plan, utility_numba). Fewer are quicker in NumPy.
 UTILITY_KERNEL_MIN_CELLS = 2**16
@@ -619,8 +621,29 @@ class CompiledModel:
             raise DataError(
                 f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
             )
+        if BLANK_STOPS and np.isnan(out.sum()):  # (+inf and -inf also sum to NaN)
+            blank = np.flatnonzero(np.isnan(out))
+            if blank.size:
+                raise self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank)
         computed(self.spec.name, len(row), kernel=True)
         return out
+
+    def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
+        """The stop for the pairs of a logsum kernel that came out NaN: NumPy computes utilities for the first
+        of them, which names the term; the choosers are all those of the pairs."""
+        ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[blank]]
+        key = self.spec.od.get(varies)
+        if isinstance(key, Ref) and key.ns == "chooser":
+            first = blank[:BLANK_PAIRS_SHOWN]
+            frame = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
+            try:
+                self.bind(ctx, frame, apply_filter=False, unit=unit)
+            except BlankUtilities as exc:
+                return BlankUtilities(exc.model, exc.unit, np.unique(ids), exc.rows)
+        return DataError(
+            f"{self.spec.name}: {blank.size} (chooser, zone) pairs have blank utilities (NaN), "
+            f"e.g. choosers {np.unique(ids)[:5].tolist()}"
+        )
 
 
 def compile_model(
@@ -868,6 +891,16 @@ class BoundModel:
             if not self._skip_stranded:
                 raise error
             self.stranded_error = error
+        # sum the terms now: a blank (NaN) utility of an available alternative stops the run here, as
+        # one pass over the sum; NaN would otherwise become probability 0 and the first alternative
+        self._U0 = np.where(self.avail, self._linear + self.fixed, -np.inf)
+        if BLANK_STOPS and self.stranded_error is None and np.isnan(self._U0.sum()):  # (+inf and -inf also sum to NaN)
+            blank = np.isnan(self._U0)
+            if blank.any():
+                error = diagnose_blank(self, blank)
+                if not self._skip_stranded:
+                    raise error
+                self.stranded_error = error
 
     def recomputed(self, compiled: CompiledModel, changed: set[str]) -> "BoundModel":
         """This bind with other coefficients: the same choosers and data, and every value
@@ -1072,6 +1105,10 @@ class BoundModel:
                     f"{sampler.spec.name}: {int(stranded.sum())} choosers have no available "
                     f"alternative, e.g. ids {sb.ids[stranded][:5].tolist()}"
                 )
+            blank = navail < 0  # the kernel counts -1 for a chooser with a blank utility
+            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
+                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
+                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
             blocks.append((rows, at, counts, prob))
         computed(sampler.spec.name, len(first) * self.J, kernel=True)
         return blocks
@@ -1731,9 +1768,8 @@ class BoundModel:
         """Utilities per chooser and alternative. Shadow prices, when bound, are
         added as their own term; shadow=False leaves the price out but keeps
         zones with a zero target unavailable (used to strip it from logsums)."""
-        if self._U0 is None:  # computed once, reused every iteration
-            self._U0 = np.where(self.avail, self._linear + self.fixed, -np.inf)
-            del self._linear
+        assert self._U0 is not None  # summed when the model was bound
+        self.__dict__.pop("_linear", None)  # the sum is kept, its part is not (a test may read it before)
         if self._sp_term is None:
             return self._U0
         if shadow:

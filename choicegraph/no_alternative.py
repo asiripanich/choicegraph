@@ -17,6 +17,7 @@ import numpy as np
 import polars as pl
 
 from .data import DataError
+from .spec import AT
 
 if TYPE_CHECKING:
     from .engine import BoundModel
@@ -30,10 +31,18 @@ class NoAlternative(DataError):
     clause (columns: id, clause, alternative, leaves, others_leave, of), together the alternatives
     all clauses leave (0 for every stranded row, unless the sample or a shadow price took them)."""
 
+    folder = "no_alternative"  # where the run writes every row (<run dir>/<folder>/<model>.parquet)
+    what = "have no available alternative"
+
     def __init__(self, model: str, unit: str, ids: np.ndarray, rows: pl.DataFrame):
         self.model, self.unit, self.ids, self.rows = model, unit, ids, rows
         self.explained = False  # the project has added the households and where the rows are
         super().__init__(self.describe())
+
+    def lines(self, chooser: int | None = None) -> str:
+        """What the rows say about why, for all choosers or one: a line each."""
+        rows = self.rows if chooser is None else self.rows.filter(pl.col("id") == chooser)
+        return clause_lines(rows)
 
     def describe(
         self, households: dict[int, int] | None = None, path: str | None = None, reason: str | None = None
@@ -42,10 +51,10 @@ class NoAlternative(DataError):
         them), and the clauses that matter most; path says where every row is written."""
         n = len(self.ids)
         shown = self.ids[:SHOWN].tolist()
-        text = f"{self.model}: {n} choosers have no available alternative, e.g. ids {shown}"
+        text = f"{self.model}: {n} choosers {self.what}, e.g. ids {shown}"
         if households:
             text += " (households " + ", ".join(str(households.get(i, "?")) for i in shown) + ")"
-        text += clause_lines(self.rows)
+        text += self.lines()
         if path:
             text += f"\n  every row and clause: {path}"
         if reason:
@@ -57,7 +66,7 @@ class NoAlternative(DataError):
     ) -> "NoAlternative":
         """The same error with the households of the choosers, where the rows were written, and
         why the run stops here rather than skipping them (when skip_failed_households is on)."""
-        out = NoAlternative(self.model, self.unit, self.ids, self.rows)
+        out = type(self)(self.model, self.unit, self.ids, self.rows)
         out.args = (self.describe(households, path, reason),)
         out.explained = True
         return out
@@ -158,3 +167,105 @@ def diagnose(bound: "BoundModel", stranded: np.ndarray) -> NoAlternative:
         )
     table = pl.concat(parts) if parts else pl.DataFrame(schema=parts_schema)
     return NoAlternative(spec.name, unit, ids, table)
+
+
+class BlankUtilities(NoAlternative):
+    """Choosers whose utilities are blank (NaN) for an available alternative: a term reads a value
+    that is missing. It stops a run like choosers with no available alternative do (and
+    skip_failed_households skips their households), because a blank utility would otherwise
+    become probability 0 and the first alternative would be picked. rows has one line per blank
+    chooser (columns: id, term, alternative, reads): the first term that is blank for them, and
+    the columns that term reads that are empty for them."""
+
+    folder = "blank_utilities"
+    what = "have blank utilities (NaN)"
+
+    def lines(self, chooser: int | None = None) -> str:
+        rows = self.rows if chooser is None else self.rows.filter(pl.col("id") == chooser)
+        if rows.is_empty():
+            return ""
+        by = (
+            rows.group_by("term", "alternative", "reads", maintain_order=True)
+            .agg(pl.len().alias("rows"))
+            .sort("rows", descending=True, maintain_order=True)
+        )
+        out = []
+        for r in by.head(SHOWN).iter_rows(named=True):
+            who = f" ({r['alternative']})" if r["alternative"] else ""
+            if r["reads"]:
+                out.append(f"\n  {r['term']}{who} reads {r['reads']}, empty for {r['rows']}")
+            else:
+                out.append(f"\n  {r['term']}{who} is NaN for {r['rows']}, though no column it reads is empty")
+        return "".join(out)
+
+
+DIAGNOSE_CELLS = 4_000_000  # chooser x alternative cells of one block of the diagnosis
+
+_BLANK_SCHEMA = {"id": pl.Int64, "term": pl.String, "alternative": pl.String, "reads": pl.String}
+
+
+def diagnose_blank(bound: "BoundModel", blank: np.ndarray) -> BlankUtilities:
+    """The error for the choosers of bound with a blank (NaN) utility (blank: a boolean (choosers,
+    alternatives) mask of the available alternatives whose utility is NaN). Terms are evaluated
+    again, a block of choosers at a time, to find the first term that is blank for each."""
+    spec = bound.spec
+    unit = bound.unit or spec.choosers
+    n, J = blank.shape
+    block = max(1, DIAGNOSE_CELLS // max(J, 1))
+    parts = []
+    for lo in range(0, n, block):
+        part = blank[lo : lo + block]
+        if part.any():
+            hi = lo + len(part)
+            parts.append(_blank_terms(bound._rows(lo, hi), part, bound.ids[lo:hi], bool(spec.alternatives_from), unit))
+    table = pl.concat(parts) if parts else pl.DataFrame(schema=_BLANK_SCHEMA)
+    return BlankUtilities(spec.name, unit, bound.ids[blank.any(axis=1)], table)
+
+
+def _blank_terms(view: "BoundModel", blank: np.ndarray, ids: np.ndarray, template: bool, unit: str) -> pl.DataFrame:
+    """The first blank term of each chooser in a block (view: the block's choosers; blank: their cells)."""
+    m, J = blank.shape
+    shape = (m, J) if template else (m,)
+    todo = blank.any(axis=1)
+    found: list[tuple[int, str, str, str]] = []
+    for j, alt in enumerate(view.spec.alternatives):
+        cells = blank if template else blank[:, j]
+        for term in alt.terms:
+            if not todo.any():
+                break
+            value = np.broadcast_to(np.asarray(view._eval(term.expr.tree, template), dtype=float), shape)
+            empty = np.isnan(value)
+            beta_bad = None
+            if term.coef is not None:
+                beta_bad = np.isnan(view._coef(term.coef))
+                empty = empty | (beta_bad[:, None] if template else beta_bad)
+            hit = empty & cells
+            hit = (hit.any(axis=1) if template else hit) & todo
+            if not hit.any():
+                continue
+            flags: list[tuple[str, np.ndarray]] = []
+            for ref in sorted(term.expr.refs, key=str):
+                try:
+                    column = np.asarray(view._resolve(ref, template))
+                except Exception:  # noqa: BLE001 - a reference that cannot be read again is left out of the reasons
+                    continue
+                column = np.broadcast_to(column, shape)
+                if column.dtype.kind == "f":
+                    gone = np.isnan(column)
+                elif column.dtype.kind == "O":  # a column with nulls that is not a number, such as true, false or null
+                    gone = np.fromiter((v is None or v != v for v in column.ravel()), bool, column.size).reshape(shape)
+                else:
+                    continue
+                gone = gone & cells
+                name = f"{unit}.{ref.name}" if ref.ns == "chooser" else str(ref)
+                flags.append((name, gone.any(axis=1) if template else gone))
+            if beta_bad is not None and term.coef is not None:
+                flags.append((f"coefficient {term.coef}", beta_bad))
+            who = "" if template else str(alt.name)
+            for i in np.flatnonzero(hit):
+                reads = ", ".join(name for name, flag in flags if flag[i])
+                found.append((int(ids[i]), term.source.split(AT)[0], who, reads))
+            todo &= ~hit
+    for i in np.flatnonzero(todo):  # no term is blank on its own: the sum of the terms is (+inf with -inf)
+        found.append((int(ids[i]), "the sum of the terms", "", ""))
+    return pl.DataFrame(found, schema=_BLANK_SCHEMA, orient="row")

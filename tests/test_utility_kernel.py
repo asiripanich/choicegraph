@@ -33,6 +33,14 @@ from choicegraph.data import DataContext  # noqa: E402
 from choicegraph.timetable import Timetable  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def nan_is_compared(monkeypatch):
+    """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
+    from choicegraph import engine as _engine
+
+    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
+
+
 def _plain(text, function="logsums"):
     """The kernel source as a Python function, with nothing compiled."""
     fake = types.ModuleType("numba")

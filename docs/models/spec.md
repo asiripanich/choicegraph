@@ -96,11 +96,20 @@ choosers that fail, and the error lists the clauses that matter most, for exampl
 ids and their households. Every stranded chooser and clause is written to
 `<run folder>/no_alternative/<model>.parquet`.
 
+A blank (NaN) utility stops the run the same way. A term that reads a column with no value
+for a chooser (a null, or the log of a negative number) would otherwise become probability 0
+and the first alternative would be picked, so the error names the model, up to five chooser
+ids and the first term that is blank for them, for example
+`coef_access_to_workplaces * chooser.workplace_location_logsum reads persons.workplace_location_logsum, empty for 434`.
+Only an alternative the chooser can have counts: a blank term of an unavailable alternative
+is not an error. Every blank chooser and term is written to
+`<run folder>/blank_utilities/<model>.parquet`.
+
 To go on without them, set `skip_failed_households:` in `project.yaml`, or
 `--option skip_failed_households=0.01%` for one run. It is `none` (stop, the default), a
 number of households (`10`) or a share of the households by weight (`0.01%`; on a small
 test a share rounds to 0, so use a count). A household with a chooser that has no
-available alternative is then left out of that step, and out of every table from then on
+available alternative or blank utilities is then left out of that step, and out of every table from then on
 (its persons, tours, trips and the rest). Each is written to `<run folder>/skipped_households.parquet`:
 the household, the model and chooser, the clauses that left nothing, and a command that
 runs the household alone. A run that would skip more than the limit stops with the error
