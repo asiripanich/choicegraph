@@ -640,13 +640,16 @@ def chunked(mb: float | None) -> Iterator[None]:
 
 def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, **bind) -> int:
     """How many choosers fit in `mb` megabytes: what one chooser holds (its data and terms,
-    and a few numbers per alternative) is measured on the first chooser. Logsum models
-    compute utilities for their pairs in blocks of their own (engine.LOGSUM_ROWS)."""
-    one = compiled.bind(ctx, choosers.head(1), **bind)
-    held = sum(
-        v.size for v in one._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (1,) and any(v.strides)
+    and a few numbers per alternative) is measured on two choosers, because on one every term
+    array broadcasts (stride 0) and would pass for a constant. Logsum models compute utilities
+    for their pairs in blocks of their own (engine.LOGSUM_ROWS)."""
+    k = min(2, choosers.height)
+    probe = compiled.bind(ctx, choosers.head(k), **bind)
+    held = (
+        sum(v.size for v in probe._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (k,) and v.strides[0])
+        / k
     )
-    per = 8 * (held + one.J * _WORKING_COPIES)
+    per = 8 * (held + probe.J * _WORKING_COPIES)
     return max(int(mb * 2**20) // per, 1)
 
 
