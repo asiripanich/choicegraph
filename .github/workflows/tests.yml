@@ -15,8 +15,12 @@ permissions:
 
 jobs:
   # Both jobs run on the self-hosted Docker runner (scripts/ci_runner/README.md), so
-  # they use no GitHub Actions minutes. They wait in the queue while it is off. To go
-  # back to GitHub's runners, use `runs-on: ubuntu-latest` and `enable-cache: true`.
+  # they use no GitHub Actions minutes. They wait in the queue while it is off. The
+  # runner's volumes keep uv's cache and choicegraph's compiled kernels (CHOICEGRAPH_CACHE
+  # is set in its image). To go back to GitHub's runners, use `runs-on: ubuntu-latest` and
+  # `enable-cache: true`, and in the test job put back `env: CHOICEGRAPH_CACHE:
+  # ${{ github.workspace }}/.choicegraph_cache` and an actions/cache step on that folder,
+  # keyed on hashFiles('choicegraph/**/*.py', 'uv.lock').
   lint:
     name: lint
     runs-on: [self-hosted, linux, choicegraph]
@@ -52,8 +56,6 @@ jobs:
       matrix:
         os: [ubuntu-latest]   # no longer picks the runner; it stays so the job names don't change
         python-version: ["3.11"]   # the floor in pyproject.toml; the only version tested, to keep the dev flow quick
-    env:
-      CHOICEGRAPH_CACHE: ${{ github.workspace }}/.choicegraph_cache
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -63,12 +65,6 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: false   # the runner's volume keeps uv's cache
-
-      - name: Cache Numba compiled kernels
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: .choicegraph_cache
-          key: numba-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('choicegraph/**/*.py', 'uv.lock') }}
 
       - name: Install
         run: uv sync --locked
@@ -83,8 +79,6 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: [self-hosted, linux, choicegraph]
     timeout-minutes: 60
-    env:
-      CHOICEGRAPH_CACHE: ${{ github.workspace }}/.choicegraph_cache
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
