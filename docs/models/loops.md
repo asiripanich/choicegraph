@@ -18,7 +18,7 @@ A loop runs its steps in order, again and again. Each iteration:
 ```
 
 `examples/mtc_loop`, the MTC example, is built around one. It stops when under 1% of its
-car trips moved, after three passes:
+car trips moved, after eight passes:
 
 ```{literalinclude} ../mtc_loop_output/run-short.txt
 :language: console
@@ -77,7 +77,11 @@ A loop is one [stage](steps.md#stages), named after the loop; its steps can't ha
 `stage:` of their own.
 
 Long-term choices such as car ownership or work location sit before the loop
-unless the project puts them inside. `choicegraph graph` shows each step of a loop
+unless the project puts them inside, so that they react to the skims too: `examples/mtc_loop`
+puts accessibility, school and work location, car ownership and vehicles inside, as MTC's
+Travel Model One does in each feedback pass. Put them before the loop when a project
+should keep them fixed, or to save the time of choosing them again (about 10% of a pass in
+that example). `choicegraph graph` shows each step of a loop
 with the loop's name, and `choicegraph lint` checks the loop's settings, the
 `od_matrices` columns and that every `od_matrices.NAME` a step reads is summed by
 an `od_matrices` step.

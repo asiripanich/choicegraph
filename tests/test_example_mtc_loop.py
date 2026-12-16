@@ -18,7 +18,11 @@ def _steps(project: Path) -> list[dict]:
 
 
 def _unstaged(step: dict) -> dict:
-    return {k: v for k, v in step.items() if k != "stage"}  # a loop's steps have no stages
+    step = {k: v for k, v in step.items() if k != "stage"}  # a loop's steps have no stages
+    with_ = {
+        k: v for k, v in step.get("with", {}).items() if k != "shadow_pricing"
+    }  # the example's samples are too small for it
+    return {**{k: v for k, v in step.items() if k != "with"}, **({"with": with_} if with_ else {})}
 
 
 @pytest.mark.slow  # reading 33 specs takes several seconds
@@ -37,12 +41,14 @@ def test_keeps_the_starters_specs_and_coefficients():
         assert (EXAMPLE / name).read_text().startswith((STARTER / name).read_text())
 
 
-def test_loop_holds_the_models_from_the_daily_pattern_to_trip_mode():
+def test_loop_holds_the_models_from_accessibility_to_trip_mode():
     steps = _steps(EXAMPLE)
     loop = next(s["loop"] for s in steps if "loop" in s)
-    inside = [s for s in loop["steps"][:-2]]  # the road trips and the assignment close the loop
+    inside = [
+        s for s in loop["steps"][:-2]
+    ]  # the road trips and the assignment close the loop; the long-term choices open it
     starter = _steps(STARTER)
-    first = next(i for i, s in enumerate(starter) if s.get("use") == "activitysim.cdap")
+    first = next(i for i, s in enumerate(starter) if s.get("use") == "activitysim.accessibility")
     last = next(i for i, s in enumerate(starter) if s.get("od_matrices", {}).get("name") == "trip_matrices")
     assert [_unstaged(s) for s in inside] == [_unstaged(s) for s in starter[first:last]]
     assert steps[0]["python"] == "supply.free_flow"

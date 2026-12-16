@@ -1,0 +1,6 @@
+$ head -5 runs/mtc_loop/steps.csv
+package,step,name,loop,iteration,ended,seconds,rows,engine,kernel_pairs,numpy_pairs,kernel_note,memory_gb,memory_with_files_gb,peak_gb
+activitysim,1,free_flow,,,2026-12-16T09:26:03.687,3.228,,,,,,0.248,0.382,0.384
+activitysim,2,accessibility_peak,demand_supply,1,2026-12-16T09:26:03.718,0.03,,numpy,0,2500,,0.264,0.398,0.399
+activitysim,3,accessibility_offpeak,demand_supply,1,2026-12-16T09:26:03.740,0.021,,numpy,0,3750,,0.264,0.398,0.399
+activitysim,4,school_location,demand_supply,1,2026-12-16T09:26:05.382,1.641,1633,kernel,9951,42500,,0.292,0.495,0.495
