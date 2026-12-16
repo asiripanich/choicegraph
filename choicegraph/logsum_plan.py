@@ -415,6 +415,16 @@ def varies_for(sub: ChoiceModel, given: dict, id_column: str | None = None) -> s
 
 
 # ---------------------------------------------------------------- the arrays
+def by_columns(n: int, columns: Any, width: int) -> np.ndarray:
+    """The (n, width) array, in C order, whose column k is the kth array of `columns`. Each is written
+    as a row of the transpose and the whole transposed once, which takes a third of the time of writing
+    them into strided columns."""
+    transposed = np.empty((width, n))
+    for k, column in enumerate(columns):
+        transposed[k] = column
+    return np.ascontiguousarray(transposed.T)
+
+
 def _as_floats(value: Any, n: int, tree: ast.AST) -> np.ndarray:
     a = np.asarray(value)
     if a.dtype.kind not in "biuf":
@@ -478,7 +488,7 @@ def own_inputs(plan: LogsumPlan, bound: Any) -> list[tuple[np.ndarray, LogsumInp
 def _parts(
     plan: LogsumPlan, bound: Any, row: np.ndarray, zone_ids: np.ndarray, zone: np.ndarray
 ) -> list[tuple[np.ndarray, LogsumInputs]]:
-    from .engine import BoundModel, check_nest_scales
+    from .engine import BoundModel
     from .twozone import TwoZoneSkims
 
     compiled, ctx, unit = bound.compiled, bound.ctx, bound.unit
@@ -488,9 +498,7 @@ def _parts(
         raise NotPlanned("the skims are not whole matrices")
     n, varying = bound.n, spec.od.get(plan.varies)
 
-    row_values = np.empty((n, len(plan.rows)))
-    for k, tree in enumerate(plan.rows):
-        row_values[:, k] = _as_floats(bound._eval(tree, False), n, tree)
+    row_values = by_columns(n, (_as_floats(bound._eval(tree, False), n, tree) for tree in plan.rows), len(plan.rows))
 
     zone_values = np.empty((len(zone_ids), len(plan.zones)))
     if plan.zones:
@@ -502,8 +510,7 @@ def _parts(
         for k, tree in enumerate(plan.zones):
             zone_values[:, k] = _as_floats(by_zone._eval(tree, False), len(zone_ids), tree)
 
-    group, coefs, one_each = coefficient_rows(compiled, ctx, bound, plan.index_refs, plan.coefs, unit)
-    check_nest_scales(spec, {nest.scale: one_each._coef(nest.scale) for nest in spec.nests})
+    group, coefs = coefficient_rows(compiled, ctx, bound, plan.index_refs, plan.coefs, unit)
 
     if skims is not None and plan.legs:
         fixed = bound._od("dest" if plan.varies == "orig" else "orig")  # the chooser's own end of each pair
@@ -538,24 +545,44 @@ def _parts(
     return parts
 
 
+# the most combinations of the data a model's coefficients are indexed by that a model keeps rows for
+COEF_ROWS_KEPT = 4096
+
+
 def coefficient_rows(
     compiled: Any, ctx: DataContext, bound: Any, refs: tuple[Ref, ...], names: list[str], unit: str | None
-) -> tuple[np.ndarray, np.ndarray, Any]:
-    """(each chooser's row of coefs, coefs, a bind of one chooser of each row): the effective
-    coefficients `names` of `compiled` differ only with the data `refs` they are indexed
-    by, so there is one row for each combination of it among the choosers of `bound`."""
-    from .engine import BoundModel
+) -> tuple[np.ndarray, np.ndarray]:
+    """(each chooser's row of coefs, coefs): the effective coefficients `names` of `compiled`
+    differ only with the data `refs` they are indexed by, so there is one row for each
+    combination of it among the choosers of `bound`. A combination's row is worked out once
+    and kept on the model, for the chunks of choosers that follow: a chunk only works out the
+    combinations it has that no earlier chunk did. The nest scales of a new row are checked."""
+    from .engine import BoundModel, check_nest_scales
 
+    factors = [bound._factor(ref) for ref in refs]
     code = np.zeros(bound.n, dtype=np.int64)
-    for ref in refs:
-        labels, codes = bound._factor(ref)
+    for labels, codes in factors:
         code = code * len(labels) + codes
     _, first, group = np.unique(code, return_index=True, return_inverse=True)
-    one_each = BoundModel(compiled, ctx, bound.choosers[first], build=False, unit=unit)
-    coefs = np.empty((len(first), len(names)))
-    for k, name in enumerate(names):
-        coefs[:, k] = one_each._coef(name)
-    return group.ravel(), coefs, one_each
+    keys = [tuple(str(labels[codes[i]]) for labels, codes in factors) for i in first.tolist()]
+    kept = compiled._coef_rows.setdefault((tuple(names), refs, unit), {})
+    new = [j for j, key in enumerate(keys) if key not in kept]
+    if new:
+        one_each = BoundModel(compiled, ctx, bound.choosers[first[new]], build=False, unit=unit)
+        rows = np.empty((len(new), len(names)))
+        for k, name in enumerate(names):
+            rows[:, k] = one_each._coef(name)
+        check_nest_scales(compiled.spec, {nest.scale: one_each._coef(nest.scale) for nest in compiled.spec.nests})
+        for r, j in enumerate(new):
+            if len(kept) < COEF_ROWS_KEPT:
+                kept[keys[j]] = rows[r]
+        by_new = dict(zip(new, rows))
+        coefs = np.stack([by_new[j] if j in by_new else kept[key] for j, key in enumerate(keys)])
+    elif keys:
+        coefs = np.stack([kept[key] for key in keys])
+    else:
+        coefs = np.empty((0, len(names)))
+    return group.ravel(), coefs
 
 
 def period_sets(

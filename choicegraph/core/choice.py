@@ -775,7 +775,7 @@ def run_named(
         bound = bind(choosers)  # again, for the other kind of stop (no alternative, blank utilities)
     if (tap := TAP.get()) is not None and tap.see is not None:
         tap.see(bound)
-    P, LS = bound.probabilities(), bound.logsums()
+    P, LS = bound.probabilities_and_logsums()
     fixed, extra = bound.fixed, {}
     if bound.corrected:  # a reason of its own, apart from the utility's own fixed terms
         correction = bound.sample_correction()

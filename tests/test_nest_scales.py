@@ -79,3 +79,16 @@ def test_scales_that_vary_by_chooser_are_checked_per_chooser():
     check_nest_scales(spec, {"mu[inner]": np.array([0.3, 0.5]), "mu[outer]": np.array([0.4, 0.5])})
     with pytest.raises(SpecError, match=r"\(0.3 to 0.6\) must be no larger than p.mu\[outer\] \(0.4 to 0.5\)"):
         check_nest_scales(spec, {"mu[inner]": np.array([0.3, 0.6]), "mu[outer]": np.array([0.4, 0.5])})
+
+
+def test_probabilities_and_logsums_are_what_the_two_calls_give():
+    data = build_context(n_tours=20)
+    nested = compile_model(_spec(), _coefs(0.35, 0.7)).bind(data)
+    flat_spec = parse_spec(
+        {"model": "m", "unit": "tours", "alternatives": list(U), "utilities": ["is_a * p.ua", "is_b * p.ub"],
+         "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}}}
+    )  # fmt: skip
+    flat = compile_model(flat_spec, _coefs(0.35, 0.7).filter(pl.col("name").is_in(["ua", "ub"]))).bind(data)
+    for bound in (nested, flat):
+        P, LS = bound.probabilities_and_logsums()
+        assert np.array_equal(P, bound.probabilities()) and np.array_equal(LS, bound.logsums())

@@ -438,6 +438,31 @@ def test_coefficients_indexed_by_data_have_a_row_for_each_value(ctx):
     assert coefs.coefs.shape == (len(purposes), 2) and len(set(coefs.group.tolist())) == len(purposes)
 
 
+def test_a_combination_of_the_data_the_coefficients_are_indexed_by_is_worked_out_once_for_all_chunks(ctx, monkeypatch):
+    spec = _spec(["p.b[chooser.purpose] * dest.jobs", "p.c * od.dist"])
+    tours = ctx.table("tours")
+    purposes = sorted(set(tours["purpose"].cast(str).to_list()))
+    table = pl.DataFrame(
+        {"name": ["b"] * len(purposes), "index": purposes, "value": np.linspace(0.1, 0.5, len(purposes))}
+    )
+    coefficients = pl.concat([table, pl.DataFrame({"name": ["c"], "index": [""], "value": [-0.2]})])
+    plan = plan_utilities(spec)
+
+    def asked(model, rows):
+        return utility_coefficients(plan, model, BoundModel(model, ctx, tours[rows], build=False))
+
+    whole = asked(compile_model(spec, coefficients), np.arange(tours.height))
+    model = compile_model(spec, coefficients)
+    half = tours.height // 2
+    first, second = asked(model, np.arange(half)), asked(model, np.arange(half, tours.height))
+    assert len(model._coef_rows[(tuple(plan.coefs), plan.index_refs, None)]) == len(purposes)
+    for chunk, rows in ((first, np.arange(half)), (second, np.arange(half, tours.height))):  # as the one bind gave
+        assert np.array_equal(chunk.coefs[chunk.group], whole.coefs[whole.group][rows])
+    monkeypatch.setattr(BoundModel, "_coef", lambda *a: pytest.fail("a kept row was worked out again"))
+    again = asked(model, np.arange(half, tours.height))
+    assert np.array_equal(again.coefs[again.group], second.coefs[second.group])
+
+
 def test_a_changed_parameter_inside_an_expression_refreshes_only_the_values_that_read_it(ctx):
     model = _model(["log(1 + p.size * dest.jobs * chooser.x ** 2)", "p.b * dest.jobs", "p.c * od.dist"])
     plan = plan_utilities(model.spec)

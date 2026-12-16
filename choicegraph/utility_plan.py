@@ -69,6 +69,7 @@ from .logsum_plan import (
     _as_floats,
     _index_refs,
     _Values,
+    by_columns,
     coefficient_rows,
     period_sets,
 )
@@ -404,9 +405,7 @@ def utility_data(plan: UtilityPlan, bound) -> UtilityData:
     if plan.legs and (skims is None or isinstance(skims, TwoZoneSkims)):  # a model with no leg reads no skim
         raise NotPlanned("the skims are not whole matrices")
 
-    row_values = np.empty((n, len(plan.rows)))
-    for k, tree in enumerate(plan.rows):
-        row_values[:, k] = _numbers(bound._eval(tree, False), n, tree)
+    row_values = by_columns(n, (_numbers(bound._eval(tree, False), n, tree) for tree in plan.rows), len(plan.rows))
 
     # one value per row of the table: a bind of one chooser that holds the whole table
     table = bound.every_alt_id
@@ -440,7 +439,7 @@ def utility_coefficients(plan: UtilityPlan, compiled, bound) -> UtilityCoefs:
     """The coefficients of `compiled` (the plan's model, with any coefficients) for the
     choosers of `bound`. Calling this again with other coefficients is all a caller does
     when only coefficients change, except for the values in `plan.param_slots`."""
-    group, coefs, _ = coefficient_rows(compiled, bound.ctx, bound, plan.index_refs, plan.coefs, bound.unit)
+    group, coefs = coefficient_rows(compiled, bound.ctx, bound, plan.index_refs, plan.coefs, bound.unit)
     return UtilityCoefs(group, coefs)
 
 

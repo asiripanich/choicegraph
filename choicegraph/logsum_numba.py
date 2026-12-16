@@ -43,6 +43,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import numba
 import numpy as np
@@ -271,12 +272,24 @@ def _load(text: str, function: str = "compute") -> Callable:
     return _LOADED[name, function]
 
 
+def _types(args: Any) -> Any:
+    """What Numba compiles a kernel for, of its arguments: an array's dtype, dimensions, layout, whether
+    it can be written and is aligned; the same thing for each array of a tuple. It reads these
+    straight off the arrays, as `numba.typeof` takes a dozen milliseconds over a kernel's skims."""
+    if isinstance(args, np.ndarray):
+        f = args.flags
+        return (args.dtype.str, args.ndim, f.c_contiguous, f.f_contiguous, f.writeable, f.aligned)
+    if isinstance(args, tuple):
+        return tuple(_types(a) for a in args)
+    return numba.typeof(args)
+
+
 def _compile_once(compiled: Callable, name: str, model: str, args: tuple) -> tuple[float, bool]:
     """Make the kernel ready for arrays of these types, once in this process: the seconds
     it took, and whether it had to compile (it was not in Numba's cache). Under the lock of
     the kernel, so that of several processes asking for a new one only the first compiles.
     A call over no pairs makes Numba compile or load it and computes no utilities."""
-    key = (name, tuple(numba.typeof(a) for a in args))
+    key = (name, _types(args))
     if key in _READY or not isinstance(compiled, Dispatcher):  # a plain function: a test's
         return 0.0, False
     waited = lambda: _LOG.info("    kernel %s is being compiled by another process; waiting for it", model)
