@@ -196,7 +196,7 @@ def source(plan: LogsumPlan) -> str:
 
 
 # ---------------------------------------------------------------- compiling
-_LOADED: dict[str, Callable] = {}
+_LOADED: dict[tuple[str, str], Callable] = {}  # (kernel, function) -> the function
 _READY: set[tuple] = set()  # (kernel, types of its arrays) compiled or loaded by this process
 _LOG = logging.getLogger("choicegraph.run")  # where a run's rows go (core.progress)
 
@@ -232,17 +232,19 @@ def _load(text: str, function: str = "logsums") -> Callable:
     """The function `function` of the kernel source `text`, written to the cache folder and loaded."""
     path = _kernel_path(text)
     name = path.stem
-    if name not in _LOADED:
+    if (name, function) not in _LOADED:
         _cache.prune_once()
         _write(path, text)
         os.utime(path)  # loaded now, for the pruning of kernels nobody loads
-        found = importlib.util.spec_from_file_location(name, path)
-        assert found is not None and found.loader is not None
-        module = importlib.util.module_from_spec(found)
-        sys.modules[name] = module  # Numba's cache finds the function by its module
-        found.loader.exec_module(module)
-        _LOADED[name] = getattr(module, function)
-    return _LOADED[name]
+        module = sys.modules.get(name)
+        if module is None or getattr(module, "__file__", None) != str(path):  # one source may hold several functions
+            found = importlib.util.spec_from_file_location(name, path)
+            assert found is not None and found.loader is not None
+            module = importlib.util.module_from_spec(found)
+            sys.modules[name] = module  # Numba's cache finds the function by its module
+            found.loader.exec_module(module)
+        _LOADED[name, function] = getattr(module, function)
+    return _LOADED[name, function]
 
 
 def _compile_once(compiled: Callable, name: str, model: str, args: tuple) -> tuple[float, bool]:

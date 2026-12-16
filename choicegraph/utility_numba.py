@@ -14,6 +14,23 @@ every scenario, coefficient file and model of that structure. Each term is added
 `value * coefficient`, one after the other and without fast math, which is what the NumPy
 engine's sums do, so a cell has the engine's own rounding. A value only the available
 alternative reads is worked out only then, so an unavailable alternative reads no skim.
+
+Three things make a destination model's kernel fast on a big table of zones:
+
+* A sub-expression of row and alternative values only (the size term and "attractions" of a
+  destination model) is a table (`utility_plan.UtilityPlan.tables`). Its kernel, `tables`,
+  works it out once for each distinct combination of the row values it reads and each zone;
+  the cell loop then reads `TB[k, tc, t]`. It is worked out in the same source, so a
+  value is what the cell loop would have made.
+* A leg that runs from each alternative to a zone of the chooser's (`dp.DIST`) is read down
+  a column of its matrix, a cache line for each zone. It is given as the transposed matrix
+  (`Skims.transposed`, a file of the skim store that every scenario shares) and read along a row.
+* `sample_source` writes the other kernel: for a sample model, the utilities of a chooser
+  over every zone, their softmax and the chooser's draws in one pass, returning only the zones
+  drawn. Nothing of size (choosers, zones) is made. It does the arithmetic the engine does
+  (`BoundModel.probabilities` and `rng.sample_rows`: the sum in `exp` order of NumPy's
+  pairwise sum, the running total, the first running share above the draw), so the sample is
+  the engine's.
 """
 
 from __future__ import annotations
@@ -26,25 +43,197 @@ import numpy as np
 from .kernel_source import TOP, ValueWriter
 from . import logsum_numba
 from .logsum_plan import ALT_END, Value
-from .utility_plan import ALT_KIND, UtilityCoefs, UtilityData, UtilityInputs, UtilityPlan
+from .utility_plan import (
+    ALT_KIND,
+    TABLE_KIND,
+    UtilityCoefs,
+    UtilityData,
+    UtilityInputs,
+    UtilityPlan,
+    reads_a_column,
+    table_rows,
+)
+
+TABLE_BYTES = 64 << 20  # the tables of one block of choosers hold at most this much
+MIN_BLOCK = 256  # choosers a block is never split below: its tables are then small whatever they hold
 
 _HEADER = '''"""Written by choicegraph.utility_numba; do not edit."""
 import numpy as np
 from numba import njit
+'''
 
+_UTILITIES = """
 
 @njit(cache=True, nogil=True, error_model="numpy")
-def utilities(first, last, rows, R, A, alt_pos, ends, drawn, group, B, S, G, base, linear, fixed, avail):
+def utilities(first, last, rows, R, A, alt_pos, ends, drawn, group, B, S, G, base, linear, fixed, avail, TB, tcode):
     for q in range(first, last):
         i = rows[q]
         g = group[i]
-'''
+"""
+
+_TABLES = """
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def tables(first, last, Ru, A, TB):
+    for r in range(first, last):
+        for t in range(A.shape[0]):
+"""
+
+# NumPy's own pairwise sum (what np.sum does along a contiguous row), so that the softmax of the
+# sample kernel divides by the engine's own total. Written with a stack of its own: Numba's cache
+# cannot hold a function that calls itself
+_SAMPLE_HELPERS = """
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def _leaf(a, lo, n):
+    if n < 8:
+        res = 0.0
+        for k in range(n):
+            res += a[lo + k]
+        return res
+    r0, r1, r2, r3 = a[lo], a[lo + 1], a[lo + 2], a[lo + 3]
+    r4, r5, r6, r7 = a[lo + 4], a[lo + 5], a[lo + 6], a[lo + 7]
+    k = 8
+    while k < n - (n % 8):
+        r0 += a[lo + k]
+        r1 += a[lo + k + 1]
+        r2 += a[lo + k + 2]
+        r3 += a[lo + k + 3]
+        r4 += a[lo + k + 4]
+        r5 += a[lo + k + 5]
+        r6 += a[lo + k + 6]
+        r7 += a[lo + k + 7]
+        k += 8
+    res = ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7))
+    while k < n:
+        res += a[lo + k]
+        k += 1
+    return res
+
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def _psum(a, lo, n):
+    at = np.empty((3, 64), dtype=np.int64)  # for each level: where its part starts, its length, how far it is
+    held = np.empty(64)  # for each level: the sum of its first half
+    at[0, 0] = lo
+    at[1, 0] = n
+    at[2, 0] = 0
+    depth = 0
+    ret = 0.0
+    while depth >= 0:
+        m = at[1, depth]
+        if m <= 128:
+            ret = _leaf(a, at[0, depth], m)
+            depth -= 1
+            continue
+        h = m // 2
+        h -= h % 8
+        step = at[2, depth]
+        if step == 0:
+            at[2, depth] = 1
+            depth += 1
+            at[0, depth] = at[0, depth - 1]
+            at[1, depth] = h
+            at[2, depth] = 0
+        elif step == 1:
+            held[depth] = ret
+            at[2, depth] = 2
+            depth += 1
+            at[0, depth] = at[0, depth - 1] + h
+            at[1, depth] = m - h
+            at[2, depth] = 0
+        else:
+            ret = held[depth] + ret
+            depth -= 1
+    return ret
+
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def _share(x, lse):
+    v = np.exp(x - lse)
+    if v != v:
+        return 0.0
+    if v == np.inf:
+        return 1.7976931348623157e308
+    return v
+"""
+
+_SAMPLE = """
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def sample(first, last, rows, R, A, alt_pos, ends, group, B, S, TB, tcode, mstart, Um, cap, limit, navail, at, counts, prob):
+    Z = A.shape[0]
+    u = np.empty(Z)
+    cum = np.empty(Z)
+    for q in range(first, last):
+        i = rows[q]
+        g = group[i]
+"""
+
+# what follows the loop over the zones of one chooser: the engine's logsumexp, probabilities and
+# running shares, then each of the chooser's like choosers draws from them (rng.sample_rows)
+_SAMPLE_TAIL = """navail[i] = n_ok
+safe = top if np.isfinite(top) else 0.0
+for c in range(Z):
+    cum[c] = np.exp(u[c] - safe)
+lse = safe + np.log(_psum(cum, 0, Z))
+run = 0.0
+for c in range(Z):
+    run += _share(u[c], lse)
+    cum[c] = run
+for c in range(Z):
+    cum[c] /= run
+kk = n_ok if cap else Z
+if kk < 1:
+    kk = 1
+if kk > limit:
+    kk = limit
+width = Um.shape[1]
+for p in range(mstart[i], mstart[i + 1]):
+    for d in range(kk):
+        x = Um[p, d]
+        lo = 0
+        hi = Z
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if cum[mid] > x:
+                hi = mid
+            else:
+                lo = mid + 1
+        j = lo if lo < Z else 0
+        e = d
+        while e > 0 and at[p, e - 1] > j:
+            at[p, e] = at[p, e - 1]
+            e -= 1
+        at[p, e] = j
+    d = 0
+    while d < kk:
+        e = d + 1
+        while e < kk and at[p, e] == at[p, d]:
+            e += 1
+        counts[p, d] = e - d
+        prob[p, d] = _share(u[at[p, d]], lse)
+        for f in range(d + 1, e):
+            at[p, f] = 0
+            counts[p, f] = 0
+            prob[p, f] = 0.0
+        d = e
+    for d in range(kk, width):
+        at[p, d] = 0
+        counts[p, d] = 0
+        prob[p, d] = 0.0""".splitlines()
 
 
 class _Writer(ValueWriter):
     """The body of the loop over choosers and columns, from a plan."""
 
-    atoms = {"row": "R[i, {}]", ALT_KIND: "A[t, {}]", "coef": "B[g, {}]", "given": "G[{}][i - base, c]"}
+    atoms = {
+        "row": "R[i, {}]",
+        ALT_KIND: "A[t, {}]",
+        "coef": "B[g, {}]",
+        "given": "G[{}][i - base, c]",
+        TABLE_KIND: "TB[{}, tc, t]",
+    }
 
     def __init__(self, plan: UtilityPlan):
         self.plan = plan
@@ -58,13 +247,17 @@ class _Writer(ValueWriter):
             yield value, 0 if plan.available is not None else TOP
 
     def skim(self, leg: int) -> str:
-        """A cell of the leg's matrix between two positions, NaN when one end has no zone."""
+        """A cell of the leg's matrix between two positions, NaN when one end has no zone. A leg
+        that reads down a column is given transposed, and read along a row."""
         one = self.plan.legs[leg]
         ends = [("a" if end == ALT_END else f"e{self.plan.ends.index(end)}") for end in (one.frm, one.to)]
         x, y = ends
-        return f"(np.float64(S[{leg}][{x}, {y}]) if ({x} >= 0 and {y} >= 0) else np.nan)"
+        cell = f"{y}, {x}" if reads_a_column(one) else f"{x}, {y}"
+        return f"(np.float64(S[{leg}][{cell}]) if ({x} >= 0 and {y} >= 0) else np.nan)"
 
-    def body(self) -> list[str]:
+    def body(self, finish: Callable[[str, str], list[str]], miss: list[str]) -> list[str]:
+        """The lines that score one cell: `finish(linear, fixed)` says what to do with an
+        available alternative's two sums, `miss` with one that is not."""
         plan = self.plan
         ok = None if plan.available is None else self.code(plan.available)[0]
         terms = [(coef, self.code(value)[0]) for coef, value in plan.terms]
@@ -77,37 +270,147 @@ class _Writer(ValueWriter):
             else:
                 work.append(f"l{k} = {lin} + {text} * B[g, {coef}]")
                 lin = f"l{k}"
-        work += [f"linear[i, c] = {lin}", f"fixed[i, c] = {fix}", "avail[i, c] = True"]
+        work += finish(lin, fix)
         lines = list(self.top)
         if ok is None:
             return lines + work
-        return lines + [f"if {ok} != 0.0:", *("    " + w for w in work), "else:", *_unavailable]
+        return lines + [f"if {ok} != 0.0:", *("    " + w for w in work), "else:", *("    " + m for m in miss)]
 
     def prelude(self) -> list[str]:
         """What the loop over a chooser's columns reads at each end: the chooser's own ends once
         per chooser, the alternative's at each column."""
-        return [f"e{k} = ends[i, {k}]" for k in range(len(self.plan.ends))]
+        lines = [f"e{k} = ends[i, {k}]" for k in range(len(self.plan.ends))]
+        return lines + (["tc = tcode[i]"] if self.plan.tables else [])
 
 
-_unavailable = ["    linear[i, c] = 0.0", "    fixed[i, c] = 0.0", "    avail[i, c] = False"]
+class _TableWriter(ValueWriter):
+    """The loop over the distinct row values and the table's rows that works out each table."""
+
+    atoms = {"row": "Ru[r, {}]", ALT_KIND: "A[t, {}]"}
+
+    def __init__(self, plan: UtilityPlan):
+        self.plan = plan
+        super().__init__((t, TOP) for t in plan.tables)
+
+    def function(self) -> str:
+        cells = [f"TB[{k}, r, t] = {self.code(t)[0]}" for k, t in enumerate(self.plan.tables)]
+        return _TABLES + "\n".join(" " * 12 + line for line in [*self.top, *cells]) + "\n"
+
+
+def _head(plan: UtilityPlan, helpers: str = "") -> str:
+    return _HEADER + helpers + (_TableWriter(plan).function() if plan.tables else "")
 
 
 def source(plan: UtilityPlan) -> str:
     """The Python source of the plan's kernel."""
     writer = _Writer(plan)
-    body = writer.body()  # fills the names the lines above it need
+    store = lambda lin, fix: [f"linear[i, c] = {lin}", f"fixed[i, c] = {fix}", "avail[i, c] = True"]  # noqa: E731
+    miss = ["linear[i, c] = 0.0", "fixed[i, c] = 0.0", "avail[i, c] = False"]
+    body = writer.body(store, miss)  # fills the names the lines above it need
     cell = ["t = drawn[i, c] if drawn.shape[0] else c"]
     if any(ALT_END in (leg.frm, leg.to) for leg in plan.legs):
         cell.append("a = alt_pos[t]")
     lines = [" " * 8 + line for line in writer.prelude()]
     lines += [" " * 8 + "for c in range(linear.shape[1]):"]
     lines += [" " * 12 + line for line in cell + body]
-    return _HEADER + "\n".join(lines) + "\n"
+    return _head(plan) + _UTILITIES + "\n".join(lines) + "\n"
+
+
+def sample_source(plan: UtilityPlan) -> str:
+    """The Python source of the plan's sample kernel: the utilities of each chooser over
+    every row of the table, then the chooser's draws (see the module's text)."""
+    writer = _Writer(plan)
+    take = lambda lin, fix: [f"x = {lin} + {fix}", "n_ok += 1"]  # noqa: E731
+    body = writer.body(take, ["x = -np.inf"])
+    cell = ["t = c"]
+    if any(ALT_END in (leg.frm, leg.to) for leg in plan.legs):
+        cell.append("a = alt_pos[t]")
+    lines = [" " * 8 + line for line in writer.prelude()]
+    lines += [" " * 8 + "n_ok = 0", " " * 8 + "top = -np.inf", " " * 8 + "for c in range(Z):"]
+    lines += [" " * 12 + line for line in cell + body]
+    lines += [" " * 12 + "u[c] = x", " " * 12 + "if x != x or x > top:", " " * 16 + "top = x"]
+    lines += [" " * 8 + line for line in _SAMPLE_TAIL]
+    return _head(plan, _SAMPLE_HELPERS) + _SAMPLE + "\n".join(lines) + "\n"
 
 
 def _in_ranges(compiled: Callable, args: tuple, n: int, step: int, threads: int) -> None:
     """compiled(first, last, *args) for each range of `step` choosers among n, on the threads."""
     list(logsum_numba._pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
+
+
+# ---------------------------------------------------------------- the tables
+def _inverse(a: np.ndarray) -> np.ndarray:
+    """The place of each value of `a` among its distinct values, sorted."""
+    _, inverse = np.unique(a, return_inverse=True)
+    return inverse.ravel()
+
+
+def _factorize(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(the code of each row of `values`, the first row with each code): rows with every
+    value the same have one code. The rows are hashed to one number each; the codes are then
+    checked against the values (a collision, which no data is likely to make, is told apart by
+    sorting the columns one by one)."""
+    n = len(values)
+    if not n or not values.shape[1]:
+        return np.zeros(n, dtype=np.int64), np.zeros(min(n, 1), dtype=np.int64)
+    bits = np.ascontiguousarray(values + 0.0, dtype=np.float64).view(np.uint64)  # + 0.0: -0 is 0
+    bits = np.where(values != values, np.uint64(0x7FF8000000000000), bits)  # every NaN is one value
+    key = np.zeros(n, dtype=np.uint64)
+    with np.errstate(over="ignore"):
+        for column in bits.T:
+            if (column == column[0]).all():  # the same everywhere: tells nothing
+                continue
+            key = (key ^ column) * np.uint64(0x9E3779B97F4A7C15)
+            key ^= key >> np.uint64(29)
+    _, first, code = np.unique(key, return_index=True, return_inverse=True)
+    code = code.ravel().astype(np.int64)
+    if (bits != bits[first][code]).any():  # two different rows with one hash
+        code = np.zeros(n, dtype=np.int64)
+        for column in values.T:
+            inv = _inverse(column)
+            code = _inverse(code * (int(inv.max()) + 1) + inv)
+        first = np.unique(code, return_index=True)[1]
+    return code, first
+
+
+def _table_blocks(
+    plan: UtilityPlan,
+    compiled: Callable | None,
+    name: str,
+    rows: np.ndarray,
+    alts: np.ndarray,
+    tcode: np.ndarray,
+    first: int,
+    last: int,
+) -> Iterator[tuple[int, int, np.ndarray]]:
+    """The ranges of choosers [first, last) the tables are worked out for, with each range's
+    tables (tables, distinct row values, table rows). `tcode` gets each chooser's row of them. A
+    range holds as few choosers as keep its tables under TABLE_BYTES: with few distinct row
+    values (a purpose, a segment) that is all of them, and with a row value of their own for every
+    chooser it is the cost of working each cell out on the spot, in blocks. A plan with no tables
+    is one range, with none."""
+    if not plan.tables or compiled is None:
+        yield first, last, np.empty((0, 0, 0))
+        return
+    codes, reps = _factorize(rows[first:last][:, table_rows(plan)])
+    cells = len(plan.tables) * len(reps) * alts.shape[0]
+    if cells * 8 > TABLE_BYTES and last - first > MIN_BLOCK:
+        middle = (first + last) // 2
+        yield from _table_blocks(plan, compiled, name, rows, alts, tcode, first, middle)
+        yield from _table_blocks(plan, compiled, name, rows, alts, tcode, middle, last)
+        return
+    ru = np.ascontiguousarray(rows[first:last][reps], dtype=np.float64)
+    out = np.empty((len(plan.tables), len(reps), alts.shape[0]))
+    args = (ru, np.ascontiguousarray(alts, dtype=np.float64), out)
+    logsum_numba._compile_once(compiled, name, plan.model, args)
+    threads, width = numba.get_num_threads(), max(alts.shape[0], 1)
+    step = max(-(-logsum_numba._SLICE[0] // width), len(reps) // (8 * threads))
+    if threads == 1 or len(reps) <= step:
+        compiled(0, len(reps), *args)
+    else:
+        _in_ranges(compiled, args, len(reps), step, threads)
+    tcode[first:last] = codes
+    yield first, last, out
 
 
 def _arguments(
@@ -120,6 +423,8 @@ def _arguments(
     linear,
     fixed,
     avail,
+    tables: np.ndarray,
+    tcode: np.ndarray,
 ) -> tuple:
     """The arguments after (first, last), each in the one layout and type the kernel is
     compiled for (a different layout would compile it again). `given` holds the givens of
@@ -142,7 +447,24 @@ def _arguments(
         linear,
         fixed,
         avail,
+        tables,
+        tcode,
     )
+
+
+def _example_skim() -> np.ndarray:
+    skim = np.zeros((1, 1), dtype=np.float32)
+    skim.flags.writeable = False  # as the skim store hands them over
+    return skim
+
+
+def _warm_tables(plan: UtilityPlan, text: str) -> tuple[float, bool]:
+    """Compile the tables' function, or load it from the cache: (seconds, whether it was compiled)."""
+    if not plan.tables:
+        return 0.0, False
+    floats = np.zeros((1, 1))
+    compiled, name = logsum_numba._load(text, "tables"), logsum_numba._name(text) + ".tables"
+    return logsum_numba._compile_once(compiled, name, plan.model, (floats, floats, np.zeros((1, 1, 1))))
 
 
 def warm(plan: UtilityPlan) -> tuple[float, bool]:
@@ -150,8 +472,6 @@ def warm(plan: UtilityPlan) -> tuple[float, bool]:
     run would on its first call: (seconds, whether it was compiled). `choicegraph compile`."""
     text = source(plan)
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
-    skim = np.zeros((1, 1), dtype=np.float32)
-    skim.flags.writeable = False  # as the skim store hands them over
     data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
     given = np.zeros((1, 1))
     given.flags.writeable = False  # as Givens.block hands them over
@@ -159,14 +479,20 @@ def warm(plan: UtilityPlan) -> tuple[float, bool]:
         data,
         UtilityCoefs(ints, floats),
         ints,
-        (skim,) * len(plan.legs),
+        (_example_skim(),) * len(plan.legs),
         (given,) * len(plan.givens),
         0,
         floats.copy(),
         floats.copy(),
         np.zeros((1, 1), dtype=bool),
+        np.zeros((1, 1, 1)),
+        ints,
     )
-    return logsum_numba._compile_once(logsum_numba._load(text, "utilities"), logsum_numba._name(text), plan.model, args)
+    spent, made = _warm_tables(plan, text)
+    seconds, fresh = logsum_numba._compile_once(
+        logsum_numba._load(text, "utilities"), logsum_numba._name(text), plan.model, args
+    )
+    return seconds + spent, fresh or made
 
 
 def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray, np.ndarray], None]:
@@ -175,33 +501,152 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
     use (NUMBA_NUM_THREADS): the compiled loop holds no lock and each chooser writes its own
     rows, so plain threads each take a range of a part's choosers. Skims are read where they
     are, as the logsum kernel reads them. A plan with givens runs a block of choosers at a
-    time, the block's givens worked out just before (`Givens.block`)."""
+    time, the block's givens worked out just before (`Givens.block`); a plan with tables, a
+    block for each set of tables."""
     text = source(plan)
     compiled, name = logsum_numba._load(text, "utilities"), logsum_numba._name(text)
+    tables = logsum_numba._load(text, "tables") if plan.tables else None
 
     def run(inputs: UtilityInputs, linear: np.ndarray, fixed: np.ndarray, avail: np.ndarray) -> None:
         data, coefs = inputs.data, inputs.coefs
         threads, width = numba.get_num_threads(), max(linear.shape[1], 1)
         givens = data.givens
         step_rows = linear.shape[0] if givens is None else givens.block_rows
+        tcode = np.zeros(linear.shape[0], dtype=np.int64)
+        whole = givens is None and not plan.tables
         for first in range(0, max(linear.shape[0], 1), max(step_rows, 1)):
             last = min(first + step_rows, linear.shape[0])
             given = () if givens is None else givens.block(first, last)
+            blocks = _table_blocks(plan, tables, name + ".tables", data.row_values, data.alt_values, tcode, first, last)
+            for lo, hi, table in blocks:
+                for part in data.parts:
+                    rows = part.rows
+                    if not whole:  # the part's choosers in this block (rows are in order)
+                        rows = rows[np.searchsorted(rows, lo) : np.searchsorted(rows, hi)]
+                    n = len(rows)
+                    if not n:
+                        continue
+                    args = _arguments(data, coefs, rows, part.skims, given, first, linear, fixed, avail, table, tcode)
+                    logsum_numba._compile_once(compiled, name, plan.model, args)
+                    step = max(
+                        -(-logsum_numba._SLICE[0] // width), n // (8 * threads)
+                    )  # choosers, about 4,096 cells at least
+                    if threads == 1 or n <= step:
+                        compiled(0, n, *args)
+                    else:
+                        _in_ranges(compiled, args, n, step, threads)
+
+    return run
+
+
+# ---------------------------------------------------------------- the sample kernel
+def _sample_arguments(
+    data: UtilityData,
+    coefs: UtilityCoefs,
+    rows: np.ndarray,
+    skims: tuple,
+    tables: np.ndarray,
+    tcode: np.ndarray,
+    mstart: np.ndarray,
+    uniform: np.ndarray,
+    cap: bool,
+    limit: int,
+    navail: np.ndarray,
+    at: np.ndarray,
+    counts: np.ndarray,
+    prob: np.ndarray,
+) -> tuple:
+    ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)  # noqa: E731
+    floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)  # noqa: E731
+    return (
+        ints(rows),
+        floats(data.row_values),
+        floats(data.alt_values),
+        ints(data.alt_pos),
+        ints(data.ends),
+        ints(coefs.group),
+        floats(coefs.coefs),
+        skims,
+        tables,
+        tcode,
+        ints(mstart),
+        floats(uniform),
+        bool(cap),
+        int(limit),
+        navail,
+        at,
+        counts,
+        prob,
+    )
+
+
+def warm_sample(plan: UtilityPlan) -> tuple[float, bool]:
+    """`warm` for the sample kernel of the plan."""
+    text = sample_source(plan)
+    ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
+    data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
+    args = _sample_arguments(
+        data,
+        UtilityCoefs(ints, floats),
+        ints,
+        (_example_skim(),) * len(plan.legs),
+        np.zeros((1, 1, 1)),
+        ints,
+        ints,
+        floats,
+        False,
+        1,
+        ints.copy(),
+        np.zeros((1, 1), dtype=np.int64),
+        np.zeros((1, 1), dtype=np.int64),
+        floats.copy(),
+    )
+    spent, made = _warm_tables(plan, text)
+    seconds, fresh = logsum_numba._compile_once(
+        logsum_numba._load(text, "sample"), logsum_numba._name(text), plan.model, args
+    )
+    return seconds + spent, fresh or made
+
+
+def sample_kernel(plan: UtilityPlan) -> Callable:
+    """The plan's sample kernel: (inputs, mstart, uniform, cap, limit) -> (the number of rows
+    each representative chooser has available, and for each of the like choosers it stands
+    for the zones drawn, how many times each and its probability), as `rng.sample_rows`
+    gives them.
+
+    The choosers of `inputs` are one of each group of like choosers, group g's like choosers
+    being the rows mstart[g]:mstart[g + 1] of `uniform` (their draws, in the engine's order)
+    and of the results. `cap` is `sample.cap_at_available` and `limit` the spec's sample size.
+    The plan has no givens: a sample model that reads a logsum is scored by the utility kernel."""
+    assert not plan.givens
+    text = sample_source(plan)
+    compiled, name = logsum_numba._load(text, "sample"), logsum_numba._name(text)
+    tables = logsum_numba._load(text, "tables") if plan.tables else None
+
+    def run(inputs: UtilityInputs, mstart: np.ndarray, uniform: np.ndarray, cap: bool, limit: int):
+        data, coefs = inputs.data, inputs.coefs
+        n, threads, width = len(mstart) - 1, numba.get_num_threads(), max(data.alt_values.shape[0], 1)
+        navail = np.zeros(n, dtype=np.int64)
+        at = np.empty(uniform.shape, dtype=np.int64)
+        counts, prob = np.empty(uniform.shape, dtype=np.int64), np.empty(uniform.shape)
+        tcode = np.zeros(n, dtype=np.int64)
+        for lo, hi, table in _table_blocks(
+            plan, tables, name + ".tables", data.row_values, data.alt_values, tcode, 0, n
+        ):
             for part in data.parts:
-                rows = part.rows
-                if givens is not None:  # the part's choosers in this block (rows are in order)
-                    rows = rows[np.searchsorted(rows, first) : np.searchsorted(rows, last)]
-                n = len(rows)
-                if not n:
+                rows = part.rows[np.searchsorted(part.rows, lo) : np.searchsorted(part.rows, hi)]
+                if not len(rows):
                     continue
-                args = _arguments(data, coefs, rows, part.skims, given, first, linear, fixed, avail)
+                args = _sample_arguments(
+                    data, coefs, rows, part.skims, table, tcode, mstart, uniform, cap, limit, navail, at, counts, prob
+                )
                 logsum_numba._compile_once(compiled, name, plan.model, args)
-                step = max(
-                    -(-logsum_numba._SLICE[0] // width), n // (8 * threads)
-                )  # choosers, about 4,096 cells at least
-                if threads == 1 or n <= step:
-                    compiled(0, n, *args)
+                count = len(rows)
+                step = max(-(-logsum_numba._SLICE[0] // width), count // (8 * threads))
+                if threads == 1 or count <= step:
+                    compiled(0, count, *args)
                 else:
-                    _in_ranges(compiled, args, n, step, threads)
+                    _in_ranges(compiled, args, count, step, threads)
+        return navail, at, counts, prob
 
     return run

@@ -35,11 +35,12 @@ class Kernel:
 
     plan: LogsumPlan | UtilityPlan
     models: list[str] = field(default_factory=list)
+    sample: bool = False  # the kernel that scores a sample model and draws its sample, not its utilities alone
 
     @property
     def what(self) -> str:
         if isinstance(self.plan, UtilityPlan):
-            return "utilities over a table"
+            return "sample over a table" if self.sample else "utilities over a table"
         origin = ", zone as origin" if self.plan.varies == "orig" else ""
         return f"{len(self.plan.alternatives)} alternatives{origin}"
 
@@ -67,24 +68,29 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
     kernels: dict[str, Kernel] = {}
     refused: dict[str, str] = {}
 
-    def add(name: str, plan: LogsumPlan | UtilityPlan) -> None:
+    def add(name: str, plan: LogsumPlan | UtilityPlan, sample: bool = False) -> None:
         source = logsum_numba.source if isinstance(plan, LogsumPlan) else utility_numba.source
-        found = kernels.setdefault(source(plan), Kernel(plan))  # type: ignore[arg-type]
+        if sample:
+            source = utility_numba.sample_source
+        found = kernels.setdefault(source(plan), Kernel(plan, sample=sample))  # type: ignore[arg-type]
         if name not in found.models:
             found.models.append(name)
 
-    def scored(name: str, model: object) -> None:
+    def scored(name: str, model: object, sample: bool = False) -> None:
         spec = getattr(model, "spec", None)
         if spec is not None and getattr(spec, "alternatives_from", None):  # the utilities of a table
             try:
-                add(name, plan_utilities(spec))
+                plan = plan_utilities(spec)
+                add(name, plan)
+                if sample and not plan.givens:  # a sample model draws in a kernel of its own
+                    add(name, plan, sample=True)
             except NotPlanned as exc:
                 refused.setdefault(name, str(exc))
 
     def walk(parent: str, given: dict, submodels: dict[str, CompiledModel]) -> None:
         for name, sub in submodels.items():
             if name == SAMPLE_KEY:  # scored by the engine: its logsums have kernels, and its utilities
-                scored(f"{parent}{SAMPLE_KEY}", sub)
+                scored(f"{parent}{SAMPLE_KEY}", sub, sample=True)
             else:
                 # a sub-model whose origin the parent sets to each zone has a second kernel, origin varying
                 zone_refs = {col: v for col, v in (given.get(name) or {}).items() if isinstance(v, Ref)}
@@ -107,8 +113,11 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
 
 
 def _warm(kernel: Kernel) -> Result:
-    warm = logsum_numba.warm if isinstance(kernel.plan, LogsumPlan) else utility_numba.warm
-    seconds, compiled = warm(kernel.plan)  # type: ignore[arg-type]
+    if isinstance(kernel.plan, LogsumPlan):
+        seconds, compiled = logsum_numba.warm(kernel.plan)
+    else:
+        warm = utility_numba.warm_sample if kernel.sample else utility_numba.warm
+        seconds, compiled = warm(kernel.plan)
     return Result(kernel, seconds, compiled)
 
 

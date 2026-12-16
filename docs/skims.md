@@ -34,12 +34,22 @@ only the store.
 <store>/manifest.json            format, shape, dtype, zone ids, matrices, source
 <store>/zones.npy                zone ids in matrix row order
 <store>/<NAME>__<PERIOD>.npy     one standard .npy per matrix
+<store>/<NAME>__<PERIOD>__T.npy  the matrix transposed, made the first time a kernel needs it
 ```
 
 Each matrix is a plain NumPy file, so you can open one with `numpy.load` to debug
 it. A matrix without a period is stored under period `ALL` and serves every
 period. Period labels are plain strings that come from the assignment, such as
 `AM` or `PM`.
+
+A kernel that reads a column of a matrix (every zone to one destination, as the distance
+from a drawn stop back to the tour's end) walks a cache line for each zone, so the
+first one to ask makes the matrix's transpose, `store.transposed(name, period)`, as a
+`__T.npy` file in the same folder and every later read, in this process or any other on
+the store, maps it. It is made under a temporary name and renamed whole, so scenarios
+started together cannot see half of it; a store that cannot be written to gives the caller a
+copy held in memory instead. A matrix newer than its transpose makes it again. The files
+are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
 
 ## Converting and opening
 
