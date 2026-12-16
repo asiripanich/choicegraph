@@ -137,3 +137,32 @@ def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):
     snap = choicegraph.open(make(tmp_path, loop)).world.snapshot()
     with pytest.raises(choicegraph.DataError, match="n_people.*loop"):
         snap.table("households")
+
+
+def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
+    # 1e16 + 1 + (-1e16) is 0 in one order and 1 in another: only a fixed order gives one answer
+    ages = [1e16, 1.0, -1e16, 1.0, 3.0, 0.1, 0.2, 0.3]
+    ids = list(range(1, len(ages) + 1))
+    answers = []
+    for order in (ids, ids[::-1], [3, 1, 8, 5, 2, 7, 4, 6]):
+        root = tmp_path / f"order{len(answers)}"
+        (root / "packages" / "travel").mkdir(parents=True)
+        (root / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\n")
+        (root / "data.py").write_text(
+            "import polars as pl\n"
+            "def build(world, year, **_):\n"
+            '    world.add("households", pl.DataFrame({"hh_id": [1]}))\n'
+            f"    ids, ages = {order!r}, dict(zip({ids!r}, {ages!r}))\n"
+            '    world.add("persons", pl.DataFrame({"person_id": ids, "age": [ages[i] for i in ids]}))\n'
+            '    world.link("persons.household", ids, [1] * len(ids))\n'
+        )
+        (root / "packages" / "travel" / "entities.yaml").write_text(
+            "entities:\n  households:\n    key: hh_id\n    attrs: []\n"
+            "    derived: {total: 'sum(members, age)', avg: 'mean(members, age)'}\n"
+            "  persons:\n    key: person_id\n    attrs: [age]\n"
+            "    links: {household: {to: households, back: members}}\n"
+        )
+        (root / "packages" / "travel" / "package.yaml").write_text("package: travel\nsteps: []\n")
+        hh = choicegraph.open(root).world.snapshot().table("households")
+        answers.append((hh["total"][0], hh["avg"][0]))
+    assert answers[0] == answers[1] == answers[2]

@@ -50,6 +50,9 @@ def cdap(step, model, compiled):
             raise SpecError(f"{where}: ranking members reads {model.choosers}.{col}, which is missing")
     members = members.filter(pl.col(sp.group).is_not_null())
     key = step.project.declarations.entities[model.choosers].key
+    # cdap_rank breaks a tie (equal age and type) by position, so fix the position by key:
+    # the same households then rank the same whatever order their persons were read in.
+    members = members.sort(key)
     u = step.project.streams.step(f"{sp.name}.rank@{step.year}").uniform(members[key].to_numpy())[:, 0]
     rank = cdap_rank(
         members[sp.group].to_numpy(),
