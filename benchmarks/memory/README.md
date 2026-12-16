@@ -108,6 +108,8 @@ main at `10ef41a` before the results were trimmed (#232) and the trip matrices m
 
 7,259 per household without the trip matrices and the compiled models (8,331 before); after
 the derived cache is released (PR E) 6,722 (derived cache 0; the snapshot holds 21 MB because the
-final view works out every column); the ceilings are 7,400 and 64,500 bytes. Sparse matrices cost by trips, not by zones squared, so
+final view works out every column); after a step's view stops copying stored columns (PR F) 5,342
+(snapshot 14.7 MB, which is the derived columns of that final view; stored rows 7.3 MB, links 3.5 MB);
+the ceilings are 5,900 and 64,500 bytes. Sparse matrices cost by trips, not by zones squared, so
 the region's 1,475 zones hold the same few MB per 50,000 households as here; the dense 1,741 MB
 in the table above is gone.

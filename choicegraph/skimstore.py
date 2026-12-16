@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
 import time
 from dataclasses import dataclass
 from fnmatch import fnmatch
@@ -89,6 +90,7 @@ class SkimStore(IndexedSkims):
         self.access = access
         self._entries = {(e["name"], e["period"]): e for e in self.manifest["matrices"]}
         self._open: dict[tuple[str, str], np.ndarray] = {}
+        self._transposed: dict[tuple[str, str], np.ndarray] = {}
         super().__init__(np.load(self.folder / "zones.npy"), self._open)
         self.dtype = np.dtype(self.manifest["dtype"])
         self.shape = tuple(self.manifest["shape"])
@@ -118,6 +120,30 @@ class SkimStore(IndexedSkims):
                 _madvise(m, "MADV_RANDOM")
             self._open[key] = m
         return m
+
+    def transposed(self, name: str, period: str) -> np.ndarray:
+        """The matrix with its zone axes swapped (`Skims.transposed`), kept in a file next to
+        the matrix's own, memory-mapped like it. It is made the first time a kernel asks (by
+        whichever process gets there first, under a temporary name and renamed whole), so
+        every process and scenario on the store shares one copy in the page cache. A folder
+        that cannot be written to gives a copy held by this object instead."""
+        key = (name, period) if (name, period) in self._entries else (name, ALL)
+        held = self._transposed
+        if key not in held:
+            source = self.matrix(*key)  # the error of a skim the store lacks
+            path = self.folder / self._entries[key]["file"]
+            path = path.with_name(f"{path.stem}__T.npy")
+            try:
+                if not _newer(path, self.folder / self._entries[key]["file"]):
+                    _write_transposed(source, path)
+                found = np.load(path, mmap_mode="r")
+                if found.shape != source.shape[::-1]:
+                    raise OSError(f"{path} is not the matrix's transpose")
+            except OSError:
+                found = np.ascontiguousarray(source.T)
+                found.flags.writeable = False
+            held[key] = found
+        return held[key]
 
     def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
         if isinstance(period, PeriodGroups):  # periods factorised once per bind
@@ -203,6 +229,7 @@ class SkimStore(IndexedSkims):
     def release(self) -> None:
         """Close the mappings (pages stay in the shared cache for other processes)."""
         self._open.clear()
+        self._transposed.clear()
 
     def __repr__(self) -> str:
         z = self.shape[0]
@@ -261,6 +288,9 @@ class SkimStack(Skims):
     def matrix(self, name: str, period: str) -> np.ndarray:
         return self._layer(name, period).matrix(name, period)
 
+    def transposed(self, name: str, period: str) -> np.ndarray:
+        return self._layer(name, period).transposed(name, period)
+
     def positions(self, zones) -> np.ndarray:
         return self.version.positions(zones)
 
@@ -281,6 +311,33 @@ class SkimStack(Skims):
 
     def __repr__(self) -> str:
         return f"SkimStack(version {str(self.version.folder)!r} over {self.base!r})"
+
+
+def _newer(path: Path, than: Path) -> bool:
+    """Whether `path` exists and was written after `than`."""
+    try:
+        return path.stat().st_mtime_ns >= than.stat().st_mtime_ns
+    except OSError:
+        return False
+
+
+def _write_transposed(matrix: np.ndarray, path: Path) -> None:
+    """The transpose of `matrix` as a .npy at `path`, whole or not at all, in strips so that
+    no second copy of the matrix is held (a 5,000-zone matrix is 100 MB)."""
+    handle, scratch = tempfile.mkstemp(dir=path.parent, suffix=".tmp")  # new, mode 0600
+    os.close(handle)
+    try:
+        out = np.lib.format.open_memmap(scratch, mode="w+", dtype=matrix.dtype, shape=matrix.shape[::-1])
+        step = max(1, (8 << 20) // max(1, matrix.shape[0] * matrix.dtype.itemsize))
+        for first in range(0, matrix.shape[1], step):
+            out[first : first + step] = matrix[:, first : first + step].T
+        out.flush()
+        del out
+        os.chmod(scratch, 0o644)
+        os.replace(scratch, path)
+    except BaseException:
+        Path(scratch).unlink(missing_ok=True)
+        raise
 
 
 def _madvise(m: np.memmap, advice: str) -> None:

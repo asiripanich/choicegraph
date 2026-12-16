@@ -120,8 +120,14 @@ def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model()
     )
     own = compile_model(table, {"b": 0.1})
     kernels, refused = find([own, nested])
-    assert [k.models for k in kernels] == [["pick", "work_destination@sample"], ["work_destination"]]
-    assert kernels[0].what == "utilities over a table" and refused == {}  # its own logsum.X is a given, not a refusal
+    # the sample model's utilities, as its own model's, then its sample kernel (the utilities, the softmax and the draws)
+    assert [k.models for k in kernels] == [
+        ["pick", "work_destination@sample"],
+        ["work_destination"],
+        ["work_destination@sample"],
+    ]
+    assert [k.what for k in kernels] == ["utilities over a table", "utilities over a table", "sample over a table"]
+    assert refused == {}  # its own logsum.X is a given, not a refusal
 
 
 @pytest.mark.slow
@@ -159,20 +165,21 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     assert "tour_mode_choice: 21 alternatives" in out and "trip_mode_out, trip_mode_back: 21 alternatives" in out
     assert "trip_mode_back: 21 alternatives, zone as origin" in out  # the return leg of trip_destination
     assert "vehicle_type_choice: utilities over a table" in out and "non_mandatory_tour_frequency: utilities" in out
+    assert "trip_destination@sample: sample over a table" in out  # the kernel that draws the zone sample
 
     from choicegraph import compile_kernels
 
     def pretend(kernels, processes=None):
-        assert processes == 2 and len(kernels) == 23
+        assert processes == 2 and len(kernels) == 28
         for k in kernels:
             yield compile_kernels.Result(k, 1.5, True)
 
     monkeypatch.setattr(compile_kernels, "compile_all", pretend)
     assert cli(["compile", str(MTC), "--processes", "2"]) == 0
     out = capsys.readouterr().out
-    assert "23 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
+    assert "28 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
     assert "vehicle_type_choice: compiled in 1.5 s" in out and "trip_destination@sample: compiled" in out
-    assert "23 of 23 kernels compiled" in out
+    assert "28 of 28 kernels compiled" in out
 
 
 def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():

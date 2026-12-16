@@ -21,6 +21,12 @@ Every value is sorted by what it varies with, as in `logsum_plan`:
           other zone columns (`od.primary`, `od.via`) or the alternative.
 * pair  : anything that mixes those. Only these are compiled.
 
+A sub-expression of row and alternative values only, with enough operations to pay (the
+size term of a destination model: a coefficient looked up by the chooser's purpose times each
+size column of the zone, summed and logged), is a seventh kind, ("table", k): a kernel works it
+out once for each distinct combination of the row values it reads and each zone, and reads it
+as TB[k][code[i]][t]. `plan.tables` holds those sub-expressions.
+
 A value of the plan is ("const", x), ("row", k), ("alt", k), ("skim", k), ("coef", k) or
 (operation, *values). A sub-expression the plan cannot read is a sixth kind,
 ("given", k): an array of choosers by alternatives the engine works out in NumPy and the
@@ -69,8 +75,17 @@ from .logsum_plan import (
 from .spec import ALT, PARAM, VIA_NS, ChoiceModel, Ref
 
 ALT_KIND = "alt"  # the kind and the tag of a value per row of the alternatives table
+TABLE_KIND = "table"  # the tag of a value read from a table of (distinct row values) by (table rows)
+MIN_TABLE_OPS = 5  # operations a sub-expression needs before a table read pays for itself
 GIVEN_NS = ("logsum", "tt")  # a sub-model's logsum and a timetable feature: worked out by the engine
 Slot = tuple[str, int]  # ("row", k) or ("alt", k): a value of the plan
+
+
+def reads_a_column(leg: Leg) -> bool:
+    """Whether a kernel reads the leg's matrix down a column: from each alternative to a
+    zone of the chooser's, so that the alternative is the row index. Such a leg is given as
+    the transposed matrix (`Skims.transposed`) and read along a row."""
+    return leg.frm == ALT_END and leg.to != ALT_END
 
 
 @dataclass
@@ -83,6 +98,9 @@ class UtilityPlan:
     givens: list[ast.AST] = field(default_factory=list)  # one value per chooser and column, from NumPy
     ends: list[str] = field(default_factory=list)  # the chooser's zone columns the legs start or end at (od: keys)
     legs: list[Leg] = field(default_factory=list)
+    # sub-expressions of row and alternative values only (no skim, coefficient or given): worked out once for
+    # each distinct combination of the row values they read and each row of the table, and read as ("table", k)
+    tables: list[Value] = field(default_factory=list)
     coefs: list[str] = field(default_factory=list)  # keys of the spec's effective coefficients
     available: Value | None = None
     terms: tuple[tuple[int | None, Value], ...] = ()  # (coefficient or None for 1, value), in spec order
@@ -266,6 +284,11 @@ class _UtilityPlanner(_Values):
         alt = spec.alternatives[0]  # the template: its terms hold for every row of the table
         plan.terms = tuple((None if t.coef is None else self.coef(t.coef), self.value(t.expr.tree)) for t in alt.terms)
         plan.available = None if alt.available is None else self.value(alt.available.tree)
+        tables: dict[Value, int] = {}
+        plan.terms = tuple((coef, _tabulate(value, tables)) for coef, value in plan.terms)
+        if plan.available is not None:
+            plan.available = _tabulate(plan.available, tables)
+        plan.tables = list(tables)
         if any(leg.period == "back_period" for leg in plan.legs) and spec.od.get("back_period") is None:
             raise NotPlanned("a return leg needs od.back_period")
         plan.index_refs = _index_refs(spec, plan.coefs)
@@ -279,6 +302,42 @@ class _UtilityPlanner(_Values):
                 for name in sorted(_parameters(tree)):
                     slots.setdefault(name, []).append((tag, k))
         return {name: tuple(found) for name, found in sorted(slots.items())}
+
+
+def _leaves(v: Value) -> tuple[set[str], int]:
+    """(the kinds of the leaves of a value, its operations)."""
+    if v[0] in ("const", "row", ALT_KIND, "coef", "skim", "given"):
+        return {v[0]}, 0
+    kinds, ops = set(), 1
+    for child in v[1:]:
+        k, o = _leaves(child)
+        kinds |= k
+        ops += o
+    return kinds, ops
+
+
+def _tabulate(v: Value, tables: dict[Value, int]) -> Value:
+    """`v` with each largest sub-expression of row and alternative values (at least one of
+    each, and MIN_TABLE_OPS operations) replaced by a read of its table, which `tables`
+    collects (the same sub-expression is one table)."""
+    kinds, ops = _leaves(v)
+    if kinds == {"row", ALT_KIND} or kinds == {"row", ALT_KIND, "const"}:
+        if ops >= MIN_TABLE_OPS:
+            return (TABLE_KIND, tables.setdefault(v, len(tables)))
+    if v[0] in ("const", "row", ALT_KIND, "coef", "skim", "given"):
+        return v
+    return (v[0], *(_tabulate(child, tables) for child in v[1:]))
+
+
+def table_rows(plan: UtilityPlan) -> list[int]:
+    """The row values (their positions in `plan.rows`) the plan's tables read, sorted."""
+
+    def rows(v: Value) -> set[int]:
+        if v[0] == "row":
+            return {v[1]}
+        return set().union(*(rows(c) for c in v[1:])) if v[0] not in ("const", ALT_KIND) else set()
+
+    return sorted(set().union(*(rows(t) for t in plan.tables)) if plan.tables else set())
 
 
 def _parameters(tree: ast.AST) -> set[str]:
@@ -366,7 +425,7 @@ def utility_data(plan: UtilityPlan, bound) -> UtilityData:
 
     parts: list[UtilityPart] = []
     if n:
-        combo, matrices = period_sets(plan.legs, bound, skims)
+        combo, matrices = period_sets(plan.legs, bound, skims, reads_a_column)
         used = np.unique(combo)
         for c in used.tolist():
             rows = np.arange(n) if len(used) == 1 else np.flatnonzero(combo == c)

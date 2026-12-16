@@ -122,6 +122,18 @@ def parse_sample(which, where: str) -> int | float | tuple[int, ...] | None:
     )
 
 
+def _stack(frames: list[pl.DataFrame]) -> pl.DataFrame:
+    """Stored rows one after another, in one chunk: a left join copies its left table when that
+    has several chunks, and every step's view of a stored table is joined to its links."""
+    return pl.concat(frames, how="vertical_relaxed", rechunk=True)
+
+
+def _drop_never_valid(df: pl.DataFrame) -> pl.DataFrame:
+    """Without the versions closed in the year they began (_to == _from): valid in no year, so
+    never read. A table with none comes back as it was, so a view of it need not filter."""
+    return df.filter(pl.col(_FROM) < pl.col(_TO))
+
+
 class World:
     def __init__(
         self, decl: Declarations, skims: Skims | None = None, zones: str = "zones", streams: RandomStreams | None = None
@@ -327,9 +339,9 @@ class World:
                 raise DataError(f"{name}: {older.height} keys already exist, e.g. {older[e.key][:3].to_list()}")
             if alive.height:
                 self.remove(name, alive[e.key].to_numpy(), year)
-                current = self._rows[name].filter(pl.col(_FROM) < pl.col(_TO))  # drop the versions that never were
+                current = self._rows[name]
         rows = df.with_columns(pl.lit(year, pl.Int32).alias(_FROM), pl.lit(FOREVER, pl.Int32).alias(_TO))
-        self._rows[name] = rows if current is None else pl.concat([current, rows], how="vertical_relaxed")
+        self._rows[name] = _stack([rows] if current is None else [current, rows])
         if df.height:
             self._max_key[name] = max(self._max_key.get(name, 0), int(df[e.key].max()))
         self._changed(f"rows:{name}")
@@ -373,7 +385,7 @@ class World:
         rows = rows.filter(~(active & (pl.col(_FROM) == year)))
         rows = rows.with_columns(pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
         before = self._rows[name][e.key]
-        self._rows[name] = pl.concat([rows, new], how="vertical_relaxed")
+        self._rows[name] = _stack([rows, new])
         moved = [] if before.equals(self._rows[name][e.key]) else [f"rows:{name}"]  # rows changed or changed order
         self._changed(*(f"{name}.{c}" for c in df.columns if c != e.key), *moved)
 
@@ -383,8 +395,8 @@ class World:
         keys = pl.Series(np.asarray(keys, dtype=np.int64)).implode()
         rows = self._rows[name]
         active = (pl.col(_TO) > year) & pl.col(e.key).is_in(keys)
-        self._rows[name] = rows.with_columns(
-            pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO)
+        self._rows[name] = _drop_never_valid(
+            rows.with_columns(pl.when(active).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO))
         )
         for lname, link in self.decl.links.items():
             if lname not in self._links:
@@ -397,8 +409,13 @@ class World:
                 cond = t if cond is None else (cond | t)
             if cond is not None:
                 lf = self._links[lname]
-                self._links[lname] = lf.with_columns(
-                    pl.when(cond & (pl.col(_TO) > year)).then(pl.lit(year, pl.Int32)).otherwise(pl.col(_TO)).alias(_TO)
+                self._links[lname] = _drop_never_valid(
+                    lf.with_columns(
+                        pl.when(cond & (pl.col(_TO) > year))
+                        .then(pl.lit(year, pl.Int32))
+                        .otherwise(pl.col(_TO))
+                        .alias(_TO)
+                    )
                 )
         self._changed(
             f"rows:{name}", *(f"link:{n}" for n, k in self.decl.links.items() if name in (k.source, k.target))
@@ -439,7 +456,7 @@ class World:
                 _TO: np.full(len(sources), FOREVER, np.int32),
             }
         )
-        self._links[name] = new if current is None else pl.concat([current, new], how="vertical_relaxed")
+        self._links[name] = _stack([new] if current is None else [current, new])
         self._changed(f"link:{name}")
 
     def unlink(self, name: str, sources, year: int) -> None:
@@ -447,11 +464,13 @@ class World:
             return
         src = pl.Series(np.asarray(sources, dtype=np.int64)).implode()
         lf = self._links[name]
-        self._links[name] = lf.with_columns(
-            pl.when((pl.col(_TO) > year) & pl.col("source").is_in(src))
-            .then(pl.lit(year, pl.Int32))
-            .otherwise(pl.col(_TO))
-            .alias(_TO)
+        self._links[name] = _drop_never_valid(
+            lf.with_columns(
+                pl.when((pl.col(_TO) > year) & pl.col("source").is_in(src))
+                .then(pl.lit(year, pl.Int32))
+                .otherwise(pl.col(_TO))
+                .alias(_TO)
+            )
         )
         self._changed(f"link:{name}")
 
@@ -572,6 +591,10 @@ class Snapshot:
         self._building: set[tuple[str, str]] = set()  # (entity, derived column) being worked out
 
     def _active(self, df: pl.DataFrame) -> pl.DataFrame:
+        """The versions valid in this year, without their years. Where every version is (a run
+        of one year), the view is the stored columns themselves: nothing is filtered or copied."""
+        if df.height and cast(int, df[_FROM].max()) <= self.year < cast(int, df[_TO].min()):
+            return df.drop(_FROM, _TO)
         return df.filter((pl.col(_FROM) <= self.year) & (pl.col(_TO) > self.year)).drop(_FROM, _TO)
 
     def links(self, name: str) -> pl.DataFrame:
@@ -588,7 +611,12 @@ class Snapshot:
     def table(self, name: str) -> pl.DataFrame:
         """Attributes, one-target links as columns (the target key) and derived attributes."""
         if name not in self._tables:
-            self._tables[name] = self.columns(name, set(self.world._entity(name).derived))
+            df = self.columns(name, set(self.world._entity(name).derived))
+            # one fixed order, whatever order the columns were worked out or kept in: the
+            # attributes and links as stored, then the derived columns as declared
+            derived = self.world._entity(name).derived
+            order = [c for c in df.columns if c not in derived] + [d for d in derived if d in df.columns]
+            self._tables[name] = self._partial[name] = df.select(order)
             for key in [k for k in self._counted if k[0] == name]:  # every column that reads them is made
                 del self._counted[key]
         return self._tables[name]
