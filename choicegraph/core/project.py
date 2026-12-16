@@ -1132,9 +1132,18 @@ class Project:
         reads_split = sorted(t for t in c.reads if t in self.partitioned)
         whole = [t for t in c.written() if t not in self.partitioned] + sorted(c.measures)
         if c.skims:
-            raise SpecError(
-                f"{c.where}: writes skims, which a run split across workers cannot do yet; run on one worker"
-            )
+            if c.written() or c.measures or c.log:
+                raise SpecError(
+                    f"{c.where}: writes skims and also {', '.join(c.written() + sorted(c.measures))}, which a run "
+                    "split across workers cannot do; run on one worker"
+                )
+            if reads_split:
+                raise SpecError(
+                    f"{c.where}: writes skims and reads {', '.join(reads_split)}, which workers divide between "
+                    "them, so worker 0 would see only its own households; run on one worker"
+                )
+            self._skims_once(ctx)
+            return
         if not (c.written() or c.measures or c.log):
             if reads_split:
                 raise SpecError(
@@ -1150,6 +1159,27 @@ class Project:
                 "households' answer; run on one worker"
             )
         self._run_python(ctx)
+
+    def _skims_once(self, ctx: "StepContext") -> None:
+        """A step that writes skims (a loop's road assignment) runs on worker 0, with the whole run's matrices,
+        and the other workers lay the version it wrote over their skims."""
+        catalog = self.world.skim_catalog
+
+        def newest() -> dict | None:
+            records = catalog.version_records()
+            return records[-1] if records else None
+
+        def run() -> dict | None:
+            before = newest()
+            self._run_python(ctx)
+            after = newest()
+            return (
+                after if after is not None and (before is None or after["iteration"] != before["iteration"]) else None
+            )
+
+        record = self.team.once(f"step {ctx.package.name}.{ctx.step.label}", run)
+        if self.team.rank and record is not None:
+            catalog.adopt(record, self.keep_versions)
 
     def _run_python(self, ctx: "StepContext") -> None:
         """A python step: a table step when its first argument names a table it reads,
