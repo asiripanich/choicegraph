@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 import choicegraph
+from citydata import CITY
 from choicegraph import RandomStreams, engine
 from choicegraph.engine import BoundModel
 from choicegraph import compile_model, load_spec
@@ -55,8 +56,8 @@ def test_a_run_never_builds_the_design_array(ctx, monkeypatch):
     monkeypatch.setattr(BoundModel, "X", property(refuse))
     mode.simulate(ctx, RandomStreams(3))
     dest.simulate(ctx, RandomStreams(3))
-    cg = choicegraph.open(ROOT / "examples" / "urban", households=100, firms=60)
-    cg.simulate(years="2026")
+    cg = choicegraph.open(CITY, households=100, firms=60)
+    cg.simulate()
     assert cg.log.reasons.height
 
 

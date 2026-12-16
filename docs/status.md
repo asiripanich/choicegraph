@@ -13,7 +13,7 @@ several scenarios side by side on one machine.
 | Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](quickstart.md); roads only, no transit |
 | Call one model | works | [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and again with new coefficients |
 | Checkpoints and resume | works | off by default; `--checkpoint`, `--from`, `--resume-after` |
-| Choosers with no alternative | works | the run stops and names the clause; opt-in `skip_failed_households` |
+| Choosers with no alternative, or blank utilities | works | the run stops and names the clause or the term; opt-in `skip_failed_households` |
 | Skims shared across runs | works | the [skim store](skims.md) keeps one copy in RAM for every run on a machine |
 | Memory per household | in progress | about 15 KB per household measured; the next changes aim at about 1.6 KB |
 | SANDAG ABM3 | works | every resident model through parking location, and ABM3's trip matrices (it has no summarize step); the whole-sample run is not repeated here |

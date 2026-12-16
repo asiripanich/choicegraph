@@ -1,18 +1,16 @@
 """Model kinds: an extension's code runs a model step whose spec the project owns."""
 
-import shutil
 import sys
-from pathlib import Path
 
 import polars as pl
 import pytest
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.core import extensions
 from choicegraph.core.graph import describe
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 KIND = """
 from choicegraph.core.choice import run_named
@@ -62,10 +60,7 @@ def project(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(tmp_path / "site"))
     monkeypatch.setattr(extensions, "modules", lambda: {"fakeext": "fakeext_kinds"})
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN / "packages" / "travel", proj / "packages" / "travel")
-    shutil.copy(URBAN / "data.py", proj / "data.py")
-    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]", "packages: [travel]")
-    (proj / "project.yaml").write_text(text.replace("each_year: [demography, landuse, travel]", "each_year: [travel]"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel" / "package.yaml"
     pkg.write_text(
         pkg.read_text().replace(

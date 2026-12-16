@@ -22,14 +22,29 @@ steps:
       - households.workplace_location_accessibility_0
       - households.workplace_location_accessibility_1
       - households.workplace_location_accessibility_2
+      - households.shopping_accessibility_0
+      - households.shopping_accessibility_1
+      - households.shopping_accessibility_2
+      - households.othdiscr_accessibility_0
+      - households.othdiscr_accessibility_1
+      - households.othdiscr_accessibility_2
     with:                            # disaggregate_accessibility.yaml
-      templates: {households: models/proto_households.csv, persons: models/proto_persons.csv}
+      templates:
+        households: models/proto_households.csv
+        persons: models/proto_persons.csv
+        tours: models/proto_tours.csv
       origins: {link: households.home_zone, size: 5000, weight: pop}
       destinations: 100
       columns:                       # one for each number of cars
         workplace_location_accessibility_0: {step: workplace_location, where: {auto_ownership: 0}}
         workplace_location_accessibility_1: {step: workplace_location, where: {auto_ownership: 1}}
         workplace_location_accessibility_2: {step: workplace_location, where: {auto_ownership: 2}}
+        shopping_accessibility_0: {step: non_mandatory_tour_destination, where: {tour_type: shopping, auto_ownership: 0}}
+        shopping_accessibility_1: {step: non_mandatory_tour_destination, where: {tour_type: shopping, auto_ownership: 1}}
+        shopping_accessibility_2: {step: non_mandatory_tour_destination, where: {tour_type: shopping, auto_ownership: 2}}
+        othdiscr_accessibility_0: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr, auto_ownership: 0}}
+        othdiscr_accessibility_1: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr, auto_ownership: 1}}
+        othdiscr_accessibility_2: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr, auto_ownership: 2}}
       merge_on: [income_segment]
       nearest: {skim: DIST, period: MD}
   - stage: Long-term choices

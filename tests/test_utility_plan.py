@@ -34,6 +34,15 @@ from choicegraph.utility_plan import (  # noqa: E402
 )
 from toy_data import build_context  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def nan_is_compared(monkeypatch):
+    """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
+    from choicegraph import engine as _engine
+
+    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
+
+
 OD = {
     "orig": "chooser.home_zone",
     "period": "chooser.period",

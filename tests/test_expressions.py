@@ -205,6 +205,14 @@ def test_min_and_max_take_any_number_of_values_in_polars():
     assert got["lo"].to_list() == [2.0, 0.0] and got["hi"].to_list() == [4.0, 5.0]
 
 
+@pytest.fixture(autouse=True)
+def nan_is_compared(monkeypatch):
+    """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
+    from choicegraph import engine as _engine
+
+    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
+
+
 # ---------------------------------------------------------------- the NumPy engine
 def bind(text: str, df: pl.DataFrame):
     table = df.with_columns(id=pl.int_range(1, df.height + 1))

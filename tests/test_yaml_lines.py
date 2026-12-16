@@ -10,7 +10,7 @@ from choicegraph.core.project import ProjectDecl
 from choicegraph.spec import SpecError, load_spec
 from choicegraph.yaml_lines import at_file, key_lines, locate
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 
 TEXT = """\
 name: m
@@ -77,8 +77,8 @@ def test_a_subclass_stays_itself_and_a_located_error_is_left_alone(tmp_path):
 
 
 def _copy(tmp_path) -> Path:
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("output*", "__pycache__"))
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("output*", "__pycache__"))
     return root
 
 
@@ -126,8 +126,8 @@ def test_a_loop_step_knows_its_line(tmp_path):
 def test_a_project_yaml_error_names_its_line(tmp_path):
     root = _copy(tmp_path)
     path = root / "project.yaml"
-    text = path.read_text().replace("  years: 2026-2040", "  years: 2026-2040\n  yearz: 1")
+    text = path.read_text().replace("run: [travel, landuse, housing]", "run:\n  years: 2026-2040")
     path.write_text(text)
-    line = text.splitlines().index("run:") + 1
-    with pytest.raises(SpecError, match=rf"project\.yaml:{line}: run has unknown keys \['yearz'\]"):
+    line = next(i for i, t in enumerate(text.splitlines(), 1) if t.startswith("run:"))
+    with pytest.raises(SpecError, match=rf"project\.yaml:{line}: run: a run is one year; list the packages under run:"):
         ProjectDecl.load(root)

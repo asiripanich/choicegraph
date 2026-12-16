@@ -1,0 +1,6 @@
+model: household_move
+unit: households
+alternatives: [stay, move]
+coefficients: household_move.csv
+utilities:
+- p.asc_move_home[alt]

@@ -211,7 +211,7 @@ A call works on a saved run as well as on a live project.
 cg.run_until("tour_mode", save="runs/before_tour_mode")  # a checkpoint
 choicegraph.load("runs/before_tour_mode").model("tour_mode").shares()
 
-choicegraph.load("runs/base").model("tour_mode", year=2026)  # a finished run
+choicegraph.load("runs/base").model("tour_mode")  # a finished run
 ```
 
 ![Three ways to reach the tables a model saw](call-sources.svg)
@@ -242,13 +242,13 @@ A checkpoint can also be run on: the run that results equals one that never stop
 for bit (the tests compare every table, the choice log and the summaries).
 
 ```python
-cg.run_until("accessibility", year=2026, save="runs/ck")
-rest = choicegraph.resume("runs/ck", into="runs/rest").finish()  # the rest of 2026, then later years
+cg.run_until("accessibility", save="runs/ck")
+rest = choicegraph.resume("runs/ck", into="runs/rest").finish()  # the rest of the run
 rest.save("runs/rest")
 ```
 
 ```console
-$ choicegraph run examples/urban --until accessibility --year 2026 --out runs/ck
+$ choicegraph run tests/data/city --packages travel --until accessibility --out runs/ck
 $ choicegraph run --from runs/ck --out runs/rest
 ```
 
@@ -280,9 +280,9 @@ A run can save a checkpoint after each step it wants, so any of them can be carr
 from later. They are off by default.
 
 ```console
-$ choicegraph run examples/urban --out runs/base --checkpoint all
-$ choicegraph run examples/urban --out runs/base --checkpoint tour_mode,accessibility --checkpoint-keep latest
-$ choicegraph run --from runs/base --resume-after tour_mode --year 2026 --out runs/what_if
+$ choicegraph run tests/data/city --packages travel --out runs/base --checkpoint all
+$ choicegraph run tests/data/city --packages travel --out runs/base --checkpoint tour_mode,accessibility --checkpoint-keep latest
+$ choicegraph run --from runs/base --resume-after tour_mode --out runs/what_if
 ```
 
 ```yaml

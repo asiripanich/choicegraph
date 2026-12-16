@@ -71,9 +71,8 @@ availability:
 def make(tmp_path, with_=None):
     pkg = tmp_path / "packages" / "work"
     (pkg / "models").mkdir(parents=True)
-    run = "{base: [work]}"
     (tmp_path / "project.yaml").write_text(
-        f"packages: [work]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: {run}\n"
+        "packages: [work]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: [work]\n"
     )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
