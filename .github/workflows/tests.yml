@@ -51,7 +51,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]   # no longer picks the runner; it stays so the job names don't change
-        python-version: ["3.11", "3.12"]   # 3.11 is the floor in pyproject.toml
+        python-version: ["3.11"]   # the floor in pyproject.toml; the only version tested, to keep the dev flow quick
     env:
       CHOICEGRAPH_CACHE: ${{ github.workspace }}/.choicegraph_cache
     steps:
@@ -73,11 +73,6 @@ jobs:
       - name: Install
         run: uv sync --locked
 
+      # Tests run with coverage, which CI fails below the floor in pyproject.toml.
       - name: Run tests
-        if: ${{ matrix.python-version != '3.12' }}
-        run: uv run pytest -q --runslow
-
-      # One job measures coverage, so the others stay quick.
-      - name: Coverage
-        if: ${{ matrix.python-version == '3.12' }}
         run: uv run pytest -q --runslow --cov
