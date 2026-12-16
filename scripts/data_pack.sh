@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # The shared MTC data pack: the whole region's skim store, households and persons, the road network and a lock
 # file for the ActivitySim benchmark environment, built once and kept in the project's shared folder, so a cloud
-# thread copies them in about a minute instead of downloading and converting them (6 to 10 minutes).
+# thread copies them in seconds instead of downloading and converting them (about 3 minutes with no proxy trouble, 6 to 10 with it).
 #
 #     scripts/data_pack.sh use DEST [PART ...]   # copy parts of the pack to local disk DEST
 #     scripts/data_pack.sh env VENV              # a Python 3.13 environment for ActivitySim, from the pack's lock file
-#     scripts/data_pack.sh build [WORK]          # rebuild the pack from the source files (about 10 minutes)
+#     scripts/data_pack.sh build [WORK]          # rebuild the pack from the source files (about 3 minutes)
 #
 # Parts: skims (the compact skim store, 3 GB), region-5k, region-50k and region-full (households, persons and
 # land use of that many households of ActivitySim's prototype_mtc_full: 1,454 zones), network (links.parquet),
@@ -19,8 +19,8 @@
 # says which commit built it; run `build` on this commit or check that one out.
 #
 # CHOICEGRAPH_DATA_PACK is where the pack is (default /mnt/project-files/data-pack). `build` writes into it
-# when it is done, leaving the old files in place until each part is replaced, and needs a machine with
-# 16 GB of memory and 30 GB of disk in WORK (default ~/.cache/choicegraph-data-pack).
+# when it is done, leaving the old files in place until each part is replaced, and needs about 12 GB of disk
+# in WORK (default ~/.cache/choicegraph-data-pack), and little memory.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -52,7 +52,7 @@ use() {
   want=$(code_format)
   if [ "$have" != "$want" ]; then
     die "the pack's skim store is $have (built at commit $(pack_field commit)), this checkout reads $want.
-  Either 'git checkout $(pack_field commit)' or run 'scripts/data_pack.sh build' to rebuild the pack (about 10 minutes)."
+  Run 'scripts/data_pack.sh build' to rebuild the pack for this checkout (about 3 minutes), or use a checkout that reads $have."
   fi
   id=$(pack_field id)
   local start=$SECONDS part

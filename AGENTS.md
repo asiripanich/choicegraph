@@ -55,6 +55,7 @@ to a given model (kept, so each seed runs once).
 A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
 Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
+Cloud threads: get the MTC region's data (skim store, households, network, ActivitySim env lock) with `scripts/data_pack.sh use ~/data`, not by downloading; its header says how.
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
 `tests/citydata.py`), never `examples/` and never a download. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
