@@ -1,18 +1,20 @@
 """A run in blocks against a run in one piece: memory summed over every live process, time and DIGEST.
 
-    uv run python benchmarks/memory/blocks.py PROJECT DATA SKIMS OUT [--blocks B --at-once K] [--option k=v ...]
+    uv run python benchmarks/memory/blocks.py PROJECT DATA SKIMS OUT [--blocks B --at-once K | --workers N] [--option k=v ...]
 
 Runs `choicegraph run PROJECT --out OUT/run [--blocks B --at-once K]` as a child and every 20 ms adds up the own
 memory (resident minus shared pages: /proc/PID/statm, so the memory-mapped skims are left out) of the child and every
 process it has started. Prints
 
   PEAK  <GB> at <seconds> s (<what was alive>)     the highest sum over all live processes, and when
-  STAGE <name> <GB>                                  the highest sum while that stage ran (part 1, blocks, part 3)
+  STAGE <name> <GB>                                  the highest sum while that part ran: part 1, part 2 in blocks, part 3,
+                                                     and for a loop each pass's parts ("pass 2, part 1 together",
+                                                     "pass 2, once": the process that assigns the roads)
   TIME  <seconds>                                    wall time of the whole command
   DIGEST {...}                                       height and row hash of households, persons, tours, trips
 
-The stage is read from the command's own lines ("part 1 done", "block k of B done"). Without --blocks it is the run
-of one piece. Compare the DIGESTs of runs of the same project and households: they must be equal.
+The part is read from the command's own lines that start with "-> ", which say which part begins. Without --blocks it
+is the run of one piece. Compare the DIGESTs of runs of the same project and households: they must be equal.
 Linux only. benchmarks/memory/README.md says how to get DATA and SKIMS.
 """
 
@@ -67,6 +69,7 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     ap.add_argument("--blocks", type=int)
     ap.add_argument("--at-once", type=int)
+    ap.add_argument("--workers", type=int, help="run with --workers N (worker processes over household slices)")
     ap.add_argument("--option", action="append", default=[])
     ap.add_argument("--interval", type=float, default=0.02)
     args = ap.parse_args()
@@ -92,7 +95,9 @@ def main() -> None:
         cmd += ["--blocks", str(args.blocks)]
     if args.at_once:
         cmd += ["--at-once", str(args.at_once)]
-    state = {"peak": 0, "at": 0.0, "alive": 0, "stage": "part 1" if args.blocks else "one piece", "stages": {}}
+    if args.workers:
+        cmd += ["--workers", str(args.workers)]
+    state = {"peak": 0, "at": 0.0, "alive": 0, "stage": "start" if args.blocks else "one piece", "stages": {}}
     stop = threading.Event()
     t0 = time.perf_counter()
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=REPO)
@@ -111,12 +116,8 @@ def main() -> None:
     threading.Thread(target=sample, daemon=True).start()
     for line in proc.stdout:  # type: ignore[union-attr]
         sys.stdout.write(line)
-        if line.startswith("part 1 done"):
-            state["stage"] = "blocks"
-        elif line.startswith("block ") and " of " in line and " done in " in line:
-            k, n = line.split()[1], line.split()[3]
-            if k == n:
-                state["stage"] = "part 3"
+        if line.startswith("-> "):
+            state["stage"] = line[3:].strip()
     proc.wait()
     stop.set()
     wall = time.perf_counter() - t0

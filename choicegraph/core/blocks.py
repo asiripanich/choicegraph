@@ -42,9 +42,15 @@ from .team import BlockTeam, Job, TeamError, threads_for
 if TYPE_CHECKING:
     from .graph import SystemGraph
     from .project import Project
+    from .runplan import PlanLoop
 
-TOGETHER, BLOCKS, PUT_OFF = 1, 2, 3
-STAGES = {TOGETHER: "part 1 together", BLOCKS: "part 2 in blocks", PUT_OFF: "part 3 put off"}
+TOGETHER, BLOCKS, PUT_OFF, ONCE = 1, 2, 3, 4
+STAGES = {
+    TOGETHER: "part 1 together",
+    BLOCKS: "part 2 in blocks",
+    PUT_OFF: "part 3 put off",
+    ONCE: "once a pass",
+}
 SAVED_RUN = "outputs.saved_run"  # the run option that makes a part keep its world and log (core.project)
 
 
@@ -58,6 +64,7 @@ class Planned:
     label: str
     stage: int
     why: str = ""
+    position: int = 0  # in the run plan (core.runplan)
 
     def __str__(self) -> str:
         return f"{self.package}.{self.label}"
@@ -70,10 +77,24 @@ class Plan:
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     made: dict[str, str] = field(default_factory=dict)  # tables whose rows part 1 adds, with the step that does
+    loop: PlanLoop | None = None  # the loop that runs in passes of parts (core.passes); None: none does
+
+    # ---- a run with a loop in blocks (core.passes): before the loop, each pass, then after the last pass
+    def steps_in(self, stage: int, where: str) -> list[Planned]:
+        """The steps of a stage `where`: "before" the loop, "in" it or "after" it (a plan with no loop: all "before")."""
+        lp = self.loop
+        if lp is None:
+            return self.in_stage(stage) if where == "before" else []
+        pick = {
+            "before": lambda k: k < lp.first,
+            "in": lp.holds,
+            "after": lambda k: k > lp.last,
+        }[where]
+        return [s for s in self.steps if s.stage == stage and pick(s.position)]
 
     def meeting(self) -> list[str]:
         """Why households meet in part 1: the steps that end it (shadow pricing, capacity), no steps that only run once."""
-        return sorted({s.why for s in self.in_stage(TOGETHER) if s.why and s.why != ZONES_ONLY})
+        return sorted({s.why for s in self.in_stage(TOGETHER) if s.why and s.why not in (ZONES_ONLY, BEFORE_LOOP)})
 
     @property
     def split(self) -> Planned | None:
@@ -90,6 +111,8 @@ class Plan:
         stage1 = self.in_stage(TOGETHER)
         if split is None:
             out.append("every step runs together: the run is in one piece, whatever --blocks says")
+        elif self.loop is not None:
+            out += self._loop_lines()
         else:
             reasons = sorted({s.why for s in stage1 if s.why})
             out.append(
@@ -100,6 +123,38 @@ class Plan:
             for s in self.in_stage(PUT_OFF):
                 out.append(f"part 3 put off: {s}" + (f" ({s.why})" if s.why else ""))
         out += self.notes
+        return out
+
+    def _loop_lines(self) -> list[str]:
+        lp = self.loop
+        assert lp is not None
+        out = []
+        before = self.steps_in(TOGETHER, "before")
+        if before:
+            reasons = sorted({s.why for s in before if s.why and s.why != BEFORE_LOOP})
+            out.append(
+                f"before the loop: {len(before)} steps together, once" + (f" ({'; '.join(reasons)})" if reasons else "")
+            )
+        out.append(f"loop {lp.name!r}, in passes of at most {lp.max_iterations}:")
+        part1 = self.steps_in(TOGETHER, "in")
+        out.append(
+            f"  part 1 together: {len(part1)} steps"
+            + (
+                f" ({'; '.join(sorted({s.why for s in part1 if s.why}))})"
+                if part1
+                else " (none: blocks load what came before the loop)"
+            )
+        )
+        inside = self.steps_in(BLOCKS, "in")
+        if inside:
+            out.append(f"  part 2 in blocks: from {inside[0]} to {inside[-1]}")
+        for s in self.steps_in(ONCE, "in"):
+            out.append(f"  once a pass, after the blocks: {s}")
+        tail = self.steps_in(BLOCKS, "after")
+        if tail:
+            out.append(f"after the last pass, part 2 in blocks again: from {tail[0]} on")
+        for s in self.steps_in(PUT_OFF, "after"):
+            out.append(f"part 3 put off: {s}" + (f" ({s.why})" if s.why else ""))
         return out
 
 
@@ -128,9 +183,25 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         for k in range(last + 1, lead):
             reasons[k] = ZONES_ONLY
         last = lead - 1
+    # a loop that reaches past part 1 runs in passes of parts (core.passes): what comes before it runs once, in
+    # one process, and part 1 of each pass is the loop's steps up to the last where households meet
+    reaching = [lp for lp in run.loops if lp.last > last]
+    if len(reaching) > 1:
+        names = " and ".join(repr(lp.name) for lp in reaching)
+        plan.problems.append(
+            f"--blocks: the loops {names} both run after part 1, and blocks can run one loop; run the project "
+            f"without --blocks"
+        )
+    elif reaching:
+        plan.loop = reaching[0]
+        for k in range(last + 1, plan.loop.first):
+            reasons[k] = BEFORE_LOOP
+        last = max(last, plan.loop.first - 1)
     for k, (pkg, i) in enumerate(order):
         step = pkg.steps[i]
-        plan.steps.append(Planned(pkg.name, i, step.label, TOGETHER if k <= last else BLOCKS, reasons.get(k, "")))
+        plan.steps.append(
+            Planned(pkg.name, i, step.label, TOGETHER if k <= last else BLOCKS, reasons.get(k, ""), position=k)
+        )
     # steps in blocks: what a block cannot do
     where = {id(pkg.steps[i]): s for (pkg, i), s in zip(order, plan.steps)}
     writes_od: dict[str, Planned] = {}  # od_matrices NAME -> the step that sums it
@@ -139,29 +210,47 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         if planned.stage == TOGETHER:
             continue
         loop = run.loop_of(k)
-        if loop is not None:
+        if loop is not None and loop is not plan.loop:
             plan.problems.append(
-                f"--blocks: {planned} is in the loop {loop.name!r}, which runs in blocks in a later version; "
-                f"run the project without --blocks"
+                f"--blocks: {planned} is in the loop {loop.name!r}, which runs after part 1 and cannot run in "
+                f"blocks beside the loop {plan.loop.name!r}; run the project without --blocks"
+                if plan.loop is not None
+                else f"--blocks: {planned} is in the loop {loop.name!r}; run the project without --blocks"
             )
             continue
         if step.kind == OD_MATRICES:
             writes_od[step.target] = planned
-            planned.why = "its trips are added up over the blocks in part 3"
+            planned.why = f"{OD_WHY} in part 3"
+            if loop is not None:
+                planned.why = f"{OD_WHY} once a pass"
         elif step.kind == "python":
             c = project.contract(step)
             reads_split = sorted(t for t in c.reads if t in partitioned)
             whole = [t for t in c.written() if t not in partitioned] + sorted(c.measures)
-            if c.skims:
+            if c.skims and loop is None:
                 plan.problems.append(
                     f"--blocks: {planned} writes skims, which a block cannot do; run the project without --blocks"
                 )
+            elif c.skims and (c.written() or c.measures or c.log):
+                plan.problems.append(
+                    f"--blocks: {planned} writes skims and also {', '.join(c.written() + sorted(c.measures))}, "
+                    "which one process cannot do for the blocks; run the project without --blocks"
+                )
+            elif c.skims and reads_split:
+                plan.problems.append(
+                    f"--blocks: {planned} writes skims and reads {', '.join(reads_split)}, which blocks divide between "
+                    "them, so it would see one block's households only"
+                )
+            elif c.skims:
+                planned.stage, planned.why = ONCE, "runs once a pass, after the blocks, on the whole region's matrices"
             elif not (c.written() or c.measures or c.log):
                 if reads_split:
                     plan.problems.append(
                         f"--blocks: {planned} changes nothing in the world and reads {', '.join(reads_split)}, "
                         "which blocks divide between them, so it would see one block's households only"
                     )
+                elif loop is not None:
+                    planned.stage, planned.why = ONCE, "runs once a pass, after the blocks"
                 else:
                     planned.stage, planned.why = PUT_OFF, "runs once, after every block"
             elif whole and reads_split:
@@ -170,18 +259,46 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                     f"writes {', '.join(whole)} (which every block holds whole), so each block would write its own "
                     "households' answer"
                 )
+    if plan.loop is not None:
+        _check_loop_order(plan)
     _check_reads(plan, order, touched, where, writes_od)
     made = plan.made = _rows_made(plan, order, touched, partitioned)
     if made and last >= 0:
         last_step = plan.steps[last]
-        plan.notes.append(
-            f"part 1 makes {', '.join(sorted(made))} rows ({made[sorted(made)[0]]}) and {last_step} meets households "
-            f"after them ({reasons[last]}), so blocks will not bound the peak for this project"
-        )
+        if reasons.get(last) == BEFORE_LOOP:
+            plan.notes.append(
+                f"{', '.join(sorted(made))} rows are made before the loop, in one process, so blocks will not bound "
+                f"the peak for this project"
+            )
+        else:
+            plan.notes.append(
+                f"part 1 makes {', '.join(sorted(made))} rows ({made[sorted(made)[0]]}) and {last_step} meets "
+                f"households after them ({reasons[last]}), so blocks will not bound the peak for this project"
+            )
     return plan
 
 
+def _check_loop_order(plan: Plan) -> None:
+    """In a pass the blocks come first and the steps that run once come after them: a step in blocks, or one that
+    adds up what the blocks made, may not follow a step that runs once."""
+    lp = plan.loop
+    assert lp is not None
+    once = [s for s in plan.steps if lp.holds(s.position) and s.stage == ONCE]
+    if not once:
+        return
+    first = once[0]
+    for s in plan.steps:
+        if lp.holds(s.position) and s.stage == BLOCKS and s.position > first.position:
+            plan.problems.append(
+                f"--blocks: {s} runs in blocks but comes after {first}, which runs once a pass on the whole "
+                f"region; blocks run first, so put {s} before {first} in loop {lp.name!r}"
+            )
+            return
+
+
+OD_WHY = "its trips are added up over the blocks"  # what an od_matrices step's reason starts with
 ZONES_ONLY = "no household table: runs once"
+BEFORE_LOOP = "before the loop: runs once"
 
 
 def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
@@ -284,6 +401,8 @@ class Outcome:
     households: int = 0  # the run's households, as part 1 loaded them
     block_peaks_gb: list = field(default_factory=list)  # each block's peak, by block
     block_households: list = field(default_factory=list)  # each block's households, by block
+    passes: list = field(default_factory=list)  # a loop in blocks: each pass's seconds and peak by part (core.passes)
+    loop_passes: int = 0  # a loop in blocks: how many passes it ran
 
 
 def run(
@@ -330,9 +449,14 @@ def run(
     seconds: dict = {}
     peaks: dict = {}
     try:
+        if plan.loop is not None:  # the loop runs in passes of parts
+            from .passes import run_passes
+
+            return run_passes(folder, job, plan, blocks, at_once, out is not None, say)
         # ---- part 1
         from .team import run_team
 
+        say("-> part 1 together")
         with PeakWatch() as watch:
             first = run_team(1, job, _stage1)[0]
         seconds["part 1"] = round(time.perf_counter() - t0, 1)
@@ -341,12 +465,14 @@ def run(
         job.extra.update(skip_total=first["skip_total"], skipped=first["skipped"]["households"])
         # ---- part 2
         t1 = time.perf_counter()
+        say("-> part 2 in blocks")
         with PeakWatch() as watch:
             results = run_blocks(blocks, at_once, job, say)
         seconds["part 2"] = round(time.perf_counter() - t1, 1)
         peaks["part 2"] = watch.peak  # the hub and the blocks alive together, summed
         # ---- part 3
         t2 = time.perf_counter()
+        say("-> part 3 whole region")
         from .stage3 import finish
 
         with PeakWatch() as watch:
@@ -375,7 +501,10 @@ def run(
 
 def describe(outcome: Outcome) -> str:
     """The last line of a run: what `choicegraph run` prints."""
-    return f"{outcome.rows:,} choice rows in {outcome.blocks} blocks, {outcome.at_once} at once"
+    text = f"{outcome.rows:,} choice rows in {outcome.blocks} blocks, {outcome.at_once} at once"
+    if outcome.loop_passes:
+        text += f", {outcome.loop_passes} pass{'es' if outcome.loop_passes != 1 else ''} of the loop"
+    return text
 
 
 def _households(project) -> int:
@@ -406,8 +535,14 @@ def _stage1(rank: int, size: int, job: Job, team) -> dict:
         project.graph = job.extra["graph"]  # described once, by the command: a process need not do it again
     project.log.stream_to(where / "log")
     skip_total = project.skip.total()  # the whole region's weight, before any household is skipped
-    package, index = job.extra["split"]
-    project.run_until_at(project.declarations.packages[package], index, mode=job.mode, save=where)
+    loop_first = job.extra.get("loop_first")
+    if loop_first is None:
+        package, index = job.extra["split"]
+        project.run_until_at(project.declarations.packages[package], index, mode=job.mode, save=where)
+    else:  # the steps before the loop run once, whatever they are; each pass starts from what they left
+        project.run_range(0, loop_first, job.mode)
+        project._upto = (loop_first, False)
+        project.save(where)
     if handler is not None:
         logger.removeHandler(handler)
     return {
@@ -416,12 +551,14 @@ def _stage1(rank: int, size: int, job: Job, team) -> dict:
         "households": _households(project),
         "skipped": project.skip.summary(),
         "skip_total": skip_total,
+        "skipped_ids": sorted(project.skip._skipped),
         "steps": len(project.progress.rows),
+        "versions": project.world.skim_catalog.version_records(),
     }
 
 
 # --------------------------------------------------------------------------- part 2, a process for each block
-def run_blocks(blocks: int, at_once: int, job: Job, say) -> list[dict]:
+def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> list[dict]:
     """The blocks, `at_once` alive at a time (a spawned process each, so its memory goes back when it ends).
     The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
     ctx = mp.get_context("spawn")
@@ -461,7 +598,7 @@ def run_blocks(blocks: int, at_once: int, job: Job, say) -> list[dict]:
                     proc.join(timeout=30)
                     peak = value["peak"]
                     say(
-                        f"block {rank + 1} of {blocks} done in {time.perf_counter() - began:.1f} s"
+                        f"{label}block {rank + 1} of {blocks} done in {time.perf_counter() - began:.1f} s"
                         + ("" if peak is None else f", {peak / 1e9:.2f} GB peak")
                     )
                 elif op == "failed":
@@ -529,11 +666,29 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         logger.setLevel(logging.INFO)
         logger.propagate = False
     team = BlockTeam(rank, blocks, where, skipped)
-    project = Project.resume(Path(job.folder) / "stage1", where, team=team)
+    inside = job.extra.get("block")  # a pass of a loop in blocks (core.passes): which save to carry on from, how far
+    if inside is None:
+        project = Project.resume(Path(job.folder) / "stage1", where, team=team)
+    else:
+        source = Path(inside["source"])
+        project = Project.resume(
+            block_folder(source, rank) / "save" if inside["per_block"] else source,
+            where,
+            team=team,
+            keep_log=inside["per_block"],  # the steps after a loop read the choices the pass's blocks made
+            skims=inside["versions"],
+        )
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
     project.skip._total = float(job.extra["skip_total"])
-    project.finish()
+    if inside is None:
+        project.finish()
+    else:
+        from .passes import enter_pass
+
+        stop = enter_pass(project, inside, block=True)
+        project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
+        project._upto = (stop, False)
     project.save(where, final=False)
     if handler is not None:
         logger.removeHandler(handler)
@@ -542,6 +697,7 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         "peak": memory().peak,
         "households": _households(project),
         "skipped": project.skip.summary(),
+        "skipped_ids": sorted(project.skip._skipped),
         "slowest": project.progress.slowest(),
         "steps": len(project.progress.rows),
     }

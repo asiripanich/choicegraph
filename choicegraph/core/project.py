@@ -77,7 +77,7 @@ from .choice import (
 )
 from . import expr as cexpr
 from . import resume as saved_resume
-from .checkpoints import Checkpoint, Writer
+from .checkpoints import Checkpoint, Writer, link_file
 from .checkpoints import parse as parse_checkpoint
 from . import local, runs
 from .budget import parse_memory
@@ -811,6 +811,23 @@ class Project:
             self.save(save)
         return self
 
+    def run_range(self, first: int, stop: int, mode: str | None = None) -> None:
+        """The steps of the plan at positions first..stop-1, each once, loops not wrapped: a run in blocks runs the
+        loop pass by pass (core.passes) and calls this for the steps of one pass."""
+        plan = self.plan
+        mode = mode or self._mode
+        self._mode = mode
+        for name in self.packages:  # packages of tables alone have no steps to run, and ran
+            if not self.declarations.packages[name].steps and name not in self._ran:
+                self._ran.append(name)
+        was, self._walking = self._walking, plan
+        try:
+            for k in range(first, stop):
+                pkg, i = self._step_at(plan, k, mode)
+                self._run_logged(pkg, i, mode)
+        finally:
+            self._walking = was
+
     def _label_at(self, position: int) -> str:
         name, i = self.plan.steps[position]
         return self.declarations.packages[name].steps[i].label
@@ -1058,7 +1075,7 @@ class Project:
         rate = self.sample_rate(table) if step.options["expand"] else 1.0
         if rate != 1.0:
             raw = raw.scaled(1 / rate)
-        if self._loop is not None:  # a step of the loop that runs now
+        if self._loop is not None and not self._loop.block:  # a step of the loop that runs now
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
         self._matrices[step.target] = raw
 
@@ -1664,6 +1681,7 @@ class Project:
         *,
         only: dict[str, set[str] | None] | None = None,
         run_dir: str | Path | None = None,
+        skims: list[dict] | None = None,
     ) -> "Project":
         """A saved run, ready to query and to call a model of (cg.model). The tables, the choice
         log, the columns steps attached, time windows and the skim versions it wrote come back.
@@ -1673,11 +1691,23 @@ class Project:
 
         only: the tables to read and the columns of each besides its key and links (None: every column); the
         other tables are left out (what the summaries and tables of a run in blocks read, core.stage3).
-        run_dir: where the project writes files; the project's runs/<run id> by default."""
-        return cls._open(Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only)[0]
+        run_dir: where the project writes files; the project's runs/<run id> by default.
+        skims: the skim versions to lay over the skims instead of the run's own (a run in blocks, core.passes)."""
+        return cls._open(
+            Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only, skims=skims
+        )[0]
 
     @classmethod
-    def resume(cls, folder: str | Path, into: str | Path | None = None, *, team: Team = ALONE) -> "Project":
+    def resume(
+        cls,
+        folder: str | Path,
+        into: str | Path | None = None,
+        *,
+        team: Team = ALONE,
+        part: bool = False,
+        keep_log: bool = False,
+        skims: list[dict] | None = None,
+    ) -> "Project":
         """A project that carries on from a checkpoint (run_until(name, save=folder)): finish()
         runs the rest of it, and the result equals a run that never stopped.
 
@@ -1689,14 +1719,21 @@ class Project:
 
         team: a block of a run in blocks (core.blocks.BlockTeam): the project then holds the block's share of the
         households only, its log starts empty (the choices before the checkpoint stay in the checkpoint's log),
-        and what it saves has the world and the log, whatever outputs: saved_run says."""
+        and what it saves has the world and the log, whatever outputs: saved_run says.
+
+        part: the same for a project that holds every household (part 1 of a pass, core.passes): its log starts empty.
+        keep_log: a block whose log carries on from the checkpoint's (hard links to its files), for a step that reads
+        the choices of a step the block ran before the checkpoint (the steps after a loop in blocks).
+        skims: the skim versions to lay over the skims instead of the checkpoint's own."""
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
         if into.resolve() == folder.resolve():
             raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
         try:
-            project, meta = cls._open(folder, into, Layout(into).log, team=team)
+            project, meta = cls._open(
+                folder, into, Layout(into).log, team=team, part=part, keep_log=keep_log, skims=skims
+            )
             if project._upto is None:
                 raise SpecError(
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "
@@ -1727,6 +1764,9 @@ class Project:
         inputs: str | Path | None = None,
         team: Team = ALONE,
         only: dict[str, set[str] | None] | None = None,
+        part: bool = False,
+        keep_log: bool = False,
+        skims: list[dict] | None = None,
     ) -> "tuple[Project, dict]":
         meta = json.loads((folder / "run.json").read_text())
         if not meta["saved_run"]:
@@ -1744,7 +1784,7 @@ class Project:
             run_dir=run_dir,
             **meta["options"],
             **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
-            **({} if team.alone else {SAVED_RUN_OPTION: True}),  # a block's part is merged from its files
+            **({} if team.alone and not part else {SAVED_RUN_OPTION: True}),  # a part is merged from its files
             team=team,
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
@@ -1761,13 +1801,13 @@ class Project:
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         record = here.record if here.record != here.log else None
-        if not team.alone:
-            assert log_to is not None, "a block's log has a folder to stream to"
+        if (not team.alone or part) and not keep_log:
+            assert log_to is not None, "a part's log has a folder to stream to"
             project.log = ChoiceLog.begin_part(here.log, log_to, record)
         elif log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
             if log_to.exists():
                 shutil.rmtree(log_to)
-            shutil.copytree(here.log, log_to)
+            shutil.copytree(here.log, log_to, copy_function=link_file if keep_log else shutil.copy2)
             project.log = ChoiceLog.load(log_to, record)
             for name in ("loop.parquet", "demand.parquet"):  # the record goes to results/ when this run is saved
                 (log_to / name).unlink(missing_ok=True)
@@ -1779,7 +1819,7 @@ class Project:
         project._saved_run = folder
         for v in meta["views"]:
             project._views.setdefault(v["entity"], {})[v["column"]] = (v["model"], v["label"])
-        saved_state.read(project, folder, meta, project.world.share, only)
+        saved_state.read(project, folder, meta, project.world.share, only, skims)
         return project, meta
 
 
@@ -2230,6 +2270,11 @@ class StepContext:
         """The result a model had in the running loop's iteration before this one; None in
         the first iteration and outside a loop."""
         state = self.project._loop
+        if state is not None and state.block:
+            raise SpecError(
+                f"{self.package.name}.{self.step.label}: asks for the result {model!r} had in the pass before, which "
+                f"a block of households does not hold; a step that does runs in part 1 of a pass"
+            )
         if state is None or state.iteration < 2:
             return None
         return self.project.results.get(model)
@@ -2479,8 +2524,9 @@ def open(root: str | Path, packages: list[str] | None = None, **options) -> Proj
 class _LoopState:
     """What one running loop keeps between its iterations."""
 
-    def __init__(self, loop: PlanLoop):
+    def __init__(self, loop: PlanLoop, block: bool = False):
         self.loop = loop
+        self.block = block  # a block of a run in blocks: it runs one pass's steps and sees no other pass (core.passes)
         self.msa: dict[str, Msa] = {}
         self.iteration = 0
         self.begin(0)

@@ -67,6 +67,9 @@ FIGURES = {
     "part 3": Figure(
         0.5, 0.9
     ),  # the parts put together: the tables and columns the summaries read (3.09; real 2.92, 3.05)
+    # a loop's once-steps (the road assignment): a process that holds the zones' matrices, the network and the skims
+    # it writes, and the tables its steps read, for no household table; set by the network, not the households
+    "loop once-steps": Figure(1.4, 1.0),  # 1.41 GB at 5k, 1.48 GB at 50k; not measured at the full region
 }
 SPARE = 0.85  # blocks run at once keep 15% of the budget spare: their figure is fit across two machines
 MAX_AT_ONCE = 8
@@ -237,6 +240,7 @@ def pick(
     assert plan is not None
     part1 = _part1(plan, households)
     part3 = FIGURES["part 3"].gb(households)
+    once = FIGURES["loop once-steps"].gb(households) if plan.loop is not None else None
     if blocks is None and whole <= budget_gb:
         return out
     user_blocks = blocks is not None
@@ -247,7 +251,7 @@ def pick(
         else:
             most = max(1, households // MIN_BLOCK_HOUSEHOLDS)
             blocks = next((b for b in range(1, most + 1) if stage2_gb(households, b, 1) <= budget_gb), most)
-        if max(part1, part3, stage2_gb(households, blocks, at_once or 1)) >= whole:
+        if max(part1, part3, once or 0.0, stage2_gb(households, blocks, at_once or 1)) >= whole:
             out.notes.append(
                 "blocks would not lower the peak of this project (part 1 or part 3 is as large as one piece)"
             )
@@ -259,7 +263,10 @@ def pick(
             k += 1
     out.blocks, out.at_once = blocks, k
     out.block_households = households / blocks
-    out.parts = {"part 1": part1, "part 2": stage2_gb(households, blocks, k), "part 3": part3}
+    out.parts = {"part 1": part1, "part 2": stage2_gb(households, blocks, k)}
+    if once is not None:  # a loop: the process that runs its once-steps each pass, beside part 2 in time
+        out.parts["loop once-steps"] = once
+    out.parts["part 3"] = part3
     if part1 > budget_gb:
         out.notes.append(
             f"part 1 alone takes about {part1:.1f} GB ({'; '.join(plan.meeting()) or 'only the inputs'}), over the "

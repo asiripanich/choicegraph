@@ -106,10 +106,13 @@ def read(
     meta: dict,
     keep: dict[str, np.ndarray] | None = None,
     only: dict[str, set[str] | None] | None = None,
+    versions: list[dict] | None = None,
 ) -> None:
     """Put saved state back into a loaded project. Skim versions that are gone are a warning.
     keep: the keys of the rows a block of households holds, by table (core.share): the state of other
-    rows is left out."""
+    rows is left out.
+    versions: the skim versions to lay over the skims instead of the ones the save lists (a run in blocks keeps its
+    own list, which the passes after the save have moved on from)."""
     state = folder / "state"
     saved = meta.get("state")
     if saved is None:  # a run saved before state was kept
@@ -143,8 +146,9 @@ def read(
         if key[0] in keep:
             df = df.filter(pl.col("key").is_in(pl.Series(keep[key[0]]).implode()))
         project._chains[key[0], key[1], key[2]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
-    versions = [{**v, "folder": str(runs.absolute(v["folder"], folder))} for v in saved["skim_versions"]]
-    problems = project.world.skim_catalog.reopen(versions)
+    records = saved["skim_versions"] if versions is None else versions
+    records = [{**v, "folder": str(runs.absolute(v["folder"], folder))} for v in records]
+    problems = project.world.skim_catalog.reopen(records)
     if problems:
         warnings.warn(
             f"{folder}: the skims this run wrote are not all there, so a model that read them will read the "

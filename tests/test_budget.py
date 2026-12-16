@@ -77,10 +77,11 @@ def test_blocks_are_not_picked_when_part_1_makes_the_tours(tmp_path):
 
 def test_a_project_blocks_cannot_run_is_run_in_one_piece_with_the_reason(tmp_path):
     from citydata import copy_loop
+    from test_blocks import two_loops
 
-    plan = plan_of(copy_loop(tmp_path / "city"))
+    plan = plan_of(two_loops(copy_loop(tmp_path / "city")))  # blocks run one loop, not two
     pick = budget.pick(2_875_192, 16.0, plan=plan)
-    assert pick.blocks is None and any("demand_supply" in n for n in pick.notes)
+    assert pick.blocks is None and any("'demand_supply' and 'second'" in n for n in pick.notes)
 
 
 def test_no_block_is_smaller_than_the_least_worth_having(tmp_path):
