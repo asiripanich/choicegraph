@@ -125,8 +125,10 @@ class _Values:
     def __init__(self, spec: ChoiceModel, rows: list[ast.AST], alts: list[ast.AST], coefs: list[str]):
         self.spec = spec
         self._rows, self._alts, self.coefs = rows, alts, coefs  # the plan's own lists, filled as values are found
-        self._row: dict[str, int] = {}
-        self._alt: dict[str, int] = {}
+        self._row: dict[int, int] = {}
+        self._alt: dict[int, int] = {}
+        self._shaped: dict[int, int] = {}  # id of a tree -> its shape
+        self._shapes: dict[tuple, int] = {}
         self._coef: dict[str, int] = {}
         self._kind: dict[int, str] = {}
         self._value: dict[int, Value] = {}
@@ -248,8 +250,27 @@ class _Values:
 
     TEXT = "text in a value that differs by origin and destination"
 
-    def _slot(self, index: dict[str, int], trees: list[ast.AST], node: ast.AST) -> int:
-        key = ast.dump(node)  # trees that read alike have one value
+    def _shape(self, node: ast.AST) -> int:
+        """A number for the tree's structure: two trees that read alike have one. A model's
+        expressions share their sub-trees (a derived local is one node read in many places), so
+        the walk is by node, once each: an `ast.dump` of each tree would read every shared
+        sub-tree again, 100 times over for a mode choice."""
+        key = id(node)
+        if key not in self._shaped:
+            self._keep.append(node)
+            parts: list = [type(node).__name__]
+            for _, value in ast.iter_fields(node):
+                if isinstance(value, ast.AST):
+                    parts.append(self._shape(value))
+                elif isinstance(value, list):
+                    parts.append(tuple(self._shape(v) if isinstance(v, ast.AST) else repr(v) for v in value))
+                else:
+                    parts.append(repr(value))
+            self._shaped[key] = self._shapes.setdefault(tuple(parts), len(self._shapes))
+        return self._shaped[key]
+
+    def _slot(self, index: dict[int, int], trees: list[ast.AST], node: ast.AST) -> int:
+        key = self._shape(node)  # trees that read alike have one value
         if key not in index:
             index[key] = len(trees)
             trees.append(node)
@@ -267,9 +288,9 @@ class _Planner(_Values):
 
     def __init__(self, spec: ChoiceModel):
         dest = spec.od.get("dest")
-        if not (isinstance(dest, Ref) and dest.ns == "chooser"):
+        if dest is not None and not (isinstance(dest, Ref) and dest.ns == "chooser"):
             raise NotPlanned("od.dest is not a chooser column")
-        self.dest = dest
+        self.dest = dest  # None for a model with no od: (stop frequency): it scores no pair of zones
         self.plan = LogsumPlan(spec.name)
         super().__init__(spec, self.plan.rows, self.plan.zones, self.plan.coefs)
         self._leg: dict[Leg, int] = {}
@@ -277,9 +298,13 @@ class _Planner(_Values):
     NOT_READ = "not read by a logsum kernel"
 
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
+        if ns in LEGS and (self.dest is None or self.spec.od.get("orig") is None):
+            self._refuse(node, "the model's od: has no orig and dest")
+        if ns == "dest" and self.dest is None:
+            self._refuse(node, "the model's od: has no dest")
         if ns in LEGS:
             return PAIR
-        if ns == "dest" or (ns == "chooser" and node.attr == self.dest.name):
+        if ns == "dest" or (ns == "chooser" and self.dest is not None and node.attr == self.dest.name):
             return ZONE
         if ns in _NOT_ROW:
             self._refuse(node, "not read by a logsum kernel")
@@ -315,6 +340,21 @@ class _Planner(_Values):
             raise NotPlanned("a return leg needs od.back_period")
         plan.index_refs = _index_refs(spec, plan.coefs)
         return plan
+
+
+# A model chosen from has a kernel for its utilities from this much work for each chooser: its terms (every
+# alternative's, added up) and two for each skim it reads. Measured on 50,000 households of the MTC starter
+# project: tour and trip mode choice (700 and 696) and stop frequency (956) run 24%, 31% and 25% quicker;
+# joint tour frequency (405), mandatory tour frequency (156), auto ownership (116) and the other plain
+# choices (8 to 164) no quicker at all, for 4 to 10 s of compiling each.
+ROW_KERNEL_MIN_WORK = 500
+
+
+def worth_a_row_kernel(plan: LogsumPlan) -> bool:
+    """Whether the utilities of a model chosen from are worth a compiled kernel: a model with a few
+    dozen terms takes NumPy a pass over the choosers for each, which a kernel does not save. How
+    many choosers a bind holds is the engine's to judge."""
+    return sum(len(alt.terms) for alt in plan.alternatives) + 2 * len(plan.legs) >= ROW_KERNEL_MIN_WORK
 
 
 def _index_refs(spec: ChoiceModel, coefs: list[str]) -> tuple[Ref, ...]:
@@ -360,29 +400,60 @@ def inputs(
 
     Raises NotPlanned when a value turns out to be text, or the skims are not plain
     matrices (two zone levels)."""
-    from .engine import BoundModel, check_nest_scales
-    from .twozone import TwoZoneSkims
+    from .engine import BoundModel
 
     spec: ChoiceModel = compiled.spec
-    skims = ctx.skims
-    if isinstance(skims, TwoZoneSkims) or (plan.legs and skims is None):
-        raise NotPlanned("the skims are not whole matrices")
-    n, zone_ids, dest = choosers.height, np.asarray(zone_ids), spec.od["dest"]
+    dest = spec.od.get("dest")
+    if dest is None:
+        raise NotPlanned("a logsum over zones needs od.dest")
+    zone_ids = np.asarray(zone_ids)
     choosers = choosers.with_columns(pl.lit(zone_ids[0]).alias(dest.name))  # no row value reads it
     problems = ctx.check(choosers, spec.requires(), set(compiled.submodels))
     if problems:
         raise DataError(f"{spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
     bound = BoundModel(compiled, ctx, choosers, build=False, unit=unit)
+    return _parts(plan, bound, row, zone_ids, zone)
+
+
+def own_inputs(plan: LogsumPlan, bound: Any) -> list[tuple[np.ndarray, LogsumInputs]]:
+    """The arrays for the choosers of `bound` (a bind of the plan's model, or
+    `BoundModel(..., build=False)`), each at its own od.dest, as `inputs` makes them for a
+    model that is chosen from, not scored per zone. A model with no od: has no zone: its
+    plan reads no skim and no zone value. The pairs are the choosers, in order."""
+    dest = bound.spec.od.get("dest")
+    if dest is None:
+        return _parts(plan, bound, np.arange(bound.n), np.zeros(1, dtype=np.int64), np.zeros(bound.n, dtype=np.int64))
+    column = bound.choosers[dest.name]
+    if column.null_count():
+        raise NotPlanned(f"{dest.name} has no zone for some choosers")
+    zone_ids, zone = np.unique(column.to_numpy(), return_inverse=True)
+    return _parts(plan, bound, np.arange(bound.n), zone_ids, zone.ravel())
+
+
+def _parts(
+    plan: LogsumPlan, bound: Any, row: np.ndarray, zone_ids: np.ndarray, zone: np.ndarray
+) -> list[tuple[np.ndarray, LogsumInputs]]:
+    from .engine import BoundModel, check_nest_scales
+    from .twozone import TwoZoneSkims
+
+    compiled, ctx, unit = bound.compiled, bound.ctx, bound.unit
+    spec: ChoiceModel = compiled.spec
+    skims = ctx.skims
+    if isinstance(skims, TwoZoneSkims) or (plan.legs and skims is None):
+        raise NotPlanned("the skims are not whole matrices")
+    n, dest = bound.n, spec.od.get("dest")
 
     row_values = np.empty((n, len(plan.rows)))
     for k, tree in enumerate(plan.rows):
         row_values[:, k] = _as_floats(bound._eval(tree, False), n, tree)
 
-    at_zones = choosers[np.zeros(len(zone_ids), dtype=np.int64)].with_columns(pl.Series(dest.name, zone_ids))
-    by_zone = BoundModel(compiled, ctx, at_zones, build=False, unit=unit)
     zone_values = np.empty((len(zone_ids), len(plan.zones)))
-    for k, tree in enumerate(plan.zones):
-        zone_values[:, k] = _as_floats(by_zone._eval(tree, False), len(zone_ids), tree)
+    if plan.zones:
+        assert dest is not None  # a plan with zone values reads dest, which the planner refuses without od.dest
+        at_zones = bound.choosers[np.zeros(len(zone_ids), dtype=np.int64)].with_columns(pl.Series(dest.name, zone_ids))
+        by_zone = BoundModel(compiled, ctx, at_zones, build=False, unit=unit)
+        for k, tree in enumerate(plan.zones):
+            zone_values[:, k] = _as_floats(by_zone._eval(tree, False), len(zone_ids), tree)
 
     group, coefs, one_each = coefficient_rows(compiled, ctx, bound, plan.index_refs, plan.coefs, unit)
     check_nest_scales(spec, {nest.scale: one_each._coef(nest.scale) for nest in spec.nests})

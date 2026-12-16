@@ -12,7 +12,7 @@ import numba
 import numpy as np
 import pytest
 
-from choicegraph import _cache, compile_model, load_spec, logsum_numba, parse_spec
+from choicegraph import _cache, compile_model, load_spec, logsum_numba, logsum_plan, parse_spec
 from choicegraph.cli import main as cli
 from choicegraph.compile_kernels import find
 from choicegraph.logsum_plan import plan_logsums
@@ -80,11 +80,26 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(tmp_path):
     zone_ids = ctx.table("zones")["zone_id"].to_numpy()
     pair = np.arange(20 * len(zone_ids))
     (_, a), *_ = inputs(plan, mode, ctx, ctx.table("tours"), pair // len(zone_ids), zone_ids, pair % len(zone_ids))
-    run = (a.row, a.zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, np.empty(len(pair)))
+    run = (
+        a.row,
+        a.zone,
+        a.orig,
+        a.dest,
+        a.group,
+        a.row_values,
+        a.zone_values,
+        a.coefs,
+        a.skims,
+        np.empty(len(pair)),
+        *logsum_numba._NO_ROWS,
+    )
     example = logsum_numba._example_arrays(plan)
     kinds = lambda arrays: [numba.typeof(x) for x in arrays]
     assert kinds(example[:8]) == kinds(run[:8]) and kinds(example[9:]) == kinds(run[9:])
     assert len(example[8]) == len(run[8]) == len(plan.legs) > 1
+    # the same function writes utilities: arrays of columns by choosers, and of choosers by columns (at least two of each)
+    utilities = (*run[:9], logsum_numba._NO_PAIRS, np.zeros((4, 20)), np.zeros((4, 20)), np.zeros((20, 4), dtype=bool))
+    assert kinds(example[9:]) == kinds(utilities[9:])
     np.save(tmp_path / "skim.npy", np.arange(9, dtype=np.float32).reshape(3, 3))
     stored = np.load(tmp_path / "skim.npy", mmap_mode="r")  # how the skim store opens a matrix
     assert numba.typeof(example[8][0]) == numba.typeof(stored)
@@ -97,7 +112,8 @@ def _logsum(name, utilities="p.b * od.dist", **extra):
     return compile_model(spec, {"b": 0.1})
 
 
-def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed():
+def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed(monkeypatch):
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)  # the toy models are smaller than a model worth a kernel
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     named = compile_model(load_spec(SPECS / "tour_mode.yaml", name="other_name"))
     odd = _logsum("odd", "p.b * dp.dist", od={**OD, "primary": "chooser.x"})
@@ -106,9 +122,13 @@ def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed():
         submodels={"tour_mode": mode, "again": named, "odd": odd, "@sample": _logsum("sample")},
     )
     kernels, refused = find([dest, object()])  # a model with no sub-models, such as a joint model's, is skipped
-    assert [k.models for k in kernels] == [["tour_mode", "again"]]
+    # the sample model of this fixture has named alternatives, so its utilities have a kernel too
+    assert [k.models for k in kernels] == [["tour_mode", "again"], ["work_destination@sample"]]
     assert list(refused) == ["work_destination", "odd"] and "dp.dist" in refused["odd"]
     assert "logsum" in refused["work_destination"]  # its own utilities read the logsum: NumPy until B3
+    # a mode choice that is a model and a logsum sub-model is one kernel, built once for both loops
+    both, _ = find([mode, dest])
+    assert [k.models for k in both][0] == ["tour_mode", "again"] and len(both) == 2
 
 
 def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model():
@@ -159,19 +179,21 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     came of each; the models with no plan are named with the reason."""
     assert cli(["compile", str(MTC), "--list"]) == 0
     out = capsys.readouterr().out
-    assert "tour_mode_choice: 21 alternatives" in out and "trip_mode_out, trip_mode_back: 21 alternatives" in out
+    assert "tour_mode_choice, atwork_subtour_mode_choice: 21 alternatives" in out  # one kernel: a model and its logsum
+    assert "trip_mode_out, trip_mode_back, trip_mode_choice: 21 alternatives" in out and "stop_frequency: 16 alt" in out
+    assert "auto_ownership" not in out  # too plain to be worth a kernel: not listed, and not a refusal
     assert "vehicle_type_choice: utilities over a table" in out and "non_mandatory_tour_frequency: utilities" in out
 
     from choicegraph import compile_kernels
 
     def pretend(kernels, processes=None):
-        assert processes == 2 and len(kernels) == 12
+        assert processes == 2 and len(kernels) == 13
         for k in kernels:
             yield compile_kernels.Result(k, 1.5, True)
 
     monkeypatch.setattr(compile_kernels, "compile_all", pretend)
     assert cli(["compile", str(MTC), "--processes", "2"]) == 0
     out = capsys.readouterr().out
-    assert "12 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
+    assert "13 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
     assert "vehicle_type_choice: compiled in 1.5 s" in out and "trip_destination@sample: compiled" in out
-    assert "12 of 12 kernels compiled" in out
+    assert "13 of 13 kernels compiled" in out

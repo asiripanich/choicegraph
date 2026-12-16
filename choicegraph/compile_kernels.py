@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from . import logsum_numba, utility_numba
-from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums
+from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums, worth_a_row_kernel
+from .spec import ChoiceModel
 from .utility_plan import UtilityPlan, plan_utilities
 
 MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
@@ -29,8 +30,9 @@ MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
 
 @dataclass
 class Kernel:
-    """One kernel to build, and the models it scores: their logsums (a LogsumPlan) or their
-    utilities over a table of alternatives (a UtilityPlan)."""
+    """One kernel to build, and the models it scores: their logsums or their own utilities, when
+    they have named alternatives (a LogsumPlan: one function does both), or their utilities over
+    a table of alternatives (a UtilityPlan)."""
 
     plan: LogsumPlan | UtilityPlan
     models: list[str] = field(default_factory=list)
@@ -73,11 +75,17 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
 
     def scored(name: str, model: object) -> None:
         spec = getattr(model, "spec", None)
-        if spec is not None and getattr(spec, "alternatives_from", None):  # the utilities of a table
-            try:
+        if not isinstance(spec, ChoiceModel):  # an extension's own model (a joint model) scores itself
+            return
+        try:
+            if getattr(spec, "alternatives_from", None):  # the utilities of a table
                 add(name, plan_utilities(spec))
-            except NotPlanned as exc:
-                refused.setdefault(name, str(exc))
+            else:  # named alternatives: the model itself is chosen from
+                plan = plan_logsums(spec)
+                if worth_a_row_kernel(plan):
+                    add(name, plan)
+        except NotPlanned as exc:
+            refused.setdefault(name, str(exc))
 
     def walk(parent: str, submodels: dict[str, CompiledModel]) -> None:
         for name, sub in submodels.items():

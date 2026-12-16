@@ -6,8 +6,8 @@ its own. Delete a step from this file when its pull request merges, and delete t
 when the last one does.
 
 Decided by Em on 2026-12-15: reasons are not logged unless a run asks for them (done),
-and the kernel for models over an alternatives table (B2) is built before the one for
-mode choice (B1). [Order](#order) has the sequence.
+and the kernel for models over an alternatives table (B2) was built before the one for
+mode choice (B1, built). [Order](#order) has the sequence.
 
 ## The short version
 
@@ -155,8 +155,8 @@ These hold for the kernel that exists. Keep them in every step.
    pairs) apart from its coefficient part (`coefs`, `group`), so a caller can keep the
    first and swap the second. A parameter read inside an expression, such as
    `p.size[purpose] * dest.X` inside a log, is worked out by NumPy into a row or zone
-   value. The plan lists which slots read which parameters (`plan.param_slots`, added in
-   step B1), so a caller refreshes only those. This is agreed with the thread building
+   value. The plan lists which slots read which parameters (`plan.param_slots`, on the
+   utility plan; the logsum plan gets it when the model call API asks), so a caller refreshes only those. This is agreed with the thread building
    `cg.model(name)`.
 4. **No per-term arrays.** A kernel writes utilities or logsums. Per-term values, for
    reasons, `explain`, the design matrix and `rescored`, come from the NumPy engine bound
@@ -197,16 +197,14 @@ flowchart LR
     A2 --> B2[B2 kernel for models<br/>over a table]
     A4 --> B2
     B2 --> B3[B3 values the<br/>kernel is given]
-    B2 --> B1[B1 kernel for<br/>named alternatives]
     B2 --> A3[A3 reasons for a<br/>sample of choosers]
 ```
 
 A1 and A4 touch different files and can start together. A2 follows A1. B2 is
 the first kernel: its plan (the first of its two pull requests) adds code and changes
 none, so it can be written while A1, A2 and A4 are in review, and its kernel lands after
-them. B1 and B3 follow B2 one at a time, because both change `_accumulate` and the
-source writer: B3 first if scheduling is the larger step left on the run that matters,
-B1 first if mode choice is. A3 can go at any point after what it needs.
+them. B1 and B3 followed B2 side by side; both change a few lines of
+`BoundModel._kernel_utilities`. A3 can go at any point after what it needs.
 
 ### Phase A: reach and visibility, no new kernel
 
@@ -243,28 +241,18 @@ every chunk of an ordinary run. `_accumulate` uses a kernel only on a `terms=Fal
 that has a plan and enough rows. The first kernel step to land (B2) adds the keyword.
 A sample model's bind inside `_draw_sample` is always `terms=False`.
 
-**B1. Row kernel: utilities of a model with named alternatives.** Size M. After B2.
-
-- The plan is `plan_logsums`'s, and the pairs are A2's rows. The kernel differs from the
-  logsum kernel in its last lines only: instead of the nest sums it writes each
-  alternative's `lin`, `fix` and availability to row `q` of three output arrays.
-  `logsum_numba._Writer.body` already has them as `lin` and `fix`.
-- `_accumulate` asks for it on a `terms=False` bind when the model has a plan, no
-  `alternatives_from`, and at least a threshold of rows (start at 4,096; measure). A model without `od:` plans with
-  no skims and no zone values.
-- Add `plan.param_slots` here (rule 3).
-- `BoundModel.rescored` (#195) reuses the term values a NumPy bind keeps. A bind scored by
-  the kernel keeps none, so `rescored` on a `terms=False` bind refreshes the row and zone
-  values named in `param_slots`, passes the new `B` and runs the kernel again, where today
-  it would raise. A test changes one coefficient and one parameter read inside an
-  expression, and compares with a fresh bind.
-- Tests: the three arrays equal NumPy's to 1e-12 on the fixtures of
-  `tests/test_logsum_kernel.py`, with nests, unavailable alternatives, a stranded
-  chooser, and a model without skims; choices unchanged under Monte Carlo and `eet`.
-- Acceptance: parity, also with `method: eet` in `project.yaml`. Tour, at-work subtour and trip
-  mode choice and stop frequency read `kernel`. Sample area with 50,000 households: trip
-  mode choice at least 1.5 times quicker (3.9 s; estimate 2.2 s, since table preparation
-  stays), stop frequency and tour mode choice quicker. Memory per step within 5%.
+**B1. Row kernel: utilities of a model with named alternatives.** Built. The logsum
+kernel's one generated function (`logsum_numba.source`, function `score`) also writes
+each alternative's linear part, fixed part and availability when it is given the three
+arrays, so a mode choice that is a model and a logsum sub-model compiles once; a model
+with no `od:` plans with no skims and no zone values (`logsum_plan.own_inputs`). Tour,
+at-work subtour and trip mode choice and stop frequency score in it; a model that is
+chosen from and has less than `ROW_KERNEL_MIN_WORK` terms and skims in its plan (auto
+ownership, the tour frequencies, participation) stays in NumPy, where the kernel gained
+nothing at 50,000 households. Still to do, when the model call API asks:
+`BoundModel.rescored` on a `terms=False` bind (it raises today) would refresh the row
+and zone values that read a changed parameter, pass the new `B` and run the kernel again;
+that needs `param_slots` on the logsum plan (the utility plan has it).
 
 **B2. Template kernel: utilities of a model over an alternatives table.** Built
 (`choicegraph/utility_plan.py`, `utility_numba.py`, `kernel_source.py`; `terms=False` on
@@ -290,7 +278,7 @@ project with destination models.
   destination models' own utilities read `kernel`. Sample area with 50,000 households:
   the three scheduling steps together at least 1.5 times quicker than after A2 (9.5 s).
 
-The speed figures in B1 to B3 are estimates from profiles, unlike A1 and A2, which were
+The speed figures in B3 are estimates from profiles, unlike A1 and A2, which were
 run. If a step gets less than half its estimate, stop and report the profile rather than
 tuning: the estimate was wrong, and the order of the remaining steps may need to change.
 
@@ -313,8 +301,9 @@ tuning: the estimate was wrong, and the order of the remaining steps may need to
 - **Plain choices with a few named alternatives and no skims** (auto ownership, free
   parking, CDAP's parts, mandatory, joint and at-work tour frequency, joint tour
   composition and participation, the SANDAG person models). Each takes under 1 s for
-  50,000 households. B1 would run them if they pass its threshold; do not lower the
-  threshold to catch them unless a full-population run shows one above 2% of the time.
+  50,000 households. B1 measured them (a kernel for each ran no quicker) and left them
+  in NumPy (`ROW_KERNEL_MIN_WORK`); lower that only if a full-population run shows one
+  above 2% of the time.
 - **Lookups of probabilities** (trip purpose, trip scheduling, the probabilistic
   scheduling model): no utilities to compile.
 - **Python steps and table preparation** (escorting, vehicles, trips, `prepare:`
@@ -354,8 +343,8 @@ Decided by Em, 2026-12-15:
    default is now `none` (step A0, done); benchmarks run with the default. A kernel that also writes
    reasons is not planned: it would roughly double the generated code and its compile
    time.
-2. **B2 before B1.** The whole-region time matters more: trip destination's sample model
-   is the largest piece left on 1,454 zones.
+2. **B2 before B1** (both built). The whole-region time mattered more: trip destination's
+   sample model is the largest piece left on 1,454 zones.
 
 Still open, and not for this plan to settle:
 

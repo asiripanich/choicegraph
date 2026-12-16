@@ -2,8 +2,11 @@
 
 `kernel(plan)` writes Python source for the model and compiles it with Numba: one small
 function for each alternative's utility and one loop over pairs, which threads run on
-every core. Numba and LLVM take far longer over one large function than over many small
-ones, and over a conditional expression (`1.0 if a < b else 0.0`, two blocks and a name
+every core. The same loop can instead write each alternative's utility to the three arrays
+`BoundModel._accumulate` returns (`row_kernel`), for a model with named alternatives that is
+itself the one chosen from (tour and trip mode choice, stop frequency): one function does
+both, so that a mode choice used both ways compiles once. Numba and LLVM take far longer
+over one large function than over many small ones, and over a conditional expression (`1.0 if a < b else 0.0`, two blocks and a name
 assigned in both) than over `np.float64(a < b)`, so the source avoids both. For each pair it reads each
 skim it needs once, works out the utilities in the NumPy engine's order and writes one logsum; it
 makes no arrays. A value only one alternative uses is worked out only when the
@@ -53,8 +56,9 @@ from numba import njit
 _LOOP = """
 
 @njit(cache=True, nogil=True, error_model="numpy")
-def logsums(first, last, row, zone, orig, dest, group, R, Z, B, S, out):
+def score(first, last, row, zone, orig, dest, group, R, Z, B, S, out, linear, fixed, avail):
     stranded = 0
+    rows = avail.shape[0] > 0  # utilities of each chooser into linear, fixed and avail; else a logsum of each pair into out
     for q in range(first, last):
         i = row[q]
         z = zone[q]
@@ -92,7 +96,9 @@ class _Writer(ValueWriter):
     def body(self) -> tuple[list[str], list[str]]:
         """(the functions of the alternatives, the lines of the loop body). An alternative's
         utility is a function of its own: Numba and LLVM take longer over one large function
-        than over many small ones, so a kernel of 21 modes compiles in a fraction of the time."""
+        than over many small ones, so a kernel of 21 modes compiles in a fraction of the time.
+        A function gives (available, linear part, fixed part); an unavailable alternative's
+        linear part is -inf, so that the sum of the two is its utility."""
         plan, funcs, alts = self.plan, [], []
         written = []
         for j, alt in enumerate(plan.alternatives):  # first, so that every shared value has its line
@@ -101,7 +107,9 @@ class _Writer(ValueWriter):
             written.append((ok, terms))
         shared = {line.split(" = ")[0] for line in self.top}
         for j, (alt, (ok, terms)) in enumerate(zip(plan.alternatives, written)):
-            work = [] if ok is None else [f"if {ok} == 0.0:", "    return -np.inf"]  # before any skim is read
+            work = (
+                [] if ok is None else [f"if {ok} == 0.0:", "    return False, -np.inf, 0.0"]
+            )  # before any skim is read
             work += self.own.pop(j, [])
             lin, fix = f"lin{j}_0", f"fix{j}_0"
             work += [f"{lin} = 0.0", f"{fix} = 0.0"]
@@ -112,7 +120,7 @@ class _Writer(ValueWriter):
                 else:
                     work.append(f"lin{j}_{k} = {lin} + {text} * B[g, {coef}]")
                     lin = f"lin{j}_{k}"
-            work.append(f"return {lin} + {fix}")
+            work.append(f"return True, {lin}, {fix}")
             text = "\n".join(work)
             skims = sorted({int(n) for n in re.findall(r"\bS\[(\d+)\]", text)})
             tops = sorted(set(re.findall(r"\bv\d+\b", text)) & shared, key=lambda n: int(n[1:]))
@@ -124,8 +132,20 @@ class _Writer(ValueWriter):
                 + "\n"
             )
             args = ", ".join(["i", "z", "o", "d", "g", "R", "Z", "B", *(f"S[{n}]" for n in skims), *tops])
-            alts += [f"# {alt.name}", f"u{j} = alt{j}({args})"]
+            alts += [f"# {alt.name}", f"ok{j}, ln{j}, fx{j} = alt{j}({args})"]
         lines = self.top + alts
+        # utilities wanted: what `_accumulate` returns for chooser i, written for the alternatives that are
+        # available only (the arrays are made of zeros, so a cell nobody writes is a page nobody touches)
+        lines.append("if rows:")
+        for j in range(len(plan.alternatives)):
+            lines += [
+                f"    if ok{j}:",
+                f"        linear[{j}, i] = ln{j}",
+                f"        fixed[{j}, i] = fx{j}",
+                f"        avail[i, {j}] = True",
+            ]
+        lines.append("    continue")
+        lines += [f"u{j} = ln{j} + fx{j}" for j in range(len(plan.alternatives))]
         done: dict[tuple[str, int], str] = {("alt", j): f"u{j}" for j in range(len(plan.alternatives))}
 
         def node(member: tuple[str, int]) -> str:
@@ -228,7 +248,7 @@ def _write(path: Path, text: str) -> None:
         raise
 
 
-def _load(text: str, function: str = "logsums") -> Callable:
+def _load(text: str, function: str = "score") -> Callable:
     """The function `function` of the kernel source `text`, written to the cache folder and loaded."""
     path = _kernel_path(text)
     name = path.stem
@@ -274,7 +294,10 @@ def _example_arrays(plan: LogsumPlan) -> tuple:
     skims as a store holds them, float32 and read-only."""
     ints, floats, skim = np.zeros(1, dtype=np.int64), np.zeros((1, 1)), np.zeros((1, 1), dtype=np.float32)
     skim.flags.writeable = False
-    return ints, ints, ints, ints, ints, floats, floats, floats, (skim,) * len(plan.legs), np.zeros(1)
+    return (
+        ints, ints, ints, ints, ints, floats, floats, floats, (skim,) * len(plan.legs),
+        np.zeros(1), floats, floats, np.zeros((1, 1), dtype=bool),
+    )  # fmt: skip
 
 
 def warm(plan: LogsumPlan) -> tuple[float, bool]:
@@ -326,6 +349,10 @@ def _by_origin(a: LogsumInputs) -> np.ndarray | None:
     return np.repeat(first[choosers] - placed, taken) + np.arange(len(a.row))
 
 
+_NO_ROWS = (np.empty((0, 0)), np.empty((0, 0)), np.empty((0, 0), dtype=bool))  # a logsum run has no utilities to write
+_NO_PAIRS = np.empty(0)  # and a utilities run no logsums
+
+
 def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]:
     """The plan's kernel: inputs -> (the logsum of each pair, how many pairs have no
     alternative available; their logsum is -inf). It runs on every core Numba would use
@@ -342,7 +369,7 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
         # the rows stay in the processor's cache, where pairs in any order miss at every read
         order = _by_origin(a) if a.skims and n >= _SLICE[0] else None
         row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
-        args = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, out)
+        args = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, out, *_NO_ROWS)
         _compile_once(compiled, name, plan.model, args)
         step = min(max(n // (8 * threads), _SLICE[0]), _SLICE[1])
         if threads == 1 or n <= step:
@@ -356,5 +383,44 @@ def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]
         back = np.empty(n)
         back[order] = out
         return back, stranded
+
+    return run
+
+
+def row_kernel(plan: LogsumPlan) -> Callable[[LogsumInputs, np.ndarray, np.ndarray, np.ndarray], None]:
+    """The plan's utilities kernel: (inputs, linear, fixed, avail) fills the three arrays for
+    the choosers of the inputs, whose pair q is chooser row[q] at its own zone. `linear` and
+    `fixed` are (alternatives, choosers) and `avail` (choosers, alternatives), all made of zeros:
+    only an available alternative is written. It is the logsum kernel's function, run to write
+    utilities, so a mode choice that is also a logsum sub-model compiles once. It runs on every
+    core like `kernel`; each chooser writes its own column, so the slices of pairs do not meet."""
+    text = source(plan)
+    compiled, name = _load(text), _name(text)
+
+    def run(a: LogsumInputs, linear: np.ndarray, fixed: np.ndarray, avail: np.ndarray) -> None:
+        n, threads = len(a.row), numba.get_num_threads()
+        order = _by_origin(a) if a.skims and n >= _SLICE[0] else None  # as `kernel` takes its pairs
+        row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
+        args = (
+            row,
+            zone,
+            a.orig,
+            a.dest,
+            a.group,
+            a.row_values,
+            a.zone_values,
+            a.coefs,
+            a.skims,
+            _NO_PAIRS,
+            linear,
+            fixed,
+            avail,
+        )
+        _compile_once(compiled, name, plan.model, args)
+        step = min(max(n // (8 * threads), _SLICE[0]), _SLICE[1])
+        if threads == 1 or n <= step:
+            compiled(0, n, *args)
+        else:
+            list(_pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)))
 
     return run
