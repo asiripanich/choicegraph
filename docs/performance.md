@@ -101,10 +101,10 @@ shadow pricing on:
 | memory | what the run does | estimated peak by part |
 |---|---|---|
 | 32 GB | one piece | 16.2 GB |
-| 16 GB | 2 blocks of about 1.4 million households, one at a time | part 1 6.7, part 2 8.7, part 3 4.9 GB |
-| 8 GB | 3 blocks of about 1.0 million households, one at a time | part 1 6.7, part 2 6.0, part 3 4.9 GB |
+| 16 GB | 2 blocks of about 1.4 million households, one at a time | part 1 5.6, part 2 8.7, part 3 4.9 GB |
+| 8 GB | 3 blocks of about 1.0 million households, one at a time | part 1 5.6, part 2 6.0, part 3 4.9 GB |
 
-Below about 7 GB more blocks cannot help: part 1 holds every household while location choice with shadow prices
+Below about 6 GB more blocks cannot help: part 1 holds every household while location choice with shadow prices
 runs, and the run prints that part 1 alone is over the budget instead of refusing to start. `choicegraph lint
 --blocks` prints the pick without running anything, and after a run in blocks `run` prints each part's real peak
 beside its estimate, which part set the peak, and the memory a household took in the busiest block, so that a

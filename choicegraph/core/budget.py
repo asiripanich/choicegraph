@@ -48,9 +48,9 @@ class Figure:
 
 FIGURES = {
     "one piece": Figure(0.65, 5.4),  # 0.92 GB at 50k, 1.18 GB at 100k; 16 GB estimated for the 2.9 million households
-    "part 1 meeting": Figure(
-        0.9, 2.0
-    ),  # part 1 up to a step where households meet (location choice with shadow prices)
+    # part 1 up to a step where households meet (location choice with shadow prices): measured at the full region
+    # on a Mac, 5.6 GB; its price array is capped by the chunk, so most of it is fixed, not per household
+    "part 1 meeting": Figure(0.4, 1.8),
     "part 1 inputs": Figure(0.55, 0.6),  # part 1 that only loads the inputs and the zones' steps
     "block": Figure(PROCESS_GB, BLOCK_KB),  # a block: its process, and its households
     "part 3": Figure(0.55, 1.5),  # the parts put together: the tables and columns the summaries read
