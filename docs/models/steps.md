@@ -23,8 +23,8 @@ steps:
 
 | name | under `reads:` | under `writes:` |
 |---|---|---|
-| a table, `tours` | its rows and columns | its rows, every column and every link it holds |
-| a column, `tours.tour_num` | | that column |
+| a table, `tours` | its rows and every column | its rows, every column and every link it holds |
+| a column, `tours.tour_num` | that column (the step is then given only the columns it names) | that column |
 | a link, `tours.person` | | that link |
 | a measure, `travel.logsum` | the measure | publishing it (the step's own package only) |
 | `log` | the choice log | recording choices in the log |
@@ -32,6 +32,14 @@ steps:
 
 A column needs no declaration: a column the entity declares is stored, any other
 lasts the run, like `step.attach`.
+
+Name the columns a step reads, `reads: [persons.age, persons.sex]`, and `step.table("persons")`
+(or the `persons` argument of a table step) is cut to those columns, the key, the links and the
+weight, and the columns a derived one is worked out from. A step on a large table then neither
+works out nor widens to 64 bits the columns it never reads, which is most of the table's memory
+and time. A column the step then uses but did not name fails with the step, the table and the
+column named, and `lint` refuses a column nothing declares or makes. Naming the table, `reads: [persons]`,
+gives every column; so does naming both.
 
 `choicegraph lint` checks the names against the declarations, and reads the step's
 code (with `ast`, not running it) for calls that touch something it does not name,

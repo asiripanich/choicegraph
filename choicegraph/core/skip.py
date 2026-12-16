@@ -19,7 +19,7 @@ import polars as pl
 
 from ..no_alternative import NoAlternative
 from ..spec import SpecError
-from .reasons import households_of, linked_keys, link_path
+from .reasons import end_households, households_of
 
 if TYPE_CHECKING:
     from .project import Project
@@ -101,11 +101,20 @@ class Skipper:
         return len(self._skipped)
 
     def total(self) -> float:
-        """The households' weight (their count, with no weight column)."""
+        """The households' weight (their count, with no weight column), over every worker of a run
+        split across workers."""
         if self._total is None:
-            table = self.project.world.snapshot().raw(ROOT)
-            self._total = float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
+            self._total = self._weight()
         return self._total
+
+    def _weight(self) -> float:
+        table = self.project.world.snapshot().raw(ROOT)
+        return float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
+
+    def share_total(self, team) -> None:
+        """Workers: add up the households' weight now, while every worker is at this call, because
+        skipping asks for it when a worker finds a household to skip, and the others are not waiting."""
+        self._total = float(team.sum("skip: weight of the households", self._weight()))
 
     def summary(self) -> dict:
         """What run.json and the run's last line say: how many households, and which share."""
@@ -121,9 +130,12 @@ class Skipper:
         fresh = {h for h in households.values() if h not in self._skipped}
         already = self._skipped
         limit = self.limit.households(self.total())
-        if len(already | fresh) > limit:
+        team = self.project.team
+        # the households skipped by every worker so far, this step's included
+        so_far = len(already | fresh) if team.alone else team.add_skipped(len(fresh))
+        if so_far > limit:
             reason = (
-                f"skipping their households would take the skipped households to {len(already | fresh)}, "
+                f"skipping their households would take the skipped households to {so_far}, "
                 f"over {OPTION}: {self.limit} ({limit:g})"
             )
             raise self.project._explain_stop(error, reason=reason)
@@ -154,19 +166,7 @@ class Skipper:
 
     def remove(self) -> None:
         """End the skipped households, and everything that belongs to them, in the world."""
-        households = self._skipped
-        if not households:
-            return
-        world = self.project.world
-        found = {}
-        for entity in world.decl.entities:  # find them all first: ending a household ends the links to it
-            if link_path(world.decl, entity, ROOT) is None:
-                continue
-            keys = linked_keys(world, entity, ROOT, households)
-            if keys is not None and len(keys):
-                found[entity] = keys
-        for entity, keys in found.items():
-            world.remove(entity, keys)
+        end_households(self.project.world, self._skipped)
 
 
 SKIPPER: ContextVar[Skipper | None] = ContextVar("skipper", default=None)

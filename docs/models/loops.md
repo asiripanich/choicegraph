@@ -7,7 +7,8 @@ A loop runs its steps in order, again and again. Each iteration:
 
 1. runs the demand models (destination, mode) on the current skims,
 2. sums their trips into origin-destination matrices (`od_matrices`),
-3. averages those matrices with the earlier iterations' average (MSA, 1/k),
+3. averages those matrices with the earlier iterations' average (MSA; see
+   [averaging](#averaging)),
 4. runs a step that assigns the averaged matrices and writes congested skims as a
    new [skim version](../skims.md#skim-versions),
 5. measures how far demand moved, and stops when it moved less than `until:` or
@@ -18,7 +19,7 @@ A loop runs its steps in order, again and again. Each iteration:
 ```
 
 `examples/mtc_loop`, the MTC example, is built around one. It stops when under 1% of its
-car trips moved, after eight passes:
+car trips moved, after three passes:
 
 ```{literalinclude} ../mtc_loop_output/run-short.txt
 :language: console
@@ -140,18 +141,40 @@ def roads(step):
     step.report(gap=final_gap, vehicle_hours=vht)  # adds columns to log.loops
 ```
 
+## Averaging
+
+The first iteration's matrices are made on the skims from before the loop, often empty
+roads, far from where the loop settles. They are assigned once and then left out: the
+second iteration's matrices replace them, and from then on iteration *k* moves the average
+1/(*k* − 1) of the way to its own matrices. MTC's Travel Model One averages its feedback
+iterations the same way. Kept in at 1/*k*, the first iteration would hold the average,
+and the change below, away from the models' own demand for many iterations: on 50,000
+households of the whole MTC region with `method: eet`, the models' demand had settled by
+the fourth iteration but the change read 1.7% there and 1% only at the seventh. With the
+first iteration left out, it read 0.7% at the fourth and the loop stopped.
+
 ## When it stops
 
 The demand change of iteration *k* is the sum over all cells of |this iteration's
 trips − the previous average| divided by the previous average's total trips,
 across every `od_matrices` step in the loop. It is measured against the trips the
-models made this iteration, not against the new average: the MSA average moves by
-1/k of that gap, so measuring the average would shrink with *k* alone and could
-stop a loop whose demand still moves.
+models made this iteration, not against the new average: the average moves by
+1/(*k* − 1) of that gap, so measuring the average would shrink with *k* alone and could
+stop a loop whose demand still moves. So the change asks whether the demand the models
+make on the skims equals the demand that made them.
 
 Draws are keyed by step and chooser, not by iteration, so a chooser draws the
 same numbers every iteration and its choices move only when its utilities move.
 A loop whose skims stop moving therefore stops on the next iteration.
+
+How choices are drawn matters as much. With explicit error terms, the default
+[`method:`](../concepts/packages.md), a chooser moves only to an alternative that gained.
+With `method: monte_carlo`, one draw against the running probabilities, a small change in
+any alternative's share can move a chooser to an unrelated one, so a large model keeps
+reshuffling: on the 50,000 MTC households about 1% of car trips moved every pass even when
+road times moved under 0.1%. Error terms moved a quarter as many trips for the same change
+in the roads, and the loop settled under 1% at the fourth pass where one draw was still at
+4%.
 
 ## What a run keeps
 

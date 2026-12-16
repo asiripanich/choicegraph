@@ -13,8 +13,8 @@ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/net
 uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
 ```
 
-It takes about two minutes on 4 cores and peaks under 1 GB. The loop stops after eight
-passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
+It takes under a minute on 4 cores once its kernels are compiled, and peaks under 1 GB. The
+loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
 one changes (docs/quickstart.md has the counts).
@@ -23,7 +23,7 @@ one changes (docs/quickstart.md has the counts).
 
 | File | Change |
 | --- | --- |
-| `project.yaml` | adds the `aequilibrae` package, the `links` option and `chunk_mb`, and keeps the reasons of household 72220 for `choicegraph explain` |
+| `project.yaml` | adds the `aequilibrae` package, the `links` option and `chunk_mb`, keeps the reasons of household 72220 for `choicegraph explain`, and draws with explicit error terms (the default) where the starter sets `method: monte_carlo` to compare with ActivitySim |
 | `packages/mtc/entities.yaml` | adds the `links` table |
 | `inputs.py` | also reads the road network with `read_links` |
 | `packages/activitysim/package.yaml` | an `Empty roads` step first, and the models from accessibility to trip mode choice, the long-term choices included, inside a `loop:` that ends with the assignment |

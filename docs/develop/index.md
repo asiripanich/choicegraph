@@ -51,6 +51,18 @@ ActivitySim extension's kinds are listed in
 [ActivitySim kinds](../extensions/activitysim/kinds.md). A new kind should reuse
 `core/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
 
+A kind computes utilities within the step's memory budget (`chunk_mb`): it binds its model
+through `step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
+choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
+memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
+chunk. A computation that needs every row at once (capacity balancing, a stable match) runs
+inside `with step.all_at_once("why"):`, and the reason shows in the step's row of steps.csv.
+A kind that binds a model to its choosers any other way stops the run with an error naming
+the step, and `tests/test_core_bind_gate.py` lists the few places in the shipped extensions
+that bind inside a chunker. An extension's own tests can run
+`choicegraph.testing.assert_chunking(project)` on a small project: the same choices and tables
+in one chunk as in tiny ones.
+
 </details>
 
 <details>

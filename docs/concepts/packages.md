@@ -20,12 +20,15 @@ Leave `run:` out to run every package in the order of `packages:`.
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.
 
-`method: eet` draws micro choices with explicit error terms: each chooser takes the
-alternative with the highest utility plus a random error, and the error belongs to the
-chooser and the alternative. A scenario that improves one alternative then moves choosers
-only to that alternative, where the default (`monte_carlo`, one draw against the running
-probabilities) also shuffles some choosers between the alternatives that did not change.
-The shares are the same either way, and so is the run time. A location model step that
+`method:` says how micro choices are drawn. The default, `eet`, draws them with explicit
+error terms: each chooser takes the alternative with the highest utility plus a random
+error, and the error belongs to the chooser and the alternative. A scenario that improves
+one alternative then moves choosers only to that alternative, and a demand and supply loop
+settles in fewer passes ([loops](../models/loops.md#when-it-stops)). `method: monte_carlo`
+draws as ActivitySim does, one draw against the running probabilities, which also shuffles
+some choosers between the alternatives that did not change; the ActivitySim starter
+projects set it, so their runs compare with ActivitySim's own. The shares are the same
+either way, and so is the run time. A location model step that
 samples its zones then takes a Poisson sample unless its spec names a method (see
 `sample:` in the spec reference). The log's `margin` column
 says how far ahead of the runner-up each choice came. The setting covers every micro choice a model step
@@ -39,7 +42,7 @@ once in a run keeps one stream, so only what changed moves a chooser: shadow pri
 iterations, and a tour that chooses a lot and a mode again when its park and ride lot is
 full, which then takes the best lot left. A joint tour's candidates who must choose again
 until the party fits do draw new errors each time, since the same ones would give the
-same party. These still draw the default way, and log no margin: a match (it has its own
+same party. These still draw one draw against the probabilities, and log no margin: a match (it has its own
 error per pair), a choice drawn from a table of probabilities (trip scheduling, the
 extra tours of a tour frequency) and a python step that runs a model
 itself.
@@ -50,8 +53,10 @@ another budget, and `chunk_mb: null` runs all the choosers at once. A model step
 its own `chunk_mb:` in the same way. Every draw is keyed by chooser, so the choices are
 the same for any chunk size. The budget covers a step's working arrays, not the tables,
 the skims or the results, and choosers that must be drawn together, such as a joint
-tour's party, stay in one chunk even when they go over it. Choices among entities
-(`run_entity`) and matches run in one go.
+tour's party, stay in one chunk even when they go over it. Choices among entities run in
+chunks too, except with `capacity:`, which balances every chooser at once; a match pairs
+each market at once. A step that binds every row at once says why in the `all_at_once`
+column of steps.csv.
 
 `log: reasons:` chooses whose reasons the choice log keeps for `explain`: `all`, a
 sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` (see

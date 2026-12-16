@@ -81,9 +81,9 @@ import numpy as np
 import polars as pl
 
 from ..._yaml import load_yaml
-from ...core.choice import METHOD, ChoiceModel, ChoiceResult, ExtensionModel
+from ...core.choice import METHOD, _WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
 from ...data import DataContext, DataError
-from ...engine import CompiledModel, _as_coef_table, _logsumexp, compile_model
+from ...engine import CompiledModel, _as_coef_table, _logsumexp, check_bind, compile_model
 from ...expressions import apply_numpy
 from ...rng import RandomStreams, StepStream, alt_keys, pick, pick_with_errors
 from ...schema import BOOL, INT, STR, described, obj
@@ -395,9 +395,39 @@ def run_joint(
             kind,
             labels=labels,
         )
-    bound = compiled.bind(ctx, members)
     eet = METHOD.get() == "eet"
-    chosen, groups = bound.choose(streams.step(sp.name), METHOD.get())
+    stream = streams.step(sp.name)
+    parts = [
+        _joint_part(sp, compiled.bind(ctx, part), part, stream, eet)
+        for part in row_chunks(members.sort(sp.group), _member_bytes(compiled), together=sp.group)
+    ]
+    return ChoiceResult(
+        sp.name,
+        model.choosers,
+        np.concatenate([p[0] for p in parts]),
+        np.concatenate([p[1] for p in parts]),
+        np.concatenate([p[2] for p in parts]),
+        np.concatenate([p[3] for p in parts]),
+        np.concatenate([p[4] for p in parts]),
+        kind,
+        labels=labels,
+        groups=pl.concat([p[5] for p in parts]),
+        margin=np.concatenate([p[6] for p in parts]) if eet else None,
+    )
+
+
+def _member_bytes(compiled: CompiledJoint) -> int:
+    """What one member costs in a chunk: a group's utilities are one row of A^members joint
+    alternatives (a few working copies), shared by its members, plus a little for each member.
+    Draws are keyed on the group, so where the chunks are cut changes no choice."""
+    sp = compiled.spec
+    A, m = len(sp.member_alternatives), sp.max_members or 1
+    return 8 * (_WORKING_COPIES * max(A, A**m // m) + 64)
+
+
+def _joint_part(sp, bound, members: pl.DataFrame, stream, eet: bool) -> tuple:
+    """One chunk of whole groups chosen: the member arrays of the result and the groups' frame."""
+    chosen, groups = bound.choose(stream, METHOD.get())
     P = bound.member_probabilities()
     t = (
         chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"), *(["margin"] if eet else []))
@@ -405,21 +435,18 @@ def run_joint(
         .join(bound.logsums(), on=sp.group, how="left")
         .join(members.select(sp.member, *(["weight"] if "weight" in members.columns else [])), on=sp.member)
     )
+    labels = list(sp.member_alternatives)
     option = t["_member_alt"].replace_strict({a: i for i, a in enumerate(labels)}, return_dtype=pl.Int64).to_numpy()
     prob = t.select(pl.coalesce([pl.when(pl.col("_member_alt") == a).then(pl.col(a)) for a in labels]))
     w = t["weight"].to_numpy().astype(float) if "weight" in t.columns else np.ones(t.height)
-    return ChoiceResult(
-        sp.name,
-        model.choosers,
+    return (
         t[sp.member].to_numpy().astype(np.int64),
         option,
         prob.to_series().to_numpy().astype(float),
         t["logsum"].fill_null(0.0).to_numpy(),
         w,
-        kind,
-        labels=labels,
-        groups=groups,
-        margin=t["margin"].to_numpy() if eet else None,
+        groups,
+        t["margin"].to_numpy() if eet else None,
     )
 
 
@@ -484,6 +511,7 @@ class CompiledJoint:
     option: CompiledModel | None = None
 
     def bind(self, ctx: DataContext, members: pl.DataFrame) -> "BoundJoint":
+        check_bind(self.spec.name)
         return BoundJoint(self, ctx, members)
 
 
@@ -761,9 +789,7 @@ class BoundJoint:
         )
         return ov.bind(octx, self.overflow_members, apply_filter=False)
 
-    def choose(
-        self, streams: RandomStreams | StepStream, method: str = "monte_carlo"
-    ) -> tuple[pl.DataFrame, pl.DataFrame]:
+    def choose(self, streams: RandomStreams | StepStream, method: str = "eet") -> tuple[pl.DataFrame, pl.DataFrame]:
         """Each group's joint choice. Returns (members: member id, group, alternative,
         position, modelled) and (groups: group id, joint alternative label). Draws are keyed
         on the group id (joint choice) and the member id (overflow members).

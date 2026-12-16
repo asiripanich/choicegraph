@@ -79,6 +79,21 @@ def test_options_fill_paths_and_omx_converts_on_first_use(tmp_path, monkeypatch)
     assert made == [([str(tmp_path / "in" / "skims.omx")], tmp_path / "store")]
 
 
+def test_build_stores_converts_the_omx_ahead_of_the_first_model(tmp_path, monkeypatch):
+    made = []
+
+    def fake_convert(paths, folder):
+        made.append(folder)
+        store(folder, [1, 2])
+
+    monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
+    cat = build_catalog(("store", ["in/skims.omx"], None), tmp_path, {})
+    cat.build_stores()
+    cat.build_stores()  # built: opened already
+    assert made == [tmp_path / "store"]
+    build_catalog(("nowhere", [], None), tmp_path, {}).build_stores()  # nothing to convert: left for the run to say
+
+
 def test_unknown_option_and_missing_store_are_errors(tmp_path):
     with pytest.raises(SpecError, match=r"names options \['data'\]"):
         build_catalog(("{data}/s", [], None), tmp_path, {})

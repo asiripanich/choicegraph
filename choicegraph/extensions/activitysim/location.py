@@ -65,7 +65,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.choice import _WORKING_COPIES, ChoiceResult, run_named
 from choicegraph.core.extensions import Kind
 from choicegraph.data import DataError
 from choicegraph.engine import BoundModel
@@ -176,7 +176,14 @@ def _logsum_at(step, compiled, choosers, final: ChoiceResult, name: str) -> np.n
     chosen = pl.DataFrame({key: final.keys, to.name: final.options})
     rows = chosen.join(choosers.drop(to.name, strict=False), on=key, how="left", maintain_order="left")
     data = step.snapshot.context(compiled.spec.choosers, choosers=rows, table=step.table)
-    return BoundModel(compiled, data, rows, build=False)._submodel_logsum(name, False)
+    # a chooser's logsum is one row of the sub-model's alternatives and its terms: in chunks of the step's chunk_mb
+    per_row = 8 * len(compiled.submodels[name].spec.alternative_names) * (2 * _WORKING_COPIES)
+    return np.concatenate(
+        [
+            BoundModel(compiled, data, part, build=False)._submodel_logsum(name, False)
+            for part in step.row_chunks(rows, per_row)
+        ]
+    )
 
 
 def _simulate(step, model, compiled, choosers, opts, where) -> ChoiceResult:
@@ -225,9 +232,14 @@ class _ShadowPricing:
         self.key = bound.id_col
         labels = bound.shadow_segments().astype(str)
         self.segment_of = dict(zip(bound.ids.tolist(), labels.tolist(), strict=True))
-        self.segments = tuple(sorted(set(labels.tolist())))
+        self.team = step.project.team
+        # in a run split across workers every worker has the same segments and targets: a worker with
+        # no chooser of a segment has zeros for its target, and the others have the target itself
+        self.segments = tuple(sorted(set().union(*self.team.gather("shadow segments", set(labels.tolist())))))
         self.zone_ids = np.asarray(bound.alt_ids)
         self.target = bound.shadow_target_rows(self.segments)  # (segments, zones), as given
+        if not self.team.alone:
+            self.target = np.max(self.team.gather("shadow targets", self.target), axis=0)
         # ctramp: size factors, else utility adjustments
         self.values = np.full(self.target.shape, 1.0 if self.method == "ctramp" else 0.0)
         self.history: list[dict] = []
@@ -280,10 +292,13 @@ class _ShadowPricing:
             again = self._update(final, modelled, i)
             if again is None:  # everyone chooses again, on the same draws
                 final = _choose(self.step, self.compiled, self.choosers, self.zones, shadow=self._prices())
-            elif again:
-                some = self.choosers.filter(pl.col(self.key).is_in(pl.Series(again).implode()))
-                res = _choose(self.step, self.compiled, some, self.zones, shadow=self._prices(), stream=f"{name}_{i}")
-                final = merge_results(final, res)
+            elif self.team.sum("shadow: choosers to move", len(again)):
+                if again:  # this worker's share of them
+                    some = self.choosers.filter(pl.col(self.key).is_in(pl.Series(again).implode()))
+                    res = _choose(
+                        self.step, self.compiled, some, self.zones, shadow=self._prices(), stream=f"{name}_{i}"
+                    )
+                    final = merge_results(final, res)
             else:  # the simulation method has no one left to move
                 break
         else:
@@ -302,7 +317,7 @@ class _ShadowPricing:
         rows = np.array([seg[self.segment_of[k]] for k in result.keys.tolist()], np.int64)
         cols = np.array([pos[int(z)] for z in result.options.tolist()], np.int64)
         np.add.at(out, (rows, cols), np.asarray(result.weight, float))
-        return out
+        return self.team.sum("shadow: modelled", out)  # every worker's choosers
 
     def _goal(self, modelled: np.ndarray) -> np.ndarray:
         """What each zone should attract: the target, scaled to each segment's choosers

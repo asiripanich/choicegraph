@@ -28,6 +28,11 @@
 # - Zone pairs beyond the walk skims have a walk time of 0, so WALK takes no time there.
 # - ABM3 counts a trip's own half tour as the stops of the tour, so "no stops" never applies.
 #
+# Added to ABM3 (not in its spec): a trip that carries school children (num_escortees > 0) cannot
+# be drive alone, so the shared ride modes stay open to the chauffeur. ABM3's own run never gives a child
+# drive alone, because its code ends up giving the chauffeur the child's mode (see escorting.trip_modes,
+# which gives the child the chauffeur's, as ActivitySim's function name says).
+#
 # Left out, because they do nothing in ABM3's 2022 base year: terms whose coefficients are 0
 # for every purpose (origin intersections, land use mix and employment density for walking to
 # transit, two-person households, ages 6 to 12 for school bus), the limited stop and rapid bus
@@ -321,6 +326,7 @@ utilities:
 availability:
   DRIVEALONE: >-
     (chooser.age >= 16 or chooser.no_car and chooser.age >= 13) and chooser.num_participants == 1
+    and chooser.num_escortees == 0
     and (chooser.tour_by == 'drive_alone'
       or (chooser.tour_by == 'shared2' or chooser.tour_by == 'shared3') and chooser.primary_purpose != 'school'
       or chooser.tour_by == 'walk_transit' and (chooser.primary_purpose == 'atwork'

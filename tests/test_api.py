@@ -156,7 +156,7 @@ def test_eet_only_moves_people_toward_the_improved_alternative(ctx):
     moved = eet_b != eet_p
     assert moved.any() and (eet_p[moved] == "walk").all()
 
-    mc_b, mc_p = base.choose(s), better.choose(s)
+    mc_b, mc_p = base.choose(s, "monte_carlo"), better.choose(s, "monte_carlo")
     mc_moved = mc_b != mc_p
     assert (mc_p[mc_moved] != "walk").any()  # spurious switches between unchanged modes
 

@@ -117,17 +117,18 @@ def generation(step, model, compiled):
         entity = step.project.declarations.entities[opts["makes"]]
         keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
         new = rows.drop("_parent", "_last", "_ordinal").with_columns(pl.Series(entity.key, keys))
-        new = new.with_columns(_last_values(step, model, opts, choosers, rows))
+        at = _rows_at(step, model, choosers, rows)
+        new = new.with_columns(_last_values(step, model, opts, choosers, rows, at))
         new = new.with_columns(
             pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns
         )  # filled later (start, end)
         step.world.add(opts["makes"], new)
         name, column = _link(opts)
         link = step.project.declarations.link(opts["makes"], name)
-        parent = rows["_parent"].to_numpy() if column is None else _chooser_values(step, model, choosers, rows, column)
+        parent = rows["_parent"].to_numpy() if column is None else _chooser_values(model, choosers, at, column)
         ok = ~pl.Series(parent).is_null().to_numpy()
         step.world.link(link.id, keys[ok], parent[ok].astype(np.int64))
-        _set_links(step, model, opts, choosers, rows, keys)
+        _set_links(step, model, opts, choosers, rows, keys, at)
     return result
 
 
@@ -180,16 +181,15 @@ def _rows_at(step, model, choosers, rows) -> np.ndarray:
     return order[np.searchsorted(by_key, rows["_parent"].to_numpy(), sorter=order)]
 
 
-def _chooser_values(step, model, choosers, rows, column) -> np.ndarray:
+def _chooser_values(model, choosers, at, column) -> np.ndarray:
     if column not in choosers.columns:
         raise SpecError(f"{model.name}: link: takes {column!r}, which is not a column of {model.choosers}")
-    return choosers[column].to_numpy()[_rows_at(step, model, choosers, rows)]
+    return choosers[column].to_numpy()[at]
 
 
-def _set_links(step, model, opts, choosers, rows, keys) -> None:
+def _set_links(step, model, opts, choosers, rows, keys, at) -> None:
     """links: each new row's link takes its chooser's value of the column its type names."""
     decl = step.project.declarations
-    at = _rows_at(step, model, choosers, rows)
     types = rows[opts["columns"]["type"]].to_numpy()
     for name, by_type in (opts.get("links") or {}).items():
         link = decl.link(opts["makes"], name)
@@ -210,24 +210,26 @@ def _set_links(step, model, opts, choosers, rows, keys) -> None:
             step.world.link(link.id, np.concatenate(src), np.concatenate(dst).astype(np.int64))
 
 
-def _last_values(step, model, opts, choosers, rows) -> list[pl.Series]:
+def _last_values(step, model, opts, choosers, rows, at) -> list[pl.Series]:
     """last: the last new row of each type takes its chooser's value of the column its type
     names; the other rows are left empty."""
-    at = _rows_at(step, model, choosers, rows)
     types, last = rows[opts["columns"]["type"]].to_numpy(), rows["_last"].to_numpy()
     out = []
     for name, by_type in (opts.get("last") or {}).items():
         if name not in step.project.declarations.entities[opts["makes"]].attrs:
             raise SpecError(f"{model.name}: last: {name!r} is not a column of {opts['makes']}")
-        values = np.full(rows.height, None, dtype=object)
+        values = None
         for typ, col in by_type.items():
             if typ not in opts["types"] or col not in choosers.columns:
                 raise SpecError(
                     f"{model.name}: last: {name}: {typ}: {col} needs a type in types: and a column of {model.choosers}"
                 )
             m = (types == typ) & last
-            values[m] = choosers[col].to_numpy()[at[m]]
-        out.append(pl.Series(name, values.tolist()))
+            got = choosers[col].gather(at[m])
+            if values is None:
+                values = pl.repeat(None, rows.height, dtype=got.dtype, eager=True).alias(name)
+            values = values.scatter(np.flatnonzero(m), got.cast(values.dtype))
+        out.append(values if values is not None else pl.repeat(None, rows.height, eager=True).alias(name))
     return out
 
 
@@ -239,9 +241,13 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     n = per.sum(axis=1)
     parent = np.repeat(result.keys, n)
     weight = np.repeat(result.weight, n)
-    type_idx = np.concatenate([np.repeat(np.arange(len(types)), r) for r in per]) if n.sum() else np.array([], int)
-    type_num = np.concatenate([np.arange(1, c + 1) for r in per for c in r]) if n.sum() else np.array([], int)
-    num = np.concatenate([np.arange(1, k + 1) for k in n]) if n.sum() else np.array([], int)
+    cells = per.ravel()  # one count per (logged row, type), row by row
+    total = int(cells.sum())
+    # type_idx: each cell's type, as often as its count; type_num and num: 1.. within the cell and within the row
+    type_idx = np.repeat(np.tile(np.arange(len(types)), len(per)), cells)
+    type_num = np.arange(total) - np.repeat(np.cumsum(cells) - cells, cells) + 1
+    num = np.arange(total) - np.repeat(np.cumsum(n) - n, n) + 1
+    type_count = np.repeat(cells, cells)
     out = {"_parent": parent, "weight": weight, cols["type"]: np.asarray(types, dtype=object)[type_idx].astype(str)}
     if "num" in cols:
         out[cols["num"]] = num
@@ -250,8 +256,8 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     if "type_num" in cols:
         out[cols["type_num"]] = type_num
     if "type_count" in cols:
-        out[cols["type_count"]] = np.repeat(per, n, axis=0)[np.arange(len(parent)), type_idx] if n.sum() else num
-    out["_last"] = type_num == (np.repeat(per, n, axis=0)[np.arange(len(parent)), type_idx] if n.sum() else num)
+        out[cols["type_count"]] = type_count
+    out["_last"] = type_num == type_count
     span = (KEY_ROWS - 1) // len(types)  # each type's share of a chooser's key numbers; 0 marks a row past it
     out["_ordinal"] = np.where(type_num <= span, type_idx * span + type_num, 0)
     df = pl.DataFrame(out)
@@ -267,7 +273,7 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
     the type column's None marks the empty slots."""
     cols = opts["columns"]
     typ = slots[cols["type"]]
-    filled = np.array([[v is not None for v in r] for r in typ], dtype=bool).reshape(typ.shape)
+    filled = typ != None  # noqa: E711  (elementwise on the object array)
     n = filled.sum(axis=1)
     i, j = np.nonzero(filled)  # row-major: logged row, then slot order
     types = typ[i, j].astype(str)
@@ -275,7 +281,7 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
     for name, v in slots.items():
         if name != cols["type"]:
             out[name] = v[i, j]
-    num = np.concatenate([np.arange(1, k + 1) for k in n]) if n.sum() else np.array([], int)
+    num = np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n) + 1
     type_num, type_count = np.zeros(len(i), int), np.zeros(len(i), int)
     for t in np.unique(types):
         m = types == t

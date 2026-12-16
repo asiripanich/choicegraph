@@ -97,3 +97,12 @@ def test_scale_operating_cost_gives_the_mean_asked_for():
     )
     scale_operating_cost(ctx)
     assert stored["vehicles"]["auto_operating_cost"].to_list() == [15.0, 45.0]
+
+
+def test_trips_that_carry_school_children_cannot_be_drive_alone():
+    """ABM3's own run never gives a child drive alone (its code gives the chauffeur the child's mode); here the
+    child takes the chauffeur's mode, so the chauffeur's trip must not be drive alone when children ride along."""
+    import yaml
+
+    spec = yaml.safe_load((SANDAG / "packages" / "activitysim" / "models" / "trip_mode_choice.yaml").read_text())
+    assert "chooser.num_escortees == 0" in spec["availability"]["DRIVEALONE"]

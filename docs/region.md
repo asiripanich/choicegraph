@@ -3,7 +3,8 @@
 `examples/mtc_region` is [the MTC example](quickstart.md) at full size: all 1,454 zones, a
 sample of the region's households (50,000 by default), the same models and the same loop.
 On a 4-core cloud machine it took 10 minutes and peaked at 6.4 GB, and every road
-assignment settled.
+assignment settled. With the loop's current settings it settles by itself in four passes
+(under 1% of car trips moving), in under 9 minutes.
 
 ```{image} _static/region/where-time-goes.svg
 :alt: Where 610 seconds went for 50,000 households: 174 seconds of set-up, 217 of models over four passes, 219 of road assignment over four passes.
@@ -37,10 +38,19 @@ and compiles the kernels), 50,000 households, 4 passes:
 | peak memory | 6.4 GB (the run's own count); about 2 GB of it is private to the run |
 | skim store on disk | 3.0 GB, shared by every run on the machine |
 | assignment per pass | 54 to 60 iterations, gap under 1e-4, about 55 s |
-| car trips that moved | 10.1%, 5.7%, 4.1% after passes 2, 3 and 4 |
+| car trips that moved | 10.1%, 5.7%, 4.1% after passes 2, 3 and 4: the limit, not settled |
 
-The loop stops when under 1% of the car trips move or at its pass limit. Four passes
-reach 4.1%, so they stop at the limit; the trips are still settling.
+That run drew choices with one draw against the probabilities and kept the empty-roads
+pass in the loop's average. Since then choices are drawn with explicit error terms and the
+first pass leaves the average ([loops](models/loops.md#averaging)). A later run, the same
+day and machine with warm kernels and skim store, on the data pack's 50,000 households and
+a limit of 10 passes:
+
+| | |
+| --- | --- |
+| run time | 513 s: about 50 s of set-up, 150 s for the first pass, about 104 s for each of the next three |
+| peak memory | 5.5 GB (the run's own count) |
+| car trips that moved | 4.56%, 1.13%, 0.67% after passes 2, 3 and 4: settled, stopped at pass 4 |
 
 </details>
 

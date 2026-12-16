@@ -149,8 +149,14 @@ a spec edit, to see the compile cost of the edit once, up front; a kernel alread
 cache is reported as such. A model whose logsum has no plan is listed with the reason, and
 a run computes its utilities in NumPy (`--list` says what there is and compiles nothing).
 
-Without `compile`, a run says when a kernel compiles inside it, in one line with the
-model and the seconds, so a cold cache on a new machine is not taken for a slow model.
+`run` does this itself before its steps (`--no-compile` skips it): it compiles the
+kernels the cache lacks, in separate processes at once, while it loads the data, and
+starts its steps when they are done. When the cache holds them all, no process starts and it adds about two seconds
+to a run of two minutes. Compiling in advance, in parallel, takes about a third of the time of compiling
+each kernel inside the first step that needs it (MTC's 29 kernels: 47 s on 4 cores, against about 150 s). A skim store not built yet is built
+first, because a kernel compiles for the types of its skims. With `--no-compile`, a run
+says when a kernel compiles inside it, in one line with the model and the seconds, so a
+cold cache on a new machine is not taken for a slow model.
 Scenarios started together on a cold cache take a lock on a file beside the kernel's
 source, so each kernel compiles once, in the first of them, and the others wait for it
 and load it.
@@ -172,10 +178,12 @@ and load it.
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
 | `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--out` gets the finished run and the checkpoint is left as it was. Refused when a file a saved step read changed |
+| `--workers N` | run on N processes, each with its share of the households (a number, or `auto`: the cores, as many as fit in memory; default 1). The choices are the same as on one process. [How it works](performance.md#many-cores-workers) |
 | `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |
 | `-q` | no row per step, only the start and the result |
+| `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
 
 With `--out` the folder holds the world, the choice log and each package's
 [summaries](models/summaries.md) as `summaries/<name>.csv` (the listing stops two levels down):

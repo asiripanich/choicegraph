@@ -5,6 +5,7 @@
 name: activitysim_mwcog
 packages: [mwcog, activitysim]
 seed: 0
+method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
 data: inputs.py:build
 skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:

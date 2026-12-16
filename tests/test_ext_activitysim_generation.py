@@ -1,5 +1,6 @@
 """activitysim.generation: a frequency choice that makes tour rows."""
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -440,3 +441,28 @@ def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tm
     assert p.group_by("key").agg(pl.col("prob").sum()).select((pl.col("prob") - 1).abs().max()).item() < 1e-9
     called = called_probability_of_choice(cg, "non_mandatory_tour_frequency")
     assert called.equals(logged_probabilities(cg, "non_mandatory_tour_frequency"))
+
+
+def test_rows_are_numbered_within_each_choice_and_each_type():
+    """make_rows against the plain loop it replaced: type, number, count, type number and type count per row."""
+    from types import SimpleNamespace
+
+    import importlib
+
+    make_rows = importlib.import_module("choicegraph.extensions.activitysim.generation").make_rows
+    per = np.array([[2, 0, 1], [0, 0, 0], [1, 3, 0]])
+    result = SimpleNamespace(keys=np.array([10, 20, 30]), weight=np.array([1.0, 2.0, 3.0]))
+    cols = {"type": "kind", "num": "n", "count": "c", "type_num": "tn", "type_count": "tc"}
+    df = make_rows(result, per, {"types": ["a", "b", "c"], "columns": cols})
+    expected = []  # (parent, kind, n, c, tn, tc)
+    for key, row in zip(result.keys, per, strict=True):
+        n = 0
+        for kind, count in zip("abc", row, strict=True):
+            for t in range(1, count + 1):
+                n += 1
+                expected.append((key, kind, n, row.sum(), t, count))
+    got = list(zip(df["_parent"], df["kind"], df["n"], df["c"], df["tn"], df["tc"], strict=True))
+    assert got == expected
+    assert df["_last"].to_list() == [tn == tc for *_, tn, tc in expected]
+    assert df["weight"].to_list() == [1.0, 1.0, 1.0, 3.0, 3.0, 3.0, 3.0]
+    assert make_rows(result, np.zeros((3, 3), dtype=int), {"types": ["a", "b", "c"], "columns": cols}).height == 0

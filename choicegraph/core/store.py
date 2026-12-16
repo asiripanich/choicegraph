@@ -45,11 +45,18 @@ from . import expr as cexpr
 from .catalog import SkimCatalog, SkimSource
 from .decl import WEIGHT, Declarations
 
+HOUSEHOLDS = "households"  # the entity a run split across workers divides, and a skipped household ends
+
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000
 KEY_ROWS = 100
 _PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
+
+
+def _all_different(values: np.ndarray) -> bool:
+    """Whether no value is there twice (Polars hashes: several times faster than np.unique on large arrays)."""
+    return bool(pl.Series(values).n_unique() == len(values))
 
 
 def child_keys(parents, ordinals=None, maker: int = 0, where: str = "new rows") -> np.ndarray:
@@ -93,7 +100,7 @@ def child_keys(parents, ordinals=None, maker: int = 0, where: str = "new rows") 
             f"made from them (parent * {KEY_BASE})"
         )
     keys = parents * KEY_BASE + maker * KEY_ROWS + ordinals
-    if len(np.unique(keys)) != len(keys):
+    if not _all_different(keys):
         raise DataError(f"{where}: two new rows have the same parent and ordinal")
     return keys
 
@@ -194,6 +201,7 @@ class World:
         self._reads: dict[tuple[str, str], frozenset[str]] = {}
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
+        self.slice: tuple[int, int] | None = None  # (worker, workers): this world holds one share of the households
 
     # ---------------------------------------------------------------- skims
     def use_skims(self, skims: Skims, zones: str = "zones") -> None:
@@ -223,8 +231,20 @@ class World:
         the name and the key, so dropping or adding rows changes no one else's draw."""
         return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
+    def in_slice(self, keys) -> np.ndarray:
+        """Which of these household keys belong to this world's share of the households (all of them
+        when the world holds every household). A household's worker is its keyed draw, so it is the
+        same whatever else is loaded, and in every run."""
+        keys = np.asarray(keys, np.int64)
+        if self.slice is None:
+            return np.ones(len(keys), dtype=bool)
+        rank, size = self.slice
+        return np.minimum((self.draw("slice", keys) * size).astype(np.int64), size - 1) == rank
+
     def sample(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
-        """The rows of an input table that a run uses, for an input adapter:
+        """The rows of an input table that a run uses, for an input adapter, and in a run split across
+        workers only this worker's share of the households (`sample` of households first, so the
+        households a run uses do not depend on the number of workers):
 
             hh = world.sample("households", hh, households)   # the project's option
 
@@ -235,6 +255,12 @@ class World:
 
         A random sample's share of df is kept in sample_rates, and od_matrices divides by
         it. Rows picked by key stand for themselves: their rate is 1."""
+        kept = self._sampled(name, df, which)
+        if self.slice is not None and name == HOUSEHOLDS:
+            kept = kept.filter(pl.Series(self.in_slice(kept[self._entity(name).key])))
+        return kept
+
+    def _sampled(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
         key = self._entity(name).key
         self.sample_rates.pop(name, None)
         wanted = parse_sample(which, f"sample of {name}")
@@ -517,7 +543,7 @@ class World:
             current = self._links.get(name)
             self._links[name] = _stack([pairs] if current is None else [current, pairs])
         else:
-            if len(np.unique(sources)) != len(sources):
+            if not _all_different(sources):
                 raise DataError(f"link {name}: a source is linked twice in one call, but it allows one target")
             if decl.source not in self._rows:
                 raise DataError(f"link {name}: {decl.source} has no rows, so the sources have none")
@@ -811,9 +837,13 @@ class Snapshot:
             ],
         )
         joined = pairs.join(rows, on=rkey, how="inner")
-        if any(isinstance(a.func, ast.Name) and a.func.id in ("sum", "mean") for a in aggs):
+        if any(
+            isinstance(a.func, ast.Name) and a.func.id in ("sum", "mean") and joined.schema[f"_v{i}"].is_float()
+            for i, a in enumerate(aggs)
+        ):
             # Float sums depend on the order they add in. Put every group's rows in key order, so a
-            # household's total does not change with the order its members were read in.
+            # household's total does not change with the order its members were read in. Whole numbers
+            # (and flags) add exactly in any order, so they are left as they are.
             joined = joined.sort(["_owner", rkey])
         value = {
             "count": lambda v: v.cast(pl.Int64).sum(),

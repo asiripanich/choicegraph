@@ -27,12 +27,14 @@ Each package runs its steps in order. A model step logs every choice, then
 from __future__ import annotations
 
 import contextlib
+import functools
 import importlib.util
 import inspect
 import json
 import re
 import shutil
 import tempfile
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -56,10 +58,15 @@ from .choice import (
     ChoiceSummary,
     EntityChoice,
     ExtensionModel,
+    all_at_once,
+    bound_chunks,
     choosing,
     chunked,
     compile_any,
+    gated,
     load_model,
+    noting_all_at_once,
+    row_chunks,
     run_entity,
     run_match,
     run_named,
@@ -92,8 +99,19 @@ from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, Skipper, parse_skip_limit, skipping
-from .reasons import NONE, Reasons, Scope, households_of, link_path, logging_reasons, parse_reasons
-from .store import World
+from .reasons import (
+    NONE,
+    Reasons,
+    Scope,
+    end_households,
+    households_of,
+    link_path,
+    logging_reasons,
+    parse_reasons,
+    partitioned_entities,
+)
+from .store import HOUSEHOLDS, World
+from .team import ALONE, Team
 from .summaries import compute
 
 if TYPE_CHECKING:
@@ -118,7 +136,7 @@ class ProjectDecl:
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
     reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
-    method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
+    method: str = "eet"  # how micro choices are drawn: eet (explicit error terms) or monte_carlo
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
     checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
@@ -166,9 +184,9 @@ class ProjectDecl:
 
 
 def _parse_method(raw: object, where: str) -> str:
-    """method: of project.yaml: monte_carlo (the default) or eet."""
+    """method: of project.yaml: eet (the default) or monte_carlo."""
     if raw is None:
-        return METHODS[0]
+        return "eet"
     if raw not in METHODS:
         raise SpecError(f"{where}: method: is {' or '.join(METHODS)}, got {raw!r}")
     return str(raw)
@@ -256,9 +274,11 @@ class Project:
         run_id: str = "run",
         build: bool = True,
         run_dir: str | Path | None = None,
+        team: Team = ALONE,
         **data_options,
     ):
         self.decl = decl
+        self.team = team  # the workers this run is one of (core.team); ALONE for a run on one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default
         self.run_dir = Path(run_dir) if run_dir is not None else decl.root / "runs" / run_id
         self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
@@ -266,6 +286,8 @@ class Project:
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
+        if not team.alone:
+            self.world.slice = (team.rank, team.size)
         self.log = ChoiceLog(world=self.world)
         self.progress = Progress()  # the steps run so far, with their time and memory
         self.run_id = run_id
@@ -309,7 +331,42 @@ class Project:
         if build and decl.data:
             options = {**decl.options, **data_options}
             _load_function(decl.root, decl.data)(self.world, packages=self.packages, **options)
+            if not team.alone:
+                self._keep_share()
             check_inputs(self.world)
+
+    @functools.cached_property
+    def partitioned(self) -> frozenset[str]:
+        """The tables a run split across workers divides between them (core.reasons.partitioned_entities)."""
+        return partitioned_entities(self.declarations)
+
+    def _check_team(self) -> None:
+        """A run split across workers stops, before it runs, on what it cannot give the answer of one
+        process for: a column of a whole table that adds up households."""
+        for name, e in self.declarations.entities.items():
+            if name in self.partitioned:
+                continue
+            for d in e.derived:
+                split = sorted(r.partition(":")[2] for r in self.world.derived_reads(name, d) if r.startswith("rows:"))
+                split = [t for t in split if t in self.partitioned]
+                if split:
+                    raise SpecError(
+                        f"--workers: {name}.{d} works out from {', '.join(split)}, which workers divide between "
+                        "them, so each would add up only its own households; run on one worker"
+                    )
+
+    def _keep_share(self) -> None:
+        """Keep this worker's households and what belongs to them, for an input adapter that did not
+        take its share through world.sample, and make the skipped-households limit one for the whole
+        run: its total is the households' weight over every worker."""
+        world = self.world
+        if HOUSEHOLDS in world._rows:
+            table = world._rows[HOUSEHOLDS]
+            mine = world.in_slice(table[self.declarations.entities[HOUSEHOLDS].key])
+            if not mine.all():
+                end_households(world, table.filter(pl.Series(~mine))[self.declarations.entities[HOUSEHOLDS].key])
+        self._check_team()
+        self.skip.share_total(self.team)
 
     # ---------------------------------------------------------------- the described system
     @property
@@ -387,6 +444,26 @@ class Project:
                         f"{pkg.name}.{step.label}: {entity}.{c} is a column the step is not given, because "
                         f"nothing declares that it reads it (the spec, or the kind's reads); "
                         f"declare the read so lint, the run order and the tables agree ({text})"
+                    )
+        return exc
+
+    def _left_out_python(self, step: StepDecl, c: Contract, exc: Exception) -> Exception:
+        """A python step that reads a table by column (reads: [persons.age]) is given those columns and no
+        others. When it then lacks one, say so, naming the step, the table and the column, instead of a bare
+        missing column: name it under reads:, or read the table whole."""
+        text = str(exc)
+        asked = re.sub(r"valid columns: \[[^\]]*\]", "", text)  # polars lists the columns that are there
+        for entity, named in c.read_columns.items():
+            e = self.declarations.entities[entity]
+            extra = self._extra.get(entity)
+            candidates = {*e.attrs, *e.derived, *(link.name for link in self.declarations.one_links(entity))}
+            candidates |= {*self._views.get(entity, ()), *(extra.columns if extra is not None else ())}
+            for col in sorted(candidates - named - {e.key}):
+                if re.search(rf"[\"']{re.escape(col)}[\"']", asked):
+                    return DataError(
+                        f"{c.where}: {entity}.{col} is a column the step is not given, because reads: names "
+                        f"{', '.join(f'{entity}.{n}' for n in sorted(named))} and not {entity}.{col}; "
+                        f"add {entity}.{col} to reads:, or read {entity} whole ({text})"
                     )
         return exc
 
@@ -646,7 +723,11 @@ class Project:
     def _run_logged(self, pkg: PackageDecl, i: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.progress)."""
         self.world.keep_derived(self._derived_wanted(pkg, i, after=False))
-        with self.progress.step(pkg, i) as row, collecting(self.kernels_required) as engines:
+        with (
+            self.progress.step(pkg, i) as row,
+            collecting(self.kernels_required) as engines,
+            noting_all_at_once() as reasons,
+        ):
             try:
                 result = self._run_step(pkg, pkg.steps[i], mode)
             finally:
@@ -654,18 +735,28 @@ class Project:
             if result is not None:
                 row["rows"] = len(result.keys)
             row.update(engines.row())
+            row["all_at_once"] = "; ".join(reasons) or None
         return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
         ctx = StepContext(self, pkg, step, mode)
         if step.kind == "python":
-            self._run_python(replace(ctx, contract=self.contract(step)))
+            c = self.contract(step)
+            ctx = replace(ctx, contract=c)
+            try:
+                if self.team.alone:
+                    self._run_python(ctx)
+                else:
+                    self._run_python_in_team(ctx)
+            except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
+                raise self._left_out_python(step, c, exc) from exc
             return None
         if step.kind == OD_MATRICES:
             self._run_od(ctx)
             return None
         with (
             chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
+            gated(f"{pkg.name}.{step.label}"),  # and its kind binds models through the chunker only
             choosing(self.decl.method),
             logging_reasons(self.reasons_scope(step)),
             skipping(self.skip if self.skip.limit.on else None),
@@ -825,6 +916,7 @@ class Project:
             np.asarray(skims.zone_ids),
             whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
         )
+        raw = self.team.sum(f"od_matrices {step.target}", raw)  # every worker's households
         rate = self.sample_rate(table) if o["expand"] else 1.0
         if rate != 1.0:
             raw = raw.scaled(1 / rate)
@@ -849,9 +941,27 @@ class Project:
         p.world.skim_catalog, p.world.zones = self.world.skim_catalog.copy(), self.world.zones
         return p
 
+    def _check_team_model(self, step: StepDecl, model) -> None:
+        """Models whose choosers meet one another, which workers cannot run on their own households."""
+        chooser = getattr(model, "chooser", None) or getattr(model, "choosers", None)
+        if chooser not in self.partitioned:
+            return
+        what = None
+        if "pnr" in (step.options.get("with") or {}):
+            what = "park and ride lots with capacity (with: pnr:)"
+        elif isinstance(model, EntityChoice) and (model.capacity is not None or model.match is not None):
+            what = "capacity: or match:"
+        if what:
+            raise SpecError(
+                f"{step.label}: {what} has households choose against one another, which workers cannot do yet; "
+                "run on one worker"
+            )
+
     def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:
         step = ctx.step
         model, compiled = self.compiled(step)
+        if not self.team.alone:
+            self._check_team_model(step, model)
         snap = self.world.snapshot()
         if "kind" in step.options:  # an extension's model kind runs the project's spec
             result = find_kind(step.options["kind"]).run(ctx, model, compiled)
@@ -1009,6 +1119,34 @@ class Project:
             raise SpecError("\n  ".join(problems))
         return c
 
+    def _run_python_in_team(self, ctx: "StepContext") -> None:
+        """A python step of a run split across workers. One that changes nothing in the world (it writes
+        a file, such as the trip matrices) runs on worker 0 alone, and the others wait for it; any other runs
+        on every worker, on its own households: it may write only the tables workers divide."""
+        c = ctx.contract
+        assert c is not None
+        reads_split = sorted(t for t in c.reads if t in self.partitioned)
+        whole = [t for t in c.written() if t not in self.partitioned] + sorted(c.measures)
+        if c.skims:
+            raise SpecError(
+                f"{c.where}: writes skims, which a run split across workers cannot do yet; run on one worker"
+            )
+        if not (c.written() or c.measures or c.log):
+            if reads_split:
+                raise SpecError(
+                    f"{c.where}: changes nothing in the world and reads {', '.join(reads_split)}, which workers "
+                    "divide between them, so worker 0 would see only its own households; run on one worker"
+                )
+            self.team.once(f"step {ctx.package.name}.{ctx.step.label}", lambda: self._run_python(ctx))
+            return
+        if whole and reads_split:
+            raise SpecError(
+                f"{c.where}: reads {', '.join(reads_split)} (which workers divide between them) and writes "
+                f"{', '.join(whole)} (which every worker holds whole), so each worker would write its own "
+                "households' answer; run on one worker"
+            )
+        self._run_python(ctx)
+
     def _run_python(self, ctx: "StepContext") -> None:
         """A python step: a table step when its first argument names a table it reads,
         otherwise a step-object step that gets the step."""
@@ -1044,7 +1182,18 @@ class Project:
         if ent.key not in df.columns:
             raise SpecError(f"{c.where}: returns {table} without its key column {ent.key!r}")
         if table in c.rows:  # written whole: its stored columns, and the new ones
-            have = set(ctx.table(table).columns)
+            if c.columns_read(table) is None:
+                have = set(ctx.table(table).columns)
+            else:  # read by column: the table's columns, without reading them all
+                extra = self._extra.get(table)
+                have = {
+                    ent.key,
+                    WEIGHT,
+                    *ent.attrs,
+                    *ent.derived,
+                    *(link.name for link in self.declarations.one_links(table)),
+                }
+                have |= {*self._views.get(table, ()), *(extra.columns if extra is not None else ())}
             keep = [col for col in df.columns if col in ent.attrs or col not in have]
         else:
             wanted = c.columns[table]
@@ -1269,7 +1418,7 @@ class Project:
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
     # ---------------------------------------------------------------- storage
-    def save(self, folder: str | Path, reuse: Any = None) -> Path:
+    def save(self, folder: str | Path, reuse: Any = None, final: bool = True) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as summaries/<name>.csv, each step's time and memory as steps.csv,
@@ -1277,7 +1426,9 @@ class Project:
         the choices are left out. Shadow prices always go in
         shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
-        change are linked to its files and not written again."""
+        change are linked to its files and not written again.
+        final: False leaves out the summaries and the tables outputs: names, which a run split across
+        workers works out from the parts put together (core.merge)."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if self.outputs.saved_run:
@@ -1322,15 +1473,19 @@ class Project:
             if result.shadow is not None:
                 (folder / "shadow_prices").mkdir(exist_ok=True)
                 result.shadow.write_parquet(folder / "shadow_prices" / f"{model}.parquet")
-        if self._upto is not None:  # a checkpoint: summaries and tables: need a finished run
+        if self._upto is not None or not final:  # a checkpoint: summaries and tables: need a finished run
             return folder
+        self.write_results(folder)
+        return folder
+
+    def write_results(self, folder: Path) -> None:
+        """The tables outputs: names and the summaries, from the run as it stands."""
         write_tables(self, self.outputs, folder)
         tables = self.summaries()
         if tables:
             (folder / "summaries").mkdir(exist_ok=True)
             for name, df in tables.items():
                 df.write_csv(folder / "summaries" / f"{name}.csv")
-        return folder
 
     @classmethod
     def load(cls, folder: str | Path) -> "Project":
@@ -1436,7 +1591,7 @@ class StepContext:
     mode: str
     contract: Contract | None = None  # what a python step or then: hook may touch; None for a model
     whole: bool = False  # a model step's python (prepare:) takes whole tables, not only the columns the spec reads
-    _tables: dict = field(default_factory=dict, repr=False, compare=False)  # (entity, whole) -> (stamp, table)
+    _tables: dict = field(default_factory=dict, repr=False, compare=False)  # (entity, whole, columns) -> (stamp, table)
 
     @property
     def world(self) -> World:
@@ -1455,12 +1610,14 @@ class StepContext:
         return self.world.snapshot()
 
     def table(self, entity: str) -> pl.DataFrame:
-        """The entity's table. A python step or hook gets every column; a model step gets the
-        derived columns its spec and kind read by name (describe lists them), and no others."""
+        """The entity's table. A python step or hook that reads the table gets every column; one that names
+        columns (reads: [persons.age]) and a model step get the columns they read by name (describe lists
+        them), with the key, the links and the weight, and no others."""
+        whole = self.whole
         if self.contract is not None:
             self.contract.read(entity)
-            return self.project.view(entity)
-        # a model step reads the same table many times: cut and widen it once, until the world, the choices
+            whole = self.contract.columns_read(entity) is None
+        # a step reads the same table many times: cut and widen it once, until the world, the choices
         # made or the columns attached change
         p = self.project
         stamp = (
@@ -1468,15 +1625,20 @@ class StepContext:
             tuple(p._views.get(entity, {}).items()),
             p._extra.get(entity),
         )
-        found = self._tables.get((entity, self.whole))
+        found = self._tables.get((entity, whole, self._cut(entity)))
         if found is not None and found[0][0] is stamp[0] and found[0][1:] == stamp[1:2] and found[0][2] is stamp[2]:
             return found[1]
-        named = None if self.whole else p.named_columns(self.package, self.step)
-        read = None if self.whole else p.named_reads(self.package, self.step)
+        named = None if whole else p.named_columns(self.package, self.step)
+        read = None if whole else p.named_reads(self.package, self.step)
         columns = None if read is None else read.get(entity, frozenset())
         table = p.view(entity, None if named is None else set(named.get(entity, ())), columns)
-        self._tables[entity, self.whole] = (stamp, table)
+        self._tables[entity, whole, self._cut(entity)] = (stamp, table)
         return table
+
+    def _cut(self, entity: str) -> frozenset[str] | None:
+        """The columns a python step or hook that reads the table by column is given (None: not by column),
+        part of the key of the tables kept, so a hook's cut is not a model's."""
+        return None if self.contract is None else self.contract.columns_read(entity)
 
     def new_keys(self, entity: str, parents, ordinals=None) -> np.ndarray:
         """Keys for new rows of `entity`, one per parent key (a tour's person, a trip's
@@ -1494,6 +1656,27 @@ class StepContext:
         """The model's choosers with the columns of its prepare: block, for a model kind:
         all of them, or the rows of df, which may carry columns the kind works out."""
         return self.project._prepare(model, self, self.snapshot, df)
+
+    # A kind computes utilities in chunks that fit the step's chunk_mb, through chunks() or row_chunks(),
+    # or all at once with a reason (all_at_once()); it never binds a model to all its choosers itself.
+
+    def chunks(self, compiled, data, choosers: pl.DataFrame, *, together: str | None = None, **bind) -> Iterator:
+        """The model bound to the choosers a chunk at a time, each chunk sized to fit the
+        step's chunk_mb (core.choice.bound_chunks). Rows next to each other with the same
+        `together` value (a household's persons) stay in one chunk. Draws are keyed by
+        chooser, so the choices are the same for any chunk size. Keep small arrays of each
+        bound model, never the model."""
+        return bound_chunks(compiled, data, choosers, together=together, **bind)
+
+    def row_chunks(self, frame: pl.DataFrame, bytes_per_row: float, *, together: str | None = None) -> Iterator:
+        """The rows of `frame` in chunks that fit the step's chunk_mb, for a kind whose memory is
+        not one plain bind: `bytes_per_row` is what one row costs while its chunk is worked on."""
+        return row_chunks(frame, bytes_per_row, together=together)
+
+    def all_at_once(self, reason: str):
+        """A block that binds every row at once, past the step's chunk_mb, for a computation
+        that needs them all together; `reason` (why) goes on the step's progress row."""
+        return all_at_once(reason)
 
     @property
     def skims(self) -> "DeclaredSkims":
@@ -1635,29 +1818,42 @@ class DeclaredWorld:
         return self._w.measure(measure)
 
     def snapshot(self) -> "DeclaredSnapshot":
-        return DeclaredSnapshot(self._w.snapshot(), self._c)
+        return DeclaredSnapshot(self._w.snapshot(), self._c, self._w.decl)
 
 
 class DeclaredSnapshot:
-    """The world as it stands, read through a python step's reads:."""
+    """The world as it stands, read through a python step's reads:. A table the step reads by column
+    (reads: [persons.age]) comes with those columns, the key, the links and the weight, and no others."""
 
-    def __init__(self, snap, c: Contract):
-        self._s, self._c = snap, c
+    def __init__(self, snap, c: Contract, decl: Declarations):
+        self._s, self._c, self._decl = snap, c, decl
 
     def __getattr__(self, name: str):
         return getattr(self._s, name)
 
+    def _cut(self, name: str, df: pl.DataFrame) -> pl.DataFrame:
+        """df as the step is given it: only the columns it names, when it reads the table by column."""
+        named = self._c.columns_read(name)
+        if named is None:
+            return df
+        keep = {self._decl.entities[name].key, WEIGHT, *(link.name for link in self._decl.one_links(name))} | named
+        return df.select([c for c in df.columns if c in keep])
+
     def table(self, name: str) -> pl.DataFrame:
         self._c.read(name)
-        return handed(self._s.table(name))
+        named = self._c.columns_read(name)
+        if named is None:
+            return handed(self._s.table(name))
+        derived = named & set(self._decl.entities[name].derived)
+        return handed(self._cut(name, self._s.columns(name, derived)))
 
     def raw(self, name: str) -> pl.DataFrame:
         self._c.read(name)
-        return widen(self._s.raw(name))
+        return widen(self._cut(name, self._s.raw(name)))
 
     def columns(self, name: str, need: set[str]) -> pl.DataFrame:
         self._c.read(name)
-        return handed(self._s.columns(name, need))
+        return handed(self._cut(name, self._s.columns(name, need)))
 
     def links(self, name: str) -> pl.DataFrame:
         self._c.read(name.partition(".")[0])

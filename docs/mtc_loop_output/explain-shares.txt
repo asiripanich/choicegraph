@@ -1,20 +1,21 @@
 $ choicegraph explain runs/mtc_loop tour_mode_choice --shares
-shape: (12, 4)
+shape: (13, 4)
 ┌──────────────────┬────────────────┬────────┬──────────┐
 │ model            ┆ label          ┆ weight ┆ share    │
 │ ---              ┆ ---            ┆ ---    ┆ ---      │
 │ str              ┆ str            ┆ f64    ┆ f64      │
 ╞══════════════════╪════════════════╪════════╪══════════╡
-│ tour_mode_choice ┆ WALK           ┆ 4098.0 ┆ 0.430146 │
-│ tour_mode_choice ┆ WALK_LRF       ┆ 1501.0 ┆ 0.157552 │
-│ tour_mode_choice ┆ WALK_LOC       ┆ 1367.0 ┆ 0.143487 │
-│ tour_mode_choice ┆ TNC_SINGLE     ┆ 892.0  ┆ 0.093629 │
-│ tour_mode_choice ┆ SHARED3FREE    ┆ 358.0  ┆ 0.037577 │
-│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 352.0  ┆ 0.036948 │
-│ tour_mode_choice ┆ SHARED2FREE    ┆ 310.0  ┆ 0.032539 │
-│ tour_mode_choice ┆ BIKE           ┆ 298.0  ┆ 0.03128  │
-│ tour_mode_choice ┆ TAXI           ┆ 151.0  ┆ 0.01585  │
-│ tour_mode_choice ┆ WALK_HVY       ┆ 132.0  ┆ 0.013855 │
-│ tour_mode_choice ┆ TNC_SHARED     ┆ 65.0   ┆ 0.006823 │
-│ tour_mode_choice ┆ DRIVE_LOC      ┆ 3.0    ┆ 0.000315 │
+│ tour_mode_choice ┆ WALK           ┆ 4060.0 ┆ 0.428677 │
+│ tour_mode_choice ┆ WALK_LRF       ┆ 1504.0 ┆ 0.158801 │
+│ tour_mode_choice ┆ WALK_LOC       ┆ 1425.0 ┆ 0.150459 │
+│ tour_mode_choice ┆ TNC_SINGLE     ┆ 917.0  ┆ 0.096822 │
+│ tour_mode_choice ┆ BIKE           ┆ 342.0  ┆ 0.03611  │
+│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 323.0  ┆ 0.034104 │
+│ tour_mode_choice ┆ SHARED2FREE    ┆ 285.0  ┆ 0.030092 │
+│ tour_mode_choice ┆ SHARED3FREE    ┆ 285.0  ┆ 0.030092 │
+│ tour_mode_choice ┆ TAXI           ┆ 153.0  ┆ 0.016155 │
+│ tour_mode_choice ┆ WALK_HVY       ┆ 95.0   ┆ 0.010031 │
+│ tour_mode_choice ┆ TNC_SHARED     ┆ 76.0   ┆ 0.008024 │
+│ tour_mode_choice ┆ DRIVE_LOC      ┆ 5.0    ┆ 0.000528 │
+│ tour_mode_choice ┆ DRIVE_HVY      ┆ 1.0    ┆ 0.000106 │
 └──────────────────┴────────────────┴────────┴──────────┘

@@ -208,6 +208,28 @@ def cmd_run(args) -> int:
     if args.until and (args.checkpoint or args.checkpoint_keep):
         print("stopped: --until saves one checkpoint; --checkpoint saves them as a whole run goes")
         return 1
+    from .core.team import resolve
+
+    try:
+        size = resolve(args.workers)
+    except DataError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    if size > 1:
+        given = [
+            flag
+            for flag, value in [
+                ("--from", args.resume_from),
+                ("--until", args.until),
+                ("--checkpoint", args.checkpoint),
+                ("--checkpoint-keep", args.checkpoint_keep),
+            ]
+            if value
+        ]
+        if given:
+            print(f"stopped: {', '.join(given)} cannot go with --workers: checkpoints are of a run on one process")
+            return 1
+        return _run_on_workers(args, size)
     checkpoint = None
     if args.resume_from:
         try:
@@ -225,6 +247,7 @@ def cmd_run(args) -> int:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
     t = time.perf_counter()
+    background = None if args.no_compile or args.resume_from else _compile_ahead(args)
     # choices and reasons go to disk as each step logs them, so memory holds one step;
     # when the run doesn't keep them, they go to a folder that is deleted when it ends
     scratch: str | Path | None = None
@@ -251,6 +274,10 @@ def cmd_run(args) -> int:
             else:
                 scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
                 project.log.stream_to(scratch)
+            if background is not None:
+                said, background = background.wait(), None
+                if said:
+                    print(f"kernels: {said}", flush=True)
             print(f"running {project.decl.name} ({mode})", flush=True)
         every = parse_checkpoint(args.checkpoint, "--checkpoint") if args.checkpoint else project.decl.checkpoint
         if args.checkpoint_keep:
@@ -293,9 +320,81 @@ def cmd_run(args) -> int:
         print(f"stopped: {exc}")
         return 1
     finally:
+        if background is not None:  # the run stopped before it needed them: leave them whole in the cache
+            background.wait()
         if scratch is not None:
             shutil.rmtree(scratch, ignore_errors=True)
     return 0
+
+
+def _run_on_workers(args, size: int) -> int:
+    """`run --workers N`: the project on N processes (core.workers)."""
+    from .core import workers
+    from .core.graph import describe
+    from .core.project import ProjectDecl
+    from .data import DataError
+
+    graph = describe(args.project, _packages(args.packages))
+    if graph.problems:
+        print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
+        return 1
+    t = time.perf_counter()
+    background = None if args.no_compile else _compile_ahead(args)
+    try:
+        if background is not None:  # compiled before the workers start, so that they do not all compile
+            said = background.wait()
+            if said:
+                print(f"kernels: {said}", flush=True)
+            background = None
+        mode = args.mode or "micro"
+        decl = ProjectDecl.load(args.project)
+        print(f"running {decl.name} ({mode}) on {size} workers", flush=True)
+        if decl.checkpoint.on:
+            print("project.yaml asks for checkpoints, which a run on workers does not make")
+        outcome = workers.run(
+            args.project,
+            _packages(args.packages),
+            size,
+            mode=mode,
+            run_id=args.run_id or "run",
+            out=args.out,
+            options=_pairs(args.option, "--option"),
+            quiet=args.quiet,
+        )
+        print(f"done in {time.perf_counter() - t:.1f} s: {workers.describe(outcome)}")
+        if outcome.skipped["households"]:
+            print(
+                f"skipped {outcome.skipped['households']:,} households ({outcome.skipped['share']:.4%}) with no "
+                f"available alternative: {Path(args.out) / 'skipped_households.parquet' if args.out else 'give --out to keep them'}"
+            )
+        if not args.quiet:
+            print(f"slowest: {outcome.slowest}")
+        if args.out:
+            print(f"saved the run to {args.out}")
+    except (SpecError, DataError, KeyError, ValueError) as exc:
+        print(f"stopped: {exc}")
+        return 1
+    finally:
+        if background is not None:
+            background.wait()
+    return 0
+
+
+def _compile_ahead(args):
+    """Start compiling the kernels the cache lacks, in the background, while `run` loads its data
+    (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
+    compile when a step first needs them."""
+    from .compile_kernels import start
+    from .core.project import Project, ProjectDecl
+
+    try:
+        project = Project(
+            ProjectDecl.load(args.project), _packages(args.packages), build=False, **_pairs(args.option, "--option")
+        )
+        return start(project)
+    except Exception as exc:  # a run that will stop will say why itself
+        print(f"kernels: not compiled ahead of the run ({type(exc).__name__}: {exc})", flush=True)
+        return None
 
 
 def _checkpoint_project(folder: str | Path) -> str:
@@ -524,7 +623,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
         "rest of the run; --out then gets the finished run and the checkpoint is left as it was",
     )
+    r.add_argument(
+        "--workers",
+        metavar="N",
+        default="1",
+        help="run on N processes, each with its share of the households (a number, or auto: the cores, as many as "
+        "fit in memory); default 1. The skims are shared, and the choices are the same as on one worker",
+    )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
+    r.add_argument(
+        "--no-compile",
+        action="store_true",
+        help="do not compile the kernels the cache lacks before the run starts (they compile when a step first "
+        "needs them; for tests and quick small runs). `choicegraph compile` does it without a run",
+    )
     r.set_defaults(fn=cmd_run)
 
     e = sub.add_parser("explain", help="why choosers chose what they chose, from a saved run")

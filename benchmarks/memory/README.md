@@ -10,6 +10,7 @@ Two tools and a test:
 |---|---|
 | `measure.py` | Runs a project as `choicegraph run` does and, after each step, records the process's own memory and an inventory of every Polars column and NumPy array the project holds. `held(project)` is the inventory in bytes by holder. |
 | `analyze.py` | Prints one step's inventory by holder, by table and by dtype. |
+| `peak.py` | Peak own memory inside each step (what `measure.py` misses between steps) and a trail of where it rose. See Peak inside steps below. |
 | `tests/test_memory_held.py` | Runs the MTC starter on its 5,000 households and fails when held bytes per household, or the trip matrices, pass a ceiling. |
 
 ## Run it
@@ -156,3 +157,41 @@ final view works out every column); after a step's view stops copying stored col
 the ceilings are 5,900 and 64,500 bytes. Sparse matrices cost by trips, not by zones squared, so
 the region's 1,475 zones hold the same few MB per 50,000 households as here; the dense 1,741 MB
 in the table above is gone.
+
+## Peak inside steps
+
+`measure.py` reads memory after each step, which misses copies made and freed inside one. `peak.py` samples
+own memory (resident minus shared pages, so the memory-mapped skims are left out) every 20 ms on a thread and prints,
+for each step, `PEAK <step> <s> before <GB> peak <GB> (+rise) after <GB>`. For a step that rises by more than 0.2 GB it also
+prints a trail for each function that ran while memory rose by over 60 MB: `L<line> <own when the line was first seen> > <highest own on it>`;
+the rise belongs to the lines before a number and to the line up to its second number.
+
+```bash
+uv run python benchmarks/memory/peak.py /tmp/work/region_project /tmp/work/region100k /tmp/work/skims 100000 /tmp/work/PEAK
+```
+
+Run it warm (a first run compiles kernels and adds about 0.6 GB that is not the model's). `--probe` also reads memory after
+`gc.collect()` and `malloc_trim(0)`, `--trace a,b` adds tracemalloc for NumPy and Python in those steps, `--teardown` ends with the
+inventory by holder. It writes `PEAK/peaks.json`.
+
+KB per household: run twice at two sizes (say 25,000 and 100,000), then
+`uv run python benchmarks/memory/peak.py --slope PEAK_25K,PEAK_100K` prints each step's rise at both sizes and the
+KB its peak grows per household. A step bounded by `chunk_mb` shows about 0.
+
+Peak per step on the MTC region at 100,000 households (2026-12-16, before vehicle allocation ran in chunks; rise = peak minus the step's start):
+
+| step | rise GB |
+|---|---|
+| vehicle_allocation | 1.21 |
+| trips | 0.82 |
+| trip_destination | 0.69 |
+| trip_mode_choice | 0.69 |
+| stop_frequency | 0.59 |
+| trip_scheduling | 0.53 |
+| non_mandatory_tour_frequency | 0.49 |
+| cdap | 0.49 |
+| trip_distances | 0.48 |
+| tours | 0.43 |
+| accessibility | 0.44 (fixed, does not grow with households) |
+
+Held memory at that size is 0.22 GB (2.2 KB per household); the peak grows in a straight line, about 15 KB per household at the worst step.

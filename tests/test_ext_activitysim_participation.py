@@ -18,6 +18,15 @@ def test_a_party_fits_its_composition():
     assert fits(tour, adult, comp, going, np.array([1, 2, 3])).tolist() == [False, True, False]
 
 
+def test_fits_answers_in_the_order_of_the_tours_asked_about_and_ignores_others():
+    tour = np.array([5, 5, 7, 7, 9])
+    adult = np.array([1, 0, 1, 1, 1]).astype(bool)
+    comp = np.array(["mixed", "mixed", "adults", "adults", "adults"])
+    going = np.array([1, 1, 1, 1, 1]).astype(bool)
+    # tour 5: an adult and a child; tour 7: two adults; tour 9: one person alone; tour 11 has no candidates
+    assert fits(tour, adult, comp, going, np.array([9, 5, 11, 7])).tolist() == [False, True, False, True]
+
+
 ENTITIES = """
 entities:
   households: {key: household_id, attrs: []}

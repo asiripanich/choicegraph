@@ -112,6 +112,21 @@ class OdMatrices:
             self.name, self.zone_ids, {k: Cells(c.cell, c.trips * factor) for k, c in self.sparse.items()}
         )
 
+    def added(self, others: "list[OdMatrices]") -> "OdMatrices":
+        """These matrices and the others' added up, cell by cell (the trips of every worker of a run
+        split across workers): a cell has the sum of the trips it holds in each."""
+        sets = [self, *others]
+        keys = sorted({k for m in sets for k in m.sparse})
+        sparse: dict[tuple[str, str], Cells] = {}
+        for k in keys:
+            held = [m.sparse[k] for m in sets if k in m.sparse]
+            cell = np.unique(np.concatenate([c.cell for c in held]))
+            trips = np.zeros(len(cell))
+            for c in held:
+                trips[np.searchsorted(cell, c.cell)] += c.trips
+            sparse[k] = Cells(cell.astype(held[0].cell.dtype, copy=False), trips)
+        return OdMatrices(self.name, self.zone_ids, sparse)
+
     def frame(self) -> pl.DataFrame:
         """The cells that hold trips, one row each: class, period, origin, destination, trips."""
         schema = {k: DEMAND_SCHEMA[k] for k in ("class", "period", "origin", "destination", "trips")}
@@ -233,14 +248,21 @@ def sum_trips(
 @dataclass
 class Msa:
     """The running MSA average of one matrices set over a loop's iterations, and how
-    far each iteration's raw sums moved from the average before it."""
+    far each iteration's raw sums moved from the average before it.
+
+    The first iteration's sums are the average until the second replaces them: they were
+    made on the skims from before the loop (empty roads, as a rule), far from where the loop
+    settles, and kept in the average at 1/k they would hold the demand away from the models'
+    own for many iterations. From then on iteration k counts 1/(k - 1), as MTC's Travel Model
+    One averages its feedback iterations after the first."""
 
     average: OdMatrices | None = None
     count: int = 0
 
     def add(self, raw: OdMatrices) -> tuple[float, float]:
         """Fold in an iteration's raw sums; (sum of |raw - previous average|, previous
-        average's total). Both are 0 on the first iteration."""
+        average's total). Both are 0 on the first iteration. The second iteration's sums
+        replace the first's; iteration k > 2 moves the average 1/(k - 1) of the way."""
         self.count += 1
         prev = self.average
         if prev is None:
@@ -249,7 +271,7 @@ class Msa:
             )
             return 0.0, 0.0
         moved = base = 0.0
-        step = 1.0 / self.count
+        step = 1.0 / (self.count - 1)  # the first iteration's sums leave the average at the second
         empty = Cells(np.zeros(0, dtype=np.int32), np.zeros(0))
         sparse = {}
         for k in sorted(set(prev.sparse) | set(raw.sparse)):
