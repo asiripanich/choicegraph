@@ -668,14 +668,52 @@ def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator
         i = end
 
 
-def bound_chunks(compiled: CompiledModel, ctx, choosers: pl.DataFrame, **bind) -> Iterator:
+def bound_chunks(
+    compiled: CompiledModel, ctx, choosers: pl.DataFrame, *, together: str | None = None, **bind
+) -> Iterator:
     """The model bound to the choosers a chunk at a time (chunks fit the step's chunk_mb; one
-    chunk when it is None), for a kind that binds the model itself. Each bound model is
-    dropped before the next is made, so keep only small arrays of it, never the model."""
+    chunk when it is None), for a kind that binds the model itself. Choosers next to each other
+    with the same value of the column `together` stay in one chunk. Each bound model is dropped
+    before the next is made, so keep only small arrays of it, never the model."""
     mb = CHUNK_MB.get()
     rows = chunk_rows(compiled, ctx, choosers, mb, **bind) if mb and choosers.height > 1 else choosers.height
-    for part in _chunks(choosers, max(rows, 1), None):
+    for part in _chunks(choosers, max(rows, 1), together):
         yield compiled.bind(ctx, part, **bind)
+
+
+def row_chunks(frame: pl.DataFrame, bytes_per_row: float, *, together: str | None = None) -> Iterator[pl.DataFrame]:
+    """The rows of `frame` in chunks that fit the step's chunk_mb (one chunk when it is None),
+    for a kind whose memory is not one plain bind of a model: `bytes_per_row` is what one row
+    costs while its chunk is worked on. `together` as in bound_chunks."""
+    mb = CHUNK_MB.get()
+    rows = max(int(mb * 2**20 // max(bytes_per_row, 1)), 1) if mb else max(frame.height, 1)
+    yield from _chunks(frame, rows, together)
+
+
+# Why the steps that ran all their rows at once did so (all_at_once()), collected around a step for its progress row
+ALL_AT_ONCE: ContextVar[list[str] | None] = ContextVar("all_at_once", default=None)
+
+
+@contextmanager
+def all_at_once(reason: str) -> Iterator[None]:
+    """Bind the model to every row at once inside, whatever the step's chunk_mb, for a
+    computation that needs them all together (capacity balancing, a stable match). The
+    reason goes on the step's progress row, so a run says which steps ran unbounded and why."""
+    if (reasons := ALL_AT_ONCE.get()) is not None and reason not in reasons:
+        reasons.append(reason)
+    with chunked(None):
+        yield
+
+
+@contextmanager
+def noting_all_at_once() -> Iterator[list[str]]:
+    """Collect the reasons given to all_at_once() inside (for a step's progress row)."""
+    reasons: list[str] = []
+    token = ALL_AT_ONCE.set(reasons)
+    try:
+        yield reasons
+    finally:
+        ALL_AT_ONCE.reset(token)
 
 
 def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:

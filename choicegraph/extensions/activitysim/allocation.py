@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import METHOD, bound_chunks
+from choicegraph.core.choice import METHOD
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
@@ -59,7 +59,7 @@ def allocation(step, model, compiled):
         draws = step.project.streams.step(f"{model.name}_{suffix}")
         eet = METHOD.get() == "eet"  # an error per tour and vehicle, new at each level (its own stream)
         parts = []
-        for bound in bound_chunks(compiled, data, df):
+        for bound in step.chunks(compiled, data, df):
             ids = np.asarray(bound.ids).astype(np.int64)
             P = np.asarray(bound.probabilities(), dtype=np.float64)
             cum = np.cumsum(P, axis=1)

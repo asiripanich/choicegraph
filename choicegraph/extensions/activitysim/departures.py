@@ -34,7 +34,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult, bound_chunks
+from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
@@ -65,7 +65,7 @@ def departures(step, model, compiled):
     choosers = step.choosers(model)
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     id_parts, P_parts = [], []
-    for bound in bound_chunks(compiled, data, choosers):  # a chunk of the choosers at a time
+    for bound in step.chunks(compiled, data, choosers):  # a chunk of the choosers at a time
         id_parts.append(np.asarray(bound.ids).astype(np.int64))
         P_parts.append(np.asarray(bound.probabilities(), dtype=np.float64))
         del bound

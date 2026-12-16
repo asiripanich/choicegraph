@@ -57,6 +57,7 @@ SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "kernel_pairs": pl.Int64,  # rows or chooser x alternative pairs the kernels computed
     "numpy_pairs": pl.Int64,  # the same for NumPy: no kernel, or too few rows to pay for one
     "kernel_note": pl.String,  # why a kernel was refused, by model (kernel_report.py)
+    "all_at_once": pl.String,  # why the step bound every row at once, past its chunk_mb (core.choice.all_at_once); null if it didn't
     "memory_gb": pl.Float64,
     "memory_with_files_gb": pl.Float64,
     "peak_gb": pl.Float64,
@@ -151,7 +152,7 @@ class Progress:
 
     @contextmanager
     def step(self, pkg: "PackageDecl", i: int) -> Iterator[dict]:
-        """Step i of the package. The block may set "rows", and the fields of
+        """Step i of the package. The block may set "rows", "all_at_once" and the fields of
         kernel_report.Report.row(), in the dict it gets."""
         name = pkg.steps[i].label
         where = f"{i + 1:>3}  {name:<{self._width(pkg)}}"
@@ -174,7 +175,7 @@ class Progress:
         row = {
             **{"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k},
             **{"ended": datetime.now(), "seconds": round(seconds, 3), "rows": row["rows"]},
-            **{k: row.get(k) for k in ("engine", "kernel_pairs", "numpy_pairs", "kernel_note")},
+            **{k: row.get(k) for k in ("engine", "kernel_pairs", "numpy_pairs", "kernel_note", "all_at_once")},
             **{"memory_gb": _gb(held.own), "memory_with_files_gb": _gb(held.total), "peak_gb": _gb(held.peak)},
         }
         self.rows.append(row)

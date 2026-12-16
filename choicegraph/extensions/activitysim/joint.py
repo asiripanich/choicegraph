@@ -81,7 +81,7 @@ import numpy as np
 import polars as pl
 
 from ..._yaml import load_yaml
-from ...core.choice import CHUNK_MB, METHOD, _WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, _chunks
+from ...core.choice import METHOD, _WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
 from ...data import DataContext, DataError
 from ...engine import CompiledModel, _as_coef_table, _logsumexp, compile_model
 from ...expressions import apply_numpy
@@ -399,7 +399,7 @@ def run_joint(
     stream = streams.step(sp.name)
     parts = [
         _joint_part(sp, compiled.bind(ctx, part), part, stream, eet)
-        for part in _chunks(members.sort(sp.group), _group_rows(compiled), sp.group)
+        for part in row_chunks(members.sort(sp.group), _member_bytes(compiled), together=sp.group)
     ]
     return ChoiceResult(
         sp.name,
@@ -416,16 +416,13 @@ def run_joint(
     )
 
 
-def _group_rows(compiled: CompiledJoint) -> int:
-    """How many members fit in one chunk_mb chunk: a group's utilities are one row of
-    A^members joint alternatives (a few working copies), plus a little for each member.
+def _member_bytes(compiled: CompiledJoint) -> int:
+    """What one member costs in a chunk: a group's utilities are one row of A^members joint
+    alternatives (a few working copies), shared by its members, plus a little for each member.
     Draws are keyed on the group, so where the chunks are cut changes no choice."""
-    mb, sp = CHUNK_MB.get(), compiled.spec
-    if not mb:
-        return 1 << 62
+    sp = compiled.spec
     A, m = len(sp.member_alternatives), sp.max_members or 1
-    per = 8 * (_WORKING_COPIES * max(A, A**m // m) + 64)
-    return max(int(mb * 2**20) // per, 1)
+    return 8 * (_WORKING_COPIES * max(A, A**m // m) + 64)
 
 
 def _joint_part(sp, bound, members: pl.DataFrame, stream, eet: bool) -> tuple:
