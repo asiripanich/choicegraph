@@ -83,7 +83,7 @@ import polars as pl
 from ..._yaml import load_yaml
 from ...core.choice import METHOD, _WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
 from ...data import DataContext, DataError
-from ...engine import CompiledModel, _as_coef_table, _logsumexp, compile_model
+from ...engine import CompiledModel, _as_coef_table, _logsumexp, check_bind, compile_model
 from ...expressions import apply_numpy
 from ...rng import RandomStreams, StepStream, alt_keys, pick, pick_with_errors
 from ...schema import BOOL, INT, STR, described, obj
@@ -511,6 +511,7 @@ class CompiledJoint:
     option: CompiledModel | None = None
 
     def bind(self, ctx: DataContext, members: pl.DataFrame) -> "BoundJoint":
+        check_bind(self.spec.name)
         return BoundJoint(self, ctx, members)
 
 

@@ -63,6 +63,7 @@ from .choice import (
     choosing,
     chunked,
     compile_any,
+    gated,
     load_model,
     noting_all_at_once,
     row_chunks,
@@ -755,6 +756,7 @@ class Project:
             return None
         with (
             chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
+            gated(f"{pkg.name}.{step.label}"),  # and its kind binds models through the chunker only
             choosing(self.decl.method),
             logging_reasons(self.reasons_scope(step)),
             skipping(self.skip if self.skip.limit.on else None),
