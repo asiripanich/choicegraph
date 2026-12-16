@@ -1,6 +1,6 @@
 """A random sample of households from ActivitySim's full MTC example, as a data folder for run_loop.py.
 
-    python benchmarks/aequilibrae/region.py CACHE_DIR OUT --households 30000
+    python benchmarks/aequilibrae/region.py CACHE_DIR OUT --households 30000   # or `all` for every household
 
 Downloads the files of ActivitySim's prototype_mtc_full example (all 1,454 zones, 2.8
 million households, 1.0 GB) into CACHE_DIR unless they are there, and checks them against
@@ -29,12 +29,15 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("cache", type=Path)
     cli.add_argument("out", type=Path)
-    cli.add_argument("--households", type=int, default=30_000)
+    cli.add_argument("--households", default="30000", help="a number, or `all` for every household")
     cli.add_argument("--seed", type=int, default=0)
     args = cli.parse_args()
     files = fetch(args.cache, SOURCE, SHA256)
     args.out.mkdir(parents=True, exist_ok=True)
-    hh = pl.read_csv(files["households.csv"]).sample(args.households, seed=args.seed).sort("household_id")
+    hh = pl.read_csv(files["households.csv"])
+    if args.households != "all":
+        hh = hh.sample(int(args.households), seed=args.seed)
+    hh = hh.sort("household_id")
     persons = pl.read_csv(files["persons.csv"]).filter(pl.col("household_id").is_in(hh["household_id"].implode()))
     hh.rename(HOUSEHOLDS).write_csv(args.out / "households.csv")
     persons.rename({"person_id": "PERID"}).write_csv(args.out / "persons.csv")

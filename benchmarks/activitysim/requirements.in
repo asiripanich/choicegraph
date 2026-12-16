@@ -1,0 +1,8 @@
+# The environment of the ActivitySim benchmark runs (README.md), as scripts/data_pack.sh build
+# locks it: Python 3.13, with openmatrix held at 0.3.5.0 (0.4.0 breaks sharrow's skim loading).
+# psutil is for the memory-sampling harness.
+activitysim==1.6.0
+sharrow==2.16.2
+openmatrix==0.3.5.0
+numpy<2.4
+psutil
