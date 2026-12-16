@@ -39,27 +39,44 @@ EXPRESS_LANE = 31  # toll classes from here on are lanes a driver chooses to pay
 def fetch(cache: Path, source: str, sha256: dict[str, str]) -> dict[str, Path]:
     """The files of `source` in `cache`, downloaded if they aren't there, each one checked.
 
-    A download that stopped halfway (`NAME.part`) goes on from where it stopped.
+    A download that stopped halfway (`NAME.part`) goes on from where it stopped. A file that fails
+    its check (a cut-short or resumed download that came out wrong) is deleted and downloaded
+    once more from the start; only a second failure stops the script, naming both sizes.
     """
     cache.mkdir(parents=True, exist_ok=True)
     out = {}
     for name, want in sha256.items():
         path = out[name] = cache / name
-        if not path.exists():
-            part = path.with_name(f"{name}.part")
-            have = part.stat().st_size if part.exists() else 0
-            request = urllib.request.Request(f"{source}/{name}", headers={"Range": f"bytes={have}-"} if have else {})
-            with urllib.request.urlopen(request, timeout=120) as r:
-                if have and r.status != 206:  # the server sent the whole file again
-                    have = 0
-                with part.open("ab" if have else "wb") as f:
-                    shutil.copyfileobj(r, f)
-            part.rename(path)
-        with path.open("rb") as f:
-            got = hashlib.file_digest(f, "sha256").hexdigest()
-        if got != want:
-            raise SystemExit(f"{path} is not the file this script expects: sha256 {got}, not {want}. Nothing was used.")
+        for attempt in (1, 2):
+            if not path.exists():
+                _download(f"{source}/{name}", path)
+            with path.open("rb") as f:
+                got = hashlib.file_digest(f, "sha256").hexdigest()
+            if got == want:
+                break
+            size = path.stat().st_size
+            path.unlink()
+            path.with_name(f"{name}.part").unlink(missing_ok=True)
+            if attempt == 2:
+                raise SystemExit(
+                    f"{path} is not the file this script expects: sha256 {got} ({size} bytes), not {want}. "
+                    "Nothing was used. Downloaded twice from the start with the same result: something between "
+                    "this machine and the source changes the file (a proxy, or line-ending conversion)."
+                )
     return out
+
+
+def _download(url: str, path: Path) -> None:
+    """`url` into `path`, whole or not at all; a download cut short (`NAME.part`) goes on from where it stopped."""
+    part = path.with_name(f"{path.name}.part")
+    have = part.stat().st_size if part.exists() else 0
+    request = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
+    with urllib.request.urlopen(request, timeout=120) as r:
+        if have and r.status != 206:  # the server sent the whole file again
+            have = 0
+        with part.open("ab" if have else "wb") as f:
+            shutil.copyfileobj(r, f)
+    part.rename(path)
 
 
 def read_dbf(path: Path) -> pl.DataFrame:
