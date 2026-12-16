@@ -8,7 +8,7 @@
 #
 # Each job runs on a copy of the checkout (tracked and new files, not ignored ones),
 # so it sees what CI would see and writes nothing back. Extra pytest options go in
-# PYTEST_ARGS (a narrowed run measures no coverage). Both ways need git and use this
+# PYTEST_ARGS (add --cov to measure coverage, which CI does only in a manual job). Both ways need git and use this
 # machine's architecture; CI's runners are x86_64
 # (DOCKER_DEFAULT_PLATFORM=linux/amd64 emulates them, much more slowly).
 # Without Docker the script needs uv, which fetches a missing Python version.
@@ -21,7 +21,7 @@ jobs=("$@")
 # Keep these in step with tests.yml.
 steps_for() {
   case "$1" in
-    3.11) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" "pytest -q -rs --runslow ${PYTEST_ARGS:---cov}" ;;
+    3.11) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
     *) echo "choose Python 3.11, not $1" >&2; return 1 ;;
   esac
 }
