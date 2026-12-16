@@ -1,0 +1,63 @@
+# Developer guide
+
+choicegraph is one Python package. Specs become plans, plans become generated Numba
+kernels, and a project runs them as steps over a dated world store. Most changes touch
+one box of the map below.
+
+```{raw} html
+:file: ../_generated/showcase/code-map.html
+```
+
+## How one model step runs
+
+1. `core/project.py` takes the next step from the package's run order.
+2. It builds a dated snapshot of the tables the step reads from `core/store.py`.
+3. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
+   code in an extension, which calls the same machinery.
+4. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel scores
+   them when one fits (see [Kernels](kernels.md)); NumPy scores the rest.
+5. Draws come from `rng.py`: each is a function of the seed, the step, the chooser and
+   the draw number, so a run repeats exactly.
+6. Choices go to the log (`core/log.py`) and the chosen values back to the store. The
+   step's time, memory and engine go to the run table (`core/progress.py`).
+
+## Rules that shape the code
+
+| Rule | Why |
+| --- | --- |
+| YAML is the only way to write a model | a reviewer, `lint` or an AI tool can read the whole system from its files |
+| Python runs only where a YAML file names it, with `reads:` and `writes:` | so every step's inputs and outputs are known before a run |
+| Alpha: no backward compatibility, no aliases | old names are deleted, not kept beside new ones |
+| Kernels take coefficients as an array | changing a coefficient never recompiles |
+| A speed change must not change a choice | PRs report "0 choices differ" on the MTC runs |
+| A change that keeps data measures memory | `benchmarks/memory/` and the ceilings in `tests/test_memory_held.py` |
+
+<details>
+<summary>Where every file lives</summary>
+
+`AGENTS.md` in the repository keeps a generated map of every folder and the commands
+that go with it. `python scripts/update_agents_md.py` rewrites it, and a test fails while
+it is stale.
+
+</details>
+
+<details>
+<summary>Kinds: adding a choice a spec cannot say alone</summary>
+
+A kind is library code in an extension, declared as a `Kind` object and named by a step
+(`kind: location`). The project still owns the spec, coefficients and run order. The
+ActivitySim extension's kinds are listed in
+[ActivitySim kinds](../extensions/activitysim/kinds.md). A new kind should reuse
+`core/choice.py` for scoring and draws, so kernels, reasons and `explain` work for it.
+
+</details>
+
+<details>
+<summary>The extensions that ship with choicegraph</summary>
+
+- `extensions/activitysim/`: every ActivitySim model and its kinds, with starter
+  projects for MTC, MWCOG and SANDAG (being ported).
+- `extensions/aequilibrae/`: road assignment inside the demand and supply loop.
+- `extensions/demography/`: household changes for runs over many years.
+
+</details>

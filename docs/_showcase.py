@@ -12,7 +12,7 @@ Everything lands in docs/_generated/showcase/:
     mode-shares.html                         bar chart of the year's tour modes
     convergence.html                         line chart of the loop settling
     mode-shares-by-year.html                 line chart of tour mode shares over the years
-    workflow.html, loop.html                 the diagrams in docs/_static/, ready to include
+    workflow.html, loop.html, run-flow.html  the diagrams in docs/_static/, ready to include
 
 The charts are drawn here as SVG, so the docs need no plotting library. A page takes
 one in with `{raw} html` and `:file:`, which puts the SVG in the page itself: its
@@ -94,7 +94,7 @@ def build(docs: Path, root: Path) -> None:
     (out / "mode-shares-by-year.html").write_text(_figure(_lines(shares, modes, colour)))
     changes = dict(zip(loops["iteration"].to_list(), loops["demand_change"].to_list()))
     (out / "convergence.html").write_text(_figure(_convergence(changes, _until(root / "examples" / "travel_loop"))))
-    for diagram in ("workflow", "loop", "mtc-cycle"):
+    for diagram in ("workflow", "loop", "mtc-cycle", "run-flow", "code-map"):
         (out / f"{diagram}.html").write_text(_figure((docs / "_static" / f"{diagram}.svg").read_text()))
 
 
