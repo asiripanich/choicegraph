@@ -56,13 +56,21 @@ chooses with the step's model calls `step.run(model, compiled, rows=None, keep=.
 rows (default: the step's table of the choosers) a chunk at a time, gives each chunk its `prepare:`
 columns, binds and chooses, so nothing the size of the whole table is prepared; `keep` names chooser
 columns (`prepare:` ones too) handed back in `result.kept`. A kind that binds the model itself
-iterates `step.model_chunks(compiled, model, rows=None, keep=...)`, which yields the model bound to one
-prepared chunk at a time (`bound.choosers` is the chunk without the rows the spec's `filter:` leaves
-out; `keep` names columns of the whole chunk, `prepare:` ones too, which come back as `bound.kept`).
-`step.prepare(model, rows, given=...)` makes the rows ready once for a kind that calls the model more
-than once; `.columns(names)` gives a prepared column for rows the kind does not bind (a lookup's
-probabilities), and `given` names `prepare:` columns the kind sets in `rows` itself (an occupancy
-level). With choosers it prepared itself, it binds through
+iterates `step.model_chunks(compiled, model, rows=None, keep=..., variants=...)`, which yields the model
+bound to one prepared chunk at a time (`bound.choosers` is the chunk without the rows the spec's
+`filter:` leaves out; `keep` names columns of the whole chunk, `prepare:` ones too, which come back as
+`bound.kept`; `variants` binds each chunk once for each mapping of column to value, so a chunk is
+prepared once for a kind that runs the model several ways on it, such as occupancy levels). A kind that
+calls the model more than once on the same
+rows (shadow prices, capacity rounds) makes `prepared = step.prepare(model, rows=None)` once, so the
+python prepare function and the related tables are made once, and calls `prepared.run(compiled, ...)`
+or `prepared.model_chunks(compiled, ...)` as often as it needs; `prepared.only(keys)` and
+`prepared.with_rows(rows)` run on some of the rows or on rows it changed,
+`prepared.columns(names)` gives a prepared column for rows the kind does not bind (a lookup's
+probabilities), and
+`prepared.row_chunks(bytes_per_row, replace=frame)` hands out (prepared choosers, data context) for a
+kind that binds in its own way (`replace` puts a column the kind just chose in place of a prepared one).
+With choosers it prepared itself, it binds through
 `step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
 choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
 memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
