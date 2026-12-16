@@ -10,7 +10,11 @@ the next iteration. It assigns roads only, not transit.
 pip install "choicegraph[aequilibrae]"
 ```
 
-AequilibraE publishes wheels for Linux and Windows. On a Mac, run in a Linux container.
+The extension needs AequilibraE 2. AequilibraE publishes wheels for Linux and Windows. On
+a Mac, pip compiles it from source, which needs a compiler with OpenMP
+(`brew install llvm`, then `CC` and `CXX` set to its `clang` and `clang++`; see
+[AequilibraE's install guide](https://www.aequilibrae.com/latest/useful_links/installation.html)),
+or run in a Linux container.
 Its licence asks that work using it references AequilibraE, so cite it in reports made
 with this extension.
 
