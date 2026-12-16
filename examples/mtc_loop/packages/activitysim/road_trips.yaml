@@ -1,0 +1,8 @@
+# The classes that drive, for the loop's own trip matrices (the other modes don't load the roads).
+classes:
+  DRIVEALONEFREE: {modes: [DRIVEALONEFREE]}
+  DRIVEALONEPAY: {modes: [DRIVEALONEPAY]}
+  SHARED2FREE: {modes: [SHARED2FREE], occupancy: {SHARED2FREE: 2}}
+  SHARED2PAY: {modes: [SHARED2PAY], occupancy: {SHARED2PAY: 2}}
+  SHARED3FREE: {modes: [SHARED3FREE], occupancy: {SHARED3FREE: 3.33}}
+  SHARED3PAY: {modes: [SHARED3PAY], occupancy: {SHARED3PAY: 3.33}}

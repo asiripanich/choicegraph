@@ -1,0 +1,119 @@
+# ActivitySim's vehicle allocation (prototype_mtc_extended vehicle_allocation.csv and its
+# annotate preprocessor): which of the household's vehicles each tour uses, or one from
+# outside the household (non_hh_veh), run once per occupancy level (chooser.occup). The
+# household's vehicles by number come from the region's households columns body_type_1,
+# fuel_type_1, age_1, Range_1 ... (codes: Car 1, Motorcycle 2, Pickup 3, SUV 4, Van 5;
+# BEV 1, Diesel 2, Gas 3, Hybrid 4, PEV 5). ActivitySim's -999 utility for a vehicle the
+# household doesn't own is availability: here. As in ActivitySim, the terms labelled
+# "vehicles < drivers" for vans and the rest read vehicles > drivers.
+model: vehicle_allocation
+unit: tours
+od:
+  orig: chooser.home_zone
+  dest: chooser.destination
+  period: chooser.out_period
+  back_period: chooser.in_period
+coefficients: vehicle_allocation.csv
+prepare:
+  derived:
+    occup: 1   # the allocation kind sets each occupancy level of the step's with: levels
+    home_zone: person.household.home_zone
+    out_period: where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))
+    in_period: where(end <= 5, 'EA', where(end <= 9, 'AM', where(end <= 14, 'MD', where(end <= 18, 'PM', 'EV'))))
+    auto_ownership: person.household.auto_ownership
+    num_drivers: person.household.num_drivers
+    body_type_1: person.household.body_type_1
+    fuel_type_1: person.household.fuel_type_1
+    age_1: person.household.age_1
+    Range_1: person.household.Range_1
+    body_type_2: person.household.body_type_2
+    fuel_type_2: person.household.fuel_type_2
+    age_2: person.household.age_2
+    Range_2: person.household.Range_2
+    body_type_3: person.household.body_type_3
+    fuel_type_3: person.household.fuel_type_3
+    age_3: person.household.age_3
+    Range_3: person.household.Range_3
+    body_type_4: person.household.body_type_4
+    fuel_type_4: person.household.fuel_type_4
+    age_4: person.household.age_4
+    Range_4: person.household.Range_4
+attributes:
+  tot_tour_dist: od.SOV_DIST + do.SOV_DIST
+  hh_veh_gt_drivers: chooser.auto_ownership > chooser.num_drivers
+  hh_veh_lt_drivers: chooser.auto_ownership < chooser.num_drivers
+  veh_num1:
+    hh_veh: 1
+    dist_range: chooser.Range_1
+    fuel_type: chooser.fuel_type_1
+    body_type: chooser.body_type_1
+    vehicle_age: chooser.age_1
+  veh_num2:
+    hh_veh: 1
+    dist_range: chooser.Range_2
+    fuel_type: chooser.fuel_type_2
+    body_type: chooser.body_type_2
+    vehicle_age: chooser.age_2
+  veh_num3:
+    hh_veh: 1
+    dist_range: chooser.Range_3
+    fuel_type: chooser.fuel_type_3
+    body_type: chooser.body_type_3
+    vehicle_age: chooser.age_3
+  veh_num4:
+    hh_veh: 1
+    dist_range: chooser.Range_4
+    fuel_type: chooser.fuel_type_4
+    body_type: chooser.body_type_4
+    vehicle_age: chooser.age_4
+alternatives: [veh_num1, veh_num2, veh_num3, veh_num4, non_hh_veh]
+availability:
+  veh_num1: chooser.auto_ownership >= 1
+  veh_num2: chooser.auto_ownership >= 2
+  veh_num3: chooser.auto_ownership >= 3
+  veh_num4: chooser.auto_ownership >= 4
+utilities:
+- p.coef_dstgtrng * hh_veh * ((tot_tour_dist > dist_range) and (fuel_type == 1))
+- p.coef_vehltdr_van * hh_veh * (hh_veh_gt_drivers and (body_type == 5))
+- p.coef_vehltdr_suv * hh_veh * (hh_veh_gt_drivers and (body_type == 4))
+- p.coef_vehltdr_pu * hh_veh * (hh_veh_gt_drivers and (body_type == 3))
+- p.coef_vehltdr_mc * hh_veh * (hh_veh_gt_drivers and (body_type == 2))
+- p.coef_vehltdr_hyb * hh_veh * (hh_veh_gt_drivers and (fuel_type == 4))
+- p.coef_vehltdr_ev * hh_veh * (hh_veh_gt_drivers and (fuel_type == 5 or fuel_type == 1))
+- p.coef_vehltdr_age * hh_veh * (hh_veh_gt_drivers * vehicle_age)
+- p.coef_maxocc_van * hh_veh * (chooser.occup * (body_type == 5))
+- p.coef_maxocc_suv * hh_veh * (chooser.occup * (body_type == 4))
+- p.coef_maxocc_pu * hh_veh * (chooser.occup * (body_type == 3))
+- p.coef_maxocc_mc * hh_veh * (chooser.occup * (body_type == 2))
+- p.coef_maxocc_age * hh_veh * (chooser.occup * vehicle_age)
+- p.coef_van * hh_veh * (body_type == 5)
+- p.coef_suv * hh_veh * (body_type == 4)
+- p.coef_pu * hh_veh * (body_type == 3)
+- p.coef_mc * hh_veh * (body_type == 2)
+- p.coef_dsl * hh_veh * (fuel_type == 2)
+- p.coef_hyb * hh_veh * (fuel_type == 4)
+- p.coef_pev * hh_veh * (fuel_type == 5)
+- p.coef_bev * hh_veh * (fuel_type == 1)
+- p.coef_age2 * hh_veh * (vehicle_age == 2)
+- p.coef_age3 * hh_veh * (vehicle_age == 3)
+- p.coef_age4 * hh_veh * (vehicle_age == 4)
+- p.coef_age5 * hh_veh * (vehicle_age == 5)
+- p.coef_age6 * hh_veh * (vehicle_age == 6)
+- p.coef_age7 * hh_veh * (vehicle_age == 7)
+- p.coef_age8 * hh_veh * (vehicle_age == 8)
+- p.coef_age9 * hh_veh * (vehicle_age == 9)
+- p.coef_age10 * hh_veh * (vehicle_age == 10)
+- p.coef_age11 * hh_veh * (vehicle_age == 11)
+- p.coef_age12 * hh_veh * (vehicle_age == 12)
+- p.coef_age13 * hh_veh * (vehicle_age == 13)
+- p.coef_age14 * hh_veh * (vehicle_age == 14)
+- p.coef_age15 * hh_veh * (vehicle_age == 15)
+- p.coef_age16 * hh_veh * (vehicle_age == 16)
+- p.coef_age17 * hh_veh * (vehicle_age == 17)
+- p.coef_age18 * hh_veh * (vehicle_age == 18)
+- p.coef_age19 * hh_veh * (vehicle_age == 19)
+- p.coef_age20 * hh_veh * (vehicle_age == 20)
+- p.coef_vehltdr_nh[alt] * hh_veh_lt_drivers
+- p.coef_vehgtdr_nh[alt] * hh_veh_gt_drivers
+- p.util_maxocc_nh[alt] * chooser.occup
+- p.coef_non_hh[alt]

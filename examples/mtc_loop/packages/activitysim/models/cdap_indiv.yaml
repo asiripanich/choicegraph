@@ -1,0 +1,62 @@
+# CDAP member utilities, from ActivitySim's cdap_indiv_and_hhsize1.csv
+model: cdap_indiv
+type: mnl
+unit: persons
+od:
+  orig: chooser.home_zone_id
+coefficients: cdap.csv
+alternatives:
+- M
+- N
+- H
+utilities:
+- p.coef_full_time_worker_asc[alt] * (chooser.ptype == 1)
+- p.coef_part_time_worker_asc[alt] * (chooser.ptype == 2)
+- p.coef_university_student_asc[alt] * (chooser.ptype == 3)
+- p.coef_driving_age_child_who_is_in_school_asc[alt] * (chooser.ptype == 6)
+- p.coef_pre_driving_age_child_who_is_in_school_asc[alt] * (chooser.ptype == 7)
+- p.coef_pre_driving_age_child_who_is_in_school_interaction_with_age_13_to_15[alt] * ((chooser.ptype == 7 and chooser.age >= 13) and chooser.age <= 15)
+- p.coef_pre_driving_age_child_who_is_too_young_for_school_asc[alt] * (chooser.ptype == 8)
+- p.coef_non_working_adult_interaction_with_more_cars_than_workers[alt] * (chooser.ptype == 4 and household.auto_ownership > household.num_workers)
+- p.coef_retired_interaction_with_more_cars_than_workers[alt] * (chooser.ptype == 5 and household.auto_ownership > household.num_workers)
+- p.coef_part_time_worker_interaction_with_income_more_than_100k[alt] * (chooser.ptype == 2 and household.income_in_thousands >= 100)
+- p.coef_pre_driving_age_child_who_is_in_school_interaction_with_age_6_to_9_M[alt] * ((chooser.ptype == 7 and chooser.age >= 6) and chooser.age <= 9)
+- p.coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_age_0_to_1_M[alt] * ((chooser.ptype == 8 and chooser.age >= 0) and chooser.age <= 1)
+- p.coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_age_4_to_5_M[alt] * ((chooser.ptype == 8 and chooser.age >= 4) and chooser.age <= 5)
+- p.coef_full_time_worker_interaction_with_age_less_than_40_M[alt] * (chooser.ptype == 1 and chooser.age < 40)
+- p.coef_full_time_worker_interaction_with_female_gender_M[alt] * (chooser.ptype == 1 and chooser.sex == 2)
+- p.coef_non_working_adult_interaction_with_female_gender_M[alt] * (chooser.ptype == 4 and chooser.sex == 2)
+- p.coef_retired_interaction_with_female_M[alt] * (chooser.ptype == 5 and chooser.sex == 2)
+- p.coef_full_time_worker_intraction_with_peak_accessibility_to_all_employment_M[alt] * ((chooser.ptype == 1) * orig.auPkTotal)
+- p.coef_part_time_worker_interaction_with_peak_accessibility_to_all_employment_M[alt] * ((chooser.ptype == 2) * orig.auPkTotal)
+- p.coef_non_working_adult_interaction_with_peak_accessibility_to_all_employment_M[alt] * ((chooser.ptype == 4) * orig.auPkTotal)
+- p.coef_retired_interaction_with_peak_accessibility_to_all_employment_M[alt] * ((chooser.ptype == 5) * orig.auPkTotal)
+- p.coef_non_working_adult_asc_N[alt] * (chooser.ptype == 4)
+- p.coef_retired_asc_N[alt] * (chooser.ptype == 5)
+- p.coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_more_cars_than_workers_N[alt] * (chooser.ptype == 8 and household.auto_ownership > household.num_workers)
+- p.coef_non_working_adult_retired_or_univ_student_interaction_with_off_peak_accessibility_to_all_employment_N[alt] * ((chooser.ptype == 4) * orig.auOpRetail)
+- p.coef_non_working_adult_retired_or_univ_student_interaction_with_off_peak_accessibility_to_all_employment_N[alt] * ((chooser.ptype == 5) * orig.auOpRetail)
+- p.coef_non_working_adult_retired_or_univ_student_interaction_with_off_peak_accessibility_to_all_employment_N[alt] * ((chooser.ptype == 3) * orig.auOpRetail)
+- p.coef_child_who_is_in_school_or_too_young_for_school_interaction_with_off_peak_accessibility_to_retail_N[alt] * ((chooser.ptype == 6) * orig.auOpRetail)
+- p.coef_child_who_is_in_school_or_too_young_for_school_interaction_with_off_peak_accessibility_to_retail_N[alt] * ((chooser.ptype == 7) * orig.auOpRetail)
+- p.coef_child_who_is_in_school_or_too_young_for_school_interaction_with_off_peak_accessibility_to_retail_N[alt] * ((chooser.ptype == 8) * orig.auOpRetail)
+- p.coef_retired_interaction_with_age_more_than_80_H[alt] * (chooser.ptype == 5 and chooser.age > 80)
+- p.coef_full_time_worker_interaction_with_fewer_cars_than_workers_H[alt] * (chooser.ptype == 1 and household.auto_ownership < household.num_workers)
+- p.coef_non_working_adult_interaction_with_fewer_cars_than_workers_H[alt] * (chooser.ptype == 4 and household.auto_ownership < household.num_workers)
+- p.coef_retired_interaction_with_fewer_cars_than_workers_H[alt] * (chooser.ptype == 5 and household.auto_ownership < household.num_workers)
+- p.coef_driving_age_child_who_is_in_school_interaction_with_fewer_cars_than_workers_H[alt] * (chooser.ptype == 6 and household.auto_ownership < household.num_workers)
+- p.coef_pre_driving_age_child_who_is_in_school_interaction_with_fewer_cars_than_workers_H[alt] * (chooser.ptype == 7 and household.auto_ownership < household.num_workers)
+- p.coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_fewer_cars_than_workers_H[alt] * (chooser.ptype == 8 and household.auto_ownership < household.num_workers)
+- p.coef_full_time_worker_interaction_with_income_less_than_20k_H[alt] * (chooser.ptype == 1 and household.income_in_thousands < 20)
+- p.coef_retired_interaction_with_income_less_than_20k_H[alt] * (chooser.ptype == 5 and household.income_in_thousands < 20)
+- p.coef_part_time_worker_interaction_with_income_less_than_20k_H[alt] * (chooser.ptype == 2 and household.income_in_thousands < 20)
+- p.coef_part_time_worker_interaction_with_income_between_50k_and_100k_H[alt] * ((chooser.ptype == 2 and household.income_in_thousands >= 50) and household.income_in_thousands <= 100)
+- p.coef_non_working_adult_interaction_with_income_between_50k_and_100k_H[alt] * ((chooser.ptype == 4 and household.income_in_thousands >= 50) and household.income_in_thousands <= 100)
+- p.coef_non_working_adult_interaction_with_income_more_than_100k_H[alt] * (chooser.ptype == 4 and household.income_in_thousands >= 100)
+- p.coef_driving_age_child_who_is_in_school_interaction_with_less_than_20k_H[alt] * (chooser.ptype == 6 and household.income_in_thousands < 20)
+- p.coef_driving_age_child_who_is_in_school_interaction_income_between_50k_and_100k_H[alt] * ((chooser.ptype == 6 and household.income_in_thousands >= 50) and household.income_in_thousands <= 100)
+- p.coef_driving_age_child_who_is_in_school_interaction_with_income_more_than_100k_H[alt] * (chooser.ptype == 6 and household.income_in_thousands >= 100)
+- p.coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_between_50k_and_100k_H[alt] * ((chooser.ptype == 8 and household.income_in_thousands >= 50) and household.income_in_thousands <= 100)
+- p.coef_pre_driving_age_child_who_is_too_young_for_school_interaction_with_income_more_than_100k_H[alt] * (chooser.ptype == 8 and household.income_in_thousands >= 100)
+availability:
+  M: not (chooser.ptype == 4) and not (chooser.ptype == 5)

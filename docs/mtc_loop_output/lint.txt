@@ -1,0 +1,2 @@
+$ choicegraph lint examples/mtc_loop
+mtc_loop: no problems in 3 packages and 33 models (names and links checked; data is not loaded)
