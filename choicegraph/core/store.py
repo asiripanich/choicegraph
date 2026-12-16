@@ -52,6 +52,11 @@ _PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 
 
+def _all_different(values: np.ndarray) -> bool:
+    """Whether no value is there twice (Polars hashes: several times faster than np.unique on large arrays)."""
+    return bool(pl.Series(values).n_unique() == len(values))
+
+
 def child_keys(parents, ordinals=None, maker: int = 0, where: str = "new rows") -> np.ndarray:
     """Keys for rows made from parent rows: parent * 1000 + maker * 100 + ordinal.
 
@@ -93,7 +98,7 @@ def child_keys(parents, ordinals=None, maker: int = 0, where: str = "new rows") 
             f"made from them (parent * {KEY_BASE})"
         )
     keys = parents * KEY_BASE + maker * KEY_ROWS + ordinals
-    if len(np.unique(keys)) != len(keys):
+    if not _all_different(keys):
         raise DataError(f"{where}: two new rows have the same parent and ordinal")
     return keys
 
@@ -517,7 +522,7 @@ class World:
             current = self._links.get(name)
             self._links[name] = _stack([pairs] if current is None else [current, pairs])
         else:
-            if len(np.unique(sources)) != len(sources):
+            if not _all_different(sources):
                 raise DataError(f"link {name}: a source is linked twice in one call, but it allows one target")
             if decl.source not in self._rows:
                 raise DataError(f"link {name}: {decl.source} has no rows, so the sources have none")
@@ -811,9 +816,13 @@ class Snapshot:
             ],
         )
         joined = pairs.join(rows, on=rkey, how="inner")
-        if any(isinstance(a.func, ast.Name) and a.func.id in ("sum", "mean") for a in aggs):
+        if any(
+            isinstance(a.func, ast.Name) and a.func.id in ("sum", "mean") and joined.schema[f"_v{i}"].is_float()
+            for i, a in enumerate(aggs)
+        ):
             # Float sums depend on the order they add in. Put every group's rows in key order, so a
-            # household's total does not change with the order its members were read in.
+            # household's total does not change with the order its members were read in. Whole numbers
+            # (and flags) add exactly in any order, so they are left as they are.
             joined = joined.sort(["_owner", rkey])
         value = {
             "count": lambda v: v.cast(pl.Int64).sum(),

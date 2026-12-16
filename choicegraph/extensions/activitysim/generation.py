@@ -239,9 +239,13 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     n = per.sum(axis=1)
     parent = np.repeat(result.keys, n)
     weight = np.repeat(result.weight, n)
-    type_idx = np.concatenate([np.repeat(np.arange(len(types)), r) for r in per]) if n.sum() else np.array([], int)
-    type_num = np.concatenate([np.arange(1, c + 1) for r in per for c in r]) if n.sum() else np.array([], int)
-    num = np.concatenate([np.arange(1, k + 1) for k in n]) if n.sum() else np.array([], int)
+    cells = per.ravel()  # one count per (logged row, type), row by row
+    total = int(cells.sum())
+    # type_idx: each cell's type, as often as its count; type_num and num: 1.. within the cell and within the row
+    type_idx = np.repeat(np.tile(np.arange(len(types)), len(per)), cells)
+    type_num = np.arange(total) - np.repeat(np.cumsum(cells) - cells, cells) + 1
+    num = np.arange(total) - np.repeat(np.cumsum(n) - n, n) + 1
+    type_count = np.repeat(cells, cells)
     out = {"_parent": parent, "weight": weight, cols["type"]: np.asarray(types, dtype=object)[type_idx].astype(str)}
     if "num" in cols:
         out[cols["num"]] = num
@@ -250,8 +254,8 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     if "type_num" in cols:
         out[cols["type_num"]] = type_num
     if "type_count" in cols:
-        out[cols["type_count"]] = np.repeat(per, n, axis=0)[np.arange(len(parent)), type_idx] if n.sum() else num
-    out["_last"] = type_num == (np.repeat(per, n, axis=0)[np.arange(len(parent)), type_idx] if n.sum() else num)
+        out[cols["type_count"]] = type_count
+    out["_last"] = type_num == type_count
     span = (KEY_ROWS - 1) // len(types)  # each type's share of a chooser's key numbers; 0 marks a row past it
     out["_ordinal"] = np.where(type_num <= span, type_idx * span + type_num, 0)
     df = pl.DataFrame(out)
