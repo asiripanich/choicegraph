@@ -14,6 +14,10 @@
 # container, RUNNER_CPUS (a whole number; default: Docker's CPUs divided by RUNNERS)
 # and RUNNER_MEMORY (for example 8g; unset means no limit).
 #
+# Three Docker volumes keep caches between containers, and are shared by all runners at
+# once: uv's download cache, the Python builds, and choicegraph's compiled kernels (so
+# a job does not compile them again; processes lock a kernel while they compile it).
+#
 # Written for the bash 3.2 that macOS ships.
 set -euo pipefail
 
@@ -42,13 +46,19 @@ docker build -q -t "$image" .
 # Each container gets an equal share of the CPUs Docker has, and its pytest starts that
 # many workers (pytest-xdist reads PYTEST_XDIST_AUTO_NUM_WORKERS; it would otherwise
 # start one per CPU of the whole machine, in every container at once). Jobs that share
-# the CPUs this way don't slow each other down, and the 2 s limit of the quick tests holds.
+# the CPUs this way don't slow each other down much, and the quick tests' limit counts
+# CPU time, which a busy machine does not stretch.
 ncpu=$(docker info --format '{{.NCPU}}')
 cpus="${RUNNER_CPUS:-$((ncpu / runners))}"
 [ "$cpus" -ge 1 ] 2>/dev/null || cpus=1
 limits=(--cpus "$cpus" -e "PYTEST_XDIST_AUTO_NUM_WORKERS=$cpus")
 [ -z "${RUNNER_MEMORY:-}" ] || limits+=(--memory "$RUNNER_MEMORY")
 echo "starting $runners runner(s) with $cpus CPU(s) each of the $ncpu Docker has"
+if [ "$((cpus * runners))" -gt "$ncpu" ]; then
+  echo "note: $runners x $cpus CPUs is more than the $ncpu Docker has; jobs will share CPUs and run slower" >&2
+elif [ "$((cpus * runners))" -lt "$ncpu" ] && [ -z "${RUNNER_CPUS:-}" ]; then
+  echo "note: $((ncpu - cpus * runners)) of Docker's CPUs stay unused; a multiple of $runners CPUs (Docker Desktop > Settings > Resources) uses them all" >&2
+fi
 
 worker() {
   local n=0 token
@@ -64,6 +74,7 @@ worker() {
         -e REPO -e RUNNER_LABELS \
         -v choicegraph-ci-uv:/home/runner/.cache/uv \
         -v choicegraph-ci-uv-python:/home/runner/.cache/uv-python \
+        -v choicegraph-ci-kernels:/home/runner/.cache/choicegraph \
         "$image" || echo "runner $1 stopped with status $?"
     else
       echo "runner $1: GitHub gave no registration token"

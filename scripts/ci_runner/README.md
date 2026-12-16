@@ -2,16 +2,19 @@
 
 Runs the jobs of `.github/workflows/tests.yml` on your own machine, so they use no
 GitHub Actions minutes. Each job gets a fresh Linux container (an *ephemeral* runner):
-it registers, takes one job, deregisters and is deleted. uv's download cache and Python
-builds live in Docker volumes and survive, so a job after the first starts quickly.
+it registers, takes one job, deregisters and is deleted. uv's download cache, its Python
+builds and choicegraph's compiled Numba kernels live in Docker volumes and survive, so a
+job after the first starts quickly and does not compile the kernels again.
 
 `scripts/container_checks.sh` is the other tool: it runs the same checks by hand, when
 no runner is up.
 
 ## One-time setup
 
-1. **Docker.** Install Docker Desktop. In Settings > Resources give it at least 6 CPUs
-   (if the Mac has them) and 12 GB of memory; the test suite and Numba need room.
+1. **Docker.** Install Docker Desktop. In Settings > Resources give it a number of CPUs
+   that `RUNNERS` divides (8 for `RUNNERS=4`, 2 CPUs each) and 12 GB of memory. One test
+   job peaks at about 1 GB, so memory is not the limit; CPUs are. `start.sh` says when
+   some would stay unused or be shared.
 2. **The GitHub CLI, signed in.** `gh auth status` must show your login with access to
    the repository. That is all: no new token. `start.sh` uses the login on your machine
    to ask GitHub for a one-hour *registration token* for every container and pipes it
@@ -45,7 +48,7 @@ git checkout main && git pull            # the workflow with the new `runs-on` l
 caffeinate -i scripts/ci_runner/start.sh # keeps the Mac awake while it runs
 ```
 
-`start.sh` builds the image, then runs one container at a time, starting a new one after
+`start.sh` builds the image, then runs `RUNNERS` containers, each starting a new one after
 each job. Ctrl-C (or closing the terminal) stops it and removes its containers; run
 `docker ps` to confirm that none is left. A runner that was killed with `kill -9`
 can leave one container, which would serve one more job: remove it with `docker rm -f`.
@@ -54,7 +57,7 @@ Settings, all optional:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `RUNNERS` | `1` | How many containers at once. Each gets an equal share of Docker's CPUs and its pytest uses only that share, so jobs don't slow each other down. |
+| `RUNNERS` | `1` | How many containers at once. Each gets an equal share of Docker's CPUs and its pytest uses only that share, so jobs don't slow each other down. `4` is fine: the quick tests' limit counts CPU time (PR 254), so a busy machine no longer trips it. |
 | `RUNNER_CPUS` | Docker's CPUs divided by `RUNNERS` | CPUs per container, a whole number. |
 | `RUNNER_MEMORY` | none | Memory limit per container, such as `8g`. |
 | `REPO` | `asiripanich/choicegraph` | Which repository to serve. |
@@ -71,12 +74,28 @@ works, and disappears when its job ends.
   sits inside Docker Desktop's Linux VM.
 - It is **not isolated from the network**: a job can reach the internet, your home
   network and any service on the Mac that listens on `host.docker.internal`.
-- The two cache volumes (`choicegraph-ci-uv`, `choicegraph-ci-uv-python`) are shared
-  by every job, and the second holds the Python interpreters that the next job runs.
-  A job that wrote to them could affect later jobs; remove them with
-  `docker volume rm choicegraph-ci-uv choicegraph-ci-uv-python` if you doubt them. If
-  you started an earlier version of this runner, remove them anyway: they were created
-  owned by root.
+- The three cache volumes (`choicegraph-ci-uv`, `choicegraph-ci-uv-python`,
+  `choicegraph-ci-kernels`) are shared by every job and every runner. The second holds
+  the Python interpreters that the next job runs and the third the machine code that
+  Numba loads, so a job that wrote to them could affect later jobs; remove them with
+  `docker volume rm choicegraph-ci-uv choicegraph-ci-uv-python choicegraph-ci-kernels`
+  if you doubt them (the next jobs are slow once, to fill them again). If you started
+  an earlier version of this runner, remove them anyway: they were created owned by root.
+
+## The kernel cache
+
+choicegraph compiles its Numba kernels once and keeps them in `CHOICEGRAPH_CACHE` (see
+`choicegraph/_cache.py`). The image sets that to a folder that the
+`choicegraph-ci-kernels` volume covers, so every job starts with the kernels that earlier
+jobs compiled, on any branch. This is safe to share between runners that work at once:
+Numba writes its cache files whole and keys a kernel on a hash of its own file's text, and
+choicegraph takes a file lock (`kernels/<name>.lock`) while it compiles a generated kernel,
+so two jobs that need the same one compile it one after the other. The volume stays small
+(the kernels of one version, plus those of recently run branches), and choicegraph removes
+generated kernels that nobody has loaded for 30 days. The first job after the volume
+is made compiles everything and is as slow as before. `tests.yml` no longer uses
+`actions/cache` for this; when the jobs go back to GitHub's runners, put it back (a
+comment in `tests.yml` says how).
 - The Dockerfile pins the runner version and checks its SHA-256; `tests.yml` pins the
   actions to commit SHAs and gives the job a read-only `GITHUB_TOKEN`.
 

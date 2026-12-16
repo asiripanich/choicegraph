@@ -25,8 +25,11 @@ USER runner
 WORKDIR /home/runner/actions-runner
 
 # The cache folders exist in the image and belong to `runner`, so the volumes that
-# start.sh mounts on them are writable by the job (a fresh volume copies the owner).
-RUN mkdir -p /home/runner/.cache/uv /home/runner/.cache/uv-python
+# start.sh mounts on them are writable by the job (a fresh volume copies the owner and
+# the mode). choicegraph refuses a kernel cache that is not private to its user, so that
+# one is made 0700 here.
+RUN mkdir -p /home/runner/.cache/uv /home/runner/.cache/uv-python \
+ && mkdir -m 0700 /home/runner/.cache/choicegraph
 
 RUN case "${TARGETARCH}" in \
       amd64) arch=x64; sha="${RUNNER_SHA256_AMD64}" ;; \
@@ -47,8 +50,11 @@ COPY --chown=runner:runner entrypoint.sh /home/runner/entrypoint.sh
 RUN chmod +x /home/runner/entrypoint.sh
 
 USER runner
-# Caches that outlive the container come from volumes that start.sh mounts here.
+# Caches that outlive the container come from volumes that start.sh mounts here. The
+# last one holds choicegraph's compiled Numba kernels (choicegraph/_cache.py), shared by
+# every job and every runner, so a job loads kernels that an earlier job compiled.
 ENV UV_CACHE_DIR=/home/runner/.cache/uv \
     UV_PYTHON_INSTALL_DIR=/home/runner/.cache/uv-python \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    CHOICEGRAPH_CACHE=/home/runner/.cache/choicegraph
 ENTRYPOINT ["/home/runner/entrypoint.sh"]
