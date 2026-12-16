@@ -40,7 +40,7 @@ ActivitySim's rule.
 | compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 11 columns match on all 874 zones |
 | compute_disaggregate_accessibility | the `disaggregate.accessibility` step, `models/proto_*.csv` | Work, shopping and other discretionary parts, each by number of cars. Both sides sample 100 destinations with their own draws: over the 100 households the three work columns differ by 0.01 or less on average (standard deviation 0.07) and correlate at 0.993 or more; the six shopping and discretionary ones by 0.06 or less (standard deviation 0.27 to 0.49) and at 0.945 or more |
 | av_ownership, auto_ownership_simulate, work_from_home, external_worker_identification, transit_pass_subsidy, transit_pass_ownership, transponder_ownership, free_parking, telecommute_frequency, telecommute_status | `models/<name>.yaml` | Every choice is the same with ActivitySim's own random draws (`benchmarks/activitysim/scripts/sandag_replay.py`) |
-| school_location, workplace_location | `models/<name>.yaml`, `models/<name>_sample.yaml` | Every choice is the same, when the check also draws its sample in ActivitySim's two steps (large zones, then small zones within them) and follows its shadow pricing. choicegraph itself samples small zones directly |
+| school_location, workplace_location | `models/<name>.yaml`, `models/<name>_sample.yaml` | Every choice is the same, when the check also draws its sample in ActivitySim's two steps (large zones, then small zones within them) and follows its shadow pricing. choicegraph itself samples small zones directly. Workplace shadow pricing works here and not in the example: see [Workplace shadow pricing](#workplace-shadow-pricing) |
 | external_workplace_location | `models/external_workplace_location.yaml` | Written, not checked: the saved run has no external worker |
 | tour_mode_choice_simulate | `models/tour_mode_choice.yaml` | Every choice and logsum is the same. ABM3 later gives 7 escorted children's school tours their chauffeur's mode, as `escorting.tour_modes` does here |
 | vehicle_type_choice, adjust_auto_operating_cost | `models/vehicle_type_choice.yaml`, the `vehicles.scale_operating_cost` step | Every vehicle's type and cost per mile is the same |
@@ -71,6 +71,33 @@ ActivitySim's rule.
 | trip_mode_choice | `models/trip_mode_choice.yaml`, then `escorting.trip_modes` | Every choice is the same, and the logsums to 1e-6. ActivitySim then gives 5 chauffeurs the mode of the child they take (so its children are never drive alone); here the child takes the chauffeur's, and a trip that carries children cannot be drive alone (at 50,000 households choicegraph without that rule had 1,052 drive-alone trips by children under 16, ActivitySim none) |
 | parking_location_choice | `models/parking_location_choice.yaml` | All 121 drive trips to zones that charge for parking park in the same zone. ABM3's four segments share their coefficients, so here they are one, and its two parking cost rows, the same for every zone a trip can park in, are left out |
 | write_trip_matrices | the `trip_matrices` `od_matrices` step and `matrices.write_trip_matrices`, with `trip_matrices.yaml` | The 25 OMX files of ABM3's `write_trip_matrices.yaml` in the run's `matrices/` (autotrips by period and value-of-time bin, trantrips and nmottrips by period), with its 205 tables, between large zones. Every table equals the sum of ABM3's own expressions over choicegraph's trips, cell by cell; against ActivitySim's trips the tables are all present, and each group's total is within what the two sets of draws give |
+
+## Workplace shadow pricing
+
+Here workers choose their workplace with the simulation method of shadow pricing, as ABM3's
+`shadow_pricing.yaml` asks: zones that draw more than their share of jobs close, and some of their
+workers choose again. In the example repository's ActivitySim run this never happens. Its
+`shadow_pricing.yaml` has no `SEGMENT_TO_NAME`, so ActivitySim looks for the workers' segment in
+`income_segment` (1 to 4) and compares it with the occupation names of `SEGMENT_IDS`. Nothing matches,
+no worker chooses again, and iterations 2 to 10 leave every choice as the first one made it (413 zones
+fail the fit each time). School location's segments do match, so its shadow pricing works on both sides.
+
+On the first 50,000 households (2026-12-16, ActivitySim 1.6.0):
+
+| Run | Home to work, mean miles | Workers per zone against jobs (correlation) |
+|---|---|---|
+| ActivitySim, example as shipped | 1.74 | 0.87 |
+| choicegraph without workplace shadow pricing | 1.76 | 0.87 |
+| ActivitySim with `SEGMENT_TO_NAME: {school: school_segment, workplace: occupation}` | 1.84 | 0.995 |
+| choicegraph (this project) | 1.87 | 0.99 |
+
+The distance distributions of the first two agree (KS statistic 0.003), and so do the last two on the same
+households (0.003); two seeds of choicegraph differ by 0.005. Workers who fill the jobs where they are pull
+the average commute up by about 7%.
+
+With `SEGMENT_TO_NAME` set, ActivitySim skips 617 of the 50,000 households: once every zone with military jobs
+has closed, the military workers it moves have no open zone, and it drops their households. Here a closed zone
+is a utility adjustment of -999, so such a worker chooses among the closed zones they can work in.
 
 ## Trip matrices
 
