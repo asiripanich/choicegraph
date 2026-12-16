@@ -1,0 +1,123 @@
+"""Blank (NaN) utilities stop a run, naming the model and the term, instead of becoming probability 0
+and picking the first alternative."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent), str(HERE)]
+
+import choicegraph  # noqa: E402
+from choicegraph import DataError, compile_model, parse_spec  # noqa: E402
+from choicegraph.data import DataContext  # noqa: E402
+from choicegraph.no_alternative import BlankUtilities, NoAlternative  # noqa: E402
+from test_utility_kernel import _bind, plain  # noqa: E402, F401
+from test_utility_plan import _model, ctx  # noqa: E402, F401
+
+
+def tours(x, bad=None):
+    """tours with a column x that may be blank, and a household each."""
+    n = len(x)
+    ids = np.arange(1, n + 1)
+    table = pl.DataFrame({"tour_id": ids, "x": pl.Series(x, dtype=pl.Float64), "ok": np.ones(n, dtype=bool)})
+    return DataContext({"tours": table}, {"tours": "tour_id"}, {})
+
+
+def named(utilities, availability=None):
+    raw = {"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": utilities}
+    if availability:
+        raw["availability"] = availability
+    return compile_model(parse_spec(raw), {"k": 1.0})
+
+
+def test_a_term_that_reads_a_blank_column_stops_the_bind_and_names_it():
+    data = tours([1.0, None, 2.0, None, None])
+    with pytest.raises(
+        BlankUtilities, match=r"m: 3 choosers have blank utilities \(NaN\), e\.g\. ids \[2, 4, 5\]"
+    ) as e:
+        named(["p.k * chooser.x"]).bind(data)
+    assert isinstance(e.value, NoAlternative) and isinstance(e.value, DataError)
+    assert "k * chooser.x (a) reads tours.x, empty for 3" in str(e.value)
+    assert e.value.rows["id"].to_list() == [2, 4, 5]
+
+
+def test_blank_in_an_unavailable_alternative_is_not_blank():
+    data = tours([1.0, None, 2.0])
+    # b reads x, which is blank for tour 2, but b is not available there (a comparison with blank is false)
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["a", "b"],
+            "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}},
+            "utilities": ["is_b * p.k * chooser.x"],
+            "availability": {"a": "chooser.ok", "b": "chooser.x >= 0"},
+        }
+    )
+    bound = compile_model(spec, {"k": 1.0}).bind(data)
+    assert bound.avail[:, 1].tolist() == [True, False, True] and not np.isnan(bound.utilities()).any()
+
+
+@pytest.mark.filterwarnings("ignore:invalid value")
+def test_a_term_that_is_nan_with_no_empty_column_is_named_too():
+    data = tours([1.0, 9.0])
+    with pytest.raises(BlankUtilities) as e:
+        named(["p.k * 2", "p.k * log(chooser.x - 5)"]).bind(data)  # the log of -4: no column is empty
+    assert "k * log(chooser.x - 5) (a) is NaN for 1, though no column it reads is empty" in str(e.value)
+    assert e.value.ids.tolist() == [1]
+
+
+def test_a_compiled_kernel_stops_on_blank_utilities_too(ctx, plain):  # noqa: F811
+    model = _model(["p.b * chooser.via", "p.c * dest.jobs"])  # via is empty for about a third of the tours
+    blank = int(ctx.table("tours")["via"].is_null().sum() + ctx.table("tours")["via"].is_nan().sum())
+    assert blank
+    for terms in (True, False):  # NumPy, then the kernel
+        with pytest.raises(BlankUtilities) as e:
+            _bind(model, ctx, terms)
+        assert f"m: {blank} choosers have blank utilities (NaN)" in str(e.value)
+        assert "b * chooser.via" in str(e.value)
+
+
+def test_a_blank_in_an_unavailable_zone_is_not_blank_for_the_kernel(ctx, plain):  # noqa: F811
+    model = _model(["p.b * log(dest.jobs - 1000)"], availability="dest.jobs > 1000")
+    with np.errstate(invalid="ignore"):
+        for terms in (True, False):
+            bound = _bind(model, ctx, terms)
+            assert not np.isnan(bound.utilities()).any()
+
+
+def test_joint_members_with_a_blank_term_stop_the_run():
+    from test_ext_activitysim_joint import MEMBERS, joint, member_model
+    from test_ext_activitysim_joint import ctx as joint_ctx
+    from choicegraph.extensions.activitysim.joint import compile_joint
+
+    members = MEMBERS.with_columns(pl.when(pl.col("person_id") == 3).then(None).otherwise(pl.col("x")).alias("x"))
+    with pytest.raises(BlankUtilities, match="mem: 1 choosers have blank utilities"):
+        compile_joint(joint(), member_model()).bind(joint_ctx(members), members)
+
+
+def test_skip_failed_households_skips_the_households_of_blank_choosers(tmp_path):
+    from no_alt_project import make
+
+    cg = choicegraph.open(make(tmp_path / "a", "skip_failed_households: 2\n", blank=True))
+    cg.simulate()
+    assert cg.skip.skipped == 2 and sorted(cg.view("tours", 2025)["tour_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    out = pl.read_parquet(cg.run_dir / "skipped_households.parquet").sort("household")
+    assert out["household"].to_list() == [3, 7] and "reads tours.x" in out["diagnosis"][0]
+    with pytest.raises(BlankUtilities, match=r"over skip_failed_households: 1 \(1\)"):
+        choicegraph.open(make(tmp_path / "b", "skip_failed_households: 1\n", blank=True)).simulate()
+
+
+def test_a_run_stops_by_default_and_writes_every_blank_row(tmp_path):
+    from no_alt_project import make
+
+    with pytest.raises(BlankUtilities) as e:
+        choicegraph.open(make(tmp_path / "p", blank=True)).simulate()
+    text = str(e.value)
+    assert "choose: 2 choosers have blank utilities (NaN), e.g. ids [3, 7] (households 3, 7)" in text
+    path = Path(text.split("every row and clause: ")[1].strip())
+    assert path.parent.name == "blank_utilities" and pl.read_parquet(path)["tours"].to_list() == [3, 7]

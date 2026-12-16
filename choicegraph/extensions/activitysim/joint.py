@@ -649,6 +649,11 @@ class BoundJoint:
                     U += np.where(hit, beta, 0.0)
             if op.requires:
                 avail &= ~opt[None, :] | self._constraint(s, op.requires)
+        if np.isnan(U.sum()) and (blank := avail & np.isnan(U)).any():  # (-inf and +inf also sum to NaN)
+            raise DataError(
+                f"{self.spec.name}: {int(blank.any(axis=1).sum())} groups have blank utilities (NaN), "
+                f"e.g. {self.classes[s]['groups'][blank.any(axis=1)][:5].tolist()}"
+            )
         U = np.where(avail & np.isfinite(U), U, -np.inf)
         stranded = ~np.isfinite(U).any(axis=1)
         if stranded.any():
