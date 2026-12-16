@@ -124,14 +124,22 @@ def candidates(step) -> pl.DataFrame:
 
 
 def fits(tour: np.ndarray, adult: np.ndarray, composition: np.ndarray, going: np.ndarray, tours: np.ndarray):
-    """For each of `tours`, whether the candidates going make a party its composition allows."""
-    g = pl.DataFrame({"tour": tour[going], "adult": adult[going].astype(np.int64)})
-    n = g.group_by("tour").agg(pl.len().alias("n"), pl.col("adult").sum().alias("adults"))
-    comp = pl.DataFrame({"tour": tour, "composition": composition}).unique("tour")
-    t = pl.DataFrame({"tour": tours}).join(n, on="tour", how="left").join(comp, on="tour", how="left").fill_null(0)
-    mixed = t["composition"] == "mixed"
-    ok = (~mixed & (t["n"] > 1)) | (mixed & (t["adults"] > 0) & (t["n"] > t["adults"]))
-    return ok.to_numpy()
+    """For each of `tours`, whether the candidates going make a party its composition allows.
+    NumPy, not Polars: a retry loop calls this hundreds of times on a few thousand rows, where
+    Polars' fixed cost per call is most of the time."""
+    wanted, at = np.unique(tours, return_inverse=True)
+    place = np.searchsorted(wanted, tour)
+    place[place == len(wanted)] = 0
+    mine = wanted[place] == tour  # the candidates of the tours asked about
+    n = np.bincount(place[mine & going], minlength=len(wanted))
+    adults = np.bincount(place[mine & going], weights=adult[mine & going], minlength=len(wanted))
+    first = np.full(len(wanted), -1)
+    first[place[mine][::-1]] = np.flatnonzero(mine)[::-1]  # a tour's composition: its first candidate's
+    mixed = np.zeros(len(wanted), dtype=bool)
+    has = first >= 0
+    mixed[has] = composition[first[has]] == "mixed"
+    ok = (~mixed & (n > 1)) | (mixed & (adults > 0) & (n > adults))
+    return ok[at]
 
 
 def _until_parties_fit(cand, yes: int, max_iterations: int, name: str, where: str, force: bool = False):
@@ -144,17 +152,17 @@ def _until_parties_fit(cand, yes: int, max_iterations: int, name: str, where: st
         tour, adult, comp = tour_all[rows], adult_all[rows], comp_all[rows]
         j = j.copy()
         todo = np.unique(tour)
+        rows = np.arange(len(tour))  # the candidates of the tours still to fit: later tries look at these only
         for it in range(1, max_iterations + 1):
-            ok = fits(tour, adult, comp, j == yes, todo)
+            ok = fits(tour[rows], adult[rows], comp[rows], j[rows] == yes, todo)
             todo = todo[~ok]
             if not todo.size:
                 return j
-            rows = np.flatnonzero(np.isin(tour, todo))
+            rows = rows[np.isin(tour[rows], todo)]
             j[rows] = again(f"{name}.retry{it}", rows)  # a retry needs new draws: a stream of its own
         if force:  # each candidate still left joins, where taking part is open to them
-            rows = np.flatnonzero(np.isin(tour, todo))
             j[rows] = np.where(P[rows, yes] > 0, yes, 1 - yes)
-            todo = todo[~fits(tour, adult, comp, j == yes, todo)]
+            todo = todo[~fits(tour[rows], adult[rows], comp[rows], j[rows] == yes, todo)]
             if not todo.size:
                 return j
         raise SpecError(f"{where}: {todo.size} joint tours have no party that fits after {max_iterations} draws")
