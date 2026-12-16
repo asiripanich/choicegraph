@@ -270,6 +270,22 @@ A run says which it was: each model step's row in `steps.csv` has `engine` (`ker
 `choicegraph lint` lists the models that have no plan, and `--option kernels=require`
 turns a refusal into an error.
 
+The sample model itself is a kernel too, when its utilities read no sub-model's logsum
+and no timetable (those NumPy works out for a kernel, and a run with them computes the
+sample model in the utility kernel instead). For each group of like choosers it works out
+the utilities over every zone, their softmax and the draws of each chooser in the group in
+one pass, and keeps only the zones drawn, so nothing of size choosers by zones is held:
+the working memory is a few arrays of one chooser's zones per core. Each draw is the
+engine's own (the same probabilities, running total and search), so the sample is the one
+NumPy would draw. Three things keep it quick on a big zone system. A size term or an
+availability rule that reads only the chooser's segment and the zone (`log(1 + p.size_X[purpose] * dest.X + ...)`)
+is worked out once for each distinct segment and each zone, not for each chooser. A skim from each zone to
+the chooser's own (the distance from a drawn stop to the tour's end, `dp.DIST`) is read along a row of a
+transposed copy of the matrix, which the skim store keeps in a file next to the matrix
+(`<NAME>__<PERIOD>__T.npy`) and every scenario on the store shares through the page cache, so
+the walk down a column that would touch a cache line for each zone is gone. And a model with
+shadow prices, or one that samples by `method: poisson`, computes its sample model as above.
+
 `method: poisson` samples another way: each alternative is in a chooser's sample on its
 own draw, with the probability it had of being drawn at least once,
 `q = 1 - (1 - prob) ** draws`, and its utility gains `-log(q)`. `draws` is the number of

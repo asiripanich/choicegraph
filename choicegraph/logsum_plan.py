@@ -557,10 +557,14 @@ def coefficient_rows(
     return group.ravel(), coefs, one_each
 
 
-def period_sets(legs: list[Leg], bound: Any, skims: Any) -> tuple[np.ndarray, Callable[[int], tuple[np.ndarray, ...]]]:
+def period_sets(
+    legs: list[Leg], bound: Any, skims: Any, transposed: Callable[[Leg], bool] | None = None
+) -> tuple[np.ndarray, Callable[[int], tuple[np.ndarray, ...]]]:
     """(each chooser's combination of periods, the legs' matrices for a combination): a
     kernel reads one matrix for each leg, so it runs once for each combination of the
-    outbound and return periods that the choosers have."""
+    outbound and return periods that the choosers have. A leg that `transposed` names is
+    given as its transpose (`Skims.transposed`), for a kernel that reads it by its second
+    zone first."""
     out_period = bound._od("period") if legs else None
     back_period = bound._od("back_period") if any(leg.period == "back_period" for leg in legs) else None
     combo = np.zeros(bound.n, dtype=np.int64)
@@ -574,9 +578,10 @@ def period_sets(legs: list[Leg], bound: Any, skims: Any) -> tuple[np.ndarray, Ca
         out = back = str(out_period.labels[c if back_period is None else c // len(back_period.labels)])
         if back_period is not None:
             back = str(back_period.labels[c % len(back_period.labels)])
-        return _alike(
-            [np.asarray(skims.matrix(leg.name, back if leg.period == "back_period" else out)) for leg in legs]
-        )
+        read = lambda leg: (  # noqa: E731
+            skims.transposed if transposed is not None and transposed(leg) else skims.matrix
+        )(leg.name, back if leg.period == "back_period" else out)
+        return _alike([np.asarray(read(leg)) for leg in legs])
 
     return combo, matrices
 

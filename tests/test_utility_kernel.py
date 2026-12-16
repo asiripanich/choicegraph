@@ -199,10 +199,10 @@ def test_the_skims_reach_the_kernel_where_they_are(ctx, plain, monkeypatch):
     _bind(_model(["p.b * od.dist", "p.c * do.asym"]), ctx, False)
     assert seen
     for matrices in seen:
-        assert all(
-            any(np.shares_memory(m, ctx.skims.matrix(name, label)) for label in ("AM", "IP"))
-            for m, name in zip(matrices, ("dist", "asym"))
-        )
+        dist, asym = matrices  # od.dist is read where it is; do.asym, from each zone to the origin, as its transpose
+        assert any(np.shares_memory(dist, ctx.skims.matrix("dist", label)) for label in ("AM", "IP"))
+        assert any(np.array_equal(asym, ctx.skims.matrix("asym", label).T) for label in ("AM", "IP"))
+        assert asym.flags.c_contiguous and not asym.flags.writeable
 
 
 # ---------------------------------------------------------------- the terms promise
@@ -478,3 +478,210 @@ def test_warm_up_arrays_with_givens_have_the_types_of_a_run(ctx, monkeypatch):
     )
     types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9], *args[10:])]  # noqa: E731
     assert types_of(seen[0]) == types_of(seen[1])
+
+
+# ---------------------------------------------------------------- tables: sub-expressions of row and alternative values
+# each reads the row values and the alternative's values together, in enough operations to pay for a table
+FEW = [
+    "log(1 + (chooser.kind == 'a') * dest.jobs + chooser.flag * dest.parking_cost"
+    " + (chooser.kind == 'b') * alt.is_cbd + chooser.flag * alt.is_cbd)"
+]  # four distinct combinations of row values
+EVERY = [
+    "log(2 + dest.jobs * abs(chooser.x) + dest.parking_cost * chooser.x ** 2 + alt.is_cbd * abs(chooser.x))"
+]  # a combination for each chooser
+
+
+def test_a_sub_expression_of_row_and_alternative_values_is_a_table_and_the_plan_still_gives_the_engines_utilities(ctx):
+    from test_utility_plan import _same_as_engine
+
+    for utilities in (FEW, EVERY, [*FEW, "p.b * od.dist", *EVERY]):
+        plan, _ = _same_as_engine(_model(utilities), ctx)
+        assert len(plan.tables) == len([u for u in utilities if "log(" in u]) and plan.terms[0][1][0] == "table"
+        assert utility_plan.table_rows(plan)
+    assert not plan_utilities(_spec(["p.b * dest.jobs * chooser.x"])).tables  # a product is quicker made than read
+    assert not plan_utilities(_spec(["log(1 + dest.jobs)"])).tables  # no row value
+    assert not plan_utilities(_spec(["log(1 + od.dist * chooser.x + dest.jobs * chooser.x + 1 + 2)"])).tables  # a skim
+
+
+def test_the_same_sub_expression_in_two_places_is_one_table():
+    plan = plan_utilities(_spec([FEW[0], f"p.b * {FEW[0]}"]))
+    assert len(plan.tables) == 1 and plan.terms[0][1] == plan.terms[1][1] == ("table", 0)
+
+
+@pytest.mark.parametrize("utilities", [FEW, EVERY, [*FEW, "p.b * od.dist * chooser.x", *EVERY]])
+def test_the_kernel_with_tables_gives_the_engines_utilities(ctx, plain, utilities):
+    for drawn in (None, _drawn(40, 8)):
+        _equal(*_both(_model(utilities, availability="dest.jobs > 1000 or chooser.x > 0"), ctx, drawn))
+
+
+def test_tables_are_worked_out_in_blocks_when_they_would_be_large(ctx, plain, monkeypatch):
+    calls = []
+    real = utility_numba._factorize
+    monkeypatch.setattr(utility_numba, "_factorize", lambda v: calls.append(len(v)) or real(v))
+    _equal(*_both(_model(EVERY), ctx))
+    assert calls == [40]  # a table row for each of the 40 choosers fits
+    calls.clear()
+    monkeypatch.setattr(utility_numba, "TABLE_BYTES", 1)
+    monkeypatch.setattr(utility_numba, "MIN_BLOCK", 5)
+    _equal(*_both(_model(EVERY), ctx))
+    assert len(calls) > 4 and min(calls) <= 5  # split in halves, down to MIN_BLOCK
+
+
+def test_choosers_with_the_same_row_values_share_a_row_of_the_table():
+    values = np.array([[1.0, 2.0], [1.0, 3.0], [1.0, 2.0], [np.nan, 2.0], [np.nan, 2.0], [-0.0, 2.0], [0.0, 2.0]])
+    code, first = utility_numba._factorize(values)
+    assert code[0] == code[2] and code[3] == code[4] and code[5] == code[6]  # NaN is one value, -0 is 0
+    assert len({code[0], code[1], code[3], code[5]}) == 4 and len(first) == 4
+    assert (code[first] == np.arange(4)).all()
+    assert utility_numba._factorize(np.empty((0, 3)))[0].size == 0
+    assert utility_numba._factorize(np.ones((3, 0)))[0].tolist() == [0, 0, 0]
+
+
+def test_a_hash_that_two_rows_share_falls_back_to_sorting_the_values(monkeypatch):
+    values = np.array([[1.0, 2.0], [3.0, 4.0], [1.0, 2.0]])
+    real = np.unique
+
+    def collide(a, *args, **kwargs):  # every row hashes alike
+        if getattr(a, "dtype", None) == np.uint64:
+            a = np.zeros_like(a)
+        return real(a, *args, **kwargs)
+
+    monkeypatch.setattr(np, "unique", collide)
+    code, first = utility_numba._factorize(values)
+    assert code[0] == code[2] != code[1] and len(first) == 2
+
+
+# ---------------------------------------------------------------- legs read along a row
+def test_a_leg_from_each_zone_to_the_chooser_is_given_transposed_and_read_along_a_row():
+    plan = plan_utilities(_spec(["p.b * od.dist", "p.c * dp.dist", "p.b * do.dist"]))
+    assert [utility_plan.reads_a_column(leg) for leg in plan.legs] == [False, True, True]  # od, dp, do
+    text = source(plan)
+    assert "S[0][e0, a]" in text and "S[1][e1, a]" in text and "S[2][e0, a]" in text
+
+
+# ---------------------------------------------------------------- the sample kernel
+def _sample_model(utilities=None, availability=None, **sample):
+    spec = {
+        "model": "place",
+        "unit": "tours",
+        "od": OD,
+        "alternatives_from": "zones",
+        "alternatives": ["zone"],
+        "utilities": ["p.b_dist * od.dist", "p.b_dist * dp.dist", *(utilities or FEW)],
+        "sample": {"size": 6, "spec": "place_sample.yaml", **sample},
+    }
+    sampler = {k: v for k, v in spec.items() if k != "sample"} | {"model": "place_sample"}
+    if availability:
+        sampler["availability"] = {"zone": availability}
+    return compile_model(
+        parse_spec(spec), {"b_dist": -0.3}, {SAMPLE_KEY: compile_model(parse_spec(sampler), {"b_dist": -0.3})}
+    )
+
+
+def _bound(model, ctx, kernel: bool, monkeypatch, fused: bool = True):
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1 if kernel else 10**12)
+    if not fused:
+        monkeypatch.setattr(BoundModel, "_fused_sample", lambda *a, **k: None)
+    return model.bind(ctx, draws=RandomStreams(5).step("place.sample"))
+
+
+@pytest.mark.parametrize("utilities", [FEW, EVERY])
+@pytest.mark.parametrize("cap", [False, True])
+def test_the_sample_kernel_draws_the_sample_the_engine_draws(ctx, plain, monkeypatch, utilities, cap):
+    model = _sample_model(utilities, availability="dest.jobs > 1000 or chooser.x > 0.5", cap_at_available=cap)
+    plan, _ = model.submodels[SAMPLE_KEY].sample_kernel()
+    assert plan.tables
+    fused = _bound(model, ctx, True, monkeypatch)
+    by_utilities = _bound(model, ctx, True, monkeypatch, fused=False)  # the sample model's utilities from a kernel
+    numpy_ = _bound(model, ctx, False, monkeypatch)
+    assert fused.picks.sum() > 0
+    for other in (by_utilities, numpy_):
+        assert np.array_equal(fused.drawn, other.drawn) and np.array_equal(fused.picks, other.picks)
+        assert np.allclose(fused.pick_prob, other.pick_prob, rtol=1e-12, atol=0)
+
+
+def test_the_sample_kernel_draws_for_every_chooser_of_a_group_of_like_choosers(ctx, plain, monkeypatch):
+    model = _sample_model(["p.b_dist * dest.jobs / 1000"])
+    bound = BoundModel(model, ctx, ctx.table("tours"), build=False)
+    _, first, _ = bound._computed_alike(model.submodels[SAMPLE_KEY], None)
+    assert 1 < len(first) < bound.n  # the sample model computes fewer rows than there are choosers
+    fused, numpy_ = _bound(model, ctx, True, monkeypatch), _bound(model, ctx, False, monkeypatch)
+    assert np.array_equal(fused.drawn, numpy_.drawn) and np.array_equal(fused.picks, numpy_.picks)
+
+
+def test_the_sample_kernel_reports_a_chooser_with_nothing_available_as_the_engine_does(ctx, plain, monkeypatch):
+    model = _sample_model(availability="chooser.kind == 'a'")
+    errors = []
+    for kernel in (True, False):
+        with pytest.raises(choicegraph.DataError, match="have no available alternative") as raised:
+            _bound(model, ctx, kernel, monkeypatch)
+        errors.append(str(raised.value))
+    assert (
+        errors[0].split(", e.g.")[0] == errors[1].split(", e.g.")[0]
+    )  # the same count; the example ids are a few of them
+
+
+def test_a_sample_model_with_givens_has_no_sample_kernel_and_is_computed_by_the_utility_kernel(monkeypatch):
+    import ast
+
+    real = utility_plan.plan_utilities
+
+    def with_a_given(spec, text=frozenset()):
+        plan = real(spec, text)
+        plan.givens.append(ast.parse("1", mode="eval").body)
+        return plan
+
+    monkeypatch.setattr(utility_plan, "plan_utilities", with_a_given)
+    sampler = _sample_model().submodels[SAMPLE_KEY]
+    assert isinstance(sampler.sample_kernel(), str) and isinstance(sampler.utility_kernel(), tuple)
+
+
+def test_the_arrays_of_a_sample_and_table_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
+    model = _sample_model([*FEW, *EVERY]).submodels[SAMPLE_KEY]
+    plan = plan_utilities(model.spec)
+    assert plan.tables and plan.legs
+    seen: list = []
+    monkeypatch.setattr(
+        logsum_numba, "_compile_once", lambda c, name, m, args: seen.append((name, args)) or (0.0, False)
+    )
+    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    utility_numba.warm_sample(plan)
+    utility_numba.warm(plan)
+    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
+    shape = bound.n, bound.J
+    inputs = utility_inputs(plan, bound)
+    utility_numba.kernel(plan)(inputs, np.empty(shape), np.empty(shape), np.empty(shape, dtype=bool))
+    utility_numba.sample_kernel(plan)(inputs, np.arange(bound.n + 1), np.zeros((bound.n, 4)), False, 4)
+    by_kernel: dict = {}
+    for name, args in seen:
+        by_kernel.setdefault(name, []).append(args)
+    assert len(by_kernel) == 4  # the utilities, the sample, and the tables of each
+    for runs in by_kernel.values():
+        assert len(runs) >= 2  # the warm-up, then the run (once for each pair of periods)
+        warm_args, run_args = runs[0], runs[1]
+        for warm_arg, run_arg in zip(warm_args, run_args):
+            if isinstance(warm_arg, tuple):  # the legs' matrices: the warm-up has a skim store's, read-only float32
+                assert all(str(numba.typeof(m)) == "readonly array(float32, 2d, C)" for m in warm_arg)
+            else:
+                assert numba.typeof(warm_arg) == numba.typeof(run_arg)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("utilities", [FEW, EVERY])
+def test_the_compiled_sample_kernel_draws_the_engines_sample(ctx, monkeypatch, utilities):
+    model = _sample_model(utilities, availability="dest.jobs > 1000 or chooser.x > 0.5", cap_at_available=True)
+    fused, numpy_ = _bound(model, ctx, True, monkeypatch), _bound(model, ctx, False, monkeypatch)
+    assert fused.picks.sum() > 0
+    assert np.array_equal(fused.drawn, numpy_.drawn) and np.array_equal(fused.picks, numpy_.picks)
+    assert np.allclose(fused.pick_prob, numpy_.pick_prob, rtol=1e-12, atol=0)
+    plan, _ = model.submodels[SAMPLE_KEY].sample_kernel()
+    assert utility_numba.warm_sample(plan)[0] >= 0 and utility_numba.warm(plan)[0] >= 0  # and `choicegraph compile`
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("utilities", [FEW, EVERY])
+def test_the_compiled_kernel_with_tables_gives_the_engines_utilities(ctx, monkeypatch, utilities):
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
+    model = _model([*utilities, "p.b * dp.dist"], availability="dest.jobs > 1000")
+    _equal(*_both(model, ctx))
+    _equal(*_both(model, ctx, drawn=_drawn(40, 8)))

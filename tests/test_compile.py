@@ -147,8 +147,14 @@ def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model()
     )
     own = compile_model(table, {"b": 0.1})
     kernels, refused = find([own, nested])
-    assert [k.models for k in kernels] == [["pick", "work_destination@sample"], ["work_destination"]]
-    assert kernels[0].what == "utilities over a table" and refused == {}  # its own logsum.X is a given, not a refusal
+    # the sample model's utilities, as its own model's, then its sample kernel (the utilities, the softmax and the draws)
+    assert [k.models for k in kernels] == [
+        ["pick", "work_destination@sample"],
+        ["work_destination"],
+        ["work_destination@sample"],
+    ]
+    assert [k.what for k in kernels] == ["utilities over a table", "utilities over a table", "sample over a table"]
+    assert refused == {}  # its own logsum.X is a given, not a refusal
 
 
 @pytest.mark.slow
@@ -177,7 +183,7 @@ def test_scenarios_that_start_together_compile_a_new_kernel_once(tmp_path):
     assert again.stdout.strip() == "loaded"  # and a later process finds it in the cache
 
 
-KERNELS = 24  # on the MTC project: logsums, utilities over a table, and the models chosen from that are worth one
+KERNELS = 29  # on the MTC project: logsums, utilities over a table, and the models chosen from that are worth one
 
 
 @pytest.mark.slow
@@ -191,6 +197,7 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     assert "auto_ownership" not in out  # too plain to be worth a kernel: not listed, and not a refusal
     assert "trip_mode_back: 21 alternatives, zone as origin" in out  # the return leg of trip_destination
     assert "vehicle_type_choice: utilities over a table" in out and "non_mandatory_tour_frequency: utilities" in out
+    assert "trip_destination@sample: sample over a table" in out  # the kernel that draws the zone sample
 
     from choicegraph import compile_kernels
 
