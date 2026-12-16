@@ -5,7 +5,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.extensions.activitysim.departures import schedule
+from choicegraph.extensions.activitysim.departures import _neighbours, schedule
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import SpecError
 
@@ -143,3 +143,11 @@ def test_relative_mode_draws_how_long_after_the_trip_before(tmp_path):
     # back: from the last trip out (9, in place of the subtour's end), 5 left: +2, then +2
     assert (d[13], d[14], d[15]) == (11, 13, 14)
     assert (d[21], d[22], d[31], d[32]) == (10, 12, 9, 9)
+
+
+def test_neighbours_are_the_trip_after_out_and_before_back():
+    # tour 1 has three trips out and two back (listed out of order); tour 2 has one out and one back
+    tour = np.array([2, 1, 1, 1, 1, 1, 2])
+    out = np.array([False, True, True, False, True, False, True])
+    num = np.array([1, 3, 1, 2, 2, 1, 1])
+    assert _neighbours(tour, out, num).tolist() == [-1, -1, 4, 5, 1, -1, -1]
