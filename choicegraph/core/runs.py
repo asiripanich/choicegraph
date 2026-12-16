@@ -41,8 +41,10 @@ def check_name(name: str) -> str:
 
 
 def run_folder(root: str | Path, name: str | None) -> Path:
-    """`root/runs/NAME` for a project folder."""
-    return Path(root) / RUNS / check_name(name or DEFAULT_NAME)
+    """`runs/NAME` of a project folder: under the project, or where its local.yaml says."""
+    from .local import runs_folder
+
+    return runs_folder(root) / check_name(name or DEFAULT_NAME)
 
 
 # --------------------------------------------------------------------------- project and paths

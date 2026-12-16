@@ -130,9 +130,21 @@ def cmd_status(args) -> int:
     return 1 if s.stale or s.gone else 0
 
 
+def _say_local(root) -> None:
+    """The first line of a run or lint: what this machine's local.yaml sets."""
+    from .core import local
+
+    here = local.read(root)
+    if here.options:
+        print(f"local.yaml sets {', '.join(f'{k}={v}' for k, v in here.options.items())}")
+    if here.runs:
+        print(f"local.yaml puts the runs in {here.runs}")
+
+
 def cmd_lint(args) -> int:
     from .core.graph import describe
 
+    _say_local(args.project)
     g = describe(args.project, _packages(args.packages), _pairs(args.option, "--option"))
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if g.notes:
@@ -248,6 +260,7 @@ class _Saved:
 
         if self.folder is None:
             return
+        _say_local(self.root)
         note = runs.prepare(self.folder, protect=self.protect)
         if note:
             print(note, flush=True)

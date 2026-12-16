@@ -1,0 +1,48 @@
+"""local.yaml: this machine's options and runs folder, over project.yaml and under --option."""
+
+import json
+
+import pytest
+
+from choicegraph.cli import main
+from choicegraph.core.project import ProjectDecl
+from choicegraph.spec import SpecError
+from citydata import copy_city
+
+OPT = ["-q", "--no-compile"]
+
+
+@pytest.fixture()
+def city(tmp_path):
+    return copy_city(tmp_path / "city")
+
+
+def test_local_options_win_over_project_yaml_and_lose_to_the_command_line(city, capsys):
+    (city / "local.yaml").write_text("options:\n  households: 20\n")
+    decl = ProjectDecl.load(city)
+    assert decl.options["households"] == 20 and decl.option_sources["households"] == "local.yaml"
+    assert main(["run", str(city), *OPT]) == 0
+    assert "local.yaml sets households=20" in capsys.readouterr().out
+    m = json.loads((city / "runs" / "base" / "run.json").read_text())
+    assert m["options"]["households"] == 20 and m["option_sources"]["households"] == "local.yaml"
+    assert main(["run", str(city), "--name", "b", "--option", "households=30", *OPT]) == 0
+    m = json.loads((city / "runs" / "b" / "run.json").read_text())
+    assert m["options"]["households"] == 30 and m["option_sources"]["households"] == "--option"
+
+
+def test_local_runs_puts_the_runs_elsewhere(city, tmp_path):
+    (city / "local.yaml").write_text(f"runs: {tmp_path / 'bigdisk'}\n")
+    assert main(["run", str(city), "--option", "households=20", *OPT]) == 0
+    assert (tmp_path / "bigdisk" / "base" / "run.json").exists() and not (city / "runs").exists()
+
+
+def test_local_yaml_takes_only_options_and_runs(city):
+    (city / "local.yaml").write_text("seed: 3\n")
+    with pytest.raises(SpecError, match="options: and runs:"):
+        ProjectDecl.load(city)
+
+
+def test_an_option_the_project_does_not_have_names_the_closest(city):
+    (city / "local.yaml").write_text("options:\n  househlds: 20\n")
+    with pytest.raises(SpecError, match="did you mean 'households'"):
+        ProjectDecl.load(city)
