@@ -52,6 +52,8 @@ CSV and its coefficients into a choicegraph spec and CSV (one term per row, one 
 column per alternative), and
 `benchmarks/activitysim/scripts/asim_reference.py` makes ActivitySim reference runs up
 to a given model (kept, so each seed runs once).
+A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
+`uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
 Try the CLI on `examples/travel_loop` (one year, the common case) or `examples/urban`
 (many years). The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
