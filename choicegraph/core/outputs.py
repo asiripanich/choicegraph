@@ -90,8 +90,8 @@ def write_tables(project: Project, outputs: Outputs, folder: Path, streamed: fro
             lazy = _stream_all(project, name, project._saved_run)
             lazy.sink_csv(path) if outputs.format == "csv" else lazy.sink_parquet(path)
             continue
-        df = _table(project, name, columns)
-        df.write_csv(path) if outputs.format == "csv" else df.write_parquet(path)
+        lazy = _table(project, name, columns)
+        lazy.sink_csv(path) if outputs.format == "csv" else lazy.sink_parquet(path)
 
 
 def _stream_all(project: Project, name: str, saved: Path | None) -> pl.LazyFrame:
@@ -124,10 +124,13 @@ def _stream_all(project: Project, name: str, saved: Path | None) -> pl.LazyFrame
     )
 
 
-def _table(project: Project, name: str, columns: tuple[str, ...] | None) -> pl.DataFrame:
+def _table(project: Project, name: str, columns: tuple[str, ...] | None) -> pl.LazyFrame:
+    """The table as it is written: the columns kept, narrow integers as Int64 and labels as text. The view stays in
+    its stored small types and is widened while it is written, so the widened table is never held whole."""
     key = project.declarations.entities[name].key
     derived = set(project.declarations.entities[name].derived)
-    df = project.view(name, derived=derived & set(columns or ()))
+    named = None if columns is None else frozenset(columns)
+    df = project.view(name, derived=derived & set(columns or ()), columns=named, wide=False)
     if columns is None:
         keep = [c for c in df.columns if c not in derived]
     else:
@@ -135,4 +138,5 @@ def _table(project: Project, name: str, columns: tuple[str, ...] | None) -> pl.D
         missing = [c for c in columns if c not in df.columns]
         if missing:  # after the run: say so, and keep what there is
             warnings.warn(f"outputs.tables.{name}: no column {', '.join(missing)}", stacklevel=2)
-    return df.select(*keep)
+    schema = df.schema
+    return df.lazy().select([(pl.col(c) if (w := wide_type(schema[c])) is None else pl.col(c).cast(w)) for c in keep])
