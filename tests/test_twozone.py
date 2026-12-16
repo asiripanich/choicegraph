@@ -216,7 +216,7 @@ def test_trips_between_small_zones_are_summed_between_the_large_ones(two):
     trips = pl.DataFrame({"id": [1, 2, 3], "o": [301, 222, 110], "d": [105, 404, 190]})  # 10 to 20 twice, 40 to 70
     options = {"from": "trips", "classes": {"all": {"modes": None, "occupancy": None}}, "legs": [("o", "d", None)]}
     out = sum_trips("t", "demand", trips, "id", options, None, two.zone_ids, whole=(two.whole.zone_ids, two.large_at))
-    (m,) = out.cells.values()
+    m = out.dense(("all", "all"))
     want = np.zeros((4, 4))
     want[1, 3], want[2, 0] = 2, 1
     assert out.zone_ids.tolist() == LARGE.tolist() and np.array_equal(m, want)

@@ -246,7 +246,7 @@ def assign_roads(step: StepContext) -> None:
                     raise DataError(f"{where}: {what}: {int((~(values > 0)).sum())} links are not above 0")
             classes = []
             for name, c in opts["classes"].items():
-                trips = demand.cells.get((name, period)) if demand is not None else None
+                trips = demand.get((name, period)) if demand is not None else None
                 classes.append(
                     RoadClass(
                         name,
