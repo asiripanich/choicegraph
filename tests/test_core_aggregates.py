@@ -166,3 +166,17 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
         hh = choicegraph.open(root).world.snapshot().table("households")
         answers.append((hh["total"][0], hh["avg"][0]))
     assert answers[0] == answers[1] == answers[2]
+
+
+def test_batch_size_does_not_change_aggregates(tmp_path, monkeypatch):
+    """Batches of one aggregate give the same columns as the default batch."""
+    from choicegraph.core import store
+
+    def run(batch):
+        monkeypatch.setattr(store, "AGGREGATE_BATCH", batch)
+        folder = tmp_path / str(batch)
+        folder.mkdir()
+        snap = choicegraph.open(make(folder, ENTITIES)).world.snapshot()
+        return snap.table("households").sort("hh_id")
+
+    assert run(1).equals(run(8))
