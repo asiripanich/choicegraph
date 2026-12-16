@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import METHOD, ChoiceResult
+from choicegraph.core.choice import _WORKING_COPIES, METHOD, ChoiceResult
 from choicegraph.core.extensions import Kind
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.rng import pick, pick_counts, pick_with_errors
@@ -76,58 +76,29 @@ def od(step, model, compiled):
     choosers = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
     if not choosers.height:
         return None
-    at = [choosers.with_columns(pl.lit(o).cast(zones[zkey].dtype).alias(orig.name)) for o in origins]
-    ids = np.asarray(choosers[data.id_column(model.choosers)].to_numpy()).astype(np.int64)
-    n, O = len(ids), len(origins)
-
-    picks = None
-    if spec.sample:  # draw the pairs from every origin at once
-        if spec.sample.method == "poisson":
-            raise SpecError(
-                f"{model.name}: this kind draws its origin and destination pairs with replacement; "
-                f"take method: poisson out of the spec's sample:"
-            )
-        sampler = compiled.submodels[SAMPLE_KEY]
-        Uq = np.hstack([sampler.bind(data, df, apply_filter=False).utilities() for df in at])
-        Q = _softmax(Uq)
-        k = min(spec.sample.size, Uq.shape[1])
-        draws = step.project.streams.step(f"{model.name}.sample")
-        picks = (pick_counts(Q, draws.uniform(ids, k)), Q)
-
-    U = None
-    for i, df in enumerate(at):
-        if picks is None:
-            u = compiled.bind(data, df, apply_filter=False).utilities()
-        else:  # this origin's drawn pairs, for the tours that drew one
-            cols = slice(i * (picks[0].shape[1] // O), (i + 1) * (picks[0].shape[1] // O))
-            counts, prob = picks[0][:, cols], picks[1][:, cols]
-            rows = counts.any(axis=1)
-            u = np.full(counts.shape, -np.inf)
-            if rows.any():
-                b = compiled.bind(
-                    data, df.filter(pl.Series(rows)), apply_filter=False, picks=(counts[rows], prob[rows])
-                )
-                u[rows] = b.utilities()
-        U = u if U is None else np.hstack([U, u])
-    assert U is not None
-    J = U.shape[1] // O
+    O, J = len(origins), data.table("zones").height
     alt_ids = np.asarray(data.table("zones")[zkey].to_numpy())
-    stranded = ~np.isfinite(U).any(axis=1)
-    if stranded.any():
-        raise SpecError(
-            f"{where}: {int(stranded.sum())} tours have no available pair, e.g. {ids[stranded][:5].tolist()}"
-        )
-    P = _softmax(U)
-    top = U.max(axis=1)
-    logsum = top + np.log(np.exp(U - top[:, None]).sum(axis=1))
+    pair_keys = _pair_keys(np.repeat(origins, J), np.tile(alt_ids, O), where) if METHOD.get() == "eet" else None
+    sample_draws = step.project.streams.step(f"{model.name}.sample") if spec.sample else None
     draws = step.project.streams.step(f"{model.name}")
-    margin = None
-    if METHOD.get() == "eet":  # an error per tour and pair, keyed by the pair's origin and destination
-        j, margin = pick_with_errors(U, ids, _pair_keys(np.repeat(origins, J), np.tile(alt_ids, O), where), draws)
-    else:
-        j = pick(P, draws.uniform(ids)[:, 0])
+    if spec.sample and spec.sample.method == "poisson":
+        raise SpecError(
+            f"{model.name}: this kind draws its origin and destination pairs with replacement; "
+            f"take method: poisson out of the spec's sample:"
+        )
+    # a tour's utilities are one row of every origin and destination pair, held in a few working copies
+    per_tour = 8 * O * J * (_WORKING_COPIES + (2 if spec.sample else 0))
+    parts = [
+        _choose(compiled, data, part, origins, orig.name, zones[zkey].dtype, J, spec, sample_draws, draws, pair_keys)
+        for part in step.row_chunks(choosers, per_tour)
+    ]
+    stranded = np.concatenate([p[5] for p in parts])
+    if stranded.size:
+        raise SpecError(f"{where}: {stranded.size} tours have no available pair, e.g. {stranded[:5].tolist()}")
+    ids, j, prob, logsum = (np.concatenate([p[i] for p in parts]) for i in range(4))
+    margin = np.concatenate([p[4] for p in parts]) if pair_keys is not None else None
+    n = len(ids)
     o, d = origins[j // J], alt_ids[j % J]
-    prob = P[np.arange(n), j]
 
     world = step.project.world
     world.link(links["origin"].id, ids, o)
@@ -162,6 +133,49 @@ def reads(model, options) -> dict[str, list[str]]:
 
 
 KIND = Kind(run=od, writes=writes, reads=reads)
+
+
+def _choose(compiled, data, choosers, origins, column, dtype, J, spec, sample_draws, draws, pair_keys) -> tuple:
+    """One chunk of tours chooses its pairs: (ids, chosen pair, its probability, logsum, margin,
+    the ids of tours with no available pair). Every draw is keyed by tour, so the choices are
+    the same for any chunk."""
+    O = len(origins)
+    at = [choosers.with_columns(pl.lit(o).cast(dtype).alias(column)) for o in origins]
+    ids = np.asarray(choosers[data.id_column(spec.choosers)].to_numpy()).astype(np.int64)
+    picks = None
+    if spec.sample:  # draw the pairs from every origin at once
+        sampler = compiled.submodels[SAMPLE_KEY]
+        Q = _softmax(np.hstack([sampler.bind(data, df, apply_filter=False).utilities() for df in at]))
+        k = min(spec.sample.size, Q.shape[1])
+        picks = (pick_counts(Q, sample_draws.uniform(ids, k)), Q)
+        del Q
+    U = np.empty((len(ids), O * J))
+    for i, df in enumerate(at):
+        cols = slice(i * J, (i + 1) * J)
+        if picks is None:
+            U[:, cols] = compiled.bind(data, df, apply_filter=False).utilities()
+        else:  # this origin's drawn pairs, for the tours that drew one
+            counts, prob = picks[0][:, cols], picks[1][:, cols]
+            rows = counts.any(axis=1)
+            U[:, cols] = -np.inf
+            if rows.any():
+                b = compiled.bind(
+                    data, df.filter(pl.Series(rows)), apply_filter=False, picks=(counts[rows], prob[rows])
+                )
+                U[rows, cols] = b.utilities()
+    del picks, at
+    stranded = ~np.isfinite(U).any(axis=1)
+    if stranded.any():
+        return ids, None, None, None, None, ids[stranded]
+    P = _softmax(U)
+    top = U.max(axis=1)
+    logsum = top + np.log(np.exp(U - top[:, None]).sum(axis=1))
+    margin = None
+    if pair_keys is not None:  # an error per tour and pair, keyed by the pair's origin and destination
+        j, margin = pick_with_errors(U, ids, pair_keys, draws)
+    else:
+        j = pick(P, draws.uniform(ids)[:, 0])
+    return ids, j, P[np.arange(len(ids)), j], logsum, margin, ids[:0]
 
 
 def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:

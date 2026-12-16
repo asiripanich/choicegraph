@@ -46,8 +46,10 @@ def accessibility(step, model, compiled):
     out = {key: table[key]}
     for alt in model.alternatives:
         one = replace(model, alternatives=(alt,), alternatives_from=zones)
-        values = CompiledModel(one, compiled.coefficients).bind(data, table).utilities()
-        out[alt.name] = np.log1p(values.sum(axis=1))
+        # in blocks of origin zones that fit the step's chunk_mb: zones x zones at once is the
+        # peak of a small run
+        each = CompiledModel(one, compiled.coefficients)
+        out[alt.name] = np.concatenate([np.log1p(b.utilities().sum(axis=1)) for b in step.chunks(each, data, table)])
     step.attach(zones, pl.DataFrame(out))
     return None
 

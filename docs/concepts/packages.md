@@ -53,8 +53,10 @@ another budget, and `chunk_mb: null` runs all the choosers at once. A model step
 its own `chunk_mb:` in the same way. Every draw is keyed by chooser, so the choices are
 the same for any chunk size. The budget covers a step's working arrays, not the tables,
 the skims or the results, and choosers that must be drawn together, such as a joint
-tour's party, stay in one chunk even when they go over it. Choices among entities
-(`run_entity`) and matches run in one go.
+tour's party, stay in one chunk even when they go over it. Choices among entities run in
+chunks too, except with `capacity:`, which balances every chooser at once; a match pairs
+each market at once. A step that binds every row at once says why in the `all_at_once`
+column of steps.csv.
 
 `log: reasons:` chooses whose reasons the choice log keeps for `explain`: `all`, a
 sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` (see
