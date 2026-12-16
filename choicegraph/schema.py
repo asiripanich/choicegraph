@@ -108,6 +108,11 @@ PROJECT = obj(
             }
         ),
         "chunk_mb": CHUNK_MB,
+        "skip_failed_households": described(
+            {"type": ["string", "integer"]},
+            "go on without households whose choosers have no available alternative: none (stop, the default), "
+            "a number of households, or a share of them such as 0.01%",
+        ),
         "method": described(
             {"enum": ["monte_carlo", "eet"]},
             "how micro choices are drawn: monte_carlo (the default) or eet, explicit error terms",

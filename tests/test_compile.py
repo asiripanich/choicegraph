@@ -184,7 +184,7 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
 
 def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():
     """trip_destination's return leg: logsum_inputs sets the sub-model's origin to each
-    zone, which its kernel with the origin varying scores; `choicegraph compile` lists both."""
+    zone, which its kernel with the origin varying computes; `choicegraph compile` lists both."""
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     back = compile_model(load_spec(SPECS / "tour_mode.yaml", name="back"))
     parent = compile_model(

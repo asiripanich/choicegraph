@@ -151,7 +151,7 @@ def test_the_trips_need_their_legs_hours(tmp_path):
         choicegraph.open(proj).simulate()
 
 
-def test_each_leg_splits_its_hours_as_the_spec_scores_them(tmp_path):
+def test_each_leg_splits_its_hours_as_the_spec_computes_them(tmp_path):
     # the hours before trip 2 count for (or against) it: it leaves as late (or early) as it can
     for sign, late in (("10", True), ("-10", False)):
         cg = choicegraph.open(make(tmp_path / sign, tdc=TDC.replace("0 * alt", f"{sign} * alt")))

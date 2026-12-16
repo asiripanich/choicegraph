@@ -64,6 +64,25 @@ it peaked at 0.76 GB, and at 0.38 GB with that cache off:
 MallocLargeCache=0 choicegraph run PROJECT
 ```
 
+### Memory that Polars has freed but not returned
+
+On Linux too, and on macOS as far as the wheel shows, the step table's memory counts memory
+that Polars' allocator (jemalloc) has freed but not yet given back to the system. At 50,000
+households about a third of the table's figure between steps is this slack, so the table
+overstates what a run holds. `benchmarks/memory/` reports what is really held, table by
+table. The slack does not raise the run's peak.
+
+Setting the variable before Python starts makes jemalloc return it at once:
+
+```bash
+_RJEM_MALLOC_CONF=dirty_decay_ms:0,muzzy_decay_ms:0 choicegraph run PROJECT
+```
+
+At 50,000 households this took memory at `trip_modes` from 1.25 to 0.86 GB, for about 7%
+more run time, and it did not lower the peak. It is worth it only when several scenarios
+share a machine that is short of memory. choicegraph does not set it. The effect on macOS
+has not been measured.
+
 ### How it was measured
 
 - **Machine:** Intel Xeon (model 173) at 2.3 GHz, 4 vCPU, 15.6 GB RAM, no swap,

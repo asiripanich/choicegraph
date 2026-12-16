@@ -161,7 +161,7 @@ def _engine(model, ctx, rows=None, drawn=None):
     bound = BoundModel(model, ctx, tours if rows is None else tours[rows], build=False)
     if drawn is not None:
         bound._hold_drawn(drawn)
-    bound._score()
+    bound._compute_utilities()
     return bound
 
 
@@ -309,11 +309,11 @@ def test_text_compared_across_chooser_and_alternative_is_a_given_once_the_data_s
     plan = plan_utilities(model.spec)  # the spec alone cannot know that both are text
     assert plan.givens == []
     with pytest.raises(TextValue) as shown:
-        utility_data(plan, _engine_unscored(model, ctx))
+        utility_data(plan, _engine_uncomputed(model, ctx))
     assert "chooser.kind" in str(shown.value)
     again = plan_utilities(model.spec, shown.value.keys)  # the comparison is a given now
     assert [ast_text(t) for t in again.givens] == ["chooser.kind == alt.cat"] and again.rows == []
-    utility_data(again, _engine_unscored(model, ctx))
+    utility_data(again, _engine_uncomputed(model, ctx))
 
 
 def test_a_string_in_a_comparison_with_a_mixed_value_is_a_given():
@@ -322,7 +322,7 @@ def test_a_string_in_a_comparison_with_a_mixed_value_is_a_given():
     assert plan.terms[0][1][0] == "mul"
 
 
-def _engine_unscored(model, ctx):
+def _engine_uncomputed(model, ctx):
     return BoundModel(model, ctx, ctx.table("tours"), build=False)
 
 
@@ -389,7 +389,7 @@ def test_a_table_that_is_not_zones_has_values_per_row_and_no_skims(ctx):
 def test_the_matrices_are_the_skims_own_and_one_part_is_made_for_each_pair_of_periods(ctx):
     model = _model(["p.b * (od.dist + do.dist)"])
     plan = plan_utilities(model.spec)
-    data = utility_data(plan, _engine_unscored(model, ctx))
+    data = utility_data(plan, _engine_uncomputed(model, ctx))
     tours = ctx.table("tours")
     pairs = {(p, b) for p, b in zip(tours["period"].to_list(), tours["back_period"].to_list())}
     assert len(data.parts) == len(pairs) > 1
@@ -405,7 +405,7 @@ def test_the_matrices_are_the_skims_own_and_one_part_is_made_for_each_pair_of_pe
 def test_coefficients_are_apart_from_the_data(ctx):
     model = _model(["p.b * dest.jobs", "p.c * od.dist"])
     plan = plan_utilities(model.spec)
-    bound = _engine_unscored(model, ctx)
+    bound = _engine_uncomputed(model, ctx)
     data = utility_data(plan, bound)
     other = compile_model(model.spec, {**COEFS, "b": 9.0, "c": 4.0})
     changed = utility_coefficients(plan, other, bound)
@@ -432,7 +432,7 @@ def test_coefficients_indexed_by_data_have_a_row_for_each_value(ctx):
 def test_a_changed_parameter_inside_an_expression_refreshes_only_the_values_that_read_it(ctx):
     model = _model(["log(1 + p.size * dest.jobs * chooser.x ** 2)", "p.b * dest.jobs", "p.c * od.dist"])
     plan = plan_utilities(model.spec)
-    bound = _engine_unscored(model, ctx)
+    bound = _engine_uncomputed(model, ctx)
     data = utility_data(plan, bound)
     other = compile_model(model.spec, {**COEFS, "size": 2.5, "b": 1.0})
     now = BoundModel(other, ctx, ctx.table("tours"), build=False)
@@ -453,7 +453,7 @@ def test_a_via_end_with_no_zone_is_minus_one_and_a_missing_zone_elsewhere_is_an_
     model = _model(["p.b * vd.asym", "p.c * od.dist"])
     plan = plan_utilities(model.spec)
     assert plan.ends == ["via", "orig"]
-    data = utility_data(plan, _engine_unscored(model, ctx))
+    data = utility_data(plan, _engine_uncomputed(model, ctx))
     no_lot = np.isnan(ctx.table("tours")["via"].to_numpy())
     assert no_lot.any() and (data.ends[no_lot, 0] == -1).all() and (data.ends[~no_lot, 0] >= 0).all()
     assert (data.ends[:, 1] >= 0).all()

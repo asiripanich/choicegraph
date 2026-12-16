@@ -7,9 +7,9 @@ out leaves at the tour's start and the last trip out `leg_duration` hours later;
 first trip back leaves `leg_duration` hours before the tour's end and the last at its
 end. A leg with trips in between splits its hours into one part per trip but the last:
 the first part is the time before the second trip leaves, each next part the hours at
-the stop before the next trip. The spec scores each trip in between (its filter: picks
+the stop before the next trip. The spec computes utilities for each trip in between (its filter: picks
 them) for every number of hours at the stop before it, among a grid of
-stop_time_duration values; a split scores the sum of its trips' utilities. Each leg
+stop_time_duration values; a split's utility is the sum of its trips' utilities. Each leg
 draws one split, and each trip leaves when the stops before it on the leg are done.
 
 As in ActivitySim, the splits of a leg are ordered by their name (the parts joined by "_",

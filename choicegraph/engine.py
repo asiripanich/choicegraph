@@ -32,6 +32,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
+from .no_alternative import NoAlternative, diagnose
 from .rng import (
     PARALLEL_PICK_MIN,
     NestKeys,
@@ -61,15 +62,15 @@ from .spec import (
     prune,
 )
 from .expressions import apply_numpy
-from .kernel_report import given, refused, scored
+from .kernel_report import computed, given, refused
 from .logsum_plan import varies_for
 from .twozone import TwoZoneSkims
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
 
-KERNEL_ROWS = 2**18  # rows a logsum kernel scores at once for rows with their own destination
-LOGSUM_ROWS = 2**15  # rows a logsum sub-model scores at once: bounds its memory, changes no result
+KERNEL_ROWS = 2**18  # rows a logsum kernel computes utilities for at once for rows with their own destination
+LOGSUM_ROWS = 2**15  # rows a logsum sub-model computes utilities for at once: bounds its memory, changes no result
 # chooser and zone pairs from which a location model's logsums run in the compiled kernel
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
 KERNEL_MIN_PAIRS = 4096
@@ -77,7 +78,9 @@ KERNEL_MIN_PAIRS = 4096
 # from a compiled kernel (utility_plan, utility_numba). Fewer are quicker in NumPy.
 UTILITY_KERNEL_MIN_CELLS = 2**16
 SAMPLE_FUSED_ROWS = 1 << 15  # groups of like choosers the sample kernel draws for at a time: its memory is theirs
-SAMPLE_BLOCK_MB = 128  # working memory of the sample model, which scores every zone for a block of choosers
+SAMPLE_BLOCK_MB = (
+    128  # working memory of the sample model, which computes utilities for every zone for a block of choosers
+)
 # the sample model's rows kept from one chunk of choosers to the next (keeping_sample_rows)
 _SAMPLE_ROWS: ContextVar[dict | None] = ContextVar("sample_rows", default=None)
 
@@ -87,7 +90,7 @@ def keeping_sample_rows():
     """Inside, a model run in chunks keeps the rows its sample model worked out: the
     probabilities of every zone for one group of like choosers (the same home zone and
     segment, say). A later chunk with choosers of that group draws from the row kept, so
-    the sample model scores a group once in the run, not once in each chunk. Only for one
+    the sample model computes utilities for a group once in the run, not once in each chunk. Only for one
     model on one set of data and shadow prices; it keeps up to SAMPLE_BLOCK_MB."""
     token = _SAMPLE_ROWS.set({})
     try:
@@ -464,6 +467,7 @@ class CompiledModel:
         picks: tuple[np.ndarray, np.ndarray] | None = None,
         sample_method: str | None = None,
         terms: bool = True,
+        skip_stranded: bool = False,
     ) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
@@ -474,8 +478,10 @@ class CompiledModel:
         that samples over more than one model run, such as origin-destination pairs.
         sample_method is how a spec whose sample: names no method draws (replacement
         when left out). terms=False is the caller's promise never to ask this bind for the
-        value of a term (reasons, the design array, a rescore): the utilities of a model over
-        an alternatives table then come from a compiled kernel, which makes none of them."""
+        value of a term (reasons, the design array, a recompute): the utilities of a model over
+        an alternatives table then come from a compiled kernel, which makes none of them.
+        skip_stranded: choosers with no available alternative do not stop the bind; the error
+        that would have stopped it is kept as `stranded_error`, for the caller to drop them."""
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
         if problems:
@@ -483,7 +489,16 @@ class CompiledModel:
         if self.spec.filter is not None and apply_filter:
             df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
         bound = BoundModel(
-            self, ctx, df, unit=unit, draws=draws, picks=picks, shadow=shadow, sample_method=sample_method, terms=terms
+            self,
+            ctx,
+            df,
+            unit=unit,
+            draws=draws,
+            picks=picks,
+            shadow=shadow,
+            sample_method=sample_method,
+            terms=terms,
+            skip_stranded=skip_stranded,
         )
         return bound.with_shadow(shadow) if shadow is not None else bound
 
@@ -527,7 +542,7 @@ class CompiledModel:
         """`utility_kernel` for the kernel that draws the sample of a sample model: the
         utilities over every zone, their probabilities and the draws, in one pass. A model
         whose utilities read a sub-model's logsum or a timetable has none: the engine works
-        those out, and it scores such a model with the utility kernel."""
+        those out, and it computes such a model with the utility kernel."""
         return self._kernel("sample")
 
     def _kernel(self, kind: str) -> tuple | str:
@@ -560,7 +575,7 @@ class CompiledModel:
         compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
         to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
         None when the model or the data has no kernel (logsum_plan says which), and the
-        caller scores it with NumPy."""
+        caller computes its utilities with NumPy."""
         from .logsum_plan import NotPlanned, inputs, plan_logsums
 
         kernels = self.__dict__.setdefault("_logsum_kernels", {})
@@ -590,7 +605,7 @@ class CompiledModel:
             raise DataError(
                 f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
             )
-        scored(self.spec.name, len(row), kernel=True)
+        computed(self.spec.name, len(row), kernel=True)
         return out
 
 
@@ -777,8 +792,9 @@ class BoundModel:
         shadow: ShadowPrices | None = None,
         sample_method: str | None = None,
         terms: bool = True,
+        skip_stranded: bool = False,
     ):
-        """terms: whether the value of a term may be asked for (see CompiledModel.bind).
+        """skip_stranded: see CompiledModel.bind. terms: whether the value of a term may be asked for (see CompiledModel.bind).
         shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
         whose sample spec carries the same shadow price terms; with_shadow adds them
         to this model's own utilities."""
@@ -796,6 +812,8 @@ class BoundModel:
         self._draws = draws  # kept so explain can draw one chooser's sample again
         self._sample_method = sample_method
         self.terms = terms
+        self._skip_stranded = skip_stranded
+        self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None
@@ -823,30 +841,30 @@ class BoundModel:
             elif self.spec.sample:
                 self._draw_sample(draws, unit, shadow)
             self._warm_skims()
-            self._score()
+            self._compute_utilities()
 
-    def _score(self) -> None:
+    def _compute_utilities(self) -> None:
         """Sum the terms into utilities (fixed, avail, and the linear part utilities() adds)."""
         self.fixed, self.avail = self._accumulate()
         check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
         stranded = ~self.avail.any(axis=1)
         # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
         if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
-            raise DataError(
-                f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
-                f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}"
-            )
+            error = diagnose(self, stranded)
+            if not self._skip_stranded:
+                raise error
+            self.stranded_error = error
 
-    def rescored(self, compiled: CompiledModel, changed: set[str]) -> "BoundModel":
+    def recomputed(self, compiled: CompiledModel, changed: set[str]) -> "BoundModel":
         """This bind with other coefficients: the same choosers and data, and every value
         worked out from data alone kept. changed names the parameters whose values differ;
         what read one of them (a term that has a parameter inside it, a coefficient, a
         parameter lookup) is worked out again, and the utilities are summed again.
         The spec's terms must be those of this bind's own spec (same alternatives, terms and
         coefficient keys): a blank cell filled or emptied changes them, and needs a new bind."""
-        self._needs_terms("rescored")
+        self._needs_terms("recomputed")
         if self.spec.alternatives_from or self.compiled.submodels or self.shadow is not None:
-            raise SpecError(f"{self.spec.name}: only a model with named alternatives and no sub-models is rescored")
+            raise SpecError(f"{self.spec.name}: only a model with named alternatives and no sub-models is recomputed")
         terms = {t.expr.value_key: t.expr.params for a in self.spec.alternatives for t in a.terms}
         effective = {k: e.params for k, e in self.spec.effective.items()}
 
@@ -869,12 +887,12 @@ class BoundModel:
         new.compiled, new.spec = compiled, compiled.spec
         new._cache = {k: v for k, v in self._cache.items() if not stale(k)}
         new._U0 = None
-        new._score()
+        new._compute_utilities()
         return new
 
     @property
     def kept_mb(self) -> float:
-        """Megabytes of term values this bind keeps, which rescored reuses."""
+        """Megabytes of term values this bind keeps, which recomputed reuses."""
         held: dict[int, int] = {}  # a term seen through broadcast_to is the memory of what it broadcasts
         for k, v in self._cache.items():
             if k[0] == "term" and isinstance(v, np.ndarray):
@@ -909,7 +927,7 @@ class BoundModel:
         if isinstance(self.ctx.skims, TwoZoneSkims) and self.spec.alternatives_from == self.ctx.zones:
             from . import zonesample
 
-            # a Poisson sample draws every zone on its own, so it scores every small zone
+            # a Poisson sample draws every zone on its own, so it computes utilities for every small zone
             parts = (
                 "a Poisson sample draws each zone on its own"
                 if poisson
@@ -921,13 +939,13 @@ class BoundModel:
                 self.picks, self.pick_prob = drawn.counts, drawn.prob
                 return
             warnings.warn(
-                f"{self.spec.name}: its sample model {sampler.spec.name} scores all {self.J} zones for every "
+                f"{self.spec.name}: its sample model {sampler.spec.name} computes utilities for all {self.J} zones for every "
                 f"chooser, not the large zones: {parts}",
                 stacklevel=2,
             )
-        # the sample model scores every zone, but only once for the choosers it scores alike,
+        # the sample model computes utilities for every zone, but only once for the choosers that get the same utilities,
         # a block of them at a time; the model itself then holds only the zones drawn
-        group, first, names = self._scored_alike(sampler, shadow)
+        group, first, names = self._computed_alike(sampler, shadow)
         found = _SAMPLE_ROWS.get()
         shared = found is not None and names is not None
         kept: dict = found if found is not None else {}
@@ -1001,13 +1019,13 @@ class BoundModel:
         ends: np.ndarray,
         cap: bool,
     ) -> list[tuple[np.ndarray, ...]] | None:
-        """The sample, from the compiled kernel that scores the sample model over every zone and
+        """The sample, from the compiled kernel that computes the sample model over every zone and
         draws in the same pass (utility_numba.sample_kernel): for each block of groups of like
         choosers, (their rows, the zones drawn, how many times each and its probability), which is
         what `sample_rows` gives for the probabilities of the same zones. Nothing of size
         (choosers, zones) is held, and a group's utilities are worked out once for all its choosers.
         None when the sample model has no such kernel, there are too few cells to pay, or the data
-        has none (the caller scores it as before, which tells the run why)."""
+        has none (the caller computes it as before, which tells the run why)."""
         assert self.spec.sample is not None
         if len(first) * self.J < UTILITY_KERNEL_MIN_CELLS or not sampler.spec.alternatives_from:
             return None
@@ -1041,16 +1059,16 @@ class BoundModel:
                     f"alternative, e.g. ids {sb.ids[stranded][:5].tolist()}"
                 )
             blocks.append((rows, at, counts, prob))
-        scored(sampler.spec.name, len(first) * self.J, kernel=True)
+        computed(sampler.spec.name, len(first) * self.J, kernel=True)
         return blocks
 
-    def _scored_alike(
+    def _computed_alike(
         self, sampler: CompiledModel, shadow: ShadowPrices | None
     ) -> tuple[np.ndarray, np.ndarray, list[tuple] | None]:
-        """The choosers the sample model scores alike, those with the same value of every
+        """The choosers that get the same utilities from the sample model, those with the same value of every
         chooser column it reads (and the same shadow price segment): (each chooser's
         group, one chooser of each group, each group's values, which name it in any
-        chunk of choosers). A sample model that reads a logsum or a timetable scores each
+        chunk of choosers). A sample model that reads a logsum or a timetable computes utilities for each
         chooser on their own, and its groups have no names."""
         pre = BoundModel(sampler, self.ctx, self.choosers, build=False, unit=self.unit)
         columns = [] if shadow is None else [shadow.segment_codes(self.shadow_segments())]
@@ -1079,7 +1097,7 @@ class BoundModel:
     def _rows(self, first: int, last: int) -> "BoundModel":
         """A view of choosers first..last of this bind, for evaluating references to their data:
         it shares everything else and has a cache of its own (its values are those of these
-        choosers only). It is not scored."""
+        choosers only). Its utilities are not computed."""
         view = copy.copy(self)
         view.choosers, view.ids, view.n = self.choosers[first:last], self.ids[first:last], last - first
         view._cache = {}
@@ -1261,7 +1279,7 @@ class BoundModel:
     def _logsums_in_blocks(self, sub, n: int, rows_of, unit: str | None = None) -> np.ndarray:
         """Logsums of n rows of a sub-model, a block at a time; rows_of(slice) makes the rows.
         Each row is a pair of itself and its own od.dest, so the sub-model's compiled kernel
-        scores a block of KERNEL_ROWS when it has one; NumPy scores the rest."""
+        computes utilities for a block of KERNEL_ROWS when it has one; NumPy computes utilities for the rest."""
         out = np.empty(n)
         dest = sub.spec.od.get("dest")
         by_kernel = n >= KERNEL_MIN_PAIRS and isinstance(dest, Ref) and dest.ns == "chooser"
@@ -1271,12 +1289,14 @@ class BoundModel:
             frame = rows_of(part)
             if by_kernel and frame.height >= KERNEL_MIN_PAIRS and dest.name in frame.columns:
                 zone_ids, zone = np.unique(frame[dest.name].to_numpy(), return_inverse=True)
-                scores = sub.kernel_logsums(self.ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit)
-                if scores is not None:
-                    out[part] = scores
+                logsums = sub.kernel_logsums(
+                    self.ctx, frame, np.arange(frame.height), zone_ids, zone.ravel(), unit=unit
+                )
+                if logsums is not None:
+                    out[part] = logsums
                     continue
                 by_kernel = False  # the model or the data has none: NumPy for the rest
-            scored(sub.spec.name, frame.height, kernel=False)
+            computed(sub.spec.name, frame.height, kernel=False)
             for j in range(0, frame.height, LOGSUM_ROWS):
                 out[part.start + j : part.start + min(j + LOGSUM_ROWS, frame.height)] = sub.bind(
                     self.ctx, frame.slice(j, LOGSUM_ROWS), apply_filter=False, unit=unit
@@ -1298,7 +1318,7 @@ class BoundModel:
         fixed = {col: v for col, v in given.items() if not isinstance(v, Ref)}
         choosers = self.choosers.with_columns(pl.lit(v).alias(col) for col, v in fixed.items())
         if not template:
-            scored(sub.spec.name, choosers.height, kernel=False)
+            computed(sub.spec.name, choosers.height, kernel=False)
             return sub.bind(self.ctx, choosers, apply_filter=False, unit=self.spec.choosers).logsums()
         if inputs:  # logsum per alternative attributes
             return self._submodel_logsum_by_inputs(sub, inputs, choosers)
@@ -1309,19 +1329,19 @@ class BoundModel:
             rows, cols = np.nonzero(self.picks)
             out = np.zeros((self.n, self.J))
             if rows.size:
-                scores = self._kernel_logsums(sub, choosers, rows, cols)
-                if scores is None:
+                logsums = self._kernel_logsums(sub, choosers, rows, cols)
+                if logsums is None:
                     pairs = lambda s: choosers[rows[s]].with_columns(
                         pl.Series(dest.name, self._ids_at(rows[s], cols[s]))
                     )
-                    scores = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
-                out[rows, cols] = scores
+                    logsums = self._logsums_in_blocks(sub, rows.size, pairs, self.spec.choosers)
+                out[rows, cols] = logsums
             return out
         if self.drawn is None:
             pair = np.arange(self.n * self.J)
-            scores = self._kernel_logsums(sub, choosers, pair // self.J, pair % self.J)
-            if scores is not None:
-                return scores.reshape(self.n, self.J)
+            logsums = self._kernel_logsums(sub, choosers, pair // self.J, pair % self.J)
+            if logsums is not None:
+                return logsums.reshape(self.n, self.J)
 
         def every(s: slice) -> pl.DataFrame:
             pair = np.arange(s.start, s.stop)
@@ -1352,11 +1372,11 @@ class BoundModel:
             ):
                 # the zone is the sub-model's origin: its kernel with the origin varying
                 zone = self.drawn[rows, cols] if self.drawn is not None else cols
-                scores = sub.kernel_logsums(
+                logsums = sub.kernel_logsums(
                     self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers, varies="orig"
                 )
-                if scores is not None:
-                    out[rows, cols] = scores
+                if logsums is not None:
+                    out[rows, cols] = logsums
                     return out
             if rows.size:
                 base = choosers.drop([c for c in inputs if c in choosers.columns])
@@ -1433,13 +1453,13 @@ class BoundModel:
 
     def _accumulate(self):
         """(fixed, available), with the utilities summed term by term into self._linear."""
-        scored_by_kernel = self._kernel_utilities()
-        if scored_by_kernel is not None:
-            linear, fixed, avail = scored_by_kernel
+        from_kernel = self._kernel_utilities()
+        if from_kernel is not None:
+            linear, fixed, avail = from_kernel
         else:
             linear, fixed, avail = self._numpy_utilities()
             if self.spec.alternatives_from:
-                scored(self.spec.name, self.n * self.J, kernel=False)
+                computed(self.spec.name, self.n * self.J, kernel=False)
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
             avail &= self.picks > 0
             if self.corrected:
@@ -1498,7 +1518,7 @@ class BoundModel:
 
     def _kernel_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """(linear, fixed, available) from the compiled kernel of a model over an alternatives
-        table, or None for NumPy to score: the bind may be asked for term values, it is too
+        table, or None for NumPy to compute: the bind may be asked for term values, it is too
         small to pay, or the model or its data has no kernel (utility_plan says which; the
         run is told, and kernels=require makes it an error)."""
         cells = self.n * self.J
@@ -1514,14 +1534,14 @@ class BoundModel:
         fixed = np.empty((self.n, self.J))
         avail = np.empty((self.n, self.J), dtype=bool)
         run(inputs, linear, fixed, avail)
-        scored(self.spec.name, cells, kernel=True)
+        computed(self.spec.name, cells, kernel=True)
         return linear, fixed, avail
 
     def _needs_terms(self, what: str) -> None:
         if not self.terms:
             raise SpecError(
                 f"{self.spec.name}: {what} needs the value of each term, and this bind was made without "
-                f"them (terms=False, so that a compiled kernel can score it); bind again with terms"
+                f"them (terms=False, so that a compiled kernel can compute utilities for it); bind again with terms"
             )
 
     @functools.cached_property

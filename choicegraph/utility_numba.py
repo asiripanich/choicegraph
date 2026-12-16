@@ -256,7 +256,7 @@ class _Writer(ValueWriter):
         return f"(np.float64(S[{leg}][{cell}]) if ({x} >= 0 and {y} >= 0) else np.nan)"
 
     def body(self, finish: Callable[[str, str], list[str]], miss: list[str]) -> list[str]:
-        """The lines that score one cell: `finish(linear, fixed)` says what to do with an
+        """The lines that compute one cell: `finish(linear, fixed)` says what to do with an
         available alternative's two sums, `miss` with one that is not."""
         plan = self.plan
         ok = None if plan.available is None else self.code(plan.available)[0]
@@ -617,7 +617,7 @@ def sample_kernel(plan: UtilityPlan) -> Callable:
     The choosers of `inputs` are one of each group of like choosers, group g's like choosers
     being the rows mstart[g]:mstart[g + 1] of `uniform` (their draws, in the engine's order)
     and of the results. `cap` is `sample.cap_at_available` and `limit` the spec's sample size.
-    The plan has no givens: a sample model that reads a logsum is scored by the utility kernel."""
+    The plan has no givens: a sample model that reads a logsum is computed by the utility kernel."""
     assert not plan.givens
     text = sample_source(plan)
     compiled, name = logsum_numba._load(text, "sample"), logsum_numba._name(text)

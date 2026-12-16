@@ -126,3 +126,23 @@ def test_with_names_the_two_steps(tmp_path):
     proj = make(tmp_path / "b", steps=STEPS.replace(", max_iterations: {tries}", ", retries: 2"))
     with pytest.raises(SpecError, match="with: takes purpose and destination"):
         run(proj)
+
+
+def test_the_world_is_written_once_however_many_tries_there_are(tmp_path, monkeypatch):
+    from choicegraph.core.store import World
+
+    def writes(tries):
+        count = {"n": 0}
+        for name in ("link", "update", "remove"):
+            real = getattr(World, name)
+
+            def counted(self, *a, _real=real, **k):
+                count["n"] += 1
+                return _real(self, *a, **k)
+
+            monkeypatch.setattr(World, name, counted)
+        run(make(tmp_path / str(tries), tries=tries))
+        monkeypatch.undo()
+        return count["n"]
+
+    assert writes(2) == writes(5)  # each try used to write its purposes, zones, origins and failed flags

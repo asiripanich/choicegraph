@@ -1,4 +1,4 @@
-"""cg.model(name): one model scored on the tables as they stand, and run_until to stop before it."""
+"""cg.model(name): one model computed on the tables as they stand, and run_until to stop before it."""
 
 from pathlib import Path
 

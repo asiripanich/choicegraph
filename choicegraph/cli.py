@@ -117,7 +117,7 @@ def cmd_compile(args) -> int:
         print(f"stopped: {exc}")
         return 1
     for model, why in refused.items():
-        print(f"  {model}: no kernel plan, so NumPy scores it: {why}")
+        print(f"  {model}: no kernel plan, so NumPy computes its utilities: {why}")
     if not kernels:
         print(f"{project.decl.name}: no model has a kernel to compile")
         return 0
@@ -216,8 +216,10 @@ def cmd_run(args) -> int:
             print(f"stopped: {exc}")
             return 1
         problems = describe(folder, None).problems
+        graph = None
     else:
-        problems = describe(args.project, _packages(args.packages)).problems
+        graph = describe(args.project, _packages(args.packages))
+        problems = graph.problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
@@ -241,6 +243,8 @@ def cmd_run(args) -> int:
                 run_dir=args.out,
                 **_pairs(args.option, "--option"),
             )
+            if graph is not None:
+                project.graph = graph  # the run's cache keeps the columns this describes later steps read
             if args.out and project.outputs.saved_run:
                 project.log.stream_to(Path(args.out) / "log")
             else:
@@ -267,6 +271,12 @@ def cmd_run(args) -> int:
         peak = memory().peak
         held = "" if peak is None else f", {peak / 1e9:.2f} GB peak"
         print(f"done in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows{held}")
+        if project.skip.skipped:
+            n = project.skip.summary()
+            print(
+                f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative: "
+                f"{project.run_dir / 'skipped_households.parquet'}"
+            )
         if not args.quiet:
             print(f"slowest: {project.progress.slowest()}")
         if args.until:
@@ -311,7 +321,8 @@ def cmd_explain(args) -> int:
         return 1
     if args.analytic and args.where:
         print(
-            "--analytic scores every chooser the run logged; group them with --by instead of --where", file=sys.stderr
+            "--analytic computes utilities for every chooser the run logged; group them with --by instead of --where",
+            file=sys.stderr,
         )
         return 1
     filters = {"model": args.model, **_pairs(args.where, "--where")}

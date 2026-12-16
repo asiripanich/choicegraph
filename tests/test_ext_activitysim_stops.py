@@ -116,3 +116,30 @@ def test_stops_keep_the_margin_of_error_term_choices(tmp_path):
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "trip_destination")
     assert log.height and log["margin"].null_count() == 0
+
+
+def test_a_derived_column_that_reads_the_origin_is_worked_out_again_for_each_round(tmp_path):
+    root = make(tmp_path)
+    pkg = root / "packages" / "travel"
+    entities = pkg / "entities.yaml"
+    entities.write_text(
+        entities.read_text()
+        .replace("attrs: [open]", "attrs: [open, base]")
+        .replace("    links:", "    derived: {origin_base: origin.base}\n    links:")
+    )
+    data = root / "data.py"
+    data.write_text(
+        data.read_text().replace(
+            '"open": [True, True, True, True, True, True]',
+            '"open": [True, True, True, True, True, True], "base": [True, False, True, True, True, True]',
+        )
+    )
+    spec = pkg / "models" / "td.yaml"
+    spec.write_text(spec.read_text().replace("and dest.open", "and dest.open and chooser.origin_base"))
+    cg = choicegraph.open(root)
+    cg.simulate()
+    t = trips(cg)
+    # trip 11 goes to zone 2, a zone with no base: trip 12 starts there, so it finds none
+    # (read from its first origin, zone 6, it would have gone on to zone 3)
+    assert t["origin"].to_list() == [1, 2, 2, 4, 5]
+    assert t["failed"].to_list() == [False, True, False, False, False]

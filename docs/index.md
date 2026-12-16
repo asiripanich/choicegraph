@@ -1,21 +1,37 @@
 # choicegraph
 
-choicegraph is a discrete choice simulation framework for transport models. You
-describe the model system in YAML, keep the estimated numbers in CSV, and run, check,
-draw and explain it with one command. The usual run is one year, repeated between
-demand and supply until they agree.
-
-It aims to be easier to write and read than ActivitySim-style tooling, faster,
-lighter on memory, and simple for AI tools to work with, because every model is a
-small declarative file with nothing hidden in code.
+choicegraph runs a travel model system written as YAML specs and CSV coefficients. The
+usual run is one model year: the demand models and a road assignment repeat until trips
+settle. It aims to beat ActivitySim on speed, on memory, and on how easy a model is to
+read and check.
 
 :::{note}
-choicegraph is an **alpha**. Names and file formats still change between releases,
-with no backward compatibility and no aliases. Pages mark features that are
-designed but not built yet.
+choicegraph is an **alpha**. Names and file formats still change, with no backward
+compatibility. [Status](status.md) says what works today.
 :::
 
-## What it does
+## How a run flows
+
+```{raw} html
+:file: _generated/showcase/run-flow.html
+```
+
+You write the files at the top. Inside the year, the highlighted box does the work: each
+model step reads the world and the shared skims, and every choice lands in one log. Road
+assignment turns the trips into new skims, and the year runs again until trips settle.
+
+## Where to go
+
+| You want to | Start at |
+| --- | --- |
+| run something now | [Run an example](quickstart.md) |
+| know what works today | [Status](status.md) |
+| write or change a model | [Writing a model](models/index.md) |
+| understand the ideas | [Concepts](concepts/index.md) |
+| change choicegraph's own code | [Developer guide](develop/index.md) |
+
+<details>
+<summary>What it does, feature by feature</summary>
 
 - **Models in YAML:** multinomial and nested logit, destination and entity choice,
   group choices such as daily activity patterns, and scheduling, all in one spec
@@ -29,17 +45,26 @@ designed but not built yet.
   weighted population segments that receive choice shares.
 - **A fast skim store:** float32 matrices, memory-mapped and shared by every process
   on a machine, with only the matrices a model uses read from disk.
-- **A command line:** `lint`, `graph`, `run` and `explain`.
+- **A command line:** `lint`, `graph`, `compile`, `run` and `explain`.
 - **Land use and demography too:** they share one data model with travel, so a project
   that needs them can [run over many years](quickstart.md#many-years).
 
-## How you work with it
+</details>
+
+<details>
+<summary>The four commands you use most</summary>
 
 ```{raw} html
 :file: _generated/showcase/workflow.html
 ```
 
-A one-year run repeats its demand models and its assignment:
+`lint` and `graph` read only the YAML, so they answer at once. `explain` reads only the
+saved run. [Run an example](quickstart.md) shows each with its real output.
+
+</details>
+
+<details>
+<summary>The demand and supply loop, step by step</summary>
 
 ```{raw} html
 :file: _generated/showcase/loop.html
@@ -52,14 +77,7 @@ example project, run when these docs were built:
 :file: _generated/showcase/convergence.html
 ```
 
-[Run the example](quickstart.md) shows every step with its real output.
-
-## Where to start
-
-- [Install](install.md) and [run an example](quickstart.md).
-- Read the [concepts](concepts/index.md) for the ideas everything else builds on.
-- [Write a model](models/index.md) in YAML.
-- Look up a [command](cli.md) or the [Python API](api/index.md).
+</details>
 
 ```{toctree}
 :hidden:
@@ -67,11 +85,12 @@ example project, run when these docs were built:
 
 install
 quickstart
+status
 ```
 
 ```{toctree}
 :hidden:
-:caption: Guide
+:caption: User guide
 
 concepts/index
 models/index
@@ -88,6 +107,15 @@ performance
 extensions/activitysim/index
 extensions/demography
 extensions/aequilibrae
+```
+
+```{toctree}
+:hidden:
+:caption: Developer guide
+
+develop/index
+develop/kernels
+develop/workflow
 ```
 
 ```{toctree}

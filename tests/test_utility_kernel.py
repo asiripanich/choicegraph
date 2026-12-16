@@ -54,11 +54,11 @@ def plain(monkeypatch):
 
 
 def _bind(model, ctx, terms, drawn=None):
-    """The model on every tour, scored with or without term values, on all rows or the rows `drawn`."""
+    """The model on every tour, computed with or without term values, on all rows or the rows `drawn`."""
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=terms)
     if drawn is not None:
         bound._hold_drawn(drawn)
-    bound._score()
+    bound._compute_utilities()
     return bound
 
 
@@ -159,7 +159,7 @@ def test_the_kernel_is_used_only_by_a_bind_that_promised_no_terms_and_is_big_eno
     monkeypatch.setattr(engine.BoundModel, "_kernel_utilities", lambda self: ran.append(real(self)) or ran[-1])
     with collecting() as report:
         _bind(model, ctx, True)
-    assert ran[-1] is None  # a bind that may be asked for terms is scored in NumPy
+    assert ran[-1] is None  # a bind that may be asked for terms has its utilities computed in NumPy
     assert (report.engine, report.kernel) == ("numpy", {})
     with collecting() as report:
         _bind(model, ctx, False)
@@ -178,7 +178,7 @@ def test_a_model_the_plan_refuses_falls_back_to_numpy(ctx, plain, monkeypatch):
     model = compile_model(_dest([*PLACE, "p.theta * dest.jobs"]), {"b_dist": -0.3, "theta": 0.6})
     assert model.utility_kernel() == "a term nobody can read"  # the reason, not a kernel
     with collecting() as report:
-        bound = model.bind(ctx, terms=False)  # NumPy scores it, and the run is told why
+        bound = model.bind(ctx, terms=False)  # NumPy computes its utilities, and the run is told why
     assert np.allclose(bound.probabilities(), model.bind(ctx).probabilities())
     assert (report.engine, report.numpy["place"], report.kernel) == ("numpy", 40 * 8, {})
     assert "nobody can read" in report.why["place"]
@@ -214,8 +214,8 @@ def test_a_bind_without_terms_refuses_what_needs_them(ctx):
         bound.contrasts(P, np.array([0, 1]), np.array([0, 1]))
     with pytest.raises(SpecError, match="the design array"):
         _ = bound.X
-    with pytest.raises(SpecError, match="rescored"):
-        bound.rescored(model, set())
+    with pytest.raises(SpecError, match="recomputed"):
+        bound.recomputed(model, set())
     assert bound.contrasts(P, np.array([], dtype=np.int64), np.array([], dtype=np.int64)) == {}  # nothing explained
     again = model.bind(ctx)
     assert again.contrasts(P, np.array([0, 1]), np.array([0, 1]))  # with terms, as before
@@ -262,7 +262,7 @@ def _project(tmp_path):
     (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/place.yaml\n    link: work_zone\n")
 
 
-def test_a_chunk_with_a_kept_chooser_is_scored_with_terms_and_the_choices_do_not_change(tmp_path, plain, monkeypatch):
+def test_a_chunk_with_a_kept_chooser_is_computed_with_terms_and_the_choices_do_not_change(tmp_path, plain, monkeypatch):
     _project(tmp_path)
     binds = []
     real = BoundModel.__init__
@@ -358,7 +358,7 @@ def test_a_logsum_given_reaches_the_kernel_as_a_slice_of_the_binds_own_array(ctx
     assert np.shares_memory(block, whole) and np.array_equal(block, whole[5:12])
 
 
-def test_a_model_with_a_logsum_given_scores_in_a_kernel_under_require(ctx, plain):
+def test_a_model_with_a_logsum_given_computes_in_a_kernel_under_require(ctx, plain):
     model = _logsum_model()
     with collecting(require=True) as report:
         model.bind(ctx, terms=False)
@@ -603,8 +603,8 @@ def test_the_sample_kernel_draws_the_sample_the_engine_draws(ctx, plain, monkeyp
 def test_the_sample_kernel_draws_for_every_chooser_of_a_group_of_like_choosers(ctx, plain, monkeypatch):
     model = _sample_model(["p.b_dist * dest.jobs / 1000"])
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False)
-    _, first, _ = bound._scored_alike(model.submodels[SAMPLE_KEY], None)
-    assert 1 < len(first) < bound.n  # the sample model scores fewer rows than there are choosers
+    _, first, _ = bound._computed_alike(model.submodels[SAMPLE_KEY], None)
+    assert 1 < len(first) < bound.n  # the sample model computes fewer rows than there are choosers
     fused, numpy_ = _bound(model, ctx, True, monkeypatch), _bound(model, ctx, False, monkeypatch)
     assert np.array_equal(fused.drawn, numpy_.drawn) and np.array_equal(fused.picks, numpy_.picks)
 
@@ -621,7 +621,7 @@ def test_the_sample_kernel_reports_a_chooser_with_nothing_available_as_the_engin
     )  # the same count; the example ids are a few of them
 
 
-def test_a_sample_model_with_givens_has_no_sample_kernel_and_is_scored_by_the_utility_kernel(monkeypatch):
+def test_a_sample_model_with_givens_has_no_sample_kernel_and_is_computed_by_the_utility_kernel(monkeypatch):
     import ast
 
     real = utility_plan.plan_utilities

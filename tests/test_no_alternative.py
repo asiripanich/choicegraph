@@ -1,0 +1,196 @@
+"""A chooser with no available alternative: the error names each clause of the availability."""
+
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from choicegraph import DataError, compile_model, parse_spec
+from choicegraph.data import DataContext
+from choicegraph.no_alternative import NoAlternative, clauses
+from toy_data import build_context
+
+
+def named():
+    return parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["a", "b"],
+            "utilities": ["p.k * 1"],
+            "availability": {"a": "hh.cars > 99 and hh.cars >= 0", "b": "hh.cars >= 0 and hh.cars < 0"},
+        }
+    )
+
+
+def test_each_clause_alone_and_the_others_together():
+    ctx = build_context(n_tours=40)
+    with pytest.raises(NoAlternative, match=r"m: 40 choosers have no available alternative, e\.g\. ids \[") as e:
+        compile_model(named(), {"k": 1.0}).bind(ctx)
+    rows = e.value.rows
+    assert isinstance(e.value, DataError)
+    got = {
+        (r["alternative"], r["clause"]): (r["leaves"], r["others_leave"])
+        for r in rows.unique(["alternative", "clause"]).iter_rows(named=True)
+    }
+    # a clause on one alternative leaves the other one, and the rest of that alternative's clauses decide the same
+    assert got[("a", "hh.cars > 99")] == (1, 1)  # without it, a would be available
+    assert got[("a", "hh.cars >= 0")] == (2, 0)
+    assert got[("b", "hh.cars < 0")] == (1, 1)
+    assert rows["id"].n_unique() == 40
+    assert "hh.cars > 99 (a) leaves 1 of 2" in str(e.value)
+
+
+def test_a_clause_whose_removal_would_leave_alternatives():
+    ctx = build_context(n_tours=40)
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["a", "b"],
+            "utilities": ["p.k * 1"],
+            "availability": {"a": "hh.cars > 99", "b": "hh.cars >= 0"},
+        }
+    )
+    compile_model(spec, {"k": 1.0}).bind(ctx)  # b is available to everyone
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["a"],
+            "utilities": ["p.k * 1"],
+            "availability": {"a": "hh.cars >= 0 and hh.cars > 99"},
+        }
+    )
+    with pytest.raises(NoAlternative) as e:
+        compile_model(spec, {"k": 1.0}).bind(ctx)
+    rows = e.value.rows.filter(pl.col("id") == e.value.ids[0])
+    assert dict(zip(rows["clause"], rows["others_leave"], strict=True)) == {"hh.cars >= 0": 0, "hh.cars > 99": 1}
+
+
+def test_template_alternatives_count_over_the_alternatives_table():
+    alts = pl.DataFrame({"alt": [1, 2, 3, 4], "size": [1, 2, 3, 4]})
+    people = pl.DataFrame({"pid": [1, 2], "age": [5, 50]})
+    ctx = DataContext({"people": people, "alts": alts}, {"people": "pid", "alts": "alt"})
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "people",
+            "alternatives_from": "alts",
+            "alternatives": ["alt"],
+            "utilities": ["alt.size"],
+            "availability": {"alt": "alt.size > chooser.age and chooser.age > 0"},
+        }
+    )
+    empty = pl.DataFrame({"name": [], "value": []}, schema={"name": pl.String, "value": pl.Float64})
+    with pytest.raises(NoAlternative) as e:
+        compile_model(spec, empty).bind(ctx)
+    assert e.value.ids.tolist() == [1, 2]
+    one = e.value.rows.filter(pl.col("id") == 2)
+    assert dict(zip(one["clause"], one["leaves"], strict=True)) == {"alt.size > chooser.age": 0, "chooser.age > 0": 4}
+    assert dict(zip(one["clause"], one["others_leave"], strict=True)) == {
+        "alt.size > chooser.age": 4,
+        "chooser.age > 0": 0,
+    }
+    assert "alt.size > chooser.age leaves 0 of 4; the other clauses together leave 4" in str(e.value)
+
+
+def test_clauses_flatten_nested_and():
+    import ast
+
+    tree = ast.parse("a and (b and c) and not (d or e)", mode="eval").body
+    assert [ast.unparse(c) for c in clauses(tree)] == ["a", "b", "c", "not (d or e)"]
+
+
+def test_a_run_that_stops_names_the_households_and_writes_every_row(tmp_path):
+    import choicegraph
+    from no_alt_project import make
+
+    proj = make(tmp_path / "p")
+    cg = choicegraph.open(proj)
+    with pytest.raises(NoAlternative) as e:
+        cg.simulate()
+    text = str(e.value)
+    assert "choose: 2 choosers have no available alternative, e.g. ids [3, 7] (households 3, 7)" in text
+    assert "chooser.bad == 0 (a) leaves 1 of 2; the other clauses together leave 1" in text
+    path = Path(text.split("every row and clause: ")[1].strip())
+    assert path.name == "choose.parquet" and path.parent.name == "no_alternative"
+    rows = pl.read_parquet(path)
+    assert sorted(rows["tours"].unique().to_list()) == [3, 7] and sorted(rows["household"].unique().to_list()) == [3, 7]
+    assert {"clause", "alternative", "leaves", "others_leave", "of"} <= set(rows.columns)
+
+
+def run_skipping(tmp_path, limit):
+    import choicegraph
+    from no_alt_project import make
+
+    cg = choicegraph.open(make(tmp_path / "p", f"skip_failed_households: {limit}\n"))
+    cg.simulate()
+    return cg
+
+
+def test_skipped_households_leave_every_table_and_are_written_out(tmp_path):
+    cg = run_skipping(tmp_path, 2)
+    assert sorted(cg.view("tours", 2025)["tour_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    assert sorted(cg.view("households", 2025)["hh_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    assert sorted(cg.view("persons", 2025)["person_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    # the second step ran without them, and nobody's choice was made for them
+    assert cg.log.choices("choose", 2025).height == 8 and cg.log.choices("after", 2025).height == 8
+    out = pl.read_parquet(cg.run_dir / "skipped_households.parquet").sort("household")
+    assert out["household"].to_list() == [3, 7] and set(out["model"]) == {"choose"}
+    assert out["chooser"].to_list() == [3, 7]
+    assert "chooser.bad == 0" in out["diagnosis"][0]
+    assert '--option households="[3]"' in out["rerun"][0] and "log.reasons" in out["rerun"][0]
+    assert cg.skip.summary() == {"households": 2, "share": 0.2}
+
+
+def test_a_share_is_of_the_households(tmp_path):
+    assert run_skipping(tmp_path / "a", "20%").skip.skipped == 2
+    with pytest.raises(NoAlternative, match=r"over skip_failed_households: 10% \(1\)"):
+        run_skipping(tmp_path / "b", "10%")
+
+
+def test_more_than_the_count_stops_with_the_diagnosis(tmp_path):
+    with pytest.raises(NoAlternative) as e:
+        run_skipping(tmp_path, 1)
+    text = str(e.value)
+    assert "choose: 2 choosers have no available alternative" in text and "households 3, 7" in text
+    assert "over skip_failed_households: 1 (1)" in text and "no_alternative/choose.parquet" in text
+
+
+def test_the_default_is_to_stop(tmp_path):
+    import choicegraph
+    from no_alt_project import make
+
+    with pytest.raises(NoAlternative):
+        choicegraph.open(make(tmp_path / "p")).simulate()
+    with pytest.raises(NoAlternative):
+        choicegraph.open(make(tmp_path / "q", "skip_failed_households: none\n")).simulate()
+
+
+def test_the_limit_is_read_as_a_count_a_share_or_none():
+    from choicegraph.core.skip import NONE, SkipLimit, parse_skip_limit
+
+    assert parse_skip_limit(None, "w") == NONE and parse_skip_limit("none", "w") == NONE
+    assert parse_skip_limit(10, "w") == SkipLimit(count=10) and parse_skip_limit("10", "w") == SkipLimit(count=10)
+    assert parse_skip_limit("0.01%", "w") == SkipLimit(share=0.0001)
+    for bad in (0, -1, "0%", "101%", "many", True, 1.5):
+        with pytest.raises(Exception, match="skip_failed_households"):
+            parse_skip_limit(bad, "w")
+
+
+def test_chunks_and_loops_keep_the_households_out(tmp_path):
+    import choicegraph
+    from no_alt_project import make
+
+    # one chooser to a chunk: the second bad household is found in a later chunk
+    cg = choicegraph.open(make(tmp_path / "a", "skip_failed_households: 2\nchunk_mb: 0.0001\n"))
+    cg.simulate()
+    assert cg.skip.skipped == 2 and cg.view("tours", 2025).height == 8
+    with pytest.raises(NoAlternative, match="over skip_failed_households: 1"):
+        choicegraph.open(make(tmp_path / "b", "skip_failed_households: 1\nchunk_mb: 0.0001\n")).simulate()
+    # a loop starts its second iteration from the tables before the loop: the households stay out
+    cg = choicegraph.open(make(tmp_path / "c", "skip_failed_households: 2\n", loop=True))
+    cg.simulate()
+    assert cg.skip.skipped == 2 and cg.view("tours", 2025).height == 8
+    assert cg.log.choices("after", 2025).height == 8

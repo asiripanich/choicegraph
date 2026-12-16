@@ -1,4 +1,4 @@
-"""Choices are scored term by term. The design array (choosers x alternatives x
+"""Choices have their utilities computed term by term. The design array (choosers x alternatives x
 coefficients) is for estimation only, so a simulation must never build it, and the
 sums that replaced it must give what the array gives."""
 

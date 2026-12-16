@@ -1,4 +1,4 @@
-"""m.with_coefficients(changes): other coefficients, scored again without reading the tables again."""
+"""m.with_coefficients(changes): other coefficients, computed again without reading the tables again."""
 
 import shutil
 from pathlib import Path
@@ -150,7 +150,7 @@ def test_a_filled_blank_cell_binds_again(tmp_path):
 
 
 def test_what_is_not_known_to_be_free_of_a_changed_value_is_worked_out_again(tmp_path):
-    """A kept value the rescoring does not recognise is dropped, not trusted."""
+    """A kept value the recomputing does not recognise is dropped, not trusted."""
     m = stopped(project(tmp_path))
     old = m._bound
     old._cache[("mystery", 1)] = "worked out from the old coefficients"

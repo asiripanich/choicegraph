@@ -1,13 +1,13 @@
 """`choicegraph compile PROJECT`: build every kernel the project's models need before a run.
 
-A kernel compiles when a model first scores with it, 10 to 40 s for a large mode choice and
+A kernel compiles when a model first computes utilities with it, 10 to 40 s for a large mode choice and
 about 0.7 GB while it does. Scenarios started together on a cold cache would each pay that.
 This module reads the project's specs (no data is loaded), plans the kernel of every model
 that has one, and compiles them, several at once in separate processes. They are kept in the
 cache folder (`_cache`), so the scenarios that follow load them in a fraction of a second,
 and a spec edit shows its compile cost once, here, rather than in the first step that uses it.
 
-A model whose logsum has no plan is listed with the reason; a run scores it in NumPy.
+A model whose logsum has no plan is listed with the reason; a run computes its utilities in NumPy.
 """
 
 from __future__ import annotations
@@ -30,12 +30,14 @@ MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
 
 @dataclass
 class Kernel:
-    """One kernel to build, and the models it scores: their logsums (a LogsumPlan) or their
+    """One kernel to build, and the models whose utilities it computes: their logsums (a LogsumPlan) or their
     utilities over a table of alternatives (a UtilityPlan)."""
 
     plan: LogsumPlan | UtilityPlan
     models: list[str] = field(default_factory=list)
-    sample: bool = False  # the kernel that scores a sample model and draws its sample, not its utilities alone
+    sample: bool = (
+        False  # the kernel that computes a sample model's utilities and draws its sample, not its utilities alone
+    )
 
     @property
     def what(self) -> str:
@@ -76,7 +78,7 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
         if name not in found.models:
             found.models.append(name)
 
-    def scored(name: str, model: object, sample: bool = False) -> None:
+    def computed(name: str, model: object, sample: bool = False) -> None:
         spec = getattr(model, "spec", None)
         if spec is not None and getattr(spec, "alternatives_from", None):  # the utilities of a table
             try:
@@ -89,8 +91,8 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
 
     def walk(parent: str, given: dict, submodels: dict[str, CompiledModel]) -> None:
         for name, sub in submodels.items():
-            if name == SAMPLE_KEY:  # scored by the engine: its logsums have kernels, and its utilities
-                scored(f"{parent}{SAMPLE_KEY}", sub, sample=True)
+            if name == SAMPLE_KEY:  # computed by the engine: its logsums have kernels, and its utilities
+                computed(f"{parent}{SAMPLE_KEY}", sub, sample=True)
             else:
                 # a sub-model whose origin the parent sets to each zone has a second kernel, origin varying
                 zone_refs = {col: v for col, v in (given.get(name) or {}).items() if isinstance(v, Ref)}
@@ -106,7 +108,7 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
     for model in models:  # an extension's own models (a joint model) have no logsum sub-models
         spec = getattr(model, "spec", None)
         top = getattr(spec, "name", "model")
-        scored(top, model)
+        computed(top, model)
         walk(top, getattr(spec, "logsum_inputs", {}), getattr(model, "submodels", {}))
     planned = {m for k in kernels.values() for m in k.models}
     return list(kernels.values()), {m: why for m, why in refused.items() if m not in planned}
