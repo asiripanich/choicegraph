@@ -197,12 +197,26 @@ def cmd_lint(args) -> int:
         print(f"{g.name}: {len(g.notes)} notes")
         for n in g.notes:
             print(f"  - {n}")
-    if not g.problems:
+    # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at lint, not when chosen
+    others = (
+        {}
+        if args.flow
+        else {
+            f: describe(args.project, _packages(args.packages), _pairs(args.option, "--option"), flow=f).problems
+            for f in decl.flows
+            if f != decl.flow
+        }
+    )
+    if not g.problems and not any(others.values()):
         print(
             f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
             f"(names and links checked; data is not loaded)"
+            + (f"; every flow checked: {', '.join(decl.flows)}" if others else "")
         )
         return _lint_blocks(args, g) if args.blocks else 0
+    for name, problems in others.items():
+        for p in problems:
+            g.problems.append(f"flow {name}: {p}")
     print(f"{g.name}: {len(g.problems)} problems")
     for p in g.problems:
         print(f"  - {p}")
