@@ -9,10 +9,11 @@ Steps still to run are free to change: editing downstream specs and carrying on 
 
 Recorded for a model step: its spec, the coefficient CSV of it and of every model it reads (logsums:,
 sample:), and the Python modules it names (prepare: python, then:). For a python step: its module.
-Not recorded: the entity declarations and constants (entities.yaml) and the input data; changed
+Recorded apart, in state.declared: each package's entities.yaml. Not recorded: the input data; changed
 skims are warned about when the state is read (core.state).
 
-    run.json state.reads    {"<package>:<step label>": {"<file>": "<sha256>"}}  (saved steps only)
+    run.json state.reads    {"<package>:<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
+    run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
     run.json state.steps    the run order up to the stop and the labels of the steps run in its package
 """
 
@@ -71,11 +72,14 @@ def reads_of(project: Project, step: StepDecl) -> list[Path]:
 
 
 def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
-    """(package, step) for every step the project has run before its stop, each once."""
+    """(package, step) for every step the project has run before its stop, each once.
+    A project that is not stopped (a finished run) has run every step of the packages it ran."""
     state = project._upto
     order = project.run_order()
     if state is None:
-        return []
+        return [
+            (name, step) for name in order if name in project._ran for step in project.declarations.packages[name].steps
+        ]
     k, at, _ = state
     seen: dict[tuple[str, str], tuple[str, StepDecl]] = {}
     for j, name in enumerate(order[: k + 1]):
@@ -89,14 +93,27 @@ def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
     order = project.run_order()
     state = project._upto
-    if state is None:
-        return {}
-    k, at, _ = state
     reads = {}
     for name, step in _steps_run(project):
         reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()}
+    declared = {}
+    for name in order:
+        path = project.declarations.packages[name].find("entities.yaml")
+        if path:
+            declared[_shown(project, Path(path).resolve())] = _digest(Path(path))
+    if state is None:  # a finished run: every step of the packages it ran
+        ran = [n for n in order if n in project._ran]
+        if not ran:
+            return {}
+        labels = [s.label for s in project.declarations.packages[ran[-1]].steps]
+        return {
+            "reads": reads,
+            "declared": declared,
+            "steps": {"order": order[: order.index(ran[-1]) + 1], "package": labels},
+        }
+    k, at, _ = state
     labels = [s.label for s in project.declarations.packages[order[k]].steps[:at]]
-    return {"reads": reads, "steps": {"order": order[: k + 1], "package": labels}}
+    return {"reads": reads, "declared": declared, "steps": {"order": order[: k + 1], "package": labels}}
 
 
 def _shown(project: Project, path: Path) -> str:
