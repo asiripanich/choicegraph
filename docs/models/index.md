@@ -11,7 +11,6 @@ files, and `choicegraph lint` can check it before anything runs.
 ```
 small-city/
   project.yaml            name, packages, seed, run order
-  inputs.yaml             data files and their schemas
   constants.yaml          named numbers, used as c.name
   targets/mode_share.csv  observed values with their source
   scenarios/
@@ -27,10 +26,10 @@ small-city/
 ```
 
 :::{note}
-`project.yaml`, packages, entities, model specs, coefficients and a package's
-[`summaries.yaml`](summaries.md) work today, as in `examples/mtc_loop`. `inputs.yaml`,
-`constants.yaml`, `scenarios/` and targets are designed and being built; until then,
-the data comes from a Python function named by `data:` in `project.yaml`.
+`project.yaml` with its [`inputs:`](inputs.md#inputs), packages, entities, model specs,
+coefficients and a package's [`summaries.yaml`](summaries.md) work today, as in
+`examples/mtc_loop`. `constants.yaml`, `scenarios/` and targets are designed and being
+built.
 :::
 
 ## Where Python is allowed

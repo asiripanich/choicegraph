@@ -37,8 +37,8 @@ def test_keeps_the_starters_specs_and_coefficients():
     theirs = {p.relative_to(STARTER / models) for p in (STARTER / models).rglob("*") if p.is_file()}
     assert ours == theirs
     assert [p for p in ours if (EXAMPLE / models / p).read_bytes() != (STARTER / models / p).read_bytes()] == []
-    for name in ("inputs.py",):
-        assert (EXAMPLE / name).read_text().startswith((STARTER / name).read_text())
+    starter, ours = (yaml.safe_load((d / "project.yaml").read_text())["inputs"] for d in (STARTER, EXAMPLE))
+    assert {k: v for k, v in ours.items() if k != "links"} == starter
 
 
 def test_loop_holds_the_models_from_accessibility_to_trip_mode():

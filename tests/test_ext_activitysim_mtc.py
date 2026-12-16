@@ -102,7 +102,7 @@ def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
     assert w["counts"] == "mtf_alts"
-    assert (MTC / decl.options["alternatives"]["mtf_alts"]).exists()
+    assert (MTC / decl.inputs["mtf_alts"].file).exists()
 
 
 def test_initialize_vehicles_makes_one_row_per_car():

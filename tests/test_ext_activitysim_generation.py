@@ -41,8 +41,9 @@ WITH = (
 )
 
 READ_ALTS = """    from pathlib import Path
-    from choicegraph.extensions.activitysim.inputs import read_alternatives
-    read_alternatives(world, Path(__file__).parent, {"mtf_alts": "packages/travel/models/counts.csv"})
+    from choicegraph.core.inputs import load_inputs, parse_inputs
+    entry = {"mtf_alts": {"file": "packages/travel/models/counts.csv", "number_rows": True}}
+    load_inputs(world, parse_inputs(entry, "test"), Path(__file__).parent, {})
 """
 
 DATA = (
@@ -361,33 +362,6 @@ def test_slots_make_a_row_per_filled_slot_in_slot_order(tmp_path):
 def test_slot_errors(tmp_path, with_, msg):
     with pytest.raises(SpecError, match=msg):
         choicegraph.open(make_slots(tmp_path, with_)).simulate()
-
-
-def test_read_alternatives_keys_and_columns(tmp_path):
-    from types import SimpleNamespace
-
-    from choicegraph.extensions.activitysim.inputs import read_alternatives
-
-    (tmp_path / "a.csv").write_text("Alt,x,note\n3,1.5,three\n5,2.5,five\n")
-    (tmp_path / "b.csv").write_text("# a comment\nalt,x\nfirst,1\nsecond,2\n")
-    added = {}
-    world = SimpleNamespace(
-        decl=SimpleNamespace(
-            entities={
-                "a_alts": SimpleNamespace(key="Alt", attrs=["x"]),
-                "b_alts": SimpleNamespace(key="row", attrs=["alt", "x"]),
-            }
-        ),
-        add=lambda name, df: added.__setitem__(name, df),
-    )
-    read_alternatives(world, tmp_path, {"a_alts": "a.csv", "b_alts": "b.csv"})
-    assert added["a_alts"].rows() == [(3, 1.5), (5, 2.5)]  # the file's own key, declared columns only
-    assert added["b_alts"].rows() == [(0, "first", 1), (1, "second", 2)]  # rows numbered from 0
-    with pytest.raises(SpecError, match="not a table"):
-        read_alternatives(world, tmp_path, {"c_alts": "a.csv"})
-    world.decl.entities["a_alts"].attrs = ["x", "y"]
-    with pytest.raises(SpecError, match=r"lacks a_alts's columns \['y'\]"):
-        read_alternatives(world, tmp_path, {"a_alts": "a.csv"})
 
 
 def test_counts_table_rows_follow_the_spec_labels(tmp_path):

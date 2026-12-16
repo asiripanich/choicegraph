@@ -118,6 +118,9 @@ These were decided by the project owner. Don't change them without being asked.
 - **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,
   `prepare` functions, input adapters, summary functions.
+- **Inputs are named in YAML.** `inputs:` in project.yaml says which file fills which table
+  (`core/inputs.py`: file, rename, links, draw, sample); Python is one `python:` adapter per table. A new
+  starter or example has no inputs.py; `data:` stays for data that no file holds (the tests' synthetic city).
 - **No skim names in Python code.** Skims are named in YAML. Use `od.X` for the
   outbound leg and `do.X` for the return leg.
 - **Skims:** the memory-mapped skim store is the only run-time format; OMX is for
@@ -146,7 +149,7 @@ These were decided by the project owner. Don't change them without being asked.
 ## Workers
 
 `choicegraph run --workers N` (`core/team.py`, `core/workers.py`, `core/merge.py`) gives each worker process
-its share of the households, picked by a keyed draw (`World.in_slice`; an input adapter takes its share by
+its share of the households, picked by a keyed draw (`World.in_slice`; an `inputs:` entry takes its share with `sample:`, an adapter by
 calling `world.sample("households", ...)`). A household and everything linked to it (`partitioned_entities`)
 is in one worker; other tables are whole in every worker. Code where households meet must call the project's
 `team` (`sum`, `gather`, `once`, `add_skipped`), as shadow pricing and od_matrices do, and every worker must make

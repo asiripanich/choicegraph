@@ -4,13 +4,15 @@
     cg.simulate()                      # the packages of run:, in order
     cg.log.where(model="tour_mode_choice", option="WALK").explain()
 
-project.yaml names the packages, the function that loads the data and the run order,
+project.yaml names the packages, the files that fill the tables (core.inputs) and the run order,
 a plain list of packages:
 
     name: mtc_loop
     packages: [mtc, aequilibrae, activitysim]
     seed: 0
-    data: inputs.py:build          # build(world, **options)
+    inputs:                        # which file fills which table
+      households: {file: inputs/households, rename: {HHID: household_id}}
+    data: data.py:build            # optional: more of the data, from a function build(world, **options)
     run: [mtc, aequilibrae, activitysim]
 
 A run is one year: there is one state of every table and no history.
@@ -97,6 +99,7 @@ from .extensions import find_kind, package_roots
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .checks import check_inputs
+from .inputs import InputDecl, load_inputs, parse_inputs
 from .log import LOOP_COLUMNS, ChoiceLog, choice_column
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
@@ -143,6 +146,7 @@ class ProjectDecl:
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
     checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
+    inputs: dict[str, InputDecl] = field(default_factory=dict)  # inputs: which file fills which table
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -177,6 +181,7 @@ class ProjectDecl:
                 parse_outputs(raw.get("outputs"), "project.yaml"),
                 parse_checkpoint(raw.get("checkpoint"), "project.yaml"),
                 parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),
+                parse_inputs(raw.get("inputs"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -338,9 +343,14 @@ class Project:
             self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
         self.options = {**decl.options, **data_options}
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
-        if build and decl.data:
-            options = {**decl.options, **data_options}
-            _load_function(decl.root, decl.data)(self.world, packages=self.packages, **options)
+        if build and (decl.inputs or decl.data):
+            if decl.inputs:
+                load_inputs(
+                    self.world, decl.inputs, decl.root, self.options, whole=set(self.packages) == set(decl.packages)
+                )
+            if decl.data:
+                options = {**decl.options, **data_options}
+                _load_function(decl.root, decl.data)(self.world, packages=self.packages, **options)
             if not team.alone:
                 self._keep_share()
             check_inputs(self.world)

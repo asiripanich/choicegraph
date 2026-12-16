@@ -89,12 +89,40 @@ _SKIM_ENTRY = {
         ),
     ]
 }
+_DRAW = obj(
+    {
+        "normal": described(STR, "standard normal draws, from keyed uniform draws of this name"),
+        "uniform": described(STR, "uniform draws between 0 and 1 of this name"),
+    },
+)
+_INPUT = obj(
+    {
+        "file": described(
+            STR, "the table's file from the project folder; without .parquet or .csv, whichever there is"
+        ),
+        "rename": described({"type": "object", "additionalProperties": STR}, "{name in the file: name in the table}"),
+        "comment": described(STR, "a CSV's comment prefix, such as #"),
+        "number_rows": described(BOOL, "a file with no key column gets its row numbers from 0"),
+        "draw": described({"type": "object", "additionalProperties": _DRAW}, "columns of keyed random draws"),
+        "sample": described(
+            {"type": ["string", "integer", "array", "null"]}, "the rows a run uses: all, a number, 10%, or keys"
+        ),
+        "links": described(
+            {"type": "object", "additionalProperties": STR}, "{link: the column holding its target's key}"
+        ),
+        "python": described(STR, "file.py:function, called as function(world, table, **args) for the table to use"),
+        "args": described(ANY_MAP, "keyword arguments for the function; {option} is filled in"),
+    },
+)
 PROJECT = obj(
     {
         "name": STR,
         "packages": described({"type": "array", "items": STR}, "the packages, in the order they are read"),
         "seed": INT,
-        "data": described(STR, "the run's data: a folder, or file.py:function"),
+        "data": described(STR, "a function that loads more of the run's data: file.py:function"),
+        "inputs": described(
+            {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
+        ),
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
         "run": described({"type": "array", "items": STR}, "the packages a run runs, in order; default: all of them"),
         "chunk_mb": CHUNK_MB,
