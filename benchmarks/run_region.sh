@@ -112,15 +112,10 @@ data_for() {  # data_for WORKTREE: the region folder in the format that checkout
 DATA_OLD_DIR="$(data_for "$WT_OLD")"
 DATA_NEW_DIR="$(data_for "$WT_NEW")"
 
-store_format() { grep -m1 '^FORMAT = ' "$1/choicegraph/skimstore.py" 2>/dev/null | sed 's/.*"\(.*\)".*/\1/'; }
-skims_for() {  # skims_for SIDE WORKTREE OVERRIDE: the store for that side, if its code can read it
-  local side="$1" wt="$2" over="$3" folder fmt have
+skims_for() {  # skims_for SIDE WORKTREE OVERRIDE: the store for that side (a ref that cannot read it stops with the reader's message)
+  local side="$1" wt="$2" over="$3" folder
   folder="${over:-$POOL_SKIMS}"
   [ -f "$folder/manifest.json" ] || die "$side: no $folder/manifest.json: the skim store is missing or unfinished"
-  fmt="$(store_format "$wt")"
-  have="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['format'])" "$folder/manifest.json")"
-  [ -n "$fmt" ] || die "$side: $wt has no skim store code (choicegraph/skimstore.py)"
-  [ "$fmt" = "$have" ] || die "$side: its code reads skim stores of format $fmt, but $folder is $have; pass --skims-$side with a store it can read, or pick a newer ref"
   echo "$folder"
 }
 SK_OLD="$(skims_for old "$WT_OLD" "$SKIMS_OLD")"

@@ -119,7 +119,7 @@ These were decided by the project owner. Don't change them without being asked.
 - **Skims:** the memory-mapped skim store is the only run-time format; OMX is for
   exchange only. A matrix is float32 or exact integer codes plus a table of its float32
   values (`convert_omx` codes="exact" by default), never lossy, and every period of a
-  skim has one code width. A store is one `skims.bin` plus a manifest (format `choicegraph-skims/3`):
+  skim has one code width. A store is one `skims.bin` plus a manifest (no format version while choicegraph is alpha):
   keep the open-file count independent of the number of matrices. See `docs/skims.md`.
 - **Polars** for bigger data steps; no SQL.
 - **Store narrow, compute wide.** The world stores an integer column in the smallest of

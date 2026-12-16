@@ -81,7 +81,7 @@ ctx = DataContext(..., skims=skims)  # drop-in for any Skims
 export_omx(skims, "for_emme.omx")  # back to standard OMX
 ```
 
-- Layout: `manifest.json` (format version, shape, dtype, zone mapping name, source OMX paths, sizes and dates, per-matrix original name, attributes, offset in the data file and the largest float32 rounding change), `zones.npy`, and one `skims.bin` that holds every matrix (format `choicegraph-skims/3`, 2026-12-16; the measurements below were made on one `.npy` per matrix, format 2). The packing is why a run holds 13 file handles rather than 1,497: Python's `mmap` keeps a handle for every map, which stopped a 5,000-household run at step 3 under a Mac's default limit of 256. The full MTC store went from 1,616 files to 3 (3,200,361,625 bytes to 3,204,878,872: 16 KB alignment padding in place of `.npy` headers), and opening all 826 matrices from 0.45 s to under 0.01 s. Matrices without a period are stored as `ALL` and serve every period.
+- Layout: `manifest.json` (shape, dtype, zone mapping name, source OMX paths, sizes and dates, per-matrix original name, attributes, offset in the data file and the largest float32 rounding change), `zones.npy`, and one `skims.bin` that holds every matrix (2026-12-16; the measurements below were made on one `.npy` per matrix). The packing is why a run holds 13 file handles rather than 1,497: Python's `mmap` keeps a handle for every map, which stopped a 5,000-household run at step 3 under a Mac's default limit of 256. The full MTC store went from 1,616 files to 3 (3,200,361,625 bytes to 3,204,878,872: 16 KB alignment padding in place of `.npy` headers), and opening all 826 matrices from 0.45 s to under 0.01 s. Matrices without a period are stored as `ALL` and serve every period.
 - The manifest is written last, so a half-finished conversion is never opened as a store.
 - Zone ids map to rows through a direct lookup table, and an unknown zone error names the zone and where it is (the journey worked example found the old message named neither).
 - The converter holds about 64 MB at a time, whatever the file size (peak 580 MB for the 4.9 GB file).
@@ -102,7 +102,7 @@ export_omx(skims, "for_emme.omx")  # back to standard OMX
 ## Compact skims trial (PR 255, 2026-12-16)
 
 A skim with few distinct values is kept as 1-byte or 2-byte codes plus a table of its exact float32
-values (`choicegraph-skims/2`, `convert_omx(..., codes="exact")`; `"off"` keeps float32). Whole
+values (`convert_omx(..., codes="exact")`; `"off"` keeps float32). Whole
 MTC region (1,454 zones, 826 matrices, 50,000 households, seed 0), one cloud machine (4 vCPU Xeon
 2.1 GHz, 15.6 GB, one session, nothing else running), `--option log.reasons=none`, page cache
 warmed for the store under test and emptied of the other. Raw files: `results/compact/`; scripts

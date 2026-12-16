@@ -423,11 +423,11 @@ def test_a_half_written_store_and_an_older_format_are_refused(tmp_path):
         SkimStore(tmp_path / "half")
     store, _ = _packed(tmp_path, n=2)
     mf = store.folder / "manifest.json"
-    old = json.loads(mf.read_text()) | {"format": "choicegraph-skims/2"}
-    mf.write_text(json.dumps(old))
+    whole = json.loads(mf.read_text())
+    mf.write_text(json.dumps({k: v for k, v in whole.items() if k != "data"}))  # the layout before skims.bin
     with pytest.raises(DataError, match="convert_omx"):
         SkimStore(store.folder)
-    mf.write_text(json.dumps(old | {"format": "choicegraph-skims/3"}))
+    mf.write_text(json.dumps(whole))
     (store.folder / "skims.bin").write_bytes(b"short")
     with pytest.raises(DataError, match="bytes"):
         SkimStore(store.folder)

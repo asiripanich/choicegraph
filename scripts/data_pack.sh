@@ -15,7 +15,7 @@
 #     choicegraph run PROJECT --option data_dir=DEST/region-50k --option skim_store=DEST/skims
 #
 # Always copy: the skims are memory-mapped, and mapping from the network mount reads every page over the network.
-# `use` stops when the store's format differs from this checkout's (choicegraph/skimstore.py FORMAT): the pack
+# `use` stops when the pack's skim store is the older one-file-per-matrix layout (no skims/skims.bin): the pack
 # says which commit built it; run `build` on this commit or check that one out.
 #
 # CHOICEGRAPH_DATA_PACK is where the pack is (default /mnt/project-files/data-pack). `build` writes into it
@@ -31,7 +31,6 @@ SOURCE_FILES=(land_use.csv households.csv persons.csv skims.omx)
 
 die() { echo "data_pack.sh: $*" >&2; exit 1; }
 say() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
-code_format() { sed -n 's/^FORMAT = "\(.*\)"$/\1/p' choicegraph/skimstore.py; }
 pack_field() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$PACK/PACK.json" "$1"; }
 
 # ---------------------------------------------------------------- use
@@ -47,18 +46,16 @@ use() {
   case "$dest" in
     /mnt/project-files*|/mnt/attach*|"$(realpath "$PACK")"*) die "$dest is on the network mount; the skims are memory-mapped and need local disk" ;;
   esac
-  local have want id
-  have=$(pack_field store_format)
-  want=$(code_format)
-  if [ "$have" != "$want" ]; then
-    die "the pack's skim store is $have (built at commit $(pack_field commit)), this checkout reads $want.
-  Run 'scripts/data_pack.sh build' to rebuild the pack for this checkout (about 3 minutes), or use a checkout that reads $have."
-  fi
+  local id
   id=$(pack_field id)
   local start=$SECONDS part
   for part in "${parts[@]}"; do
     [[ " ${PARTS[*]} " == *" $part "* ]] || die "no part '$part'; parts are: ${PARTS[*]}"
     [ -d "$PACK/$part" ] || die "$PACK/$part is missing"
+    if [ "$part" = skims ] && [ ! -f "$PACK/skims/skims.bin" ] && [ -f "$PACK/skims/manifest.json" ]; then
+      die "the pack's skim store has one file per matrix (built at commit $(pack_field commit)), and this checkout reads one skims.bin.
+  Run 'scripts/data_pack.sh build' to rebuild the pack for this checkout (about 3 minutes), or use a checkout from before the packing."
+    fi
     if [ "$(cat "$dest/$part/.pack-id" 2>/dev/null)" = "$id" ]; then
       say "$part is already in $dest"
       continue
@@ -99,7 +96,7 @@ PYCOPY
     echo "$id" > "$dest/$part.partial/.pack-id"
     mv "$dest/$part.partial" "$dest/$part"
   done
-  say "done in $((SECONDS - start)) s. Pack $id, store $have"
+  say "done in $((SECONDS - start)) s. Pack $id"
   echo "  choicegraph run PROJECT --option data_dir=$dest/region-50k --option skim_store=$dest/skims"
 }
 
@@ -166,16 +163,16 @@ build() {
   local commit built_s=$((SECONDS - start))
   commit=$(git rev-parse --short HEAD)
   [ -z "$(git status --porcelain choicegraph benchmarks)" ] || commit="$commit+local"
-  python3 -I - "$out" "$commit" "$(code_format)" "$built_s" "$source" <<'EOF'
+  python3 -I - "$out" "$commit" "$built_s" "$source" <<'EOF'
 import datetime, json, pathlib, sys
 
-out, commit, fmt, secs, source = pathlib.Path(sys.argv[1]), *sys.argv[2:]
+out, commit, secs, source = pathlib.Path(sys.argv[1]), *sys.argv[2:]
 parts = {}
 for d in sorted(p for p in out.iterdir() if p.is_dir()):
     files = [f for f in d.rglob("*") if f.is_file()]
     parts[d.name] = {"files": len(files), "bytes": sum(f.stat().st_size for f in files)}
 built = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-doc = {"id": f"{commit}-{built[:10]}", "commit": commit, "built": built, "store_format": fmt,
+doc = {"id": f"{commit}-{built[:10]}", "commit": commit, "built": built,
        "build_seconds": int(secs), "source": source, "parts": parts}
 (out / "PACK.json.new").write_text(json.dumps(doc, indent=1) + "\n")
 EOF

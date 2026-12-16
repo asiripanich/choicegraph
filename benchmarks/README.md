@@ -40,13 +40,13 @@ interleaved (old, new, old, new), one thread by default; and writes the report. 
 | `--data` | `$CHOICEGRAPH_DATA_PACK`, else `/mnt/project-files/data-pack` | the data pack (`scripts/data_pack.sh`) |
 | `--work` | `~/choicegraph-bench` (`$CHOICEGRAPH_BENCH_WORK`) | worktrees, environments, kernel caches and the local data; reused by the next run, so a second run skips the setup. `git worktree remove` cleans up |
 | `--project` | the MTC starter | another project folder inside the worktree |
-| `--skims-old`, `--skims-new` | the pack's store | a skim store for one side, for a ref that reads another store format |
+| `--skims-old`, `--skims-new` | the pack's store | a skim store for one side, for a ref that reads another store layout |
 
 Reading the numbers:
 
 - **Peak** is the resident memory of the whole process tree, sampled every 0.1 s, so memory-mapped skim pages count while they are in memory. **Held** is choicegraph's own memory column after each step, which is what `benchmarks/memory/` explains.
 - Run on a quiet machine, and compare only within one report: a cloud machine can land on a different CPU from one day to the next. Two runs of the same ref differ by a few percent; trust a difference once it is larger than that and shows in every run (`summary.json` keeps each run's wall time).
-- A ref must read the pack's skim store format and tables. The script stops with a message when the store format differs. For a ref that reads only CSV it makes CSV copies of the pack's Parquet tables.
+- A ref must read the pack's skim store and tables; a ref that cannot stops at once with the reader's message (pass `--skims-old` or `--skims-new` with a store it reads). For a ref that reads only CSV it makes CSV copies of the pack's Parquet tables.
 - Bring your own harness only for something this does not do (ActivitySim or sharrow side by side: `benchmarks/activitysim/`). Do not copy the per-step timing wrappers older threads used: `choicegraph run --out` already saves each step's time and memory as `steps.csv`.
 
 The pieces: `region/harness.py` runs one command and samples its memory (standard library only), `region/report.py` makes the tables and charts (matplotlib, which `uv run --no-project --with matplotlib` supplies).

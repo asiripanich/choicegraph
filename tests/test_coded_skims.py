@@ -103,7 +103,6 @@ def test_a_converted_store_reads_like_the_float_store_and_is_smaller(tmp_path):
     coded = SkimStore(convert_omx(omx, tmp_path / "coded"))
     kinds = {e["name"]: e.get("codes") for e in coded.manifest["matrices"]}
     assert kinds == {"A": "uint8", "B": "uint16", "C": None}
-    assert plain_store.manifest["format"] == coded.manifest["format"] == "choicegraph-skims/3"
     assert store_digest(tmp_path / "float") != store_digest(tmp_path / "coded")
     rng = np.random.default_rng(1)
     o, d = rng.integers(1, 301, (2, 5000))

@@ -9,8 +9,8 @@ This store keeps OMX as the exchange format (convert once, export back when a
 tool needs it) and gives the engine plain float32 arrays that the operating
 system pages in only where they are touched and shares between processes.
 
-Layout (format "choicegraph-skims/3")
------------------------------------
+Layout
+------
     <store>/manifest.json   format, shape, dtype, zone mapping name, the data file, matrices, source
     <store>/zones.npy       zone ids, in matrix row order (from the OMX mapping)
     <store>/skims.bin       every matrix, back to back, each starting at a multiple of 16,384 bytes;
@@ -60,7 +60,6 @@ import numpy as np
 from ._limits import ensure_open_files
 from .data import CodedMatrix, DataError, PeriodGroups, Skims
 
-FORMAT = "choicegraph-skims/3"
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this
 MAX_CODES = 1 << 16  # distinct values a matrix may have to be kept as codes
@@ -112,10 +111,9 @@ class SkimStore(IndexedSkims):
         if not mf.exists():
             raise DataError(f"{self.folder} is not a skim store (no manifest.json)")
         self.manifest = json.loads(mf.read_text())
-        if self.manifest.get("format") != FORMAT:
+        if "data" not in self.manifest:  # the layout before skims.bin: one .npy per matrix
             raise DataError(
-                f"{mf}: skim store format {self.manifest.get('format')!r}, this version reads {FORMAT!r}; "
-                "rebuild the store from its OMX file with convert_omx"
+                f"{mf}: this skim store has one file per matrix; rebuild it from its OMX file with convert_omx"
             )
         # The data file's map keeps one handle for the run, and so does each transposed matrix made later.
         ensure_open_files(8, f"the skim store {self.folder}")
@@ -586,7 +584,6 @@ class SkimStoreWriter:
     def close(self) -> Path:
         total = self._pack()
         manifest = {
-            "format": FORMAT,
             "shape": list(self.shape),
             "dtype": self.dtype.name,
             "zones": {"file": "zones.npy", "count": len(self.zone_ids), "mapping": self.source.get("mapping")},

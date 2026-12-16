@@ -54,7 +54,7 @@ period. Period labels are plain strings that come from the assignment, such as
 **Looking at a skim.** `skims.bin` is not a `.npy`, so `numpy.load` cannot open one matrix alone. Use
 `SkimStore("skims/base").matrix("CAR_TIME", "AM")` (a read-only NumPy array, or a `CodedMatrix` that
 indexes like one), or `export_omx` to write the whole store back to OMX. A store written by an
-older version (format `choicegraph-skims/2`, one `.npy` per matrix) is refused with a message that
+older version (one `.npy` per matrix) is refused with a message that
 says to rebuild it with `convert_omx`.
 
 A kernel that reads a column of a matrix (every zone to one destination, as the distance
