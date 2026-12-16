@@ -148,6 +148,12 @@ def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain)
     assert dest["engine"] == "numpy" and dest["kernel_note"] is None
 
 
+def test_lint_names_the_expressions_a_kernel_is_given(tmp_path):
+    g = describe(project(tmp_path / "ok"))
+    (note,) = [n for n in g.notes if "given from NumPy" in n]
+    assert "tour_destination: its kernel is given from NumPy: logsum.tour_mode" in note
+
+
 def test_lint_names_the_sub_models_with_no_plan(tmp_path):
     g = describe(project(tmp_path / "ok"))
     assert not g.problems and not [n for n in g.notes if "kernel plan" in n]
