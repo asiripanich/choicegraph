@@ -117,6 +117,13 @@ These were decided by the project owner. Don't change them without being asked.
   values (`convert_omx` codes="exact" by default), never lossy, and every period of a
   skim has one code width. See `docs/skims.md`.
 - **Polars** for bigger data steps; no SQL.
+- **Store narrow, compute wide.** The world stores an integer column in the smallest of
+  Int8/16/32/64 that holds its values, and no weight column while every weight is 1.0
+  (`choicegraph/narrow.py`). Polars and NumPy wrap around silently (an Int8 `100 * 2` is -56),
+  so code that does arithmetic gets columns through `Project.view`/`StepContext.table` (Int64,
+  weight made) or casts with `widen`/`wide_numpy`/`to_polars(..., schema)`; it never reads
+  `World._rows` or `Snapshot.table` into arithmetic. A model step is given only the columns
+  describe lists for it, so a kind that reads a column by name declares it in its `reads`.
 - **Link names are nouns named after the target:** `person`, `household`,
   `home_zone`, `work_zone`; plurals for many (`participants`).
 - **Extensions define their models; projects own specs, coefficients, preprocessors

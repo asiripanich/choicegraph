@@ -44,11 +44,12 @@ from .._yaml import load_yaml
 from ..data import DataError
 from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
+from ..narrow import narrow_frame, widen
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
 from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from ..timetable import Timetable
-from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable_for
+from .rounds import Chain, combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     METHODS,
     ChoiceResult,
@@ -76,6 +77,7 @@ from .decl import (
     Declarations,
     LoopDecl,
     PackageDecl,
+    WEIGHT,
     StepDecl,
     chunk_mb,
     load_package,
@@ -276,7 +278,7 @@ class Project:
         self._extra: dict[tuple[int, str], pl.DataFrame] = {}  # columns python steps attached for a year
         self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
         self._timetables: dict[tuple, Timetable] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
-        self._chains: dict[tuple, dict] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
+        self._chains: dict[tuple, Chain] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[tuple[int, str], ChoiceSummary] = {}
         self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
@@ -284,6 +286,7 @@ class Project:
         self._places: dict[str, int] | None = None  # step id -> its place in the run order ({}: no clean describe)
         self._later: list[frozenset[tuple[str, str]]] = []  # derived columns read from each step on
         self._whole: list[frozenset[tuple[str, str]]] = []  # derived columns of the tables each step reads whole
+        self._read: list[dict[str, frozenset[str] | None]] = []  # entity -> every column each step reads by name
         self._named: list[dict[str, frozenset[str]]] = []  # entity -> derived columns each step reads by name
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
         self._checkpoints: Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
@@ -336,13 +339,14 @@ class Project:
             if g is None or g.problems:
                 self._places = {}
             else:
-                from .depends import derived_by_entity, later_reads, whole_reads
+                from .depends import columns_by_entity, derived_by_entity, later_reads, whole_reads
 
                 decl = self.declarations
                 self._places = {t.step: k for k, t in enumerate(g.touched)}
                 self._later = later_reads(decl, g.touched)
                 self._whole = [whole_reads(decl, t) for t in g.touched]
                 self._named = [derived_by_entity(decl, t) for t in g.touched]
+                self._read = [columns_by_entity(decl, t) for t in g.touched]
         return bool(self._places)
 
     def _place(self, pkg: PackageDecl, step: StepDecl | int) -> int | None:
@@ -359,19 +363,30 @@ class Project:
         at = self._place(pkg, step)
         return None if at is None else self._named[at]
 
+    def named_reads(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str] | None] | None:
+        """Every column of each entity that a model step reads by name, stored and derived (entity ->
+        columns; None for a table read whole). The tables the step is given hold these, the key, the
+        links and the weight, and no others. None (every column) when the project does not describe cleanly."""
+        at = self._place(pkg, step)
+        return None if at is None else self._read[at]
+
     def _left_out(self, pkg: PackageDecl, step: StepDecl, exc: Exception) -> Exception:
-        """A model step is given the derived columns describe lists for it. When it then lacks one,
-        say so, naming the step, the table and the column, instead of a bare missing column:
-        a column that describe does not list is a gap in what the spec, kind or hook declares."""
-        named = self.named_columns(pkg, step)
-        if named is None:
+        """A model step is given the columns describe lists for it (stored and derived) and no others.
+        When it then lacks one, say so, naming the step, the table and the column, instead of a bare
+        missing column: a column that describe does not list is a gap in what the spec, kind or hook
+        declares."""
+        read = self.named_reads(pkg, step)
+        if read is None:
             return exc
         text = str(exc)
         for entity, e in self.declarations.entities.items():
-            for d in e.derived:
-                if d not in named.get(entity, ()) and re.search(rf"[\"']{re.escape(d)}[\"']", text):
+            given = read.get(entity, frozenset())
+            if given is None:  # the whole table
+                continue
+            for c in (*e.attrs, *e.derived):
+                if c not in given and re.search(rf"[\"']{re.escape(c)}[\"']", text):
                     return DataError(
-                        f"{pkg.name}.{step.label}: {entity}.{d} is a derived column the step is not given, because "
+                        f"{pkg.name}.{step.label}: {entity}.{c} is a column the step is not given, because "
                         f"nothing declares that it reads it (the spec, or the kind's reads); "
                         f"declare the read so lint, the run order and the tables agree ({text})"
                     )
@@ -776,7 +791,7 @@ class Project:
             {k: dict(v) for k, v in self._views.items()},
             dict(self._extra),
             {k: tt.copy() for k, tt in self._timetables.items()},
-            {k: dict(v) for k, v in self._chains.items()},
+            {k: v.copy() for k, v in self._chains.items()},
         )
 
     def _restore(self, checkpoint: tuple) -> None:
@@ -787,7 +802,7 @@ class Project:
         self._views = {k: dict(v) for k, v in views.items()}
         self._extra = dict(extra)
         self._timetables = {k: tt.copy() for k, tt in timetables.items()}
-        self._chains = {k: dict(v) for k, v in chains.items()}
+        self._chains = {k: v.copy() for k, v in chains.items()}
 
     @contextlib.contextmanager
     def _scratch(self):
@@ -1098,7 +1113,7 @@ class Project:
                 for path in sorted(cexpr.paths(tree)):
                     df = df.with_columns(snap.path_values(model.choosers, df, path, ctx.table).alias(path))
                     tmp.append(path)
-                df = df.with_columns(cexpr.to_polars(tree, self.world.skims_for()).alias(n)).drop(tmp)
+                df = df.with_columns(cexpr.to_polars(tree, self.world.skims_for(), df.schema).alias(n)).drop(tmp)
         if p.python and not set(p.adds) & set(df.columns):
             df = self._prepare_python(model, ctx, df)
         if p.lookup is not None:
@@ -1152,7 +1167,7 @@ class Project:
         members = None
         if link.many:
             members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
-        last = chains.setdefault((ctx.year, model.choosers, seq.previous_by, model.alternatives_from), {})
+        last = chains.setdefault((ctx.year, model.choosers, seq.previous_by, model.alternatives_from), Chain())
         return data, tt, alts, members, last
 
     def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext", choosers) -> ChoiceResult:
@@ -1232,9 +1247,12 @@ class Project:
                 new = have.select(e.key, *rest).update(new, on=e.key, how="full")
             self.attach(model.choosers, year, new)
 
-    def view(self, entity: str, year: int, derived: set[str] | None = None) -> pl.DataFrame:
+    def view(
+        self, entity: str, year: int, derived: set[str] | None = None, columns: frozenset[str] | None = None
+    ) -> pl.DataFrame:
         """The entity as of `year`, with the columns that this year's choices made.
-        derived: the derived columns to work out (None: all of them); others may be there."""
+        derived: the derived columns to work out (None: all of them); others may be there.
+        columns: the only columns to give besides the key, the links and the weight (None: every column)."""
         e = self.declarations.entities[entity]
         snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
@@ -1252,7 +1270,10 @@ class Project:
             df = df.drop([c for c in extra.columns if c != e.key], strict=False).join(
                 extra, on=e.key, how="left", maintain_order="left"
             )
-        return df
+        if columns is not None:
+            keep = {e.key, WEIGHT, *(link.name for link in self.declarations.one_links(entity))} | columns
+            df = df.select([c for c in df.columns if c in keep])
+        return handed(df)
 
     def attach(self, entity: str, year: int, df: pl.DataFrame) -> None:
         """Columns a python step works out for this year only (vacant floorspace):
@@ -1265,7 +1286,7 @@ class Project:
             df = have.drop([c for c in df.columns if c != key], strict=False).join(
                 df, on=key, how="full", coalesce=True
             )
-        self._extra[(year, entity)] = df
+        self._extra[(year, entity)] = narrow_frame(df, {key})
 
     def summaries(self) -> dict[str, pl.DataFrame]:
         """Each package's summaries.yaml, over every year the package ran: name ->
@@ -1430,6 +1451,15 @@ class Project:
         return project, meta
 
 
+def handed(df: pl.DataFrame) -> pl.DataFrame:
+    """A stored table as a step is given it: a weight of 1.0 on every row is not stored, so it is
+    made here, and narrow integers are Int64, because steps compute with what they are given
+    and a narrow column wraps around silently."""
+    if WEIGHT not in df.columns:
+        df = df.with_columns(pl.lit(1.0).alias(WEIGHT))
+    return widen(df)
+
+
 @dataclass
 class StepContext:
     """What a python step or a `then:` hook gets."""
@@ -1441,6 +1471,7 @@ class StepContext:
     mode: str
     contract: Contract | None = None  # what a python step or then: hook may touch; None for a model
     whole: bool = False  # a model step's python (prepare:) takes whole tables, not only the columns the spec reads
+    _tables: dict = field(default_factory=dict, repr=False, compare=False)  # (entity, whole) -> (stamp, table)
 
     @property
     def world(self) -> World:
@@ -1464,8 +1495,23 @@ class StepContext:
         if self.contract is not None:
             self.contract.read(entity)
             return self.project.view(entity, self.year)
-        named = None if self.whole else self.project.named_columns(self.package, self.step)
-        return self.project.view(entity, self.year, None if named is None else set(named.get(entity, ())))
+        # a model step reads the same table many times: cut and widen it once, until the world, the choices
+        # made this year or the columns attached change
+        p = self.project
+        stamp = (
+            p.world.snapshot(),
+            tuple(p._views.get((self.year, entity), {}).items()),
+            p._extra.get((self.year, entity)),
+        )
+        found = self._tables.get((entity, self.whole))
+        if found is not None and found[0][0] is stamp[0] and found[0][1:] == stamp[1:2] and found[0][2] is stamp[2]:
+            return found[1]
+        named = None if self.whole else p.named_columns(self.package, self.step)
+        read = None if self.whole else p.named_reads(self.package, self.step)
+        columns = None if read is None else read.get(entity, frozenset())
+        table = p.view(entity, self.year, None if named is None else set(named.get(entity, ())), columns)
+        self._tables[entity, self.whole] = (stamp, table)
+        return table
 
     def new_keys(self, entity: str, parents, ordinals=None) -> np.ndarray:
         """Keys for new rows of `entity`, one per parent key (a tour's person, a trip's
@@ -1642,15 +1688,15 @@ class DeclaredSnapshot:
 
     def table(self, name: str) -> pl.DataFrame:
         self._c.read(name)
-        return self._s.table(name)
+        return handed(self._s.table(name))
 
     def raw(self, name: str) -> pl.DataFrame:
         self._c.read(name)
-        return self._s.raw(name)
+        return widen(self._s.raw(name))
 
     def columns(self, name: str, need: set[str]) -> pl.DataFrame:
         self._c.read(name)
-        return self._s.columns(name, need)
+        return handed(self._s.columns(name, need))
 
     def links(self, name: str) -> pl.DataFrame:
         self._c.read(name.partition(".")[0])

@@ -584,8 +584,12 @@ def _add_step(
                         f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare"
                     )
             t.read(chooser, {seq.rounds, seq.previous_by, seq.timetable} - {None})
+            if alts in decl.entities:  # the alternatives' windows, what the next round sees and what is kept
+                t.read(alts, {*(("start", "end") if seq.timetable else ()), *seq.carry, *seq.keep})
             if seq.timetable:
                 link = decl.link(chooser, seq.timetable)
+                if link is not None and seq.inside and link.target in decl.entities:
+                    t.read(link.target, seq.inside)  # the owner's own span
                 if link is None:
                     g.problems.append(
                         f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}"

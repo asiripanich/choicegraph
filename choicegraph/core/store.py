@@ -7,6 +7,12 @@ kept as source and target pairs. A write that changes a column makes a new frame
 shares every column it did not write, so `checkpoint` holds old frames without copying
 them, and an update never moves a row.
 
+Columns are stored narrow and computed wide (see `choicegraph.narrow`): an integer column takes the
+smallest of Int8, Int16, Int32 and Int64 that holds its first values with room to spare, and only
+widens after that; a weight of 1.0 on every row is not stored. Keys, links and real values keep
+their types. Whatever hands a table to arithmetic (`Project.view`, `DataContext`, `to_polars`) widens
+it first.
+
     world.add("firms", df)
     world.link("firms.building", firm_ids, bldg_ids)       # sets the column; a move overwrites it
     world.update("buildings", df_with_new_price)           # rows keep their place
@@ -32,6 +38,7 @@ import polars as pl
 import yaml
 
 from ..data import DataContext, DataError, Skims
+from ..narrow import narrow
 from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
 from . import expr as cexpr
@@ -123,6 +130,20 @@ def _stack(frames: list[pl.DataFrame]) -> pl.DataFrame:
     """Stored rows one after another, in one chunk: a left join copies its left table when that
     has several chunks, and every step's view of a stored table is joined to its links."""
     return pl.concat(frames, how="vertical_relaxed", rechunk=True)
+
+
+def _same_weight(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.DataFrame | None, pl.DataFrame]:
+    """The stored rows and the new rows with or without a weight column together. A weight of 1.0 on
+    every row is not stored (view gives it back where it is read); once any row has another weight,
+    every row of the table has a column."""
+    unit = bool((new[WEIGHT] == 1.0).all())
+    have = current is not None and WEIGHT in current.columns
+    if current is not None and not have and not unit:
+        current = current.with_columns(pl.lit(1.0).alias(WEIGHT))
+        have = True
+    if unit and not have:
+        return current, new.drop(WEIGHT)
+    return current, new
 
 
 def _wider(old: pl.Series, new: pl.Series) -> pl.DataType:
@@ -326,7 +347,8 @@ class World:
                 raise DataError(f"{name}: negative weights")
         if df[e.key].is_duplicated().any():
             raise DataError(f"{name}: key {e.key!r} has duplicates")
-        return df.with_columns(pl.col(e.key).cast(pl.Int64))
+        df = df.with_columns(pl.col(e.key).cast(pl.Int64))
+        return df.with_columns(narrow(df[c]) for c in df.columns if c != e.key and df[c].dtype.is_integer())
 
     def _link_columns(self, name: str) -> list[str]:
         return [link.name for link in self.decl.one_links(name)]
@@ -340,6 +362,7 @@ class World:
         df = self._conform(name, df, partial=False)
         df = df.with_columns([pl.lit(None, pl.Int64).alias(c) for c in self._link_columns(name)])
         current = self._rows.get(name)
+        current, df = _same_weight(current, df)
         if current is not None and current.height and df.height:
             again = current.filter(pl.col(e.key).is_in(df[e.key].implode()))
             if again.height:
@@ -382,6 +405,9 @@ class World:
         e = self._entity(name)
         rows = self._rows[name]
         columns = [c for c in df.columns if c != e.key]
+        links = set(self._link_columns(name))
+        if WEIGHT in columns and WEIGHT not in rows.columns:  # every weight was 1.0 and not stored
+            rows = rows.with_columns(pl.lit(1.0).alias(WEIGHT))
         aligned = df.height == rows.height and df[e.key].equals(rows[e.key])  # every row, in order
         if not aligned:
             keyed = pl.DataFrame({e.key: rows[e.key]}).join(
@@ -394,6 +420,8 @@ class World:
         for c in columns:
             old, fresh = rows[c], (df[c] if aligned else keyed[c])
             wider = _wider(old, fresh)
+            if old.null_count() == old.len() and c not in links and wider.is_integer():
+                wider = narrow(fresh).dtype  # its first values: the column takes its type now, and only widens after
             fresh = fresh if fresh.dtype == wider else fresh.cast(wider)
             if not aligned:
                 fresh = fresh.zip_with(hit, old if old.dtype == wider else old.cast(wider))
@@ -622,15 +650,18 @@ class Snapshot:
         if name not in self.world._rows:
             e = self.world._entity(name)
             links = {c: pl.Int64 for c in self.world._link_columns(name)}
-            return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Null for a in e.attrs}, WEIGHT: pl.Float64, **links})
+            return pl.DataFrame(schema={e.key: pl.Int64, **{a: pl.Null for a in e.attrs}, **links})
         return self.world._rows[name]
 
     def raw(self, name: str) -> pl.DataFrame:
-        """The entity's rows: its key, attributes and weight, without the link columns."""
-        return self._stored(name).drop(self.world._link_columns(name))
+        """The entity's rows: its key, attributes and weight, without the link columns. A weight of 1.0
+        on every row is not stored; here it is made, for this call only."""
+        df = self._stored(name).drop(self.world._link_columns(name))
+        return df if WEIGHT in df.columns else df.with_columns(pl.lit(1.0).alias(WEIGHT))
 
     def table(self, name: str) -> pl.DataFrame:
-        """Attributes, one-target links as columns (the target key) and derived attributes."""
+        """Attributes, one-target links as columns (the target key) and derived attributes, as stored:
+        narrow integers, and no weight column while every weight is 1.0 (Project.view gives both back)."""
         if name not in self._tables:
             df = self.columns(name, set(self.world._entity(name).derived))
             # one fixed order, whatever order the columns were worked out or kept in: the
@@ -684,6 +715,8 @@ class Snapshot:
         self._building.add((name, d))
         try:
             values = self.formula(name, self.world._entity(name).derived[d])
+            if values.dtype.is_integer():
+                values = narrow(values)
             self._partial[name] = self._partial[name].with_columns(values.alias(d))
             world = self.world
             if world._wanted is None or (name, d) in world._wanted:
@@ -705,7 +738,7 @@ class Snapshot:
                 df = df.with_columns(self._counted[name, col].alias(col))
         for p in sorted(cexpr.paths(tree)):
             df = df.with_columns(self.path_values(name, df, p).alias(p))
-        value = cexpr.to_polars(tree, self.world.skims_for())
+        value = cexpr.to_polars(tree, self.world.skims_for(), df.schema)
         return df.with_columns(value.alias("_value"))["_value"]
 
     def _aggregate_with_others(self, name: str, agg: ast.Call) -> None:
@@ -757,7 +790,7 @@ class Snapshot:
         rows = rows.select(
             rkey,
             *[
-                (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims)).alias(f"_v{i}")
+                (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims, rows.schema)).alias(f"_v{i}")
                 for i, inner in enumerate(inners)
             ],
         )

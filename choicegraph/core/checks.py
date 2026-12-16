@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from ..data import DataError
+from ..narrow import widen_series
 from ..spec import SpecError
 from .columns import ColumnDecl
 
@@ -95,6 +96,7 @@ def column_problems(values: pl.Series, keys: pl.Series, column: ColumnDecl) -> l
             out.append(f"{_rows(n)} {what}{found}, e.g. {keys.name} {_some(keys.filter(bad))}")
 
     out: list[str] = []
+    values = widen_series(values)  # compared with the declared limits in 64 bits, and reported as such
     absent = values.is_null()
     if values.dtype.is_float():
         absent = absent | values.is_nan().fill_null(False)

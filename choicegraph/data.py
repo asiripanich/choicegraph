@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
+from .narrow import wide_numpy
 from .spec import Ref, SKIM_NS
 
 
@@ -246,7 +247,7 @@ class DataContext:
         """Row positions in `table` for the given ID values."""
         cached = self._pos_cache.get(table)
         if cached is None or cached[0] is not self.tables[table]:
-            ids = self.table(table)[self.id_column(table)].to_numpy()
+            ids = wide_numpy(self.table(table)[self.id_column(table)])
             order = np.argsort(ids, kind="stable")
             dense = None  # ids that are small whole numbers: each id's row, read straight off
             if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
@@ -310,15 +311,15 @@ class DataContext:
         """Values of a related table's column aligned to chooser rows."""
         rel = self.relations[ns]
         if rel == "chooser":
-            return choosers[column].to_numpy()
+            return wide_numpy(choosers[column])
         assert not isinstance(rel, str)
         table, key = rel
         if "." in key:
             key_ns, key_col = key.split(".", 1)
             keys = self.related(choosers, key_ns, key_col)
         else:
-            keys = choosers[key].to_numpy()
-        return self.table(table)[column].to_numpy()[self.positions(table, keys)]
+            keys = wide_numpy(choosers[key])
+        return wide_numpy(self.table(table)[column])[self.positions(table, keys)]
 
     def zone_values(self, column: str, zone_ids) -> np.ndarray:
-        return self.table(self.zones)[column].to_numpy()[self.positions(self.zones, zone_ids)]
+        return wide_numpy(self.table(self.zones)[column])[self.positions(self.zones, zone_ids)]
