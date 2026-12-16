@@ -120,8 +120,8 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
     starts: list[pl.DataFrame] = []
     for r in sorted(order[p.rnd].drop_nulls().unique().to_list()):
         mine = rows.filter(pl.col(p.rnd) == r)
-        if starts:  # where the stops before it ended
-            at = pl.concat(starts).rename({key: "_k"})
+        if starts:  # where the stops before it ended: the round before is the only one that gives them
+            at = starts[-1].rename({key: "_k"})
             mine = (
                 mine.join(at, left_on=pl.col(key).cast(pl.Int64), right_on="_k", how="left", maintain_order="left")
                 .with_columns(pl.coalesce(pl.col("_at").cast(mine.schema[nxt_name]), pl.col(nxt_name)).alias(nxt_name))

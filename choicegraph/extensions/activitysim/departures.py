@@ -34,7 +34,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
+from choicegraph.core.choice import ChoiceResult, bound_chunks
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
@@ -64,16 +64,26 @@ def departures(step, model, compiled):
     # the table's row for every trip that draws (the spec's filter: picks them)
     choosers = step.choosers(model)
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    bound = compiled.bind(data, choosers)
-    ids = np.asarray(bound.ids).astype(np.int64)
+    id_parts, P_parts = [], []
+    for bound in bound_chunks(compiled, data, choosers):  # a chunk of the choosers at a time
+        id_parts.append(np.asarray(bound.ids).astype(np.int64))
+        P_parts.append(np.asarray(bound.probabilities(), dtype=np.float64))
+        del bound
+    ids = np.concatenate(id_parts)
+    P = np.concatenate(P_parts)
+    del id_parts, P_parts
     drawn = trips.filter(~pl.col("fixed"))
     if not np.array_equal(np.sort(ids), np.sort(drawn["trip_id"].to_numpy())):
         raise SpecError(
             f"{where}: the spec's filter: must pick the trips that draw an hour: all but the first "
             f"trip out, the last trip back and the trips of at-work subtours"
         )
-    P = np.asarray(bound.probabilities(), dtype=np.float64)
-    rows = dict(zip(ids.tolist(), range(len(ids))))
+    # each trip's row of P, -1 for the trips that do not draw (the keys sorted, searched)
+    order = np.argsort(ids, kind="stable")
+    sorted_ids = ids[order]
+    trip_ids = trips["trip_id"].to_numpy()
+    at = np.minimum(np.searchsorted(sorted_ids, trip_ids), max(len(ids) - 1, 0))
+    rows = np.where(sorted_ids[at] == trip_ids, order[at], -1) if len(ids) else np.full(len(trip_ids), -1)
 
     depart = schedule(trips, P, rows, hours, int(opts["max_iterations"]), step.project.streams, model.name)
     return _result(model, trips, depart)
@@ -81,8 +91,7 @@ def departures(step, model, compiled):
 
 def _result(model, trips, depart) -> ChoiceResult:
     keys = trips["trip_id"].to_numpy()
-    leave = np.array([depart[k][0] for k in keys.tolist()], dtype=np.int64)
-    prob = np.array([depart[k][1] for k in keys.tolist()], dtype=np.float64)
+    leave, prob = depart[0].astype(np.int64), depart[1].astype(np.float64)
     return ChoiceResult(
         model.name,
         model.choosers,
@@ -95,8 +104,8 @@ def _result(model, trips, depart) -> ChoiceResult:
     )
 
 
-def relative(step, model, trips, offsets, where) -> dict[int, tuple[int, float]]:
-    """Each trip's (hour, probability) in relative mode: one draw a trip, round by round."""
+def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray]:
+    """Each trip's hour and probability in relative mode, in the trips' order: one draw a trip, round by round."""
     decl = step.project.declarations
     key = decl.entities["trips"].key
     table = step.table("trips")
@@ -145,7 +154,7 @@ def relative(step, model, trips, offsets, where) -> dict[int, tuple[int, float]]
             if sel.size:
                 draw(sel)
                 later(sel, direction & ~fixed, r)
-    return dict(zip(ids.tolist(), zip(hour.tolist(), prob.tolist(), strict=True), strict=True))
+    return hour, prob
 
 
 def reads(model, options) -> dict[str, list[str]]:
@@ -201,25 +210,30 @@ def legs(step) -> pl.DataFrame:
     )
 
 
-def schedule(trips, P, rows, hours, max_iterations, streams, name) -> dict[int, tuple[int, float]]:
-    """Each trip's (hour, probability): ActivitySim's iterations over failed directions."""
-    done: dict[int, tuple[int, float]] = {}
-    todo = trips
+def schedule(trips, P, rows, hours, max_iterations, streams, name) -> tuple[np.ndarray, np.ndarray]:
+    """Each trip's hour and probability, in the trips' order: ActivitySim's iterations over
+    failed directions. rows[i] is trip i's row of P (-1: it does not draw)."""
+    n = trips.height
+    hour_out, prob_out = np.zeros(n, dtype=np.int64), np.zeros(n)
+    done = np.zeros(n, dtype=bool)
+    todo = trips.with_row_index("pos")
     for it in range(1, max_iterations + 1):
         last = it == max_iterations
-        hour, prob = _iteration(todo, P, rows, hours, streams.step(f"{name}.i{it}"), last)
-        ids = todo["trip_id"].to_numpy()
+        pos = todo["pos"].to_numpy()
+        hour, prob = _iteration(todo, P, rows[pos], hours, streams.step(f"{name}.i{it}"), last)
         bad = todo.filter(pl.Series(np.isnan(hour))).select("tour", "outbound").unique()
         again = todo.join(bad, on=["tour", "outbound"], how="semi")
-        keep = ~np.isnan(hour) & (last | ~np.isin(ids, again["trip_id"].to_numpy()))
-        done.update(zip(ids[keep].tolist(), zip(hour[keep].astype(np.int64).tolist(), prob[keep].tolist())))
-        todo = again
+        keep = ~np.isnan(hour) & (last | ~np.isin(pos, again["pos"].to_numpy()))
+        hour_out[pos[keep]], prob_out[pos[keep]], done[pos[keep]] = hour[keep].astype(np.int64), prob[keep], True
+        todo = again.select(
+            "pos", "trip_id", "tour", "outbound", "trip_num", "trip_count", "tour_hour", "earliest", "latest", "fixed"
+        )
         if not todo.height or last:
             break
-    missing = sorted(set(trips["trip_id"].to_list()) - set(done))
-    if missing:
-        raise SpecError(f"{name}: {len(missing)} trips found no hour to leave (e.g. {missing[:5]})")
-    return done
+    if not done.all():
+        missing = trips["trip_id"].to_numpy()[~done]
+        raise SpecError(f"{name}: {missing.size} trips found no hour to leave (e.g. {missing[:5].tolist()})")
+    return hour_out, prob_out
 
 
 def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
@@ -242,7 +256,7 @@ def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
         .fill_null(-1)
         .to_numpy()
     )
-    prow = np.array([rows.get(k, -1) for k in ids.tolist()], dtype=np.int64)
+    prow = rows
 
     def draw(sel, first, adjust):
         if not sel.size:
