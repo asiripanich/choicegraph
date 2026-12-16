@@ -77,6 +77,17 @@ def cmd_graph(args) -> int:
     return 0
 
 
+def cmd_status(args) -> int:
+    from .core.status import format_text, status
+
+    s = status(args.run, args.project)
+    if args.json:
+        print(json.dumps(s.to_json(), indent=1))
+    else:
+        print(format_text(s))
+    return 1 if s.stale or s.gone else 0
+
+
 def cmd_lint(args) -> int:
     from .core.graph import describe
 
@@ -575,6 +586,12 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("--packages")
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.set_defaults(fn=cmd_lint)
+
+    st = sub.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
+    st.add_argument("run", help="a saved run folder")
+    st.add_argument("project", nargs="?", help="the project folder (default: the one the run was made from)")
+    st.add_argument("--json", action="store_true", help="print the stale steps as JSON")
+    st.set_defaults(fn=cmd_status)
 
     cp = sub.add_parser(
         "compile", help="build the kernels the project's models need, so that runs start warm; no data is loaded"
