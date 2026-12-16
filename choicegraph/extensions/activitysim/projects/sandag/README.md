@@ -38,7 +38,7 @@ ActivitySim's rule.
 |---|---|---|
 | initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/sandag/entities.yaml` | Every column kept matches on all 874 zones, 100 households and 173 persons, except the three random ones (e-bike, two time factors) |
 | compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 11 columns match on all 874 zones |
-| compute_disaggregate_accessibility | the `disaggregate.accessibility` step, `models/proto_*.csv` | Work part only so far. Both sides sample 100 destinations with their own draws: over the 100 households the three columns differ by 0.01 or less on average (standard deviation 0.06) and correlate at 0.993 or more |
+| compute_disaggregate_accessibility | the `disaggregate.accessibility` step, `models/proto_*.csv` | Work, shopping and other discretionary parts, each by number of cars. Both sides sample 100 destinations with their own draws: over the 100 households the three work columns differ by 0.01 or less on average (standard deviation 0.07) and correlate at 0.993 or more; the six shopping and discretionary ones by 0.06 or less (standard deviation 0.27 to 0.49) and at 0.945 or more |
 | av_ownership, auto_ownership_simulate, work_from_home, external_worker_identification, transit_pass_subsidy, transit_pass_ownership, transponder_ownership, free_parking, telecommute_frequency, telecommute_status | `models/<name>.yaml` | Every choice is the same with ActivitySim's own random draws (`benchmarks/activitysim/scripts/sandag_replay.py`) |
 | school_location, workplace_location | `models/<name>.yaml`, `models/<name>_sample.yaml` | Every choice is the same, when the check also draws its sample in ActivitySim's two steps (large zones, then small zones within them) and follows its shadow pricing. choicegraph itself samples small zones directly |
 | external_workplace_location | `models/external_workplace_location.yaml` | Written, not checked: the saved run has no external worker |
@@ -73,6 +73,4 @@ ActivitySim's rule.
 
 On the whole sample (55,269 households) the project runs every tour and trip model, through
 trip scheduling and parking location, in about 4 minutes and 3 GB. Writing trip matrices and
-summaries is not ported yet, and neither is the shopping and other discretionary part of the
-disaggregate accessibilities. The check sets each
-model's inputs from ActivitySim's saved tables, so it doesn't need them.
+summaries is not ported yet.
