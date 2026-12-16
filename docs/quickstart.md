@@ -247,34 +247,16 @@ other than this one uses it.
 
 ### Population segments
 
-The same specs run on weighted population segments. With the travel package of
-`examples/urban`, `segment_size=50` groups households into weighted rows, and each row
-receives choice shares:
+The same specs run on weighted population segments: `--option segment_size=50` groups
+households into weighted rows, and each row receives choice shares. A project whose steps
+make a column from a choice (`as:`) needs micro simulation; the travel package of the
+test city, `tests/data/city`, has none:
 
 ```console
-$ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode fractional --option segment_size=50
+$ choicegraph run tests/data/city --packages travel --mode fractional --option segment_size=50
 ```
 
-### Many years
-
-A project can also run year after year, with land use and demography beside travel.
-`examples/urban` adds both to the same city and runs 2026 to 2040:
-
-```{literalinclude} _generated/showcase/run-years.txt
-:language: console
-```
-
-```{raw} html
-:file: _generated/showcase/mode-shares-by-year.html
-```
-
-`explain` takes a `--year`. Here it says why firms chose a building in zone 412:
-
-```{literalinclude} _generated/showcase/explain-zone.txt
-:language: console
-```
-
-<a href="graphs/urban.html">Open this city's graph</a>, or read how
-[time is stored](concepts/entities.md#time-is-a-column).
+Read how a [run holds one year](concepts/entities.md#one-year), and open
+<a href="graphs/travel-loop.html">this example's graph</a>.
 
 Next: the [concepts](concepts/index.md) behind entities, links and the choice log.

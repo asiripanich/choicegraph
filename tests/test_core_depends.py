@@ -1,17 +1,16 @@
 """Step dependencies (core/depends.py) and the stages steps belong to (stage:)."""
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
+from citydata import CITY, copy_city
 
 from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe, to_json
 from choicegraph.spec import SpecError
 
 ROOT = Path(__file__).resolve().parents[1]
-URBAN = ROOT / "examples" / "urban"
 PROJECTS = ROOT / "choicegraph" / "extensions" / "activitysim" / "projects"
 
 
@@ -24,31 +23,25 @@ def arrows(g, **where):
 
 
 def test_the_example_citys_dependencies():
-    g = describe(URBAN)
+    g = describe(CITY)
     assert arrows(g, implied=False, feedback="") == {
-        ("survival", "birth"): ["persons rows"],
-        ("birth", "start_work"): ["persons rows"],
-        ("start_work", "make_tours"): ["persons.has_licence", "persons.worker"],
-        ("household_move", "vacant_dwellings"): ["households.moving"],
-        ("vacant_dwellings", "residential_location"): ["zones.vacant_dwellings"],
-        ("residential_location", "tour_mode"): ["households.home_zone"],  # through a derived column and two links
-        ("firm_relocation", "vacant_floorspace"): ["firms.relocating"],
-        ("vacant_floorspace", "firm_location"): ["buildings.vacant_floorspace"],
         ("make_tours", "tour_mode"): ["tours rows"],
         ("tour_mode", "accessibility"): ["tour_mode choices"],  # the only model the step's code names
-    }
-    # accessibility is published last, so the models before it read last year's
-    assert arrows(g, feedback="year") == {
+        ("accessibility", "firm_location"): ["travel.logsum"],  # travel runs first, so the others read its measure
         ("accessibility", "residential_location"): ["travel.logsum"],
-        ("accessibility", "firm_location"): ["travel.logsum"],
+        ("firm_relocation", "vacant_floorspace"): ["firms.relocating"],
+        ("vacant_floorspace", "firm_location"): ["buildings.vacant_floorspace"],
+        ("household_move", "vacant_dwellings"): ["households.moving"],
+        ("vacant_dwellings", "residential_location"): ["zones.vacant_dwellings"],
     }
-    assert ("survival", "start_work") in arrows(g, implied=True)  # survival -> birth -> start_work
+    assert arrows(g, feedback="iteration") == {}  # no loop in the city
+    assert ("make_tours", "accessibility") in arrows(g, implied=True)  # make_tours -> tour_mode -> accessibility
     writes = {n.label: n.writes for n in g.nodes.values()}
     assert writes["firm_location"] == ["buildings.price", "firms.building"] and writes["tour_mode"] == []
 
 
 def test_json_holds_dependencies_stages_and_writes():
-    out = json.loads(to_json(describe(URBAN)))
+    out = json.loads(to_json(describe(CITY)))
     assert {"src", "dst", "columns", "implied", "feedback"} == set(out["depends"][0])
     step = next(n for n in out["nodes"] if n["label"] == "make_tours")
     assert step["stage"] == "travel" and step["writes"] == ["tours rows"]
@@ -57,9 +50,7 @@ def test_json_holds_dependencies_stages_and_writes():
 def travel(tmp_path, old, new):
     """The example city's travel package alone, with one change."""
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
-    y = proj / "project.yaml"
-    y.write_text(y.read_text().replace("[demography, landuse, travel]", "[travel]"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel" / "package.yaml"
     assert old in pkg.read_text()
     pkg.write_text(pkg.read_text().replace(old, new))

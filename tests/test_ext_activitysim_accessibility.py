@@ -1,15 +1,12 @@
 """The activitysim accessibility kind: zone columns summed over every destination zone."""
 
-import shutil
-from pathlib import Path
-
 import numpy as np
 import pytest
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.core.graph import describe
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 SPEC = """model: access
 unit: zones
@@ -28,10 +25,7 @@ utilities:
 @pytest.fixture
 def project(tmp_path):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN / "packages" / "travel", proj / "packages" / "travel")
-    shutil.copy(URBAN / "data.py", proj / "data.py")
-    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]", "packages: [travel]")
-    (proj / "project.yaml").write_text(text.replace("each_year: [demography, landuse, travel]", "each_year: [travel]"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel"
     (pkg / "models" / "access.yaml").write_text(SPEC)
     (pkg / "models" / "access.csv").write_text('name,index,value\ndecay,"",-0.1\nnear,"",5.0\n')

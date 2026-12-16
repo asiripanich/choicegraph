@@ -11,13 +11,12 @@ entities:
       income_group: where(income_k < 60, 'low', where(income_k < 120, 'mid', 'high'))
   persons:
     key: person_id
-    attrs: [birth_year, has_licence, worker]
+    attrs: [age, has_licence, worker]
     as: person
     links:
       household: {to: households, dated: true}
       work_zone: {to: zones, dated: true}
     derived:
-      age: year - birth_year
       licensed_adult: age >= 17 and has_licence
       has_transit_pass: age < 26 or age >= 65
   tours:

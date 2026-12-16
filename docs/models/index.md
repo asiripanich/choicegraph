@@ -28,7 +28,7 @@ small-city/
 
 :::{note}
 `project.yaml`, packages, entities, model specs, coefficients and a package's
-[`summaries.yaml`](summaries.md) work today, as in `examples/urban`. `inputs.yaml`,
+[`summaries.yaml`](summaries.md) work today, as in `examples/travel_loop`. `inputs.yaml`,
 `constants.yaml`, `scenarios/` and targets are designed and being built; until then,
 base-year data comes from a Python function named by `data:` in `project.yaml`.
 :::

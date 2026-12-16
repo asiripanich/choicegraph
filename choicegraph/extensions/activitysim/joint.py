@@ -348,7 +348,23 @@ class JointModel(ExtensionModel):
             for col in (sp.order, sp.member_type):
                 if col and col not in known | self.filled_by_kind():
                     problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
-        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c}
+            for col in sorted(self.expression_reads() - self.filled_by_kind()):
+                if col not in known:
+                    problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
+        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c} | self.expression_reads()
+
+    def expression_reads(self) -> set[str]:
+        """The member columns the count expressions read: member.<col> and group.<col> in
+        the constraint and in the group option's requires and terms."""
+        sp, op = self.spec, self.spec.option
+        sources = [sp.constraint, *((op.requires, *(w for w, _ in op.terms)) if op else ())]
+        return {
+            node.attr
+            for src in sources
+            if src
+            for node in ast.walk(ast.parse(src, mode="eval"))
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+        }
 
 
 def run_joint(

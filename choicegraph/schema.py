@@ -97,16 +97,7 @@ PROJECT = obj(
         "seed": INT,
         "data": described(STR, "the base-year data: a folder, or file.py:function"),
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
-        "run": obj(
-            {
-                "base": {"type": "array", "items": STR},
-                "years": described(
-                    {"type": ["string", "integer", "array"]},
-                    "years after the base year: 2026-2040, 2031 or [2026, 2040]",
-                ),
-                "each_year": {"type": "array", "items": STR},
-            }
-        ),
+        "run": described({"type": "array", "items": STR}, "the packages a run runs, in order; default: all of them"),
         "chunk_mb": CHUNK_MB,
         "skip_failed_households": described(
             {"type": ["string", "integer"]},
