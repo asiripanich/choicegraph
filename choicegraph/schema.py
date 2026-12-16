@@ -257,14 +257,15 @@ PYTHON_STEP = obj(
 USE_STEP = obj(
     {
         "use": described(STR, "<extension>.<model>"),
-        "spec": described(STR, "the project's spec file for it"),
+        "spec": described(STR, "the project's spec file; without it, models/<model>.yaml of the package"),
         "stage": STAGE,
         "description": STR,
         "with": ANY_MAP,
         "chunk_mb": CHUNK_MB,
     },
-    ("use", "spec"),
+    ("use",),
 )
+USE_NAME = described(STR, "<extension>.<model>, the bare form of a use: step with models/<model>.yaml")
 OD_STEP = obj(
     {
         "od_matrices": obj(
@@ -288,7 +289,7 @@ OD_STEP = obj(
     },
     ("od_matrices",),
 )
-STEP = {"anyOf": [MODEL_STEP, PYTHON_STEP, USE_STEP, OD_STEP]}
+STEP = {"anyOf": [MODEL_STEP, PYTHON_STEP, USE_STEP, USE_NAME, OD_STEP]}
 LOOP_STEP = obj(
     {
         "loop": obj(

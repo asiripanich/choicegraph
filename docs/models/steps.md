@@ -66,13 +66,10 @@ one, and it runs until the next `stage:`:
 ```yaml
 steps:
   - stage: Long-term choices
-    use: activitysim.school_location
-    spec: models/school_location.yaml
-  - use: activitysim.workplace_location
-    spec: models/workplace_location.yaml
+    use: activitysim.school_location      # models/school_location.yaml
+  - activitysim.workplace_location        # the bare form of the same step
   - stage: Vehicles
     use: activitysim.auto_ownership
-    spec: models/auto_ownership.yaml
 ```
 
 Stages only label steps: they change nothing in a run. Steps before the first
