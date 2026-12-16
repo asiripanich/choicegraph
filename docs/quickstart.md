@@ -6,7 +6,7 @@ with demand and supply repeated until they agree. The models make the day's trip
 AequilibraE assigns the car trips to MTC's own 2015 road network, and the congested times
 go back to the models, until under 1% of the car trips move. Where people work and study
 and how many cars they own are chosen again in every pass, on the latest skims. It takes
-about two minutes on 4 cores and peaks under 1 GB.
+under a minute on 4 cores once its kernels are compiled, and peaks under 1 GB.
 
 Four commands take you from the project folder to an answer.
 
@@ -179,8 +179,8 @@ The choice log keeps one row for each pass:
 
 `demand_change` is the share of car trips that moved since the average of the passes
 before. The loop stops when it falls under the `until:` in `package.yaml`: here it takes
-eight passes, with 5.7% of the car trips moving after the first and under 1% after the
-eighth. `skim_change` is the most minutes any skim cell moved, and `gap` is AequilibraE's own gap in the last
+three passes: 5.7% of the car trips move after the first, and the third pass makes the
+same car trips as the second, so the roads stop changing. `skim_change` is the most minutes any skim cell moved, and `gap` is AequilibraE's own gap in the last
 assignment (the target is 1e-4). `trips` counts the sample's car trips a day, before the
 scaling. The sample has only about 400 car trips, so a single trip is 0.25% of them, and
 `demand_change` is as much noise from the draws as it is the roads.
@@ -190,11 +190,11 @@ scaling. The sample has only about 400 car trips, so a single trip is 0.25% of t
 ```
 
 The roads show the same thing. The maps are the PM peak on the links that the sample's
-drivers load, 502 of the network's 28,500 between the zones. The first shows how full they
+drivers load, 499 of the network's 28,500 between the zones. The first shows how full they
 are after the first pass (volume over capacity). The other three show how much each
 link's time moved: from empty roads to the first pass, then from each pass to the next.
 Each map has its own colour scale, given under it: the biggest move is 0.9 minutes on
-one link, then 0.10, then 0.02.
+one link, then 0.14, then none.
 
 ```{image} mtc_loop_output/network.svg
 :alt: Four maps of the roads the sample's drivers load. The first colours them by volume over capacity in the PM peak after pass 1. The next three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 2 to pass 3, each on its own scale, shrinking from nearly a minute to a few hundredths.
@@ -210,9 +210,8 @@ This is how many changed, comparing each pass with the one before:
 
 | passes | workers who changed work zone | students who changed school | households who changed cars | free parking, vehicle types |
 | --- | --- | --- | --- | --- |
-| 1 to 2 | 9 of 4,361 (0.21%) | 0 of 1,633 | 8 of 5,000 (0.16%) | none |
+| 1 to 2 | 9 of 4,361 (0.21%) | 0 of 1,633 | 8 of 5,000 (0.16%) | none, beyond those 8 households' vehicles |
 | 2 to 3 | 1 | 0 | 0 | none |
-| 3 to 8 | 2 in all | 0 | 0 | none |
 
 This example is 25 zones of downtown San Francisco, where even the scaled-up traffic
 changes times by under a minute, so almost nobody has a reason to move. The point is

@@ -65,15 +65,18 @@ def test_zones_outside_the_skims_and_missing_zones_are_refused():
         sum_trips("t", "demand", gap, "tour_id", OPTIONS, modes, np.array([10, 20, 30]))
 
 
-def test_msa_averages_the_iterations_and_measures_the_move():
+def test_msa_averages_the_iterations_after_the_first_and_measures_the_move():
     def mats(v):
         return OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.arange(4), np.full(4, float(v)))})
 
     msa = Msa()
     assert msa.add(mats(4)) == (0.0, 0.0)
     assert msa.add(mats(2)) == (8.0, 16.0)  # |2 - 4| in 4 cells, over 4 x 4 trips
-    msa.add(mats(6))
-    assert msa.average is not None and msa.average.dense(("car", "AM"))[0, 0] == pytest.approx(4)  # (4 + 2 + 6) / 3
+    assert msa.average is not None and msa.average.dense(("car", "AM"))[0, 0] == pytest.approx(2)  # the first left out
+    assert msa.add(mats(8)) == (24.0, 8.0)  # |8 - 2| in 4 cells, over the average's 4 x 2 trips
+    assert msa.average.dense(("car", "AM"))[0, 0] == pytest.approx(5)  # (2 + 8) / 2
+    msa.add(mats(2))
+    assert msa.average.dense(("car", "AM"))[0, 0] == pytest.approx(4)  # (2 + 8 + 2) / 3
 
 
 def _sparse(cells: dict[tuple[str, str], dict[int, float]]) -> OdMatrices:
@@ -103,7 +106,7 @@ def test_msa_and_scaled_match_dense_arithmetic_with_cells_on_one_side_only():
                 a = dense.get(k, np.zeros((3, 3)))
                 r = have.get(k, np.zeros((3, 3)))
                 moved, base = moved + np.abs(r - a).sum(), base + a.sum()
-                dense[k] = a + (r - a) / count
+                dense[k] = a + (r - a) / (count - 1)  # the first iteration leaves the average
             want = (moved, base)
         assert msa.add(raw) == pytest.approx(want, rel=1e-12)
         assert msa.average is not None and msa.average.keys() == sorted(dense)

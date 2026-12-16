@@ -28,10 +28,12 @@ compiling the kernels):
 | run time | 10 minutes (610 s): 174 s set-up, 4 passes of 54 s of models and 55 s of road assignment |
 | memory | peak 6.4 GB by the run's own count, 6.1 GB resident, of which the mapped skims are most; about 2 GB is private to the run |
 | every assignment | settled (gap under 1e-4, 54 to 60 AequilibraE iterations), the busiest link at 1.4 times its capacity in AM and PM |
-| car trips that moved | 10.1%, 5.7%, 4.1% after passes 2, 3 and 4 |
+| car trips that moved | 10.1%, 5.7%, 4.1% after passes 2, 3 and 4, measured before the loop left its first pass out of the average; with it left out, the data pack's 50,000 households move 20.8%, 6.6% and 4.0% |
 
 The loop's rule, stop when under 1% of the car trips move, is not met in four passes, so
-the run stops at the limit; each pass moves fewer trips than the one before. Raise
+the run stops at the limit; each pass moves fewer trips than the one before. Most of what
+still moves is the draws reshuffling choices: with `method: eet` in `project.yaml` the same
+households settle under 1% at the fourth pass. Raise
 `--passes` to go on (about 110 s a pass here). Nothing bigger than 50,000 households was
 run: with `--households all` (2.8 million) the memory grows with the population, so
 that run belongs on a machine with much more than 16 GB. [docs/region.md](../../docs/region.md)
