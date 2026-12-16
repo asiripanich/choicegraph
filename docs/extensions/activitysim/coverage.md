@@ -6,8 +6,8 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 
 | ActivitySim step | Here | Checked against ActivitySim |
 | --- | --- | --- |
-| input_checker | the project's `inputs.py` and entity checks | not compared |
-| initialize_landuse, initialize_households | `inputs.py` and derived columns in the project's entities | every column on MTC and MWCOG |
+| input_checker | the project's `inputs:` and entity checks | not compared |
+| initialize_landuse, initialize_households | `inputs:` and derived columns in the project's entities | every column on MTC and MWCOG |
 | compute_accessibility | `accessibility` (accessibility kind) | all 10 columns on MTC |
 | initialize_proto_population, compute_disaggregate_accessibility | python step `disaggregate.accessibility` | MTC (prototype_mtc_extended) |
 | school_location, workplace_location | `school_location`, `workplace_location` (location kind, shadow pricing) | full parity |

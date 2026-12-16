@@ -1,0 +1,19 @@
+"""The one input that is not a file as it stands: where each person works, when the run is given it."""
+
+import polars as pl
+
+from choicegraph.core.inputs import input_file, read_input
+
+
+def add_workplaces(world, table, workplaces, project):
+    """The persons with work_zone and workplace_location_logsum from the `workplaces` file
+    (person_id, workplace_zone_id, workplace_location_logsum; -1 for no work place), until
+    workplace location is ported. With no file those columns start empty."""
+    if not workplaces:
+        return table
+    work = read_input(input_file(project / workplaces))
+    work = work.select("person_id", "workplace_zone_id", "workplace_location_logsum")
+    work = work.with_columns(
+        work_zone=pl.when(pl.col("workplace_zone_id") >= 0).then(pl.col("workplace_zone_id"))
+    )  # -1: no work place
+    return table.join(work.drop("workplace_zone_id"), on="person_id", how="left")

@@ -50,10 +50,13 @@ def test_use_needs_a_pack(tmp_path):
     assert done.returncode == 1 and "no pack" in done.stderr
 
 
-def test_read_table_takes_parquet_before_csv(tmp_path):
+def test_an_input_without_an_extension_takes_parquet_before_csv(tmp_path):
     import polars as pl
 
-    from choicegraph.extensions.activitysim.inputs import read_table
+    from choicegraph.core.inputs import input_file, read_input
+
+    def read_table(folder, name):
+        return read_input(input_file(folder / name))
 
     pl.DataFrame({"a": [1, 2]}).write_csv(tmp_path / "t.csv")
     assert read_table(tmp_path, "t")["a"].to_list() == [1, 2]

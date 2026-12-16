@@ -15,7 +15,7 @@ AequilibraE is an optional dependency: install choicegraph[aequilibrae]. It has
 wheels for Linux and Windows; on a Mac, run in a Linux container.
 """
 
-from .network import read_links
+from .network import clip_links, read_links
 from .roads import assign_roads
 
-__all__ = ["assign_roads", "read_links"]
+__all__ = ["assign_roads", "clip_links", "read_links"]

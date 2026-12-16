@@ -6,7 +6,18 @@ name: activitysim_mwcog
 packages: [mwcog, activitysim]
 seed: 0
 method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
-data: inputs.py:build
+inputs:                          # which file fills which table
+  zones: {file: "{data_dir}/LU_taz3722_rnd91a_2018_adj_enrollment.csv", rename: {TAZ: zone_id}}
+  households:
+    file: "{data_dir}/combined_synthetic_hh_2018.csv"
+    rename: {NP: hhsize, VEH: auto_ownership_input, TAZ: home_zone, hhincadj: income}
+    sample: "{households}"
+  persons:
+    file: "{data_dir}/combined_synthetic_per_2018.csv"
+    rename: {AGEP: age}
+    links: {household: household_id}
+    python: adapters.py:add_workplaces
+    args: {workplaces: "{workplaces}"}
 skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
   data_dir: inputs                # LU_taz3722_rnd91a_2018_adj_enrollment.csv, combined_synthetic_*.csv, skims.omx

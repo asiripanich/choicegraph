@@ -8,7 +8,7 @@ this project's own; the models themselves come from the activitysim extension.
 | File | What it holds |
 |---|---|
 | `project.yaml` | Packages, seed and where the input data is |
-| `inputs.py` | Reads MWCOG's land use, synthetic households and persons CSV files and the skims |
+| `project.yaml` `inputs:` | Which of MWCOG's land use, synthetic households and persons CSV files fills which table; `adapters.py` joins the workplaces file |
 | `packages/mwcog/entities.yaml` | MWCOG's columns, and its annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |
 | `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
@@ -32,7 +32,7 @@ worker, and the run stops there naming the term (a blank utility never becomes a
 
 | ActivitySim step | Here | Checked against ActivitySim 1.6.0 |
 |---|---|---|
-| initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/mwcog/entities.yaml` | Every annotated column matches on all 53 zones, 29,972 households and 40,137 persons |
+| initialize_landuse, initialize_households | `inputs:` in project.yaml and derived columns in `packages/mwcog/entities.yaml` | Every annotated column matches on all 53 zones, 29,972 households and 40,137 persons |
 | compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 10 columns match on all 53 zones |
 | work_from_home | `models/work_from_home.yaml` | Shares within noise over 5 seeds |
 | transit_pass_subsidy | `models/transit_pass_subsidy.yaml` | Same shares (MWCOG's coefficients give everyone a subsidy) |

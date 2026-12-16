@@ -420,6 +420,6 @@ loaders still check the rest, such as expressions and alternative names.
 **Planned:**
 
 - `choicegraph check`: everything `lint` checks, plus input files against
-  `inputs.yaml`, constants and scenarios; runs no model.
+  `inputs:`, constants and scenarios; runs no model.
 - `choicegraph run . --scenario free_bus`: run a scenario into `outputs/free_bus/`.
 :::
