@@ -616,7 +616,9 @@ def test_the_sample_kernel_reports_a_chooser_with_nothing_available_as_the_engin
         with pytest.raises(choicegraph.DataError, match="have no available alternative") as raised:
             _bound(model, ctx, kernel, monkeypatch)
         errors.append(str(raised.value))
-    assert errors[0] == errors[1]
+    assert (
+        errors[0].split(", e.g.")[0] == errors[1].split(", e.g.")[0]
+    )  # the same count; the example ids are a few of them
 
 
 def test_a_sample_model_with_givens_has_no_sample_kernel_and_is_scored_by_the_utility_kernel(monkeypatch):
