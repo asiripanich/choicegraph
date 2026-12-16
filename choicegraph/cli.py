@@ -105,6 +105,20 @@ def _from_stale(run: str):
     return found
 
 
+def cmd_trace(args) -> int:
+    from .core.graph import describe
+    from .core.project import ProjectDecl
+    from .core.trace import format_text, trace
+
+    packages = _packages(args.packages)
+    g = describe(args.project, packages)
+    decl = ProjectDecl.load(args.project).declarations(packages)
+    derived = {name: dict(e.derived) for name, e in decl.entities.items()}
+    t = trace(g, args.column, derived)
+    print(json.dumps(t.to_json(), indent=1) if args.json else format_text(t))
+    return 0
+
+
 def cmd_status(args) -> int:
     from .core.status import format_text, status
 
@@ -617,6 +631,13 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("--packages")
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.set_defaults(fn=cmd_lint)
+
+    tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace PROJECT tours.cars")
+    tr.add_argument("project")
+    tr.add_argument("column", help="table.column, such as tours.tour_mode")
+    tr.add_argument("--packages")
+    tr.add_argument("--json", action="store_true", help="print the steps as JSON")
+    tr.set_defaults(fn=cmd_trace)
 
     st = sub.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
     st.add_argument("run", help="a saved run folder")

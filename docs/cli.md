@@ -82,6 +82,19 @@ one the run was made from; pass another folder after the run to compare against 
 Input data and skims are not hashed, so a change to them is not seen. A finished run also holds
 `graph.html`, the [interactive graph page](#the-interactive-page) of the project it ran.
 
+## trace
+
+```console
+$ choicegraph trace examples/mtc_loop tours.tour_mode
+```
+
+Says where a column comes from and which steps use it: the steps that write it and the steps that
+read it, in run order, from what each step declares it reads and writes. No data is loaded. A step
+that adds rows to a table or reads all of it is marked "(the whole table)", and a step in a loop says
+so. A model writes its choices to the chooser table's column of its name. `--json` prints the lists.
+In the [interactive page](#the-interactive-page), `graph.html#trace=tours.tour_mode` opens on the
+column's table.
+
 ## graph
 
 ```console
@@ -384,6 +397,5 @@ loaders still check the rest, such as expressions and alternative names.
 
 - `choicegraph check`: everything `lint` checks, plus input files against
   `inputs.yaml`, constants and scenarios; runs no model.
-- `choicegraph trace tours.cars`: where a column comes from and which models use it.
 - `choicegraph run . --scenario free_bus`: run a scenario into `outputs/free_bus/`.
 :::
