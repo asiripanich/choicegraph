@@ -125,9 +125,12 @@ def generation(step, model, compiled):
         step.world.add(opts["makes"], new)
         name, column = _link(opts)
         link = step.project.declarations.link(opts["makes"], name)
-        parent = rows["_parent"].to_numpy() if column is None else _chooser_values(model, choosers, at, column)
-        ok = ~pl.Series(parent).is_null().to_numpy()
-        step.world.link(link.id, keys[ok], parent[ok].astype(np.int64))
+        if column is None:
+            step.world.link(link.id, keys, rows["_parent"].to_numpy().astype(np.int64))
+        else:
+            parent = _chooser_values(model, choosers, at, column)  # a Series: no NumPy copy of the whole column
+            ok = parent.is_not_null().to_numpy()
+            step.world.link(link.id, keys[ok], parent.filter(ok).cast(pl.Int64).to_numpy())
         _set_links(step, model, opts, choosers, rows, keys, at)
     return result
 
@@ -181,16 +184,16 @@ def _rows_at(step, model, choosers, rows) -> np.ndarray:
     return order[np.searchsorted(by_key, rows["_parent"].to_numpy(), sorter=order)]
 
 
-def _chooser_values(model, choosers, at, column) -> np.ndarray:
+def _chooser_values(model, choosers, at, column) -> pl.Series:
     if column not in choosers.columns:
         raise SpecError(f"{model.name}: link: takes {column!r}, which is not a column of {model.choosers}")
-    return choosers[column].to_numpy()[at]
+    return choosers[column].gather(at)
 
 
 def _set_links(step, model, opts, choosers, rows, keys, at) -> None:
     """links: each new row's link takes its chooser's value of the column its type names."""
     decl = step.project.declarations
-    types = rows[opts["columns"]["type"]].to_numpy()
+    types = rows[opts["columns"]["type"]]
     for name, by_type in (opts.get("links") or {}).items():
         link = decl.link(opts["makes"], name)
         if link is None or link.many:
@@ -201,19 +204,19 @@ def _set_links(step, model, opts, choosers, rows, keys, at) -> None:
                 raise SpecError(
                     f"{model.name}: links: {name}: {typ}: {col} needs a type in types: and a column of {model.choosers}"
                 )
-            m = types == typ
-            v = choosers[col].to_numpy()[at[m]]
-            ok = ~pl.Series(v).is_null().to_numpy()
+            m = (types == typ).to_numpy()
+            v = choosers[col].gather(at[m])  # only the rows of this type, typed: no object array
+            ok = v.is_not_null().to_numpy()
             src.append(keys[m][ok])
-            dst.append(v[ok])
+            dst.append(v.filter(ok).cast(pl.Int64).to_numpy())
         if src and sum(len(a) for a in src):
-            step.world.link(link.id, np.concatenate(src), np.concatenate(dst).astype(np.int64))
+            step.world.link(link.id, np.concatenate(src), np.concatenate(dst))
 
 
 def _last_values(step, model, opts, choosers, rows, at) -> list[pl.Series]:
     """last: the last new row of each type takes its chooser's value of the column its type
     names; the other rows are left empty."""
-    types, last = rows[opts["columns"]["type"]].to_numpy(), rows["_last"].to_numpy()
+    types, last = rows[opts["columns"]["type"]], rows["_last"].to_numpy()
     out = []
     for name, by_type in (opts.get("last") or {}).items():
         if name not in step.project.declarations.entities[opts["makes"]].attrs:
@@ -224,7 +227,7 @@ def _last_values(step, model, opts, choosers, rows, at) -> list[pl.Series]:
                 raise SpecError(
                     f"{model.name}: last: {name}: {typ}: {col} needs a type in types: and a column of {model.choosers}"
                 )
-            m = (types == typ) & last
+            m = (types == typ).to_numpy() & last
             got = choosers[col].gather(at[m])
             if values is None:
                 values = pl.repeat(None, rows.height, dtype=got.dtype, eager=True).alias(name)
@@ -248,7 +251,7 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     type_num = np.arange(total) - np.repeat(np.cumsum(cells) - cells, cells) + 1
     num = np.arange(total) - np.repeat(np.cumsum(n) - n, n) + 1
     type_count = np.repeat(cells, cells)
-    out = {"_parent": parent, "weight": weight, cols["type"]: np.asarray(types, dtype=object)[type_idx].astype(str)}
+    out = {"_parent": parent, "weight": weight, cols["type"]: np.asarray(types, dtype=str)[type_idx]}
     if "num" in cols:
         out[cols["num"]] = num
     if "count" in cols:

@@ -15,8 +15,10 @@
 #     choicegraph run PROJECT --option data_dir=DEST/region-50k --option skim_store=DEST/skims
 #
 # Always copy: the skims are memory-mapped, and mapping from the network mount reads every page over the network.
-# `use` stops when the pack's skim store is the older one-file-per-matrix layout (no skims/skims.bin): the pack
+# `use` stops when the pack's skim store is the older one-file-per-matrix layout (no skims.bin): the pack
 # says which commit built it; run `build` on this commit or check that one out.
+# The project's shared folder takes no file over about 500 MB, so the pack keeps skims.bin in 128 MB pieces
+# (skims.bin.part000, ...); `use` puts them together again, in 8 streams at once.
 #
 # CHOICEGRAPH_DATA_PACK is where the pack is (default /mnt/project-files/data-pack). `build` writes into it
 # when it is done, leaving the old files in place until each part is replaced, and needs about 12 GB of disk
@@ -52,7 +54,7 @@ use() {
   for part in "${parts[@]}"; do
     [[ " ${PARTS[*]} " == *" $part "* ]] || die "no part '$part'; parts are: ${PARTS[*]}"
     [ -d "$PACK/$part" ] || die "$PACK/$part is missing"
-    if [ "$part" = skims ] && [ ! -f "$PACK/skims/skims.bin" ] && [ -f "$PACK/skims/manifest.json" ]; then
+    if [ "$part" = skims ] && [ ! -f "$PACK/skims/skims.bin" ] && [ ! -f "$PACK/skims/skims.bin.part000" ] && [ -f "$PACK/skims/manifest.json" ]; then
       die "the pack's skim store has one file per matrix (built at commit $(pack_field commit)), and this checkout reads one skims.bin.
   Run 'scripts/data_pack.sh build' to rebuild the pack for this checkout (about 3 minutes), or use a checkout from before the packing."
     fi
@@ -63,31 +65,37 @@ use() {
     say "copying $part ($(du -sh "$PACK/$part" | cut -f1))"
     rm -rf "$dest/$part" "$dest/$part.partial"
     if [ "$part" = skims ]; then
-      # skims.bin is one 3 GB file: copy it in 8 streams at once, which hides the mount's latency
+      # skims.bin is one 3 GB file (kept in pieces here): put it together in 8 streams at once, which hides the mount's latency
       mkdir -p "$dest/$part.partial"
-      (cd "$PACK/$part" && ls | grep -v '^skims\.bin$' | xargs -P 8 -n 40 cp -rt "$dest/$part.partial")
-      if [ -f "$PACK/$part/skims.bin" ]; then
-        python3 -I - "$PACK/$part/skims.bin" "$dest/$part.partial/skims.bin" <<'PYCOPY'
+      (cd "$PACK/$part" && ls | grep -v '^skims\.bin' | xargs -P 8 -n 40 cp -rt "$dest/$part.partial")
+      local pieces
+      pieces=$(cd "$PACK/$part" && ls | grep '^skims\.bin' | sort | sed "s|^|$PACK/$part/|")
+      if [ -n "$pieces" ]; then
+        # shellcheck disable=SC2086
+        python3 -I - "$dest/$part.partial/skims.bin" $pieces <<'PYCOPY'
 import concurrent.futures as cf, os, sys
 
-src, dst = sys.argv[1:]
-size, step = os.path.getsize(src), 64 << 20
-fin, fout = os.open(src, os.O_RDONLY), os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-os.ftruncate(fout, size)
+dst, pieces = sys.argv[1], sys.argv[2:]
+sizes = [os.path.getsize(p) for p in pieces]
+starts = [sum(sizes[:i]) for i in range(len(sizes))]
+fout = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+os.ftruncate(fout, sum(sizes))
 
-def copy(start):
-    pos, end = start, min(start + step, size)
-    while pos < end:
-        data = os.pread(fin, end - pos, pos)
+def copy(i):
+    fin, pos, step = os.open(pieces[i], os.O_RDONLY), 0, 16 << 20
+    while pos < sizes[i]:
+        data = os.pread(fin, min(step, sizes[i] - pos), pos)
         if not data:
-            raise SystemExit(f"{src}: ends at {pos}, expected {size} bytes")
-        pos += os.pwrite(fout, data, pos)
+            raise SystemExit(f"{pieces[i]}: ends at {pos}, expected {sizes[i]} bytes")
+        os.pwrite(fout, data, starts[i] + pos)
+        pos += len(data)
+    os.close(fin)
 
 with cf.ThreadPoolExecutor(8) as pool:
-    list(pool.map(copy, range(0, size, step)))
-os.close(fin), os.close(fout)
-if os.path.getsize(dst) != size:
-    raise SystemExit(f"{dst} is not {size} bytes")
+    list(pool.map(copy, range(len(pieces))))
+os.close(fout)
+if os.path.getsize(dst) != sum(sizes):
+    raise SystemExit(f"{dst} is not {sum(sizes)} bytes")
 PYCOPY
       fi
     else
@@ -184,7 +192,12 @@ EOF
   for part in "${PARTS[@]}"; do
     [ -d "$out/$part" ] || continue
     rm -rf "$PACK/$part"
-    cp -r "$out/$part" "$PACK/$part"
+    if [ -f "$out/$part/skims.bin" ]; then  # the shared folder refuses a file over about 500 MB: keep it in pieces
+      mkdir "$PACK/$part"
+      (cd "$out/$part" && ls | grep -v '^skims\.bin$' | xargs cp -rt "$PACK/$part" && split -b 128M -d -a 3 skims.bin "$PACK/$part/skims.bin.part")
+    else
+      cp -r "$out/$part" "$PACK/$part"
+    fi
   done
   cp "$out/PACK.json.new" "$PACK/PACK.json"
   say "published in $((SECONDS - t)) s; whole build $((SECONDS - start)) s"

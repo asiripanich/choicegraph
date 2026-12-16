@@ -15,7 +15,8 @@ def make_pack(path: Path, packed: bool = True) -> None:
         (path / part / "file.txt").write_text(part)
     (path / "skims" / "manifest.json").write_text("{}")
     if packed:
-        (path / "skims" / "skims.bin").write_bytes(b"x" * 100_000)
+        (path / "skims" / "skims.bin.part000").write_bytes(b"x" * 60_000)  # kept in pieces
+        (path / "skims" / "skims.bin.part001").write_bytes(b"y" * 40_000)
     (path / "PACK.json").write_text(json.dumps({"id": "abc-2026", "commit": "abc"}))
 
 
@@ -29,7 +30,9 @@ def test_use_copies_the_parts_once(tmp_path):
     done = use(tmp_path / "pack", tmp_path / "data", "skims", "env")
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "data" / "skims" / "file.txt").read_text() == "skims"
-    assert (tmp_path / "data" / "skims" / "skims.bin").read_bytes() == b"x" * 100_000  # copied in streams, whole
+    assert (
+        tmp_path / "data" / "skims" / "skims.bin"
+    ).read_bytes() == b"x" * 60_000 + b"y" * 40_000  # put together again, whole
     assert not (tmp_path / "data" / "region-5k").exists()
     assert "already in" in use(tmp_path / "pack", tmp_path / "data", "skims").stdout
 

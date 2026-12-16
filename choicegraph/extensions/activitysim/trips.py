@@ -62,7 +62,7 @@ def trip_purpose_and_destination(ctx) -> None:
     # The tries run on a frame of the legs that failed, as the tries before left them, and
     # the world is written once, after the last: every write drops the views of the whole
     # trips table, and the next read of it builds them again.
-    if not _plain(ctx)["failed"].fill_null(False).any():
+    if not _plain(ctx, {"failed"})["failed"].fill_null(False).any():
         return
     state, touched = ctx.table(TRIPS), False
     kept = _Kept(key)
@@ -71,8 +71,7 @@ def trip_purpose_and_destination(ctx) -> None:
         if not state["failed"].fill_null(False).any():
             exhausted = False
             break
-        bad = _legs(state, key).filter(pl.col("bad"))[key]
-        state = state.filter(pl.col(key).is_in(bad.implode()))
+        state = _bad_legs(state)
         touched = True
         state = _try(ctx, purpose, n, state, column, kept)
         state = _try(ctx, destination, n, state, None, kept)
@@ -82,18 +81,18 @@ def trip_purpose_and_destination(ctx) -> None:
         _cleanup(ctx, key)
 
 
-def _plain(ctx) -> pl.DataFrame:
-    """The trips with their attributes and links, without the derived columns (which are
+def _plain(ctx, columns: set[str]) -> pl.DataFrame:
+    """The trips with the key, the links and these columns, without the derived columns (which are
     worked out over every trip: a step that reads only these does not need them)."""
     if ctx.contract is not None:
         ctx.contract.read(TRIPS)
-    return ctx.project.view(TRIPS, derived=set())
+    return ctx.project.view(TRIPS, derived=set(), columns=frozenset(columns))
 
 
-def _legs(trips: pl.DataFrame, key: str) -> pl.DataFrame:
-    """key, tour, direction and bad: the trip's leg (tour and direction) has a failed trip."""
-    t = trips.select(key, "tour", "direction", "trip_num", "trip_count", pl.col("failed").fill_null(False))
-    return t.with_columns(bad=pl.col("failed").any().over("tour", "direction"))
+def _bad_legs(trips: pl.DataFrame) -> pl.DataFrame:
+    """The trips whose leg (tour and direction) has a failed trip: the legs found once, then a semi join."""
+    legs = trips.filter(pl.col("failed").fill_null(False)).select("tour", "direction").unique()
+    return trips.join(legs, on=["tour", "direction"], how="semi", maintain_order="left")
 
 
 @dataclass
@@ -210,25 +209,25 @@ def _record(ctx, r: ChoiceResult, name: str) -> None:
 def _cleanup(ctx, key: str) -> None:
     """Drop the trips that still fail, number their legs again, and start each trip where
     the one before it in the tour ended (ActivitySim's cleanup_failed_trips)."""
-    trips = _plain(ctx)
+    decl = ctx.project.declarations
+    origin, dest = decl.link(TRIPS, "origin"), decl.link(TRIPS, "destination")
+    if origin is None or dest is None:
+        raise SpecError("trips.trip_purpose_and_destination: trips need origin and destination links")
+    # only the legs with a failed trip are read, with the columns the step needs
+    trips = _bad_legs(_plain(ctx, {"tour", "direction", "trip_num", "failed"}))
     failed = trips.filter(pl.col("failed").fill_null(False))
     if not failed.height:
         return
-    legs = _legs(trips, key)
     ctx.world.remove(TRIPS, failed[key].cast(pl.Int64).to_numpy())
-    left = legs.filter(~pl.col("failed")).sort("tour", pl.col("direction") != "out", "trip_num")
-    patch = left.filter(pl.col("bad")).with_columns(
+    left = trips.filter(~pl.col("failed").fill_null(False)).sort("tour", pl.col("direction") != "out", "trip_num")
+    patch = left.with_columns(
         trip_num=pl.int_range(1, pl.len() + 1).over("tour", "direction"),
         trip_count=pl.len().over("tour", "direction"),
     )
     ctx.world.update(TRIPS, patch.select(key, "trip_num", "trip_count", failed=pl.lit(False)))
     # the origin of every trip but the first out is where the trip before it in the tour ended
-    decl = ctx.project.declarations
-    origin, dest = decl.link(TRIPS, "origin"), decl.link(TRIPS, "destination")
-    if origin is None or dest is None:
-        raise SpecError("trips.trip_purpose_and_destination: trips need origin and destination links")
-    tours = set(patch["tour"].to_list())
-    now = _plain(ctx).filter(pl.col("tour").is_in(list(tours)))
+    tours = patch["tour"].unique()
+    now = _plain(ctx, {"tour", "direction", "trip_num"}).filter(pl.col("tour").is_in(tours.implode()))
     now = now.sort("tour", pl.col("direction") != "out", "trip_num").with_columns(
         prev=pl.col(dest.name).shift(1).over("tour")
     )

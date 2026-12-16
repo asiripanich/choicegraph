@@ -214,9 +214,11 @@ def write(step, p: Plan, out: Stops) -> None:
 def stops(step, model, compiled):
     p = plan(step, model, compiled)
     everyone = step.table(p.chooser)
+    keys = everyone[p.key]  # the key alone: the writes below drop the table's views, and reading it again builds them
     out = choose(step, model, compiled, p, everyone)
+    del everyone
     write(step, p, out)
-    _mark_failed(step, p.chooser, p.key, out.failed)
+    _mark_failed(step, p.chooser, keys, out.failed)
     return combine(out.parts, model, alternatives=p.entity)
 
 
@@ -254,7 +256,7 @@ def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:
     )
 
 
-def _mark_failed(step, chooser: str, key: str, ids: np.ndarray) -> None:
+def _mark_failed(step, chooser: str, keys: pl.Series, ids: np.ndarray) -> None:
     if "failed" not in step.project.declarations.entities[chooser].attrs:
         if ids.size:
             raise SpecError(
@@ -262,8 +264,9 @@ def _mark_failed(step, chooser: str, key: str, ids: np.ndarray) -> None:
                 f"declare {chooser}.failed to keep them"
             )
         return
-    t = step.table(chooser).select(key)
     step.world.update(
         chooser,
-        t.with_columns(pl.col(key).is_in(pl.Series(ids, dtype=t[key].dtype).implode()).alias("failed")),
+        pl.DataFrame(
+            {keys.name: keys, "failed": keys.is_in(pl.Series(ids, dtype=keys.dtype).implode())},
+        ),
     )

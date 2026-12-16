@@ -96,7 +96,7 @@ from .extensions import find_kind, package_roots
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .checks import check_inputs
-from .log import LOOP_COLUMNS, ChoiceLog
+from .log import LOOP_COLUMNS, ChoiceLog, choice_column
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
@@ -295,7 +295,9 @@ class Project:
         self.run_id = run_id
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
-        self._views: dict[str, dict[str, tuple]] = {}  # entity -> {column: (model, label)}
+        self._views: dict[
+            str, dict[str, tuple]
+        ] = {}  # entity -> {as: column: (model, label)}; its values are in _extra
         self._saved_from: Path | None = None  # the folder a loaded project was read from
         self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
@@ -1040,13 +1042,15 @@ class Project:
             if label is not None and label not in (result.labels or []):
                 raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
             e = self.declarations.entities[result.chooser]
+            v = choice_column(result.keys, result.options, result.labels, column)  # from the result, not the log
+            if label is not None:  # as: {relocating: move} -> True / False
+                v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
+            v = v.rename({"key": e.key})
             if column in e.attrs:  # a declared column is stored, so formulas over it see it
-                v = self.log.view(result.model, run=self.run_id, name=column).select("key", column)
-                if label is not None:
-                    v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
-                self.world.update(result.chooser, v.rename({"key": e.key}))
-            else:
+                self.world.update(result.chooser, v)
+            else:  # kept for the run, in the columns steps attached; view fills in a flag's rows with no choice
                 self._views.setdefault(result.chooser, {})[column] = (result.model, label)
+                self.attach(result.chooser, v)
         if "link" in step.options:
             if ctx.mode != "micro":
                 raise SpecError(f"{result.model}: 'link:' moves each chooser to one entity, which needs micro mode")
@@ -1123,9 +1127,18 @@ class Project:
         reads_split = sorted(t for t in c.reads if t in self.partitioned)
         whole = [t for t in c.written() if t not in self.partitioned] + sorted(c.measures)
         if c.skims:
-            raise SpecError(
-                f"{c.where}: writes skims, which a run split across workers cannot do yet; run on one worker"
-            )
+            if c.written() or c.measures or c.log:
+                raise SpecError(
+                    f"{c.where}: writes skims and also {', '.join(c.written() + sorted(c.measures))}, which a run "
+                    "split across workers cannot do; run on one worker"
+                )
+            if reads_split:
+                raise SpecError(
+                    f"{c.where}: writes skims and reads {', '.join(reads_split)}, which workers divide between "
+                    "them, so worker 0 would see only its own households; run on one worker"
+                )
+            self._skims_once(ctx)
+            return
         if not (c.written() or c.measures or c.log):
             if reads_split:
                 raise SpecError(
@@ -1141,6 +1154,27 @@ class Project:
                 "households' answer; run on one worker"
             )
         self._run_python(ctx)
+
+    def _skims_once(self, ctx: "StepContext") -> None:
+        """A step that writes skims (a loop's road assignment) runs on worker 0, with the whole run's matrices,
+        and the other workers lay the version it wrote over their skims."""
+        catalog = self.world.skim_catalog
+
+        def newest() -> dict | None:
+            records = catalog.version_records()
+            return records[-1] if records else None
+
+        def run() -> dict | None:
+            before = newest()
+            self._run_python(ctx)
+            after = newest()
+            return (
+                after if after is not None and (before is None or after["iteration"] != before["iteration"]) else None
+            )
+
+        record = self.team.once(f"step {ctx.package.name}.{ctx.step.label}", run)
+        if self.team.rank and record is not None:
+            catalog.adopt(record, self.keep_versions)
 
     def _run_python(self, ctx: "StepContext") -> None:
         """A python step: a table step when its first argument names a table it reads,
@@ -1325,20 +1359,16 @@ class Project:
         e = self.declarations.entities[entity]
         snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
-        for column, (model, label) in self._views.get(entity, {}).items():
-            v = self.log.view(model, run=self.run_id, name=column).select("key", column)
-            if label is not None:  # as: {relocating: move} -> True / False
-                v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
-            df = df.drop(column, strict=False).join(
-                v.rename({"key": e.key}), on=e.key, how="left", maintain_order="left"
-            )
-            if label is not None:
-                df = df.with_columns(pl.col(column).fill_null(False))
         extra = self._extra.get(entity)
-        if extra is not None:
-            df = df.drop([c for c in extra.columns if c != e.key], strict=False).join(
-                extra, on=e.key, how="left", maintain_order="left"
-            )
+        if extra is not None:  # the columns made in this run: only those asked for, none: no join
+            use = [c for c in extra.columns if c != e.key and (columns is None or c in columns)]
+            if use:
+                df = df.drop(use, strict=False).join(
+                    extra.select(e.key, *use), on=e.key, how="left", maintain_order="left"
+                )
+        for column, (_, label) in self._views.get(entity, {}).items():
+            if label is not None and column in df.columns:  # a flag is False where the model chose nothing
+                df = df.with_columns(pl.col(column).fill_null(False))
         if columns is not None:
             keep = {e.key, WEIGHT, *(link.name for link in self.declarations.one_links(entity))} | columns
             df = df.select([c for c in df.columns if c in keep])

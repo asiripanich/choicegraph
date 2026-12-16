@@ -17,9 +17,13 @@ def ctx(persons, tours, **more):
     extra = list(more)
     tables = {**more, "persons": persons, "tours": tours, "tdd_alts": pl.DataFrame({"start": [5, 5], "end": [5, 23]})}
     decl = SimpleNamespace(
-        entities={n: SimpleNamespace(key=f"{n[:-1]}_id") for n in ("households", "persons", "tours", *extra)}
+        entities={
+            n: SimpleNamespace(key=f"{n[:-1]}_id", attrs=list(tables[n].columns) if n in tables else [], derived={})
+            for n in ("households", "persons", "tours", *extra)
+        }
     )
-    return SimpleNamespace(table=tables.__getitem__, project=SimpleNamespace(declarations=decl))
+    project = SimpleNamespace(declarations=decl, view=lambda entity, derived, columns: tables[entity])
+    return SimpleNamespace(table=tables.__getitem__, project=project, contract=None)
 
 
 def test_longest_hours_both_members_are_free():

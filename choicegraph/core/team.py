@@ -162,18 +162,14 @@ def _memory_limit() -> int:
 
 
 # --------------------------------------------------------------------------- the hub
-THREAD_VARIABLES = (
-    "NUMBA_NUM_THREADS",
-    "POLARS_MAX_THREADS",
-    "OMP_NUM_THREADS",
-    "OPENBLAS_NUM_THREADS",
-    "MKL_NUM_THREADS",
-)
+THREAD_VARIABLES = ("POLARS_MAX_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 
 
 def threads_for(size: int, cores: int | None = None) -> dict[str, str]:
     """The thread settings of each worker: the cores shared out, so that workers do not compete (a worker
-    that is told nothing starts a thread for every core). A variable the user already set is left alone."""
+    that is told nothing starts a thread for every core). A variable the user already set is left alone.
+    Numba's threads are cut in the worker, not here (workers.py), and OpenMP's are left at every core,
+    because a step that runs on worker 0 alone, such as the road assignment, should have them all."""
     each = str(max(1, (cores or os.cpu_count() or 1) // size))
     return {v: each for v in THREAD_VARIABLES if v not in os.environ}
 

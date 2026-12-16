@@ -169,18 +169,20 @@ class ChoiceLog:
         n = len(keys)
         part = pl.DataFrame(
             {
-                "run": np.full(n, run, dtype=object).astype(str),
-                "model": np.full(n, model, dtype=object).astype(str),
-                "chooser": np.full(n, chooser, dtype=object).astype(str),
+                "run": pl.repeat(run, n, dtype=pl.String, eager=True),
+                "model": pl.repeat(model, n, dtype=pl.String, eager=True),
+                "chooser": pl.repeat(chooser, n, dtype=pl.String, eager=True),
                 "key": np.asarray(keys, np.int64),
                 "option": np.asarray(options, np.int64),
                 "prob": np.asarray(prob, float),
                 "logsum": np.asarray(logsum, float),
                 "weight": np.asarray(weight, float),
                 # a choice with no margin (nothing available, or drawn another way) is null
-                "margin": pl.Series(
-                    np.asarray(margin, float) if margin is not None else [None] * n, dtype=pl.Float64
-                ).fill_nan(None),
+                "margin": (
+                    pl.Series(np.asarray(margin, float), dtype=pl.Float64).fill_nan(None)
+                    if margin is not None
+                    else pl.repeat(None, n, dtype=pl.Float64, eager=True)
+                ),
             },
             schema=SCHEMA,
         )
@@ -379,7 +381,7 @@ class ChoiceLog:
         df = self.labelled(df)
         name = name or model
         value = pl.col("label") if info.labels is not None else pl.col("option")
-        if info.labels is not None and all(_WHOLE.fullmatch(lab) for lab in info.labels):
+        if info.labels is not None and _whole(info.labels):
             value = value.cast(pl.Int64)  # alternatives: [0, 1, 2] make a number column
         cols = ["key", value.alias(name), "prob"] + (["weight"] if info.kind == "fractional" else [])
         return df.select(cols)
@@ -445,6 +447,26 @@ class ChoiceLog:
 
 
 TABLES = ("choices", "reasons")
+
+
+def _whole(labels) -> bool:
+    """Whether every alternative is named by a whole number."""
+    return all(_WHOLE.fullmatch(lab) for lab in labels)
+
+
+def choice_column(keys, options, labels, name: str) -> pl.DataFrame:
+    """Choices just made as a column: key and <name>, the values `ChoiceLog.view` gives (the alternative's
+    label, a whole number when every label is one, the option itself when the model has no labels), made
+    from the result in memory without reading the log back."""
+    options = np.asarray(options, np.int64)
+    if labels is None:
+        value = pl.Series(name, options, pl.Int64)
+    else:
+        names = [str(lab) for lab in labels]
+        value = pl.Series(name, names, pl.String).gather(options)
+        if _whole(names):
+            value = value.cast(pl.Int64)  # alternatives: [0, 1, 2] make a number column
+    return pl.DataFrame({"key": np.asarray(keys, np.int64), name: value})
 
 
 def _write(folder: Path, kind: str, iteration: int, model: str, df: pl.DataFrame) -> None:
