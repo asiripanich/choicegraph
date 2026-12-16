@@ -12,6 +12,7 @@ $ choicegraph --help
 | [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
+| [`runs`](#runs) | each run's run.json | lists the project's saved runs |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
@@ -89,10 +90,31 @@ row, and the file the value came from: the project's own project.yaml, a parent 
 `extends:` names it), `local.yaml`, `--option` (give them as for `run`), or `(default)`. It loads no
 data and runs nothing. A `--scenario` goes here once scenario files exist.
 
+## runs
+
+```console
+$ choicegraph runs
+name     status    started           seconds  peak GB  households  scenario  seed  disk
+base     finished  2026-12-16 09:12  612      6.4      50000       -         0     1.8 GB
+base2    finished  2026-12-16 10:30  598      6.4      50000       -         0     1.8 GB
+```
+
+One line per run folder of the project (`runs/*/run.json`; a study is one line with its count of runs).
+A run whose process is gone without writing its end shows as `stopped`. Deleting a run is `rm -r runs/NAME`.
+
+### Finding the project and the run
+
+A command that takes a project (`run`, `lint`, `config`, `graph`, `compile`, `tables`, `schema`, `runs`)
+uses the project this folder is in, the nearest folder at or above it that holds a project.yaml (as git
+finds its root), when none is given. A command that takes a run (`explain`, `status`, `run --from`) takes a
+folder or a name: a path that exists wins, else `runs/NAME` of that project. So
+`choicegraph explain base tour_mode_choice`, `choicegraph status` (the run `base`) and
+`choicegraph run --from base --name base2` work from inside the project.
+
 ## status
 
 ```console
-$ choicegraph status runs/base
+$ choicegraph status runs/base   # or: choicegraph status base
 runs/base: 2 of 3 steps stale against /work/city
   tour_mode      spec changed: tour_mode.yaml
   accessibility  after tour_mode

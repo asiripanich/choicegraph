@@ -8,7 +8,8 @@ choicegraph config  examples/mtc_loop                  # what project.yaml resol
 choicegraph compile examples/mtc_loop                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_loop              # the run order in project.yaml; saved to examples/mtc_loop/runs/base
 choicegraph run     examples/mtc_loop --mode fractional --option segment_size=50
-choicegraph explain runs/base tour_mode_choice --where household=72220
+choicegraph runs                                       # the saved runs of the project this folder is in
+choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
 choicegraph coefficients examples/mtc_loop/packages/activitysim/models/auto_ownership.yaml coef_asc
@@ -21,6 +22,7 @@ import argparse
 import contextlib
 import json
 import logging
+import os
 import shutil
 import sys
 import tempfile
@@ -106,6 +108,20 @@ def _from_stale(run: str):
         )
     print(f"carrying on from {found.name}, the latest checkpoint before {first.step}")
     return found
+
+
+def cmd_runs(args) -> int:
+    from .core import runs
+
+    root = Path(args.project) if args.project else runs.find_project()
+    if root is None:
+        raise SpecError("no project.yaml in this folder or above: give the project folder")
+    rows = runs.list_runs(root)
+    if not rows:
+        print(f"{root}: no runs yet (choicegraph run {root} saves one to {runs.run_folder(root, None)})")
+        return 0
+    print(runs.format_runs(rows))
+    return 0
 
 
 def cmd_trace(args) -> int:
@@ -910,13 +926,31 @@ def cmd_schema(args) -> int:
     return 0
 
 
+def _find_what_was_left_out(args) -> None:
+    """A project left out is the one this folder is in; a run given by name is that project's runs/NAME."""
+    from .core import runs
+
+    if hasattr(args, "project") and args.project is None and args.command not in ("runs", "status"):
+        if not (args.command == "run" and args.resume_from):  # --from knows its project
+            found = runs.find_project()
+            if found is None:
+                raise SpecError("no project folder given, and no project.yaml in this folder or above")
+            args.project = str(found)
+    if args.command == "status":
+        args.run = str(runs.resolve_run(args.run, args.project))
+    elif args.command == "explain":
+        args.run = str(runs.resolve_run(args.run))
+    elif args.command == "run" and args.resume_from and os.sep not in args.resume_from:  # a path says itself
+        args.resume_from = str(runs.resolve_run(args.resume_from))
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     ap = argparse.ArgumentParser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
     sub = ap.add_subparsers(dest="command", required=True)
 
     g = sub.add_parser("graph", help="draw the model system: entities, links, models, inputs and run order")
-    g.add_argument("project", help="project folder (holds project.yaml)")
+    g.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     g.add_argument(
         "-o",
         "--out",
@@ -933,7 +967,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.set_defaults(fn=cmd_graph)
 
     lint = sub.add_parser("lint", help="check declarations, models, links and measures without loading data")
-    lint.add_argument("project")
+    lint.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     lint.add_argument("--packages")
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.add_argument(
@@ -947,9 +981,13 @@ def build_parser() -> argparse.ArgumentParser:
     cfg = sub.add_parser(
         "config", help="print what project.yaml resolves to, each value with the file it came from (no run)"
     )
-    cfg.add_argument("project")
+    cfg.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cfg.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
     cfg.set_defaults(fn=cmd_config)
+
+    rs = sub.add_parser("runs", help="list the project's saved runs: name, status, time, memory, households, disk")
+    rs.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
+    rs.set_defaults(fn=cmd_runs)
 
     tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace PROJECT tours.cars")
     tr.add_argument("project")
@@ -959,7 +997,7 @@ def build_parser() -> argparse.ArgumentParser:
     tr.set_defaults(fn=cmd_trace)
 
     st = sub.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
-    st.add_argument("run", help="a saved run folder")
+    st.add_argument("run", nargs="?", default="base", help="a saved run: its folder or its name (default base)")
     st.add_argument("project", nargs="?", help="the project folder (default: the one the run was made from)")
     st.add_argument("--json", action="store_true", help="print the stale steps as JSON")
     st.set_defaults(fn=cmd_status)
@@ -967,7 +1005,7 @@ def build_parser() -> argparse.ArgumentParser:
     cp = sub.add_parser(
         "compile", help="build the kernels the project's models need, so that runs start warm; no data is loaded"
     )
-    cp.add_argument("project")
+    cp.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cp.add_argument("--packages")
     cp.add_argument("--option", action="append", help="project option, name=value (repeatable)")
     cp.add_argument(
@@ -977,7 +1015,11 @@ def build_parser() -> argparse.ArgumentParser:
     cp.set_defaults(fn=cmd_compile)
 
     r = sub.add_parser("run", help="run the project in its run order")
-    r.add_argument("project", nargs="?", help="the project folder (left out with --from, which knows it)")
+    r.add_argument(
+        "project",
+        nargs="?",
+        help="the project folder (default: the project this folder is in; left out with --from, which knows it)",
+    )
     r.add_argument("--packages")
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
@@ -1046,7 +1088,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.set_defaults(fn=cmd_run)
 
     e = sub.add_parser("explain", help="why choosers chose what they chose, from a saved run")
-    e.add_argument("run", help="folder written by choicegraph run --out")
+    e.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
     e.add_argument("model")
     e.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
     e.add_argument("--top", type=int, default=2)
@@ -1073,13 +1115,13 @@ def build_parser() -> argparse.ArgumentParser:
     show.set_defaults(fn=cmd_spec_show)
 
     tb = sub.add_parser("tables", help="describe every table as Markdown: its columns, units, ranges, codes and links")
-    tb.add_argument("project")
+    tb.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     tb.add_argument("--packages")
     tb.add_argument("-o", "--out", help="file to write; without it, the text goes to stdout")
     tb.set_defaults(fn=cmd_tables)
 
     sc = sub.add_parser("schema", help="write JSON Schemas so editors check and complete the project's YAML")
-    sc.add_argument("project")
+    sc.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     sc.add_argument("--out", help="folder for the schemas (default: PROJECT/.choicegraph/schemas)")
     sc.add_argument("--vscode", action="store_true", help="also set yaml.schemas in PROJECT/.vscode/settings.json")
     sc.set_defaults(fn=cmd_schema)
@@ -1095,6 +1137,7 @@ def main(argv: list[str] | None = None) -> int:
         if getattr(stream, "encoding", "utf-8").lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     try:
+        _find_what_was_left_out(args)
         return args.fn(args)
     except (SpecError, FileNotFoundError) as exc:
         print(f"choicegraph {args.command}: {exc}", file=sys.stderr)
