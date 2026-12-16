@@ -1021,7 +1021,9 @@ class BoundModel:
         room = int(SAMPLE_BLOCK_MB * 2**20 // (8 * self.J))  # rows the run may keep
         order = np.argsort(group, kind="stable")
         ends = np.searchsorted(group[order], np.arange(len(first) + 1))
-        prices = None if shadow is None else shadow.aligned(self.alt_ids)[shadow.segment_codes(self.shadow_segments())]
+        # the prices stay (segments, zones); a block of groups takes its rows from them below, so no row per chooser is held
+        prices = None if shadow is None else shadow.aligned(self.alt_ids)
+        seg = None if shadow is None else shadow.segment_codes(self.shadow_segments())
         size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
         step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
         fused = (
@@ -1040,9 +1042,9 @@ class BoundModel:
                 sb = sampler.bind(self.ctx, self.choosers[one[new]], apply_filter=False, unit=unit, terms=False)
                 if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                     raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
-                if prices is not None:  # the model's prices, by its own segments
+                if prices is not None and seg is not None:  # the model's prices, by its own segments
                     sb.utilities()
-                    sb._sp_term = prices[one[new]]
+                    sb._sp_term = prices[seg[one[new]]]
                 Q[new] = sb.probabilities()
                 count = sb.avail.sum(axis=1) if cap else np.full(len(new), self.J)
                 k[new] = np.clip(count, 1, self.spec.sample.size)  # nothing available: one draw, of nothing
