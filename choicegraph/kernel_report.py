@@ -43,6 +43,7 @@ class Report:
     kernel: dict[str, int] = field(default_factory=dict)
     numpy: dict[str, int] = field(default_factory=dict)
     why: dict[str, str] = field(default_factory=dict)  # model -> the text of its last refusal
+    gave: dict[str, list[str]] = field(default_factory=dict)  # model -> expressions its kernel is given from NumPy
 
     @property
     def engine(self) -> str | None:
@@ -53,7 +54,10 @@ class Report:
 
     @property
     def note(self) -> str | None:
-        return "; ".join(f"{model}: {why}" for model, why in self.why.items()) or None
+        """The refusals, and the expressions NumPy still works out for a kernel (which do not change the engine)."""
+        parts = [f"{model}: {why}" for model, why in self.why.items()]
+        parts += [f"{model}: given {', '.join(texts)}" for model, texts in self.gave.items()]
+        return "; ".join(parts) or None
 
     def row(self) -> dict:
         """The fields a step's row in core.progress takes."""
@@ -96,6 +100,14 @@ def refused(model: str, why: str) -> None:
     report.why[model] = why
     if report.require:
         raise KernelRefused(f"{model}: no kernel ({why}); the run has kernels=require")
+
+
+def given(model: str, texts: list[str]) -> None:
+    """The kernel of `model` reads these expressions as values NumPy works out (a sub-model's
+    logsum, a timetable feature): not a refusal, but a spec author should see them."""
+    report = _REPORT.get()
+    if report is not None:
+        report.gave[model] = texts
 
 
 def required() -> bool:

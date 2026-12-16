@@ -18,14 +18,19 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parent / "examples"), str(HERE)]
 
 import choicegraph  # noqa: E402
+from choicegraph import utility_plan  # noqa: E402
 from choicegraph import RandomStreams, SpecError, compile_model, engine, parse_spec, utility_numba  # noqa: E402
 from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
 from choicegraph.kernel_report import KernelRefused, collecting  # noqa: E402
 from choicegraph.logsum_plan import NotPlanned  # noqa: E402
+from choicegraph import logsum_numba  # noqa: E402
 from choicegraph.utility_numba import source  # noqa: E402
 from choicegraph.utility_plan import plan_utilities, utility_inputs  # noqa: E402
-from test_utility_plan import CASES, COEFS, OD, _drawn, _model, _spec, ctx  # noqa: E402, F401
+from test_utility_plan import CASES, COEFS, OD, _drawn, _model, _spec, ast_text, ctx  # noqa: E402, F401
+from test_timetable import tdd_alts  # noqa: E402
 from test_zone_sampling import PLACE, _dest, _mode, _sampler  # noqa: E402
+from choicegraph.data import DataContext  # noqa: E402
+from choicegraph.timetable import Timetable  # noqa: E402
 
 
 def _plain(text, function="logsums"):
@@ -44,7 +49,7 @@ def _plain(text, function="logsums"):
 @pytest.fixture
 def plain(monkeypatch):
     """Kernels run as plain Python, for any number of cells."""
-    monkeypatch.setattr(utility_numba, "_load", _plain)
+    monkeypatch.setattr(logsum_numba, "_load", _plain)
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
 
 
@@ -165,21 +170,19 @@ def test_the_kernel_is_used_only_by_a_bind_that_promised_no_terms_and_is_big_eno
     assert ran[-1] is None  # too few cells
 
 
-def test_a_model_the_plan_refuses_falls_back_to_numpy(ctx, plain):
-    model = compile_model(
-        _dest([*PLACE, "p.theta * logsum.mode"], logsums={"mode": "mode.yaml"}),
-        {"b_dist": -0.3, "theta": 0.6},
-        {"mode": _mode()},
-    )
-    with pytest.raises(NotPlanned, match=r"logsum\.mode"):
-        plan_utilities(model.spec)
-    assert "logsum.mode" in model.utility_kernel()  # the reason, not a kernel
+def test_a_model_the_plan_refuses_falls_back_to_numpy(ctx, plain, monkeypatch):
+    def refuse(spec, text=frozenset()):
+        raise NotPlanned("a term nobody can read")
+
+    monkeypatch.setattr(utility_plan, "plan_utilities", refuse)
+    model = compile_model(_dest([*PLACE, "p.theta * dest.jobs"]), {"b_dist": -0.3, "theta": 0.6})
+    assert model.utility_kernel() == "a term nobody can read"  # the reason, not a kernel
     with collecting() as report:
         bound = model.bind(ctx, terms=False)  # NumPy scores it, and the run is told why
     assert np.allclose(bound.probabilities(), model.bind(ctx).probabilities())
     assert (report.engine, report.numpy["place"], report.kernel) == ("numpy", 40 * 8, {})
-    assert "logsum.mode" in report.why["place"]
-    with pytest.raises(KernelRefused, match=r"logsum\.mode"), collecting(require=True):
+    assert "nobody can read" in report.why["place"]
+    with pytest.raises(KernelRefused, match="nobody can read"), collecting(require=True):
         model.bind(ctx, terms=False)
     with collecting(require=True):  # a bind that may be asked for terms never asks for a kernel
         model.bind(ctx)
@@ -192,7 +195,7 @@ def test_the_skims_reach_the_kernel_where_they_are(ctx, plain, monkeypatch):
         run = _plain(text, function)
         return lambda *args: seen.append(args[10]) or run(*args)  # S, the tuple of the legs' matrices
 
-    monkeypatch.setattr(utility_numba, "_load", spy)
+    monkeypatch.setattr(logsum_numba, "_load", spy)
     _bind(_model(["p.b * od.dist", "p.c * do.asym"]), ctx, False)
     assert seen
     for matrices in seen:
@@ -306,8 +309,8 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
     model = _model(CASES["outbound"])
     plan = plan_utilities(model.spec)
     seen: list = []
-    monkeypatch.setattr(utility_numba, "_compile_once", lambda c, name, m, args: seen.append(args) or (0.0, False))
-    monkeypatch.setattr(utility_numba, "_load", _plain)
+    monkeypatch.setattr(logsum_numba, "_compile_once", lambda c, name, m, args: seen.append(args) or (0.0, False))
+    monkeypatch.setattr(logsum_numba, "_load", _plain)
     utility_numba.warm(plan)
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
     shape = bound.n, bound.J
@@ -319,3 +322,159 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
     types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9:])]  # noqa: E731
     assert types_of(warm_args) == types_of(run_args)
     assert str(numba.typeof(warm_args[8][0])) == "readonly array(float32, 2d, C)"  # a skim store's
+
+
+# ---------------------------------------------------------------- givens
+LOGSUM_TERMS = [
+    *PLACE,
+    "p.theta * logsum.mode",
+    "(logsum.mode > -1.5) * dest.jobs / 1000",
+    "where(od.dist > 3, logsum.mode, 0)",
+]
+
+
+def _logsum_model(**extra):
+    return compile_model(
+        _dest(LOGSUM_TERMS, logsums={"mode": "mode.yaml"}, **extra), {"b_dist": -0.3, "theta": 0.6}, {"mode": _mode()}
+    )
+
+
+def test_a_sub_model_logsum_is_a_given_inside_larger_expressions(ctx, plain):
+    model = _logsum_model()
+    plan = plan_utilities(model.spec)
+    assert [ast_text(t) for t in plan.givens] == ["logsum.mode"]  # one value, however often it is read
+    numpy_, kernel = _both(model, ctx)
+    _equal(numpy_, kernel)
+    _equal(*_both(model, ctx, drawn=_drawn(40, 8)))
+
+
+def test_a_logsum_given_reaches_the_kernel_as_a_slice_of_the_binds_own_array(ctx, plain):
+    model = _logsum_model()
+    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
+    plan = plan_utilities(model.spec)
+    data = utility_plan.utility_data(plan, bound)
+    whole = bound._eval(plan.givens[0], True)
+    (block,) = data.givens.block(5, 12)
+    assert np.shares_memory(block, whole) and np.array_equal(block, whole[5:12])
+
+
+def test_a_model_with_a_logsum_given_scores_in_a_kernel_under_require(ctx, plain):
+    model = _logsum_model()
+    with collecting(require=True) as report:
+        model.bind(ctx, terms=False)
+    assert report.engine == "kernel" and report.gave == {"place": ["logsum.mode"]}
+    assert report.row()["kernel_note"] == "place: given logsum.mode"
+
+
+@pytest.mark.parametrize("method", ["monte_carlo", "eet"])
+def test_a_sampled_destination_model_with_a_logsum_makes_the_same_choices_with_the_kernel(
+    ctx, plain, monkeypatch, method
+):
+    model = compile_model(
+        _dest(LOGSUM_TERMS, sample=4, logsums={"mode": "mode.yaml"}),
+        {"b_dist": -0.3, "theta": 0.6},
+        {"mode": _mode(), SAMPLE_KEY: _sampler()},
+    )
+    streams = RandomStreams(3)
+    on = model.simulate(ctx, streams, method=method)
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 10**12)
+    assert on.equals(model.simulate(ctx, streams, method=method))
+
+
+def _timetable_ctx(n=60):
+    alts = tdd_alts()
+    rng = np.random.default_rng(5)
+    tours = pl.DataFrame(
+        {
+            "tour_id": np.arange(n),
+            "person_id": np.arange(n) % 40,
+            "x": rng.normal(size=n),
+            "tour_num": 1 + np.arange(n) % 3,
+        }
+    )
+    tt = Timetable.from_alternatives(alts, np.arange(40))
+    busy = rng.choice(len(alts), 25)
+    tt.assign(np.arange(25), alts["tdd"].to_numpy()[busy])
+    ctx = DataContext(
+        tables={"tours": tours, "tdd_alts": alts}, ids={"tours": "tour_id", "tdd_alts": "tdd"}, relations={}
+    )
+    ctx.timetables = {"tt": (tt, "person_id")}
+    return ctx
+
+
+SCHEDULE = [
+    "p.b_dur * alt.duration",
+    "p.b_adj * (tt.adjacent_before > 0)",
+    "p.b_adj * (chooser.tour_num > 1) * tt.ends_at_start * chooser.x",
+    "p.b_dur * where(tt.begins_at_end > 0, alt.start / 10, tt.adjacent_after)",
+]
+
+
+def _schedule_model():
+    spec = parse_spec(
+        {
+            "model": "sched",
+            "unit": "tours",
+            "alternatives_from": "tdd_alts",
+            "alternatives": ["tdd"],
+            "utilities": SCHEDULE,
+            "availability": {"tdd": "tt.fits and not (alt.start < chooser.x * 3 + 8 and chooser.tour_num > 1)"},
+        }
+    )
+    coefs = pl.DataFrame({"name": ["b_dur", "b_adj"], "index": ["", ""], "value": [-0.3, 0.1]})
+    return compile_model(spec, coefs)
+
+
+def test_timetable_features_are_givens_and_a_block_boundary_changes_nothing(plain, monkeypatch):
+    ctx = _timetable_ctx()
+    model = _schedule_model()
+    plan = plan_utilities(model.spec)
+    assert {ast_text(t) for t in plan.givens} == {
+        "tt.adjacent_before",
+        "tt.ends_at_start",
+        "tt.begins_at_end",
+        "tt.adjacent_after",
+        "tt.fits",
+    }
+
+    def bind(terms):
+        return BoundModel(model, ctx, ctx.table("tours"), build=True, terms=terms)
+
+    blocks = []
+    real = utility_plan.Givens.block
+    monkeypatch.setattr(utility_plan.Givens, "block", lambda self, a, b: blocks.append((a, b)) or real(self, a, b))
+    one = bind(False)
+    assert len(blocks) == 1
+    monkeypatch.setattr(utility_plan, "GIVEN_BLOCK_BYTES", 8 * 190 * 5 * 7)  # five held givens: seven choosers a block
+    blocks.clear()
+    many = bind(False)
+    assert len(blocks) > 5 and blocks[0] == (0, 7) and blocks[-1][1] == 60
+    for kernel in (one, many):
+        _equal(bind(True), kernel)  # a bind's linear part is dropped once it has made probabilities
+
+
+def test_text_compared_across_chooser_and_alternative_is_a_given_once_the_data_shows_it_in_a_run(ctx, plain):
+    model = _model(["p.b * (chooser.kind == alt.cat)", "p.c * alt.weight"], table="kinds", od={})
+    assert model.text_values == frozenset()
+    with collecting(require=True) as report:
+        kernel = _bind(model, ctx, False)
+    assert report.engine == "kernel" and report.gave["m"] == ["chooser.kind == alt.cat"]
+    assert model.text_values  # the next bind plans with the comparison as a given from the start
+    _equal(_bind(model, ctx, True), kernel)
+    _equal(*_both(model, ctx, drawn=_drawn(40, 3)))
+
+
+def test_warm_up_arrays_with_givens_have_the_types_of_a_run(ctx, monkeypatch):
+    model = _logsum_model()
+    plan = plan_utilities(model.spec)
+    seen: list = []
+    monkeypatch.setattr(logsum_numba, "_compile_once", lambda c, name, m, args: seen.append(args) or (0.0, False))
+    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    utility_numba.warm(plan)
+    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
+    shape = bound.n, bound.J
+    utility_numba.kernel(plan)(
+        utility_inputs(plan, bound), np.empty(shape), np.empty(shape), np.empty(shape, dtype=bool)
+    )
+    types_of = lambda args: [numba.typeof(a) for a in (*args[:8], *args[9], *args[10:])]  # noqa: E731
+    assert types_of(seen[0]) == types_of(seen[1])
