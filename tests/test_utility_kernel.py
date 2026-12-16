@@ -275,7 +275,7 @@ def test_a_chunk_with_a_kept_chooser_is_computed_with_terms_and_the_choices_do_n
 
     def spy(self, compiled, *a, **kw):
         real(self, compiled, *a, **kw)
-        if compiled.spec.name == "place" and self.n > 1:  # not the probes of one chooser
+        if compiled.spec.name == "place" and self.n > 2:  # not the probe of two choosers (chunk_rows)
             binds.append((self.terms, self.n))
 
     monkeypatch.setattr(BoundModel, "__init__", spy)
