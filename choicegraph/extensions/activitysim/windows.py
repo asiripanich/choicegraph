@@ -33,6 +33,9 @@ import polars as pl
 
 from choicegraph.spec import SpecError
 
+_PAIRS_AT_ONCE = 100_000  # pairs of persons whose hours are compared in one block (a few MB)
+_TOURS_AT_ONCE = 100_000  # tours whose busy hours are marked in one block
+
 OVERLAPS = {
     "aa": "time_window_overlap_adult",
     "cc": "time_window_overlap_child",
@@ -49,7 +52,7 @@ def household_overlaps(ctx, households: pl.DataFrame) -> pl.DataFrame:
 def tour_overlaps(ctx, tours: pl.DataFrame) -> pl.DataFrame:
     key = ctx.project.declarations.entities["tours"].key
     pkey = ctx.project.declarations.entities["persons"].key
-    persons = ctx.table("persons").select(pl.col(pkey).alias("person"), "household")
+    persons = _read(ctx, "persons", {"household"}).select(pl.col(pkey).alias("person"), "household")
     out = tours.select(key, "person").join(persons, on="person", how="left", maintain_order="left")
     out = out.join(_by_household(ctx), on="household", how="left", maintain_order="left")
     return _fill(out.drop("person", "household"))
@@ -85,12 +88,21 @@ def person_free_periods(ctx, person_ids: np.ndarray, first: int, last: int) -> n
 def _person_tours(ctx) -> pl.DataFrame:
     """person, start, end of every tour a person leads or goes on."""
     tkey = ctx.project.declarations.entities["tours"].key
-    tours = ctx.table("tours").select(tkey, "person", "start", "end")
+    tours = _read(ctx, "tours", {"person", "start", "end"}).select(tkey, "person", "start", "end")
     if "tour_participants" not in ctx.project.declarations.entities:
         return tours.drop(tkey)
-    joint = ctx.table("tour_participants").select("tour", "person")
+    joint = _read(ctx, "tour_participants", {"tour", "person"}).select("tour", "person")
     joint = joint.join(tours.select(pl.col(tkey).alias("tour"), "start", "end"), on="tour", how="inner").drop("tour")
     return pl.concat([tours.drop(tkey), joint.select(tours.drop(tkey).columns)], how="vertical_relaxed")
+
+
+def _read(ctx, entity: str, columns: set[str]) -> pl.DataFrame:
+    """The entity with the key, its links and these columns: the other derived columns are not worked out
+    and nothing else is widened, as ctx.table does for every column of a table a step reads whole."""
+    if ctx.contract is not None:
+        ctx.contract.read(entity)
+    derived = columns & set(ctx.project.declarations.entities[entity].derived)
+    return ctx.project.view(entity, derived, frozenset(columns))
 
 
 def _fill(df: pl.DataFrame) -> pl.DataFrame:
@@ -116,13 +128,18 @@ def _wide(pairs: pl.DataFrame, by: str) -> pl.DataFrame:
 def _overlapping_pairs(ctx) -> pl.DataFrame:
     """Each pair of members of a household: household, the two persons, kind and overlap."""
     pkey = ctx.project.declarations.entities["persons"].key
-    persons = ctx.table("persons").rename({pkey: "person_id"})
-    if "adult" not in persons.columns:
+    e = ctx.project.declarations.entities["persons"]
+    if "adult" not in e.attrs and "adult" not in e.derived:
         raise SpecError("windows.household_overlaps reads persons.adult; declare it (age >= 18)")
+    persons = _read(ctx, "persons", {"household", "adult"}).rename({pkey: "person_id"})
     hours = _hours(ctx)
     free = free_hours(persons["person_id"].to_numpy(), _person_tours(ctx), hours)
     pairs = _pairs(persons.select("person_id", "household", "adult").with_columns(pl.int_range(pl.len()).alias("row")))
-    run = longest_run(free[pairs["row"].to_numpy()] & free[pairs["row_right"].to_numpy()])
+    left, right = pairs["row"].to_numpy(), pairs["row_right"].to_numpy()
+    run = np.empty(len(left), dtype=np.int64)
+    for a in range(0, len(left), _PAIRS_AT_ONCE):  # a block of pairs x hours at a time, not all of them
+        b = a + _PAIRS_AT_ONCE
+        run[a:b] = longest_run(free[left[a:b]] & free[right[a:b]])
     return pairs.with_columns(pl.Series("overlap", run))
 
 
@@ -141,9 +158,12 @@ def free_hours(person_ids: np.ndarray, tours: pl.DataFrame, hours: np.ndarray) -
         return free
     order = np.argsort(person_ids)
     row = order[np.searchsorted(person_ids, t["person"].to_numpy(), sorter=order)]
-    s, e = t["start"].to_numpy()[:, None], t["end"].to_numpy()[:, None]
-    busy = (s < hours) & (hours < e)
-    np.logical_and.at(free, (np.repeat(row, len(hours)), np.tile(np.arange(len(hours)), len(row))), ~busy.ravel())
+    start, end = t["start"].to_numpy(), t["end"].to_numpy()
+    cols = np.arange(len(hours))
+    for a in range(0, len(row), _TOURS_AT_ONCE):  # a block of tours x hours at a time
+        b = a + _TOURS_AT_ONCE
+        busy = (start[a:b, None] < hours) & (hours < end[a:b, None])
+        np.logical_and.at(free, (np.repeat(row[a:b], len(hours)), np.tile(cols, len(row[a:b]))), ~busy.ravel())
     return free
 
 
