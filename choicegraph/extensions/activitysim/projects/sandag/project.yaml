@@ -29,5 +29,4 @@ options:
     nmtf_alts: packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv
     subtour_alts: packages/activitysim/models/atwork_subtour_frequency_alternatives.csv
     stop_alts: packages/activitysim/models/stop_frequency_alternatives.csv
-run:
-  base: [sandag, activitysim]
+run: [sandag, activitysim]

@@ -7,11 +7,12 @@ import polars as pl
 import pytest
 
 import choicegraph
+from citydata import CITY
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-LOOP, URBAN = EXAMPLES / "travel_loop", EXAMPLES / "urban"
+LOOP = EXAMPLES / "travel_loop"
 
 
 @pytest.fixture(scope="module")
@@ -101,7 +102,7 @@ def test_coefficients_and_inspection(stopped):
 
 
 def test_run_until_stops_before_the_step_and_carries_on_from_there():
-    cg = choicegraph.open(URBAN, households=150, packages=["travel"])
+    cg = choicegraph.open(CITY, households=150, packages=["travel"])
     cg.run_until("tour_mode")
     assert cg.log.frame.height == 0 and cg.view("tours", 2025).height > 0  # tours made, none chosen
     m = cg.model("tour_mode")
@@ -111,7 +112,7 @@ def test_run_until_stops_before_the_step_and_carries_on_from_there():
     with pytest.raises(SpecError, match="already past"):
         cg.run_until("tour_mode")
     with pytest.raises(SpecError, match="does not run in 1999"):
-        choicegraph.open(URBAN, households=150, packages=["travel"]).run_until("tour_mode", year=1999)
+        choicegraph.open(CITY, households=150, packages=["travel"]).run_until("tour_mode", year=1999)
 
 
 def test_run_until_inside_a_loop_cannot_carry_on(stopped):
@@ -129,10 +130,10 @@ def test_the_step_is_found_by_name(stopped):
 
 
 def test_shares_equal_what_a_fractional_run_logs():
-    ran = choicegraph.open(URBAN, households=150, packages=["travel"])
+    ran = choicegraph.open(CITY, households=150, packages=["travel"])
     ran.run("travel", 2025, mode="fractional")
     logged = ran.log.labelled(ran.log.choices("tour_mode", 2025)).group_by("label").agg(pl.col("weight").sum())
-    cg = choicegraph.open(URBAN, households=150, packages=["travel"])
+    cg = choicegraph.open(CITY, households=150, packages=["travel"])
     cg.run_until("tour_mode")
     got = cg.model("tour_mode").shares().join(logged, left_on="alternative", right_on="label")
     assert got.height == logged.height

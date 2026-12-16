@@ -15,7 +15,7 @@ from test_ext_activitysim_pnr_capacity import make as make_pnr
 from test_ext_activitysim_od import make as make_od
 from test_ext_activitysim_shadow import make as make_location
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 WITH = "{shadow_pricing: {method: %s, max_iterations: 8}}"
 
 
@@ -77,7 +77,7 @@ def test_simulation_prices_are_computed_with_a_note(tmp_path):
 
 
 def test_shadow_is_for_a_kind_that_has_prices():
-    cg = choicegraph.open(URBAN, households=60, packages=["travel"])
+    cg = choicegraph.open(CITY, households=60, packages=["travel"])
     cg.run_until("tour_mode")
     with pytest.raises(SpecError, match="kind has shadow prices"):
         cg.model("tour_mode", shadow=ShadowPrices.zeros([1])).probabilities()

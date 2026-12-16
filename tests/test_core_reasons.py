@@ -12,13 +12,13 @@ from choicegraph.core import reasons as R
 from choicegraph.core.reasons import Reasons, parse_reasons
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 SMALL = {"households": 200, "firms": 100}
 
 
-def run(root=URBAN, **options):
+def run(root=CITY, **options):
     cg = choicegraph.open(root, **SMALL, **options)
-    cg.simulate(years="2026")
+    cg.simulate()
     return cg
 
 
@@ -27,8 +27,8 @@ def explained(cg, model):
 
 
 def households_of(cg, entity, keys):
-    """The household each of these persons or tours belongs to, in 2026."""
-    snap = cg.world.snapshot(2026)
+    """The household each of these persons or tours belongs to, in 2025."""
+    snap = cg.world.snapshot(2025)
     persons = snap.table("persons").select("person_id", "household")
     if entity == "tours":
         rows = snap.table("tours").select("tour_id", "person").filter(pl.col("tour_id").is_in(list(keys)))
@@ -67,8 +67,8 @@ def test_parse_reasons_rejects(value):
 
 
 def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     text = (root / "project.yaml").read_text()
     assert "log:\n  reasons: all" in text  # the example keeps reasons for its tutorials
     (root / "project.yaml").write_text(text.replace("log:\n  reasons: all", "# no log:"))
@@ -76,7 +76,7 @@ def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
     assert cg.log.frame.height > 0
     assert cg.log.reasons.height == 0
     why = (
-        cg.log.where(model="tour_mode", year=2026, key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
+        cg.log.where(model="tour_mode", year=2025, key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
     )
     assert "no reasons were kept" in why and "rerun with --option log.reasons=all" in why
     again = run(root, **{"log.reasons": "all"})
@@ -87,11 +87,11 @@ def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
 
 
 def test_the_hint_names_the_households_asked_about(tmp_path):
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     (root / "project.yaml").write_text((root / "project.yaml").read_text().replace("log:\n  reasons: all", "# no log:"))
     cg = run(root)
-    text = cg.log.where(model="household_move", year=2026, key=7).explain().text
+    text = cg.log.where(model="household_move", year=2025, key=7).explain().text
     assert '--option log.reasons="{households: [7]}"' in text
 
 
@@ -99,13 +99,13 @@ def test_none_keeps_choices_but_no_reasons():
     cg = run(**{"log.reasons": "none"})
     assert cg.log.frame.height > 0
     assert cg.log.reasons.height == 0
-    q = cg.log.where(model="tour_mode", year=2026)
+    q = cg.log.where(model="tour_mode", year=2025)
     assert "no reasons were kept" in q.explain().text
 
 
 def test_sample_keeps_whole_households():
     cg = run(**{"log.reasons": "20%"})
-    ids = cg.world.snapshot(2026).table("households")["hh_id"].to_numpy().astype(np.int64)
+    ids = cg.world.snapshot(2025).table("households")["hh_id"].to_numpy().astype(np.int64)
     sampled = set(ids[R.SAMPLE_STREAM.uniform(ids)[:, 0] < 0.2].tolist())
     assert 0 < len(sampled) < len(ids)
     moved = explained(cg, "household_move")
@@ -118,8 +118,8 @@ def test_sample_keeps_whole_households():
     assert not households_of(cg, "tours", missed) & sampled
     survivors = explained(cg, "survival")
     assert households_of(cg, "persons", survivors) <= sampled
-    q = cg.log.where(model="tour_mode", year=2026)
-    kept = cg.log.reasons.filter((pl.col("model") == "tour_mode") & (pl.col("year") == 2026))["key"].n_unique()
+    q = cg.log.where(model="tour_mode", year=2025)
+    kept = cg.log.reasons.filter((pl.col("model") == "tour_mode") & (pl.col("year") == 2025))["key"].n_unique()
     assert f"(from the {kept:,} of {q.frame.height:,} choices whose reasons were kept)" in q.explain().text
 
 
@@ -140,8 +140,8 @@ def test_household_ids_keep_everything_linked_to_them():
 
 
 def test_model_reasons_win_over_project_and_option_wins_over_both(tmp_path):
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(
         spec.read_text().replace("coefficients: tour_mode.csv\n", "coefficients: tour_mode.csv\nreasons: none\n")
@@ -154,8 +154,8 @@ def test_model_reasons_win_over_project_and_option_wins_over_both(tmp_path):
 
 
 def test_log_block_only_takes_reasons(tmp_path):
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     (root / "project.yaml").write_text(
         (root / "project.yaml").read_text().replace("  reasons: all ", "  explain: yes ", 1)
     )

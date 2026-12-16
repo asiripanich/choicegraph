@@ -43,8 +43,8 @@ Each problem starts with the file and line it points at, so an editor or termina
 can jump there:
 
 ```console
-$ choicegraph lint examples/urban
-urban: 2 problems
+$ choicegraph lint examples/travel_loop
+travel_loop: 2 problems
   - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log
   - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set
 ```
@@ -65,11 +65,11 @@ overrides.
 ## graph
 
 ```console
-$ choicegraph graph examples/urban                    # Mermaid text to stdout
-$ choicegraph graph examples/urban -o urban.html      # an interactive page to explore
-$ choicegraph graph examples/urban -o urban.svg       # also .dot, .json, .mmd, .md
-$ choicegraph graph examples/urban --packages travel -o travel.svg
-$ choicegraph graph examples/urban --io -o urban-io.svg
+$ choicegraph graph examples/travel_loop                    # Mermaid text to stdout
+$ choicegraph graph examples/travel_loop -o travel_loop.html   # an interactive page to explore
+$ choicegraph graph examples/travel_loop -o travel_loop.svg    # also .dot, .json, .mmd, .md
+$ choicegraph graph examples/travel_loop --packages travel -o travel.svg
+$ choicegraph graph examples/travel_loop --io -o travel_loop-io.svg
 ```
 
 The format follows the file's extension, or `--format`. No format needs Graphviz or a
@@ -79,7 +79,7 @@ network: the SVG layout is built in, and the HTML page carries the library that 
 ### The interactive page
 
 `-o page.html` writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/urban.html">Open the one for <code>examples/urban</code></a>.
+<a href="graphs/travel-loop.html">Open the one for <code>examples/travel_loop</code></a>.
 
 An arrow says the second step reads what the first writes; hover over it for the
 columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
@@ -93,19 +93,18 @@ than 15 steps opens with one box per stage.
 | see the tables, measures and skims a step touches | Show tables, then click the step |
 | see every arrow | Show implied arrows: those left out because a longer path already joins the two steps |
 
-Dashed orange arrows point back in the run order: a measure read the year after it is
-published, or a skim or measure read in the next iteration of a [loop](models/loops.md).
-Other columns carried from one year to the next have no arrow, and neither does what a
-`prepare: python:` function reads besides the columns it is given.
+Dashed orange arrows point back in the run order: a skim or measure read in the next
+iteration of a [loop](models/loops.md). What a `prepare: python:` function reads besides
+the columns it is given has no arrow.
 
 The graph runs left to right in a wide window and top to bottom in a narrow one.
 
-```{image} _generated/graphs/urban.svg
-:alt: The examples/urban project: inputs on the left, one lane per package with steps numbered in run order, entities on the right
+```{image} _generated/graphs/travel-loop-io.svg
+:alt: The examples/travel_loop project: inputs on the left, one lane per package with steps numbered in run order, entities on the right
 :width: 100%
 ```
 
-*`examples/urban` as an SVG.*
+*`examples/travel_loop` as an SVG, with `--io`.*
 
 ### Reading the SVG
 
@@ -130,12 +129,7 @@ steps numbered in run order, then the entities with link arcs between them.
 | green (`--io`) | what a step writes: a link, a column or new rows |
 | slate (`--io`) | a table a python step reads (`reads:`) |
 
-With `--packages`, the graph shows one package:
-
-```{image} _generated/graphs/travel.svg
-:alt: The travel package alone: make tours, choose tour mode with skims, publish accessibility
-:width: 100%
-```
+With `--packages`, the graph shows the packages named.
 
 ## compile
 
@@ -172,26 +166,16 @@ and load it.
 :language: console
 ```
 
-One package of a project that runs many years, and weighted segments instead of
-individuals:
-
-```console
-$ choicegraph run examples/urban --packages travel --years 2026-2030
-$ choicegraph run examples/urban --packages travel --years 2025 --no-base --mode fractional --option segment_size=50
-```
-
 | option | meaning |
 |---|---|
-| `--years 2026-2040` or `--years 2031` | years to run; default is `run.years` in `project.yaml` |
 | `--packages a,b` | run a subset of packages |
-| `--mode micro` or `--mode fractional` | individuals, or weighted segments |
-| `--no-base` | skip the base-year packages |
+| `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--run-id` | the run's id in the choice log |
-| `--until STEP` `--year Y` | stop before the step and save a checkpoint to `--out` ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
+| `--until STEP` | stop before the step and save a checkpoint to `--out` ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
 | `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to `--out/checkpoints` after every step, or after the steps named, as the run goes (`checkpoint:` in `project.yaml` sets it for every run; default none) |
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
-| `--resume-after STEP` `--year Y` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest) |
+| `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--out` gets the finished run and the checkpoint is left as it was. Refused when a file a saved step read changed |
 | `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
@@ -252,9 +236,9 @@ The choices of one household, each with its probability:
 :language: console
 ```
 
-Why the choosers of one option chose it, in one year of a run over many:
+Why the choosers of one option chose it:
 
-```{literalinclude} _generated/showcase/explain-zone.txt
+```{literalinclude} _generated/showcase/explain-option.txt
 :language: console
 ```
 
@@ -336,7 +320,7 @@ in. `--width N` sets how many characters of each term or expression are printed.
 ## tables
 
 ```console
-$ choicegraph tables examples/urban --out tables.md
+$ choicegraph tables examples/travel_loop --out tables.md
 ```
 
 Writes a Markdown section for each table, from what
@@ -347,9 +331,9 @@ columns and checks. Without `--out` the text goes to the terminal.
 ## schema
 
 ```console
-$ choicegraph schema examples/urban --vscode
-wrote 6 schemas to examples/urban/.choicegraph/schemas
-set yaml.schemas in examples/urban/.vscode/settings.json
+$ choicegraph schema examples/travel_loop --vscode
+wrote 6 schemas to examples/travel_loop/.choicegraph/schemas
+set yaml.schemas in examples/travel_loop/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or

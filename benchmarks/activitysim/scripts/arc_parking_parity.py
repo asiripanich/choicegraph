@@ -89,9 +89,7 @@ entities:
     "package: trips\nskims: [SOV_FREE_DISTANCE]\nsteps:\n"
     "  - use: activitysim.parking_location_choice\n    spec: models/parking_location_choice.yaml\n"
 )
-(work / "project.yaml").write_text(
-    "packages: [trips]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: {base: [trips]}\n"
-)
+(work / "project.yaml").write_text("packages: [trips]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: [trips]\n")
 
 p = Project(ProjectDecl.load(work))
 pdecl = p.declarations.packages["trips"]

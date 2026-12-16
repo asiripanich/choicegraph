@@ -1,17 +1,15 @@
 """What a user sees, made at docs build time: the output of the commands on the example
 city and charts of its results, so the pages always show what the code does today.
 
-conf.py calls `build()`, which runs two projects:
+conf.py calls `build()`, which runs the example project:
 
     examples/travel_loop   one year, demand and supply repeated until they agree
-    examples/urban         land use, demography and travel, 2026 to 2040
 
 Everything lands in docs/_generated/showcase/:
 
     lint.txt, graph.txt, run.txt, ...        a command and what it printed
     mode-shares.html                         bar chart of the year's tour modes
     convergence.html                         line chart of the loop settling
-    mode-shares-by-year.html                 line chart of tour mode shares over the years
     workflow.html, loop.html, run-flow.html  the diagrams in docs/_static/, ready to include
 
 The charts are drawn here as SVG, so the docs need no plotting library. A page takes
@@ -29,8 +27,6 @@ from html import escape
 from pathlib import Path
 
 BASE_YEAR = 2025  # the year examples/travel_loop runs
-LATER_YEAR = 2031  # a year of examples/urban to ask about
-SERIES = 7  # colours in showcase.css: --cg-series-1 ... --cg-series-7
 LOOPS = 'cg.load("runs/travel").log.loops.select("iteration", "demand_change", "trips", "skim_change", "converged")'
 
 
@@ -60,9 +56,7 @@ def build(docs: Path, root: Path) -> None:
         project = "examples/travel_loop"
         command("lint", "lint", project)
         command("graph", "graph", project, "-o", "travel.html")
-        command(
-            "coefficients", "coefficients", "examples/urban/packages/travel/models/tour_mode.yaml", "asc"
-        )  # the loop shares it
+        command("coefficients", "coefficients", "examples/travel_loop/packages/travel/models/tour_mode.yaml", "asc")
         command("run", "run", project, "--out", "runs/travel")
         lines = (out / "run.txt").read_text().splitlines()
         first = next(i for i, line in enumerate(lines) if line.startswith("  pass 1 done")) + 1
@@ -77,21 +71,14 @@ def build(docs: Path, root: Path) -> None:
         household, tour = _a_household(one_year)
         command("explain-household", "explain", "runs/travel", "tour_mode", "--where", f"household={household}", "--top", "3")  # fmt: skip
         command("explain-tour", "explain", "runs/travel", "tour_mode", "--where", f"key={tour}")
+        command("explain-option", "explain", "runs/travel", "tour_mode", "--where", "option=train", "--top", "3")
         (out / "run-folder.txt").write_text(_tree(runs / "travel", "runs/travel"))
         summary = (runs / "travel" / "summaries" / "mode_share.csv").read_text()
         (out / "summary.txt").write_text("$ cat runs/travel/summaries/mode_share.csv\n" + summary)
-        year_shares = _mode_shares(one_year, runs / "travel")[BASE_YEAR]
+        shares = _mode_shares(one_year)
         loops = one_year.log.loops
 
-        # three packages, year after year
-        command("run-years", "run", "examples/urban", "--out", "runs/urban", "-q")
-        command("explain-zone", "explain", "runs/urban", "firm_location", "--year", str(LATER_YEAR), "--where", "chosen_zone=412")  # fmt: skip
-        shares = _mode_shares(cg.load(runs / "urban"), runs / "urban")
-
-    modes = list(year_shares)  # largest first; a mode keeps its colour in both charts
-    colour = {mode: i % SERIES + 1 for i, mode in enumerate(modes)}
-    (out / "mode-shares.html").write_text(_figure(_bars(year_shares, f"Work tours by mode, {BASE_YEAR}")))
-    (out / "mode-shares-by-year.html").write_text(_figure(_lines(shares, modes, colour)))
+    (out / "mode-shares.html").write_text(_figure(_bars(shares, f"Work tours by mode, {BASE_YEAR}")))
     changes = dict(zip(loops["iteration"].to_list(), loops["demand_change"].to_list()))
     (out / "convergence.html").write_text(_figure(_convergence(changes, _until(root / "examples" / "travel_loop"))))
     for diagram in ("workflow", "loop", "mtc-cycle", "run-flow", "code-map"):
@@ -117,32 +104,21 @@ def _a_household(saved) -> tuple[int, int]:
     raise RuntimeError(f"no household of the example city has three tours in {BASE_YEAR}")
 
 
-def _mode_shares(saved, run: Path) -> dict[int, dict[str, float]]:
-    """{year: {mode: share of that year's tours}}, read from the saved run's choice log."""
-    log = saved.log
-    years = sorted(int(p.name.split("=")[1]) for p in (run / "log" / "choices").glob("year=*"))
-    out = {}
-    for year in years:
-        table = log.where(model="tour_mode", year=year).shares().sort("share", descending=True)
-        out[year] = dict(zip(table["label"].to_list(), table["share"].to_list()))
-    return out
+def _mode_shares(saved) -> dict[str, float]:
+    """{mode: share of the run's tours}, read from the saved run's choice log."""
+    table = saved.log.where(model="tour_mode").shares().sort("share", descending=True)
+    return dict(zip(table["label"].to_list(), table["share"].to_list()))
 
 
 def _tree(folder: Path, name: str) -> str:
-    """The saved run's folders and files, with one year of the choice log opened."""
+    """The saved run's folders and files."""
     lines = [f"{name}/"]
 
     def walk(path: Path, indent: str) -> None:
-        entries = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name))
-        years = [p for p in entries if p.name.startswith("year=")]
-        if len(years) > 2:  # one folder per year: show the first and count the rest
-            entries = [p for p in entries if p not in years[1:]]
-        for entry in entries:
+        for entry in sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name)):
             lines.append(f"{indent}{entry.name}{'/' if entry.is_dir() else ''}")
             if entry.is_dir():
                 walk(entry, indent + "  ")
-        if len(years) > 2:
-            lines.append(f"{indent}... {len(years) - 1} more years")
 
     walk(folder, "  ")
     return "\n".join(lines) + "\n"
@@ -185,54 +161,6 @@ def _bars(shares: dict[str, float], title: str) -> str:
     return _svg(width, height, f"{title}: {summary}", body)
 
 
-def _lines(shares: dict[int, dict[str, float]], modes: list[str], colour: dict[str, int]) -> str:
-    """One line per mode over the years, named at its right end."""
-    width, height, left, right, top, bottom = 640, 320, 44, 120, 34, 30
-    years = sorted(shares)
-    ceiling = max(max(year.values()) for year in shares.values())
-    ticks = [t / 20 for t in range(0, int(ceiling * 20) + 2)]  # every 5%
-    y_max = ticks[-1]
-
-    def x(year: int) -> float:
-        return left + (width - left - right) * (year - years[0]) / (years[-1] - years[0])
-
-    def y(share: float) -> float:
-        return top + (height - top - bottom) * (1 - share / y_max)
-
-    body = [f'<text class="cg-title" x="0" y="16">Share of work tours by mode, {years[0]} to {years[-1]}</text>']
-    for tick in ticks:
-        body += [
-            f'<line class="cg-grid" x1="{left}" y1="{y(tick):.1f}" x2="{x(years[-1]):.1f}" y2="{y(tick):.1f}"/>',
-            f'<text class="cg-tick" x="{left - 8}" y="{y(tick) + 4:.1f}" text-anchor="end">{tick:.0%}</text>',
-        ]
-    for year in years:
-        if (year - years[0]) % 5 == 0 or year == years[-1]:
-            body.append(f'<text class="cg-tick" x="{x(year):.1f}" y="{height - 8}" text-anchor="middle">{year}</text>')
-
-    ends = {mode: y(shares[years[-1]].get(mode, 0.0)) for mode in modes}
-    label_y = _spread(ends, gap=15, low=top, high=height - bottom)
-    for mode in modes:
-        points = [(x(year), y(shares[year].get(mode, 0.0))) for year in years]
-        path = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f},{py:.1f}" for i, (px, py) in enumerate(points))
-        cls = f"cg-s{colour[mode]}"
-        body.append(f'<path class="cg-line {cls}" d="{path}"/>')
-        end_x, end_y = points[-1]
-        body += [
-            f'<line class="cg-leader" x1="{end_x + 4:.1f}" y1="{end_y:.1f}" x2="{end_x + 14:.1f}" y2="{label_y[mode]:.1f}"/>',
-            f'<circle class="cg-dot {cls}" cx="{end_x + 20:.1f}" cy="{label_y[mode]:.1f}" r="4"/>',
-            f'<text class="cg-label" x="{end_x + 29:.1f}" y="{label_y[mode] + 4:.1f}">{escape(mode)}</text>',
-        ]
-    for mode in modes:  # hover targets on top of every line
-        for year in years:
-            share = shares[year].get(mode, 0.0)
-            body.append(
-                f'<circle class="cg-hit cg-s{colour[mode]}" cx="{x(year):.1f}" cy="{y(share):.1f}" r="7">'
-                f"<title>{escape(mode)}, {year}: {share:.1%}</title></circle>"
-            )
-    last = ", ".join(f"{mode} {shares[years[-1]].get(mode, 0.0):.0%}" for mode in modes)
-    return _svg(width, height, f"Tour mode shares by year. In {years[-1]}: {last}", body)
-
-
 def _convergence(changes: dict[int, float | None], until: float) -> str:
     """How far demand moved in each iteration of the loop, against the loop's until:."""
     width, height, left, right, top, bottom = 640, 260, 44, 120, 34, 30
@@ -273,18 +201,3 @@ def _convergence(changes: dict[int, float | None], until: float) -> str:
     first, final = next(iter(moved.values())), moved[last]
     label = f"Demand change fell from {first:.0%} in iteration 2 to {final:.1%} in iteration {last}; the loop stops under {until:.0%}"
     return _svg(width, height, label, body)
-
-
-def _spread(wanted: dict[str, float], gap: float, low: float, high: float) -> dict[str, float]:
-    """Label heights as near to `wanted` as they can be while staying `gap` apart."""
-    order = sorted(wanted, key=lambda k: wanted[k])
-    placed: dict[str, float] = {}
-    previous = low - gap
-    for name in order:
-        placed[name] = previous = max(wanted[name], previous + gap)
-    overflow = previous - high
-    if overflow > 0:  # push back up from the bottom
-        following = high + gap
-        for name in reversed(order):
-            placed[name] = following = min(placed[name], following - gap)
-    return placed

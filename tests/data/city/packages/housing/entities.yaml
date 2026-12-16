@@ -1,0 +1,7 @@
+entities:
+  households:
+    key: hh_id
+    attrs: [income, cars]
+    as: hh
+    links: {home_zone: {to: zones}}
+  zones: {key: zone_id, attrs: [dwellings], derived: {zone: zone_id}}
