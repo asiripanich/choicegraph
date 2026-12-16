@@ -46,34 +46,36 @@ def allocation(step, model, compiled):
     if names != cars + [_OTHER]:
         raise SpecError(f"{where}: the alternatives must be {cars + [_OTHER]}, in that order")
 
-    choosers = step.choosers(model)
-    if not choosers.height:
+    if not step.table(model.choosers).height:
         return None
     decl = step.project.declarations
     key = decl.entities[model.choosers].key
     types = _vehicle_types(step, len(cars), opts["keep"])
-    for level in opts["levels"]:
-        df = choosers.with_columns(pl.lit(float(level)).alias(opts["column"]))
-        data = step.snapshot.context(model.choosers, choosers=df, table=step.table)
+    levels = list(opts["levels"])
+    # each chunk of tours is prepared once and bound once for each level, which is set in the column the spec's
+    # prepare: block names (as a placeholder, which the level replaces)
+    variants = [{opts["column"]: float(level)} for level in levels]
+    draws = [step.project.streams.step(f"{model.name}_{_suffix(level)}") for level in levels]
+    eet = METHOD.get() == "eet"  # an error per tour and vehicle, new at each level (its own stream)
+    parts: list[list] = [[] for _ in levels]
+    for bound in step.model_chunks(compiled, model, variants=variants):
+        ids = np.asarray(bound.ids).astype(np.int64)
+        P = np.asarray(bound.probabilities(), dtype=np.float64)
+        cum = np.cumsum(P, axis=1)
+        if eet:
+            chosen, margin = bound.pick_with_errors(draws[bound.variant])
+        else:
+            u = draws[bound.variant].uniform(ids)[:, 0]
+            chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
+            margin = None
+        parts[bound.variant].append(
+            (ids, chosen, P[np.arange(len(ids)), chosen], np.log(np.maximum(cum[:, -1], 1e-300)), margin)
+        )
+        del bound, P, cum
+    for level, level_parts in zip(levels, parts):
         suffix = _suffix(level)
-        draws = step.project.streams.step(f"{model.name}_{suffix}")
-        eet = METHOD.get() == "eet"  # an error per tour and vehicle, new at each level (its own stream)
-        parts = []
-        for bound in step.chunks(compiled, data, df):
-            ids = np.asarray(bound.ids).astype(np.int64)
-            P = np.asarray(bound.probabilities(), dtype=np.float64)
-            cum = np.cumsum(P, axis=1)
-            if eet:
-                chosen, margin = bound.pick_with_errors(draws)
-            else:
-                u = draws.uniform(ids)[:, 0]
-                chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
-                margin = None
-            parts.append((ids, chosen, P[np.arange(len(ids)), chosen], np.log(np.maximum(cum[:, -1], 1e-300)), margin))
-            del bound, P, cum
-        ids, chosen, prob, logsum = (np.concatenate([p[i] for p in parts]) for i in range(4))
-        margin = np.concatenate([p[4] for p in parts]) if eet else None
-        del parts
+        ids, chosen, prob, logsum = (np.concatenate([p[i] for p in level_parts]) for i in range(4))
+        margin = np.concatenate([p[4] for p in level_parts]) if eet else None
         step.log.record(
             run=step.project.run_id,
             model=f"{model.name}_{suffix}",
