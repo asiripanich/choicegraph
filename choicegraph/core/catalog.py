@@ -104,6 +104,17 @@ class SkimCatalog:
         """The store folder the entry names, whether or not it is built yet."""
         return [self._source.store] if self._source is not None and self._source.store is not None else []
 
+    def build_stores(self) -> None:
+        """Convert the omx files of the store if it is not built yet, as the first model that reads its
+        skims would; a store with nothing to convert from is left alone (opening it says so)."""
+        source = self._source
+        if (
+            source is not None
+            and source.store is not None
+            and (source.omx or (source.store / "manifest.json").exists())
+        ):
+            source.open()
+
     def copy(self) -> SkimCatalog:
         out = SkimCatalog()
         out._source = self._source  # shared, so a store opens once

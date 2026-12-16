@@ -225,6 +225,7 @@ def cmd_run(args) -> int:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
     t = time.perf_counter()
+    background = None if args.no_compile or args.resume_from else _compile_ahead(args)
     # choices and reasons go to disk as each step logs them, so memory holds one step;
     # when the run doesn't keep them, they go to a folder that is deleted when it ends
     scratch: str | Path | None = None
@@ -251,6 +252,10 @@ def cmd_run(args) -> int:
             else:
                 scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
                 project.log.stream_to(scratch)
+            if background is not None:
+                said, background = background.wait(), None
+                if said:
+                    print(f"kernels: {said}", flush=True)
             print(f"running {project.decl.name} ({mode})", flush=True)
         every = parse_checkpoint(args.checkpoint, "--checkpoint") if args.checkpoint else project.decl.checkpoint
         if args.checkpoint_keep:
@@ -293,9 +298,28 @@ def cmd_run(args) -> int:
         print(f"stopped: {exc}")
         return 1
     finally:
+        if background is not None:  # the run stopped before it needed them: leave them whole in the cache
+            background.wait()
         if scratch is not None:
             shutil.rmtree(scratch, ignore_errors=True)
     return 0
+
+
+def _compile_ahead(args):
+    """Start compiling the kernels the cache lacks, in the background, while `run` loads its data
+    (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
+    compile when a step first needs them."""
+    from .compile_kernels import start
+    from .core.project import Project, ProjectDecl
+
+    try:
+        project = Project(
+            ProjectDecl.load(args.project), _packages(args.packages), build=False, **_pairs(args.option, "--option")
+        )
+        return start(project)
+    except Exception as exc:  # a run that will stop will say why itself
+        print(f"kernels: not compiled ahead of the run ({type(exc).__name__}: {exc})", flush=True)
+        return None
 
 
 def _checkpoint_project(folder: str | Path) -> str:
@@ -525,6 +549,12 @@ def build_parser() -> argparse.ArgumentParser:
         "rest of the run; --out then gets the finished run and the checkpoint is left as it was",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
+    r.add_argument(
+        "--no-compile",
+        action="store_true",
+        help="do not compile the kernels the cache lacks before the run starts (they compile when a step first "
+        "needs them; for tests and quick small runs). `choicegraph compile` does it without a run",
+    )
     r.set_defaults(fn=cmd_run)
 
     e = sub.add_parser("explain", help="why choosers chose what they chose, from a saved run")

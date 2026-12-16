@@ -453,19 +453,19 @@ def _arguments(
     )
 
 
-def _warm_tables(plan: UtilityPlan, text: str) -> tuple[float, bool]:
+def _warm_tables(plan: UtilityPlan, text: str, check: bool = False) -> tuple[float, bool]:
     """Compile the tables' function, or load it from the cache: (seconds, whether it was compiled)."""
     if not plan.tables:
         return 0.0, False
     floats = np.zeros((1, 1))
     compiled, name = logsum_numba._load(text, "tables"), logsum_numba._name(text) + ".tables"
-    return logsum_numba._compile_once(compiled, name, plan.model, (floats, floats, np.zeros((1, 1, 1))))
+    return logsum_numba._compile_once(compiled, name, plan.model, (floats, floats, np.zeros((1, 1, 1))), check)
 
 
-def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None) -> tuple[float, bool]:
+def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
     """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
     run would on its first call: (seconds, whether it was compiled). `coding` says which of
-    the store's skims are coded, as `logsum_numba.warm` takes it. `choicegraph compile`."""
+    the store's skims are coded, and `check` only looks, as `logsum_numba.warm` takes them. `choicegraph compile`."""
     text = source(plan)
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
@@ -484,9 +484,9 @@ def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None) -> tuple[fl
         np.zeros((1, 1, 1)),
         ints,
     )
-    spent, made = _warm_tables(plan, text)
+    spent, made = _warm_tables(plan, text, check)
     seconds, fresh = logsum_numba._compile_once(
-        logsum_numba._load(text, "utilities"), logsum_numba._name(text), plan.model, args
+        logsum_numba._load(text, "utilities"), logsum_numba._name(text), plan.model, args, check
     )
     return seconds + spent, fresh or made
 
@@ -576,7 +576,7 @@ def _sample_arguments(
     )
 
 
-def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None) -> tuple[float, bool]:
+def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
     """`warm` for the sample kernel of the plan."""
     text = sample_source(plan)
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
@@ -597,9 +597,9 @@ def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None) -> t
         np.zeros((1, 1), dtype=np.int64),
         floats.copy(),
     )
-    spent, made = _warm_tables(plan, text)
+    spent, made = _warm_tables(plan, text, check)
     seconds, fresh = logsum_numba._compile_once(
-        logsum_numba._load(text, "sample"), logsum_numba._name(text), plan.model, args
+        logsum_numba._load(text, "sample"), logsum_numba._name(text), plan.model, args, check
     )
     return seconds + spent, fresh or made
 

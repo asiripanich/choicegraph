@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import multiprocessing
 import os
+import threading
+import time
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -139,13 +141,20 @@ def store_coding(project: Project) -> tuple[dict[str, str], list[str]]:
     return {n: k for n, k in coding.items() if n not in odd}, missing
 
 
-def _warm(kernel: Kernel, coding: dict[str, str] | None = None) -> Result:
+def _warm(kernel: Kernel, coding: dict[str, str] | None = None, check: bool = False) -> Result:
+    """Compile the kernel or load it; with `check`, only say (in `compiled`) whether it would compile."""
     if isinstance(kernel.plan, LogsumPlan):
-        seconds, compiled = logsum_numba.warm(kernel.plan, coding)
+        seconds, compiled = logsum_numba.warm(kernel.plan, coding, check)
     else:
         warm = utility_numba.warm_sample if kernel.sample else utility_numba.warm
-        seconds, compiled = warm(kernel.plan, coding)
+        seconds, compiled = warm(kernel.plan, coding, check)
     return Result(kernel, seconds, compiled)
+
+
+def missing(kernels: list[Kernel], coding: dict[str, str] | None = None) -> list[Kernel]:
+    """The kernels Numba's cache does not hold yet, for the skims of the stores: a look at its
+    index for each, with nothing loaded or compiled, so that a warm cache costs a fraction of a second."""
+    return [k for k in kernels if _warm(k, coding, check=True).compiled]
 
 
 def compile_all(
@@ -163,3 +172,53 @@ def compile_all(
         futures: list[Future[Result]] = [pool.submit(_warm, kernel, coding) for kernel in kernels]
         for done in as_completed(futures):
             yield done.result()
+
+
+class Background:
+    """Plan the project's kernels, find the ones the cache lacks and compile them in separate
+    processes, all in a thread of its own while the caller does other work (a run loads its data
+    meanwhile). `wait` joins it and says what happened."""
+
+    def __init__(self, project: Project, processes: int | None = None, coding: dict[str, str] | None = None):
+        self.kernels: list[Kernel] = []  # the ones the cache lacks, once the thread has found them
+        self.results: list[Result] = []
+        self.failure: Exception | None = None
+        self.started = time.perf_counter()
+        self._thread = threading.Thread(target=self._go, args=(project, processes, coding), name="choicegraph-compile")
+        self._thread.start()
+
+    def _go(self, project: Project, processes: int | None, coding: dict[str, str] | None) -> None:
+        try:
+            kernels, _ = find(compiled_models(project))
+            self.kernels = missing(kernels, coding)
+            if self.kernels:
+                print(f"kernels: compiling the {len(self.kernels)} the cache lacks while the data loads", flush=True)
+                for done in compile_all(self.kernels, processes, coding):
+                    self.results.append(done)
+        except Exception as exc:  # reported by `wait`: the run goes on and compiles what is left when a step needs it
+            self.failure = exc
+
+    def wait(self) -> str | None:
+        """Join the thread; one line on what it did, or None when the cache had every kernel."""
+        self._thread.join()
+        seconds = time.perf_counter() - self.started
+        if self.failure is not None:
+            return (
+                f"a kernel did not compile in advance ({type(self.failure).__name__}: {self.failure}); "
+                "the run compiles the others as steps need them"
+            )
+        if not self.kernels:
+            return None
+        made = sum(r.compiled for r in self.results)
+        return f"{made} of {len(self.kernels)} kernels compiled, {seconds:.0f} s from the start"
+
+
+def start(project: Project, processes: int | None = None) -> Background:
+    """Start, in the background, compiling the kernels the project's models need and the cache
+    lacks: the up-front compile of `choicegraph run`. `project` is made with `build=False`, so no
+    data is loaded. Its skim store is built here if need be, before this returns, because a kernel
+    compiles for the types of its skims (`store_coding`); the planning of the kernels, the look at
+    the cache and the compiling go on in the background."""
+    project.world.skim_catalog.build_stores()
+    coding, _ = store_coding(project)
+    return Background(project, processes, coding)

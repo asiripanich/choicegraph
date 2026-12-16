@@ -284,14 +284,31 @@ def _types(args: Any) -> Any:
     return numba.typeof(args)
 
 
-def _compile_once(compiled: Callable, name: str, model: str, args: tuple) -> tuple[float, bool]:
+def _in_cache(compiled: Dispatcher, types: tuple) -> bool | None:
+    """Whether Numba's cache holds the kernel built for arguments of these types, read from
+    its index alone (nothing is loaded or compiled): None when it cannot be told, which is
+    Numba changing the way it keeps its index."""
+    try:
+        cache = compiled._cache  # type: ignore[attr-defined]  # not in the stubs
+        key = cache._index_key(types, compiled.targetctx.codegen())  # type: ignore[attr-defined]  # not in the stubs
+        return key in cache._cache_file._load_index()
+    except Exception:
+        return None
+
+
+def _compile_once(compiled: Callable, name: str, model: str, args: tuple, check: bool = False) -> tuple[float, bool]:
     """Make the kernel ready for arrays of these types, once in this process: the seconds
     it took, and whether it had to compile (it was not in Numba's cache). Under the lock of
     the kernel, so that of several processes asking for a new one only the first compiles.
-    A call over no pairs makes Numba compile or load it and computes no utilities."""
+    A call over no pairs makes Numba compile or load it and computes no utilities.
+
+    `check` only looks: (0, whether it would have to compile), with nothing loaded or compiled."""
     key = (name, _types(args))
     if key in _READY or not isinstance(compiled, Dispatcher):  # a plain function: a test's
         return 0.0, False
+    if check:
+        types = (numba.typeof(0), numba.typeof(0), *(numba.typeof(a) for a in args))
+        return 0.0, _in_cache(compiled, types) is not True
     waited = lambda: _LOG.info("    kernel %s is being compiled by another process; waiting for it", model)
     with _cache.lock(name, waited):
         start = time.perf_counter()
@@ -318,13 +335,13 @@ def _example_arrays(plan: LogsumPlan, coding: Mapping[str, str] | None = None) -
     )  # fmt: skip
 
 
-def warm(plan: LogsumPlan, coding: Mapping[str, str] | None = None) -> tuple[float, bool]:
+def warm(plan: LogsumPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
     """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
     run would on its first call: (seconds, whether it was compiled). `coding` says which of
     the store's skims are coded (`SkimStore.coding`); without it they are all float32.
-    `choicegraph compile`."""
+    `check` only looks: (0, whether it would compile). `choicegraph compile`."""
     text = source(plan)
-    return _compile_once(_load(text), _name(text), plan.model, _example_arrays(plan, coding))
+    return _compile_once(_load(text), _name(text), plan.model, _example_arrays(plan, coding), check)
 
 
 _POOLS: dict[int, ThreadPoolExecutor] = {}  # by thread count, so a pool in use is never resized
