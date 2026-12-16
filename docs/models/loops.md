@@ -189,7 +189,7 @@ in the roads, and the loop settled under 1% at the fourth pass where one draw wa
 - **log.demand:** the final averaged matrices of each `od_matrices` step in the
   loop, the demand the last assignment loaded, as rows of name, class, period,
   origin, destination and trips (cells with trips only), saved as
-  `log/demand.parquet` beside the choices.
+  `results/demand.parquet` in the run folder (`loop.parquet` holds `log.loops`).
 - **Skim versions:** the newest `keep_versions`. The loop starts from the catalog's skims.
 
 Matrices summed outside a loop last the run and are not saved.

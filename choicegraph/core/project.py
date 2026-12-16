@@ -79,7 +79,8 @@ from . import expr as cexpr
 from . import resume as saved_resume
 from .checkpoints import Checkpoint, Writer
 from .checkpoints import parse as parse_checkpoint
-from . import runs
+from . import local, runs
+from .layout import Layout
 from . import state as saved_state
 from .catalog import Entry, build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
@@ -146,6 +147,7 @@ class ProjectDecl:
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
     checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
+    option_sources: dict = field(default_factory=dict)  # option name -> project.yaml or local.yaml
     inputs: dict[str, InputDecl] = field(default_factory=dict)  # inputs: which file fills which table
 
     @classmethod
@@ -163,6 +165,11 @@ class ProjectDecl:
             if "base_year" in raw:
                 raise SpecError("base_year: a run is one year and has no year; delete base_year:")
             run = list(run) if run is not None else list(packages)
+            options = dict(raw.get("options") or {})
+            sources = dict.fromkeys(options, "project.yaml")
+            here = local.read(root, options)  # this machine's options win over project.yaml's
+            options.update(here.options)
+            sources.update(dict.fromkeys(here.options, "local.yaml"))
             for name in run:
                 if name not in packages:
                     raise SpecError(f"project.yaml: run names package {name!r}, which is not under packages:")
@@ -172,7 +179,7 @@ class ProjectDecl:
                 packages,
                 int(raw.get("seed", 0)),
                 raw.get("data"),
-                dict(raw.get("options") or {}),
+                options,
                 run,
                 chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
@@ -181,6 +188,7 @@ class ProjectDecl:
                 parse_outputs(raw.get("outputs"), "project.yaml"),
                 parse_checkpoint(raw.get("checkpoint"), "project.yaml"),
                 parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),
+                sources,
                 parse_inputs(raw.get("inputs"), "project.yaml"),
             )
 
@@ -288,7 +296,7 @@ class Project:
         self.decl = decl
         self.team = team  # the workers this run is one of (core.team); ALONE for a run on one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
-        self.run_dir = Path(run_dir) if run_dir is not None else decl.root / "runs" / run_id
+        self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
@@ -309,7 +317,7 @@ class Project:
         self._views: dict[
             str, dict[str, tuple]
         ] = {}  # entity -> {as: column: (model, label)}; its values are in _extra
-        self._saved_from: Path | None = None  # the folder a loaded project was read from
+        self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
         self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._timetables: dict[tuple, Timetable] = {}  # (owner entity, alternatives) -> windows (sequence models)
@@ -342,6 +350,7 @@ class Project:
         if saved_run is not None:
             self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
         self.options = {**decl.options, **data_options}
+        self.data_options = frozenset(data_options)  # the options this run was given, over the files'
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build and (decl.inputs or decl.data):
             if decl.inputs:
@@ -1421,30 +1430,33 @@ class Project:
     def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
-        summaries as summaries/<name>.csv, each step's time and memory as steps.csv,
+        summaries as results/summaries/<name>.csv, each step's time and memory as steps.csv,
         and the tables outputs: names. With outputs: saved_run: false, the world and
         the choices are left out. Shadow prices always go in
-        shadow_prices/<model>.parquet, for a later run to start from.
+        state/shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
         final: False leaves out the summaries and the tables outputs: names, which a run split across
         workers works out from the parts put together (core.merge).
-        folder: left out, the run's own folder (run_dir: runs/<name> of the project)."""
+        folder: left out, the run's own folder (run_dir: runs/<name> of the project).
+        A finished run has the layout of core.layout (results/ and state/); a checkpoint, and a part of a
+        run on workers, keep world/, log/ and state/ at the top of their folder."""
         folder = self.run_dir if folder is None else Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
+        where = Layout(folder, flat=not (final and self._upto is None))
         if self.outputs.saved_run:
-            self.world.save(folder / "world", reuse)
-            self.log.save(folder / "log", link=reuse is not None)
+            self.world.save(where.world, reuse)
+            self.log.save(where.log, link=reuse is not None, record=where.record)
         else:
-            if (folder / "world").exists():  # an earlier run's, which this one replaces
-                shutil.rmtree(folder / "world")
-            self.log.save_record(folder / "log")
+            if where.world.exists():  # an earlier run's, which this one replaces
+                shutil.rmtree(where.world)
+            self.log.save_record(where.log, record=where.record)
         views = [
             {"entity": e, "column": c, "model": m, "label": label}
             for e, cols in self._views.items()
             for c, (m, label) in cols.items()
         ]
-        self.skip.flush(folder)  # skipped_households.parquet, beside run.json
+        self.skip.flush(where.results)  # skipped_households.parquet
         (folder / "run.json").write_text(
             json.dumps(
                 {
@@ -1464,6 +1476,10 @@ class Project:
                     "packages": self.packages,
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
+                    "option_sources": {
+                        k: "--option" if k in self.data_options else self.decl.option_sources.get(k, "--option")
+                        for k in self.options
+                    },
                     SKIP_OPTION: str(self.skip.limit),
                     "skipped": self.skip.summary(),
                     "sample_rates": self.world.sample_rates,
@@ -1477,31 +1493,32 @@ class Project:
         if self.progress.rows:  # none in a run that was loaded
             self.progress.frame().write_csv(folder / "steps.csv")
         if self._carried_shadow is not None:  # the prices of steps the checkpoint ran before this run took over
-            (folder / "shadow_prices").mkdir(exist_ok=True)
+            where.shadow.mkdir(parents=True, exist_ok=True)
             for f in self._carried_shadow.glob("*.parquet"):
-                if f.parent.resolve() != (folder / "shadow_prices").resolve():
-                    shutil.copy2(f, folder / "shadow_prices" / f.name)
+                if f.parent.resolve() != where.shadow.resolve():
+                    shutil.copy2(f, where.shadow / f.name)
         for model, result in self.results.items():
             if result.shadow is not None:
-                (folder / "shadow_prices").mkdir(exist_ok=True)
-                result.shadow.write_parquet(folder / "shadow_prices" / f"{model}.parquet")
+                where.shadow.mkdir(parents=True, exist_ok=True)
+                result.shadow.write_parquet(where.shadow / f"{model}.parquet")
         if self._upto is not None or not final:  # a checkpoint: summaries and tables: need a finished run
             return folder
         self.write_results(folder)
         return folder
 
     def write_results(self, folder: Path) -> None:
-        """The tables outputs: names, the summaries and graph.html (the run's step graph, to open
-        beside what `choicegraph status` says), from the run as it stands."""
+        """The tables outputs: names and the summaries (in results/), and graph.html (the run's step graph,
+        at the top, to open beside what `choicegraph status` says), from the run as it stands."""
         write_tables(self, self.outputs, folder)
         from .graph import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
         tables = self.summaries()
         if tables:
-            (folder / "summaries").mkdir(exist_ok=True)
+            summaries = Layout(folder).summaries
+            summaries.mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
-                df.write_csv(folder / "summaries" / f"{name}.csv")
+                df.write_csv(summaries / f"{name}.csv")
 
     @classmethod
     def load(cls, folder: str | Path) -> "Project":
@@ -1526,7 +1543,7 @@ class Project:
         if into.resolve() == folder.resolve():
             raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
         try:
-            project, meta = cls._open(folder, into, into / "log")
+            project, meta = cls._open(folder, into, Layout(into).log)
             if project._upto is None:
                 raise SpecError(
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "
@@ -1545,7 +1562,8 @@ class Project:
                 shutil.rmtree(into, ignore_errors=True)
             raise
         project._mode = meta["state"].get("mode", "micro")
-        project._carried_shadow = folder / "shadow_prices" if (folder / "shadow_prices").exists() else None
+        shadow = Layout.of(folder).shadow
+        project._carried_shadow = shadow if shadow.exists() else None
         return project
 
     @classmethod
@@ -1566,22 +1584,26 @@ class Project:
             **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
-        project.world = World.load(folder / "world", project.declarations)
+        here = Layout.of(folder)
+        project.world = World.load(here.world, project.declarations)
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
             _load_function(project.decl.root, project.decl.data)(scratch, packages=project.packages, **project.options)
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
-        log = folder / "log"
         if log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
             if log_to.exists():
                 shutil.rmtree(log_to)
-            shutil.copytree(log, log_to)
-            log = log_to
-        project.log = ChoiceLog.load(log)
+            shutil.copytree(here.log, log_to)
+            project.log = ChoiceLog.load(log_to, here.record if here.record != here.log else None)
+            for name in ("loop.parquet", "demand.parquet"):  # the record goes to results/ when this run is saved
+                (log_to / name).unlink(missing_ok=True)
+            project.log.record_to = Layout(run_dir).results if run_dir is not None else None
+        else:
+            project.log = ChoiceLog.load(here.log, here.record if here.record != here.log else None)
         project.log.world = project.world
-        project._saved_from = folder  # the folder a call reads the run's shadow prices from
+        project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
         for v in meta["views"]:
             project._views.setdefault(v["entity"], {})[v["column"]] = (v["model"], v["label"])
         saved_state.read(project, folder, meta)
@@ -2012,7 +2034,7 @@ class StepContext:
             if base is None:
                 raise DataError(f"{self.package.name}.{self.step.label}: no skims; pass zone_ids")
             zone_ids = base.whole.zone_ids
-        folder = self.project.run_dir / "skims" / f"iter_{cat.next_iteration():02d}"
+        folder = Layout(self.project.run_dir).skims / f"iter_{cat.next_iteration():02d}"
         return SkimVersionWriter(self, folder, zone_ids)
 
     def matrices(self, name: str) -> OdMatrices:

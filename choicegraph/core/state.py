@@ -4,7 +4,7 @@ A step changes more than the world's rows: python steps attach columns
 (`_extra`), scheduling models fill time windows (`_timetables`) and the last choice of each
 chain (`_chains`), and a loop's iterations write skim versions. A run saved after all of its
 steps does not need them, but a run saved before a step does, to call the model as it stood
-or to carry on from there. They go in `state/` beside `world/` and `log/`, and the part
+or to carry on from there. They go in `state/` (with `world/` and `log/` in a finished run, core.layout), and the part
 that is small and not tables in run.json under "state":
 
     state/extra/<table>.parquet              columns python steps attached

@@ -83,17 +83,18 @@ outputs:
   saved_run: false       # default: true
 ```
 
-Each table goes to `tables/<name>.parquet` in the run's folder. A
+Each table goes to `results/tables/<name>.parquet` in the run's folder. A
 column may be an attribute, a link, a derived column or one a step made. `all` leaves out
 derived columns, because they are formulas over the others; name the ones you want. Lint
 reports a table or column that doesn't exist before anything runs.
+
+A run's folder has two parts. `results/` is what you open in other tools and is always kept: summaries, the tables above, trip matrices, the road assignment, the record of each loop and the skipped households. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every result stays.
 
 By default a run also keeps the world and the choice log, which `choicegraph explain`
 reads and which take most of the disk. `saved_run: false` leaves them out, and that run
 can't be explained or loaded again. To decide for one run, use
 `--option outputs.saved_run=false`. A study can then keep its base run whole and only the
-tables of its scenarios. Summaries, trip matrices and the record of each loop are always
-kept.
+tables of its scenarios. Everything in `results/` is always kept.
 
 ## Packages
 

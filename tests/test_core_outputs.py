@@ -43,10 +43,10 @@ def test_tables_hold_the_columns_asked_for(tmp_path):
     proj = project(tmp_path, TABLES)
     assert describe(proj).problems == []
     cg = run(proj, out)
-    tours, seen = pl.read_parquet(out / "tables" / "tours.parquet"), cg.view("tours")
+    tours, seen = pl.read_parquet(out / "results" / "tables" / "tours.parquet"), cg.view("tours")
     assert tours.columns == ["tour_id", "tour_mode", "person", "income_group"]
     assert tours.equals(seen.select(tours.columns))
-    persons = pl.read_parquet(out / "tables" / "persons.parquet")
+    persons = pl.read_parquet(out / "results" / "tables" / "persons.parquet")
     e = cg.declarations.entities["persons"]
     assert {e.key, *e.attrs, "household"} <= set(persons.columns)
     assert not set(e.derived) & set(persons.columns)
@@ -57,12 +57,14 @@ def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
     out = tmp_path / "out"
     proj = project(tmp_path, TABLES)
     run(proj, out)  # a whole run, which the next one replaces
-    assert (out / "world").exists() and (out / "log" / "choices").exists()
+    assert (out / "state" / "world").exists() and (out / "state" / "log" / "choices").exists()
     run(proj, out, **{"outputs.saved_run": False})
-    assert not (out / "world").exists()
-    assert {p.name for p in (out / "log").iterdir()} == {"skims.parquet", "loops.parquet", "demand.parquet"}
-    assert pl.read_parquet(out / "log" / "loops.parquet").height > 1
-    assert (out / "tables" / "tours.parquet").exists() and (out / "summaries").exists()
+    assert not (out / "state" / "world").exists()
+    assert {p.name for p in (out / "state" / "log").iterdir()} == {"skims.parquet"}
+    assert (
+        pl.read_parquet(out / "results" / "loop.parquet").height > 1 and (out / "results" / "demand.parquet").exists()
+    )
+    assert (out / "results" / "tables" / "tours.parquet").exists() and (out / "results" / "summaries").exists()
     with pytest.raises(DataError, match="saved_run: false"):
         choicegraph.load(out)
     assert cli(["explain", str(out), "tour_mode"]) == 1
@@ -74,8 +76,8 @@ def test_the_command_line_streams_choices_elsewhere_and_leaves_none(tmp_path, ca
     proj = project(tmp_path, TABLES.replace("outputs:", "outputs:\n  format: csv\n  saved_run: false"))
     assert cli(["run", str(proj), "--option", "households=100", "--out", str(out), "-q"]) == 0
     assert "saved 2 tables, with steps.csv, to" in capsys.readouterr().out
-    assert not (out / "log" / "choices").exists() and not (out / "world").exists()
-    assert pl.read_csv(out / "tables" / "tours.csv").columns[0] == "tour_id"
+    assert not (out / "log" / "choices").exists() and not (out / "state" / "world").exists()
+    assert pl.read_csv(out / "results" / "tables" / "tours.csv").columns[0] == "tour_id"
 
 
 def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):
@@ -85,7 +87,10 @@ def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):
     assert any("outputs.tables.tours: no column 'mod'" in p for p in problems) and len(problems) == 2
     with pytest.warns(UserWarning, match="no column mod"):  # from Python, without lint
         run(proj, tmp_path / "out")
-    assert pl.read_parquet(tmp_path / "out" / "tables" / "tours.parquet").columns == ["tour_id", "tour_mode"]
+    assert pl.read_parquet(tmp_path / "out" / "results" / "tables" / "tours.parquet").columns == [
+        "tour_id",
+        "tour_mode",
+    ]
 
 
 @pytest.mark.parametrize(

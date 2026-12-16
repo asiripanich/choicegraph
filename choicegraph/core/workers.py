@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from . import runs
+from .layout import Layout
 from .team import Job, Team, run_team, threads_for, worker_folder
 
 
@@ -106,7 +107,7 @@ def _work(rank: int, size: int, job: Job, team: Team) -> dict:
         team=team,
         **job.options,
     )
-    project.log.stream_to(where / "save" / "log")  # choices go to disk as they are logged
+    project.log.stream_to(Layout(where / "save", flat=True).log)  # choices go to disk as they are logged
     project.simulate(mode=job.mode)
     if job.save:
         project.save(where / "save", final=False)
@@ -152,10 +153,11 @@ def _finish(out: Path, job: Job, results: list[dict], name: str) -> None:
     meta["saved_run"] = outputs.saved_run
     (out / "run.json").write_text(json.dumps(meta, indent=1, default=str))
     if not outputs.saved_run:  # as a run on one process leaves it: the small tables only
-        shutil.rmtree(out / "world", ignore_errors=True)
+        here = Layout(out)
+        shutil.rmtree(here.world, ignore_errors=True)
         for kind in ("choices", "reasons"):
-            shutil.rmtree(out / "log" / kind, ignore_errors=True)
-        (out / "log" / "models.json").unlink(missing_ok=True)
+            shutil.rmtree(here.log / kind, ignore_errors=True)
+        (here.log / "models.json").unlink(missing_ok=True)
 
 
 def describe(outcome: Outcome) -> Any:

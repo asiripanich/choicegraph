@@ -88,7 +88,7 @@ def shadow_project(tmp_path, method):
 def whole_run(project, out, **options):
     """The run of one process, saved to out."""
     cg = Project(ProjectDecl.load(project), run_dir=out, **options)
-    cg.log.stream_to(out / "log")
+    cg.log.stream_to(out / "state" / "log")
     cg.simulate()
     cg.save(out)
     return load(out)
@@ -218,8 +218,8 @@ def test_shadow_prices_balance_over_every_workers_choosers(tmp_path, method):
         one.log.choices("workplace_location").sort("key"), many.log.choices("workplace_location").sort("key")
     )
     # the prices are the whole run's: one table, the same
-    prices = pl.read_parquet(tmp_path / "one" / "shadow_prices" / "workplace_location.parquet")
-    got = pl.read_parquet(tmp_path / "many" / "shadow_prices" / "workplace_location.parquet")
+    prices = pl.read_parquet(tmp_path / "one" / "state" / "shadow_prices" / "workplace_location.parquet")
+    got = pl.read_parquet(tmp_path / "many" / "state" / "shadow_prices" / "workplace_location.parquet")
     assert_frame_equal(prices, got)
 
 
@@ -285,8 +285,8 @@ def test_the_city_on_three_workers_is_the_city_on_one(tmp_path):
         one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
     )
     # the summaries and the matrices are the whole run's, not a worker's
-    for f in sorted((tmp_path / "one" / "summaries").glob("*.csv")):
-        assert f.read_text() == (tmp_path / "many" / "summaries" / f.name).read_text(), f.name
+    for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
     assert many.log.demand.height == 0 or many.log.demand.equals(one.log.demand)
     # a step that writes a file ran once, and saw every household's trips
     first = (tmp_path / "one" / "note.txt").read_text().split()
@@ -301,7 +301,7 @@ def test_the_command_runs_on_workers(tmp_path, capsys):
     assert main(["run", str(project), "--workers", "2", "--out", str(tmp_path / "out"), "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
     assert "on 2 workers" in said and "choice rows on 2 workers" in said
-    assert (tmp_path / "out" / "summaries" / "mode_share.csv").exists()
+    assert (tmp_path / "out" / "results" / "summaries" / "mode_share.csv").exists()
     assert not (tmp_path / "out" / "workers").exists()
 
 

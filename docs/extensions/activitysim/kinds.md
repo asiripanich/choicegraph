@@ -250,7 +250,7 @@ chooser, that logsum of the spec's `logsums:` at the zone chosen
 
 The adjustment applies to the sample model too, is explained as the term
 `shadow_price`. The step's result carries the prices and the fit by segment and zone
-(`result.shadow`), and a saved run keeps them in `shadow_prices/<model>.parquet`.
+(`result.shadow`), and a saved run keeps them in `state/shadow_prices/<model>.parquet`.
 
 **Samples.** ctramp and daysim scale each segment's targets to the number of people
 choosing, so they also fit a run on a sample of households. ActivitySim does this only
