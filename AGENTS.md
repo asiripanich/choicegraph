@@ -138,6 +138,17 @@ These were decided by the project owner. Don't change them without being asked.
   starter project is a demo and parity check.
 - **Extensions use deep modules and shared APIs**, so there is less code to review.
 
+## Workers
+
+`choicegraph run --workers N` (`core/team.py`, `core/workers.py`, `core/merge.py`) gives each worker process
+its share of the households, picked by a keyed draw (`World.in_slice`; an input adapter takes its share by
+calling `world.sample("households", ...)`). A household and everything linked to it (`partitioned_entities`)
+is in one worker; other tables are whole in every worker. Code where households meet must call the project's
+`team` (`sum`, `gather`, `once`, `add_skipped`), as shadow pricing and od_matrices do, and every worker must make
+the same calls in the same order. A new kind or step that couples households and has no such call must refuse
+`team.size > 1` with a `SpecError` (see `_check_team_model`), never give a different answer. Tests:
+`tests/test_workers.py` (the answer on workers equals the answer of one process).
+
 ## Expressions
 
 Every function and operator a spec, an entity expression or a compiled kernel reads is one

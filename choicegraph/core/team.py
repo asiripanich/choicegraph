@@ -162,15 +162,36 @@ def _memory_limit() -> int:
 
 
 # --------------------------------------------------------------------------- the hub
-def run_team(size: int, job: Job, worker: Callable[[int, int, Job, Team], Any]) -> list:
+THREAD_VARIABLES = (
+    "NUMBA_NUM_THREADS",
+    "POLARS_MAX_THREADS",
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+)
+
+
+def threads_for(size: int, cores: int | None = None) -> dict[str, str]:
+    """The thread settings of each worker: the cores shared out, so that workers do not compete (a worker
+    that is told nothing starts a thread for every core). A variable the user already set is left alone."""
+    each = str(max(1, (cores or os.cpu_count() or 1) // size))
+    return {v: each for v in THREAD_VARIABLES if v not in os.environ}
+
+
+def run_team(
+    size: int, job: Job, worker: Callable[[int, int, Job, Team], Any], env: dict[str, str] | None = None
+) -> list:
     """Run `worker(rank, size, job, team)` in `size` processes (spawned, never forked: the Numba and
     Polars thread pools do not survive a fork) and answer their calls to the team. Returns what each
-    returned. The first worker to fail stops the others, and its error is raised here."""
+    returned. The first worker to fail stops the others, and its error is raised here.
+    env: environment variables the workers start with (this process keeps its own)."""
     ctx = mp.get_context("spawn")
     skipped = ctx.Value("q", 0)
     conns: list[Connection] = []
     procs = []
+    before = {k: os.environ.get(k) for k in env or {}}
     try:
+        os.environ.update(env or {})  # a spawned process starts with this process's environment
         for rank in range(size):
             mine, theirs = ctx.Pipe()
             p = ctx.Process(target=_main, args=(rank, size, theirs, skipped, job, worker), name=f"worker-{rank}")
@@ -178,6 +199,8 @@ def run_team(size: int, job: Job, worker: Callable[[int, int, Job, Team], Any]) 
             theirs.close()
             conns.append(mine)
             procs.append(p)
+        for k, v in before.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         return _serve(conns, procs)
     finally:
         for p in procs:

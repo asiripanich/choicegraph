@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .team import Job, Team, run_team, worker_folder
+from .team import Job, Team, run_team, threads_for, worker_folder
 
 
 @dataclass
@@ -59,7 +59,7 @@ def run(
         quiet=quiet,
     )
     try:
-        results = run_team(workers, job, _work)
+        results = run_team(workers, job, _work, env=threads_for(workers))
         if out:
             _finish(Path(out), job, results)
         skipped = sum(r["skipped"]["households"] for r in results)

@@ -38,6 +38,36 @@ than of a full region.
 :width: 100%
 ```
 
+### Many cores: `--workers`
+
+Threads help only the compiled kernels (1.85x on 4 cores on the MTC region, 50,000 households). The rest of
+a run is NumPy, Polars and Python that runs one call at a time, so threads stop near 1.6x however many cores
+there are. `choicegraph run --workers N` splits the households between N processes instead:
+
+```text
+                       choicegraph run --workers 4
+                                    |
+         worker 0         worker 1         worker 2         worker 3
+   households 25%     households 25%   households 25%   households 25%      each runs every step
+         |                  |                |                |             on its own households
+         +---------- add up where households meet ----------+
+          shadow prices (zone counts)   od_matrices (trips)   skipped households
+                                    |
+                       one saved run, as from one process
+```
+
+A household goes to a worker by a keyed draw, so the split is the same in every run, and every draw in a run
+depends only on the seed, the step and the chooser: **the choices are the same whatever the number of workers**
+(on 50,000 MTC households, 0 of 3,026,371 choices differ between 1 and 4 workers). The memory-mapped skim store
+is shared through the page cache, so a worker costs about 0.5 GB beyond a run's own memory. Each worker gets its
+share of the cores for its threads. A step that changes nothing in the world, such as the trip matrices file,
+runs on worker 0 while the others wait.
+
+A step that has households choose against one another (park and ride lots with capacity, `capacity:`, `match:`),
+a step that adds up households into a whole table, and a loop's assignment step (it writes skims) stop the
+run with an error that says so; run those on one worker. `--workers` is not for checkpoints (`--until`,
+`--checkpoint`, `--from`).
+
 ### Time by stage
 
 ```{image} _static/performance/time-by-stage.svg

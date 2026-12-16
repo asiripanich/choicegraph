@@ -6,13 +6,13 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import choicegraph
 from choicegraph.core import workers
 from choicegraph.core.matrices import Cells, OdMatrices
 from choicegraph.core.merge import stack_frames
-from choicegraph.core.project import load
+from choicegraph.core.project import Project, ProjectDecl, load
 from choicegraph.core.team import ALONE, Job, resolve, run_team
 from choicegraph.core.store import World
+from choicegraph.rng import RandomStreams
 from choicegraph.data import DataError
 from citydata import copy_city
 
@@ -87,7 +87,7 @@ def shadow_project(tmp_path, method):
 
 def whole_run(project, out, **options):
     """The run of one process, saved to out."""
-    cg = choicegraph.open(project, **options)
+    cg = Project(ProjectDecl.load(project), run_dir=out, **options)
     cg.log.stream_to(out / "log")
     cg.simulate()
     cg.save(out)
@@ -100,7 +100,7 @@ def test_every_household_goes_to_one_worker_and_the_shares_are_even():
     worlds = []
     for rank in range(4):
         w = World.__new__(World)
-        w.slice, w._streams = (rank, 4), choicegraph.core.store.RandomStreams(7)
+        w.slice, w._streams = (rank, 4), RandomStreams(7)
         worlds.append(w.in_slice(keys))
     owners = np.sum(worlds, axis=0)
     assert (owners == 1).all()
@@ -221,3 +221,104 @@ def test_shadow_prices_balance_over_every_workers_choosers(tmp_path, method):
     prices = pl.read_parquet(tmp_path / "one" / "shadow_prices" / "workplace_location.parquet")
     got = pl.read_parquet(tmp_path / "many" / "shadow_prices" / "workplace_location.parquet")
     assert_frame_equal(prices, got)
+
+
+# ------------------------------------------------------------------ the test city on workers
+CITY_STEPS = """package: travel
+description: tours, their modes, matrices, and a step that writes a file
+steps:
+  - python: steps.make_tours
+    description: one work tour per worker
+    reads: [persons]
+    writes: [tours]
+  - model: models/tour_mode.yaml
+    as: tour_mode
+  - od_matrices:
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: steps.note
+    description: writes the trips of all the households to a file
+    reads: [od_matrices.demand]
+    writes: []
+"""
+
+NOTE = '''
+
+def note(step):
+    """Writes what it was given: a file in the run folder, once."""
+    demand = step.matrices("demand")
+    step.project.run_dir.mkdir(parents=True, exist_ok=True)
+    with open(step.project.run_dir / "note.txt", "a") as f:
+        f.write(f"{demand.total()}\\n")
+'''
+
+
+def city_project(tmp_path):
+    project = copy_city(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    (travel / "package.yaml").write_text(CITY_STEPS)
+    (travel / "supply.yaml").write_text(
+        "classes:\n  car: {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}}\n"
+    )
+    with (travel / "steps.py").open("a") as f:
+        f.write(NOTE)
+    with (travel / "summaries.yaml").open("a") as f:
+        f.write("  mode_share: {from: tours, share_of: tour_mode}\n")
+    return project
+
+
+@pytest.mark.slow
+def test_the_city_on_three_workers_is_the_city_on_one(tmp_path):
+    project = city_project(tmp_path)
+    one = whole_run(project, tmp_path / "one")
+    outcome = workers.run(project, None, 3, out=tmp_path / "many", quiet=True)
+    many = load(tmp_path / "many")
+    assert outcome.workers == 3 and outcome.rows == one.log.count() > 1000
+    for table, key in (("households", "hh_id"), ("persons", "person_id"), ("tours", "tour_id")):
+        a, b = one.world.snapshot().raw(table).sort(key), many.world.snapshot().raw(table).sort(key)
+        assert_frame_equal(a, b)
+    assert_frame_equal(
+        one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
+    )
+    # the summaries and the matrices are the whole run's, not a worker's
+    for f in sorted((tmp_path / "one" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "summaries" / f.name).read_text(), f.name
+    assert many.log.demand.height == 0 or many.log.demand.equals(one.log.demand)
+    # a step that writes a file ran once, and saw every household's trips
+    first = (tmp_path / "one" / "note.txt").read_text().split()
+    assert (tmp_path / "many" / "note.txt").read_text().split() == first and len(first) == 1
+
+
+@pytest.mark.slow
+def test_the_command_runs_on_workers(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    assert main(["run", str(project), "--workers", "2", "--out", str(tmp_path / "out"), "-q", "--no-compile"]) == 0
+    said = capsys.readouterr().out
+    assert "on 2 workers" in said and "choice rows on 2 workers" in said
+    assert (tmp_path / "out" / "summaries" / "mode_share.csv").exists()
+    assert not (tmp_path / "out" / "workers").exists()
+
+
+def test_workers_do_not_go_with_checkpoints(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    assert main(["run", str(project), "--workers", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 1
+    assert "cannot go with --workers" in capsys.readouterr().out
+    assert main(["run", str(project), "--workers", "many"]) == 1
+    assert "a number or auto" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+def test_a_step_that_adds_up_households_into_a_zone_measure_is_refused(tmp_path):
+    from choicegraph.spec import SpecError
+
+    project = copy_city(tmp_path / "city")  # travel: accessibility reads the tours and publishes a zone measure
+    with pytest.raises(SpecError, match="reads tours.*writes travel.logsum.*run on one worker"):
+        workers.run(project, None, 2, quiet=True)

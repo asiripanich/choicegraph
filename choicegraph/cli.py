@@ -209,7 +209,6 @@ def cmd_run(args) -> int:
         print("stopped: --until saves one checkpoint; --checkpoint saves them as a whole run goes")
         return 1
     from .core.team import resolve
-    from .data import DataError
 
     try:
         size = resolve(args.workers)
