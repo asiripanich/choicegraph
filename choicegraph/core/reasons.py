@@ -180,6 +180,22 @@ def _linked(world: World, year: int, entity: str, hops: list[str]) -> tuple[np.n
     return cur["_row"].to_numpy().astype(np.int64), cur["_at"].cast(pl.Int64)
 
 
+def households_of(world: World, year: int, entity: str, ids) -> dict[int, int] | None:
+    """The household of each of these rows of entity in year ({id: household id}), by the links
+    the packages declare; None for an entity with no link path to households."""
+    decl = world.decl
+    if ROOT not in decl.entities or entity not in decl.entities:
+        return None
+    hops = link_path(decl, entity, ROOT)
+    if hops is None:
+        return None
+    keys, roots = _linked(world, year, entity, hops)
+    want = pl.Series(np.asarray(ids, np.int64)).implode()
+    hit = pl.Series(keys).is_in(want) & roots.is_not_null()
+    mask = hit.to_numpy()
+    return dict(zip(keys[mask].tolist(), roots.filter(pl.Series(mask)).to_list(), strict=True))
+
+
 def link_target(decl, name: str) -> str | None:
     """The entity a name points at: an entity (households) or a link named after one (household)."""
     if name in decl.entities:

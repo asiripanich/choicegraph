@@ -31,6 +31,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
+from .no_alternative import diagnose
 from .rng import (
     PARALLEL_PICK_MIN,
     NestKeys,
@@ -809,10 +810,7 @@ class BoundModel:
         stranded = ~self.avail.any(axis=1)
         # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
         if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
-            raise DataError(
-                f"{self.spec.name}: {int(stranded.sum())} choosers have no available "
-                f"alternative, e.g. ids {self.ids[stranded][:5].tolist()}"
-            )
+            raise diagnose(self, stranded)
 
     def rescored(self, compiled: CompiledModel, changed: set[str]) -> "BoundModel":
         """This bind with other coefficients: the same choosers and data, and every value
