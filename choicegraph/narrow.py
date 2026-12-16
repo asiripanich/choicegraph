@@ -28,7 +28,7 @@ def is_narrow(dtype: pl.DataType) -> bool:
     return dtype in _NARROW or isinstance(dtype, pl.Enum)
 
 
-def wide_type(dtype: pl.DataType) -> pl.DataType | None:
+def wide_type(dtype: pl.DataType) -> type[pl.DataType] | None:
     """The type a stored narrow type is computed in (None: it is computed as it is)."""
     if dtype in _NARROW:
         return pl.Int64
@@ -69,7 +69,7 @@ def narrow_frame(df: pl.DataFrame, skip: set[str] | frozenset[str] = frozenset()
     return df.with_columns(narrow(df[c]) for c in df.columns if c not in skip and narrowable(df[c].dtype))
 
 
-def label_type(old: pl.DataType, new: pl.Series) -> pl.DataType | None:
+def label_type(old: pl.DataType, new: pl.Series) -> pl.DataType | type[pl.DataType] | None:
     """The type that holds a stored label column (`old`, Enum or String) and new values, when
     either is an Enum: the Enum with the labels of both (old labels first, so existing codes keep
     their place), String past ENUM_MOST labels, and String when the stored column is text. None: neither

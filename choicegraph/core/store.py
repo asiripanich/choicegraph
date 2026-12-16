@@ -434,6 +434,7 @@ class World:
         out = []
         for c in columns:
             old, fresh = rows[c], (df[c] if aligned else keyed[c])
+            wider: pl.DataType | type[pl.DataType]
             if old.null_count() == old.len() and c not in links and narrowable(fresh.dtype):
                 wider = narrow(fresh).dtype  # its first values: the column takes its type now, and only widens after
             else:
