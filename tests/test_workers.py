@@ -322,3 +322,21 @@ def test_a_step_that_adds_up_households_into_a_zone_measure_is_refused(tmp_path)
     project = copy_city(tmp_path / "city")  # travel: accessibility reads the tours and publishes a zone measure
     with pytest.raises(SpecError, match="reads tours.*writes travel.logsum.*run on one worker"):
         workers.run(project, None, 2, quiet=True)
+
+
+@pytest.mark.slow
+def test_a_demand_and_supply_loop_on_workers_is_the_loop_on_one(tmp_path):
+    from citydata import copy_loop
+
+    project = copy_loop(tmp_path / "city")
+    one = whole_run(project, tmp_path / "one")
+    outcome = workers.run(project, None, 3, out=tmp_path / "many", quiet=True)
+    many = load(tmp_path / "many")
+    assert outcome.rows == one.log.count()
+    assert_frame_equal(one.log.loops, many.log.loops)
+    assert_frame_equal(
+        one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
+    )
+    assert [v["iteration"] for v in many.world.skim_catalog.version_records()] == [
+        v["iteration"] for v in one.world.skim_catalog.version_records()
+    ]

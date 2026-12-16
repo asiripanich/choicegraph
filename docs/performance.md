@@ -63,10 +63,11 @@ is shared through the page cache, so a worker costs about 0.5 GB beyond a run's 
 share of the cores for its threads. A step that changes nothing in the world, such as the trip matrices file,
 runs on worker 0 while the others wait.
 
-A step that has households choose against one another (park and ride lots with capacity, `capacity:`, `match:`),
-a step that adds up households into a whole table, and a loop's assignment step (it writes skims) stop the
-run with an error that says so; run those on one worker. `--workers` is not for checkpoints (`--until`,
-`--checkpoint`, `--from`).
+A step that has households choose against one another (park and ride lots with capacity, `capacity:`, `match:`)
+and a step that adds up households into a whole table stop the run with an error that says so; run those on one
+worker. In a [demand and supply loop](models/loops.md) the matrices add up across workers, the road assignment
+runs once on worker 0 (with its own cores, while the others wait), and the other workers lay the skim version it
+wrote over their skims. `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
 
 ### Time by stage
 
