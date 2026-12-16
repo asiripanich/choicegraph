@@ -178,6 +178,7 @@ and load it.
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
 | `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--out` gets the finished run and the checkpoint is left as it was. Refused when a file a saved step read changed |
+| `--workers N` | run on N processes, each with its share of the households (a number, or `auto`: the cores, as many as fit in memory; default 1). The choices are the same as on one process. [How it works](performance.md#many-cores-workers) |
 | `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |

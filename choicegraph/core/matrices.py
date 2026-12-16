@@ -112,6 +112,21 @@ class OdMatrices:
             self.name, self.zone_ids, {k: Cells(c.cell, c.trips * factor) for k, c in self.sparse.items()}
         )
 
+    def added(self, others: "list[OdMatrices]") -> "OdMatrices":
+        """These matrices and the others' added up, cell by cell (the trips of every worker of a run
+        split across workers): a cell has the sum of the trips it holds in each."""
+        sets = [self, *others]
+        keys = sorted({k for m in sets for k in m.sparse})
+        sparse: dict[tuple[str, str], Cells] = {}
+        for k in keys:
+            held = [m.sparse[k] for m in sets if k in m.sparse]
+            cell = np.unique(np.concatenate([c.cell for c in held]))
+            trips = np.zeros(len(cell))
+            for c in held:
+                trips[np.searchsorted(cell, c.cell)] += c.trips
+            sparse[k] = Cells(cell.astype(held[0].cell.dtype, copy=False), trips)
+        return OdMatrices(self.name, self.zone_ids, sparse)
+
     def frame(self) -> pl.DataFrame:
         """The cells that hold trips, one row each: class, period, origin, destination, trips."""
         schema = {k: DEMAND_SCHEMA[k] for k in ("class", "period", "origin", "destination", "trips")}

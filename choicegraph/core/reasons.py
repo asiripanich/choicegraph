@@ -196,6 +196,31 @@ def households_of(world: World, entity: str, ids) -> dict[int, int] | None:
     return dict(zip(keys[mask].tolist(), roots.filter(pl.Series(mask)).to_list(), strict=True))
 
 
+def partitioned_entities(decl) -> frozenset[str]:
+    """The tables a run split across workers divides between them: households and every table linked
+    to them (persons, tours, trips, vehicles). The others (zones, alternatives) are whole in every worker."""
+    if ROOT not in decl.entities:
+        return frozenset()
+    return frozenset(e for e in decl.entities if link_path(decl, e, ROOT) is not None)
+
+
+def end_households(world: World, households) -> None:
+    """End these households and everything that belongs to them (their persons, tours and trips, by the
+    links the packages declare) in the world."""
+    households = set(households)
+    if not households:
+        return
+    found = {}
+    for entity in world.decl.entities:  # find them all first: ending a household ends the links to it
+        if link_path(world.decl, entity, ROOT) is None:
+            continue
+        keys = linked_keys(world, entity, ROOT, households)
+        if keys is not None and len(keys):
+            found[entity] = keys
+    for entity, keys in found.items():
+        world.remove(entity, keys)
+
+
 def link_target(decl, name: str) -> str | None:
     """The entity a name points at: an entity (households) or a link named after one (household)."""
     if name in decl.entities:
