@@ -9,7 +9,11 @@ both, so that a mode choice used both ways compiles once. Numba and LLVM take fa
 over one large function than over many small ones, and over a conditional expression (`1.0 if a < b else 0.0`, two blocks and a name
 assigned in both) than over `np.float64(a < b)`, so the source avoids both. For each pair it reads each
 skim it needs once, works out the utilities in the NumPy engine's order and writes one logsum; it
-makes no arrays. A value only one alternative uses is worked out only when the
+makes no arrays, so its functions are compiled with `_nrt=False`: Numba then counts no
+references to the arrays they are given. Counted, each pair would count the references of every skim
+array it hands to an alternative's function up and down, with atomic operations on counts that every
+thread shares, and twice as many for a coded skim (a codes array and a values array): half of the
+kernel's time for float skims and two thirds for coded ones. A value only one alternative uses is worked out only when the
 alternative is available, so the skims of an unavailable mode are never read.
 
 The source is kept in the kernels folder of the cache (see `_cache`) under a name made
@@ -55,7 +59,7 @@ from numba import njit
 
 _LOOP = """
 
-@njit(cache=True, nogil=True, error_model="numpy")
+@njit(cache=True, nogil=True, error_model="numpy", _nrt=False)
 def compute(first, last, row, zone, orig, dest, group, R, Z, B, S, out, linear, fixed, avail):
     stranded = 0
     rows = avail.shape[0] > 0  # utilities of each chooser into linear, fixed and avail; else a logsum of each pair into out
@@ -127,7 +131,7 @@ class _Writer(ValueWriter):
             text = re.sub(r"\bS\[(\d+)\]", r"S\1", text)
             params = ", ".join(["i", "z", "o", "d", "g", "R", "Z", "B", *(f"S{n}" for n in skims), *tops])
             funcs.append(
-                f'@njit(cache=True, nogil=True, error_model="numpy")\ndef alt{j}({params}):\n'
+                f'@njit(cache=True, nogil=True, error_model="numpy", _nrt=False)\ndef alt{j}({params}):\n'
                 + "\n".join("    " + line for line in text.splitlines())
                 + "\n"
             )

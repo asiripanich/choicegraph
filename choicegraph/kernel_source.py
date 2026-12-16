@@ -26,7 +26,7 @@ from .logsum_plan import Value
 # source, as a function it calls cannot live in another file (see `_cache`).
 CELL = """
 
-@njit(cache=True, nogil=True)
+@njit(cache=True, nogil=True, _nrt=False)
 def cell(P, x, y):
     if isinstance(P, tuple):
         return np.float64(P[1][P[0][x, y]])

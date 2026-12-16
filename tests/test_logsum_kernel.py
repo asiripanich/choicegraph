@@ -130,6 +130,7 @@ def test_source_is_the_same_each_time_and_names_no_data():
     text = logsum_numba.source(plan)
     assert text == logsum_numba.source(plan_logsums(load_spec(SPECS / "tour_mode.yaml")))
     assert "cache=True" in text and "nogil=True" in text
+    assert text.count("_nrt=False") == text.count("@njit")  # no function counts references to its arrays
 
 
 def test_source_is_built_to_compile_quickly():
