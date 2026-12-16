@@ -33,6 +33,9 @@ import polars as pl
 
 from choicegraph.spec import SpecError
 
+_PAIRS_AT_ONCE = 100_000  # pairs of persons whose hours are compared in one block (a few MB)
+_TOURS_AT_ONCE = 100_000  # tours whose busy hours are marked in one block
+
 OVERLAPS = {
     "aa": "time_window_overlap_adult",
     "cc": "time_window_overlap_child",
@@ -122,7 +125,11 @@ def _overlapping_pairs(ctx) -> pl.DataFrame:
     hours = _hours(ctx)
     free = free_hours(persons["person_id"].to_numpy(), _person_tours(ctx), hours)
     pairs = _pairs(persons.select("person_id", "household", "adult").with_columns(pl.int_range(pl.len()).alias("row")))
-    run = longest_run(free[pairs["row"].to_numpy()] & free[pairs["row_right"].to_numpy()])
+    left, right = pairs["row"].to_numpy(), pairs["row_right"].to_numpy()
+    run = np.empty(len(left), dtype=np.int64)
+    for a in range(0, len(left), _PAIRS_AT_ONCE):  # a block of pairs x hours at a time, not all of them
+        b = a + _PAIRS_AT_ONCE
+        run[a:b] = longest_run(free[left[a:b]] & free[right[a:b]])
     return pairs.with_columns(pl.Series("overlap", run))
 
 
@@ -141,9 +148,12 @@ def free_hours(person_ids: np.ndarray, tours: pl.DataFrame, hours: np.ndarray) -
         return free
     order = np.argsort(person_ids)
     row = order[np.searchsorted(person_ids, t["person"].to_numpy(), sorter=order)]
-    s, e = t["start"].to_numpy()[:, None], t["end"].to_numpy()[:, None]
-    busy = (s < hours) & (hours < e)
-    np.logical_and.at(free, (np.repeat(row, len(hours)), np.tile(np.arange(len(hours)), len(row))), ~busy.ravel())
+    start, end = t["start"].to_numpy(), t["end"].to_numpy()
+    cols = np.arange(len(hours))
+    for a in range(0, len(row), _TOURS_AT_ONCE):  # a block of tours x hours at a time
+        b = a + _TOURS_AT_ONCE
+        busy = (start[a:b, None] < hours) & (hours < end[a:b, None])
+        np.logical_and.at(free, (np.repeat(row[a:b], len(hours)), np.tile(cols, len(row[a:b]))), ~busy.ravel())
     return free
 
 
