@@ -27,6 +27,7 @@ Each package runs its steps in order. A model step logs every choice, then
 from __future__ import annotations
 
 import contextlib
+import functools
 import importlib.util
 import inspect
 import json
@@ -92,8 +93,9 @@ from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, Skipper, parse_skip_limit, skipping
-from .reasons import NONE, Reasons, Scope, households_of, link_path, logging_reasons, parse_reasons
-from .store import World
+from .reasons import NONE, Reasons, Scope, end_households, households_of, link_path, logging_reasons, parse_reasons, partitioned_entities
+from .store import HOUSEHOLDS, World
+from .team import ALONE, Team
 from .summaries import compute
 
 if TYPE_CHECKING:
@@ -256,9 +258,11 @@ class Project:
         run_id: str = "run",
         build: bool = True,
         run_dir: str | Path | None = None,
+        team: Team = ALONE,
         **data_options,
     ):
         self.decl = decl
+        self.team = team  # the workers this run is one of (core.team); ALONE for a run on one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default
         self.run_dir = Path(run_dir) if run_dir is not None else decl.root / "runs" / run_id
         self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
@@ -266,6 +270,8 @@ class Project:
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
+        if not team.alone:
+            self.world.slice = (team.rank, team.size)
         self.log = ChoiceLog(world=self.world)
         self.progress = Progress()  # the steps run so far, with their time and memory
         self.run_id = run_id
@@ -309,7 +315,44 @@ class Project:
         if build and decl.data:
             options = {**decl.options, **data_options}
             _load_function(decl.root, decl.data)(self.world, packages=self.packages, **options)
+            if not team.alone:
+                self._keep_share()
             check_inputs(self.world)
+
+    @functools.cached_property
+    def partitioned(self) -> frozenset[str]:
+        """The tables a run split across workers divides between them (core.reasons.partitioned_entities)."""
+        return partitioned_entities(self.declarations)
+
+    def _check_team(self) -> None:
+        """A run split across workers stops, before it runs, on what it cannot give the answer of one
+        process for: a column of a whole table that adds up households."""
+        for name, e in self.declarations.entities.items():
+            if name in self.partitioned:
+                continue
+            for d in e.derived:
+                split = sorted(
+                    r.partition(":")[2] for r in self.world.derived_reads(name, d) if r.startswith("rows:")
+                )
+                split = [t for t in split if t in self.partitioned]
+                if split:
+                    raise SpecError(
+                        f"--workers: {name}.{d} works out from {', '.join(split)}, which workers divide between "
+                        "them, so each would add up only its own households; run on one worker"
+                    )
+
+    def _keep_share(self) -> None:
+        """Keep this worker's households and what belongs to them, for an input adapter that did not
+        take its share through world.sample, and make the skipped-households limit one for the whole
+        run: its total is the households' weight over every worker."""
+        world = self.world
+        if HOUSEHOLDS in world._rows:
+            table = world._rows[HOUSEHOLDS]
+            mine = world.in_slice(table[self.declarations.entities[HOUSEHOLDS].key])
+            if not mine.all():
+                end_households(world, table.filter(pl.Series(~mine))[self.declarations.entities[HOUSEHOLDS].key])
+        self._check_team()
+        self.skip.share_total(self.team)
 
     # ---------------------------------------------------------------- the described system
     @property
@@ -659,7 +702,11 @@ class Project:
     def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
         ctx = StepContext(self, pkg, step, mode)
         if step.kind == "python":
-            self._run_python(replace(ctx, contract=self.contract(step)))
+            ctx = replace(ctx, contract=self.contract(step))
+            if self.team.alone:
+                self._run_python(ctx)
+            else:
+                self._run_python_in_team(ctx)
             return None
         if step.kind == OD_MATRICES:
             self._run_od(ctx)
@@ -825,6 +872,7 @@ class Project:
             np.asarray(skims.zone_ids),
             whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
         )
+        raw = self.team.sum(f"od_matrices {step.target}", raw)  # every worker's households
         rate = self.sample_rate(table) if o["expand"] else 1.0
         if rate != 1.0:
             raw = raw.scaled(1 / rate)
@@ -849,9 +897,27 @@ class Project:
         p.world.skim_catalog, p.world.zones = self.world.skim_catalog.copy(), self.world.zones
         return p
 
+    def _check_team_model(self, step: StepDecl, model) -> None:
+        """Models whose choosers meet one another, which workers cannot run on their own households."""
+        chooser = getattr(model, "chooser", None) or getattr(model, "choosers", None)
+        if chooser not in self.partitioned:
+            return
+        what = None
+        if "pnr" in (step.options.get("with") or {}):
+            what = "park and ride lots with capacity (with: pnr:)"
+        elif isinstance(model, EntityChoice) and (model.capacity is not None or model.match is not None):
+            what = "capacity: or match:"
+        if what:
+            raise SpecError(
+                f"{step.label}: {what} has households choose against one another, which workers cannot do yet; "
+                "run on one worker"
+            )
+
     def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:
         step = ctx.step
         model, compiled = self.compiled(step)
+        if not self.team.alone:
+            self._check_team_model(step, model)
         snap = self.world.snapshot()
         if "kind" in step.options:  # an extension's model kind runs the project's spec
             result = find_kind(step.options["kind"]).run(ctx, model, compiled)
@@ -1008,6 +1074,34 @@ class Project:
         if problems:
             raise SpecError("\n  ".join(problems))
         return c
+
+    def _run_python_in_team(self, ctx: "StepContext") -> None:
+        """A python step of a run split across workers. One that changes nothing in the world (it writes
+        a file, such as the trip matrices) runs on worker 0 alone, and the others wait for it; any other runs
+        on every worker, on its own households: it may write only the tables workers divide."""
+        c = ctx.contract
+        assert c is not None
+        reads_split = sorted(t for t in c.reads if t in self.partitioned)
+        whole = [t for t in c.written() if t not in self.partitioned] + sorted(c.measures)
+        if c.skims:
+            raise SpecError(
+                f"{c.where}: writes skims, which a run split across workers cannot do yet; run on one worker"
+            )
+        if not (c.written() or c.measures or c.log):
+            if reads_split:
+                raise SpecError(
+                    f"{c.where}: changes nothing in the world and reads {', '.join(reads_split)}, which workers "
+                    "divide between them, so worker 0 would see only its own households; run on one worker"
+                )
+            self.team.once(f"step {ctx.package.name}.{ctx.step.label}", lambda: self._run_python(ctx))
+            return
+        if whole and reads_split:
+            raise SpecError(
+                f"{c.where}: reads {', '.join(reads_split)} (which workers divide between them) and writes "
+                f"{', '.join(whole)} (which every worker holds whole), so each worker would write its own "
+                "households' answer; run on one worker"
+            )
+        self._run_python(ctx)
 
     def _run_python(self, ctx: "StepContext") -> None:
         """A python step: a table step when its first argument names a table it reads,
@@ -1269,7 +1363,7 @@ class Project:
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
     # ---------------------------------------------------------------- storage
-    def save(self, folder: str | Path, reuse: Any = None) -> Path:
+    def save(self, folder: str | Path, reuse: Any = None, final: bool = True) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as summaries/<name>.csv, each step's time and memory as steps.csv,
@@ -1277,7 +1371,9 @@ class Project:
         the choices are left out. Shadow prices always go in
         shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
-        change are linked to its files and not written again."""
+        change are linked to its files and not written again.
+        final: False leaves out the summaries and the tables outputs: names, which a run split across
+        workers works out from the parts put together (core.merge)."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if self.outputs.saved_run:
@@ -1322,15 +1418,19 @@ class Project:
             if result.shadow is not None:
                 (folder / "shadow_prices").mkdir(exist_ok=True)
                 result.shadow.write_parquet(folder / "shadow_prices" / f"{model}.parquet")
-        if self._upto is not None:  # a checkpoint: summaries and tables: need a finished run
+        if self._upto is not None or not final:  # a checkpoint: summaries and tables: need a finished run
             return folder
+        self.write_results(folder)
+        return folder
+
+    def write_results(self, folder: Path) -> None:
+        """The tables outputs: names and the summaries, from the run as it stands."""
         write_tables(self, self.outputs, folder)
         tables = self.summaries()
         if tables:
             (folder / "summaries").mkdir(exist_ok=True)
             for name, df in tables.items():
                 df.write_csv(folder / "summaries" / f"{name}.csv")
-        return folder
 
     @classmethod
     def load(cls, folder: str | Path) -> "Project":

@@ -208,6 +208,29 @@ def cmd_run(args) -> int:
     if args.until and (args.checkpoint or args.checkpoint_keep):
         print("stopped: --until saves one checkpoint; --checkpoint saves them as a whole run goes")
         return 1
+    from .core.team import resolve
+    from .data import DataError
+
+    try:
+        size = resolve(args.workers)
+    except DataError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    if size > 1:
+        given = [
+            flag
+            for flag, value in [
+                ("--from", args.resume_from),
+                ("--until", args.until),
+                ("--checkpoint", args.checkpoint),
+                ("--checkpoint-keep", args.checkpoint_keep),
+            ]
+            if value
+        ]
+        if given:
+            print(f"stopped: {', '.join(given)} cannot go with --workers: checkpoints are of a run on one process")
+            return 1
+        return _run_on_workers(args, size)
     checkpoint = None
     if args.resume_from:
         try:
@@ -302,6 +325,59 @@ def cmd_run(args) -> int:
             background.wait()
         if scratch is not None:
             shutil.rmtree(scratch, ignore_errors=True)
+    return 0
+
+
+def _run_on_workers(args, size: int) -> int:
+    """`run --workers N`: the project on N processes (core.workers)."""
+    from .core import workers
+    from .core.graph import describe
+    from .core.project import ProjectDecl
+    from .data import DataError
+
+    graph = describe(args.project, _packages(args.packages))
+    if graph.problems:
+        print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
+        return 1
+    t = time.perf_counter()
+    background = None if args.no_compile else _compile_ahead(args)
+    try:
+        if background is not None:  # compiled before the workers start, so that they do not all compile
+            said = background.wait()
+            if said:
+                print(f"kernels: {said}", flush=True)
+            background = None
+        mode = args.mode or "micro"
+        decl = ProjectDecl.load(args.project)
+        print(f"running {decl.name} ({mode}) on {size} workers", flush=True)
+        if decl.checkpoint.on:
+            print("project.yaml asks for checkpoints, which a run on workers does not make")
+        outcome = workers.run(
+            args.project,
+            _packages(args.packages),
+            size,
+            mode=mode,
+            run_id=args.run_id or "run",
+            out=args.out,
+            options=_pairs(args.option, "--option"),
+            quiet=args.quiet,
+        )
+        print(f"done in {time.perf_counter() - t:.1f} s: {workers.describe(outcome)}")
+        if outcome.skipped["households"]:
+            print(
+                f"skipped {outcome.skipped['households']:,} households ({outcome.skipped['share']:.4%}) with no "
+                f"available alternative: {Path(args.out) / 'skipped_households.parquet' if args.out else 'give --out to keep them'}"
+            )
+        if not args.quiet:
+            print(f"slowest: {outcome.slowest}")
+        if args.out:
+            print(f"saved the run to {args.out}")
+    except (SpecError, DataError, KeyError, ValueError) as exc:
+        print(f"stopped: {exc}")
+        return 1
+    finally:
+        if background is not None:
+            background.wait()
     return 0
 
 
@@ -547,6 +623,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FOLDER",
         help="carry on from a checkpoint (made with --until, or in a run's --checkpoint folder), through the "
         "rest of the run; --out then gets the finished run and the checkpoint is left as it was",
+    )
+    r.add_argument(
+        "--workers",
+        metavar="N",
+        default="1",
+        help="run on N processes, each with its share of the households (a number, or auto: the cores, as many as "
+        "fit in memory); default 1. The skims are shared, and the choices are the same as on one worker",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(
