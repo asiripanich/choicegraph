@@ -5,8 +5,34 @@ name: activitysim_sandag
 packages: [sandag, activitysim]
 seed: 0
 method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
-data: inputs.py:build
-skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}   # inputs.py makes both on first run, from the files below; docs/two-zone.md
+inputs:                           # which file fills which table; adapters.py holds the three that need code
+  zones:
+    file: "{data_dir}/land_use.csv"
+    rename: {MAZ: zone_id}
+    python: adapters.py:write_skims   # makes both skim stores on the first run, from the files below; docs/two-zone.md
+    args: {data_dir: "{data_dir}", skim_store: "{skim_store}", zone_skims: "{zone_skims}", ignore_skims: "{ignore_skims}", pair_skims: "{pair_skims}"}
+  households:
+    file: "{data_dir}/households.csv"
+    rename: {hhid: household_id, persons: hhsize, hworkers: num_workers, veh: auto_ownership_input, mgra: home_zone, hinc: income, hht: HHT}
+    draw: {ebike_draw: {uniform: ebike}}   # annotate_households.csv gives a household an e-bike with one uniform draw
+    python: adapters.py:select_households
+    args: {households: "{households}"}
+  persons:
+    file: "{data_dir}/persons.csv"
+    rename: {hhid: household_id, perid: person_id, pnum: PNUM, pstudent: pstudent_input}
+    links: {household: household_id}
+    # annotate_persons.csv draws two lognormal time factors; entities.yaml makes them from these standard normal draws
+    draw: {time_factor_work_draw: {normal: time_factor_work}, time_factor_nonwork_draw: {normal: time_factor_nonwork}}
+    python: adapters.py:naics_code
+  vehicle_types:  {file: packages/activitysim/models/vehicle_type_data.csv, comment: "#", number_rows: true}
+  mtf_alts:       {file: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv, comment: "#", number_rows: true}
+  tdd_alts:       {file: packages/activitysim/models/tour_departure_and_duration_alternatives.csv, comment: "#", number_rows: true}
+  escort_alts:    {file: packages/activitysim/models/school_escorting_alts.csv, comment: "#", number_rows: true}
+  jtfc_alts:      {file: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv, comment: "#", number_rows: true}
+  nmtf_alts:      {file: packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv, comment: "#", number_rows: true}
+  subtour_alts:   {file: packages/activitysim/models/atwork_subtour_frequency_alternatives.csv, comment: "#", number_rows: true}
+  stop_alts:      {file: packages/activitysim/models/stop_frequency_alternatives.csv, comment: "#", number_rows: true}
+skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}
 options:
   data_dir: inputs                # land_use.csv, households.csv, persons.csv and the skim files
   skim_store: inputs/skims/base    # folder of the skims, between large zones (TAZs) and pairs of small ones (MAZs)
@@ -19,13 +45,4 @@ options:
   pair_skims:                      # file: the skims it holds, by OMAZ and DMAZ
     maz_maz_walk.csv: [DISTWALK, walkTime]
     maz_maz_bike.csv: [BIKE_LOGSUM, BIKE_TIME]
-  alternatives:                    # table: file, kept with the specs
-    vehicle_types: packages/activitysim/models/vehicle_type_data.csv
-    mtf_alts: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv
-    tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
-    escort_alts: packages/activitysim/models/school_escorting_alts.csv
-    jtfc_alts: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv
-    nmtf_alts: packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv
-    subtour_alts: packages/activitysim/models/atwork_subtour_frequency_alternatives.csv
-    stop_alts: packages/activitysim/models/stop_frequency_alternatives.csv
 run: [sandag, activitysim]

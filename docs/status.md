@@ -19,7 +19,8 @@ several scenarios side by side on one machine.
 | SANDAG ABM3 | works | every resident model through parking location, and ABM3's trip matrices (it has no summarize step); the whole-sample run is not repeated here |
 | Full region end to end | not yet | 2.9 million households has not run to the end since the latest fixes |
 | Several scenarios at once | not yet | the `scenarios/` folder is designed, with no runner yet |
-| `inputs.yaml`, `constants.yaml`, targets | not yet | designed; base data comes from a Python `data:` function for now |
+| `inputs:` in project.yaml | works | which file fills which table, with Python only as a per-table adapter ([inputs](models/inputs.md#inputs)) |
+| `constants.yaml`, targets | not yet | designed |
 
 <details>
 <summary>Speed and memory in numbers</summary>

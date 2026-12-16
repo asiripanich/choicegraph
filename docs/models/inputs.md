@@ -1,12 +1,11 @@
 # Inputs, constants and scenarios
 
-Each of these has its own YAML file at the top of the project.
+Inputs are the `inputs:` block of `project.yaml`. Constants and scenarios have their own
+YAML file at the top of the project.
 
 :::{note}
-**Planned:** `inputs.yaml`, `constants.yaml` and `scenarios/` are designed and
-being built. Today, the run's data comes from a Python function named by `data:`
-in `project.yaml` (`data: data.py:build`), and options are passed with
-`choicegraph run --option name=value`.
+**Planned:** `constants.yaml` and `scenarios/` are designed and being built. Options are
+passed with `choicegraph run --option name=value`.
 :::
 
 ## Input checks
@@ -26,46 +25,82 @@ It covers types, ranges, codes, missing values and the `checks:` formulas. Links
 declaration: each one must join rows that exist. An error stops the run. Problems
 found only by `level: warn` checks are printed, and the run goes on.
 
-The checks don't change the data. They cover the tables that the project's `data:`
-function fills, not the rows and columns that models make later.
+The checks don't change the data. They cover the tables that `inputs:` fills, not the rows and columns that models make later.
 
 ## Inputs
 
-`inputs.yaml` says which file fills which table:
+`inputs:` in `project.yaml` says which file fills which table. Each entry names a table
+that `entities.yaml` declares. The table's key and its links come from `entities.yaml`, so
+an entry says only where the rows are and how the file differs from the table:
 
 ```yaml
-tables:
+inputs:
+  zones: {file: "{data_dir}/land_use", rename: {TAZ: zone_id}}
   households:
-    file: data/households.parquet
-    links: {home_zone: zone_id}     # this column fills the home_zone link
+    file: "{data_dir}/households"
+    rename: {HHID: household_id, TAZ: home_zone}   # home_zone is a link: this column fills it
+    draw: {vot_draw: {normal: vot}}                 # a standard normal draw per household
+    sample: "{households}"                          # the option: all, 5000, 10%, or a list of ids
+  persons:
+    file: "{data_dir}/persons"
+    rename: {PERID: person_id}
+    links: {household: household_id}               # the column that holds the link's target
 ```
+
+| Key | What it does |
+| --- | --- |
+| `file` | The table's file, from the project folder. `{option}` is filled from the options. Without `.parquet` or `.csv`, the Parquet file when there is one, else the CSV |
+| `rename` | `{name in the file: name in the table}` |
+| `links` | `{link: column}`: the column holding the target's key. The default is the column named like the link. A null leaves that row's link unset |
+| `draw` | Columns of keyed random draws, `{column: {normal: name}}` or `{column: {uniform: name}}` ([below](#random-inputs)) |
+| `sample` | The rows a run uses ([below](#run-on-a-sample)) |
+| `comment`, `number_rows` | For a CSV: lines that start with this are comments; a file with no key column gets its row numbers from 0 |
+| `python`, `args` | One function for one table ([below](#adapters)) |
+
+Tables load in the order written, so list the tables that others link to first. A table
+that links to one with `sample:` or `python:` keeps only the rows that point to a kept
+row, so a sample of households takes its persons along. A column the file has and the
+table doesn't declare is left out. A declared column the file lacks starts empty (the
+columns models choose).
 
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
 (see [the skims catalog](../skims.md)).
 
-An input that needs real work to read, such as a population synthesiser's output
-in an unusual shape, names an **adapter**:
+(adapters)=
+### Adapters
+
+An input that needs real work to read, such as a population synthesiser's output in an
+unusual shape, names a Python function, `file.py:function` from the project folder:
 
 ```yaml
-tables:
+inputs:
   persons:
-    file: {python: adapters.read_synthpop, args: {path: data/synthpop.csv}}
+    file: "{data_dir}/synthpop.csv"
+    python: adapters.py:read_synthpop
+    args: {above: "{limit}"}          # keyword arguments; {option} is filled in
 ```
 
-The adapter returns a table, and that table is checked like any other, so
-the rest of the project can't tell it apart from a file.
+```python
+def read_synthpop(world, table, above, project):  # `project` is the project folder; leave it out if unused
+    return table.filter(table["age"] > above)
+```
 
+The function gets the table as read (renamed, with its draws) and returns the table to
+use, which is checked like any other. With no `file:`, `table` is `None` and the function
+makes the table. The project's [`data:`](../concepts/packages.md#projects) function, if it
+has one, runs after `inputs:`.
+
+(random-inputs)=
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
-household around its income group's median. An adapter (or today's `data:`
-function) draws them with `world.draw(name, keys)`: uniform numbers between 0 and
+household around its income group's median. `draw:` in an entry makes them, and an adapter draws them with `world.draw(name, keys)`: uniform numbers between 0 and
 1, one per key, that depend only on the project's `seed`, the name and the key.
 Changing the seed changes them, and dropping or adding rows changes no one else's
 draw.
 
 ### Run on a sample
 
-An adapter that reads a big table can run on part of it with
-`world.sample(name, rows, which)`, as the ActivitySim projects' `households` option does:
+An entry's `sample:` (or an adapter calling `world.sample(name, rows, which)`) runs on part of
+a big table, as the ActivitySim projects' `households` option does:
 
 | `--option households=` | the households a run uses |
 | --- | --- |

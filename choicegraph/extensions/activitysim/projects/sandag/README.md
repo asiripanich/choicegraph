@@ -10,7 +10,8 @@ models themselves come from the activitysim extension.
 | File | What it holds |
 |---|---|
 | `project.yaml` | Packages, seed, where the input data is and which skims to use |
-| `inputs.py` | Reads the land use, household and person CSV files, and writes the skims between large zones and between pairs of small zones |
+| `project.yaml` `inputs:` | Which of the land use, household and person CSV files fills which table |
+| `adapters.py` | Writes the skims between large zones and between pairs of small zones, picks the households a run uses, and makes the NAICS code |
 | `packages/sandag/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |
 | `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
@@ -26,7 +27,7 @@ choicegraph run choicegraph/extensions/activitysim/projects/sandag --option data
 ## Two zone systems
 
 SANDAG's road and transit skims are between large zones; its walk and bike values are
-between pairs of small zones near each other. On the first run `inputs.py` writes each at
+between pairs of small zones near each other. On the first run `adapters.py` writes each at
 its own level (1 GB for the sample), and choicegraph looks small zones up in both
 ([two zone levels](../../../../../docs/two-zone.md)). A pair's own value comes first, then
 the value between its large zones, then 0 for a skim the large zones don't have:
@@ -36,7 +37,7 @@ ActivitySim's rule.
 
 | ActivitySim step | Here | Checked against the repository's own ActivitySim results (100 households) |
 |---|---|---|
-| initialize_landuse, initialize_households | `inputs.py` and derived columns in `packages/sandag/entities.yaml` | Every column kept matches on all 874 zones, 100 households and 173 persons, except the three random ones (e-bike, two time factors) |
+| initialize_landuse, initialize_households | `inputs:` in project.yaml and derived columns in `packages/sandag/entities.yaml` | Every column kept matches on all 874 zones, 100 households and 173 persons, except the three random ones (e-bike, two time factors) |
 | compute_accessibility | `models/accessibility_peak.yaml`, `models/accessibility_offpeak.yaml` | All 11 columns match on all 874 zones |
 | compute_disaggregate_accessibility | the `disaggregate.accessibility` step, `models/proto_*.csv` | Work, shopping and other discretionary parts, each by number of cars. Both sides sample 100 destinations with their own draws: over the 100 households the three work columns differ by 0.01 or less on average (standard deviation 0.07) and correlate at 0.993 or more; the six shopping and discretionary ones by 0.06 or less (standard deviation 0.27 to 0.49) and at 0.945 or more |
 | av_ownership, auto_ownership_simulate, work_from_home, external_worker_identification, transit_pass_subsidy, transit_pass_ownership, transponder_ownership, free_parking, telecommute_frequency, telecommute_status | `models/<name>.yaml` | Every choice is the same with ActivitySim's own random draws (`benchmarks/activitysim/scripts/sandag_replay.py`) |

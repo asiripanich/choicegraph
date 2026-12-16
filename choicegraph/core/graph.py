@@ -36,6 +36,7 @@ from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package
 from .store import relations_of
 from .depends import ALL, Dependency, Touched, dependencies, label, read_by
 from .extensions import find_kind, package_roots
+from .inputs import input_problems
 
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
@@ -381,6 +382,8 @@ def _describe(
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
     g.problems += _skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values())
+    if set(names) == set(pdecl.packages):  # some of the packages may not have every table
+        g.problems += input_problems(pdecl.inputs, decl, pdecl.config, {**pdecl.options, **(options or {})})
     g.problems = [_at_step(p, decl, names) for p in g.problems]
     ran = [t for p in g.packages_in_order for t in touched.values() if t.package == p and t.step in g.nodes]
     for t in ran:

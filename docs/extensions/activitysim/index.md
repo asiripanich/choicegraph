@@ -52,20 +52,19 @@ each cell, so changing it, or estimating it, treats the copies as separate.
 ## Alternatives tables
 
 Every ActivitySim alternatives file a project uses becomes a table of the same name,
-loaded one way: the project lists the files in `project.yaml`, and its input adapter
-hands that list to the extension's `read_alternatives`. The files sit with the specs in
+loaded one way: the project lists the files under `inputs:` in `project.yaml`, each with
+`comment: "#"` and `number_rows: true`. The files sit with the specs in
 `packages/activitysim/models`, as ActivitySim keeps them beside its configs.
 
 ```yaml
-options:
-  alternatives:      # table: file, paths from the project folder
-    tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
-    mtf_alts: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv
+inputs:
+  tdd_alts: {file: packages/activitysim/models/tour_departure_and_duration_alternatives.csv, comment: "#", number_rows: true}
+  mtf_alts: {file: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv, comment: "#", number_rows: true}
 ```
 
 The extension's `entities.yaml` declares each table's key and columns. A table takes its
 key from the file's column of that name when the file has one (school escorting's `Alt`);
-otherwise its rows are numbered from 0 in file order, as ActivitySim numbers `tdd` and
+otherwise `number_rows` numbers its rows from 0 in file order, as ActivitySim numbers `tdd` and
 the tour frequency alternatives. Specs choose among a table with
 `alternatives_from: tdd_alts`; generation steps read counts with `counts: mtf_alts`, whose
 `alt` column holds the spec's labels (work1, work_and_school).

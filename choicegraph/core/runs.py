@@ -184,19 +184,21 @@ class Record:
 CONFIG = "config"
 
 
-def write_config(config: Path, data: str | None, packages: list[str], folder: str | Path) -> Path:
-    """Copy what a run is made from into folder/config: project.yaml, the file of the input adapter
-    (`data: inputs.py:build`) and each package the project holds a folder for (`packages/<name>`).
-    `config` is the folder those are read from. An earlier copy is replaced."""
+def write_config(decl, folder: str | Path) -> Path:
+    """Copy what a run is made from into folder/config: project.yaml, the files of the input adapters
+    (`data: inputs.py:build`, and `python:` of an inputs: entry) and each package the project holds a
+    folder for (`packages/<name>`). They are read from decl.config. An earlier copy is replaced."""
+    config, packages = decl.config, decl.packages
+    adapters = [decl.data, *(d.python for d in decl.inputs.values())]
     dest = Path(folder) / CONFIG
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
     shutil.copy2(config / "project.yaml", dest / "project.yaml")
-    if data:
-        adapter = config / data.partition(":")[0]
+    for ref in dict.fromkeys(a for a in adapters if a):
+        adapter = config / ref.partition(":")[0]
         if adapter.is_file():
-            dest.joinpath(adapter.relative_to(config)).parent.mkdir(parents=True, exist_ok=True)
+            (dest / adapter.relative_to(config)).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(adapter, dest / adapter.relative_to(config))
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
     for name in packages:

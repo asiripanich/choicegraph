@@ -269,7 +269,7 @@ class _Saved:
             print(note, flush=True)
         self.record = runs.Record.start(self.folder, self.root, self.name, self.seed)
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
-            runs.write_config(self.decl.config, self.decl.data, self.decl.packages, self.folder)
+            runs.write_config(self.decl, self.folder)
         self.tee = runs.Tee(self.folder / "console.txt")
         sys.stdout = self.tee
 

@@ -213,3 +213,27 @@ def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(city
     assert project.log.count() > 0 and project.decl.root == city
     assert project.model("tour_mode").probabilities().height > 0
     assert choicegraph.load(away).log.count() > 0  # with no project at all, what is in the folder still opens
+
+
+def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
+    from types import SimpleNamespace
+
+    root = tmp_path / "p"
+    (root / "packages" / "a").mkdir(parents=True)
+    (root / "packages" / "a" / "package.yaml").write_text("x: 1\n")
+    (root / "project.yaml").write_text("name: p\n")
+    (root / "inputs.py").write_text("def build(): ...\n")
+    (root / "adapters.py").write_text("def fix(): ...\n")
+    decl = SimpleNamespace(
+        config=root,
+        packages=["a", "installed_only"],
+        data="inputs.py:build",
+        inputs={"persons": SimpleNamespace(python="adapters.py:fix"), "zones": SimpleNamespace(python=None)},
+    )
+    dest = runs.write_config(decl, tmp_path / "run")
+    assert sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file()) == [
+        "adapters.py",
+        "inputs.py",
+        "packages/a/package.yaml",
+        "project.yaml",
+    ]

@@ -51,23 +51,25 @@ with their specs and coefficients) plus the files below. Everything that makes i
 is in plain YAML, with one small Python file for the assignment.
 
 **`project.yaml`** lists the packages (`aequilibrae` is the road assignment's extension),
-the road network as an option, and whose reasons the log keeps:
+which file fills which table under `inputs:`, the road network among them, and whose reasons
+the log keeps:
 
 ```{literalinclude} ../examples/mtc_loop/project.yaml
 :language: yaml
 :caption: examples/mtc_loop/project.yaml
-:end-before: "  alternatives:"
+:end-before: "  # ActivitySim's alternatives files"
 ```
 
 **`packages/mtc/entities.yaml`** declares the road network as a table, `links`: a row
 for each direction of a road, with its free-flow time, capacity, the delay curve's
 `alpha`, and for each class and period its toll cost and whether it may use the link.
-**`inputs.py`** reads it beside the household data:
+The `links` entry under `inputs:` fills it from the network file. The one Python function it
+names cuts the network to the zones the run has:
 
-```{literalinclude} ../examples/mtc_loop/inputs.py
+```{literalinclude} ../examples/mtc_loop/adapters.py
 :language: python
-:caption: examples/mtc_loop/inputs.py
-:start-at: "def build(world"
+:caption: examples/mtc_loop/adapters.py
+:start-at: "def region_links"
 ```
 
 **`packages/activitysim/package.yaml`** holds the order of the run. First, one step puts

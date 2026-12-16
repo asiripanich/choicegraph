@@ -31,36 +31,30 @@ import yaml
 
 import choicegraph
 from choicegraph.core.graph import describe
-from choicegraph.extensions.activitysim.inputs import read_table
+from choicegraph.core.inputs import input_file, read_input
 
 HERE = Path(__file__).resolve().parent
+
+
+def read_table(folder: Path, name: str) -> pl.DataFrame:
+    return read_input(input_file(folder / name))
+
+
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 FIRST, AFTER = "activitysim.cdap", "trip_matrices"  # the loop's first step, and the od_matrices after it
 ROADS = "road_trips"  # the od_matrices inside it
-
-INPUTS = """
-
-_build = build
-
-
-def build(world, *, links, data_dir, **options):
-    from choicegraph.extensions.aequilibrae import read_links
-
-    _build(world, data_dir=data_dir, **options)
-    zones = world.current_skims().zone_ids.tolist()  # the region's skims hold its 21 gateways too
-    read_links(world, links, zones=zones, centroids=(1, 1475))
-"""
 
 
 def make_project(work: Path, links: Path, scale: float, iterations: int, *, sample: bool) -> Path:
     proj = work / "project"
     shutil.rmtree(proj, ignore_errors=True)
     shutil.copytree(STARTER, proj, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
-    with (proj / "inputs.py").open("a") as f:
-        f.write(INPUTS)
+    shutil.copy(
+        HERE.parent.parent / "examples" / "mtc_loop" / "adapters.py", proj
+    )  # the network, cut to the region's zones
     top = yaml.safe_load((proj / "project.yaml").read_text())
     top["packages"] = top["run"] = ["mtc", "aequilibrae", "activitysim"]
-    top["options"]["links"] = str(links)
+    top["inputs"]["links"] = {"file": str(links), "python": "adapters.py:region_links"}
     top["chunk_mb"] = 256  # a model step takes its choosers in parts this large: 1,454 zones need it
     (proj / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
 

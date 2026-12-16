@@ -142,7 +142,7 @@ def _finish(out: Path, job: Job, results: list[dict], name: str) -> None:
     }
     meta["project"] = runs.project_ref(decl.root, out)  # part 0's was written for its own folder
     if not (out / runs.CONFIG).exists():
-        runs.write_config(decl.config, decl.data, decl.packages, out)
+        runs.write_config(decl, out)
     meta["name"] = name
     meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
     meta["saved_run"] = True  # until the project is loaded to work out its summaries

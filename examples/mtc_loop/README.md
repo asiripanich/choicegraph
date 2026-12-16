@@ -23,9 +23,9 @@ one changes (docs/quickstart.md has the counts).
 
 | File | Change |
 | --- | --- |
-| `project.yaml` | adds the `aequilibrae` package, the `links` option and `chunk_mb`, keeps the reasons of household 72220 for `choicegraph explain`, and draws with explicit error terms (the default) where the starter sets `method: monte_carlo` to compare with ActivitySim |
+| `project.yaml` | adds the `aequilibrae` package, the `links` input and option, and `chunk_mb`, keeps the reasons of household 72220 for `choicegraph explain`, and draws with explicit error terms (the default) where the starter sets `method: monte_carlo` to compare with ActivitySim |
 | `packages/mtc/entities.yaml` | adds the `links` table |
-| `inputs.py` | also reads the road network with `read_links` |
+| `adapters.py` | cuts the road network (one more entry under `inputs:`) to the zones a run has |
 | `packages/activitysim/package.yaml` | an `Empty roads` step first, and the models from accessibility to trip mode choice, the long-term choices included, inside a `loop:` that ends with the assignment |
 | `packages/activitysim/supply.py` | the two assignment steps (`free_flow` and `assign`) call the extension; their settings are in `package.yaml` |
 | `packages/activitysim/road_trips.yaml` | the classes that drive, summed inside the loop |

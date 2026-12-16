@@ -1,8 +1,8 @@
 """The generation kind: a frequency choice that makes new rows (tours, stops).
 
 Each alternative of the choice stands for counts of row types, read from an
-alternatives table (ActivitySim's *_frequency_alternatives.csv, read by
-inputs.read_alternatives), whose alt column holds the spec's alternative labels:
+alternatives table (ActivitySim's *_frequency_alternatives.csv, an entry of project.yaml's
+inputs: with number_rows: true), whose alt column holds the spec's alternative labels:
 
     alt,work,school
     work1,1,0

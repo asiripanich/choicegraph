@@ -8,7 +8,8 @@ A project folder holds `project.yaml` and one folder per package:
 name: mtc_loop
 packages: [mtc, aequilibrae, activitysim]
 seed: 0
-data: inputs.py:build
+inputs:
+  households: {file: inputs/households, rename: {HHID: household_id}}   # which file fills which table
 run: [mtc, aequilibrae, activitysim]   # the packages a run runs, in order
 ```
 

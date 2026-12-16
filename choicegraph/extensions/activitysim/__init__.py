@@ -8,7 +8,7 @@ file and constant:
 
     - use: activitysim.mandatory_tour_frequency
       spec: models/mandatory_tour_frequency.yaml
-      with: {counts: mtf_alts}   # an alternatives table (inputs.read_alternatives)
+      with: {counts: mtf_alts}   # an alternatives table (under inputs: in project.yaml)
 """
 
 from .accessibility import KIND as accessibility
