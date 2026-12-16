@@ -441,8 +441,8 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
         raise SpecError(f"{where} draws extra rows, so it runs in micro mode only")
     if not isinstance(ext, dict) or set(ext) != {"probs", "by"}:
         raise SpecError(f"{where} needs probs: (a file in the package) and by: (chooser columns)")
-    path = step.package.root / ext["probs"]
-    if not path.exists():
+    path = step.package.find(ext["probs"])  # of whichever folder holds it: a project may overlay only package.yaml
+    if path is None:
         raise SpecError(
             f"{where} probs file {ext['probs']} is not in the package (paths are from package.yaml's folder)"
         )

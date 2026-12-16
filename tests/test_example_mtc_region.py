@@ -44,8 +44,8 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     assert top["options"]["data_dir"] == str(tmp_path / "data")
     assert top["options"]["links"] == str(tmp_path / "links.parquet")
     assert top["options"]["skim_store"] == str(tmp_path / "skims")
-    steps = yaml.safe_load((project / "packages" / "activitysim" / "package.yaml").read_text())["steps"]
-    assigned = [s for s in steps if s.get("python") == "supply.assign"]
+    steps = yaml.safe_load((project / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
+    assigned = [s for s in steps if s.get("use") == "aequilibrae.assign"]
     assert [s["with"]["scale"] for s in assigned] == [57.5]
 
 
@@ -67,7 +67,7 @@ def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
 def test_project_holds_only_what_it_changes_of_the_loop(tmp_path):
     project = _project(tmp_path)
     files = sorted(str(p.relative_to(project)) for p in project.rglob("*") if p.is_file())
-    assert files == [str(Path("packages", "activitysim", "package.yaml")), "project.yaml"]
+    assert files == [str(Path("packages", "aequilibrae", "package.yaml")), "project.yaml"]
     chain = extends.resolve(project).chain
     assert [layer.folder.name for layer in chain] == ["project", "mtc_loop", "mtc"]
 

@@ -345,7 +345,10 @@ def _describe(
             for fn in (
                 [step.target] if step.kind == "python" else ([step.options["then"]] if "then" in step.options else [])
             ):
-                scans[(name, fn)] = s = _scan_function(pkg, fn)
+                if "use" in step.options:  # an extension's own step: its reads and writes come from its settings
+                    scans[(name, fn)] = s = _Scan(found=True, doc=step.options.get("description") or "")
+                else:
+                    scans[(name, fn)] = s = _scan_function(pkg, fn)
                 if not s.found:
                     g.problems.append(f"{name}.steps[{i}]: python function {fn!r} not found in the package folder")
                 for ent, verb in s.writes:

@@ -1,11 +1,9 @@
 """Road assignment: a loop's trip matrices onto the links table, and the congested
 times back into the skims.
 
-    - python: supply.assign            # the project's function, which calls assign_roads(step)
-      reads: [links, od_matrices.demand]
-      writes: [skims.CAR_TIME, skims.CAR_DIST]
+    - use: aequilibrae.assign          # aequilibrae.free_flow for the skims of the empty network
       with:
-        matrices: demand               # leave out for the skims of the empty network
+        matrices: demand               # the od_matrices step it loads
         periods: {AM: 4, MD: 5}        # the skims' periods, and how many hours each lasts
         links:                         # columns of links
           time: free_flow_time         # minutes
@@ -17,12 +15,15 @@ times back into the skims.
             closed: no_cars_{period}   # true on links the class can't use
             pce: 1
             skims: {time: CAR_TIME, distance: CAR_DIST}   # time, or a column of links summed on the path
+            modes: [drive]             # modes and occupancy are for the od_matrices step that shares this file
         algorithm: bfw                 # any of AequilibraE's
         gap: 1e-4                      # stop at this relative gap
         max_iterations: 100
         cores: 4
         scale: 1                       # times the demand, for a run on a sample of households
 
+The step reads links and od_matrices.<matrices> and writes each skim a class names; the package
+does not list them. classes: may be `file.yaml#key`, the file the od_matrices step reads its modes from.
 cost:, closed:, pce: and scale: may be left out. Each period is assigned on its own, with
 its classes together. A class's skims follow the cheapest path at the final times. Within
 a zone, a skim is half the one to the nearest other zone.
@@ -312,7 +313,7 @@ def _check(where: str, opts: dict) -> None:
     for name, c in opts["classes"].items():
         if not isinstance(c, dict) or not isinstance(c.get("skims"), dict) or not c["skims"]:
             raise SpecError(f"{where}: class {name} needs skims:, such as {{time: CAR_TIME}}")
-        extra = sorted(set(c) - {"cost", "closed", "pce", "skims"})
+        extra = sorted(set(c) - {"cost", "closed", "pce", "skims", "modes", "occupancy", "from", "where"})
         if extra:
             raise SpecError(f"{where}: class {name} has unknown keys {extra}")
         twice = sorted(written & set(c["skims"].values()))

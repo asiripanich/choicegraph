@@ -58,6 +58,11 @@ the model's own reads come from its spec:
     writes: [persons]
 ```
 
+A step that an extension ships whole, with no spec of the project's, is written the same way:
+`use: aequilibrae.assign` with its settings under `with:`. Its reads and writes come from its
+settings (the extension's page says how), so the step names none; it takes `with:` and
+`description:` and nothing else.
+
 ## Stages
 
 A long run order reads better in named parts. `stage:` on a step of any kind starts

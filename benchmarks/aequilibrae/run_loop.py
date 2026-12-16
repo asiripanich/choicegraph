@@ -6,8 +6,8 @@ to the models until the trips settle.
     python benchmarks/aequilibrae/run_loop.py MTC_DATA WORK [--households 500] [--traffic 20]
 
 MTC_DATA is the data folder of ActivitySim's prototype_mtc example. The project is a copy
-of the MTC starter project in WORK, with the files of mtc_loop/ added and its steps from
-the daily pattern to the trip modes put inside a loop. Accessibility, work and school
+of the MTC starter project in WORK, with the aequilibrae package of examples/mtc_loop added and its
+steps from the daily pattern to the trip modes put inside a loop. Accessibility, work and school
 places, cars and parking are chosen once before it. Results go to WORK/results.json.
 
 A run on some of the example's households is scaled up to all of them, and the example's
@@ -41,19 +41,33 @@ def read_table(folder: Path, name: str) -> pl.DataFrame:
 
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
-FIRST, AFTER = "activitysim.cdap", "trip_matrices"  # the loop's first step, and the od_matrices after it
-ROADS = "road_trips"  # the od_matrices inside it
+LOOP = HERE.parent.parent / "examples" / "mtc_loop"
 
 
 def make_project(work: Path, links: Path, scale: float, iterations: int, *, sample: bool) -> Path:
+    """A project in `work`: the MTC starter, the loop example's aequilibrae package with the traffic scaled, and a
+    run: that chooses the long-term choices once, then loops the day's models with the assignment."""
     proj = work / "project"
     shutil.rmtree(proj, ignore_errors=True)
     shutil.copytree(STARTER, proj, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
-    shutil.copy(
-        HERE.parent.parent / "examples" / "mtc_loop" / "adapters.py", proj
-    )  # the network, cut to the region's zones
+    shutil.copy(LOOP / "adapters.py", proj)  # the network, cut to the region's zones
     top = yaml.safe_load((proj / "project.yaml").read_text())
-    top["packages"] = top["run"] = ["mtc", "aequilibrae", "activitysim"]
+    top["packages"] = ["mtc", "aequilibrae", "activitysim"]
+    top["run"] = [
+        "aequilibrae.free_flow",
+        "activitysim.accessibility",
+        "activitysim.long_term",
+        "activitysim.vehicles",
+        {
+            "loop": {
+                "name": "demand_supply",
+                "max_iterations": iterations,
+                "until": {"demand_change": 0.01},
+                "steps": ["activitysim", "aequilibrae.assign"],  # the day's stages, then the roads
+            }
+        },
+        "activitysim.outputs",
+    ]
     top["inputs"]["links"] = {"file": str(links), "python": "adapters.py:region_links"}
     top["chunk_mb"] = 256  # a model step takes its choosers in parts this large: 1,454 zones need it
     (proj / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
@@ -64,48 +78,23 @@ def make_project(work: Path, links: Path, scale: float, iterations: int, *, samp
     doc["entities"]["links"] = {"key": key, "attrs": columns}
     entities.write_text(yaml.safe_dump(doc, sort_keys=False))
 
-    package = proj / "packages" / "activitysim"
-    shutil.copy(HERE / "mtc_loop" / "supply.py", package)
-    settings = yaml.safe_load((HERE / "mtc_loop" / "assignment.yaml").read_text())
-    skims = [f"skims.{name}" for c in settings["classes"].values() for name in c["skims"].values()]
+    package = proj / "packages" / "aequilibrae"
+    shutil.copytree(LOOP / "packages" / "aequilibrae", package)
     doc = yaml.safe_load((package / "package.yaml").read_text())
-    steps = doc["steps"]
+    assign = next(s for s in doc["steps"] if s.get("use") == "aequilibrae.assign")
+    assign["with"]["scale"] = scale
+    (package / "package.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
     if sample:
         # The simulation method closes a zone for good once its share of the workers or students
         # passes its share of the target. A sample has a handful of choosers per zone, so most zones
         # close and the last open ones fill: on 30,000 households two zones near Gilroy drew 10 to 15
         # times their share of jobs, and their one-lane roads kept the peak assignments from settling.
-        for s in steps:
+        path = proj / "packages" / "activitysim" / "package.yaml"
+        doc = yaml.safe_load(path.read_text())
+        for s in doc["steps"]:
             if s.get("use") in ("activitysim.school_location", "activitysim.workplace_location"):
                 s.pop("with", None)
-    first = next(i for i, s in enumerate(steps) if s.get("use") == FIRST)
-    after = next(i for i, s in enumerate(steps) if s.get("od_matrices", {}).get("name") == AFTER)
-    inside = [{k: v for k, v in s.items() if k != "stage"} for s in steps[first:after]]
-    # The loop sums the drivers' trips alone, so that it stops when they settle: most of this
-    # sample walks, and would hide them. Every trip is summed once, after the loop.
-    every = steps[after]["od_matrices"]
-    classes = yaml.safe_load((package / "trip_matrices.yaml").read_text())["classes"]
-    drivers = {name: classes[name] for name in settings["classes"]}
-    (package / f"{ROADS}.yaml").write_text(yaml.safe_dump({"classes": drivers}, sort_keys=False))
-    roads = every | {"name": ROADS, "classes": f"{ROADS}.yaml#classes"}
-    inside.append({"od_matrices": roads})
-    inside.append(
-        {
-            "python": "supply.assign",
-            "reads": ["links", f"od_matrices.{ROADS}"],
-            "writes": skims,
-            "with": {"matrices": ROADS, "scale": scale} | settings,
-        }
-    )
-    loop = {
-        "name": "demand_supply",
-        "max_iterations": iterations,
-        "until": {"demand_change": 0.01},
-        "steps": inside,
-    }
-    free = {"stage": "Empty roads", "python": "supply.free_flow", "reads": ["links"], "writes": skims, "with": settings}
-    doc["steps"] = [free, *steps[:first], {"loop": loop}, *steps[after:]]
-    (package / "package.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
+        path.write_text(yaml.safe_dump(doc, sort_keys=False))
     return proj
 
 
@@ -159,7 +148,7 @@ def main() -> None:
     )
     catalog = cg.world.skim_catalog
     start = time.perf_counter()
-    cg.run("activitysim")
+    cg.simulate()
     seconds = time.perf_counter() - start
     links = pl.read_parquet(work / "run" / "assignment" / "links.parquet")
     demand = cg.log.demand.group_by("class").agg(pl.col("trips").sum()).sort("trips", descending=True)

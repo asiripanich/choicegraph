@@ -20,10 +20,10 @@ chunk_mb: 256                     # a model step takes its choosers in parts thi
 # congested times go back to the models until the car trips settle. Draws are keyed by model
 # and person, so a long-term choice changes only when the times it reads change.
 run:
-  - activitysim.empty_roads        # every model reads skims of one network, so the run starts on the empty roads
+  - aequilibrae.free_flow          # every model reads skims of one network, so the run starts on the empty roads
   - loop:
       name: demand_supply
       max_iterations: 10
       until: {demand_change: 0.01}   # stop when under 1% of the car trips moved since the round before
-      steps: [activitysim]           # every stage the run does not name: accessibility to the assignment
+      steps: [activitysim, aequilibrae.assign]   # every stage of activitysim the run does not name, then the assignment
   - activitysim.outputs              # the trip matrices, once the loop has settled

@@ -60,6 +60,22 @@ the classes in ``SPEC_TYPES`` (see ``core.choice.ExtensionModel``)::
 and a spec names one with ``type: <extension>.<type>``. Such a model runs through a model
 kind, which the step names with ``kind:``.
 
+Extension steps
+---------------
+An extension can also supply whole steps that need no spec: code with its own settings, as
+road assignment has. The module lists them in ``STEPS``, each an ``ExtensionStep``::
+
+    STEPS = {"assign": ExtensionStep(run=assign, options=..., reads=..., writes=...)}
+
+and a package's step names one as ``<extension>.<step>`` with its settings under ``with:``::
+
+    - use: aequilibrae.assign
+      with: {periods: {AM: 4}, links: {...}, classes: classes.yaml#classes}
+
+`options(with, find, where)` checks the settings and loads the files they name (`find` looks a
+file up in the package), `reads(options)` and `writes(options)` say what the step touches,
+as a python step's reads: and writes: do. The step then runs as a python step.
+
 Extension models
 ----------------
 An extension defines its models in ``models.yaml`` beside its package.yaml: what
@@ -166,6 +182,20 @@ class Kind:
         return {k: list(v) for k, v in found.items()}
 
 
+@dataclass(frozen=True)
+class ExtensionStep:
+    """A step an extension ships: `run(step)` takes the step context. `options(with, find, where)`
+    returns the step's checked settings, with the files they name loaded (`find(rel)` looks a
+    file up in the package, None when it has none); `reads(options)` and `writes(options)` return
+    what a python step lists under reads: and writes:, from those settings."""
+
+    run: Callable[[Any], None]
+    options: Callable[[dict[str, Any], Callable[[str], Path | None], str], dict[str, Any]]
+    reads: Callable[[dict[str, Any]], list[str]]
+    writes: Callable[[dict[str, Any]], list[str]]
+    description: str = ""
+
+
 def installed() -> dict[str, Path]:
     """name -> folder of every installed extension."""
     found: dict[str, Path] = {}
@@ -229,6 +259,33 @@ def find_kind(name: str) -> Kind:
     return found
 
 
+def find_step(name: str) -> ExtensionStep | None:
+    """The step named `<extension>.<step>` in an installed extension's STEPS, or None when the
+    extension (or its STEPS) has no such name: the name may be one of its models."""
+    ext, _, part = str(name).partition(".")
+    mods = modules()
+    if not part or ext not in mods:
+        return None
+    try:
+        steps = getattr(importlib.import_module(mods[ext]), "STEPS", None) or {}
+    except ImportError as exc:
+        raise SpecError(f"use {name!r}: cannot import {mods[ext]!r}: {exc}") from None
+    found = steps.get(part)
+    if found is not None and not isinstance(found, ExtensionStep):
+        raise SpecError(
+            f"use {name!r}: STEPS[{part!r}] of extension {ext} is a {type(found).__name__}, not an ExtensionStep"
+        )
+    return found
+
+
+def step_names(ext: str) -> list[str]:
+    """The names of the steps an installed extension ships."""
+    mods = modules()
+    if ext not in mods:
+        return []
+    return sorted(getattr(importlib.import_module(mods[ext]), "STEPS", None) or {})
+
+
 def find_spec_type(name: str) -> type[ExtensionModel]:
     """The model class of a spec type named `<extension>.<type>` (`type:` in the spec)."""
     kind, types = _extension_attr("type", name, "SPEC_TYPES", "activitysim.joint")
@@ -263,7 +320,10 @@ def extension_model(name: str) -> dict:
     path = folder / "models.yaml"
     models = (load_yaml(path.read_text()) or {}).get("models") or {} if path.exists() else {}
     if model not in models:
-        raise SpecError(f"use {name!r}: extension {ext} has no model {model!r} (models: {sorted(models)})")
+        raise SpecError(
+            f"use {name!r}: extension {ext} has no model or step {model!r} "
+            f"(models: {sorted(models)}, steps: {step_names(ext)})"
+        )
     body = models[model]
     where = f"{ext}/models.yaml: {model}"
     if not isinstance(body, dict) or "choosers" not in body:

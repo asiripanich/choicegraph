@@ -46,41 +46,53 @@ through a zone (`examples/mtc_loop/adapters.py`).
 
 ## The assignment step
 
-The project lists `aequilibrae` among its packages and calls the extension from a
-function of its own:
+The project has a package of its own for the roads, `packages/aequilibrae/`, and lists the
+extension's steps in it with `use:`. The extension's `aequilibrae.assign` loads a matrices step
+onto the links, and `aequilibrae.free_flow` is the same step with no trips, for the skims of
+the empty roads. There is no Python to write, and no `reads:` or `writes:`: the step reads
+`links` and `od_matrices.<matrices>`, and writes one skim for each name a class gives under `skims:`.
 
-```python
-# packages/activitysim/supply.py
-from choicegraph.extensions.aequilibrae import assign_roads
-
-
-def assign(step):
-    assign_roads(step)
+```yaml
+# packages/aequilibrae/package.yaml
+package: aequilibrae
+steps:
+  - stage: assign
+    od_matrices:                         # the trips of the classes that drive, summed in the loop
+      name: demand
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: classes.yaml#classes
+  - use: aequilibrae.assign
+    with:
+      matrices: demand
+      periods: {AM: 2, PM: 3}              # the skims' periods, and how many hours each lasts
+      links: {time: free_flow_time, capacity: capacity}   # minutes, and vehicles an hour
+      bpr: {alpha: 0.15, beta: 4}          # numbers, or columns of links
+      classes: classes.yaml#classes        # or the classes written out here
+      algorithm: bfw
+      gap: 1.0e-4
+      max_iterations: 500
+      cores: 4
 ```
 
 ```yaml
-# the last step of the loop in packages/activitysim/package.yaml
-- python: supply.assign
-  reads: [links, od_matrices.demand]
-  writes: [skims.CAR_TIME, skims.CAR_DIST]
-  with:
-    matrices: demand
-    periods: {AM: 2, PM: 3}              # the skims' periods, and how many hours each lasts
-    links: {time: free_flow_time, capacity: capacity}   # minutes, and vehicles an hour
-    bpr: {alpha: 0.15, beta: 4}          # numbers, or columns of links
-    classes:
-      car:
-        cost: "toll_{period}"            # minutes added to the time when choosing a path
-        skims: {time: CAR_TIME, distance: CAR_DIST}
-    algorithm: bfw
-    gap: 1.0e-4
-    max_iterations: 500
-    cores: 4
+# packages/aequilibrae/classes.yaml: one file for the matrices step and the assignment
+classes:
+  car:
+    modes: [drive_alone]               # what od_matrices sums into the class (occupancy: for people per vehicle)
+    cost: "toll_{period}"              # minutes added to the time when choosing a path
+    skims: {time: CAR_TIME, distance: CAR_DIST}
 ```
+
+and project.yaml puts the step where it belongs in the loop (`steps: [travel, aequilibrae.assign]`,
+[loops](../models/loops.md)). `aequilibrae.free_flow` takes the same `with:` but no `matrices:` or `scale:`.
 
 | setting | what it is |
 | --- | --- |
-| `matrices` | the `od_matrices` step to assign; left out, the step writes the skims of the empty network |
+| `matrices` | the `od_matrices` step to assign (`aequilibrae.assign` needs it; `aequilibrae.free_flow` takes none and writes the skims of the empty network) |
 | `classes` | the matrices' classes that drive. A class may also have `closed` (a column, true on links it can't use) and `pce` (how many cars its vehicles count as). Other classes are ignored |
 | `skims` | for each class, the skims it writes: `time`, or a column of links added up along the path |
 | `scale` | multiplies the trips, for traffic the model doesn't make. A random sample of households is scaled up before this, by `od_matrices` |
@@ -94,7 +106,7 @@ with alpha 0 never slows. A time within a zone is half the time to the nearest o
 zone. A pair of zones with no open path stops the run, and an assignment that ends above
 its gap gives a warning.
 
-Put a second step without `matrices:` before the first model when the project's own
+Put an `aequilibrae.free_flow` step before the first model when the project's own
 skims come from another network or another program. Otherwise the first iteration reads
 one network's times and the second another's, and part of the change in demand is only
 that switch.

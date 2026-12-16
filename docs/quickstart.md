@@ -71,40 +71,30 @@ names cuts the network to the zones the run has:
 :start-at: "def region_links"
 ```
 
-**`packages/activitysim/package.yaml`** holds the steps, in stages. First, one step puts
-the empty roads' times and distances into the skims, so that every model reads skims of
-one network (its stage, `empty_roads`). Its `with:` is the assignment's settings, which the loop's own assignment
-step reuses (`&roads`): the periods and how many hours each lasts, which links columns
-are the time and the capacity, the delay curve, the six classes of driver (each with its
-cost, the links closed to it, and the skims it writes), and when AequilibraE stops:
+**`packages/activitysim/package.yaml`** is the starter project's but for the shadow pricing of the two
+location models (a sample is too small for it): every model from accessibility to trip mode
+choice, 43 steps in their stages, the long-term choices among them (where people work and
+study, how many cars they own and what type). It knows nothing of roads.
 
-```{literalinclude} ../examples/mtc_loop/packages/activitysim/package.yaml
+**`packages/aequilibrae/package.yaml`** is the supply side, a package of its own. Its first step
+puts the empty roads' times and distances into the skims, so that every model reads skims of
+one network (its stage, `free_flow`). Its `with:` is the assignment's settings, which the loop's
+assignment step reuses (`&roads`): the periods and how many hours each lasts, which links columns
+are the time and the capacity, the delay curve, the six classes of driver, and when AequilibraE
+stops. The steps are the extension's own (`use: aequilibrae.free_flow` and `aequilibrae.assign`), so the
+package lists no reads, writes or Python: the step reads `links` and the road trips, and
+writes one skim for each name a class gives. Between the two, in the `assign` stage, an
+`od_matrices` step sums the drivers' trips:
+
+```{literalinclude} ../examples/mtc_loop/packages/aequilibrae/package.yaml
 :language: yaml
-:caption: examples/mtc_loop/packages/activitysim/package.yaml, the first step
-:start-at: "  # Every model reads skims of one network"
-:end-before: "  # Long-term choices are made inside the loop"
+:caption: examples/mtc_loop/packages/aequilibrae/package.yaml
 ```
 
-Then every model from accessibility to trip mode choice (43 steps, the long-term choices
-among them: where people work and study, how many cars they own and what type; they are the
-starter project's, unchanged), each stage named. The `run:` in `project.yaml` above puts
-them in the loop. They end with two steps, in the `assignment` stage:
-
-```{literalinclude} ../examples/mtc_loop/packages/activitysim/package.yaml
-:language: yaml
-:caption: examples/mtc_loop/packages/activitysim/package.yaml, the assignment stage (the models before it are left out)
-:start-at: "  # Only the drivers' trips"
-:end-at: "scale: 1169.83"
-```
-
-`road_trips.yaml` names the classes the first step sums, the six that drive, so that the
-loop stops when the *car* trips settle (most of this sample walks, and would hide them).
-`supply.py` is the Python the assignment steps name; it calls the extension:
-
-```{literalinclude} ../examples/mtc_loop/packages/activitysim/supply.py
-:language: python
-:caption: examples/mtc_loop/packages/activitysim/supply.py
-```
+`classes.yaml` is the one file of classes. Each class names the modes it sums (the six that
+drive, so that the loop stops when the *car* trips settle; most of this sample walks, and
+would hide them) and what the assignment does with it: its cost, the links closed to it and
+the skims it writes.
 
 ## 2. Check it
 
@@ -146,7 +136,7 @@ Each pass goes round four stops. A pass takes about 15 seconds, a third of it th
    drives into a matrix for each class and period (EA, AM, MD, PM, EV), counting people, or
    vehicles where occupancy is given. The loop averages them with the earlier passes' and
    `scale` scales them up (see the note above).
-3. **They pass to AequilibraE.** `supply.assign` loads each period's matrices onto the
+3. **They pass to AequilibraE.** `aequilibrae.assign` loads each period's matrices onto the
    roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4: up to 141 of its
    own iterations in the busiest pass.
 4. **AequilibraE feeds the skims back.** The congested times and distances between the

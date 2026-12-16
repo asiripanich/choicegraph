@@ -98,7 +98,7 @@ from .decl import (
 )
 from . import extends
 from .extends import Layer
-from .extensions import find_kind, package_roots
+from .extensions import find_kind, find_step, package_roots
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
@@ -1298,7 +1298,8 @@ class Project:
     def _run_python(self, ctx: "StepContext") -> None:
         """A python step: a table step when its first argument names a table it reads,
         otherwise a step-object step that gets the step."""
-        fn = ctx.package.function(ctx.step.target)
+        ext_step = find_step(ctx.step.options["use"]) if "use" in ctx.step.options else None
+        fn: Any = ext_step.run if ext_step is not None else ctx.package.function(ctx.step.target)
         c = ctx.contract
         assert c is not None
         params = list(inspect.signature(fn).parameters)

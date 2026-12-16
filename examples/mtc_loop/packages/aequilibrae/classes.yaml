@@ -1,0 +1,9 @@
+# The classes that drive. `modes` and `occupancy` are what the od_matrices step sums into each class's
+# trips (the other modes don't load the roads); the rest is what the assignment does with the class.
+classes:
+  DRIVEALONEFREE: {modes: [DRIVEALONEFREE], cost: "cost_DA_{period}", closed: "closed_DA_FREE_{period}", skims: {time: SOV_TIME, distance: SOV_DIST}}
+  DRIVEALONEPAY: {modes: [DRIVEALONEPAY], cost: "cost_DA_{period}", closed: "closed_DA_PAY_{period}", skims: {time: SOVTOLL_TIME, distance: SOVTOLL_DIST}}
+  SHARED2FREE: {modes: [SHARED2FREE], occupancy: {SHARED2FREE: 2}, cost: "cost_S2_{period}", closed: "closed_S2_FREE_{period}", skims: {time: HOV2_TIME, distance: HOV2_DIST}}
+  SHARED2PAY: {modes: [SHARED2PAY], occupancy: {SHARED2PAY: 2}, cost: "cost_S2_{period}", closed: "closed_S2_PAY_{period}", skims: {time: HOV2TOLL_TIME, distance: HOV2TOLL_DIST}}
+  SHARED3FREE: {modes: [SHARED3FREE], occupancy: {SHARED3FREE: 3.33}, cost: "cost_S3_{period}", closed: "closed_S3_FREE_{period}", skims: {time: HOV3_TIME, distance: HOV3_DIST}}
+  SHARED3PAY: {modes: [SHARED3PAY], occupancy: {SHARED3PAY: 3.33}, cost: "cost_S3_{period}", closed: "closed_S3_PAY_{period}", skims: {time: HOV3TOLL_TIME, distance: HOV3TOLL_DIST}}

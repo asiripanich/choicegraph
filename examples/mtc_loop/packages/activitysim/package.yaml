@@ -1,26 +1,6 @@
 package: activitysim
 description: ActivitySim's models in prototype_mtc's order. The extension defines each model; this project gives its spec and coefficients.
 steps:
-  # Every model reads skims of one network, so the run starts on the empty roads
-  - stage: empty_roads
-    python: supply.free_flow
-    reads: [links]
-    writes: &skims [skims.SOV_TIME, skims.SOV_DIST, skims.SOVTOLL_TIME, skims.SOVTOLL_DIST, skims.HOV2_TIME, skims.HOV2_DIST, skims.HOV2TOLL_TIME, skims.HOV2TOLL_DIST, skims.HOV3_TIME, skims.HOV3_DIST, skims.HOV3TOLL_TIME, skims.HOV3TOLL_DIST]
-    with: &roads
-      periods: {EA: 3, AM: 4, MD: 5, PM: 4, EV: 8}   # hours each lasts, as in MTC's HwyAssign.job
-      links: {time: free_flow_time, capacity: capacity}
-      bpr: {alpha: alpha, beta: 6}
-      classes:
-        DRIVEALONEFREE: {cost: "cost_DA_{period}", closed: "closed_DA_FREE_{period}", skims: {time: SOV_TIME, distance: SOV_DIST}}
-        DRIVEALONEPAY: {cost: "cost_DA_{period}", closed: "closed_DA_PAY_{period}", skims: {time: SOVTOLL_TIME, distance: SOVTOLL_DIST}}
-        SHARED2FREE: {cost: "cost_S2_{period}", closed: "closed_S2_FREE_{period}", skims: {time: HOV2_TIME, distance: HOV2_DIST}}
-        SHARED2PAY: {cost: "cost_S2_{period}", closed: "closed_S2_PAY_{period}", skims: {time: HOV2TOLL_TIME, distance: HOV2TOLL_DIST}}
-        SHARED3FREE: {cost: "cost_S3_{period}", closed: "closed_S3_FREE_{period}", skims: {time: HOV3_TIME, distance: HOV3_DIST}}
-        SHARED3PAY: {cost: "cost_S3_{period}", closed: "closed_S3_PAY_{period}", skims: {time: HOV3TOLL_TIME, distance: HOV3TOLL_DIST}}
-      algorithm: bfw
-      gap: 1.0e-4
-      max_iterations: 500
-      cores: 4
   # Long-term choices are made inside the loop, as MTC's Travel Model One does in each feedback
   # pass, so people react to congestion. Every pass starts from the tables as they were before the
   # loop: the choices, the zones' accessibilities and the vehicles are made again, not added to.
@@ -59,9 +39,7 @@ steps:
   # prototype_mtc_extended's shadow_pricing.yaml
   - stage: long_term
     use: activitysim.school_location
-
   - use: activitysim.workplace_location
-
   - use: activitysim.auto_ownership
   - use: activitysim.free_parking
   # from prototype_mtc_extended, which runs on the same data
@@ -182,25 +160,6 @@ steps:
     description: escorted children's school escort trips take their chauffeur's trip mode
     reads: [escort_bundles, trips.school_escort, trips.escort_participants, trips.trip_mode]
     writes: [trips.trip_mode]
-  # Only the drivers' trips are summed inside the loop, so that it stops when they settle:
-  # most of this sample walks, and would hide them. Every trip is summed once, after it.
-  - stage: assignment
-    od_matrices:
-      name: road_trips
-      from: trips
-      mode_column: trip_mode
-      weight: number_of_participants
-      origin: origin
-      destination: destination
-      period: depart_period
-      classes: road_trips.yaml#classes
-  - python: supply.assign
-    reads: [links, od_matrices.road_trips]
-    writes: *skims
-    with:
-      <<: *roads
-      matrices: road_trips
-      scale: 1169.83   # 9.7486, the example's households to all 25 zones' (TOTHH), times 120 (see README)
   # ActivitySim's write_trip_matrices: trips by mode and period, origin to destination
   - stage: outputs
     od_matrices:
