@@ -137,4 +137,4 @@ def test_activitysim_starters_name_their_store_through_options():
     decl = ProjectDecl.load(root)
     cat = build_catalog(decl.skims, decl.root, {**decl.options, "data_dir": "/data"})
     source = cat._source
-    assert source.store == root / "skims" and source.omx == [Path("/data/skims.omx")]
+    assert source.store == root / "inputs" / "skims" / "base" and source.omx == [Path("/data/skims.omx")]

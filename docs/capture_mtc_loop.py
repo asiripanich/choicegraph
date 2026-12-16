@@ -73,7 +73,7 @@ def main(data: Path, links: Path, cache: Path, out: Path) -> None:
         command(
             "run",
             "run", project, "--option", f"data_dir={data}", "--option", f"links={links}", "--out", "runs/mtc_loop",
-            shown=f"run {project} --option data_dir=/tmp/asim/prototype_mtc/data --option links=network/links.parquet --out runs/mtc_loop",
+            shown=f"run {project} --option data_dir=/tmp/asim/prototype_mtc/data --option links=examples/mtc_loop/inputs/network/links.parquet --out runs/mtc_loop",
             watch=True,
         )  # fmt: skip
         lines = (out / "run.txt").read_text().splitlines()

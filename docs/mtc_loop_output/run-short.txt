@@ -1,4 +1,4 @@
-$ choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --option links=network/links.parquet --out runs/mtc_loop
+$ choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --option links=examples/mtc_loop/inputs/network/links.parquet --out runs/mtc_loop
 running mtc_loop (micro)
 activitysim, 47 steps
     time      step                                   seconds       rows    memory      peak  engine

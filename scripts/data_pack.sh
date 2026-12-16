@@ -14,6 +14,9 @@
 #
 #     choicegraph run PROJECT --option data_dir=DEST/region-50k --option skim_store=DEST/skims
 #
+# With DEST = PROJECT/inputs the parts sit where a project looks by default, except that the skims go in
+# inputs/skims, so name them: --option data_dir=inputs/region-50k --option skim_store=inputs/skims
+#
 # Always copy: the skims are memory-mapped, and mapping from the network mount reads every page over the network.
 # `use` stops when the pack's skim store is the older one-file-per-matrix layout (no skims.bin): the pack
 # says which commit built it; run `build` on this commit or check that one out.

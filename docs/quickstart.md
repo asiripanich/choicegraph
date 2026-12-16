@@ -26,7 +26,7 @@ this repository because its source states no licence):
 ```console
 $ uv sync --extra aequilibrae
 $ activitysim create -e prototype_mtc -d /tmp/asim
-$ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/network/links.parquet
+$ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/inputs/network/links.parquet
 ```
 
 :::{important}
@@ -260,7 +260,7 @@ import choicegraph as cg
 project = cg.open(
     "examples/mtc_loop",
     data_dir="/tmp/asim/prototype_mtc/data",
-    links="examples/mtc_loop/network/links.parquet",
+    links="examples/mtc_loop/inputs/network/links.parquet",
 )
 project.simulate()
 project.save("runs/mtc_loop")

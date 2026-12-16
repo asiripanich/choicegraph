@@ -21,7 +21,7 @@ activitysim create -e prototype_mtc -d /tmp/asim
 choicegraph run choicegraph/extensions/activitysim/projects/mtc --option data_dir=/tmp/asim/prototype_mtc/data
 ```
 
-The first run makes a float32 skim store from `skims.omx` in `skims/`.
+The first run makes a float32 skim store from `skims.omx` in `inputs/skims/base/`. Copy the data into `inputs/` of your project (the default `data_dir`) or name it with `--option data_dir=`.
 
 Two steps are ActivitySim's write_trip_matrices: trips by mode and
 period in `matrices/trips_<period>.omx` under the run's folder (`choicegraph run

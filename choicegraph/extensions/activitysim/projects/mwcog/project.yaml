@@ -9,8 +9,8 @@ method: monte_carlo   # draws as ActivitySim does, so runs compare with its own;
 data: inputs.py:build
 skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
-  data_dir: prototype_mwcog/data   # LU_taz3722_rnd91a_2018_adj_enrollment.csv, combined_synthetic_*.csv, skims.omx
-  skim_store: skims                # float32 skim store, made from skims.omx on first run
+  data_dir: inputs                # LU_taz3722_rnd91a_2018_adj_enrollment.csv, combined_synthetic_*.csv, skims.omx
+  skim_store: inputs/skims/base    # float32 skim store, made from skims.omx on first run
   households: null                 # null: all; or a random 1000 or 10%, or ids: [12, 15]
   workplaces: null                 # REQUIRED until workplace location is ported (a run without it stops
                                    # at work_from_home: blank utilities): a CSV or parquet file with
