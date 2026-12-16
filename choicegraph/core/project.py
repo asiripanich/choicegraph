@@ -70,7 +70,6 @@ from .choice import (
     row_chunks,
     run_entity,
     run_match,
-    run_named,
     run_prepared,
 )
 from . import expr as cexpr
@@ -1009,9 +1008,8 @@ class Project:
                 else None
             )
             if model.sequence is not None:
-                choosers = self._prepare(model, ctx, snap)
-                data = snap.context(chooser, choosers=choosers, table=ctx.table)
-                result = self._run_rounds(model, compiled, snap, data, ctx, choosers)
+                prep = ctx.prepare(model)
+                result = self._run_rounds(model, compiled, snap, prep.for_rounds(entity), prep.rows, ctx)
             else:
                 result = ctx.run(model, compiled, entity=entity)
         self.log.record(
@@ -1245,9 +1243,9 @@ class Project:
         prep = _Prepare(self, model, ctx, snap, df, ctx.table)
         return prep.chunk(prep.rows)
 
-    def _round_setup(self, model, snap, data, ctx: "StepContext", timetables: dict, chains: dict) -> tuple:
-        """What a timetable `sequence:` model's rounds work on: (data, the owners' windows, the
-        alternatives table, the (owner, member) rows of a many link, the chains' last choices).
+    def _round_setup(self, model, snap, ctx: "StepContext", timetables: dict, chains: dict) -> tuple:
+        """What a timetable `sequence:` model's rounds work on: (the owners' windows, the alternatives
+        table, the (owner, member) rows of a many link, the chains' last choices).
         The windows and chains are looked up in (and, first time, made in) the dicts given."""
         if ctx.mode != "micro":
             raise SpecError(
@@ -1259,14 +1257,9 @@ class Project:
         owner = link.target
         own_key = self.declarations.entities[owner].key
         table = model.alternatives_from
-        if (
-            model.alternatives_table is None and table in self.declarations.entities and table not in data.tables
-        ):  # alternatives from a table like tdd_alts
-            data = data.with_table(table, ctx.table(table), self.declarations.entities[table].key)
-        alts = model.alternatives_table if model.alternatives_table is not None else data.table(model.alternatives_from)
-        alt_id = (
-            model.alternatives_from if model.alternatives_table is not None else data.id_column(model.alternatives_from)
-        )
+        # alternatives from a table like tdd_alts
+        alts = model.alternatives_table if model.alternatives_table is not None else ctx.table(table)
+        alt_id = table if model.alternatives_table is not None else self.declarations.entities[table].key
         if seq.inside:  # only the owner's own span is free
             tt = inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
         else:
@@ -1276,18 +1269,20 @@ class Project:
         if link.many:
             members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
         last = chains.setdefault((model.choosers, seq.previous_by, model.alternatives_from), Chain())
-        return data, tt, alts, members, last
+        return tt, alts, members, last
 
-    def _run_rounds(self, model, compiled, snap, data, ctx: "StepContext", choosers) -> ChoiceResult:
-        """A `sequence:` model: round by round, on the windows of the timetable owner."""
-        data, tt, alts, members, last = self._round_setup(model, snap, data, ctx, self._timetables, self._chains)
+    def _run_rounds(self, model, compiled, snap, prepare, rows: pl.DataFrame, ctx: "StepContext") -> ChoiceResult:
+        """A `sequence:` model: round by round, on the windows of the timetable owner. `rows` are the
+        choosers without their prepare: columns, which each chunk of a round is given by `prepare`."""
+        tt, alts, members, last = self._round_setup(model, snap, ctx, self._timetables, self._chains)
         result = run_rounds(
             compiled,
-            data,
-            choosers,
+            prepare,
+            rows,
             tt,
             alts,
             streams=self.streams,
+            id_col=self.declarations.entities[model.choosers].key,
             members=members,
             last=last,
         )
@@ -1314,19 +1309,19 @@ class Project:
             if model.alternatives_table is None and model.alternatives_from in self.declarations.entities
             else None
         )
+        values = sorted(first[seq.rounds].drop_nulls().unique().to_list())
+        del first
         parts = []
-        for r in sorted(first[seq.rounds].drop_nulls().unique().to_list()):
-            snap = self.world.snapshot()  # what the rounds before stored
-            choosers = self._prepare(model, ctx, snap).filter(pl.col(seq.rounds) == r)
-            data = snap.context(chooser, choosers=choosers, table=ctx.table)
-            if entity is not None and entity not in data.tables:  # alternatives from a table like vehicle_types
-                data = data.with_table(entity, ctx.table(entity), self.declarations.entities[entity].key)
-            res = run_named(compiled, data, choosers, streams=self.streams, kind="micro", entity=entity)
+        for r in values:
+            # the table as the rounds before left it: a round's rows are cut out of it, and only they are prepared
+            rows = ctx.table(chooser).filter(pl.col(seq.rounds) == r)
+            res = ctx.run(model, compiled, rows, entity=entity)
+            del rows
             if len(res.keys) == 0:
                 continue
             if seq.keep:
-                alts = model.alternatives_table if entity is None else data.table(entity)
-                alt_id = model.alternatives_from if entity is None else data.id_column(entity)
+                alts = model.alternatives_table if entity is None else ctx.table(entity)
+                alt_id = model.alternatives_from if entity is None else self.declarations.entities[entity].key
                 got = (
                     pl.DataFrame({alt_id: res.options})
                     .with_columns(pl.col(alt_id).cast(alts[alt_id].dtype))
@@ -1725,8 +1720,10 @@ class PreparedRows:
         """The same handle on the rows whose key is in `keys`."""
         return self.with_rows(self.rows.filter(pl.col(self._prep.key).is_in(pl.Series(keys).implode())))
 
-    def _prepare(self, part: pl.DataFrame, entity: str | None = None, replace: pl.DataFrame | None = None):
+    def _prepare(self, part: pl.DataFrame, entity: str | None = None, replace: pl.DataFrame | None = None, after=None):
         choosers = self._prep.chunk(part)
+        if after is not None:  # a model in rounds adds what the rounds before left (core.rounds)
+            choosers = after(choosers)
         if replace is not None:  # the key and the columns that take the place of the prepared choosers'
             key = self._prep.key
             choosers = choosers.drop(*(c for c in replace.columns if c != key), strict=False).join(
@@ -1736,6 +1733,12 @@ class PreparedRows:
         if entity is not None and entity not in ctx.tables:  # alternatives from a table like vehicle_types
             ctx = ctx.with_table(entity, self._prep.table(entity), self.ctx.project.declarations.entities[entity].key)
         return choosers, ctx
+
+    def for_rounds(self, entity: str | None = None):
+        """The function core.rounds.run_rounds prepares each chunk of a round with: (part of the rows, a function
+        that adds columns to its prepared choosers) -> (prepared choosers, data context). `entity` names a
+        declared table the alternatives come from (tdd_alts), added to the context."""
+        return lambda part, after=None: self._prepare(part, entity, None, after)
 
     def run(
         self,

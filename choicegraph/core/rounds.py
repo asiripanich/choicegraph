@@ -31,7 +31,7 @@ import polars as pl
 
 from ..spec import SpecError
 from ..timetable import Timetable
-from .choice import ChoiceResult, run_named
+from .choice import ChoiceResult, run_prepared
 
 
 def owner_link(model, decl):
@@ -149,53 +149,71 @@ class Chain:
 
 def run_rounds(
     compiled,
-    data,
-    choosers: pl.DataFrame,
+    prepare,
+    rows: pl.DataFrame,
     tt: Timetable,
     alts: pl.DataFrame,
     *,
     streams,
+    id_col: str,
     members: pl.DataFrame | None = None,
     last: Chain | None = None,
 ) -> ChoiceResult:
     """Choose round by round, filling `tt` and the `<carry>_previous` columns as it goes.
 
+    rows: the chooser rows as the table has them, without the model's prepare: columns. A round takes its
+    rows, and each chunk of them is given its `<carry>_previous` columns and its prepare: columns (prepare(rows)
+    -> (prepared choosers, data context), core.choice.run_prepared's), so nothing the size of the whole table
+    is prepared; the windows a chunk reads are set on its own context.
     members: (owner, member) rows when the timetable link goes to many rows: each round
     reads the union of the members' windows and the choice fills every member's.
     last: previous_by key -> chosen position, kept by the caller so that later steps on
     the same chains continue them (a work step, then a school step); filled as it goes."""
     spec = compiled.spec
     seq = spec.sequence
-    id_col = data.id_column(spec.choosers)
-    needed = {seq.rounds, seq.previous_by} | ({seq.timetable} if members is None else set())
-    for col in needed:
-        if col not in choosers.columns:
-            raise SpecError(f"{spec.name}: sequence reads chooser column {col!r}, which {spec.choosers} lacks")
-    clash = [c for c in seq.previous_columns if c in choosers.columns]
+    if seq.rounds not in rows.columns:
+        raise SpecError(f"{spec.name}: sequence reads chooser column {seq.rounds!r}, which {spec.choosers} lacks")
+    prepared = set(spec.prepare.columns) if spec.prepare is not None else set()
+    clash = [c for c in seq.previous_columns if c in rows.columns or c in prepared]
     if clash:
         raise SpecError(f"{spec.name}: sequence fills {clash}, which {spec.choosers} already has")
     carry = {c: alts[c].to_numpy() for c in seq.carry}
     if members is None:
-        data.timetables = {**data.timetables, "tt": (tt, seq.timetable)}
+        windows = {"tt": (tt, seq.timetable)}
     last = Chain() if last is None else last  # previous_by key -> chosen position
+    read = list(
+        dict.fromkeys([seq.previous_by] + ([seq.timetable] if members is None else []))
+    )  # columns the rounds read
     parts: list[ChoiceResult] = []
-    for r in sorted(choosers[seq.rounds].drop_nulls().unique().to_list()):
-        df = choosers.filter(pl.col(seq.rounds) == r)
-        prev = last.get(df[seq.previous_by].to_numpy())  # ActivitySim: first alternative
-        df = df.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in carry.items()})
-        if members is not None:  # the union of the participants' windows
-            m = members.filter(pl.col("owner").is_in(df[id_col].implode()))
-            group = tt.union(df[id_col].to_numpy(), m["owner"].to_numpy(), m["member"].to_numpy(), tt)
-            data.timetables = {**data.timetables, "tt": (group, id_col)}
-        res = run_named(compiled, data, df, streams=streams, kind="micro")
+    for r in sorted(rows[seq.rounds].drop_nulls().unique().to_list()):
+        df = rows.filter(pl.col(seq.rounds) == r)
+
+        def add_carry(choosers: pl.DataFrame) -> pl.DataFrame:
+            for col in read:
+                if col not in choosers.columns:
+                    raise SpecError(f"{spec.name}: sequence reads chooser column {col!r}, which {spec.choosers} lacks")
+            prev = last.get(choosers[seq.previous_by].to_numpy())  # ActivitySim: first alternative
+            return choosers.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in carry.items()})
+
+        def round_chunk(part: pl.DataFrame):
+            choosers, ctx = prepare(part, add_carry)
+            if members is not None:  # the union of the participants' windows
+                ids = choosers[id_col]
+                m = members.filter(pl.col("owner").is_in(ids.implode()))
+                group = tt.union(ids.to_numpy(), m["owner"].to_numpy(), m["member"].to_numpy(), tt)
+                ctx.timetables = {**ctx.timetables, "tt": (group, id_col)}
+            else:
+                ctx.timetables = {**ctx.timetables, **windows}
+            return choosers, ctx
+
+        res = run_prepared(compiled, round_chunk, df, streams=streams, kind="micro", keep=read)
         if len(res.keys) == 0:
             continue
-        chosen = df.join(
-            pl.DataFrame({"_k": res.keys, "_pos": res.options}), left_on=id_col, right_on="_k", how="inner"
-        )
+        chosen = res.kept.with_columns(_pos=pl.Series(res.options))  # the key and `read`, as the choices have them
         if members is None:
             tt.assign(chosen[seq.timetable].to_numpy(), chosen["_pos"].to_numpy())
         else:
+            m = members.filter(pl.col("owner").is_in(df[id_col].implode()))
             fill = m.join(chosen.select(pl.col(id_col).alias("owner"), "_pos"), on="owner", how="inner")
             tt.assign(fill["member"].to_numpy(), fill["_pos"].to_numpy())
         last.update(chosen[seq.previous_by].to_numpy(), chosen["_pos"].to_numpy())
