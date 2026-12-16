@@ -29,7 +29,7 @@ entities:
     key: vehicle_id
     attrs: [vehicle_num]
     links: {household: {to: households, back: vehicles}}
-  # alternatives tables, one per ActivitySim alternatives file (inputs.read_alternatives)
+  # alternatives tables, one per ActivitySim alternatives file (named under files: in the specs that read it)
   vehicle_types:   {key: vehicle_type_id, attrs: []}   # vehicle_type_choice's alternatives
   tdd_alts:        {key: tdd, attrs: [start, end]}     # tour scheduling's start-end alternatives
   nmtf_alts:                                  # non-mandatory tour frequency's alternatives: tours by type

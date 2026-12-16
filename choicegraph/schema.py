@@ -337,6 +337,11 @@ CHOICE_SPEC = obj(
                 obj({"grid": ANY_MAP, "columns": ANY_MAP}),
             ]
         },
+        "files": {
+            "type": "object",
+            "additionalProperties": STR,
+            "description": "tables this model reads from files beside the spec: {tdd_alts: tdd_alternatives.csv}",
+        },
         "sets": {"type": "object", "additionalProperties": {"type": "array"}},
         "keys": {
             "type": "object",

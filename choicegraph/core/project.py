@@ -101,6 +101,7 @@ from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
 from .inputs import InputDecl, load_inputs, parse_inputs
+from .model_files import model_files, read_model_files
 from .log import LOOP_COLUMNS, ChoiceLog, choice_column
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
@@ -366,22 +367,19 @@ class Project:
         self.options = {**decl.options, **data_options}
         self.data_options = frozenset(data_options)  # the options this run was given, over the files'
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
-        if build and (decl.inputs or decl.data):
+        if build:
+            whole = set(self.packages) == set(decl.packages)
             if decl.inputs:
-                load_inputs(
-                    self.world,
-                    decl.inputs,
-                    decl.root,
-                    self.options,
-                    whole=set(self.packages) == set(decl.packages),
-                    config=decl.config,
-                )
+                load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole, config=decl.config)
+            # the tables the models' specs name under files: (alternatives files)
+            read_model_files(self.world, model_files(self._specs()), whole=whole)
             if decl.data:
                 options = {**decl.options, **data_options}
                 _load_function(decl.config, decl.data)(self.world, packages=self.packages, **options)
-            if not team.alone:
+            if (decl.inputs or decl.data) and not team.alone:
                 self._keep_share()
-            check_inputs(self.world)
+            if decl.inputs or decl.data:
+                check_inputs(self.world)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
                 check_needed(self.world, self.graph)
 
@@ -546,6 +544,14 @@ class Project:
                 _overlay_coefficients(m, pkg, step.target)
                 self._models[key] = (m, compile_any(m, _logsum_models(m, pkg)))
         return self._models[key]
+
+    def _specs(self):
+        """(spec file, spec) of every model step, loaded but not compiled."""
+        for name in self.run_order():
+            for step in self.declarations.packages[name].steps:
+                if step.kind == "model":
+                    with at_file(step.target):
+                        yield Path(step.target).name, load_model(step.target, *step_model(step.options))
 
     def models(self):
         """(package, step, model) for every model step, in run order."""

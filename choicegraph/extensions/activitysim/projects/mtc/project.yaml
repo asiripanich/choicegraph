@@ -16,17 +16,6 @@ inputs:                          # which file fills which table; `choicegraph ta
     file: "{data_dir}/persons"
     rename: {PERID: person_id, pstudent: pstudent_input}   # pstudent is corrected in entities.yaml
     links: {household: household_id}
-  # ActivitySim's alternatives files, one table each: rows are numbered from 0 unless the file has the key
-  vehicle_types:  {file: packages/activitysim/models/vehicle_type_data.csv, comment: "#", number_rows: true}   # from prototype_mtc_extended
-  tdd_alts:       {file: packages/activitysim/models/tour_departure_and_duration_alternatives.csv, comment: "#", number_rows: true}
-  mtf_alts:       {file: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv, comment: "#", number_rows: true}
-  jtf_alts:       {file: packages/activitysim/models/joint_tour_frequency_alternatives.csv, comment: "#", number_rows: true}
-  nmtf_alts:      {file: packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv, comment: "#", number_rows: true}
-  subtour_alts:   {file: packages/activitysim/models/atwork_subtour_frequency_alternatives.csv, comment: "#", number_rows: true}
-  stop_alts:      {file: packages/activitysim/models/stop_frequency_alternatives.csv, comment: "#", number_rows: true}
-  escort_alts:    {file: packages/activitysim/models/school_escorting_alts.csv, comment: "#", number_rows: true}   # from prototype_mtc_extended
-  jtfc_alts:      {file: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv, comment: "#", number_rows: true}   # from SANDAG ABM3
-  schedule_alts:  {file: packages/activitysim/models/trip_scheduling_choice_alternatives.csv, comment: "#", number_rows: true}   # every (out, back) pair within 23 hours
 skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
   data_dir: inputs               # land_use, households, persons (.parquet or .csv) and skims.omx

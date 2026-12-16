@@ -8,6 +8,7 @@ model: school_escorting_outbound
 type: mnl
 unit: households
 alternatives_from: escort_alts
+files: {escort_alts: school_escorting_alts.csv}   # where the table comes from: a file beside this spec
 coefficients: school_escorting_outbound.csv
 prepare:
   derived:

@@ -8,6 +8,7 @@ od:
   orig: chooser.home_zone
 filter: chooser.participates_in_jtf_model
 coefficients: joint_tour_frequency.csv
+files: {jtf_alts: joint_tour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
 prepare:
   python: windows.household_overlaps
   adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]

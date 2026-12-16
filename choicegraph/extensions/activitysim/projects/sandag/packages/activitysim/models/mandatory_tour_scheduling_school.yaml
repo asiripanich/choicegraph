@@ -9,6 +9,7 @@ unit: tours
 filter: chooser.tour_type == 'school' and not person.is_university
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
 coefficients: mandatory_tour_scheduling_school.csv
 prepare:
   derived:

@@ -13,6 +13,7 @@ type: mnl
 unit: tours
 filter: chooser.num_outbound_stops + chooser.num_inbound_stops > 0
 alternatives_from: schedule_alts
+files: {schedule_alts: trip_scheduling_choice_alternatives.csv}   # where the table comes from: a file beside this spec
 coefficients: trip_scheduling_choice.csv
 prepare:
   derived:

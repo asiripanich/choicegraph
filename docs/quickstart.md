@@ -57,7 +57,6 @@ the log keeps:
 ```{literalinclude} ../examples/mtc_loop/project.yaml
 :language: yaml
 :caption: examples/mtc_loop/project.yaml
-:end-before: "  # ActivitySim's alternatives files"
 ```
 
 **`packages/mtc/entities.yaml`** declares the road network as a table, `links`: a row

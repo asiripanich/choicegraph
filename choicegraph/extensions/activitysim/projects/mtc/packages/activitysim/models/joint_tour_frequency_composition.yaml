@@ -17,6 +17,7 @@ type: mnl
 unit: households
 filter: chooser.participates_in_jtf_model
 alternatives_from: jtfc_alts
+files: {jtfc_alts: joint_tour_frequency_composition_alternatives.csv}   # where the table comes from: a file beside this spec
 coefficients: joint_tour_frequency_composition.csv
 prepare:
   python: windows.household_overlaps

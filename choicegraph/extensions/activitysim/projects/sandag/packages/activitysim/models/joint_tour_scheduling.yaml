@@ -10,6 +10,7 @@ unit: tours
 filter: chooser.tour_category == 'joint'
 sequence: {rounds: tour_num, previous_by: household, timetable: participants, keep: [start, end, duration]}
 alternatives_from: tdd_alts
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
 coefficients: joint_tour_scheduling.csv
 prepare:
   derived:
