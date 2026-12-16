@@ -313,10 +313,10 @@ class SkimStack(Skims):
         ps = sorted({p for layer in self.layers for p in layer.periods() if p != ALL})
         return ps or [ALL]
 
-    def matrix(self, name: str, period: str) -> np.ndarray:
+    def matrix(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         return self._layer(name, period).matrix(name, period)
 
-    def transposed(self, name: str, period: str) -> np.ndarray:
+    def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         return self._layer(name, period).transposed(name, period)
 
     def positions(self, zones) -> np.ndarray:

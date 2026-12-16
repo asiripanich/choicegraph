@@ -142,13 +142,13 @@ class Skims:
     def periods(self) -> list[str]:
         return sorted({p for _, p in self._m})
 
-    def matrix(self, name: str, period: str) -> np.ndarray:
+    def matrix(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         try:
             return self._m[(name, period)]
         except KeyError:
             raise DataError(f"skim {name!r} has no period {period!r}") from None
 
-    def transposed(self, name: str, period: str) -> np.ndarray:
+    def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         """The matrix with its two zone axes swapped, C-contiguous and read-only, so that a
         kernel reading a column (every origin to one destination) walks along a row instead.
         A copy kept by this object; a skim store keeps one on disk that every process shares."""
