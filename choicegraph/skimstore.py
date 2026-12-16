@@ -995,24 +995,36 @@ def export_omx(
 ) -> Path:
     """Write a store back to a standard OMX file (chunked, gzip) for tools
     that still need OMX: Cube, Emme, TransCAD, ActivitySim, viewers."""
-    import h5py
-
     store = store if isinstance(store, SkimStore) else SkimStore(store)
-    Z = store.shape[0]
-    mapping = mapping or store.manifest["zones"].get("mapping") or "zone_number"
-    with h5py.File(path, "w") as f:
-        f.attrs["OMX_VERSION"] = np.bytes_("0.2")
-        f.attrs["SHAPE"] = np.array([Z, Z], np.int32)
-        f.create_group("lookup").create_dataset(mapping, data=store.zone_ids)
-        g = f.create_group("data")
-        kw: dict[str, Any] = dict(chunks=(min(64, Z), Z))
-        if compression:
-            kw.update(compression="gzip", compression_opts=compression, shuffle=True)
+
+    def tables():
         for e in store.manifest["matrices"]:
             n, per = e["name"], e["period"]
             key = e.get("source_name") or (n if per == ALL else f"{n}{sep}{per}")
             m = np.asarray(store.matrix(n, per))  # a coded matrix, one at a time, decoded
-            g.create_dataset(key, data=m if dtype is None else m.astype(dtype), **kw)
+            yield key, m if dtype is None else m.astype(dtype)
+
+    mapping = mapping or store.manifest["zones"].get("mapping") or "zone_number"
+    return write_omx(path, store.zone_ids, tables(), mapping=mapping, compression=compression)
+
+
+def write_omx(path: str | Path, zone_ids, tables, *, mapping: str = "zone_number", compression: int | None = 1) -> Path:
+    """Write (name, matrix) pairs, one at a time, as a standard OMX file (chunked, gzip). For matrices a
+    step has in memory (ActivitySim's trip matrices): no skim store is made on the way."""
+    import h5py
+
+    zone_ids = np.asarray(zone_ids)
+    Z = len(zone_ids)
+    with h5py.File(path, "w") as f:
+        f.attrs["OMX_VERSION"] = np.bytes_("0.2")
+        f.attrs["SHAPE"] = np.array([Z, Z], np.int32)
+        f.create_group("lookup").create_dataset(mapping, data=zone_ids)
+        g = f.create_group("data")
+        kw: dict[str, Any] = dict(chunks=(min(64, Z), Z))
+        if compression:
+            kw.update(compression="gzip", compression_opts=compression, shuffle=True)
+        for key, m in tables:
+            g.create_dataset(key, data=m, **kw)
     return Path(path)
 
 

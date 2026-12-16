@@ -24,14 +24,12 @@ named <table>_<period>, from the class named. A class in no table is not written
 
 from __future__ import annotations
 
-import tempfile
-from pathlib import Path
 
 import numpy as np
 
 from choicegraph.core.project import StepContext
 from choicegraph.data import DataError
-from choicegraph.skimstore import SkimStoreWriter, export_omx
+from choicegraph.skimstore import write_omx
 from choicegraph.spec import SpecError
 
 
@@ -74,7 +72,7 @@ def write_trip_matrices(step: StepContext) -> None:
     if missing:
         raise DataError(f"{where}: od_matrices.{name} holds periods {missing} that the files: or periods: leave out")
     try:
-        import h5py  # noqa: F401  (export_omx needs it)
+        import h5py  # noqa: F401  (write_omx needs it)
     except ImportError as e:
         raise DataError(f"{where}: writing OMX needs h5py (install choicegraph[omx])") from e
 
@@ -84,10 +82,13 @@ def write_trip_matrices(step: StepContext) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     mapping = str(opts.get("mapping", "zone_number"))
     for file, period, tables in jobs:
-        with tempfile.TemporaryDirectory(dir=folder, prefix=".store_") as tmp:
-            with SkimStoreWriter(Path(tmp) / "store", zones, dtype="float64", overwrite=True) as w:
-                for table, cls in tables.items():
-                    m = od.get((cls, period))  # one dense matrix at a time
-                    w.add(table, period, np.zeros((n, n)) if m is None else m)
-                    del m
-            export_omx(Path(tmp) / "store", folder / file, sep="_", mapping=mapping)
+
+        def named(period=period, tables=tables):
+            for table, cls in tables.items():
+                m = od.get((cls, period))  # one dense matrix at a time
+                m = np.zeros((n, n)) if m is None else np.asarray(m, dtype=np.float64)
+                if m.shape != (n, n):
+                    raise DataError(f"{where}: {cls} for {period} has shape {m.shape}, expected {(n, n)}")
+                yield f"{table}_{period}", m
+
+        write_omx(folder / file, zones, named(), mapping=mapping)
