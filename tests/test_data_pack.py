@@ -30,7 +30,9 @@ def test_use_copies_the_parts_once(tmp_path):
     done = use(tmp_path / "pack", tmp_path / "data", "skims", "env")
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "data" / "skims" / "file.txt").read_text() == "skims"
-    assert (tmp_path / "data" / "skims" / "skims.bin").read_bytes() == b"x" * 60_000 + b"y" * 40_000  # put together again, whole
+    assert (
+        tmp_path / "data" / "skims" / "skims.bin"
+    ).read_bytes() == b"x" * 60_000 + b"y" * 40_000  # put together again, whole
     assert not (tmp_path / "data" / "region-5k").exists()
     assert "already in" in use(tmp_path / "pack", tmp_path / "data", "skims").stdout
 
