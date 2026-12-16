@@ -65,7 +65,7 @@ def write(project: Project, folder: Path) -> dict:
         pl.DataFrame({"key": last.keys, "pos": last.positions}).write_parquet(state / "chains" / f"{n}.parquet")
         chains.append(list(key))
     return {
-        **(resume.record(project) if project._upto is not None else {}),
+        **resume.record(project),
         "mode": project._mode,
         "upto": project._upto,
         "ran": list(project._ran),

@@ -202,3 +202,19 @@ def test_the_command_says_what_cannot_go_together(city, tmp_path, capsys):
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
     assert run_cli("--from", tmp_path / "ck2", "-q") == 1
     assert "tour_mode.csv changed, read by travel.tour_mode" in capsys.readouterr().out
+
+
+def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
+    import json
+
+    project = choicegraph.open(city, households=30)
+    project.simulate()
+    project.save(tmp_path / "run")
+    state = json.loads((tmp_path / "run" / "run.json").read_text())["state"]
+    steps = [s.label for p in project.declarations.packages.values() for s in p.steps]
+    assert {k.split(":", 1)[1] for k in state["reads"]} == set(steps)
+    assert any(files for files in state["reads"].values())
+    assert any(name.endswith("entities.yaml") for name in state["declared"])
+    assert state["steps"]["package"] == [
+        s.label for s in project.declarations.packages[state["steps"]["order"][-1]].steps
+    ]
