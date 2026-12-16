@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from ..spec import SpecError
+from .layout import Layout
 
 if TYPE_CHECKING:
     from .project import Project
@@ -72,8 +73,8 @@ def parse_saved_run(value: object, where: str) -> bool:
 
 
 def write_tables(project: Project, outputs: Outputs, folder: Path) -> None:
-    """tables/<name>.<format> for every table outputs names; an earlier run's are removed."""
-    folder = folder / "tables"
+    """results/tables/<name>.<format> (in the run's folder) for every table outputs names; an earlier run's are removed."""
+    folder = Layout(folder).tables
     if folder.exists():
         shutil.rmtree(folder)
     for name, columns in outputs.tables.items():

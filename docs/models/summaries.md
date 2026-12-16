@@ -13,7 +13,7 @@ summaries:
 ```
 
 A run saved by `choicegraph run` or `project.save(folder)` writes each
-one to `FOLDER/summaries/<name>.csv`, and `project.summaries()` returns them as
+one to `FOLDER/results/summaries/<name>.csv`, and `project.summaries()` returns them as
 tables.
 
 ## The four kinds

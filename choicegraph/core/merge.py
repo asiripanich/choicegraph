@@ -26,22 +26,24 @@ import polars as pl
 
 from .decl import WEIGHT, Declarations
 from . import state as state_files
+from .layout import Layout
 from .log import TABLES
 from .store import _stack
 
-SMALL = ("skims.parquet", "loops.parquet", "demand.parquet")
+SMALL = ("skims.parquet", "loop.parquet", "demand.parquet")
 
 
 def merge(parts: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> dict:
     """Write the saved run that `parts` (the folders the workers saved to, in worker order) make, into
     out, and return the first part's run.json, which the caller completes and writes."""
     out.mkdir(parents=True, exist_ok=True)
-    _world([p / "world" for p in parts], out / "world", decl, partitioned)
-    _log([p / "log" for p in parts], out / "log")
+    where = Layout(out)
+    _world([Layout(p, flat=True).world for p in parts], where.world, decl, partitioned)
+    _log([Layout(p, flat=True) for p in parts], where)
     meta = json.loads((parts[0] / "run.json").read_text())
     meta["state"] = _state(parts, out, meta["state"], partitioned)
     meta["state"]["skim_versions"] = state_files.rebase(meta["state"]["skim_versions"], parts[0], out)
-    _shadow(parts[0], out)
+    _shadow(Layout(parts[0], flat=True), where)
     return meta
 
 
@@ -101,23 +103,25 @@ def _world(parts: list[Path], out: Path, decl: Declarations, partitioned: frozen
 
 
 # --------------------------------------------------------------------------- the choice log
-def _log(parts: list[Path], out: Path) -> None:
+def _log(parts: list[Layout], where: Layout) -> None:
+    out = where.log
     for kind in TABLES:
         if (out / kind).exists():
             shutil.rmtree(out / kind)
-        for rank, part in enumerate(parts):
+        for rank, part in enumerate(p.log for p in parts):
             for path in sorted((part / kind).glob("iteration=*/model=*/*.parquet")):
                 target = out / kind / path.parent.parent.name / path.parent.name / f"part-{rank}.parquet"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(path), str(target))
     models: dict = {}
-    for part in parts:
-        for name, info in json.loads((part / "models.json").read_text()).items():
+    for p in parts:
+        for name, info in json.loads((p.log / "models.json").read_text()).items():
             models.setdefault(name, info)
     out.mkdir(parents=True, exist_ok=True)
     (out / "models.json").write_text(json.dumps(models, indent=1))
+    where.record.mkdir(parents=True, exist_ok=True)
     for name in SMALL:  # the same in every worker: the skims read, the loops' passes, the matrices
-        shutil.copy2(parts[0] / name, out / name)
+        shutil.copy2(parts[0].log / name, (out if name == "skims.parquet" else where.record) / name)
 
 
 # --------------------------------------------------------------------------- state
@@ -126,8 +130,9 @@ _TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows"
 
 def _state(parts: list[Path], out: Path, saved: dict, partitioned: frozenset[str]) -> dict:
     state = out / "state"
-    if state.exists():
-        shutil.rmtree(state)
+    for old in ("extra", "chains"):  # an earlier save of this folder; state/world and state/log are the new run's
+        shutil.rmtree(state / old, ignore_errors=True)
+    (state / "timetables.npz").unlink(missing_ok=True)
     for entity in saved["extra"]:
         (state / "extra").mkdir(parents=True, exist_ok=True)
         frames = [pl.read_parquet(p / "state" / "extra" / f"{entity}.parquet") for p in parts]
@@ -158,11 +163,11 @@ def _state(parts: list[Path], out: Path, saved: dict, partitioned: frozenset[str
     return saved
 
 
-def _shadow(first: Path, out: Path) -> None:
-    if (first / "shadow_prices").exists():
-        if (out / "shadow_prices").exists():
-            shutil.rmtree(out / "shadow_prices")
-        shutil.copytree(first / "shadow_prices", out / "shadow_prices")
+def _shadow(first: Layout, where: Layout) -> None:
+    if first.shadow.exists():
+        if where.shadow.exists():
+            shutil.rmtree(where.shadow)
+        shutil.copytree(first.shadow, where.shadow)
 
 
 def merge_skipped(parts: list[Path], out: Path) -> None:
@@ -171,7 +176,8 @@ def merge_skipped(parts: list[Path], out: Path) -> None:
         pl.read_parquet(p / "skipped_households.parquet") for p in parts if (p / "skipped_households.parquet").exists()
     ]
     if frames:
-        pl.concat(frames).write_parquet(out / "skipped_households.parquet")
+        Layout(out).results.mkdir(parents=True, exist_ok=True)
+        pl.concat(frames).write_parquet(Layout(out).results / "skipped_households.parquet")
 
 
 def merge_steps(parts: list[Path], out: Path) -> None:

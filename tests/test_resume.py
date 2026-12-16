@@ -75,8 +75,8 @@ def test_a_resume_can_be_saved_as_a_finished_run(city, tmp_path):
     done = choicegraph.resume(tmp_path / "ck", into=tmp_path / "done").finish()
     done.save(tmp_path / "done")
     back = choicegraph.load(tmp_path / "done")
-    assert back._upto is None and (tmp_path / "done" / "summaries").exists()
-    assert not (tmp_path / "ck" / "summaries").exists()  # a checkpoint holds no summaries
+    assert back._upto is None and (tmp_path / "done" / "results" / "summaries").exists()
+    assert not (tmp_path / "ck" / "results" / "summaries").exists()  # a checkpoint holds no summaries
     assert back.log.count() == done.log.count() > 0
 
 
@@ -176,13 +176,13 @@ def test_the_command_stops_before_a_step_and_carries_on_from_the_checkpoint(city
     assert run_cli(city, "--out", tmp_path / "whole", *opt) == 0
     capsys.readouterr()
     for name in ("travel_mode_share", "tour_modes"):
-        a, b = tmp_path / "done" / "summaries", tmp_path / "whole" / "summaries"
+        a, b = tmp_path / "done" / "results" / "summaries", tmp_path / "whole" / "results" / "summaries"
         if (a / f"{name}.csv").exists():
             assert (a / f"{name}.csv").read_text() == (b / f"{name}.csv").read_text()
     done, whole = choicegraph.load(tmp_path / "done"), choicegraph.load(tmp_path / "whole")
     assert done.log.count() == whole.log.count() > 0
-    assert sorted(p.name for p in (tmp_path / "done" / "summaries").iterdir()) == sorted(
-        p.name for p in (tmp_path / "whole" / "summaries").iterdir()
+    assert sorted(p.name for p in (tmp_path / "done" / "results" / "summaries").iterdir()) == sorted(
+        p.name for p in (tmp_path / "whole" / "results" / "summaries").iterdir()
     )
 
 

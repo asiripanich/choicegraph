@@ -134,8 +134,8 @@ is saved next to the choices as `skims.parquet`.
 A [demand and supply loop](../models/loops.md) adds two tables: `log.loops`, one
 row per iteration with its demand change, total trips, largest skim change and
 the numbers its steps reported, and `log.demand`, the final averaged
-origin-destination matrices the last assignment loaded. They are saved as
-`loops.parquet` and `demand.parquet`. The choices kept are the last iteration's.
+origin-destination matrices the last assignment loaded. They are saved in the run's `results/` as
+`loop.parquet` and `demand.parquet`. The choices kept are the last iteration's.
 
 ## On disk
 
@@ -145,10 +145,10 @@ choices at a time however long it runs. They go into the run's folder (`runs/NAM
 folder that is deleted when the run ends with `--no-save`:
 
 ```text
-runs/base/log/choices/iteration=0/model=tour_mode/part.parquet
-runs/base/log/reasons/iteration=0/model=tour_mode/part.parquet
-runs/base/log/models.json
-runs/base/log/skims.parquet, loops.parquet, demand.parquet
+runs/base/state/log/choices/iteration=0/model=tour_mode/part.parquet
+runs/base/state/log/reasons/iteration=0/model=tour_mode/part.parquet
+runs/base/state/log/models.json, skims.parquet
+runs/base/results/loop.parquet, demand.parquet
 ```
 
 `iteration` is the skim version the step read: 0 for the skims from the

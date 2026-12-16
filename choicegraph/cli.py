@@ -79,8 +79,10 @@ def cmd_graph(args) -> int:
 
 def _picks_stale(args) -> bool:
     """--from a run's folder (not one checkpoint) with no --resume-after: start at the first stale step."""
+    from .core.layout import Layout
+
     run = Path(args.resume_from)
-    return not args.resume_after and (run / "checkpoints").exists()
+    return not args.resume_after and Layout(run).checkpoints.exists()
 
 
 def _from_stale(run: str):
@@ -307,6 +309,7 @@ def _check_save_flags(args) -> str | None:
 
 def cmd_run(args) -> int:
     from .core import runs
+    from .core.layout import Layout
     from .core.checkpoints import find as find_checkpoint
     from .core.checkpoints import parse as parse_checkpoint
     from .core.progress import memory
@@ -428,7 +431,8 @@ def cmd_run(args) -> int:
             if graph is not None:
                 project.graph = graph  # the run's cache keeps the columns this describes later steps read
             if folder_out is not None and project.outputs.saved_run:
-                project.log.stream_to(folder_out / "log")
+                saving = Layout(folder_out, flat=bool(args.until))  # --until saves a checkpoint
+                project.log.stream_to(saving.log, None if saving.flat else saving.record)
             else:
                 scratch.append(Path(tempfile.mkdtemp(prefix="choicegraph-log-")))
                 project.log.stream_to(scratch[-1])
@@ -442,7 +446,7 @@ def cmd_run(args) -> int:
             every = replace(every, keep=args.checkpoint_keep)
         if every.on and not args.until:
             if folder_out is not None:
-                project.checkpoint_to(folder_out / "checkpoints", every.steps, every.keep)
+                project.checkpoint_to(Layout(folder_out).checkpoints, every.steps, every.keep)
             else:
                 print("project.yaml asks for checkpoints, which a run with --no-save does not make")
         with contextlib.nullcontext() if args.quiet else _show_steps():
@@ -458,7 +462,9 @@ def cmd_run(args) -> int:
         if project.skip.skipped:
             n = project.skip.summary()
             where = (
-                f": {folder_out / 'skipped_households.parquet'}" if folder_out else " (--no-save keeps no list of them)"
+                f": {Layout(folder_out).results / 'skipped_households.parquet'}"
+                if folder_out
+                else " (--no-save keeps no list of them)"
             )
             print(f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}")
         if not args.quiet:
@@ -495,6 +501,7 @@ def cmd_run(args) -> int:
 def _run_on_workers(args, size: int) -> int:
     """`run --workers N`: the project on N processes (core.workers)."""
     from .core import runs, workers
+    from .core.layout import Layout
     from .core.graph import describe
     from .core.project import ProjectDecl
     from .data import DataError
@@ -535,7 +542,11 @@ def _run_on_workers(args, size: int) -> int:
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {workers.describe(outcome)}")
         if outcome.skipped["households"]:
-            where = saved.folder / "skipped_households.parquet" if saved.folder else "--no-save keeps no list of them"
+            where = (
+                Layout(saved.folder).results / "skipped_households.parquet"
+                if saved.folder
+                else "--no-save keeps no list of them"
+            )
             print(
                 f"skipped {outcome.skipped['households']:,} households ({outcome.skipped['share']:.4%}) with no "
                 f"available alternative: {where}"

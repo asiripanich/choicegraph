@@ -3,7 +3,7 @@
     choicegraph run examples/mtc_loop --out runs/base --checkpoint all
     choicegraph run --from runs/base --resume-after tour_mode --out runs/what_if
 
-After each wanted step the run saves itself to `<out>/checkpoints/<n>_<package>_<step>/`,
+After each wanted step the run saves itself to `<run>/state/checkpoints/<n>_<package>_<step>/`,
 the folder a run_until(save=) makes, which resume reads. A table the step did not replace is
 not written again: its file is a hard link to the same file of the checkpoint before (a copy
 where the disk cannot link), so a checkpoint costs the disk of what the step changed, and
@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..spec import SpecError
+from .layout import Layout
 
 if TYPE_CHECKING:
     from .decl import PackageDecl
@@ -162,16 +163,14 @@ class Writer:
 
 def checkpoints_of(folder: Path) -> list[tuple[Path, dict]]:
     """(folder, checkpoint.json) of each checkpoint of a run, in the order they were made."""
-    return [
-        (m.parent, json.loads(m.read_text())) for m in sorted((Path(folder) / "checkpoints").glob("*/checkpoint.json"))
-    ]
+    return [(m.parent, json.loads(m.read_text())) for m in sorted(Layout(folder).checkpoints.glob("*/checkpoint.json"))]
 
 
 def find(folder: str | Path, step: str | None = None) -> Path:
     """The checkpoint to resume from: `folder` when it is one; else, in a run's folder, the one made
     after `step`, or the latest when no step is named."""
     folder = Path(folder)
-    made = folder / "checkpoints"
+    made = Layout(folder).checkpoints
     if (folder / "run.json").exists() and not made.exists():  # a checkpoint (or a run with none: resume says so)
         if step is not None:
             raise SpecError(f"{folder} is a checkpoint itself; --resume-after chooses among a run's checkpoints")

@@ -208,7 +208,7 @@ and load it.
 | `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
 | `--no-save` | keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in `runs/` |
 | `--until STEP` | stop before the step and save a checkpoint to the run's folder ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
-| `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to the run's `checkpoints/` folder after every step, or after the steps named, as the run goes (`checkpoint:` in `project.yaml` sets it for every run; default none) |
+| `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to the run's `state/checkpoints/` folder after every step, or after the steps named, as the run goes (`checkpoint:` in `project.yaml` sets it for every run; default none) |
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
 | `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step [`status`](#status) calls stale) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file a saved step read changed |
@@ -219,11 +219,13 @@ and load it.
 | `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
 
 The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `console.txt` (what the run printed), the world, the choice log and each package's
-[summaries](models/summaries.md) as `summaries/<name>.csv` (the listing stops two levels down):
+[summaries](models/summaries.md), in two folders by who reads them (a few folders are shown collapsed):
 
 ```{literalinclude} mtc_loop_output/run-folder.txt
 :language: text
 ```
+
+`results/` holds the files you open in other tools (summaries, tables, trip matrices, the road assignment, the loop's record, the skipped households) and is always kept. `state/` holds what choicegraph reads back (the world, the choice log, the loop's skim versions, shadow prices and checkpoints): `explain`, `Project.load`, `cg.model` and `--from` need it, and deleting it leaves every result.
 
 `run.json` is written when the run starts (`status: running`, the process and the time) and again when it ends:
 `finished`, `failed` (with the message) or `stopped` (Ctrl-C), with the time it took, its peak memory, the seed,

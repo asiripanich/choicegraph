@@ -101,18 +101,18 @@ def test_keep_iterations_keeps_each(tmp_path):
 
 
 def test_save_load_and_a_new_run_in_an_old_folder(tmp_path):
-    cg = city(tmp_path / "run" / "log")
+    cg = city(tmp_path / "run" / "state" / "log")
     cg.save(tmp_path / "run")  # streamed there already: only the model list and skims
     copy = tmp_path / "copy"
     cg.save(copy)
     again = choicegraph.load(copy)
-    assert again.log.folder == copy / "log" and again.log._parts == {}
+    assert again.log.folder == copy / "state" / "log" and again.log._parts == {}
     assert sort(again.log.frame).equals(sort(cg.log.frame))
     assert again.log.where(model="firm_location").explain().count > 0
     log = ChoiceLog()
-    log.stream_to(tmp_path / "run" / "log")  # a new run there starts with nothing
+    log.stream_to(tmp_path / "run" / "state" / "log")  # a new run there starts with nothing
     assert log.count() == 0
-    assert not (tmp_path / "run" / "log" / "choices").exists()
+    assert not (tmp_path / "run" / "state" / "log" / "choices").exists()
 
 
 def test_streaming_writes_what_was_held(tmp_path):

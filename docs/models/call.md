@@ -81,7 +81,7 @@ ActivitySim's are:
 | `activitysim.generation` | the frequency choice (mandatory, non-mandatory, joint tour frequency): its probabilities and shares; the tour rows the step makes are left out and the world is not touched |
 
 `shadow=` says which prices a call on a `location` step computes utilities with: `"run"` (the default)
-the prices the run saved, in `result.shadow` or `shadow_prices/<model>.parquet` of a
+the prices the run saved, in `result.shadow` or `state/shadow_prices/<model>.parquet` of a
 loaded run; `None` none; or a `choicegraph.shadow.ShadowPrices` of your own. With the ctramp
 and daysim methods every chooser's last choice used the final prices, so the call's
 probabilities equal the logged ones. With the simulation method the choosers who moved
@@ -293,7 +293,7 @@ checkpoint: {steps: all, keep: latest}
 
 ![Checkpoints share the files a step did not change](call-checkpoints.svg)
 
-- Each is a folder `<out>/checkpoints/<n>_<package>_<step>/`, the same folder
+- Each is a folder `<run folder>/state/checkpoints/<n>_<package>_<step>/`, the same folder
   `run_until(save=)` makes, so `choicegraph.load` and `choicegraph.resume` read it.
   `checkpoint.json` lists what the step wrote and what it linked.
 - **Only what the step changed is written.** A table or choice-log partition the step did

@@ -34,7 +34,7 @@ def test_a_run_is_saved_to_runs_base_and_says_what_it_is(city):
     m = meta(folder)
     assert m["status"] == "finished" and m["name"] == "base" and m["project"] == "../.."
     assert "seed" in m and m["seconds"] >= 0 and m["started"] < m["ended"] + "~" and "pid" not in m
-    assert (folder / "steps.csv").exists() and (folder / "world").exists()
+    assert (folder / "steps.csv").exists() and (folder / "state" / "world").exists()
     assert "saved" in (folder / "console.txt").read_text()
     assert choicegraph.load(folder).log.count() > 0
 
@@ -102,7 +102,7 @@ def test_from_needs_a_name_and_cannot_replace_what_it_reads(city, capsys):
     assert "--from starts a new run" in capsys.readouterr().out
     assert main(["run", "--from", str(base), "--name", "base", "-q"]) == 1
     assert "would write the new run over" in capsys.readouterr().out
-    assert (base / "checkpoints").exists()
+    assert (base / "state" / "checkpoints").exists()
     assert main(["run", "--from", str(base), "--resume-after", "tour_mode", "--name", "again", "-q"]) == 0
     assert meta(city / "runs" / "again")["name"] == "again"
 
@@ -136,9 +136,46 @@ def test_a_run_on_workers_is_named_and_records_its_skims_relative_to_its_folder(
     m = meta(folder)
     assert m["status"] == "finished" and m["name"] == "w" and m["project"] == "../.."
     records = m["state"]["skim_versions"]
-    assert records and all(r["folder"].startswith("skims/") for r in records)
+    assert records and all(r["folder"].startswith("state/skims/") for r in records)
     assert not (folder / "workers").exists()
     monkeypatch.chdir(tmp_path)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         choicegraph.load(folder)
+
+
+def tree(folder, depth=1):
+    return sorted(str(p.relative_to(folder)) for p in folder.glob("/".join(["*"] * depth)))
+
+
+def test_a_run_keeps_what_you_open_in_results_and_what_choicegraph_reads_in_state(loop):
+    assert main(["run", str(loop), "--checkpoint", "make_tours", *OPT]) == 0
+    folder = loop / "runs" / "base"
+    assert tree(folder) == ["console.txt", "graph.html", "results", "run.json", "state", "steps.csv"]
+    results, state = (sorted(p.name for p in (folder / d).iterdir()) for d in ("results", "state"))
+    assert {"loop.parquet", "demand.parquet", "summaries"} <= set(results)
+    assert {"world", "log", "skims", "checkpoints"} <= set(state)
+    assert not (folder / "state" / "log" / "loop.parquet").exists()
+    # a checkpoint is a small saved run with its own inner layout
+    checkpoint = next((folder / "state" / "checkpoints").iterdir())
+    assert {"world", "log", "run.json"} <= {p.name for p in checkpoint.iterdir()}
+
+
+def test_every_result_stays_when_state_is_deleted(loop):
+    import shutil
+
+    assert main(["run", str(loop), *OPT]) == 0
+    folder = loop / "runs" / "base"
+    before = tree(folder / "results", 2)
+    shutil.rmtree(folder / "state")
+    assert tree(folder / "results", 2) == before and before
+
+
+@pytest.mark.slow
+def test_a_run_on_workers_has_the_folders_of_a_run_on_one_process(loop):
+    assert main(["run", str(loop), "--name", "one", *OPT]) == 0
+    assert main(["run", str(loop), "--workers", "2", "--name", "two", *OPT]) == 0
+    one, two = loop / "runs" / "one", loop / "runs" / "two"
+    assert tree(two) == tree(one)
+    assert {p.name for p in (two / "state").iterdir()} == {p.name for p in (one / "state").iterdir()}
+    assert (two / "results" / "loop.parquet").exists() and (two / "state" / "log" / "models.json").exists()
