@@ -168,9 +168,8 @@ class ModelCall:
         with self._skims_as_read():
             if self.entity is not None:
                 return self._entity_inputs(ctx, snap, logged)
-            plain_rounds = self._replayed and model.sequence is not None and model.sequence.timetable is None
-            # rounds without a timetable prepare their rows afresh each round (core.replay), so none are made here
-            rows = ctx.table(model.choosers) if plain_rounds else p._prepare(model, ctx, snap)
+            # rounds prepare their rows a round (and a chunk) at a time (core.replay), so none are made here
+            rows = ctx.table(model.choosers) if self._replayed else p._prepare(model, ctx, snap)
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
                 rows = rows.join(logged, on=self._key, how="semi", maintain_order="left")
             data = snap.context(model.choosers, choosers=rows, table=ctx.table)

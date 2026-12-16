@@ -49,7 +49,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     p, model, step = call.project, call.spec, call.step
     ctx = StepContext(p, call.package, step, "micro")
     snap = p.world.snapshot()
-    data, rows, _ = call._prepared
+    _, rows, _ = call._prepared
     if call._logged is None:
         raise DataError(
             f"{model.name}: a model that chooses in rounds has its utilities computed on the choices the run logged for the rounds "
@@ -65,7 +65,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
         timetables[key] = timetables[key].fork()  # scratch windows; the project's stay as they are
     chain_key = (model.choosers, seq.previous_by, model.alternatives_from)
     chains[chain_key] = chains[chain_key].copy() if chain_key in chains else Chain()
-    data, tt, alts, members, last = p._round_setup(model, snap, data, ctx, timetables, chains)
+    tt, alts, members, last = p._round_setup(model, snap, ctx, timetables, chains)
     if tt is p._timetables.get(key):  # cannot happen (forked above); a guard for what shares state
         raise SpecError(f"{model.name}: a call would change the project's windows")
     logged = _logged(call)
@@ -75,13 +75,20 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     tap = Tap(see=lambda b: out.append(make(b)), logged=logged)
     mb = p.step_chunk_mb(step)
     with call._skims_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb):
+        entity = (
+            model.alternatives_from
+            if model.alternatives_table is None and model.alternatives_from in p.declarations.entities
+            else None
+        )
+        prep = ctx.prepare(model, rows)
         run_rounds(
             call.compiled,
-            data,
-            rows,
+            prep.for_rounds(entity),
+            prep.rows,
             tt,
             alts,
             streams=p.streams,
+            id_col=p.declarations.entities[model.choosers].key,
             members=members,
             last=last,
         )
