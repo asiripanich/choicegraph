@@ -99,7 +99,7 @@ from .decl import (
 from .extensions import find_kind, package_roots
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
-from .checks import check_inputs
+from .checks import check_inputs, check_needed
 from .inputs import InputDecl, load_inputs, parse_inputs
 from .log import LOOP_COLUMNS, ChoiceLog, choice_column
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
@@ -363,6 +363,8 @@ class Project:
             if not team.alone:
                 self._keep_share()
             check_inputs(self.world)
+            if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
+                check_needed(self.world, self.graph)
 
     @functools.cached_property
     def partitioned(self) -> frozenset[str]:

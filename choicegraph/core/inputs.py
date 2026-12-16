@@ -291,3 +291,99 @@ def input_problems(entries: dict[str, InputDecl], decl, root: Path, options: dic
             except SpecError as exc:
                 out.append(str(exc))
     return out
+
+
+# ---------------------------------------------------------------- what the models need from inputs
+def needs_by_table(needs) -> dict[str, list]:
+    out: dict[str, list] = {}
+    for n in needs:
+        out.setdefault(n.entity, []).append(n)
+    return out
+
+
+def need_notes(needs) -> list[str]:
+    """One line: how much the steps read that the inputs must hold, worked out from the steps."""
+    tables = needs_by_table(needs)
+    if not tables:
+        return []
+    return [
+        f"inputs: {len(needs)} columns and links in {len(tables)} tables are read before any step writes them, "
+        f"so an input must fill them ({', '.join(tables)}); `choicegraph tables` lists them"
+    ]
+
+
+def _file_columns(path: Path, comment: str | None) -> list[str] | None:
+    try:
+        if path.suffix == ".parquet":
+            return list(pl.read_parquet_schema(path))
+        return pl.read_csv(path, n_rows=0, comment_prefix=comment).columns
+    except (OSError, pl.exceptions.PolarsError):
+        return None  # a file lint cannot read is for the run to report
+
+
+def need_problems(
+    needs, graph_nodes, entries: dict[str, InputDecl], decl, root: Path, options: dict, data: bool
+) -> list[str]:
+    """Columns the steps read that no `inputs:` entry can fill: a table with no entry, and, for an entry whose
+    file is there and that has no adapter, the columns the file lacks once renamed."""
+    if not entries or data:  # no entries, or a data: function that fills the rest, says nothing here
+        return []
+    out = []
+    for table, found in needs_by_table(needs).items():
+        at = f"project.yaml: inputs.{table}"
+        first = lambda n: graph_nodes[n.first].label if n.first in graph_nodes else n.first  # noqa: E731
+        d = entries.get(table)
+        if d is None:
+            names = ", ".join(n.column for n in found[:5])
+            out.append(
+                f"project.yaml: inputs: no entry fills {table}, whose {names} are read first by {first(found[0])}"
+            )
+            continue
+        if d.python is not None or d.file is None:
+            continue  # an adapter makes columns lint cannot see
+        try:
+            path = input_file(root / fill(d.file, options, at))
+        except SpecError:
+            continue  # an option that is not set is reported with the entry
+        columns = _file_columns(path, d.comment) if path.exists() else None
+        if columns is None:
+            continue
+        have = {d.rename.get(c, c) for c in columns} | set(d.draw)
+        entity = decl.entities[table]
+        if d.number_rows:
+            have.add(entity.key)
+        for n in found:
+            column = d.links.get(n.column, n.column) if n.link else n.column
+            if column not in have:
+                close = difflib.get_close_matches(column, sorted(have), n=1)
+                out.append(
+                    f"{at}: {path.name} has no {column!r}, which {first(n)} reads"
+                    + (
+                        f"; did you mean {close[0]!r}? Rename it under rename:"
+                        if close
+                        else f"; its columns are {', '.join(columns[:8])}"
+                    )
+                )
+    return out
+
+
+def missing_columns(world, needs, graph_nodes) -> list[str]:
+    """The needed columns the loaded tables lack, or hold nothing in: one line each."""
+    out = []
+    snap = world.snapshot()
+    for n in needs:
+        first = graph_nodes[n.first].label if n.first in graph_nodes else n.first
+        what = f"link {n.name}" if n.link else n.name
+        try:
+            df = snap.raw(n.entity)
+        except (DataError, KeyError):
+            out.append(f"{what}: no input fills table {n.entity}; {first} reads it")
+            continue
+        if n.link:
+            if df.height and not snap.links(f"{n.entity}.{n.column}").height:
+                out.append(f"{what}: no row has one; {first} reads it")
+        elif n.column not in df.columns:
+            out.append(f"{what}: no input fills it; {first} reads it")
+        elif df.height and df[n.column].null_count() == df.height:
+            out.append(f"{what}: no row has a value; {first} reads it")
+    return out

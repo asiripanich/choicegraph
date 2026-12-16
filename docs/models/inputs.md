@@ -66,6 +66,35 @@ columns models choose).
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
 (see [the skims catalog](../skims.md)).
 
+### What the models need from inputs
+
+You don't list the columns a project needs. The graph already knows what every step reads and
+writes, so a column (or link) that some step reads before any step writes it must come from an
+input. Three places say which:
+
+- `choicegraph tables PROJECT` marks each of them in its table, with the step that reads it first,
+  next to its type, unit and codes from `entities.yaml`.
+- `choicegraph lint PROJECT` reads the header of each `inputs:` file that is there (no rows are
+  loaded) and names every needed column the file lacks once renamed, or a table with no entry,
+  with a close name when there is one:
+
+  ```text
+  project.yaml: inputs.households: households.parquet has no 'HHT', which mandatory_tour_frequency reads; did you mean 'HHTX'? Rename it under rename:
+  ```
+
+- A run checks the loaded tables before any model runs and stops with one report when a needed
+  column is missing or no row holds a value in it:
+
+  ```text
+  input checks found 1 problem:
+    persons.work_zone: no row has a value; work_from_home reads it
+  ```
+
+A table whose rows a step makes (tours, trips) needs nothing from inputs. A model kind that writes
+a column the spec does not name must say so with its `writes()`, or the column would be reported as
+missing. These checks run for projects that use `inputs:`; a project whose `data:` function loads
+the data is not asked.
+
 (adapters)=
 ### Adapters
 

@@ -225,3 +225,42 @@ def dependencies(decl: Declarations, steps: list[Touched]) -> list[Dependency]:
         )
         for (i, j), columns in sorted(found.items())
     ]
+
+
+@dataclass
+class Need:
+    """A stored column or link that some step reads and no earlier step writes, so an input must fill it."""
+
+    entity: str
+    column: str
+    link: bool = False  # a link of the entity, not a stored column
+    first: str = ""  # node id of the first step that reads it
+    readers: int = 0  # how many steps read it
+
+    @property
+    def name(self) -> str:
+        return f"{self.entity}.{self.column}"
+
+
+def needed_from_inputs(decl: Declarations, steps: list[Touched]) -> list[Need]:
+    """What the run's inputs must hold: the stored columns and links that a step reads (derived
+    columns followed to the columns they are worked out from) before any step writes them, in the
+    order the steps first read them. A table whose rows a step makes (tours), that step included, is left out.
+    A step is read before it writes, so a loop's first pass needs what its later steps write."""
+    written: Names = set()
+    made: set[str] = set()  # tables an earlier step adds rows to
+    need: dict[tuple[str, str], Need] = {}
+    for t in steps:
+        made |= {entity for entity, column in t.writes if column == ALL}  # a step reads the rows it makes
+        for pair in sorted(stored(decl, t.reads)):
+            entity, column = pair
+            e = decl.entities.get(entity)
+            if e is None or column == ALL or entity in made or pair in written:
+                continue
+            link = decl.link(entity, column)
+            if column not in e.attrs and not (link is not None and not link.many):
+                continue
+            n = need.setdefault(pair, Need(entity, column, link is not None, t.step))
+            n.readers += 1
+        written |= t.writes
+    return list(need.values())
