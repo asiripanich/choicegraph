@@ -82,11 +82,11 @@ STEPS = """
 """
 
 
-def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, seed=1, sample=None):
+def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, seed=1, sample=None, extra=""):
     pkg = tmp_path / "packages" / "activitysim"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        f"packages: [activitysim]\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n"
+        f"packages: [activitysim]\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n{extra}"
     )
     (tmp_path / "data.py").write_text(f"ZONES = {ZONES!r}\n" + DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
@@ -149,6 +149,19 @@ def test_a_sample_of_pairs_is_drawn_from_every_origin_at_once(tmp_path):
     assert set(got) <= set(exp)
     # sampled with the same utilities and corrected, the shares stay near the full logit
     assert sum(abs(got.get(k, 0) - p) for k, p in exp.items()) / 2 < 0.05
+
+
+@pytest.mark.parametrize("method", ["eet", "monte_carlo"])
+@pytest.mark.parametrize("sample", [None, 4])
+def test_any_chunk_size_gives_the_same_pairs(tmp_path, method, sample):
+    def pairs(name, chunk):
+        extra = f"method: {method}\nchunk_mb: {chunk}\n"
+        cg, tours = run(make(tmp_path / name, sample=sample, extra=extra))
+        log = cg.log.frame.filter(pl.col("model") == "tour_od_choice").sort("key")
+        return tours.select("tour_id", "origin", "destination"), log.select("key", "option", "prob", "logsum")
+
+    whole, small = pairs("whole", "null"), pairs("small", 0.01)  # 0.01 MB: a few tours a chunk
+    assert small[0].equals(whole[0]) and small[1].equals(whole[1])
 
 
 def test_start_and_end_are_drawn_from_the_tours_row_of_the_table(tmp_path):

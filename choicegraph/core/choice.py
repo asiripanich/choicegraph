@@ -938,7 +938,19 @@ def run_entity(
     ctx = snap.context(
         model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives, table=table
     )
-    bound = compiled.bind(ctx, choosers)  # choosers given: they may be rows of the alternatives' entity
+    # choosers given: they may be rows of the alternatives' entity
+    if model.capacity is None:  # in chunks of choosers that fit the step's chunk_mb
+        parts = [
+            _entity_part(model, compiled, bound, alternatives, streams, kind)
+            for bound in bound_chunks(compiled, ctx, choosers)
+        ]
+        return parts[0] if len(parts) == 1 else _concat_results(parts)
+    with all_at_once("capacity balancing needs every chooser's utilities"):
+        return _entity_part(model, compiled, compiled.bind(ctx, choosers), alternatives, streams, kind)
+
+
+def _entity_part(model: EntityChoice, compiled, bound, alternatives: pl.DataFrame, streams, kind: str) -> ChoiceResult:
+    """The choices of the choosers bound (all of them when the model balances capacity)."""
     U0 = bound.utilities()
     alt_ids = bound.alt_ids.astype(np.int64)
     w = bound.choosers["weight"].to_numpy().astype(float)
@@ -1057,10 +1069,12 @@ def run_match(
                 f"{MAX_PAIRS:,} pairs; split the market with match: {{by: [...]}}"
             )
         ctx = snap.context(model.chooser, choosers=ch, alternatives=model.alternatives, alt_table=al, table=table)
-        bound = compiled.bind(ctx, ch)
-        back = reply.bind(
-            snap.context(model.alternatives, choosers=al, alternatives=model.chooser, alt_table=ch, table=table), al
-        )
+        with all_at_once("a stable match needs every pair in its market (match: by: splits markets)"):
+            bound = compiled.bind(ctx, ch)
+            back = reply.bind(
+                snap.context(model.alternatives, choosers=al, alternatives=model.chooser, alt_table=ch, table=table),
+                al,
+            )
         UA, UB = bound.utilities(), back.utilities()
         a_ids, b_ids = bound.ids.astype(np.int64), bound.alt_ids.astype(np.int64)
         pair = (a_ids.astype(np.uint64)[:, None] << np.uint64(32)) | b_ids.astype(np.uint64)[None, :]
