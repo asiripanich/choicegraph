@@ -34,6 +34,7 @@ import json
 import re
 import shutil
 import tempfile
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -57,10 +58,14 @@ from .choice import (
     ChoiceSummary,
     EntityChoice,
     ExtensionModel,
+    all_at_once,
+    bound_chunks,
     choosing,
     chunked,
     compile_any,
     load_model,
+    noting_all_at_once,
+    row_chunks,
     run_entity,
     run_match,
     run_named,
@@ -717,7 +722,11 @@ class Project:
     def _run_logged(self, pkg: PackageDecl, i: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.progress)."""
         self.world.keep_derived(self._derived_wanted(pkg, i, after=False))
-        with self.progress.step(pkg, i) as row, collecting(self.kernels_required) as engines:
+        with (
+            self.progress.step(pkg, i) as row,
+            collecting(self.kernels_required) as engines,
+            noting_all_at_once() as reasons,
+        ):
             try:
                 result = self._run_step(pkg, pkg.steps[i], mode)
             finally:
@@ -725,6 +734,7 @@ class Project:
             if result is not None:
                 row["rows"] = len(result.keys)
             row.update(engines.row())
+            row["all_at_once"] = "; ".join(reasons) or None
         return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
@@ -1644,6 +1654,27 @@ class StepContext:
         """The model's choosers with the columns of its prepare: block, for a model kind:
         all of them, or the rows of df, which may carry columns the kind works out."""
         return self.project._prepare(model, self, self.snapshot, df)
+
+    # A kind computes utilities in chunks that fit the step's chunk_mb, through chunks() or row_chunks(),
+    # or all at once with a reason (all_at_once()); it never binds a model to all its choosers itself.
+
+    def chunks(self, compiled, data, choosers: pl.DataFrame, *, together: str | None = None, **bind) -> Iterator:
+        """The model bound to the choosers a chunk at a time, each chunk sized to fit the
+        step's chunk_mb (core.choice.bound_chunks). Rows next to each other with the same
+        `together` value (a household's persons) stay in one chunk. Draws are keyed by
+        chooser, so the choices are the same for any chunk size. Keep small arrays of each
+        bound model, never the model."""
+        return bound_chunks(compiled, data, choosers, together=together, **bind)
+
+    def row_chunks(self, frame: pl.DataFrame, bytes_per_row: float, *, together: str | None = None) -> Iterator:
+        """The rows of `frame` in chunks that fit the step's chunk_mb, for a kind whose memory is
+        not one plain bind: `bytes_per_row` is what one row costs while its chunk is worked on."""
+        return row_chunks(frame, bytes_per_row, together=together)
+
+    def all_at_once(self, reason: str):
+        """A block that binds every row at once, past the step's chunk_mb, for a computation
+        that needs them all together; `reason` (why) goes on the step's progress row."""
+        return all_at_once(reason)
 
     @property
     def skims(self) -> "DeclaredSkims":

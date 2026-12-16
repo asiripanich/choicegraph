@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import METHOD, ChoiceResult, bound_chunks
+from choicegraph.core.choice import METHOD, ChoiceResult
 from choicegraph.core.extensions import Kind
 from choicegraph.rng import StepStream, alt_keys, pick_with_errors
 from choicegraph.spec import SpecError
@@ -52,7 +52,7 @@ def leg_departures(step, model, compiled):
     side = trips.filter(~pl.col("fixed"))
     hours = dict(zip(table[model.alternatives[0].name].to_list(), table[COLUMN].to_list()))
     id_parts, U_parts = [], []
-    for bound in bound_chunks(compiled, data, choosers):  # a chunk of the choosers at a time
+    for bound in step.chunks(compiled, data, choosers):  # a chunk of the choosers at a time
         id_parts.append(np.asarray(bound.ids).astype(np.int64))
         col = np.array([hours[a] for a in np.asarray(bound.alt_ids).tolist()], dtype=np.int64)
         U_parts.append(_by_hours(np.asarray(bound.utilities(), dtype=np.float64), col))

@@ -85,6 +85,36 @@ def test_choosers_of_one_group_stay_in_one_chunk():
     assert [c.height for c in choice._chunks(df, 4, None)] == [4, 4, 1]
 
 
+def test_row_chunks_fit_the_budget_and_keep_groups_together():
+    df = pl.DataFrame({"tour": [1, 1, 2, 2, 2, 2, 3, 4, 4]})
+    per_row = 2**20 / 3  # three rows fit in one MB
+    with choice.chunked(1.0):
+        assert [c["tour"].to_list() for c in choice.row_chunks(df, per_row, together="tour")] == [
+            [1, 1],
+            [2, 2, 2, 2],
+            [3, 4, 4],
+        ]
+        assert [c.height for c in choice.row_chunks(df, per_row)] == [3, 3, 3]
+    with choice.chunked(None):  # no budget: one chunk
+        assert [c.height for c in choice.row_chunks(df, per_row)] == [9]
+
+
+def test_a_step_that_binds_all_at_once_says_why_in_its_progress_row(tmp_path, monkeypatch):
+    run = choice.run_named
+
+    def all_at_once(*args, **kw):
+        with choice.all_at_once("needs every person"):
+            assert choice.CHUNK_MB.get() is None  # the budget is off inside
+            return run(*args, **kw)
+
+    monkeypatch.setattr(project, "run_named", all_at_once)
+    cg = choicegraph.open(_project(tmp_path, chunk=0.004))
+    cg.run("travel")
+    steps = cg.progress.frame()
+    assert steps["all_at_once"].to_list() == ["needs every person", "needs every person"]
+    assert choice.ALL_AT_ONCE.get() is None  # collected around each step only
+
+
 def test_any_chunk_size_gives_the_same_reasons(tmp_path):
     def run(root):
         # old is 0 for most persons, so for every person of many chunks
