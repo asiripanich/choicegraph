@@ -168,7 +168,13 @@ def call_inputs(call, shadow):
     return {"shadow": prices_from(saved, BoundModel(call.compiled, data, rows, build=False))}
 
 
-KIND = Kind(run=location, plain=True, call_inputs=call_inputs)
+def writes(model, options) -> dict[str, list[str]]:
+    """The columns `keep:` stores on the choosers, for lint and the graph."""
+    keep = options.get("keep") or {}
+    return {model.choosers: list(keep)} if keep else {}
+
+
+KIND = Kind(run=location, writes=writes, plain=True, call_inputs=call_inputs)
 
 
 def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.ndarray:

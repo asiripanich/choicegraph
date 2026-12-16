@@ -152,22 +152,47 @@ def merge(have: ColumnDecl, new: ColumnDecl, where: str) -> ColumnDecl:
     raise SpecError(f"{where}: two packages say different things about this column; keep it in one, or make them agree")
 
 
-def to_markdown(decl: Declarations) -> str:
-    """Every table as a Markdown section: its stored columns, links and derived columns."""
+def _first(need, nodes: dict) -> str:
+    """The step that first reads a needed column."""
+    node = nodes.get(need.first)
+    return node.label if node is not None else need.first
+
+
+def to_markdown(decl: Declarations, needs: list | None = None, nodes: dict | None = None) -> str:
+    """Every table as a Markdown section: its stored columns, links and derived columns.
+
+    `needs` (SystemGraph.needs) marks what the inputs must fill: the columns and links that a step
+    reads before any step writes them, with the step that reads each first."""
     out = []
+    needed = {(n.entity, n.column): n for n in needs or ()}
     for e in decl.entities.values():
         out.append(f"## {e.name}\n\nKey: `{e.key}`.\n")
         if e.attrs:
-            out.append("| column | type | unit | values | missing | meaning |\n|---|---|---|---|---|---|")
+            heads = ["column", "type", "unit", "values", "missing", "meaning"] + (["input must fill"] if needs else [])
+            out.append("| " + " | ".join(heads) + " |\n|" + "---|" * len(heads))
             for name, c in e.attrs.items():
                 values = c.range or ", ".join(f"{code} {says}".strip() for code, says in c.codes.items())
                 missing = "" if c.type is None else "ok" if c.missing else "no"
-                cells = (f"`{name}`", c.type or "not checked", c.unit, values, missing, c.description)
+                cells = [f"`{name}`", c.type or "not checked", c.unit, values, missing, c.description]
+                if needs:
+                    cells.append(
+                        f"yes, first read by {_first(needed[e.name, name], nodes or {})}"
+                        if (e.name, name) in needed
+                        else ""
+                    )
                 out.append("| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |")
             out.append("")
         links = [link for link in decl.links.values() if link.source == e.name]
         if links:
-            out += [f"- `{k.name}` links to {'many ' if k.many else ''}`{k.target}`" for k in links] + [""]
+            out += [
+                f"- `{k.name}` links to {'many ' if k.many else ''}`{k.target}`"
+                + (
+                    f" (input must fill it, first read by {_first(needed[e.name, k.name], nodes or {})})"
+                    if (e.name, k.name) in needed
+                    else ""
+                )
+                for k in links
+            ] + [""]
         if e.derived:
             out.append("| derived column | formula |\n|---|---|")
             out += [f"| `{n}` | `{' '.join(f.split())}` |" for n, f in e.derived.items()] + [""]

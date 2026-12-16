@@ -34,9 +34,9 @@ from .choice import EntityChoice, ExtensionModel, compile_any, load_model
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
 from .store import relations_of
-from .depends import ALL, Dependency, Touched, dependencies, label, read_by
+from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, read_by
 from .extensions import find_kind, package_roots
-from .inputs import input_problems
+from .inputs import input_problems, need_notes, need_problems
 
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
@@ -74,6 +74,7 @@ class SystemGraph:
     edges: list[Edge] = field(default_factory=list)
     depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in depends.py
     touched: list[Touched] = field(default_factory=list)  # what each step reads and writes, in run order
+    needs: list[Need] = field(default_factory=list)  # what the inputs must fill, in the order steps first read it
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
 
@@ -387,6 +388,15 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
     g.touched = ran
     g.depends = dependencies(decl, ran)
+    g.needs = needed_from_inputs(decl, ran)
+    if set(names) == set(pdecl.packages):
+        g.notes += need_notes(g.needs) if pdecl.inputs else []
+        g.problems += [
+            _at_step(p, decl, names)
+            for p in need_problems(
+                g.needs, g.nodes, pdecl.inputs, decl, pdecl.root, {**pdecl.options, **(options or {})}, bool(pdecl.data)
+            )
+        ]
     return g
 
 

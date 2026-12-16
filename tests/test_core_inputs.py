@@ -39,10 +39,23 @@ inputs:
 N = 200
 
 
-def project(tmp_path, inputs=INPUTS, options="data: inputs\n  households: null"):
+STEPS = """package: base
+steps:
+  - python: steps.use
+    reads: [persons.age, households.income, zones.area, persons.work_zone]
+    writes: [households.choice]
+  - python: steps.after
+    reads: [households.choice]
+    writes: [households.noise]
+"""
+STEPS_PY = "def use(step):\n    pass\n\n\ndef after(step):\n    pass\n"
+
+
+def project(tmp_path, inputs=INPUTS, options="data: inputs\n  households: null", steps=STEPS):
     (tmp_path / "packages" / "base").mkdir(parents=True, exist_ok=True)
     (tmp_path / "packages" / "base" / "entities.yaml").write_text(ENTITIES)
-    (tmp_path / "packages" / "base" / "package.yaml").write_text("package: base\nsteps: []\n")
+    (tmp_path / "packages" / "base" / "package.yaml").write_text(steps)
+    (tmp_path / "packages" / "base" / "steps.py").write_text(STEPS_PY)
     (tmp_path / "project.yaml").write_text(f"packages: [base]\nrun: [base]\nseed: 3\n{inputs}options:\n  {options}\n")
     folder = tmp_path / "inputs"
     folder.mkdir(exist_ok=True)
@@ -154,3 +167,57 @@ def test_mwcog_adds_where_persons_work_when_given_a_file(tmp_path):
         0.0,
         None,
     ]
+
+
+def test_what_steps_read_before_writing_is_what_inputs_must_fill(tmp_path):
+    g = describe(project(tmp_path))
+    wanted = {"persons.age", "persons.work_zone", "households.income", "zones.area"}
+    assert {n.name for n in g.needs} == wanted  # households.choice is written before it is read
+    assert next(n for n in g.needs if n.name == "persons.work_zone").link
+    assert not g.problems, g.problems
+
+
+def test_lint_says_which_column_a_file_lacks(tmp_path):
+    lacking = INPUTS.replace(", INC: income", "")
+    problems = describe(project(tmp_path, lacking)).problems
+    assert any("households.parquet has no 'income', which use reads" in p for p in problems), problems
+    problems = describe(
+        project(tmp_path / "x", INPUTS.replace("  alts:", "  other:").replace("alts.csv", "x.csv"))
+    ).problems
+    assert not any("households" in p for p in problems)
+    without = "\n".join(line for line in INPUTS.splitlines() if "zones" not in line) + "\n"
+    assert any("no entry fills zones" in p for p in describe(project(tmp_path / "y", without)).problems)
+
+
+def test_a_run_stops_before_the_first_step_when_an_input_holds_nothing_a_step_reads(tmp_path):
+    root = project(tmp_path)
+    pl.read_parquet(root / "inputs" / "households.parquet").with_columns(INC=pl.lit(None, pl.Float64)).write_parquet(
+        root / "inputs" / "households.parquet"
+    )
+    with pytest.raises(DataError, match=r"households.income: no row has a value; use reads it"):
+        choicegraph.open(root)
+    persons = pl.read_csv(root / "inputs" / "persons.csv").drop("work_zone")
+    persons.write_csv(root / "inputs" / "persons.csv")
+    with pytest.raises(DataError, match=r"(?s)households.income.*link persons.work_zone: no row has one"):
+        choicegraph.open(root)
+
+
+def test_tables_marks_what_an_input_must_fill(tmp_path):
+    from choicegraph.core.columns import to_markdown
+    from choicegraph.core.project import ProjectDecl
+
+    root = project(tmp_path)
+    g = describe(root)
+    text = to_markdown(ProjectDecl.load(root).declarations(), g.needs, g.nodes)
+    assert "| `income` |" in text and "yes, first read by use" in text
+    assert "`work_zone` links to `zones` (input must fill it, first read by use)" in text
+    assert "input must fill" not in to_markdown(ProjectDecl.load(root).declarations())
+
+
+@pytest.mark.slow  # reading 47 specs
+def test_a_column_a_location_step_keeps_is_not_asked_of_inputs():
+    from pathlib import Path
+
+    sandag = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
+    names = {n.name for n in describe(sandag).needs}
+    assert "persons.ptype" in names and "persons.workplace_modechoice_logsum" not in names
