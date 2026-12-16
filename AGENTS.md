@@ -64,7 +64,8 @@ A change that stores, copies or keeps data runs `benchmarks/memory/` (README: wh
 Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
 Cloud threads: get the MTC region's data (skim store, households, network, ActivitySim env lock) with `scripts/data_pack.sh use ~/data`, not by downloading; its header says how.
 What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
-from `run:`. Walk it; never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
+from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml). Walk it;
+never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
@@ -103,8 +104,8 @@ These were decided by the project owner. Don't change them without being asked.
 
 - **A run is one year.** One state of every table: no history, no validity years, and no
   year anywhere (not as an argument, not in `project.yaml`, not in formulas, not in the
-  log's folders). A record that needs an age carries it. `run:` is a plain list of
-  packages. Never add a year back; if many years are ever needed, each year will be a new
+  log's folders). A record that needs an age carries it. `run:` arranges the
+  packages' stages and loops. Never add a year back; if many years are ever needed, each year will be a new
   run started from the saved run before it. See `docs/concepts/entities.md#one-year`.
 - **One PR per model or feature.** It may include the small core change that feature
   needs. Core changes that alter shared design or other projects (like link naming)

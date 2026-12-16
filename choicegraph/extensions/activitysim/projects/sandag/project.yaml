@@ -37,4 +37,4 @@ options:
   pair_skims:                      # file: the skims it holds, by OMAZ and DMAZ
     maz_maz_walk.csv: [DISTWALK, walkTime]
     maz_maz_bike.csv: [BIKE_LOGSUM, BIKE_TIME]
-run: [sandag, activitysim]
+run: [activitysim]

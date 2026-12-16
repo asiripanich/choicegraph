@@ -242,11 +242,12 @@ def shadow(cg):
 
 def in_a_loop(proj, n):
     """The location step alone in a loop: nothing it reads changes between iterations."""
-    path = proj / "packages" / "work" / "package.yaml"
-    head, step = path.read_text().split("steps:\n")
-    inner = "".join(f"      {line}\n" for line in step.splitlines())
-    loop = f"  - loop:\n      name: again\n      max_iterations: {n}\n      steps:\n"
-    path.write_text(f"{head}steps:\n{loop}{inner}")
+    path = proj / "project.yaml"
+    path.write_text(
+        path.read_text().replace(
+            "run: [work]\n", f"run:\n  - loop: {{name: again, max_iterations: {n}, steps: [work]}}\n"
+        )
+    )
     return proj
 
 

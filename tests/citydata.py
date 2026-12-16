@@ -24,28 +24,34 @@ def copy_city(dest: Path, *packages: str) -> Path:
 LOOP_PACKAGE = """package: travel
 description: Workers choose how to travel to work, and the cars they drive slow the roads, until the two agree.
 steps:
-  - python: steps.make_tours
+  - stage: tours
+    python: steps.make_tours
     description: one work tour per worker
     reads: [persons]
     writes: [tours]
+  - stage: demand_supply
+    model: models/tour_mode.yaml   # demand: each tour chooses its mode
+    as: tour_mode
+  - od_matrices:                   # sum the car tours into matrices
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: steps.assign           # supply: new car times from those matrices
+    description: car time to a zone rises with the cars arriving there
+    reads: [od_matrices.demand]
+    writes: [skims.car_time]
+"""
+
+LOOP_RUN = """run:
+  - travel.tours
   - loop:
       name: demand_supply
       max_iterations: 12
       until: {demand_change: 0.05}       # stop when under 5% of trips moved
-      steps:
-        - model: models/tour_mode.yaml   # demand: each tour chooses its mode
-          as: tour_mode
-        - od_matrices:                   # sum the car tours into matrices
-            from: tours
-            mode: tour_mode
-            origin: home_zone
-            destination: dest_zone
-            period: period
-            classes: supply.yaml#classes
-        - python: steps.assign           # supply: new car times from those matrices
-          description: car time to a zone rises with the cars arriving there
-          reads: [od_matrices.demand]
-          writes: [skims.car_time]
+      steps: [travel.demand_supply]
 """
 
 LOOP_CLASSES = """# What od_matrices sums: one matrix per class and period, in vehicles.
@@ -63,6 +69,9 @@ def copy_loop(dest: Path) -> Path:
     copy_city(dest)
     travel = dest / "packages" / "travel"
     (travel / "package.yaml").write_text(LOOP_PACKAGE)
+    project = dest / "project.yaml"
+    assert "run: [travel]" in project.read_text()
+    project.write_text(project.read_text().replace("run: [travel]", LOOP_RUN.rstrip("\n")))
     (travel / "supply.yaml").write_text(LOOP_CLASSES)  # not in the city itself: tests/data's YAML are checked as specs
     with (travel / "summaries.yaml").open("a") as f:  # tour_mode is a column of tours only inside the loop
         f.write(LOOP_SUMMARIES)

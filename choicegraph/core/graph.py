@@ -34,7 +34,7 @@ from .choice import EntityChoice, ExtensionModel, compile_any, load_model
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
 from .store import relations_of
-from .runplan import make_run_plan
+from .runplan import RunPlan, make_run_plan
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, read_by
 from .extensions import find_kind, package_roots
 from .inputs import InputDecl, input_problems, need_notes, need_problems
@@ -71,6 +71,8 @@ class SystemGraph:
     name: str
     run: list[str]
     packages: list[str]
+    plan: RunPlan = field(default_factory=RunPlan)  # the steps a run runs, in order (core.runplan)
+    order_text: str = ""  # the plan on one line
     descriptions: dict[str, str] = field(default_factory=dict)
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: list[Edge] = field(default_factory=list)
@@ -91,12 +93,12 @@ class SystemGraph:
 
     @property
     def packages_in_order(self) -> list[str]:
-        """The packages as a run runs them: those of run: first, then the others."""
+        """The packages as a run runs them: those of the plan first, then the others."""
         return list(dict.fromkeys([*self.run, *self.packages]))
 
     @property
     def run_order(self) -> str:
-        return " → ".join(self.run)
+        return self.order_text or " → ".join(self.run)
 
 
 def _eid(name: str) -> str:
@@ -280,11 +282,7 @@ def _describe(
     pdecl = ProjectDecl.load(root, config)
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
-    g = SystemGraph(
-        title,
-        [p for p in pdecl.run if p in names],
-        list(names),
-    )
+    g = SystemGraph(title, [], list(names))
     decl = Declarations()
     for name in names:
         try:
@@ -292,6 +290,12 @@ def _describe(
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
     g.problems = _schema_problems(pdecl.folders, decl, names) + g.problems + decl.check()
+    try:
+        plan = make_run_plan(decl, pdecl.run, names, packages=pdecl.packages)
+    except SpecError as exc:
+        g.problems.append(str(exc))
+        plan = make_run_plan(decl, None, names, packages=pdecl.packages)  # so that the rest is still checked
+    g.plan, g.run, g.order_text = plan, plan.packages, plan.order(decl)
     g.descriptions = {n: p.description for n, p in decl.packages.items()}
 
     for e in decl.entities.values():
@@ -362,19 +366,16 @@ def _describe(
                     made.setdefault(ent, set()).update(c for c in cols if c != ALL)
 
     touched: dict[str, Touched] = {}
-    plan = make_run_plan(
-        decl, g.packages_in_order, names
-    )  # the run's steps first, then those of packages it leaves out
     for name in names:
         pkg = decl.packages.get(name)
         if pkg is None:
             continue
         for i, step in enumerate(pkg.steps):
             lp = plan.loop_of_step(name, i)
-            t = touched[_sid(name, i)] = Touched(_sid(name, i), name, lp.name if lp else None, name in g.run)
+            t = touched[_sid(name, i)] = Touched(
+                _sid(name, i), name, lp.name if lp else None, plan.position(name, i) is not None
+            )
             _add_step(g, decl, t, pkg, i, step, scans, kinds, made, aliases)
-            if i:
-                g.edge(_sid(name, i - 1), _sid(name, i), "next")
             loop = lp
             if loop is not None and _sid(name, i) in g.nodes:
                 until = f" until demand changes under {loop.demand_change:g}" if loop.demand_change else ""
@@ -410,12 +411,33 @@ def _describe(
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         g.problems += input_problems(pdecl.inputs, decl, pdecl.folders, {**pdecl.options, **(options or {})})
     g.problems = [_at_step(p, decl, names) for p in g.problems]
-    ran = [t for p in g.packages_in_order for t in touched.values() if t.package == p and t.step in g.nodes]
+    in_order = [_sid(p, i) for p, i in plan.steps]  # the run's steps in the order they run, then the rest
+    rest = [t.step for p in g.packages_in_order for t in touched.values() if t.package == p and t.step not in in_order]
+    ran = [touched[sid] for sid in [*in_order, *rest] if sid in touched and sid in g.nodes]
+    for one in (in_order, rest):  # the order the steps of one package run in
+        for a, b in zip(one, one[1:]):
+            if a.rpartition(":")[0] == b.rpartition(":")[0]:
+                g.edge(a, b, "next")
     for t in ran:
         g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
     g.touched = ran
     g.depends = dependencies(decl, ran)
+    for lp in plan.loops:  # what a loop needs to be worth repeating
+        inside = {_sid(*plan.steps[k]) for k in range(lp.first, lp.last + 1)}
+        if lp.demand_change is not None and not any(
+            decl.packages[plan.steps[k][0]].steps[plan.steps[k][1]].kind == OD_MATRICES
+            for k in range(lp.first, lp.last + 1)
+        ):
+            g.problems.append(
+                f"run: loop {lp.name}: until: demand_change measures the trips an od_matrices step sums, and no step "
+                f"in the loop is one; add one inside the loop, or take until: out"
+            )
+        if not any(d.feedback and d.src in inside and d.dst in inside for d in g.depends):
+            g.notes.append(
+                f"loop {lp.name}: no step in it writes skims or a measure that an earlier step of it reads, "
+                f"so nothing feeds back from one pass to the next"
+            )
     g.needs = needed_from_inputs(decl, ran)
     if set(names) == set(pdecl.packages):
         g.notes += need_notes(g.needs) if pdecl.inputs else []

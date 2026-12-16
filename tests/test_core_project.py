@@ -111,10 +111,10 @@ def test_run_order_must_name_loaded_packages(tmp_path):
 def test_a_run_is_one_year_so_run_is_a_list_of_packages(tmp_path):
     for old in ("{base: [travel]}", "{each_year: [travel]}"):
         (tmp_path / "project.yaml").write_text(f"packages: [travel]\nrun: {old}\n")
-        with pytest.raises(SpecError, match="a run is one year; list the packages under run:"):
+        with pytest.raises(SpecError, match="a run is a list of packages, stages and loops"):
             ProjectDecl.load(tmp_path)
     (tmp_path / "project.yaml").write_text("packages: [travel]\n")
-    assert ProjectDecl.load(tmp_path).run == ["travel"]  # left out: every package, in order
+    assert ProjectDecl.load(tmp_path).run is None  # left out: every package that has steps, in order
 
 
 def test_save_and_load_run(travel, tmp_path):

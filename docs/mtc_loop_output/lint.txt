@@ -2,6 +2,7 @@ $ choicegraph lint examples/mtc_loop
 extends activitysim/mtc
 packages/mtc: replaces 1 file of activitysim/mtc: entities.yaml
 packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: road_trips.yaml, supply.py
+mtc_loop: runs activitysim.empty_roads → loop demand_supply [activitysim: accessibility .. assignment] → activitysim.outputs
 mtc_loop: 12 notes
   - activitysim.steps[3] school_location: its kernel is given from NumPy: logsum.tour_mode_choice
   - activitysim.steps[4] workplace_location: its kernel is given from NumPy: logsum.tour_mode_choice

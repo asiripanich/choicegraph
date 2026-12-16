@@ -63,7 +63,9 @@ utilities:
 def make(tmp_path: Path, extra_project: str = "", loop: bool = False, blank: bool = False) -> Path:
     pkg = tmp_path / "packages" / "t"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [t]\nseed: 1\ndata: data.py:build\nrun: [t]\n" + extra_project)
+    # both steps in a loop of two iterations: each one starts from the tables as they were before it
+    run = "run:\n  - loop: {name: l, max_iterations: 2, steps: [t]}\n" if loop else "run: [t]\n"
+    (tmp_path / "project.yaml").write_text("packages: [t]\nseed: 1\ndata: data.py:build\n" + run + extra_project)
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     steps = ""
@@ -71,9 +73,5 @@ def make(tmp_path: Path, extra_project: str = "", loop: bool = False, blank: boo
         (pkg / "models" / f"{name}.yaml").write_text((BLANK_SPEC if blank else SPEC).format(name=name))
         (pkg / "models" / f"{name}.csv").write_text("name,index,value\nk,,1.0\n")
         steps += f"  - model: models/{name}.yaml\n"
-    if loop:  # both steps in a loop of two iterations: each one starts from the tables as they were before it
-        steps = "  - loop:\n      name: l\n      max_iterations: 2\n      steps:\n" + steps.replace(
-            "  - model", "        - model"
-        )
     (pkg / "package.yaml").write_text("package: t\nsteps:\n" + steps)
     return tmp_path

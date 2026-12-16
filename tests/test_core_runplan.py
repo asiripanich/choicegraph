@@ -21,7 +21,7 @@ def test_the_plan_lists_each_loaded_package_in_run_order_with_its_loop_span(tmp_
     assert plan.loop_of(0) is None and plan.loop_of(2) is loop and plan.loop_at(1) is loop and plan.loop_at(2) is None
     assert plan.position("travel", 2) == 2 and plan.position("travel", 9) is None
     assert plan.loop_of_step("travel", 3) is loop
-    assert list(plan.groups()) == [("travel", 0, 4)]
+    assert plan.packages == ["travel"]
 
 
 def test_a_package_the_run_leaves_out_is_not_in_the_plan_but_the_graph_shows_it(tmp_path):
@@ -29,7 +29,7 @@ def test_a_package_the_run_leaves_out_is_not_in_the_plan_but_the_graph_shows_it(
     text = (city / "project.yaml").read_text().replace("run: [travel, landuse, housing]", "run: [travel, housing]")
     (city / "project.yaml").write_text(text)
     cg = choicegraph.open(city, households=20)
-    assert [p for p, _, _ in cg.plan.groups()] == ["travel", "housing"]
+    assert cg.plan.packages == ["travel", "housing"]
     g = describe(city)
     flags = {t.package: t.in_plan for t in g.touched}
     assert flags == {"travel": True, "housing": True, "landuse": False}
@@ -74,12 +74,19 @@ def test_the_saved_plan_names_steps_by_label_and_loops_by_name(tmp_path):
     cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
     saved = runplan.saved(cg.declarations, cg.plan)
     assert saved["steps"] == ["travel:make_tours", "travel:tour_mode", "travel:od_matrices.demand", "travel:assign"]
-    assert saved["loops"] == {"demand_supply": ["travel:tour_mode", "travel:assign"]}
+    assert len(saved["stages"]) == 4
+    (loop,) = saved["loops"].values()
+    assert saved["loops"] == {"demand_supply": loop}
+    assert (loop["first"], loop["last"], loop["max_iterations"]) == ("travel:tour_mode", "travel:assign", 12)
+
+
+def _loop(first, last, n=5):
+    return {"first": first, "last": last, "max_iterations": n, "demand_change": 0.01, "keep_versions": 2}
 
 
 def test_compare_says_which_step_differs_and_ignores_what_comes_after_the_stop():
-    was = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": ["p:b", "p:c"]}}
-    same = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": ["p:b", "p:c"]}}
+    was = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
+    same = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
     assert runplan.compare(was, same, 3) is None
     moved = {"steps": ["p:a", "p:x", "p:c"], "loops": {}}
     assert runplan.compare(was, moved, 2) == "step 2 was p.b and is p.x"
@@ -88,7 +95,16 @@ def test_compare_says_which_step_differs_and_ignores_what_comes_after_the_stop()
         runplan.compare(was, {"steps": ["p:a"], "loops": {}}, 2)
         == "the run now has 1 steps before it, not 2 (p.b is gone)"
     )
-    assert runplan.compare(was, {**same, "loops": {"l": ["p:b", "p:b"]}}, 3) == "loop l changed"
+    assert runplan.compare(was, {**same, "loops": {"l": _loop("p:b", "p:b")}}, 3) == "loop l changed"
+    assert runplan.compare(was, {**same, "loops": {"l": _loop("p:b", "p:c", 9)}}, 3) == "loop l changed"
+
+
+def test_the_first_change_is_where_the_saved_and_live_plans_part():
+    was = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
+    assert runplan.first_change(was, was) is None
+    assert runplan.first_change(was, {"steps": ["p:a", "p:x", "p:c"], "loops": {}}) == 1
+    assert runplan.first_change(was, {**was, "loops": {"l": _loop("p:b", "p:c", 9)}}) == 1  # a loop's settings
+    assert runplan.first_change(was, {**was, "steps": ["p:a", "p:b", "p:c", "p:d"]}) is None  # a step added after
 
 
 def test_two_steps_of_a_package_may_not_share_a_label(tmp_path):

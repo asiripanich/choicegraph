@@ -188,6 +188,8 @@ def cmd_lint(args) -> int:
     g = describe(args.project, _packages(args.packages), _pairs(args.option, "--option"))
     _say_extends(ProjectDecl.load(args.project))
     n_models = sum(n.kind == "model" for n in g.nodes.values())
+    if g.order_text:
+        print(f"{g.name}: runs {g.order_text}")
     if g.notes:
         print(f"{g.name}: {len(g.notes)} notes")
         for n in g.notes:
@@ -532,6 +534,7 @@ def cmd_run(args) -> int:
                 if said:
                     print(f"kernels: {said}", flush=True)
             print(f"running {project.decl.name} ({mode})", flush=True)
+            print(f"run order: {project.plan.order(project.declarations)}", flush=True)
         every = parse_checkpoint(args.checkpoint, "--checkpoint") if args.checkpoint else project.decl.checkpoint
         if args.checkpoint_keep:
             every = replace(every, keep=args.checkpoint_keep)

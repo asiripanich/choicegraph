@@ -65,16 +65,18 @@ one, and it runs until the next `stage:`:
 
 ```yaml
 steps:
-  - stage: Long-term choices
+  - stage: long_term
     use: activitysim.school_location      # models/school_location.yaml
   - activitysim.workplace_location        # the bare form of the same step
-  - stage: Vehicles
+  - stage: vehicles
     use: activitysim.auto_ownership
 ```
 
-Stages only label steps: they change nothing in a run. Steps before the first
-`stage:` go by the package's name, a [loop](loops.md) is a stage of its own, and a
-package names each stage once.
+A stage name is an id: lowercase letters, digits and underscores, starting with a letter,
+once in a package. Steps before the first `stage:` form a stage named after the package.
+Project.yaml's `run:` names stages to arrange them: `run: [activitysim.long_term,
+activitysim.vehicles]`, or a [loop](loops.md) over some of them. A package that lists no
+stage in `run:` runs whole, in its own order.
 
 ## Table steps
 

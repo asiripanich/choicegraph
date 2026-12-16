@@ -56,7 +56,7 @@ def project(tmp_path, inputs=INPUTS, options="data: inputs\n  households: null",
     (tmp_path / "packages" / "base" / "entities.yaml").write_text(ENTITIES)
     (tmp_path / "packages" / "base" / "package.yaml").write_text(steps)
     (tmp_path / "packages" / "base" / "steps.py").write_text(STEPS_PY)
-    (tmp_path / "project.yaml").write_text(f"packages: [base]\nrun: [base]\nseed: 3\n{inputs}options:\n  {options}\n")
+    (tmp_path / "project.yaml").write_text(f"packages: [base]\nseed: 3\n{inputs}options:\n  {options}\n")
     folder = tmp_path / "inputs"
     folder.mkdir(exist_ok=True)
     pl.DataFrame({"TAZ": [1, 2, 3], "area": [1.0, 2.0, 3.0], "extra": [0, 0, 0]}).write_csv(folder / "zones.csv")

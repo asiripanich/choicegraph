@@ -50,13 +50,18 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
 
 def test_loop_holds_the_models_from_accessibility_to_trip_mode():
     steps = _steps(EXAMPLE)
-    loop = next(s["loop"] for s in steps if "loop" in s)
-    inside = [
-        s for s in loop["steps"][:-2]
-    ]  # the road trips and the assignment close the loop; the long-term choices open it
+    run = yaml.safe_load((EXAMPLE / "project.yaml").read_text())["run"]
+    (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
+    assert loop["steps"] == ["activitysim"]  # every stage the run does not name
+    assert [e for e in run if isinstance(e, str)] == ["activitysim.empty_roads", "activitysim.outputs"]
+    stages = [s["stage"] for s in steps if "stage" in s]
+    first = next(i for i, s in enumerate(steps) if s.get("stage") == "accessibility")
+    end = next(i for i, s in enumerate(steps) if s.get("stage") == "assignment")
+    inside = steps[first:end]  # the road trips and the assignment close the loop; the long-term choices open it
     starter = _steps(STARTER)
-    first = next(i for i, s in enumerate(starter) if s.get("use") == "activitysim.accessibility")
-    last = next(i for i, s in enumerate(starter) if s.get("od_matrices", {}).get("name") == "trip_matrices")
-    assert [_unstaged(s) for s in inside] == [_unstaged(s) for s in starter[first:last]]
+    s_first = next(i for i, s in enumerate(starter) if s.get("use") == "activitysim.accessibility")
+    s_last = next(i for i, s in enumerate(starter) if s.get("od_matrices", {}).get("name") == "trip_matrices")
+    assert [_unstaged(s) for s in inside] == [_unstaged(s) for s in starter[s_first:s_last]]
     assert steps[0]["python"] == "supply.free_flow"
-    assert loop["steps"][-1]["python"] == "supply.assign"
+    assert steps[end + 1]["python"] == "supply.assign"
+    assert stages[0] == "empty_roads" and stages[-1] == "outputs" and stages.index("assignment") == len(stages) - 2

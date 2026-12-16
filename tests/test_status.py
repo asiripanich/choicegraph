@@ -54,6 +54,23 @@ def test_an_edited_coefficient_file_and_entities_are_seen(run):
     assert stale(proj, folder)["make_tours"].startswith("declarations changed")
 
 
+def test_a_changed_run_order_makes_every_step_from_there_stale(tmp_path):
+    proj = copy_city(tmp_path / "city", "travel", "landuse", "housing")
+    p = choicegraph.open(proj, households=30)
+    p.simulate()
+    p.save(tmp_path / "run")
+    folder = tmp_path / "run"
+    text = (proj / "project.yaml").read_text()
+    (proj / "project.yaml").write_text(
+        text.replace("run: [travel, landuse, housing]", "run: [travel, housing, landuse]")
+    )
+    got = stale(proj, folder)
+    assert "make_tours" not in got and "tour_mode" not in got
+    first = status(folder, proj).stale[0]
+    assert first.own and first.reason == "run order changed here"
+    assert all(r.startswith("after ") for s, r in got.items() if s != first.step)
+
+
 def test_run_from_a_run_starts_at_the_latest_checkpoint_before_the_first_stale_step(tmp_path, capsys):
     proj = copy_city(tmp_path / "city")
     run = tmp_path / "run"

@@ -3,11 +3,13 @@
 import numpy as np
 import polars as pl
 import pytest
+import yaml
 from polars.testing import assert_frame_equal
 
 import choicegraph
 from citydata import copy_city, copy_loop
-from choicegraph.core.decl import load_package
+from choicegraph.core.decl import Declarations, load_package
+from choicegraph.core.runplan import make_run_plan, parse_run
 from choicegraph.core.graph import describe
 from choicegraph.core.matrices import Cells, Msa, OdMatrices, sum_trips
 from choicegraph.core.project import load
@@ -127,24 +129,32 @@ def test_msa_and_scaled_match_dense_arithmetic_with_cells_on_one_side_only():
 
 # ------------------------------------------------------------------ the travel loop
 
-LOOP = """  - loop:
+STEPS = """  - stage: demand_supply
+    model: models/tour_mode.yaml
+  - od_matrices:
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: steps.assign
+    reads: [od_matrices.demand]
+    skims: [car_time]
+    writes: [skims.car_time]
+"""
+
+RUN = """run:
+  - travel.travel
+  - loop:
       name: demand_supply
       max_iterations: {n}
-      until: {{demand_change: 0.01}}{keep}
-      steps:
-        - model: models/tour_mode.yaml
-        - od_matrices:
-            from: tours
-            mode: tour_mode
-            origin: home_zone
-            destination: dest_zone
-            period: period
-            classes: supply.yaml#classes
-        - python: steps.assign
-          reads: [od_matrices.demand]
-          skims: [car_time]
-          writes: [skims.car_time]
+{until}{keep}      steps: [travel.demand_supply]
+  - travel.summary
 """
+
+UNTIL = "      until: {demand_change: 0.01}\n"
+
 
 SUPPLY = """classes:
   car: {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}, pce: 1}
@@ -163,7 +173,9 @@ def assign(step):
 """
 
 
-def project(tmp_path, n=6, time="np.full((25, 25), 5 + cars / 4)", keep="", step=None):
+def project(tmp_path, n=6, time="np.full((25, 25), 5 + cars / 4)", keep="", step=None, until=True):
+    """The city's travel package with its tour mode step, a matrices step and an assignment step in a loop of
+    run: (`step`: those steps as YAML, outside a loop instead)."""
     proj = tmp_path / "proj"
     copy_city(proj)
     pkg = proj / "packages" / "travel"
@@ -171,10 +183,15 @@ def project(tmp_path, n=6, time="np.full((25, 25), 5 + cars / 4)", keep="", step
     (pkg / "steps.py").write_text(code + ASSIGN.replace("{time}", time))
     (pkg / "supply.yaml").write_text(SUPPLY)
     text = (pkg / "package.yaml").read_text()
-    loop = step or LOOP.format(n=n, keep=keep)
-    (pkg / "package.yaml").write_text(text.replace("  - model: models/tour_mode.yaml\n", loop))
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
+    text = text.replace("  - model: models/tour_mode.yaml\n", step or STEPS)
+    if step is None:
+        text = text.replace(
+            "  - python: steps.accessibility\n", "  - stage: summary\n    python: steps.accessibility\n"
+        )
+        y = (proj / "project.yaml").read_text()
+        run = RUN.format(n=n, until=UNTIL if until else "", keep=keep).rstrip("\n")
+        (proj / "project.yaml").write_text(y.replace("run: [travel]", run))
+    (pkg / "package.yaml").write_text(text)
     return proj
 
 
@@ -221,8 +238,9 @@ def test_skims_that_do_not_move_stop_the_loop_on_the_second_iteration(tmp_path):
 
 
 def test_without_until_the_loop_runs_every_iteration_and_keeps_all_versions(tmp_path):
-    loop = LOOP.format(n=3, keep="\n      keep_versions: all").replace("      until: {demand_change: 0.01}\n", "")
-    cg = choicegraph.open(project(tmp_path, step=loop), households=100, run_dir=tmp_path / "run")
+    cg = choicegraph.open(
+        project(tmp_path, n=3, keep="      keep_versions: all\n", until=False), households=100, run_dir=tmp_path / "run"
+    )
     cg.run("travel")
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
     assert len(cg.world.skim_catalog.versions()) == 3
@@ -293,28 +311,46 @@ def package(tmp_path, steps: str):
     return pkg
 
 
-LOOP_ONLY = """  - python: steps.a
+STEPS_ONLY = """  - python: steps.a
     reads: []
     writes: []
-  - loop:
-      name: l
-      max_iterations: 3
-      steps:
-        - python: steps.b
-          reads: []
-          writes: []
-        - od_matrices: {from: tours, origin: o, destination: d, period: {outbound: s, return: e}, classes: {all: {}}}
+  - stage: l
+    python: steps.b
+    reads: []
+    writes: []
+  - od_matrices: {from: tours, origin: o, destination: d, period: {outbound: s, return: e}, classes: {all: {}}}
+"""
+
+RUN_ONLY = """- p.p
+- loop:
+    name: l
+    max_iterations: 3
+    steps: [p.l]
 """
 
 
-def test_a_loop_flattens_into_the_step_list(tmp_path):
-    pkg = load_package(package(tmp_path, LOOP_ONLY))
+def plan_of(tmp_path, run: str = RUN_ONLY, steps: str = STEPS_ONLY):
+    pkg = load_package(package(tmp_path, steps))
+    decl = Declarations()
+    decl.add(pkg)
+    return pkg, make_run_plan(decl, parse_run(yaml.safe_load(run)))
+
+
+def test_a_loop_of_run_is_a_span_of_the_plan(tmp_path):
+    pkg, plan = plan_of(tmp_path)
     assert [s.label for s in pkg.steps] == ["a", "b", "od_matrices.demand"]
-    (loop,) = pkg.loops
+    assert plan.steps == [("p", 0), ("p", 1), ("p", 2)] and plan.stages == ["p", "l", "l"]
+    (loop,) = plan.loops
     assert (loop.first, loop.last, loop.max_iterations, loop.demand_change, loop.keep_versions) == (1, 2, 3, None, 2)
-    assert pkg.loop_at(1) is loop and pkg.loop_at(0) is None
+    assert plan.loop_at(1) is loop and plan.loop_at(0) is None and plan.loop_of(2) is loop
     assert pkg.steps[2].options["legs"] == [("o", "d", "s"), ("d", "o", "e")]
-    assert pkg.steps[1].stage == "l" and "loop" not in pkg.steps[0].options  # which loop a step is in is the plan's
+    assert pkg.steps[1].stage == "l" and "loop" not in pkg.steps[0].options
+
+
+def test_a_loop_in_a_package_says_to_move_it_to_run(tmp_path):
+    text = "  - loop:\n      name: l\n      max_iterations: 2\n      steps:\n        - python: steps.b\n"
+    with pytest.raises(SpecError, match="loop: is not part of a package; put it in project.yaml, under run:"):
+        load_package(package(tmp_path, text))
 
 
 def test_classes_come_from_a_file_and_skip_other_tables(tmp_path):
@@ -334,9 +370,9 @@ def test_the_grammar_rejects_bad_settings(tmp_path):
         "every: 2": r"unknown keys \['every'\]",
     }
     for setting, error in cases.items():
-        text = LOOP_ONLY.replace("max_iterations: 3", f"max_iterations: 3\n      {setting}")
+        text = RUN_ONLY.replace("max_iterations: 3", f"max_iterations: 3\n    {setting}")
         with pytest.raises(SpecError, match=error):
-            load_package(package(tmp_path, text))
+            parse_run(yaml.safe_load(text))
     od = {
         "classes: {all: {modes: [car]}}": "class all lists modes; name the mode model with mode:",
         "classes: {all: {modes: [car], occupancy: {bus: 2}}}, mode: m": "occupancy: maps some of its modes",
@@ -347,7 +383,7 @@ def test_the_grammar_rejects_bad_settings(tmp_path):
         "classes: []": "maps each class to its modes",
     }
     for setting, error in od.items():
-        text = LOOP_ONLY.replace("classes: {all: {}}", setting)
+        text = STEPS_ONLY.replace("classes: {all: {}}", setting)
         with pytest.raises(SpecError, match=error):
             load_package(package(tmp_path, text))
     others = {
@@ -356,25 +392,49 @@ def test_the_grammar_rejects_bad_settings(tmp_path):
         ("from: tours", "from: tours, table: x"): r"unknown keys \['table'\]",
         ("from: tours", "from: [tours]"): "from: names one table",
         ("od_matrices: {", "od_matrices: {name: my-demand, "): "must be a plain name",
-        ("        - od_matrices", "        - as: x\n          od_matrices"): "holds its settings inside",
-        ("      name: l\n", ""): "a loop needs a name:",
-        ("max_iterations: 3", "max_iterations: 0"): "max_iterations: must be a whole number",
-        (
-            "        - python: steps.b",
-            "        - loop: {name: inner}\n        - python: steps.b",
-        ): "cannot hold another loop",
-        ("  - loop:\n", "  - description: x\n    loop:\n"): "holds only loop:",
+        ("  - od_matrices", "  - as: x\n    od_matrices"): "holds its settings inside",
     }
     for (old, new), error in others.items():
-        assert old in LOOP_ONLY, old
+        assert old in STEPS_ONLY, old
         with pytest.raises(SpecError, match=error):
-            load_package(package(tmp_path, LOOP_ONLY.replace(old, new)))
+            load_package(package(tmp_path, STEPS_ONLY.replace(old, new)))
+    in_run = {
+        ("    name: l\n", ""): "a loop needs a name:",
+        ("max_iterations: 3", "max_iterations: 0"): "max_iterations: must be a whole number",
+        ("steps: [p.l]", "steps: [p.l, {loop: {name: inner}}]"): "cannot hold another loop",
+        ("steps: [p.l]", "steps: []"): "steps: lists the packages and stages it repeats",
+        ("- p.p\n", "- p.p\n- description: x\n  loop: {name: z}\n"): "an entry is a package, package.stage or loop:",
+    }
+    for (old, new), error in in_run.items():
+        assert old in RUN_ONLY, old
+        with pytest.raises(SpecError, match=error):
+            parse_run(yaml.safe_load(RUN_ONLY.replace(old, new)))
 
 
-def test_two_loops_need_two_names(tmp_path):
-    second = LOOP_ONLY.split("  - loop:")[1]
+def test_two_loops_need_two_names():
+    second = RUN_ONLY.split("- loop:")[1]
     with pytest.raises(SpecError, match="two loops are named 'l'"):
-        load_package(package(tmp_path, LOOP_ONLY + "  - loop:" + second))
+        parse_run(yaml.safe_load(RUN_ONLY + "- loop:" + second))
+
+
+def test_run_entries_are_checked_against_the_stages_of_the_packages(tmp_path):
+    cases = {
+        "- p.p\n- p.p\n": "p.p is named twice",
+        "- p\n- p\n": "p is named twice",
+        "- p.nosuch\n": "package p has no stage 'nosuch'",
+    }
+    for run, error in cases.items():
+        with pytest.raises(SpecError, match=error):
+            plan_of(tmp_path, run)
+
+
+def test_the_rest_of_a_package_runs_where_the_bare_name_stands(tmp_path):
+    pkg, plan = plan_of(tmp_path, "- p.l\n- p\n")  # p.l first, then the rest: the stage p
+    assert plan.steps == [("p", 1), ("p", 2), ("p", 0)] and plan.stages == ["l", "l", "p"]
+    _, whole = plan_of(tmp_path, "- p\n")
+    assert whole.steps == [("p", 0), ("p", 1), ("p", 2)]
+    with pytest.raises(SpecError, match="every stage of p is named elsewhere"):
+        plan_of(tmp_path, "- p.p\n- p.l\n- p\n")
 
 
 def test_a_streamed_loop_keeps_the_final_iteration_on_disk(tmp_path):
@@ -437,28 +497,29 @@ def test_the_travel_loop_settles(tmp_path):
 
 MAKES_TOURS = """package: travel
 steps:
-  - loop:
-      name: demand_supply
-      max_iterations: {n}
-      steps:
-        - python: steps.make_tours
-          reads: [persons]
-          skims: [car_time]
-          writes: [tours]
-        - model: models/tour_mode.yaml
-          as: tour_mode
-        - od_matrices:
-            from: tours
-            mode: tour_mode
-            origin: home_zone
-            destination: dest_zone
-            period: period
-            classes: supply.yaml#classes
-        - python: steps.assign
-          reads: [od_matrices.demand]
-          skims: [car_time]
-          writes: [skims.car_time]
+  - stage: demand_supply
+    python: steps.make_tours
+    reads: [persons]
+    skims: [car_time]
+    writes: [tours]
+  - model: models/tour_mode.yaml
+    as: tour_mode
+  - od_matrices:
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: steps.assign
+    reads: [od_matrices.demand]
+    skims: [car_time]
+    writes: [skims.car_time]
 """
+
+LOOP_ALL = (
+    "run:\n  - loop:\n      name: demand_supply\n      max_iterations: {n}\n      steps: [travel.demand_supply]\n"
+)
 
 # fewer people travel as the car times rise: the second and later iterations make fewer tours
 FEWER = """
@@ -477,7 +538,9 @@ def make_tours(step):
 def tours_in_loop(tmp_path, n, time, code=""):
     proj = project(tmp_path, time=time)
     pkg = proj / "packages" / "travel"
-    (pkg / "package.yaml").write_text(MAKES_TOURS.format(n=n))
+    (pkg / "package.yaml").write_text(MAKES_TOURS)
+    y = (proj / "project.yaml").read_text()
+    (proj / "project.yaml").write_text(y[: y.index("run:")] + LOOP_ALL.format(n=n))  # run: is the last key
     (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + code)
     cg = choicegraph.open(proj, households=200, run_dir=tmp_path / "run")
     cg.run("travel")
@@ -511,12 +574,13 @@ def test_rows_an_earlier_iteration_made_are_gone(tmp_path):
 SCHEDULING = """package: travel
 steps:
   - model: models/work_schedule.yaml
-  - loop:
-      name: again
-      max_iterations: {n}
-      steps:
-        - model: models/other_schedule.yaml
+  - stage: again
+    model: models/other_schedule.yaml
 """
+
+AGAIN = (
+    "run:\n  - travel.travel\n  - loop:\n      name: again\n      max_iterations: {n}\n      steps: [travel.again]\n"
+)
 
 
 def test_time_windows_start_each_iteration_as_they_stood_before_the_loop(tmp_path):
@@ -525,7 +589,9 @@ def test_time_windows_start_each_iteration_as_they_stood_before_the_loop(tmp_pat
     runs = []
     for n in (1, 3):
         root = make(tmp_path / str(n))
-        (root / "packages" / "travel" / "package.yaml").write_text(SCHEDULING.format(n=n))
+        (root / "packages" / "travel" / "package.yaml").write_text(SCHEDULING)
+        yaml_path = root / "project.yaml"
+        yaml_path.write_text(yaml_path.read_text().replace("run: [travel]", AGAIN.format(n=n).rstrip("\n")))
         cg = choicegraph.open(root)
         cg.simulate()
         runs.append(cg)
@@ -550,10 +616,13 @@ def once(step):
 """
     )
     text = (pkg / "package.yaml").read_text()
-    at = "        - model: models/tour_mode.yaml\n"
+    at = "  - stage: demand_supply\n    model: models/tour_mode.yaml\n"
     assert at in text
     (pkg / "package.yaml").write_text(
-        text.replace(at, "        - python: steps.once\n          reads: []\n          writes: [log]\n" + at)
+        text.replace(
+            at,
+            "  - stage: demand_supply\n    python: steps.once\n    reads: []\n    writes: [log]\n  - model: models/tour_mode.yaml\n",
+        )
     )
     cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
     if stream:

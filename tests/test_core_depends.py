@@ -1,6 +1,7 @@
 """Step dependencies (core/depends.py) and the stages steps belong to (stage:)."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -57,20 +58,30 @@ def travel(tmp_path, old, new):
     return proj
 
 
-LOOP = """  - loop:
-      name: supply
-      max_iterations: 3
-      steps:
-        - model: models/tour_mode.yaml
-        - od_matrices: {from: tours, mode: tour_mode, origin: home_zone, destination: dest_zone, classes: supply.yaml#classes}
-        - python: steps.assign
-          reads: [od_matrices.demand]
-          writes: [skims.car_time]
+LOOP = """  - stage: supply
+    model: models/tour_mode.yaml
+  - od_matrices: {from: tours, mode: tour_mode, origin: home_zone, destination: dest_zone, classes: supply.yaml#classes}
+  - python: steps.assign
+    reads: [od_matrices.demand]
+    writes: [skims.car_time]
+"""
+RUN = """run:
+  - travel.travel
+  - loop: {name: supply, max_iterations: 3, steps: [travel.supply]}
+  - travel.after_supply
 """
 
 
-def test_a_loop_feeds_its_skims_back_and_is_a_stage(tmp_path):
+def test_a_loop_feeds_its_skims_back(tmp_path):
     proj = travel(tmp_path, "  - model: models/tour_mode.yaml\n", LOOP)
+    pkg = proj / "packages" / "travel" / "package.yaml"
+    pkg.write_text(
+        pkg.read_text().replace(
+            "  - python: steps.accessibility\n", "  - stage: after_supply\n    python: steps.accessibility\n"
+        )
+    )
+    path = proj / "project.yaml"
+    path.write_text(re.sub(r"^run: .*\n", RUN, path.read_text(), flags=re.M))
     (proj / "packages" / "travel" / "supply.yaml").write_text("classes: {all: {}}\n")
     with open(proj / "packages" / "travel" / "steps.py", "a") as f:
         f.write("\n\ndef assign(step):\n    step.matrices('demand')\n")
@@ -86,7 +97,7 @@ def test_a_loop_feeds_its_skims_back_and_is_a_stage(tmp_path):
         "tour_mode": "supply",
         "od_matrices.demand": "supply",
         "assign": "supply",
-        "accessibility": "after supply",
+        "accessibility": "after_supply",
     }
 
 
@@ -101,21 +112,17 @@ def package(tmp_path, *stages):
 
 
 def test_a_stage_runs_until_the_next_one(tmp_path):
-    steps = package(tmp_path, None, "Long-term choices", None, "Trips", None).steps
-    assert [s.stage for s in steps] == ["p", "Long-term choices", "Long-term choices", "Trips", "Trips"]
+    steps = package(tmp_path, None, "long_term", None, "trips", None).steps
+    assert [s.stage for s in steps] == ["p", "long_term", "long_term", "trips", "trips"]
     assert all("stage" not in s.options for s in steps)
 
 
 def test_bad_stages_are_refused(tmp_path):
-    with pytest.raises(SpecError, match=r"steps\[2\]: two stages are named 'Trips'"):
-        package(tmp_path, "Trips", "Tours", "Trips")
-    for bad in ("", 3):
+    with pytest.raises(SpecError, match=r"steps\[2\]: two stages are named 'trips'"):
+        package(tmp_path, "trips", "tours", "trips")
+    for bad in ("", 3, "Long-term choices"):
         with pytest.raises(SpecError, match="stage: is a name"):
             package(tmp_path, bad)
-    inner = LOOP.replace("- model: models/tour_mode.yaml", "- stage: Modes\n          model: models/tour_mode.yaml")
-    proj = travel(tmp_path, "  - model: models/tour_mode.yaml\n", inner)
-    with pytest.raises(SpecError, match="a loop is one stage, named after the loop"):
-        load_package(proj / "packages" / "travel")
 
 
 @pytest.mark.slow
@@ -134,4 +141,4 @@ def test_mtc_dependencies_and_stages():
         assert "tours.destination" in every[model, "trip_destination"]
     order = {n.label: n.order for n in g.nodes.values()}
     assert all(order[a] < order[b] for a, b in every)  # one run: nothing feeds back
-    assert len({n.stage for n in g.nodes.values() if n.order}) == 10
+    assert len({n.stage for n in g.nodes.values() if n.order}) == 11  # the starter's ten and outputs
