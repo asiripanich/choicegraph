@@ -112,7 +112,7 @@ constants:
 $ choicegraph run . --scenario free_bus
 ```
 
-writes `outputs/free_bus/`. Because random draws are keyed to each chooser, a
+writes `runs/free_bus/`. Because random draws are keyed to each chooser, a
 chooser whose options didn't change makes the same choice in every scenario. A
 scenario key that names no constant, file or coefficient is an error, because it
 would change nothing.

@@ -115,7 +115,7 @@ setup (an ActivitySim download and one 11 MB road network script); then:
 
 ```
 uv sync --extra aequilibrae                       # Linux or Windows
-uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
+uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_loop
 ```
 
 ## The command line

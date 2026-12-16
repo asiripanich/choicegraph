@@ -8,8 +8,8 @@ method: monte_carlo   # draws as ActivitySim does, so runs compare with its own;
 data: inputs.py:build
 skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
-  data_dir: prototype_mtc/data   # land_use, households, persons (.parquet or .csv) and skims.omx
-  skim_store: skims              # float32 skim store, made from skims.omx on first run
+  data_dir: inputs               # land_use, households, persons (.parquet or .csv) and skims.omx
+  skim_store: inputs/skims/base  # float32 skim store, made from skims.omx on first run
   households: null               # null: all; or a random 1000 or 10%, or ids: [12, 15]
   alternatives:                  # ActivitySim's alternatives files, each read into the table it names
     vehicle_types: packages/activitysim/models/vehicle_type_data.csv                      # from prototype_mtc_extended

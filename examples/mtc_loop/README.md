@@ -9,8 +9,8 @@ so the models, specs and coefficients are the starter's.
 ```bash
 uv sync --extra aequilibrae                       # Linux or Windows; AequilibraE has no macOS wheels
 activitysim create -e prototype_mtc -d /tmp/asim  # the example's data (ActivitySim's own installer)
-uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/network/links.parquet   # 11 MB, once
-uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
+uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/inputs/network/links.parquet   # 11 MB, once
+uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_loop
 ```
 
 It takes under a minute on 4 cores once its kernels are compiled, and peaks under 1 GB. The

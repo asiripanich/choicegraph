@@ -46,7 +46,7 @@ anything done to them there carry over):
 
 | file | change |
 | --- | --- |
-| `project.yaml` | the `data_dir`, `links` and `skim_store` options point into `WORK`; no `log:` (household 72220 is the 25-zone example's) |
+| `project.yaml` | the `data_dir`, `links` and `skim_store` options point into `WORK` (the defaults are `inputs/`, `inputs/network/links.parquet` and `inputs/skims/base`); no `log:` (household 72220 is the 25-zone example's) |
 | `packages/activitysim/package.yaml` | the assignment's `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic), and the loop stops at `--passes` |
 
 The 25-zone example scales its traffic by 120 to fill its roads. Here the sample stands for

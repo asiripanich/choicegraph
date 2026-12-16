@@ -8,8 +8,8 @@ method: monte_carlo   # draws as ActivitySim does, so runs compare with its own;
 data: inputs.py:build
 skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}   # inputs.py makes both on first run, from the files below; docs/two-zone.md
 options:
-  data_dir: sandag-abm3-example/data   # land_use.csv, households.csv, persons.csv and the skim files
-  skim_store: skims                # folder of the skims, between large zones (TAZs) and pairs of small ones (MAZs)
+  data_dir: inputs                # land_use.csv, households.csv, persons.csv and the skim files
+  skim_store: inputs/skims/base    # folder of the skims, between large zones (TAZs) and pairs of small ones (MAZs)
   households: null                 # null: all; a number: the first n households; a CSV or parquet
                                    # file with a household_id column: those households
   # The skims are between 385 large zones (TAZs), with walk and bike values between pairs of
