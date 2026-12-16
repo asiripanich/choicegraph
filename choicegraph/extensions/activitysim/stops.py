@@ -2,10 +2,12 @@
 
 A trip's destination model reads where the trip starts, and an intermediate trip
 starts where the stop before it ended. So the kind chooses in rounds, in ascending
-order of the round column (trip_num): each round prepares the choosers afresh, runs
-the project's spec on that round's trips, sets their link (destination) to the
-chosen zone, and sets the next trip of the same leg (the same tour and direction,
-round + 1) to start there. The step's with: names the columns:
+order of the round column (trip_num): each round prepares that round's trips, runs
+the project's spec on them, and sets the next trip of the same leg (the same tour and
+direction, round + 1) to start at the chosen zone. The rounds work on one frame of the
+trips, so the table is built once, and the derived columns that read the origin are worked
+out again for each round's trips; the links (destination, and the next trip's origin) are
+written once, after the last round. The step's with: names the columns:
 
     with: {round: trip_num, leg: [tour, direction], next: origin}
 
@@ -17,9 +19,13 @@ starts from where it started, and its id is listed in the step's failed column
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Any
+
 import numpy as np
 import polars as pl
 
+from choicegraph.core import expr as cexpr
 from choicegraph.core.choice import ChoiceResult, run_named
 from choicegraph.core.extensions import Kind
 from choicegraph.core.rounds import combine
@@ -28,7 +34,36 @@ from choicegraph.spec import SpecError
 _KEYS = {"round", "leg", "next"}
 
 
-def stops(step, model, compiled):
+@dataclass
+class Plan:
+    """What the step's with: and links say, checked once."""
+
+    where: str
+    chooser: str
+    key: str
+    out_link: Any
+    next_link: Any
+    entity: str
+    leg: list[str]
+    rnd: str
+
+
+@dataclass
+class Stops:
+    """What a run of rounds chose, not yet written anywhere.
+
+    parts: each round's result (stops that found no zone left out); failed: their keys;
+    zones: (trip keys, zones) to link as the trips' destinations; starts: (trip keys,
+    zones) to link as the trips' origins, one row per trip that follows a stop."""
+
+    parts: list[ChoiceResult]
+    failed: np.ndarray
+    zones: tuple[np.ndarray, np.ndarray]
+    starts: pl.DataFrame
+
+
+def plan(step, model, compiled) -> Plan:
+    """Check the step's with: and links; ready the compiled model for stops that find no zone."""
     where = f"{model.name} (kind activitysim.stops)"
     opts = step.step.options.get("with") or {}
     if set(opts) != _KEYS:
@@ -43,7 +78,6 @@ def stops(step, model, compiled):
         raise SpecError(f"{where}: names no link: for the chosen zone (e.g. destination)")
     decl = step.project.declarations
     chooser = model.choosers
-    key = decl.entities[chooser].key
     out_link, next_link = decl.link(chooser, link_name), decl.link(chooser, str(opts["next"]))
     for name, link in ((link_name, out_link), (opts["next"], next_link)):
         if link is None:
@@ -51,23 +85,54 @@ def stops(step, model, compiled):
     entity = model.alternatives_from
     if entity not in decl.entities:
         raise SpecError(f"{where}: the spec's alternatives_from must be a table (e.g. zones)")
-    leg = [str(c) for c in (opts["leg"] if isinstance(opts["leg"], list) else [opts["leg"]])]
-    rnd = str(opts["round"])
     compiled.allow_stranded = True  # a stop with no zone available fails
     for sub in compiled.submodels.values():
         sub.allow_stranded = True  # a leg with no mode available: logsum -inf
+    leg = [str(c) for c in (opts["leg"] if isinstance(opts["leg"], list) else [opts["leg"]])]
+    return Plan(where, chooser, decl.entities[chooser].key, out_link, next_link, entity, leg, str(opts["round"]))
 
-    everyone = step.table(chooser)
-    missing = [c for c in [rnd, *leg] if c not in everyone.columns]
+
+def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozenset[str] = frozenset()) -> Stops:
+    """Choose the stops of `rows`, round by round, each starting where the one before ended.
+
+    rows: the trips taking part, as the project's table has them, except for the columns
+    named in `changed` (what an earlier try set in them). The world is not written to, so
+    the table views are built once, not after each round: the only column a round changes
+    for the next is the origin, kept here, and only the round's own rows are prepared. The
+    derived columns that read a changed column or the origin are worked out again."""
+    missing = [c for c in [p.rnd, *p.leg] if c not in rows.columns]
     if missing:
-        raise SpecError(f"{where}: with: names {missing}, which {chooser} lacks")
-    order = everyone.select(key, rnd, *leg)
-    parts, failed = [], []
-    for r in sorted(order[rnd].drop_nulls().unique().to_list()):
-        snap = step.snapshot  # what the rounds before set
-        choosers = step.choosers(model).filter(pl.col(rnd) == r)
-        data = snap.context(chooser, choosers=choosers, table=step.table)
-        res = run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, entity=entity)
+        raise SpecError(f"{p.where}: with: names {missing}, which {p.chooser} lacks")
+    key, nxt_name = p.key, p.next_link.name
+    order = rows.select(pl.col(key).cast(pl.Int64), p.rnd, *p.leg)
+    snap = step.snapshot
+    seen: dict[str, pl.DataFrame] = {}  # the other tables, which no round changes
+
+    def others(name: str) -> pl.DataFrame:
+        if name not in seen:
+            seen[name] = step.table(name)
+        return seen[name]
+
+    stale = {True: _reading(step, p, changed | {nxt_name}), False: _reading(step, p, changed)}
+    parts: list[ChoiceResult] = []
+    failed: list[np.ndarray] = []
+    zones: list[tuple[np.ndarray, np.ndarray]] = []
+    starts: list[pl.DataFrame] = []
+    for r in sorted(order[p.rnd].drop_nulls().unique().to_list()):
+        mine = rows.filter(pl.col(p.rnd) == r)
+        if starts:  # where the stops before it ended
+            at = pl.concat(starts).rename({key: "_k"})
+            mine = (
+                mine.join(at, left_on=pl.col(key).cast(pl.Int64), right_on="_k", how="left", maintain_order="left")
+                .with_columns(pl.coalesce(pl.col("_at").cast(mine.schema[nxt_name]), pl.col(nxt_name)).alias(nxt_name))
+                .drop("_at")
+            )
+        mine = _derive(step, p, mine, stale[bool(starts)], snap)
+        choosers = step.choosers(model, mine)
+        data = snap.context(
+            p.chooser, choosers=choosers, table=lambda name, mine=mine: others(name) if name != p.chooser else mine
+        )
+        res = run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, entity=p.entity)
         if len(res.keys) == 0:
             continue
         ok = res.prob > 0
@@ -76,23 +141,83 @@ def stops(step, model, compiled):
             bad = res.keys[~ok]
             failed.append(bad)
             res = _subset(res, ok)
-            starts = choosers.filter(pl.col(key).cast(pl.Int64).is_in(pl.Series(bad, dtype=pl.Int64).implode())).select(
-                pl.col(key).cast(pl.Int64).alias("_k"), pl.col(next_link.name).cast(pl.Int64).alias("_at")
+            begun = choosers.filter(pl.col(key).cast(pl.Int64).is_in(pl.Series(bad, dtype=pl.Int64).implode())).select(
+                pl.col(key).cast(pl.Int64).alias("_k"), pl.col(nxt_name).cast(pl.Int64).alias("_at")
             )
-            ended = pl.concat([ended, starts])
+            ended = pl.concat([ended, begun])
         if len(res.keys):
-            step.world.link(out_link.id, res.keys, res.options, step.year)
-        nxt = (
-            order.with_columns(pl.col(key).cast(pl.Int64))
-            .join(ended.rename({"_k": key}), on=key, how="inner")
-            .select(*leg, pl.col(rnd) + 1, "_at")
-            .join(order, on=[*leg, rnd], how="inner")
+            zones.append((res.keys, res.options))
+        follow = (
+            order.join(ended.rename({"_k": key}), on=key, how="inner")
+            .select(*p.leg, pl.col(p.rnd) + 1, "_at")
+            .join(order, on=[*p.leg, p.rnd], how="inner")
+            .select(key, "_at")
         )
-        if nxt.height:
-            step.world.link(next_link.id, nxt[key].to_numpy(), nxt["_at"].to_numpy(), step.year)
+        starts.append(follow)
         parts.append(res)
-    _mark_failed(step, chooser, key, np.concatenate(failed) if failed else np.array([], dtype=np.int64))
-    return combine(parts, model, alternatives=entity)
+    cat = lambda xs, i: np.concatenate([x[i] for x in xs]) if xs else np.array([], dtype=np.int64)  # noqa: E731
+    return Stops(
+        parts,
+        np.concatenate(failed) if failed else np.array([], dtype=np.int64),
+        (cat(zones, 0), cat(zones, 1)),
+        pl.concat(starts) if starts else pl.DataFrame(schema={key: pl.Int64, "_at": pl.Int64}),
+    )
+
+
+def _reading(step, p: Plan, columns: frozenset[str] | set[str]) -> dict[str, Any]:
+    """The chooser's derived columns that read any of `columns`, directly or through other
+    derived columns, as parsed formulas."""
+    derived = step.project.declarations.entities[p.chooser].derived
+    trees = {n: cexpr.parse(src, f"{p.chooser}.{n}") for n, src in derived.items()}
+    hit: dict[str, Any] = {}
+    grew = True
+    while grew:
+        grew = False
+        for n, tree in trees.items():
+            reads = cexpr.names(tree) | {q.split(".")[0] for q in cexpr.paths(tree)}
+            if n not in hit and reads & (set(columns) | set(hit)):
+                if cexpr.aggregates(tree):
+                    raise SpecError(
+                        f"{p.where}: {p.chooser}.{n} counts or sums other rows and reads "
+                        f"{sorted(reads & (set(columns) | set(hit)))}, which change from round to round; "
+                        f"derive it from the chooser's own columns and links"
+                    )
+                hit[n], grew = tree, True
+    return hit
+
+
+def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap) -> pl.DataFrame:
+    """The derived columns in `stale` worked out again over the rows of df."""
+    skims = step.project.world.skims_for(step.year)
+    pending = dict(stale)
+    while pending:
+        ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]
+        if not ready:
+            raise SpecError(f"{p.where}: derived columns {sorted(pending)} read each other in a loop")
+        for n in ready:
+            tree = pending.pop(n)
+            paths = sorted(cexpr.paths(tree))
+            for path in paths:
+                df = df.with_columns(snap.path_values(p.chooser, df, path, step.table).alias(path))
+            df = df.with_columns(cexpr.to_polars(tree, step.year, skims).alias(n)).drop(paths)
+    return df
+
+
+def write(step, p: Plan, out: Stops) -> None:
+    """Link the chosen zones and the next trips' origins, once for all the rounds."""
+    if len(out.zones[0]):
+        step.world.link(p.out_link.id, *out.zones, step.year)
+    if out.starts.height:
+        step.world.link(p.next_link.id, out.starts[p.key].to_numpy(), out.starts["_at"].to_numpy(), step.year)
+
+
+def stops(step, model, compiled):
+    p = plan(step, model, compiled)
+    everyone = step.table(p.chooser)
+    out = choose(step, model, compiled, p, everyone)
+    write(step, p, out)
+    _mark_failed(step, p.chooser, p.key, out.failed)
+    return combine(out.parts, model, alternatives=p.entity)
 
 
 def writes(model, options) -> dict[str, list[str]]:

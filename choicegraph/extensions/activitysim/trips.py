@@ -17,15 +17,16 @@ choices go in the choice log as <model>.retry<n>.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import polars as pl
 
 from choicegraph.core.choice import ChoiceResult, run_named
 from choicegraph.core.project import StepContext
+from choicegraph.core.rounds import combine
+from choicegraph.extensions.activitysim.stops import choose as stops_choose
+from choicegraph.extensions.activitysim.stops import plan as stops_plan
 from choicegraph.spec import SpecError
-
-from choicegraph.extensions.activitysim.stops import stops
 
 TRIPS = "trips"
 _KEYS = {"purpose", "destination", "max_iterations"}
@@ -58,15 +59,35 @@ def trip_purpose_and_destination(ctx) -> None:
     if "failed" not in decl.entities[TRIPS].attrs:
         return  # the stops step would have stopped had any failed
 
+    # The tries run on a frame of the legs that failed, as the tries before left them, and
+    # the world is written once, after the last: every write drops the views of the whole
+    # trips table, and the next read of it builds them again.
+    if not _plain(ctx)["failed"].fill_null(False).any():
+        return
+    state, touched = ctx.table(TRIPS), False
+    kept = _Kept(key)
+    exhausted = True
     for n in range(1, tries + 1):
-        trips = ctx.table(TRIPS)
-        if not trips["failed"].fill_null(False).any():
-            return
-        legs = _legs(trips, key)
-        retry = legs.filter(pl.col("bad"))[key]
-        _try(ctx, purpose, n, retry, column)
-        _try(ctx, destination, n, retry, None)
-    _cleanup(ctx, key)
+        if not state["failed"].fill_null(False).any():
+            exhausted = False
+            break
+        bad = _legs(state, key).filter(pl.col("bad"))[key]
+        state = state.filter(pl.col(key).is_in(bad.implode()))
+        touched = True
+        state = _try(ctx, purpose, n, state, column, kept)
+        state = _try(ctx, destination, n, state, None, kept)
+    if touched:
+        _flush(ctx, kept)
+    if exhausted:
+        _cleanup(ctx, key)
+
+
+def _plain(ctx) -> pl.DataFrame:
+    """The trips with their attributes and links, without the derived columns (which are
+    worked out over every trip: a step that reads only these does not need them)."""
+    if ctx.contract is not None:
+        ctx.contract.read(TRIPS)
+    return ctx.project.view(TRIPS, ctx.year, derived=set())
 
 
 def _legs(trips: pl.DataFrame, key: str) -> pl.DataFrame:
@@ -76,17 +97,16 @@ def _legs(trips: pl.DataFrame, key: str) -> pl.DataFrame:
 
 
 @dataclass
-class _Only(StepContext):
-    """A step context that sees only some trips, so a step runs again on them alone."""
+class _Kept:
+    """What the tries chose and the world has not seen: per trip, the last value of its purpose
+    and failed flag, and of each link it moved."""
 
-    keys: pl.Series | None = None
+    key: str
+    columns: dict[str, list[pl.DataFrame]] = field(default_factory=dict)  # name -> (key, value) per try
+    links: dict[str, list[pl.DataFrame]] = field(default_factory=dict)  # link id -> (key, target) per try
 
-    def table(self, entity: str) -> pl.DataFrame:
-        t = super().table(entity)
-        if entity != TRIPS or self.keys is None:
-            return t
-        key = self.project.declarations.entities[TRIPS].key
-        return t.filter(pl.col(key).is_in(self.keys.cast(t.schema[key]).implode()))
+    def last(self, rows: list[pl.DataFrame]) -> pl.DataFrame:
+        return pl.concat(rows).unique(self.key, keep="last", maintain_order=True)
 
 
 class _Streams:
@@ -100,31 +120,74 @@ class _Streams:
         return self._s.step(f"{head}#retry{self._n}@{year}" if at else f"{name}#retry{self._n}")
 
 
-def _try(ctx, step, n: int, keys: pl.Series, column: str | None) -> None:
-    """Run a model step again on the given trips, log it as <model>.retry<n>, and keep the
-    purpose column (column) or let the stops kind set the zones."""
-    project = ctx.project
-    sub = _Only(project, project.declarations.packages[step.package], step, ctx.year, ctx.mode, keys=keys)
+def _set(trips: pl.DataFrame, key: str, column: str, new: pl.DataFrame) -> pl.DataFrame:
+    """The trips with `column` taken from `new` (the key and the column) for the trips it has."""
+    if not new.height:
+        return trips
+    new = new.select(pl.col(key).cast(pl.Int64).alias("_k"), pl.col(column).alias("_new"))
+    return (
+        trips.with_columns(_k=pl.col(key).cast(pl.Int64))
+        .join(new, on="_k", how="left", maintain_order="left")
+        .with_columns(pl.coalesce(pl.col("_new").cast(trips.schema[column]), pl.col(column)).alias(column))
+        .drop("_k", "_new")
+    )
+
+
+def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept) -> pl.DataFrame:
+    """Run a model step again on the given trips (the legs that failed) and log it as
+    <model>.retry<n>. Returns the trips as the step leaves them (the purpose column set, or
+    the stops' destinations, origins and failed flags), and puts what it chose in `kept`."""
+    project, key = ctx.project, kept.key
+    sub = StepContext(project, project.declarations.packages[step.package], step, ctx.year, ctx.mode)
     model, compiled = project.compiled(step)
     real = project.streams
     project.streams = _Streams(real, n)
+    plan = out = None
     try:
         if column is None:
-            result = stops(sub, model, compiled)
+            plan = stops_plan(sub, model, compiled)
+            moved = {plan.out_link.name, plan.next_link.name} if kept.links else set()
+            changed = frozenset(kept.columns) | moved
+            out = stops_choose(sub, model, compiled, plan, trips, changed)
+            result = combine(out.parts, model, alternatives=plan.entity)
         else:
-            choosers = sub.choosers(model)
-            data = sub.snapshot.context(model.choosers, choosers=choosers, table=sub.table)
+            choosers = sub.choosers(model, trips)
+            data = sub.snapshot.context(
+                model.choosers,
+                choosers=choosers,
+                table=lambda name: trips if name == model.choosers else sub.table(name),
+            )
             result = run_named(compiled, data, choosers, year=ctx.year, streams=project.streams, kind=ctx.mode)
     finally:
         project.streams = real
+    if out is not None:  # the stops kind marks which stops still fail, whether or not any chose
+        ids = pl.Series(out.failed, dtype=pl.Int64)
+        trips = trips.with_columns(pl.col(key).cast(pl.Int64).is_in(ids.implode()).alias("failed"))
+        kept.columns.setdefault("failed", []).append(trips.select(key, "failed"))
     if result is None or len(result.keys) == 0:
-        return
-    name = f"{result.model}.retry{n}"
-    _record(ctx, result, name)
-    if column is not None:
-        key = project.declarations.entities[TRIPS].key
-        v = ctx.log.view(name, year=ctx.year, run=project.run_id, name=column).select("key", column)
-        ctx.world.update(TRIPS, v.rename({"key": key}), ctx.year)
+        return trips
+    _record(ctx, result, f"{result.model}.retry{n}")
+    if out is None:
+        v = ctx.log.view(f"{result.model}.retry{n}", year=ctx.year, run=project.run_id, name=column)
+        v = v.select("key", column).rename({"key": key})
+        kept.columns.setdefault(str(column), []).append(v)
+        return _set(trips, key, str(column), v)
+    assert plan is not None
+    zones = pl.DataFrame({key: out.zones[0], "target": out.zones[1]})
+    origins = out.starts.rename({"_at": "target"})
+    for link, rows in ((plan.out_link, zones), (plan.next_link, origins)):
+        kept.links.setdefault(link.id, []).append(rows)
+        trips = _set(trips, key, link.name, rows.rename({"target": link.name}))
+    return trips
+
+
+def _flush(ctx, kept: _Kept) -> None:
+    """Write what the tries chose, once: purposes and failed flags, then the links they moved."""
+    for rows in kept.columns.values():
+        ctx.world.update(TRIPS, kept.last(rows), ctx.year)
+    for link, rows in kept.links.items():
+        both = kept.last(rows)
+        ctx.world.link(link, both[kept.key].to_numpy(), both["target"].to_numpy(), ctx.year)
 
 
 def _record(ctx, r: ChoiceResult, name: str) -> None:
@@ -149,7 +212,7 @@ def _record(ctx, r: ChoiceResult, name: str) -> None:
 def _cleanup(ctx, key: str) -> None:
     """Drop the trips that still fail, number their legs again, and start each trip where
     the one before it in the tour ended (ActivitySim's cleanup_failed_trips)."""
-    trips = ctx.table(TRIPS)
+    trips = _plain(ctx)
     failed = trips.filter(pl.col("failed").fill_null(False))
     if not failed.height:
         return
@@ -167,7 +230,7 @@ def _cleanup(ctx, key: str) -> None:
     if origin is None or dest is None:
         raise SpecError("trips.trip_purpose_and_destination: trips need origin and destination links")
     tours = set(patch["tour"].to_list())
-    now = ctx.table(TRIPS).filter(pl.col("tour").is_in(list(tours)))
+    now = _plain(ctx).filter(pl.col("tour").is_in(list(tours)))
     now = now.sort("tour", pl.col("direction") != "out", "trip_num").with_columns(
         prev=pl.col(dest.name).shift(1).over("tour")
     )

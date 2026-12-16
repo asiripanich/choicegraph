@@ -54,7 +54,9 @@ gives the stop's leg (the trips of the same tour and direction) another try, as
 ActivitySim's trip_purpose_and_destination does: the purposes again with the project's
 `trip_purpose` step, then the zones with its `trip_destination` step, up to
 `max_iterations` times (5 on MTC), each try with random numbers of its own and logged
-as `trip_purpose.retry1`, `trip_destination.retry1` and so on. What still fails after the
+as `trip_purpose.retry1`, `trip_destination.retry1` and so on. The tries run on the trips of
+the legs that failed and nothing is written to the world until the last try, so the whole
+trips table is built once for all the tries, not again after each. What still fails after the
 last try is dropped as ActivitySim's cleanup_failed_trips drops it: the rest of the leg is
 numbered again, and each trip but the first out starts where the trip before it in the
 tour ended.
