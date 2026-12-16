@@ -205,3 +205,49 @@ def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
     world.snapshot(2025).table("buildings")
     assert world._derived["buildings", "big"] is big
     assert world._derived["buildings", "zone_rent"] is not zone_rent
+
+
+# ===================================================================== a copy-free view
+def _buffer(s: pl.Series) -> int:
+    return s.to_arrow(compat_level=pl.CompatLevel.newest()).buffers()[1].address
+
+
+def test_a_row_and_a_link_made_and_ended_in_one_year_are_not_kept(world):
+    world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}), 2026)
+    world.link("firms.building", [3], [2], 2026)
+    world.remove("firms", [3], 2026)  # also ends its link
+    assert world.history("firms")["firm_id"].sort().to_list() == [1, 2]
+    assert world.link_history("firms.building")["source"].sort().to_list() == [1, 2]
+    world.link("firms.building", [1], [2], 2026)  # a move in the year it was made
+    world.unlink("firms.building", [1], 2026)
+    assert world.link_history("firms.building")["source"].sort().to_list() == [1, 2]  # the 2025 link of 1, closed
+    assert (world.link_history("firms.building")["_from"] < world.link_history("firms.building")["_to"]).all()
+    assert (world.history("firms")["_from"] < world.history("firms")["_to"]).all()
+
+
+def test_a_snapshot_of_a_table_with_every_row_current_shares_the_stored_columns(world):
+    stored = world.history("buildings")
+    view = world.snapshot(2025).raw("buildings")
+    assert view.columns == ["bldg_id", "floorspace", "weight"]
+    assert _buffer(view["floorspace"]) == _buffer(stored["floorspace"])
+    # a table with rows of other years goes through the filter and still reads the right rows
+    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [60.0]}), 2027)
+    assert world.snapshot(2025).raw("buildings").sort("bldg_id")["floorspace"].to_list() == [50.0, 150.0, 300.0]
+    assert world.snapshot(2027).raw("buildings").sort("bldg_id")["floorspace"].to_list() == [60.0, 150.0, 300.0]
+
+
+def test_stored_tables_stay_one_chunk_through_writes(world):
+    world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}), 2026)
+    world.update("firms", pl.DataFrame({"firm_id": [1], "employees": [6.0]}), 2026)
+    world.link("firms.building", [3], [2], 2026)
+    world.remove("firms", [2], 2026)
+    assert world.history("firms").n_chunks() == 1
+    assert world.link_history("firms.building").n_chunks() == 1
+
+
+def test_a_table_view_has_one_column_order_whatever_the_cache_held(world):
+    order = world.snapshot(2025).table("buildings").columns
+    assert order == ["bldg_id", "floorspace", "weight", "zone", "zone_rent", "big"]
+    world.keep_derived([("buildings", "big")])  # drops zone_rent from the cache
+    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [70.0]}), 2025)
+    assert world.snapshot(2025).table("buildings").columns == order
