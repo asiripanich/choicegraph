@@ -33,7 +33,7 @@ compiling the kernels):
 The loop's rule, stop when under 1% of the car trips move, is not met in four passes, so
 the run stops at the limit; each pass moves fewer trips than the one before. Raise
 `--passes` to go on (about 110 s a pass here). Nothing bigger than 50,000 households was
-run: with `--households 0` (all 2.8 million) the memory grows with the population, so
+run: with `--households all` (2.8 million) the memory grows with the population, so
 that run belongs on a machine with much more than 16 GB. [docs/region.md](../../docs/region.md)
 has the picture.
 

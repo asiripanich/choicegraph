@@ -1,6 +1,6 @@
 """A random sample of households from ActivitySim's full MTC example, as a data folder for run_loop.py.
 
-    python benchmarks/aequilibrae/region.py CACHE_DIR OUT --households 30000
+    python benchmarks/aequilibrae/region.py CACHE_DIR OUT --households 30000   # or `all` for every household
 
 Downloads the files of ActivitySim's prototype_mtc_full example (all 1,454 zones, 2.8
 million households, 1.0 GB) into CACHE_DIR unless they are there, and checks them against
@@ -53,8 +53,9 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("cache", type=Path)
     cli.add_argument("out", type=Path)
-    cli.add_argument("--households", type=int, default=30_000)
+    cli.add_argument("--households", default="30000", help="a number, or `all` for every household")
     cli.add_argument("--seed", type=int, default=0)
     args = cli.parse_args()
-    n_households, n_persons = sample(fetch(args.cache, SOURCE, SHA256), args.out, args.households, args.seed)
+    households = None if args.households == "all" else int(args.households)
+    n_households, n_persons = sample(fetch(args.cache, SOURCE, SHA256), args.out, households, args.seed)
     print(f"{n_households:,} households with {n_persons:,} people")

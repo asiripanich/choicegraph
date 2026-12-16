@@ -6,7 +6,7 @@
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
 1.0 GB, downloaded once into the cache, which defaults to WORK/cache) and MTC's 2015 road
 network (11 MB). The households are a random sample of that example, or all of them with
---households 0. The project is a copy of examples/mtc_loop with four changes (README.md):
+--households all. The project is a copy of examples/mtc_loop with four changes (README.md):
 the data and road folders, the traffic scale that stands the sample for every household,
 no household 72220 to explain, and a limit on the loop's passes. A copy rather than a second set of files,
 so that the models and the loop stay the ones mtc_loop has.
@@ -99,7 +99,7 @@ def main() -> None:
         work.mkdir(parents=True, exist_ok=True)
         network.links_table(network.read_dbf(raw["freeflow_links.dbf"])).write_parquet(links)
     everyone = region.count_households(files)
-    wanted = args.households or everyone
+    wanted = everyone if args.households == "all" else int(args.households)
     data = work / "data"
     n_households, n_persons = region.sample(files, data, wanted, args.seed)
     scale = everyone / n_households  # each household's trips stand for this many households'
