@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from choicegraph.extensions.activitysim.inputs import read_alternatives
+from choicegraph.extensions.activitysim.inputs import read_alternatives, read_table
 
 LAND_USE = {"TAZ": "zone_id", "COUNTY": "county_id"}
 HOUSEHOLDS = {
@@ -44,10 +44,10 @@ def build(
             pl.lit(None).alias(a) for a in e.attrs if a not in df.columns
         )
 
-    lu = pl.read_csv(data / "land_use.csv").rename(LAND_USE)
+    lu = read_table(data, "land_use").rename(LAND_USE)
     world.add("zones", keep("zones", lu))
 
-    hh = pl.read_csv(data / "households.csv").rename(HOUSEHOLDS)
+    hh = read_table(data, "households").rename(HOUSEHOLDS)
     hh = world.sample("households", hh, households)
     # a standard normal draw per household for its value of time (annotate_households.csv
     # draws a lognormal; entities.yaml turns this draw into hh_value_of_time)
@@ -56,7 +56,7 @@ def build(
     world.add("households", keep("households", hh))
     world.link("households.home_zone", hh["household_id"], hh["home_zone"])
 
-    per = pl.read_csv(data / "persons.csv").rename(PERSONS)
+    per = read_table(data, "persons").rename(PERSONS)
     per = per.filter(pl.col("household_id").is_in(hh["household_id"].implode()))
     world.add("persons", keep("persons", per))
     world.link("persons.household", per["person_id"], per["household_id"])

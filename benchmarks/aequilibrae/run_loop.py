@@ -31,6 +31,7 @@ import yaml
 
 import choicegraph
 from choicegraph.core.graph import describe
+from choicegraph.extensions.activitysim.inputs import read_table
 
 HERE = Path(__file__).resolve().parent
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
@@ -150,8 +151,8 @@ def main() -> None:
     args = cli.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")  # a row per step, on stderr
     data, work, households = args.data.resolve(), args.work.resolve(), args.households
-    example = pl.read_csv(data / "households.csv").height
-    all_households = pl.read_csv(data / "land_use.csv")["TOTHH"].sum()
+    example = read_table(data, "households").height
+    all_households = read_table(data, "land_use")["TOTHH"].sum()
     scale = all_households / example  # od_matrices has scaled --households up to the example's
     sample = scale > 1 or (households or example) < example
     proj = make_project(work, work / "links.parquet", scale * args.traffic, args.iterations, sample=sample)

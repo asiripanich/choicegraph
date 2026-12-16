@@ -1,4 +1,4 @@
-"""A random sample of households from ActivitySim's full MTC example, as a data folder for run_loop.py.
+"""A random sample of households from ActivitySim's full MTC example, as a data folder for run_loop.py (Parquet files: households, persons and land_use).
 
     python benchmarks/aequilibrae/region.py CACHE_DIR OUT --households 30000   # or `all` for every household
 
@@ -40,9 +40,9 @@ def sample(files: dict[str, Path], out: Path, households: int | None, seed: int 
         hh = hh.sample(households, seed=seed)
     hh = hh.sort("household_id")
     persons = pl.read_csv(files["persons.csv"]).filter(pl.col("household_id").is_in(hh["household_id"].implode()))
-    hh.rename(HOUSEHOLDS).write_csv(out / "households.csv")
-    persons.rename({"person_id": "PERID"}).write_csv(out / "persons.csv")
-    pl.read_csv(files["land_use.csv"]).write_csv(out / "land_use.csv")
+    hh.rename(HOUSEHOLDS).write_parquet(out / "households.parquet")
+    persons.rename({"person_id": "PERID"}).write_parquet(out / "persons.parquet")
+    pl.read_csv(files["land_use.csv"]).write_parquet(out / "land_use.parquet")
     skims = out / "skims.omx"
     skims.unlink(missing_ok=True)
     os.symlink(files["skims.omx"].resolve(), skims)

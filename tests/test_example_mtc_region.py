@@ -78,8 +78,8 @@ def test_sample_draws_households_and_their_people(tmp_path):
     assert region.count_households(files) == 20
     out = tmp_path / "data"
     assert region.sample(files, out, 5, seed=1) == (5, 10)
-    hh = pl.read_csv(out / "households.csv")
-    persons = pl.read_csv(out / "persons.csv")
+    hh = pl.read_parquet(out / "households.parquet")
+    persons = pl.read_parquet(out / "persons.parquet")
     assert hh.columns[:4] == ["HHID", "PERSONS", "workers", "VEHICL"] and "PERID" in persons.columns
     assert set(persons["household_id"]) == set(hh["HHID"])
     assert (out / "skims.omx").is_symlink()
