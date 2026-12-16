@@ -1,6 +1,6 @@
 """A run in blocks against a run in one piece: memory summed over every live process, time and DIGEST.
 
-    uv run python benchmarks/memory/blocks.py PROJECT DATA SKIMS OUT [--blocks B --at-once K] [--option k=v ...]
+    uv run python benchmarks/memory/blocks.py PROJECT DATA SKIMS OUT [--blocks B --at-once K | --workers N] [--option k=v ...]
 
 Runs `choicegraph run PROJECT --out OUT/run [--blocks B --at-once K]` as a child and every 20 ms adds up the own
 memory (resident minus shared pages: /proc/PID/statm, so the memory-mapped skims are left out) of the child and every
@@ -67,6 +67,7 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     ap.add_argument("--blocks", type=int)
     ap.add_argument("--at-once", type=int)
+    ap.add_argument("--workers", type=int, help="run with --workers N (worker processes over household slices)")
     ap.add_argument("--option", action="append", default=[])
     ap.add_argument("--interval", type=float, default=0.02)
     args = ap.parse_args()
@@ -92,7 +93,9 @@ def main() -> None:
         cmd += ["--blocks", str(args.blocks)]
     if args.at_once:
         cmd += ["--at-once", str(args.at_once)]
-    state = {"peak": 0, "at": 0.0, "alive": 0, "stage": "part 1" if args.blocks else "one piece", "stages": {}}
+    if args.workers:
+        cmd += ["--workers", str(args.workers)]
+    state = {"peak": 0, "at": 0.0, "alive": 0, "stage": "start" if args.blocks else "one piece", "stages": {}}
     stop = threading.Event()
     t0 = time.perf_counter()
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=REPO)
