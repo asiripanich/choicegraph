@@ -1692,17 +1692,31 @@ class PreparedRows:
     """A model's chooser rows made ready by StepContext.prepare(): run the model on them, or bind it chunk
     by chunk, as often as the kind needs. Each call prepares only its chunks."""
 
-    def __init__(self, ctx: "StepContext", model: ChoiceModel, prep: _Prepare):
+    def __init__(self, ctx: "StepContext", model: ChoiceModel, prep: _Prepare, rows: pl.DataFrame | None = None):
         self.ctx, self.model, self._prep = ctx, model, prep
+        self.rows = prep.rows if rows is None else rows  # the chooser rows, before the prepare: columns
 
-    @property
-    def rows(self) -> pl.DataFrame:
-        """The chooser rows, before the prepare: columns."""
-        return self._prep.rows
+    def with_rows(self, rows: pl.DataFrame) -> "PreparedRows":
+        """The same handle on other rows (a kind's rows with a column it changed, say): what was made once
+        for the step (the python function's columns, the related tables) is shared. The rows keep the
+        columns they had when the handle was made, except those the kind changed."""
+        return PreparedRows(self.ctx, self.model, self._prep, rows)
 
-    def _prepare(self, part: pl.DataFrame):
+    def only(self, keys) -> "PreparedRows":
+        """The same handle on the rows whose key is in `keys`."""
+        return self.with_rows(self.rows.filter(pl.col(self._prep.key).is_in(pl.Series(keys).implode())))
+
+    def _prepare(self, part: pl.DataFrame, entity: str | None = None, replace: pl.DataFrame | None = None):
         choosers = self._prep.chunk(part)
-        return choosers, self._prep.context(choosers)
+        if replace is not None:  # the key and the columns that take the place of the prepared choosers'
+            key = self._prep.key
+            choosers = choosers.drop(*(c for c in replace.columns if c != key), strict=False).join(
+                replace, on=key, how="left", maintain_order="left"
+            )
+        ctx = self._prep.context(choosers)
+        if entity is not None and entity not in ctx.tables:  # alternatives from a table like vehicle_types
+            ctx = ctx.with_table(entity, self._prep.table(entity), self.ctx.project.declarations.entities[entity].key)
+        return choosers, ctx
 
     def run(
         self,
@@ -1718,7 +1732,7 @@ class PreparedRows:
         """StepContext.run() on these rows."""
         return run_prepared(
             compiled,
-            self._prepare,
+            lambda part: self._prepare(part, entity),
             self.rows,
             streams=self.ctx.project.streams,
             kind=self.ctx.mode,
@@ -1729,6 +1743,20 @@ class PreparedRows:
             shadow=shadow,
             stream=stream,
         )
+
+    def row_chunks(
+        self, bytes_per_row: float, *, together: str | None = None, replace: pl.DataFrame | None = None
+    ) -> Iterator:
+        """The rows in chunks that fit the step's chunk_mb, for a kind whose memory is not one plain bind
+        (`bytes_per_row` is what a row costs while its chunk is worked on), each chunk made ready:
+        (its prepared choosers, the data context that holds them). `replace` is a frame of the key and
+        columns that take the place of those columns in the prepared choosers, for every row (a column a kind
+        has just chosen, which a prepare: formula must not overwrite)."""
+        if not self.rows.height:  # one empty chunk, so a kind can bind its model to no rows
+            yield self._prepare(self.rows, None, replace)
+            return
+        for part in row_chunks(self.rows, bytes_per_row, together=together):
+            yield self._prepare(part, None, replace)
 
     def model_chunks(self, compiled, *, together: str | None = None, **bind) -> Iterator:
         """StepContext.model_chunks() on these rows."""

@@ -15,7 +15,6 @@ import re
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import run_named
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
@@ -32,11 +31,10 @@ def start_end(step, model, compiled):
     bad = [a for a in names if not _NAME.match(a)]
     if bad:
         raise SpecError(f"{where}: the alternatives must be named <start>_<end>, e.g. 5_17, not {bad[:3]}")
-    choosers = step.choosers(model)
-    if not choosers.height:
+    prepared = step.prepare(model)
+    if not prepared.rows.height:
         return None
-    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    result = run_named(compiled, data, choosers, streams=step.project.streams)
+    result = prepared.run(compiled)
     if not len(result.keys):
         return result
     labels = [str(a) for a in result.labels or names]

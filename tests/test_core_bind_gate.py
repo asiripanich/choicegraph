@@ -29,7 +29,10 @@ ALLOWED = {
     ("activitysim/od.py", "_choose"): "each chunk of tours from row_chunks",
     ("activitysim/location.py", "call_inputs"): "build=False: the call's shadow segments, no utilities",
     ("activitysim/location.py", "_logsum_at"): "build=False, its sub-model bound per chunk from row_chunks",
-    ("activitysim/location.py", "_ShadowPricing.__init__"): "build=False: shadow segments and targets, no utilities",
+    (
+        "activitysim/location.py",
+        "_ShadowPricing._scan",
+    ): "build=False: shadow segments and targets, no utilities, per chunk from row_chunks",
 }
 
 

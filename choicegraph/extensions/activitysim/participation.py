@@ -30,7 +30,6 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import run_named
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
@@ -57,8 +56,6 @@ def participation(step, model, compiled):
     step.world.link(f"{TABLE}.tour", cand["participant_id"].to_numpy(), cand["tour_id"].to_numpy())
     step.world.link(f"{TABLE}.person", cand["participant_id"].to_numpy(), cand["person_id"].to_numpy())
 
-    choosers = step.choosers(model).sort("participant_id")  # each tour's candidates next to each other
-    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     labels = [str(a) for a in model.alternative_names]
     if str(opts["participate"]) not in labels:
         raise SpecError(f"{where}: participate: {opts['participate']!r} is not an alternative of the spec")
@@ -66,12 +63,10 @@ def participation(step, model, compiled):
     redraw = _until_parties_fit(
         cand, yes, int(opts["max_iterations"]), model.name, where, force=bool(opts.get("force", False))
     )
-    result = run_named(
+    result = step.run(
+        model,
         compiled,
-        data,
-        choosers,
-        streams=step.project.streams,
-        kind="micro",
+        step.table(model.choosers).sort("participant_id"),  # each tour's candidates next to each other
         redraw=redraw,
         together="tour",  # a party is drawn again as a whole
     )
