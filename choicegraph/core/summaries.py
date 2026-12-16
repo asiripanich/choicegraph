@@ -55,7 +55,7 @@ class Summary:
             if source is not None:
                 tree = cexpr.parse(source)
                 used += sorted(cexpr.names(tree) | cexpr.paths(tree))
-        return list(dict.fromkeys(c for c in used if c and c != "year"))
+        return list(dict.fromkeys(c for c in used if c))
 
 
 def parse_summaries(raw, where: str) -> dict[str, Summary]:
@@ -152,9 +152,9 @@ def compute(s: Summary, package, table, year: int, skims=None) -> pl.DataFrame:
     weight = pl.col("weight").cast(pl.Float64) if "weight" in df.columns else pl.lit(1.0)
     df = df.with_columns(weight.alias("__w"))
     if s.where is not None:
-        df = df.filter(cexpr.to_polars(cexpr.parse(s.where), year, skims))
+        df = df.filter(cexpr.to_polars(cexpr.parse(s.where), skims))
     if s.value is not None:
-        value = cexpr.to_polars(cexpr.parse(s.value), year, skims).cast(pl.Float64)
+        value = cexpr.to_polars(cexpr.parse(s.value), skims).cast(pl.Float64)
         df = df.with_columns(value.alias("__v")).filter(pl.col("__v").is_not_null() & pl.col("__v").is_not_nan())
     by = list(s.by)
 

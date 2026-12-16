@@ -46,7 +46,7 @@ def start_end(step, model, compiled):
         raise SpecError(f"{where}: a tour drew an end before its start, e.g. {labels[result.options[end < start][0]]}")
     key = step.project.declarations.entities["tours"].key
     step.project.world.update(
-        "tours", pl.DataFrame({key: result.keys, "start": start, "end": end, "duration": end - start}), step.year
+        "tours", pl.DataFrame({key: result.keys, "start": start, "end": end, "duration": end - start})
     )
     return result
 

@@ -48,13 +48,13 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}), year)
+    world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}))
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
                                        "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
                                        "cdap_rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
                                        "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1],
-                                       "age": [40, 38, 35, 33, 8, 45, 12, 9, 5]}), year)
-    world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 10, 20, 20, 20, 30, 30, 30, 30], year)
+                                       "age": [40, 38, 35, 33, 8, 45, 12, 9, 5]}))
+    world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 10, 20, 20, 20, 30, 30, 30, 30])
 """
 
 

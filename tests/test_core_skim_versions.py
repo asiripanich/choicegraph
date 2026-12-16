@@ -104,8 +104,8 @@ def test_a_step_writes_a_version_the_next_model_reads(tmp_path):
     cg.run("travel", 2025)
     car = cg.log.view("tour_mode", 2025)["tour_mode"].is_in(["drive_alone", "shared_ride"]).mean()
     assert car < 0.05  # 500 minutes by car, written by the step before the model
-    assert cg.world.skims_for(2025).lookup("car_time", [401], [402], "AM")[0] == 500
-    assert cg.world.skims_for(2025).lookup("car_cost", [401], [402], "AM")[0] < 500  # from data.py's skims
+    assert cg.world.skims_for().lookup("car_time", [401], [402], "AM")[0] == 500
+    assert cg.world.skims_for().lookup("car_cost", [401], [402], "AM")[0] < 500  # from data.py's skims
     used = cg.log.skims.filter(model="tour_mode")
     assert used["iteration"].to_list() == [1] and used["store"].to_list() == ["in memory"]
     assert used["version"].to_list() == [str(tmp_path / "run" / "skims" / "2025" / "iter_01")]

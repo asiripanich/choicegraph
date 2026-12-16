@@ -36,11 +36,11 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3], "worker": [1, 1, 0]}), year)
+    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3], "worker": [1, 1, 0]}))
     world.add("tours", pl.DataFrame({"tour_id": [10, 11, 12, 20, 30, 31, 32],
                                      "kind": ["work", "work", "other", "work", "other", "other", "work"],
-                                     "tour_num": [1, 2, 3, 1, 1, 2, 1]}), year)
-    world.link("tours.person", [10, 11, 12, 20, 30, 31, 32], [1, 1, 1, 2, 3, 3, 3], year)
+                                     "tour_num": [1, 2, 3, 1, 1, 2, 1]}))
+    world.link("tours.person", [10, 11, 12, 20, 30, 31, 32], [1, 1, 1, 2, 3, 3, 3])
 """
 
 
@@ -120,7 +120,7 @@ def test_rounds_choose_among_a_declared_table(tmp_path):
     (root / "data.py").write_text(
         DATA
         + """    se = [(s, e) for s in range(8, 15) for e in range(s, 15)]
-    world.add("tdds", pl.DataFrame({"tdd": list(range(len(se))), "start": [a for a, _ in se], "end": [b for _, b in se]}), year)
+    world.add("tdds", pl.DataFrame({"tdd": list(range(len(se))), "start": [a for a, _ in se], "end": [b for _, b in se]}))
 """
     )
     for k in ("work", "other"):
@@ -221,15 +221,15 @@ GROUP_DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"household_id": [1]}), year)
-    world.add("persons", pl.DataFrame({"person_id": [1, 2]}), year)
-    world.link("persons.household", [1, 2], [1, 1], year)
+    world.add("households", pl.DataFrame({"household_id": [1]}))
+    world.add("persons", pl.DataFrame({"person_id": [1, 2]}))
+    world.link("persons.household", [1, 2], [1, 1])
     world.add("tours", pl.DataFrame({"tour_id": [10, 50, 60], "kind": ["work", "joint", "atwork"],
-                                     "tour_num": [1, 1, 1]}), year)
-    world.link("tours.person", [10, 60], [1, 1], year)
-    world.link("tours.tour_household", [50], [1], year)
-    world.link("tours.participants", [50, 50], [1, 2], year)
-    world.link("tours.parent_tour", [60], [10], year)
+                                     "tour_num": [1, 1, 1]}))
+    world.link("tours.person", [10, 60], [1, 1])
+    world.link("tours.tour_household", [50], [1])
+    world.link("tours.participants", [50, 50], [1, 2])
+    world.link("tours.parent_tour", [60], [10])
 """
 
 GROUP_STEPS = {
@@ -341,11 +341,11 @@ VEHICLE_DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"household_id": [1, 2, 3]}), year)
+    world.add("households", pl.DataFrame({"household_id": [1, 2, 3]}))
     world.add("vehicles", pl.DataFrame({"vehicle_id": [10, 11, 20, 30, 31, 32],
                                         "vehicle_num": [1, 2, 1, 1, 2, 3],
-                                        "kind": pl.Series([None] * 6, dtype=pl.Int64)}), year)
-    world.link("vehicles.household", [10, 11, 20, 30, 31, 32], [1, 1, 2, 3, 3, 3], year)
+                                        "kind": pl.Series([None] * 6, dtype=pl.Int64)}))
+    world.link("vehicles.household", [10, 11, 20, 30, 31, 32], [1, 1, 2, 3, 3, 3])
 """
 
 
@@ -364,7 +364,7 @@ def make_vehicles(tmp_path, seq="{rounds: vehicle_num, keep: [kind]}", table=Fal
     spec = VEHICLE_SPEC.format(seq=seq)
     if table:  # the alternatives are a declared table, not a grid
         (tmp_path / "data.py").write_text(
-            VEHICLE_DATA + '    world.add("kinds", pl.DataFrame({"kind_id": [7, 8], "kind": [0, 1]}), year)\n'
+            VEHICLE_DATA + '    world.add("kinds", pl.DataFrame({"kind_id": [7, 8], "kind": [0, 1]}))\n'
         )
         spec = spec.replace("alternatives_from:\n  grid: {kind: 0..1}", "alternatives_from: kinds")
     (pkg / "entities.yaml").write_text(VEHICLE_ENTITIES + (KIND_TABLE if table else ""))

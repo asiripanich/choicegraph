@@ -29,7 +29,6 @@ The step's `with:` names everything the rows get, so nothing is hidden:
     set: {tour_category: mandatory}   # fixed values (optional)
     links:                            # links of the new rows, by type, from the chooser's links (optional)
       destination: {work: work_zone, school: school_zone}
-    lasts: year                       # year: the rows are gone next year; forever: they stay
     add: 1                            # optional: each type gets this many rows more than its
                                       # count (a tour leg has one trip more than it has stops)
     last:                             # optional: columns the last row of each type takes from
@@ -75,7 +74,6 @@ _KEYS = {
     "slots",
     "columns",
     "set",
-    "lasts",
     "links",
     "extend",
     "add",
@@ -124,15 +122,13 @@ def generation(step, model, compiled):
         new = new.with_columns(
             pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns
         )  # filled later (start, end)
-        step.world.add(opts["makes"], new, step.year)
+        step.world.add(opts["makes"], new)
         name, column = _link(opts)
         link = step.project.declarations.link(opts["makes"], name)
         parent = rows["_parent"].to_numpy() if column is None else _chooser_values(step, model, choosers, rows, column)
         ok = ~pl.Series(parent).is_null().to_numpy()
-        step.world.link(link.id, keys[ok], parent[ok].astype(np.int64), step.year)
+        step.world.link(link.id, keys[ok], parent[ok].astype(np.int64))
         _set_links(step, model, opts, choosers, rows, keys)
-        if opts["lasts"] == "year":
-            step.world.remove(opts["makes"], keys, step.year + 1)
     return result
 
 
@@ -208,7 +204,7 @@ def _set_links(step, model, opts, choosers, rows, keys) -> None:
             src.append(keys[m][ok])
             dst.append(v[ok])
         if src and sum(len(a) for a in src):
-            step.world.link(link.id, np.concatenate(src), np.concatenate(dst).astype(np.int64), step.year)
+            step.world.link(link.id, np.concatenate(src), np.concatenate(dst).astype(np.int64))
 
 
 def _last_values(step, model, opts, choosers, rows) -> list[pl.Series]:
@@ -309,7 +305,7 @@ def _options(step, model) -> dict:
     unknown = set(opts) - _KEYS
     if unknown:
         raise SpecError(f"{where}: unknown with: keys {sorted(unknown)}; use {sorted(_KEYS)}")
-    missing = [k for k in ("makes", "link", "columns", "lasts") if k not in opts]
+    missing = [k for k in ("makes", "link", "columns") if k not in opts]
     if "types" not in opts and "slots" not in opts:
         missing.append("types (or slots)")
     if missing:
@@ -334,8 +330,6 @@ def _options(step, model) -> dict:
     cols = opts["columns"]
     if not isinstance(cols, dict) or "type" not in cols or set(cols) - _COLUMNS:
         raise SpecError(f"{where}: columns: maps type (required), num, count, type_num, type_count to column names")
-    if opts["lasts"] not in ("year", "forever"):
-        raise SpecError(f"{where}: lasts: is year (the rows are gone next year) or forever")
     if not isinstance(opts.get("add", 0), int) or opts.get("add", 0) < 0:
         raise SpecError(f"{where}: add: is a whole number of rows each type gets more than its count")
     if not opts["types"] or not all(isinstance(t, str) for t in opts["types"]):

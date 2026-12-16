@@ -102,16 +102,15 @@ def make_tours(step):
     persons = step.table("persons").filter(pl.col("worker"))
     keys = step.new_keys("tours", persons["person_id"])
     tours = pl.DataFrame({"tour_id": keys, "purpose": "work", "weight": persons["weight"]})
-    step.world.add("tours", tours, step.year)
-    step.world.link("tours.person", keys, persons["person_id"].to_numpy(), step.year)
-    step.world.remove("tours", keys, step.year + 1)  # tours last one year
+    step.world.add("tours", tours)
+    step.world.link("tours.person", keys, persons["person_id"].to_numpy())
 ```
 
 | on `step` | what it does |
 |---|---|
-| `step.table(name)` | the entity as of this year, with derived columns |
-| `step.world.add / update / remove` | add, change or end entity rows from a year |
-| `step.world.link / unlink` | open or close links, named by entity and link: `tours.person` |
+| `step.table(name)` | the entity as it stands, with derived columns |
+| `step.world.add / update / remove` | add rows, set columns of rows (rows keep their places), or remove rows and the links to them |
+| `step.world.link / unlink` | set or clear links, named by entity and link: `tours.person` |
 | `step.new_keys(name, parents)` | keys for new rows made from parent rows, one per parent key |
 | `step.world.new_keys(name, n)` | the next unused keys, for new rows with no parent |
 | `step.draw(name, keys)` | keyed random numbers, one per key |

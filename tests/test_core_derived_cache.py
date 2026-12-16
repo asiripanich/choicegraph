@@ -68,23 +68,23 @@ def test_a_dropped_column_is_worked_out_again_with_the_same_values(tmp_path):
     cg = project(tmp_path / "a", ["adult", "senior"])
     cg.simulate()
     assert cg.world._derived == {}  # the run is over and nothing later reads anything
-    again = cg.world.snapshot(2025).table("persons")
+    again = cg.world.snapshot().table("persons")
     whole = project(tmp_path / "b", ["adult", "senior"])
-    whole.world.snapshot(2025)  # a world that is told nothing keeps what it works out
+    whole.world.snapshot()  # a world that is told nothing keeps what it works out
     assert whole.world._wanted is None
-    assert_frame_equal(again, whole.world.snapshot(2025).table("persons"))
+    assert_frame_equal(again, whole.world.snapshot().table("persons"))
     assert again["senior"].to_list() == [False, False, False, True]
     assert again["elder"].to_list() == [False, False, False, True]
 
 
 def test_a_world_that_is_given_no_set_keeps_every_derived_column(tmp_path):
     cg = project(tmp_path, ["adult"])
-    cg.world.snapshot(2025).table("persons")
+    cg.world.snapshot().table("persons")
     assert {d for _, d in cg.world._derived} == {"adult", "senior", "young", "elder"}
     cg.world.keep_derived({("persons", "young")})
     assert {d for _, d in cg.world._derived} == {"young"}
     cg.world._changed()
-    cg.world.snapshot(2025).table("persons")  # the others are worked out again, not stored
+    cg.world.snapshot().table("persons")  # the others are worked out again, not stored
     assert {d for _, d in cg.world._derived} == {"young"}
 
 

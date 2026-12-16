@@ -25,8 +25,8 @@ def make_tours(step):
             "weight": p["weight"].to_numpy(),
         }
     )
-    step.world.add("tours", tours, step.year)
-    step.world.link("tours.person", keys, p["person_id"].to_numpy(), step.year)
+    step.world.add("tours", tours)
+    step.world.link("tours.person", keys, p["person_id"].to_numpy())
 
 
 def accessibility(step):

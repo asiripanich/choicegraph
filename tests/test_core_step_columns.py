@@ -19,7 +19,7 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [10, 25, 40, 70]}), year)
+    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [10, 25, 40, 70]}))
 """
 
 STEPS = """
@@ -84,9 +84,9 @@ def test_a_spec_reads_a_derived_column_of_a_linked_table_by_the_links_name(tmp_p
     (tmp_path / "project.yaml").write_text("packages: [p]\nbase_year: 2025\ndata: data.py:build\nrun: [p]\n")
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, year, **_):\n"
-        '    world.add("households", pl.DataFrame({"hh_id": [1, 2], "size": [1, 4]}), year)\n'
-        '    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3]}), year)\n'
-        '    world.link("persons.household", [1, 2, 3], [1, 2, 2], year)\n'
+        '    world.add("households", pl.DataFrame({"hh_id": [1, 2], "size": [1, 4]}))\n'
+        '    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3]}))\n'
+        '    world.link("persons.household", [1, 2, 3], [1, 2, 2])\n'
     )
     (pkg / "entities.yaml").write_text(
         "entities:\n"

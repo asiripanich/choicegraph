@@ -203,7 +203,7 @@ def test_the_loop_repeats_until_demand_settles(tmp_path):
     assert demand["trips"].sum() == pytest.approx(loops["trips"][-1])
     assert demand["trips"].sum() == pytest.approx(loops["vehicle_hours"][-1])
     # the accessibility step after the loop ran once, on the final choices
-    assert cg.world.measure("travel.logsum", 2025) is not None
+    assert cg.world.measure("travel.logsum") is not None
     saved = load(cg.save(tmp_path / "out"))
     assert saved.log.loops.equals(loops) and saved.log.demand.sort(pl.all()).equals(demand.sort(pl.all()))
 
@@ -502,7 +502,7 @@ def test_rows_an_earlier_iteration_made_are_gone(tmp_path):
     assert made.height and (made["person"] % 4 == 0).all()  # the fourth iteration's: 400 minutes
     log = cg.log.frame.filter(model="tour_mode")
     assert sorted(log["key"]) == sorted(made["tour_id"])
-    assert cg.world.link_history("tours.person").height == made.height
+    assert cg.world.snapshot().links("tours.person").height == made.height
     trips = cg.log.loops["trips"].to_list()
     assert trips == sorted(trips, reverse=True) and trips[0] > trips[-1]  # the average falls with the tours
     assert cg.log.skims["iteration"].to_list() == [3]  # it read the third iteration's skims

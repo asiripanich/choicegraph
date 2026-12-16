@@ -34,13 +34,13 @@ import polars as pl
 
 def build(world, year, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4, 5, 6],
-                                     "open": [True, True, OPEN3, True, True, True]}), year)
+                                     "open": [True, True, OPEN3, True, True, True]}))
     # tour 1 leaves zone 1 for zone 6 with two stops; tour 2 leaves zone 4 for zone 6 with one
     ids = [11, 12, 13, 21, 22]
     world.add("trips", pl.DataFrame({"trip_id": ids, "tour": [1, 1, 1, 2, 2], "direction": ["out"] * 5,
-                                     "trip_num": [1, 2, 3, 1, 2], "trip_count": [3, 3, 3, 2, 2]FAILED}), year)
-    world.link("trips.origin", ids, [1, 6, 6, 4, 6], year)
-    world.link("trips.destination", ids, [6, 6, 6, 6, 6], year)
+                                     "trip_num": [1, 2, 3, 1, 2], "trip_count": [3, 3, 3, 2, 2]FAILED}))
+    world.link("trips.origin", ids, [1, 6, 6, 4, 6])
+    world.link("trips.destination", ids, [6, 6, 6, 6, 6])
 """
 
 STEP = "{round: trip_num, leg: [tour, direction], next: origin}"

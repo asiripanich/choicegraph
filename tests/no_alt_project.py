@@ -11,16 +11,15 @@ import polars as pl
 def build(world, year, **_):
     n = 10
     ids = list(range(1, n + 1))
-    world.add("households", pl.DataFrame({"hh_id": ids, "size": [1] * n}), year)
-    world.add("persons", pl.DataFrame({"person_id": ids}), year)
+    world.add("households", pl.DataFrame({"hh_id": ids, "size": [1] * n}))
+    world.add("persons", pl.DataFrame({"person_id": ids}))
     # x is blank (null) where bad: a model that reads it has blank utilities there
     world.add(
         "tours",
         pl.DataFrame({"tour_id": ids, "bad": [1 if i in BAD else 0 for i in ids], "x": [None if i in BAD else 1.0 for i in ids]}),
-        year,
     )
-    world.link("persons.household", ids, ids, year)
-    world.link("tours.person", ids, ids, year)
+    world.link("persons.household", ids, ids)
+    world.link("tours.person", ids, ids)
 
 BAD = {3, 7}
 """

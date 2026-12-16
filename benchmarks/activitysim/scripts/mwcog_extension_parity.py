@@ -61,7 +61,7 @@ def check(name, ours, theirs, key, cols, tol=1e-6):
 cg = project(0)
 check(
     "land_use",
-    cg.world.snapshot(YEAR).table("zones"),
+    cg.world.snapshot().table("zones"),
     read(0, "land_use"),
     "zone_id",
     ["household_density", "employment_density", "density_index"],

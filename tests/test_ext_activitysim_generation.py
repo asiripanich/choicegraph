@@ -34,7 +34,7 @@ coefficients: coef.csv
 COUNTS = "alt,work,school\nnone,0,0\nwork1,1,0\nwork_and_school,1,1\n"
 
 WITH = (
-    "{makes: tours, link: person, counts: mtf_alts, types: [work, school], lasts: year, "
+    "{makes: tours, link: person, counts: mtf_alts, types: [work, school], "
     "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
     "type_count: tour_type_count}, set: {tour_category: mandatory}}"
 )
@@ -49,7 +49,7 @@ DATA = (
 import polars as pl
 
 def build(world, year, **_):
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "worker": [1, 1, 1, 0]}), year)
+    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "worker": [1, 1, 1, 0]}))
 """
     + READ_ALTS
 )
@@ -86,7 +86,6 @@ def test_micro_makes_a_row_per_count(tmp_path):
         assert g["tour_type"].to_list()[0] == "work"  # types in the listed order
         assert (g["tour_count"] == g.height).all()
         assert (g["tour_type_num"] == 1).all() and (g["tour_type_count"] == 1).all()
-    assert cg.view("tours", 2026).height == 0  # lasts: year
 
 
 def test_a_rows_key_is_its_choosers_key_and_its_place_among_the_types(tmp_path):
@@ -139,9 +138,9 @@ def test_links_follow_the_choosers_links_by_type(tmp_path):
     )
     (root / "data.py").write_text(
         DATA
-        + """    world.add("zones", pl.DataFrame({"zone_id": [7, 8]}), year)
-    world.link("persons.work_zone", [1, 2, 3], [7, 7, 8], year)
-    world.link("persons.school_zone", [1, 2, 3], [8, 8, 7], year)
+        + """    world.add("zones", pl.DataFrame({"zone_id": [7, 8]}))
+    world.link("persons.work_zone", [1, 2, 3], [7, 7, 8])
+    world.link("persons.school_zone", [1, 2, 3], [8, 8, 7])
 """
     )
     cg = choicegraph.open(root)
@@ -155,7 +154,7 @@ def test_links_follow_the_choosers_links_by_type(tmp_path):
 
 def test_add_gives_each_type_more_rows_than_its_count(tmp_path):
     # stop frequency's trips: a tour leg has one trip more than it has stops
-    cg = choicegraph.open(make(tmp_path, WITH.replace("lasts: year", "lasts: year, add: 1")))
+    cg = choicegraph.open(make(tmp_path, WITH.replace("counts: mtf_alts", "counts: mtf_alts, add: 1")))
     cg.simulate()
     chosen = dict(
         cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency").select("key", "option").iter_rows()
@@ -171,7 +170,7 @@ def test_add_gives_each_type_more_rows_than_its_count(tmp_path):
 def test_last_row_of_each_type_takes_a_chooser_column(tmp_path):
     # stop frequency: the last trip of each direction takes the tour's purpose
     cg = choicegraph.open(
-        make(tmp_path, WITH.replace("lasts: year", "lasts: year, add: 1, last: {label: {work: worker}}"))
+        make(tmp_path, WITH.replace("counts: mtf_alts", "counts: mtf_alts, add: 1, last: {label: {work: worker}}"))
     )
     cg.simulate()
     tours = cg.view("tours", 2025)
@@ -200,7 +199,6 @@ def test_lints_clean(tmp_path):
     [
         ("{makes: tours}", "needs"),
         (WITH.replace("link: person", "link: nobody"), "link must name"),
-        (WITH.replace("lasts: year", "lasts: week"), "lasts"),
         (WITH.replace("counts: mtf_alts", "counts: nmtf_alts"), "not declared"),
         (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
         (WITH[:-1] + ", nope: 1}", "unknown"),
@@ -233,8 +231,8 @@ def test_rows_can_link_to_a_choosers_column(tmp_path):
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "worker": [1, 1, 1], "lead": [1, 2, 3]}), year)
-    world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}), year)
+    world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "worker": [1, 1, 1], "lead": [1, 2, 3]}))
+    world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}))
 """
         + READ_ALTS
     )
@@ -250,7 +248,7 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
     # counts come from the spec's alternatives table; extend: adds two more tours of a
     # type at its most when the probabilities file says so (here always)
     with_ = (
-        "{makes: tours, link: person, types: [escort, shopping], lasts: year, "
+        "{makes: tours, link: person, types: [escort, shopping], "
         "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
         "type_count: tour_type_count}, set: {tour_category: non_mandatory}, "
         "extend: {probs: probs.csv, by: [worker]}}"
@@ -268,7 +266,7 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
     )
     (root / "data.py").write_text(
         DATA
-        + '    world.add("freq_alts", pl.DataFrame({"alt": [0, 1, 2], "escort": [0, 1, 0], "shopping": [0, 0, 1]}), year)\n'
+        + '    world.add("freq_alts", pl.DataFrame({"alt": [0, 1, 2], "escort": [0, 1, 0], "shopping": [0, 0, 1]}))\n'
     )
     assert not describe(root).problems
     cg = choicegraph.open(root)
@@ -301,7 +299,7 @@ def test_extend_needs_probs_for_each_group(tmp_path):
 
 
 SLOTS = (
-    "{makes: tours, link: person, lasts: year, set: {tour_category: joint}, "
+    "{makes: tours, link: person, set: {tour_category: joint}, "
     "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
     "type_count: tour_type_count}, "
     "slots: {tour_type: {columns: [purpose1, purpose2], values: {5: shopping, 6: othmaint}}, "
@@ -326,7 +324,7 @@ def make_slots(tmp_path, with_=SLOTS):
     (root / "data.py").write_text(
         DATA.replace('"worker": [1, 1, 1, 0]', '"worker": [1, 2, 3, 3]')
         + '    world.add("jtfc_alts", pl.DataFrame({"alt": [1, 2, 3], "code": [1, 2, 3], "purpose1": [5, 5, 6], '
-        '"purpose2": [0, 5, 5], "party1": [1, 1, 2], "party2": [0, 3, 1]}), year)\n'
+        '"purpose2": [0, 5, 5], "party1": [1, 1, 2], "party2": [0, 3, 1]}))\n'
     )
     return root
 
@@ -353,11 +351,11 @@ def test_slots_make_a_row_per_filled_slot_in_slot_order(tmp_path):
 @pytest.mark.parametrize(
     "with_, msg",
     [
-        (SLOTS.replace("lasts: year", "lasts: year, types: [shopping]"), "not both"),
+        (SLOTS.replace("link: person", "link: person, types: [shopping]"), "not both"),
         (SLOTS.replace("tour_type: {columns", "kind: {columns"), "one of them 'tour_type'"),
         (SLOTS.replace("[party1, party2]", "[party1]"), "same number of columns"),
         (SLOTS.replace("values: {1: adults", "codes: {1: adults"), "needs columns"),
-        (SLOTS.replace("lasts: year", "lasts: year, add: 1"), "work with types"),
+        (SLOTS.replace("link: person", "link: person, add: 1"), "work with types"),
     ],
 )
 def test_slot_errors(tmp_path, with_, msg):
@@ -380,7 +378,7 @@ def test_read_alternatives_keys_and_columns(tmp_path):
                 "b_alts": SimpleNamespace(key="row", attrs=["alt", "x"]),
             }
         ),
-        add=lambda name, df, year: added.__setitem__(name, df),
+        add=lambda name, df: added.__setitem__(name, df),
     )
     read_alternatives(world, 2025, tmp_path, {"a_alts": "a.csv", "b_alts": "b.csv"})
     assert added["a_alts"].rows() == [(3, 1.5), (5, 2.5)]  # the file's own key, declared columns only
@@ -421,7 +419,7 @@ def test_a_frequency_choice_is_called_as_the_plain_choice_it_makes_under_its_row
 
 def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tmp_path):
     with_ = (
-        "{makes: tours, link: person, types: [escort, shopping], lasts: year, "
+        "{makes: tours, link: person, types: [escort, shopping], "
         "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
         "type_count: tour_type_count}, set: {tour_category: non_mandatory}}"
     )
@@ -435,7 +433,7 @@ def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tm
     )
     (root / "data.py").write_text(
         DATA
-        + '    world.add("freq_alts", pl.DataFrame({"alt": [0, 1, 2], "escort": [0, 1, 0], "shopping": [0, 0, 1]}), year)\n'
+        + '    world.add("freq_alts", pl.DataFrame({"alt": [0, 1, 2], "escort": [0, 1, 0], "shopping": [0, 0, 1]}))\n'
     )
     cg = choicegraph.open(root)
     cg.simulate()

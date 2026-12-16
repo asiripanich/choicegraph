@@ -105,7 +105,7 @@ class Skipper:
     def total(self, year: int) -> float:
         """The households' weight in year (their count, with no weight column)."""
         if year not in self._total:
-            table = self.project.world.snapshot(year).raw(ROOT)
+            table = self.project.world.snapshot().raw(ROOT)
             self._total[year] = float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
         return self._total[year]
 
@@ -170,7 +170,7 @@ class Skipper:
             if keys is not None and len(keys):
                 found[entity] = keys
         for entity, keys in found.items():
-            world.remove(entity, keys, year)
+            world.remove(entity, keys)
 
     def remove_all(self) -> None:
         for year in sorted(self._by_year):

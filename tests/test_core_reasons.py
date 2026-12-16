@@ -28,7 +28,7 @@ def explained(cg, model):
 
 def households_of(cg, entity, keys):
     """The household each of these persons or tours belongs to, in 2025."""
-    snap = cg.world.snapshot(2025)
+    snap = cg.world.snapshot()
     persons = snap.table("persons").select("person_id", "household")
     if entity == "tours":
         rows = snap.table("tours").select("tour_id", "person").filter(pl.col("tour_id").is_in(list(keys)))
@@ -105,7 +105,7 @@ def test_none_keeps_choices_but_no_reasons():
 
 def test_sample_keeps_whole_households():
     cg = run(**{"log.reasons": "20%"})
-    ids = cg.world.snapshot(2025).table("households")["hh_id"].to_numpy().astype(np.int64)
+    ids = cg.world.snapshot().table("households")["hh_id"].to_numpy().astype(np.int64)
     sampled = set(ids[R.SAMPLE_STREAM.uniform(ids)[:, 0] < 0.2].tolist())
     assert 0 < len(sampled) < len(ids)
     moved = explained(cg, "household_move")

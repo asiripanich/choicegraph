@@ -25,12 +25,12 @@ def build(world, year, *, data_dir, households=None, workplaces=None, **_):
         return df.select([c for c in df.columns if c in decl.entities[entity].columns])
 
     lu = pl.read_csv(data / "LU_taz3722_rnd91a_2018_adj_enrollment.csv").rename({"TAZ": "zone_id"})
-    world.add("zones", keep("zones", lu), year)
+    world.add("zones", keep("zones", lu))
 
     hh = pl.read_csv(data / "combined_synthetic_hh_2018.csv").rename(HOUSEHOLDS)
     hh = world.sample("households", hh, households)
-    world.add("households", keep("households", hh), year)
-    world.link("households.home_zone", hh["household_id"], hh["home_zone"], year)
+    world.add("households", keep("households", hh))
+    world.link("households.home_zone", hh["household_id"], hh["home_zone"])
 
     per = pl.read_csv(data / "combined_synthetic_per_2018.csv", infer_schema_length=None).rename(PERSONS)
     per = per.filter(pl.col("household_id").is_in(hh["household_id"].implode()))
@@ -44,7 +44,7 @@ def build(world, year, *, data_dir, households=None, workplaces=None, **_):
         per = per.join(work.drop("workplace_zone_id"), on="person_id", how="left")
     else:
         per = per.with_columns(work_zone=pl.lit(None, pl.Int64), workplace_location_logsum=pl.lit(None, pl.Float64))
-    world.add("persons", keep("persons", per), year)
-    world.link("persons.household", per["person_id"], per["household_id"], year)
+    world.add("persons", keep("persons", per))
+    world.link("persons.household", per["person_id"], per["household_id"])
     w = per.filter(pl.col("work_zone").is_not_null())
-    world.link("persons.work_zone", w["person_id"], w["work_zone"], year)
+    world.link("persons.work_zone", w["person_id"], w["work_zone"])

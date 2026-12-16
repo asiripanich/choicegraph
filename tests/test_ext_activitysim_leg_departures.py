@@ -17,7 +17,7 @@ entities:
   tours:
     key: tour_id
     attrs: [start, end, duration]
-    links: {leg_schedule: {to: schedule_alts, dated: true}}
+    links: {leg_schedule: {to: schedule_alts}}
     derived:
       num_outbound_stops: count(trips, direction == 'out') - 1
       num_inbound_stops: count(trips, direction == 'in') - 1
@@ -70,15 +70,15 @@ import polars as pl
 def build(world, year, **_):
     alts = [(o, i) for o in range(10) for i in range(10)]
     world.add("schedule_alts", pl.DataFrame({"alt": list(range(len(alts))),
-        "outbound_duration": [a[0] for a in alts], "inbound_duration": [a[1] for a in alts]}), year)
+        "outbound_duration": [a[0] for a in alts], "inbound_duration": [a[1] for a in alts]}))
     # tour 1: 8 to 16, two stops out and one back; tour 2: 9 to 12, no stops
-    world.add("tours", pl.DataFrame({"tour_id": [1, 2], "start": [8, 9], "end": [16, 12], "duration": [8, 3]}), year)
+    world.add("tours", pl.DataFrame({"tour_id": [1, 2], "start": [8, 9], "end": [16, 12], "duration": [8, 3]}))
     ids = [11, 12, 13, 14, 15, 21, 22]
     world.add("trips", pl.DataFrame({"trip_id": ids,
         "direction": ["out", "out", "out", "in", "in", "out", "in"],
         "trip_num": [1, 2, 3, 1, 2, 1, 1], "trip_count": [3, 3, 3, 2, 2, 1, 1],
-        "depart": [None] * 7}), year)
-    world.link("trips.tour", ids, [1, 1, 1, 1, 1, 2, 2], year)
+        "depart": [None] * 7}))
+    world.link("trips.tour", ids, [1, 1, 1, 1, 1, 2, 2])
 """
 
 

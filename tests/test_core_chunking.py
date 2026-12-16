@@ -25,9 +25,9 @@ def _project(tmp_path, chunk=None, step_chunk=None):
     (tmp_path / "project.yaml").write_text(head + ("" if chunk is None else f"chunk_mb: {chunk}\n"))
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, year, **_):\n"
-        "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}), year)\n"
+        "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 2001)), "
-        "'age': [20 + i % 50 for i in range(2000)]}), year)\n"
+        "'age': [20 + i % 50 for i in range(2000)]}))\n"
     )
     (pkg / "entities.yaml").write_text(
         "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"

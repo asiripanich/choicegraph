@@ -46,7 +46,7 @@ def test_destination_reads_the_mode_logsum_of_each_zone(tmp_path):
     cg.run("travel", 2025)
     steps = {m.name: s for _, s, m in cg.models()}
     _, mode = cg.compiled(steps["tour_mode"])
-    snap = cg.world.snapshot(2025)
+    snap = cg.world.snapshot()
     tours = cg.view("tours", 2025).sort("tour_id")
     zones = snap.table("zones")["zone_id"].to_list()
     per_zone = []
@@ -88,7 +88,7 @@ def test_logsum_inputs_can_fix_a_column_the_submodel_reads(tmp_path):
     cg.run("travel", 2025)
     steps = {m.name: s for _, s, m in cg.models()}
     _, mode = cg.compiled(steps["tour_mode"])
-    snap = cg.world.snapshot(2025)
+    snap = cg.world.snapshot()
     tours = cg.view("tours", 2025).sort("tour_id")
     assert set(tours["period"].unique()) != {"IP"}  # the tours keep their own periods
     zones = snap.table("zones")["zone_id"].to_list()

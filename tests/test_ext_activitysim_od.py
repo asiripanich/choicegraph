@@ -52,17 +52,17 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("zones", pl.DataFrame(ZONES), year)
+    world.add("zones", pl.DataFrame(ZONES))
     n = 3000
-    world.add("households", pl.DataFrame({"household_id": list(range(1, n + 1))}), year)
-    world.add("persons", pl.DataFrame({"person_id": list(range(1, n + 1))}), year)
-    world.link("persons.household", list(range(1, n + 1)), list(range(1, n + 1)), year)
+    world.add("households", pl.DataFrame({"household_id": list(range(1, n + 1))}))
+    world.add("persons", pl.DataFrame({"person_id": list(range(1, n + 1))}))
+    world.link("persons.household", list(range(1, n + 1)), list(range(1, n + 1)))
     # one tour per household, and household 1 has a second
     tours = list(range(1, n + 2))
     world.add("tours", pl.DataFrame({"tour_id": tours, "tour_type": ["work"] * (n + 1),
         "purpose_id": [t % 2 for t in tours], "start": [0] * (n + 1), "end": [0] * (n + 1),
-        "duration": [0] * (n + 1)}), year)
-    world.link("tours.person", tours, list(range(1, n + 1)) + [1], year)
+        "duration": [0] * (n + 1)}))
+    world.link("tours.person", tours, list(range(1, n + 1)) + [1])
 """
 
 PROBS = "purpose_id,1_1,1_3,2_5,4_4\n0,0.5,0.5,0,0\n1,0.1,0,0.6,0.3\n"

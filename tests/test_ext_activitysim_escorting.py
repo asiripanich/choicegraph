@@ -20,13 +20,9 @@ MODELS = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/mt
 class World:
     def __init__(self):
         self.links: dict[str, dict[int, int]] = {}
-        self.closed: dict[str, set[int]] = {}
 
-    def link(self, name, frm, to, year):
+    def link(self, name, frm, to):
         self.links.setdefault(name, {}).update(zip(frm.tolist(), to.tolist(), strict=True))
-
-    def unlink(self, name, frm, year):
-        self.closed.setdefault(name, set()).update(frm.tolist())
 
 
 def run(persons):
@@ -63,7 +59,6 @@ def test_children_youngest_first_and_chauffeurs_by_type_sex_and_age():
     # the 16-year-old is not over 18
     assert w.links["households.chauf1"] == {1: 8}
     assert w.links["households.chauf2"] == {1: 6}
-    assert w.closed["households.child1"] == {1}  # links last for the year
 
 
 def test_missing_person_columns_are_named():

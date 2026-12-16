@@ -50,16 +50,16 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}), year)
+    world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}))
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5, 6, 7, 8],
                                        "adult": [True, True, False, True, True, True, False, False],
                                        "PNUM": [1, 2, 3, 1, 2, 1, 2, 3],
-                                       "x": [0.0] * 8}), year)
-    world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8], [10, 10, 10, 20, 20, 30, 30, 30], year)
+                                       "x": [0.0] * 8}))
+    world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8], [10, 10, 10, 20, 20, 30, 30, 30])
     world.add("tours", pl.DataFrame({"tour_id": [100, 200, 300, 301], "tour_category": ["joint"] * 4,
                                      "composition": ["mixed", "adults", "children", "mixed"],
-                                     "number_of_participants": [None] * 4}), year)
-    world.link("tours.person", [100, 200, 300, 301], [2, 4, 6, 6], year)
+                                     "number_of_participants": [None] * 4}))
+    world.link("tours.person", [100, 200, 300, 301], [2, 4, 6, 6])
 """
 
 
@@ -107,8 +107,7 @@ def test_every_party_fits_and_tours_point_to_participant_one(tmp_path):
             assert 0 < row["adults"] < row["n"]
     # the children tour of household 30 can only take its two children
     assert sorted(p.filter(pl.col("tour") == 300)["person"].to_list()) == [7, 8]
-    # candidates who stayed home were never alive; participants last for the year
-    assert cg.view("tour_participants", 2026).height == 0
+    # candidates who stayed home were removed; the participants stay
     assert set(parts["participant_id"].to_list()) <= {t * 100 + n for t in (100, 200, 300, 301) for n in (1, 2, 3)}
     log = cg.log.frame.filter(pl.col("model") == "joint_tour_participation")
     assert log.height == 3 + 2 + 2 + 3  # one logged choice per candidate

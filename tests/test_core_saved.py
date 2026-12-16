@@ -83,10 +83,8 @@ def test_a_model_is_computed_on_the_rows_the_log_holds_not_those_made_since(city
     cg.simulate()
     chose = cg.log.choices("tour_mode", 2025).height
     tours = cg.declarations.entities["tours"]
-    stored = cg.world.snapshot(2025).table("tours").select(tours.key, *tours.attrs)
-    cg.world.add(
-        "tours", stored.head(3).with_columns(tour_id=pl.col("tour_id") + 10_000_000), 2025
-    )  # made after the run
+    stored = cg.world.snapshot().table("tours").select(tours.key, *tours.attrs)
+    cg.world.add("tours", stored.head(3).with_columns(tour_id=pl.col("tour_id") + 10_000_000))  # made after the run
     assert cg.view("tours", 2025).height == chose + 3
     assert cg.model("tour_mode").choosers.height == chose
 

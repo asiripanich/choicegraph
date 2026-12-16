@@ -132,7 +132,6 @@ work_and_school,1,1
               type_num: tour_type_num, type_count: tour_type_count}
     set: {tour_category: mandatory}
     links: {destination: {work: work_zone, school: school_zone}}   # optional
-    lasts: year                  # year: the rows are gone next year; forever: they stay
     add: 1                       # optional: rows each type gets beyond its count
     last: {purpose: {out: primary_purpose, in: return_purpose}}   # optional
 ```

@@ -48,7 +48,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
 
     p, model, step, year = call.project, call.spec, call.step, call.year
     ctx = StepContext(p, call.package, step, year, "micro")
-    snap = p.world.snapshot(year)
+    snap = p.world.snapshot()
     data, rows, _ = call._prepared
     if call._logged is None:
         raise DataError(
@@ -113,7 +113,7 @@ def _unkeep(call: ModelCall, keep) -> None:
         alive = now.filter(pl.col(e.key).is_in(keys.implode())).select(e.key)
         empty = alive.with_columns(*(pl.lit(None, dtype=now.schema[c]).alias(c) for c in stored))
         if empty.height:
-            p.world.update(model.choosers, empty, year)
+            p.world.update(model.choosers, empty)
     have = p._extra.get((year, model.choosers))
     rest = [c for c in keep if c not in e.attrs and have is not None and c in have.columns]
     if have is not None and rest:

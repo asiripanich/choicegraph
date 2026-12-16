@@ -154,7 +154,6 @@ class Replay:
         world.update(
             "households",
             hh.select("household_id", ebike_draw=pl.when("ebike_owner").then(0.0).otherwise(1.0)),
-            YEAR,
         )
         per = self.ref.table("persons", "initialize_households")
 
@@ -169,11 +168,10 @@ class Replay:
                 time_factor_work_draw=draw("time_factor_work", 0.7),
                 time_factor_nonwork_draw=draw("time_factor_nonwork", 0.6),
             ),
-            YEAR,
         )
         logsums = self.ref.table("disaggregate_accessibility", "initialize_households")
         logsums = logsums.join(per.select("person_id", "household_id"), on="person_id")
-        world.update("households", logsums.drop("person_id").group_by("household_id").mean(), YEAR)
+        world.update("households", logsums.drop("person_id").group_by("household_id").mean())
 
     def before(self, step: str) -> None:
         """Set the tables to what they were in ActivitySim just before a step: the columns
@@ -192,20 +190,20 @@ class Replay:
                     rows = self._tours(df, step)
                 rows = rows.with_columns(pl.lit(None).alias(c) for c in e.attrs if c not in rows.columns)
                 rows = rows.select([e.key, *e.attrs])
-                ours = world.snapshot(YEAR).raw(name)[e.key]
+                ours = world.snapshot().raw(name)[e.key]
                 extra = ours.filter(~ours.is_in(rows[e.key].implode()))
                 if extra.len():  # rows an earlier check made that ActivitySim doesn't have
-                    world.remove(name, extra.to_numpy(), YEAR)
+                    world.remove(name, extra.to_numpy())
                 have = pl.col(e.key).is_in(ours.implode())
                 for put, some in ((world.update, rows.filter(have)), (world.add, rows.filter(~have))):
                     if some.height:
                         put(name, some, YEAR)
             else:
-                world.update(name, rows, YEAR)
+                world.update(name, rows)
             for column, link in LINKS[name].items():
                 if column in df.columns:
                     to = df.filter(pl.col(column) > 0)
-                    world.link(f"{name}.{link}", to[e.key].to_numpy(), to[column].to_numpy(), YEAR)
+                    world.link(f"{name}.{link}", to[e.key].to_numpy(), to[column].to_numpy())
         self._participants(step)
         self._link_bundles(step)
 
@@ -216,16 +214,16 @@ class Replay:
             return
         self._participants_set = True
         # the participation check adds every candidate: ActivitySim's are the only ones from here
-        have = world.snapshot(YEAR).raw("tour_participants")["participant_id"]
+        have = world.snapshot().raw("tour_participants")["participant_id"]
         if have.len():
-            world.remove("tour_participants", have.to_numpy(), YEAR)
-        world.add("tour_participants", df.select("participant_id", "participant_num"), YEAR)
+            world.remove("tour_participants", have.to_numpy())
+        world.add("tour_participants", df.select("participant_id", "participant_num"))
         for source, column, target in (
             ("tour_participants.tour", "participant_id", "tour_id"),
             ("tour_participants.person", "participant_id", "person_id"),
             ("tours.participants", "tour_id", "person_id"),
         ):
-            world.link(source, df[column].to_numpy(), df[target].to_numpy(), YEAR)
+            world.link(source, df[column].to_numpy(), df[target].to_numpy())
 
     def windows(self, step: str) -> None:
         """Set the persons' time windows to what they were just before a step, and forget the tours
@@ -247,7 +245,7 @@ class Replay:
         bundles = bundles.select("bundle_id", pl.col("school_escort_direction").cast(pl.String), tour_id=tours)
         trips = trips.select("trip_id", "tour_id", pl.col("school_escort_direction").cast(pl.String))
         trips = trips.join(bundles.explode("tour_id"), on=["tour_id", "school_escort_direction"])
-        self.cg.world.link("trips.bundle", trips["trip_id"].to_numpy(), trips["bundle_id"].to_numpy(), YEAR)
+        self.cg.world.link("trips.bundle", trips["trip_id"].to_numpy(), trips["bundle_id"].to_numpy())
 
     @property
     def _rows(self):
@@ -325,7 +323,7 @@ class Replay:
         pkg = self.packages["activitysim"]
         step = next(s for s in pkg.steps if s.label == label)
         model, compiled = self.cg.compiled(step)
-        ctx, snap = StepContext(self.cg, pkg, step, YEAR, "micro"), self.cg.world.snapshot(YEAR)
+        ctx, snap = StepContext(self.cg, pkg, step, YEAR, "micro"), self.cg.world.snapshot()
         choosers = self.cg._prepare(model, ctx, snap)
         if draws is not None:
             ids = choosers[self.cg.declarations.entities[model.choosers].key].to_numpy()
@@ -444,7 +442,7 @@ def location(step_name: str, column: str, logsum: str, segment: str):
 
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
-        zones = run.cg.world.snapshot(YEAR).table("zones")
+        zones = run.cg.world.snapshot().table("zones")
         prng, base = np.random.RandomState(), _hash32("persons") + _hash32(step_name)
 
         def rand(person: int, n: int) -> np.ndarray:  # the person's next draws in this step
@@ -539,11 +537,11 @@ def vehicle_type(run: Replay, model: str) -> tuple[int, int]:
     for num in range(1, rows["vehicle_num"].max() + 1):
         now = rows.with_columns(pl.when(pl.col("vehicle_num") < num).then(pl.col(c)).alias(c) for c in stored)
         now = now.select([e.key, *(c for c in e.attrs if c in rows.columns)])
-        if world.snapshot(YEAR).raw("vehicles").height:
-            world.update("vehicles", now, YEAR)
+        if world.snapshot().raw("vehicles").height:
+            world.update("vehicles", now)
         else:
-            world.add("vehicles", now, YEAR)
-            world.link("vehicles.household", rows[e.key].to_numpy(), rows["household_id"].to_numpy(), YEAR)
+            world.add("vehicles", now)
+            world.link("vehicles.household", rows[e.key].to_numpy(), rows["household_id"].to_numpy())
         ids = rows.filter(pl.col("vehicle_num") == num)[e.key].to_list()
         _, ids, bound = run.bind(model, only=ids)
         types = bound.ctx.table("vehicle_types")
@@ -562,7 +560,7 @@ def operating_cost(run: Replay, name: str) -> tuple[int, int]:
     pkg = run.packages["activitysim"]
     step = next(s for s in pkg.steps if s.kind == "python" and name in str(s.label))
     run.cg._run_step(pkg, step, YEAR, "micro")
-    ours = run.cg.world.snapshot(YEAR).raw("vehicles").select("vehicle_id", ours="auto_operating_cost")
+    ours = run.cg.world.snapshot().raw("vehicles").select("vehicle_id", ours="auto_operating_cost")
     got = ours.join(run.ref.table("vehicles", step_name), on="vehicle_id")
     return got.height, got.filter((pl.col("ours") - pl.col("auto_operating_cost")).abs() > 1e-6).height
 
@@ -576,7 +574,7 @@ def cdap(run: Replay, model: str) -> tuple[int, int]:
     pkg = run.packages["activitysim"]
     step = next(s for s in pkg.steps if s.label == model)
     spec, compiled = run.cg.compiled(step)
-    ctx, snap = StepContext(run.cg, pkg, step, YEAR, "micro"), run.cg.world.snapshot(YEAR)
+    ctx, snap = StepContext(run.cg, pkg, step, YEAR, "micro"), run.cg.world.snapshot()
     members, kinds = ctx.table("persons"), step.options["with"]
     ids = members["person_id"].to_numpy()
     columns = (members[c].to_numpy() for c in ("household", "ptype", "age"))
@@ -616,7 +614,7 @@ def generated(step_name: str):
         step = next(s for s in run.packages["activitysim"].steps if s.label == model)
         opts = step.options["with"]
         chosen = run.ref.table("persons", step_name).select("person_id", alt=pl.col(step_name).cast(pl.String))
-        counts = run.cg.world.snapshot(YEAR).table(opts["counts"]).with_columns(pl.col("alt").cast(pl.String))
+        counts = run.cg.world.snapshot().table(opts["counts"]).with_columns(pl.col("alt").cast(pl.String))
         chosen = chosen.join(counts, on="alt")
         rows = SimpleNamespace(keys=chosen["person_id"].to_numpy(), weight=np.ones(chosen.height))
         made = make_rows(rows, chosen.select(opts["types"]).to_numpy(), opts)
@@ -674,7 +672,7 @@ def schedule(step_name: str, skips: dict[str, int]):
         for name, skip in skips.items():
             step = next(s for s in pkg.steps if s.label == name)
             spec, compiled = cg.compiled(step)
-            ctx, snap = StepContext(cg, pkg, step, YEAR, "micro"), cg.world.snapshot(YEAR)
+            ctx, snap = StepContext(cg, pkg, step, YEAR, "micro"), cg.world.snapshot()
             choosers = cg._prepare(spec, ctx, snap)
             if skip:
                 draws = wait_draws("tours", step_name, choosers["tour_id"].to_numpy())
@@ -721,10 +719,10 @@ def school_escorting(run: Replay, model: str) -> tuple[int, int]:
         n, differ = n + len(ids), differ + off
         chosen = got.filter(pl.col("ours").is_not_null())
         link = f"households.escort_{stage}"
-        cg.world.link(link, chosen["household_id"].to_numpy(), chosen[column].to_numpy(), YEAR)
+        cg.world.link(link, chosen["household_id"].to_numpy(), chosen[column].to_numpy())
     cg._run_step(pkg, python["escorting.tours"], YEAR, "micro")
 
-    snap = cg.world.snapshot(YEAR)
+    snap = cg.world.snapshot()
     bundles = [
         "direction",
         "bundle_num",
@@ -806,7 +804,7 @@ def non_mandatory_frequency(run: Replay, model: str) -> tuple[int, int]:
     for step in pkg.steps[at : at + 2]:
         cg._run_step(pkg, step, YEAR, "micro")
     columns = ["tour_category", "tour_type", "tour_num", "tour_count", "tour_type_num", "tour_type_count"]
-    made = cg.world.snapshot(YEAR).table("tours").select("person", *columns)
+    made = cg.world.snapshot().table("tours").select("person", *columns)
     ref = run.ref.table("tours", model).select("person_id", *columns)
     a, b = ({tuple(map(str, r)) for r in t.iter_rows()} for t in (made, ref))
     print(f"  {len(ids)} persons choose, {off} differ; {made.height} and {ref.height} tours, {len(a ^ b)} not the same")
@@ -819,11 +817,11 @@ def participation(run: Replay, model: str) -> tuple[int, int]:
     step_name = "joint_tour_participation"
     run.before(step_name)
     world = run.cg.world
-    cand = candidates(SimpleNamespace(project=run.cg, table=world.snapshot(YEAR).table))
+    cand = candidates(SimpleNamespace(project=run.cg, table=world.snapshot().table))
     ids = cand["participant_id"].to_numpy()
-    world.add("tour_participants", cand.select("participant_id", pl.lit(None).alias("participant_num")), YEAR)
-    world.link("tour_participants.tour", ids, cand["tour_id"].to_numpy(), YEAR)
-    world.link("tour_participants.person", ids, cand["person_id"].to_numpy(), YEAR)
+    world.add("tour_participants", cand.select("participant_id", pl.lit(None).alias("participant_num")))
+    world.link("tour_participants.tour", ids, cand["tour_id"].to_numpy())
+    world.link("tour_participants.person", ids, cand["person_id"].to_numpy())
     _, bound_ids, bound = run.bind(model)
     cand = pl.DataFrame({"participant_id": bound_ids}).join(cand, on="participant_id", maintain_order="left")
     tour, adult, party = (cand[c].to_numpy() for c in ("tour_id", "adult", "composition"))
@@ -848,7 +846,7 @@ def tour_destination(step_name: str, external: bool = False):
 
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
-        zones = run.cg.world.snapshot(YEAR).table("zones")
+        zones = run.cg.world.snapshot().table("zones")
         prng, base, done = np.random.RandomState(), _hash32("tours") + _hash32(step_name), {}
 
         def picks(sample):
@@ -934,7 +932,7 @@ def subtour_destination(step_name: str, logsum: str = "destination_logsum", samp
 
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
-        zones = run.cg.world.snapshot(YEAR).table("zones")
+        zones = run.cg.world.snapshot().table("zones")
         used = {}
 
         def picks(sample):
@@ -985,7 +983,7 @@ def stops(run: Replay, model: str) -> tuple[int, int]:
     print(f"  {trips.filter(astray).height} trips home from school start at home in ActivitySim, put right here")
     schools = run.ref.table("tours", step).select(tour="tour_id", school="destination")
     trips = trips.join(schools, on="tour").with_columns(origin=pl.when(astray).then("school").otherwise("origin"))
-    made = run.cg.world.snapshot(YEAR).table("trips")
+    made = run.cg.world.snapshot().table("trips")
     # what each trip is for, when it is not a stop's: trip_purpose draws those
     given = pl.col("school_escort") | (pl.col("trip_num") == pl.col("trip_count"))
     columns.append(pl.when(given).then("purpose").cast(pl.String).alias("purpose"))
@@ -1044,7 +1042,7 @@ def trip_destination(run: Replay, model: str) -> tuple[int, int]:
     step = "trip_destination"
     run.before(step)
     theirs = run.ref.table("trips", step)
-    zones = run.cg.world.snapshot(YEAR).table("zones")
+    zones = run.cg.world.snapshot().table("zones")
     taz, at = np.unique(zones["TAZ"].to_numpy(), return_inverse=True)
     large = np.zeros(zones["zone_id"].max() + 1, dtype=int)  # the large zone of each small one
     large[zones["zone_id"].to_numpy()] = at
@@ -1077,7 +1075,7 @@ def trip_destination(run: Replay, model: str) -> tuple[int, int]:
     parts = []
     for n in sorted(theirs.filter(pl.col("trip_num") < pl.col("trip_count"))["trip_num"].unique().to_list()):
         now = theirs.filter(pl.col("trip_num") == n)
-        run.cg.world.link("trips.origin", now["trip_id"].to_numpy(), now["origin"].to_numpy(), YEAR)
+        run.cg.world.link("trips.origin", now["trip_id"].to_numpy(), now["origin"].to_numpy())
         _, ids, bound = run.bind(model, picks=picks, only=now["trip_id"].to_list())
         skip = np.array([used[int(i)] for i in ids])
         u = np.array([uniform("trips", step, [i], skip=k + 12)[0] for i, k in zip(ids, skip, strict=True)])
@@ -1148,7 +1146,7 @@ def parking(run: Replay, model: str) -> tuple[int, int]:
     step = "parking_location"
     run.before(step)
     _, ids, bound = run.bind(model)
-    zone = run.cg.world.snapshot(YEAR).table("zones")["zone_id"].to_numpy()
+    zone = run.cg.world.snapshot().table("zones")["zone_id"].to_numpy()
     ours = zone[choose(bound.probabilities(), uniform("trips", step, ids))]
     theirs = run.ref.table("trips", step).filter(pl.col("parking_zone") >= 0)
     got = theirs.select("trip_id", "parking_zone").join(

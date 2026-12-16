@@ -1,4 +1,4 @@
-# Entities, links and time
+# Entities and links
 
 ## Entities
 
@@ -89,12 +89,12 @@ entities:
   households:
     key: hh_id
     links:
-      home_zone: {to: zones, dated: true}
+      home_zone: {to: zones}
   persons:
     key: person_id
     links:
-      household: {to: households, dated: true}
-      work_zone: {to: zones, dated: true}
+      household: {to: households}
+      work_zone: {to: zones}
   vehicles:
     key: vehicle_id
     links:
@@ -114,11 +114,15 @@ A link to many rows takes a plural (`participants`). A link's name can't clash w
 an attribute of its entity, because it reads as a column there.
 
 Outside an entity's own YAML, a link is called by its entity and name:
-`world.link("persons.household", person_ids, household_ids, year)` in Python.
+`world.link("persons.household", person_ids, household_ids)` in Python. Linking a
+source again overwrites its target, and a source needs a row to link from.
 Where the entity is already known, a step gives the name alone: `link: work_zone`
 on a model step means the chooser's `work_zone`.
 
-A link with one target per source reads as a column in a snapshot.
+A link with one target per source is stored as a column of its entity (the target's key;
+empty where the row has none), so a view of the table is the stored table. Removing a
+row empties the links that point at it. A link to many rows is stored as pairs of
+source and target keys.
 
 ## One year
 

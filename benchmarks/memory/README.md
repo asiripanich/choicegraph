@@ -61,12 +61,32 @@ test to about 10% above its new figures.
 - **DIGEST**: height and a row hash of households, persons, tours and trips at the end, with
   the columns sorted by name. A storage or bookkeeping change must leave it as it was.
 
-The holders: `world.rows` (stored rows), `world.links`, `world.derived` (the derived column
-cache), `snapshot.*` (the per-year view of the tables), `project.results`,
+The holders: `world.rows` (stored rows, with their one-target links as columns), `world.links` (pairs of
+links to many rows only), `world.derived` (the derived column
+cache), `snapshot.*` (the view of the tables), `project.results`,
 `project.matrices` (trip matrices), `project.models` (compiled models; fixed per scenario),
 and `other` (extra tables, timetables, chains and the rest).
 
 ## Baseline
+
+Since the one-state store (single year, step 2), main gives this digest, 50,000 households
+of the 100,000 sample, seed 0 (the digest of main at `7bec335`, before it, is below):
+
+- DIGEST (columns sorted by name):
+  households `[50000, "13354532471299426146"]`, persons `[130982, "15881988247005771864"]`,
+  tours `[189161, "3568532732257145870"]`, trips `[474078, "4172863321016583569"]`.
+- Rows now keep their place when a column is written (they used to move to the end), so
+  two things that read row order give different last bits and different tie-breaks than
+  before: the float sum of a household's members (`sum(members, ...)` in a derived column)
+  and `cdap_rank`, which breaks ties between members of equal age by row position. With both
+  made independent of row order (a throwaway sort by key, `order-patch.diff` in the
+  project files), main at `7bec335` and the one-state store give the same digest.
+  The change is 12 of 189,173 tours and 19 of 474,097 trips; no share moves by more than 0.01 points.
+- Three runs a side, one after the other: all steps 80.7 s (branch) against 82.4 s (main).
+  Own memory at trip_modes 0.75 GB against 0.92 GB, at the end 0.67 GB against 0.76 GB.
+  Held at trip_modes, MB: stored rows 162 (136), links 0 (69), derived cache 11, extra 10.
+
+## Baseline before the one-state store
 
 Main at `cc4f847`, 50,000 households of the 100,000 sample, seed 0, on the cloud machine:
 

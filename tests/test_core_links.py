@@ -45,12 +45,12 @@ def test_two_entities_each_have_a_household_link(tmp_path):
     assert decl.link("vehicles", "household").target == "households"
     assert decl.link("households", "household") is None
     w = World(decl)
-    w.add("households", pl.DataFrame({"household_id": [1, 2], "income": [10.0, 20.0]}), 2025)
-    w.add("persons", pl.DataFrame({"person_id": [11, 12, 21]}), 2025)
-    w.add("vehicles", pl.DataFrame({"vehicle_id": [5, 6, 7], "body": ["Van", "Car", "Van"]}), 2025)
-    w.link("persons.household", [11, 12, 21], [1, 1, 2], 2025)
-    w.link("vehicles.household", [5, 6, 7], [2, 2, 1], 2025)
-    snap = w.snapshot(2025)
+    w.add("households", pl.DataFrame({"household_id": [1, 2], "income": [10.0, 20.0]}))
+    w.add("persons", pl.DataFrame({"person_id": [11, 12, 21]}))
+    w.add("vehicles", pl.DataFrame({"vehicle_id": [5, 6, 7], "body": ["Van", "Car", "Van"]}))
+    w.link("persons.household", [11, 12, 21], [1, 1, 2])
+    w.link("vehicles.household", [5, 6, 7], [2, 2, 1])
+    snap = w.snapshot()
     assert snap.table("persons")["income"].to_list() == [10.0, 10.0, 20.0]
     assert snap.table("vehicles")["income"].to_list() == [20.0, 20.0, 10.0]
     hh = snap.table("households").sort("household_id")
@@ -61,7 +61,7 @@ def test_two_entities_each_have_a_household_link(tmp_path):
 def test_a_bare_link_name_is_not_enough_for_the_world(tmp_path):
     w = World(_decl(tmp_path, ENTITIES))
     with pytest.raises(DataError, match="persons.household"):
-        w.link("household", [11], [1], 2025)
+        w.link("household", [11], [1])
 
 
 def test_the_old_links_list_is_refused(tmp_path):
@@ -85,5 +85,5 @@ def test_a_link_to_an_undeclared_entity_is_a_problem(tmp_path):
 def test_counting_a_table_that_has_no_rows_yet(tmp_path):
     """Vehicles come later in the year; until then households count none, whatever the column's type."""
     w = World(_decl(tmp_path, ENTITIES))
-    w.add("households", pl.DataFrame({"household_id": [1, 2], "income": [10.0, 20.0]}), 2025)
-    assert w.snapshot(2025).table("households")["n_vans"].to_list() == [0, 0]
+    w.add("households", pl.DataFrame({"household_id": [1, 2], "income": [10.0, 20.0]}))
+    assert w.snapshot().table("households")["n_vans"].to_list() == [0, 0]

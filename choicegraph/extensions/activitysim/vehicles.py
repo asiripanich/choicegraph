@@ -54,9 +54,8 @@ def initialize_vehicles(ctx) -> None:
         df = df.with_columns(pl.Series("weight", weight))
     if not df.height:
         return
-    ctx.world.add("vehicles", df, ctx.year)
-    ctx.world.link("vehicles.household", df["vehicle_id"].to_numpy(), parent, ctx.year)
-    ctx.world.remove("vehicles", df["vehicle_id"].to_numpy(), ctx.year + 1)
+    ctx.world.add("vehicles", df)
+    ctx.world.link("vehicles.household", df["vehicle_id"].to_numpy(), parent)
 
 
 def scale_operating_cost(ctx) -> None:
@@ -67,4 +66,4 @@ def scale_operating_cost(ctx) -> None:
     cost = ctx.table("vehicles").select(key, "auto_operating_cost")
     if cost.height:
         scaled = pl.col("auto_operating_cost") * (mean / pl.col("auto_operating_cost").mean())
-        ctx.world.update("vehicles", cost.with_columns(scaled), ctx.year)
+        ctx.world.update("vehicles", cost.with_columns(scaled))

@@ -29,10 +29,10 @@ import polars as pl
 def build(world, year, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4, 5],
         "jobs1": [100.0, 150.0, 200.0, 50.0, 100.0], "jobs2": [40.0, 60.0, 100.0, 150.0, 50.0],
-        "pull": [0, 0, 0, 0, 1]}), year)
+        "pull": [0, 0, 0, 0, 1]}))
     n = 1000
     world.add("persons", pl.DataFrame({"person_id": list(range(1, n + 1)),
-        "seg": [1] * 600 + [2] * 400}), year)
+        "seg": [1] * 600 + [2] * 400}))
 """
 
 TARGET = "where(chooser.seg == 1, dest.jobs1, dest.jobs2)"
@@ -256,8 +256,8 @@ def more_jobs(proj, times):
     """The same workers, with every target multiplied: the workers are a sample."""
     text = (proj / "data.py").read_text()
     text = text.replace(
-        '"pull": [0, 0, 0, 0, 1]}), year)',
-        f'"pull": [0, 0, 0, 0, 1]}}).with_columns(pl.col("jobs1", "jobs2") * {times}), year)',
+        '"pull": [0, 0, 0, 0, 1]}))',
+        f'"pull": [0, 0, 0, 0, 1]}}).with_columns(pl.col("jobs1", "jobs2") * {times}))',
     )
     (proj / "data.py").write_text(text)
     return proj

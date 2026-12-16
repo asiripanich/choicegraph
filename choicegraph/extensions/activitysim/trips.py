@@ -184,10 +184,10 @@ def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept
 def _flush(ctx, kept: _Kept) -> None:
     """Write what the tries chose, once: purposes and failed flags, then the links they moved."""
     for rows in kept.columns.values():
-        ctx.world.update(TRIPS, kept.last(rows), ctx.year)
+        ctx.world.update(TRIPS, kept.last(rows))
     for link, rows in kept.links.items():
         both = kept.last(rows)
-        ctx.world.link(link, both[kept.key].to_numpy(), both["target"].to_numpy(), ctx.year)
+        ctx.world.link(link, both[kept.key].to_numpy(), both["target"].to_numpy())
 
 
 def _record(ctx, r: ChoiceResult, name: str) -> None:
@@ -217,13 +217,13 @@ def _cleanup(ctx, key: str) -> None:
     if not failed.height:
         return
     legs = _legs(trips, key)
-    ctx.world.remove(TRIPS, failed[key].cast(pl.Int64).to_numpy(), ctx.year)
+    ctx.world.remove(TRIPS, failed[key].cast(pl.Int64).to_numpy())
     left = legs.filter(~pl.col("failed")).sort("tour", pl.col("direction") != "out", "trip_num")
     patch = left.filter(pl.col("bad")).with_columns(
         trip_num=pl.int_range(1, pl.len() + 1).over("tour", "direction"),
         trip_count=pl.len().over("tour", "direction"),
     )
-    ctx.world.update(TRIPS, patch.select(key, "trip_num", "trip_count", failed=pl.lit(False)), ctx.year)
+    ctx.world.update(TRIPS, patch.select(key, "trip_num", "trip_count", failed=pl.lit(False)))
     # the origin of every trip but the first out is where the trip before it in the tour ended
     decl = ctx.project.declarations
     origin, dest = decl.link(TRIPS, "origin"), decl.link(TRIPS, "destination")
@@ -236,4 +236,4 @@ def _cleanup(ctx, key: str) -> None:
     )
     move = now.filter(~((pl.col("direction") == "out") & (pl.col("trip_num") == 1)) & pl.col("prev").is_not_null())
     if move.height:
-        ctx.world.link(origin.id, move[key].cast(pl.Int64).to_numpy(), move["prev"].cast(pl.Int64).to_numpy(), ctx.year)
+        ctx.world.link(origin.id, move[key].cast(pl.Int64).to_numpy(), move["prev"].cast(pl.Int64).to_numpy())

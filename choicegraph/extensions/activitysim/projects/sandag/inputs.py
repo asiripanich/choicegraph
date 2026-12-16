@@ -47,7 +47,7 @@ def build(
         )
 
     lu = pl.read_csv(data / "land_use.csv", infer_schema_length=None).rename({"MAZ": "zone_id"})
-    world.add("zones", keep("zones", lu), year)
+    world.add("zones", keep("zones", lu))
 
     store = root / skim_store
     if not (store / "small" / "manifest.json").exists():
@@ -69,8 +69,8 @@ def build(
         hh = hh.sort("household_id").head(int(households))
     # annotate_households.csv gives a household an e-bike with one uniform draw
     hh = hh.with_columns(ebike_draw=pl.Series(world.draw("ebike", hh["household_id"])))
-    world.add("households", keep("households", hh), year)
-    world.link("households.home_zone", hh["household_id"], hh["home_zone"], year)
+    world.add("households", keep("households", hh))
+    world.link("households.home_zone", hh["household_id"], hh["home_zone"])
 
     per = pl.read_csv(data / "persons.csv", infer_schema_length=None).rename(PERSONS)
     per = per.filter(pl.col("household_id").is_in(hh["household_id"].implode()))
@@ -81,8 +81,8 @@ def build(
         time_factor_nonwork_draw=_normal(world, "time_factor_nonwork", per["person_id"]),
         naics_code=pl.col("naics2_original_code").replace({"3M": "3000", "4M": "4000", "MIL": "9000"}).cast(pl.Int64),
     )
-    world.add("persons", keep("persons", per), year)
-    world.link("persons.household", per["person_id"], per["household_id"], year)
+    world.add("persons", keep("persons", per))
+    world.link("persons.household", per["person_id"], per["household_id"])
 
     read_alternatives(world, year, root, alternatives)
 

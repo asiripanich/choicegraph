@@ -44,7 +44,7 @@ def build(world, year, **_):
         "person_id": range(1, 2001),
         "age": [9, 40, 41, 70] + [80] * 1996,
         "worker": [False, True, False, True] + [False] * 1996,
-    }), year)
+    }))
 """
 
 

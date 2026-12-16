@@ -265,6 +265,7 @@ class Project:
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
+        self.world.year = decl.base_year  # for the skim catalog until it stops being keyed by year
         self.log = ChoiceLog(world=self.world)
         self.progress = Progress()  # the steps run so far, with their time and memory
         self.run_id = run_id
@@ -803,7 +804,7 @@ class Project:
         step, year = ctx.step, ctx.year
         o = step.options
         where = f"{ctx.package.name}.{step.label}"
-        skims = self.world.skims_for(year)
+        skims = self.world.skims_for()
         if skims is None:
             raise DataError(f"{where}: needs the year's skims for its zone order; the project has none for {year}")
         table = o["from"]
@@ -857,7 +858,7 @@ class Project:
     def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:
         step, year = ctx.step, ctx.year
         model, compiled = self.compiled(step)
-        snap = self.world.snapshot(year)
+        snap = self.world.snapshot()
         if "kind" in step.options:  # an extension's model kind runs the project's spec
             result = find_kind(step.options["kind"]).run(ctx, model, compiled)
             if result is None:  # the kind wrote columns; nothing was chosen
@@ -948,7 +949,7 @@ class Project:
                 v = self.log.view(result.model, year=year, run=self.run_id, name=column).select("key", column)
                 if label is not None:
                     v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
-                self.world.update(result.chooser, v.rename({"key": e.key}), year)
+                self.world.update(result.chooser, v.rename({"key": e.key}))
             else:
                 self._views.setdefault((year, result.chooser), {})[column] = (result.model, label)
         if "link" in step.options:
@@ -964,7 +965,7 @@ class Project:
                 )
             if len(result.keys):
                 current = (
-                    self.world.snapshot(year)
+                    self.world.snapshot()
                     .columns(link.source, set())
                     .select(
                         pl.col(self.declarations.entities[link.source].key).alias("key"), pl.col(link.name).alias("cur")
@@ -975,7 +976,7 @@ class Project:
                     .join(current, on="key", how="left")
                     .filter(pl.col("cur").is_null() | (pl.col("cur") != pl.col("new")))
                 )
-                self.world.link(link.id, moved["key"].to_numpy(), moved["new"].to_numpy(), year)
+                self.world.link(link.id, moved["key"].to_numpy(), moved["new"].to_numpy())
         if "then" in step.options:
             ctx.package.function(step.options["then"])(replace(ctx, contract=self.contract(step)), result)
         return result
@@ -1066,7 +1067,7 @@ class Project:
         stored = [col for col in keep if col in ent.attrs or col == "weight"]
         temporary = [col for col in keep if col not in stored]
         if stored:
-            self.world.update(table, df.select(ent.key, *stored), ctx.year)
+            self.world.update(table, df.select(ent.key, *stored))
         if temporary:
             self.attach(table, ctx.year, df.select(ent.key, *temporary))
 
@@ -1097,7 +1098,7 @@ class Project:
                 for path in sorted(cexpr.paths(tree)):
                     df = df.with_columns(snap.path_values(model.choosers, df, path, ctx.table).alias(path))
                     tmp.append(path)
-                df = df.with_columns(cexpr.to_polars(tree, ctx.year, self.world.skims_for(ctx.year)).alias(n)).drop(tmp)
+                df = df.with_columns(cexpr.to_polars(tree, self.world.skims_for()).alias(n)).drop(tmp)
         if p.python and not set(p.adds) & set(df.columns):
             df = self._prepare_python(model, ctx, df)
         if p.lookup is not None:
@@ -1195,7 +1196,7 @@ class Project:
         )
         parts = []
         for r in sorted(first[seq.rounds].drop_nulls().unique().to_list()):
-            snap = self.world.snapshot(year)  # what the rounds before stored
+            snap = self.world.snapshot()  # what the rounds before stored
             choosers = self._prepare(model, ctx, snap).filter(pl.col(seq.rounds) == r)
             data = snap.context(chooser, choosers=choosers, table=ctx.table)
             if entity is not None and entity not in data.tables:  # alternatives from a table like vehicle_types
@@ -1222,7 +1223,7 @@ class Project:
         new = pl.DataFrame({e.key: keys, **values})
         stored = [c for c in values if c in e.attrs]
         if stored:
-            self.world.update(model.choosers, new.select(e.key, *stored), year)
+            self.world.update(model.choosers, new.select(e.key, *stored))
         rest = [c for c in values if c not in e.attrs]
         if rest:
             new = new.select(e.key, *rest)
@@ -1235,7 +1236,7 @@ class Project:
         """The entity as of `year`, with the columns that this year's choices made.
         derived: the derived columns to work out (None: all of them); others may be there."""
         e = self.declarations.entities[entity]
-        snap = self.world.snapshot(year)
+        snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
         for column, (model, label) in self._views.get((year, entity), {}).items():
             v = self.log.view(model, year=year, run=self.run_id, name=column).select("key", column)
@@ -1273,7 +1274,7 @@ class Project:
         for year, name in self._ran:
             pkg = self.declarations.packages[name]
             for s in pkg.summaries.values():
-                df = compute(s, pkg, lambda t, y=year: self.view(t, y), year, self.world.skims_for(year))
+                df = compute(s, pkg, lambda t, y=year: self.view(t, y), year, self.world.skims_for())
                 parts.setdefault(s.name, []).append(df.select(pl.lit(year).alias("year"), pl.all()))
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
@@ -1405,6 +1406,7 @@ class Project:
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         project.world = World.load(folder / "world", project.declarations)
+        project.world.year = project.decl.base_year
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
@@ -1454,7 +1456,7 @@ class StepContext:
 
     @property
     def snapshot(self):
-        return self.world.snapshot(self.year)
+        return self.world.snapshot()
 
     def table(self, entity: str) -> pl.DataFrame:
         """The entity's table. A python step or hook gets every column; a model step gets the
@@ -1486,7 +1488,7 @@ class StepContext:
     def skims(self) -> "DeclaredSkims":
         """The skims this step names under skims: in package.yaml, and no others."""
         return DeclaredSkims(
-            self.project.world.skims_for(self.year),
+            self.project.world.skims_for(),
             self.step.options.get("skims") or [],
             f"{self.package.name}.{self.step.label}",
         )
@@ -1569,7 +1571,7 @@ class StepContext:
             self.contract.publish(measure)
         if measure.split(".")[0] != self.package.name:
             raise DataError(f"package {self.package.name} cannot publish {measure}; a package publishes its own")
-        self.world.publish(measure, df, self.year)
+        self.world.publish(measure, df)
 
     def draw(self, name: str, keys) -> np.ndarray:
         """Keyed uniform draws for a python step (same rules as model draws)."""
@@ -1592,53 +1594,45 @@ class DeclaredWorld:
     def _key(self, table: str) -> str:
         return self._w._entity(table).key
 
-    def add(self, name: str, df: pl.DataFrame, year: int) -> None:
+    def add(self, name: str, df: pl.DataFrame) -> None:
         self._c.rows_of(name, "adds")
-        self._w.add(name, df, year)
+        self._w.add(name, df)
 
     def new_keys(self, name: str, n: int) -> np.ndarray:
         """The next unused keys. Keys made from parent rows come from step.new_keys."""
         self._c.rows_of(name, "makes keys for")
         return self._w.new_keys(name, n)
 
-    def remove(self, name: str, keys, year: int) -> None:
+    def remove(self, name: str, keys) -> None:
         self._c.rows_of(name, "removes")
-        self._w.remove(name, keys, year)
+        self._w.remove(name, keys)
 
-    def update(self, name: str, df: pl.DataFrame, year: int) -> None:
+    def update(self, name: str, df: pl.DataFrame) -> None:
         self._c.columns_of(name, df, self._key(name), "updates")
-        self._w.update(name, df, year)
+        self._w.update(name, df)
 
-    def link(self, name: str, sources, targets, year: int) -> None:
+    def link(self, name: str, sources, targets) -> None:
         self._c.link(name)
-        self._w.link(name, sources, targets, year)
+        self._w.link(name, sources, targets)
 
-    def unlink(self, name: str, sources, year: int) -> None:
+    def unlink(self, name: str, sources) -> None:
         self._c.link(name)
-        self._w.unlink(name, sources, year)
+        self._w.unlink(name, sources)
 
-    def publish(self, measure: str, df: pl.DataFrame, year: int) -> None:
+    def publish(self, measure: str, df: pl.DataFrame) -> None:
         self._c.publish(measure)
-        self._w.publish(measure, df, year)
+        self._w.publish(measure, df)
 
-    def measure(self, measure: str, year: int) -> pl.DataFrame | None:
+    def measure(self, measure: str) -> pl.DataFrame | None:
         self._c.read(measure)
-        return self._w.measure(measure, year)
+        return self._w.measure(measure)
 
-    def history(self, name: str) -> pl.DataFrame:
-        self._c.read(name)
-        return self._w.history(name)
-
-    def link_history(self, name: str) -> pl.DataFrame:
-        self._c.read(name.partition(".")[0])
-        return self._w.link_history(name)
-
-    def snapshot(self, year: int) -> "DeclaredSnapshot":
-        return DeclaredSnapshot(self._w.snapshot(year), self._c)
+    def snapshot(self) -> "DeclaredSnapshot":
+        return DeclaredSnapshot(self._w.snapshot(), self._c)
 
 
 class DeclaredSnapshot:
-    """A year of the world, read through a python step's reads:."""
+    """The world as it stands, read through a python step's reads:."""
 
     def __init__(self, snap, c: Contract):
         self._s, self._c = snap, c
@@ -1694,7 +1688,7 @@ class SkimVersionWriter:
             self._ctx.contract.write_skim(name)
         state = self._ctx.project._loop
         if state is not None and period is not None:  # how far this skim moved, for the loop's summary
-            skims = self._ctx.project.world.skims_for(self._ctx.year)
+            skims = self._ctx.project.world.skims_for()
             now = None if skims is None else skims.whole
             if now is not None and name in now.names() and period in now.periods():
                 moved = np.abs(np.asarray(array, np.float64) - now.matrix(name, period))

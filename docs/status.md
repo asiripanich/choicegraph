@@ -41,7 +41,7 @@ growing back.
 <summary>What is being worked on now</summary>
 
 - **Memory:** keep derived columns only while a later step reads them, a copy-free view
-  of the tables, narrower stored types, then a one-year store layout.
+  of the tables and a one-state store are done; narrower stored types come next.
 - **Trip destination:** a compiled zone sample, the step's largest cost
   (22 s to 15 s at 100,000 households).
 - **Next for kernels:** compute the utilities of models with named alternatives, such as mode choice and

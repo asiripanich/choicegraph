@@ -1,4 +1,4 @@
-"""The world: declared entities, dated links, time as a column."""
+"""The world: declared entities, links as columns, one state."""
 
 from pathlib import Path
 
@@ -27,63 +27,153 @@ def world(tmp_path):
 entities:
   zones: {key: zone_id, attrs: [rent]}
   buildings: {key: bldg_id, attrs: [floorspace], derived: {zone_rent: "zone.rent", big: "floorspace > 100"}, links: {zone: {to: zones}}}
-  firms: {key: firm_id, attrs: [employees], derived: {zone: "building.zone"}, links: {building: {to: buildings, dated: true}}}
+  firms: {key: firm_id, attrs: [employees], derived: {zone: "building.zone"}, links: {building: {to: buildings}, sites: {to: buildings, many: true}}}
 """,
     )
     decl = Declarations()
     decl.add(load_package(root))
     w = World(decl)
-    w.add("zones", pl.DataFrame({"zone_id": [1, 2], "rent": [10.0, 20.0]}), 2025)
-    w.add("buildings", pl.DataFrame({"bldg_id": [1, 2, 3], "floorspace": [50.0, 150.0, 300.0]}), 2025)
-    w.link("buildings.zone", [1, 2, 3], [1, 1, 2], 2025)
-    w.add("firms", pl.DataFrame({"firm_id": [1, 2], "employees": [5.0, 9.0]}), 2025)
-    w.link("firms.building", [1, 2], [1, 3], 2025)
+    w.add("zones", pl.DataFrame({"zone_id": [1, 2], "rent": [10.0, 20.0]}))
+    w.add("buildings", pl.DataFrame({"bldg_id": [1, 2, 3], "floorspace": [50.0, 150.0, 300.0]}))
+    w.link("buildings.zone", [1, 2, 3], [1, 1, 2])
+    w.add("firms", pl.DataFrame({"firm_id": [1, 2], "employees": [5.0, 9.0]}))
+    w.link("firms.building", [1, 2], [1, 3])
     return w
 
 
 def test_snapshot_reads_links_and_derived_paths(world):
-    f = world.snapshot(2025).table("firms").sort("firm_id")
+    f = world.snapshot().table("firms").sort("firm_id")
     assert f["building"].to_list() == [1, 3]
     assert f["zone"].to_list() == [1, 2]  # two hops: building.zone
-    b = world.snapshot(2025).table("buildings").sort("bldg_id")
+    b = world.snapshot().table("buildings").sort("bldg_id")
     assert b["zone_rent"].to_list() == [10.0, 10.0, 20.0]
     assert b["big"].to_list() == [False, True, True]
     assert b["weight"].to_list() == [1.0, 1.0, 1.0]
 
 
-def test_versions_are_dated_and_old_years_unchanged(world):
-    world.link("firms.building", [1], [2], 2027)  # firm 1 moves in 2027
-    world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [12.0]}), 2028)
-    world.remove("firms", [2], 2030)
-    assert world.snapshot(2026).table("firms").sort("firm_id")["building"].to_list() == [1, 3]
-    assert world.snapshot(2027).table("firms").sort("firm_id")["building"].to_list() == [2, 3]
-    assert world.snapshot(2027).table("zones").sort("zone_id")["rent"].to_list() == [10.0, 20.0]
-    assert world.snapshot(2028).table("buildings").sort("bldg_id")["zone_rent"].to_list() == [12.0, 12.0, 20.0]
-    assert world.snapshot(2030).table("firms")["firm_id"].to_list() == [1]
-    links = world.link_history("firms.building")
-    assert links.filter(pl.col("source") == 2)["_to"].to_list() == [2030]  # removing a firm ends its links
-    assert world.history("zones").height == 3  # one new version, not a copy per year
+def test_a_one_target_link_is_a_column_of_its_table_from_the_first_add(world):
+    stored = world.snapshot()._stored("firms")
+    assert stored.columns == ["firm_id", "employees", "weight", "building"]  # the many-link has no column
+    assert stored["building"].dtype == pl.Int64
+    world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}))
+    assert world.snapshot().links("firms.building").sort("source").rows() == [(1, 1), (2, 3)]  # 3 has no target
+    assert world.snapshot().table("firms").sort("firm_id")["building"].to_list() == [1, 3, None]
+    with pytest.raises(DataError, match="not declared"):  # a link is written with link(), not with the rows
+        world.add("firms", pl.DataFrame({"firm_id": [4], "employees": [1.0], "building": [1]}))
+    with pytest.raises(DataError, match="not declared"):
+        world.update("firms", pl.DataFrame({"firm_id": [1], "building": [2]}))
+
+
+def test_one_state_writes_change_the_world_at_once(world):
+    world.link("firms.building", [1], [2])  # firm 1 moves: the column is overwritten, whatever it held
+    world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [12.0]}))
+    world.remove("firms", [2])
+    assert world.snapshot().table("firms").sort("firm_id")["building"].to_list() == [2]
+    assert world.snapshot().table("zones").sort("zone_id")["rent"].to_list() == [12.0, 20.0]
+    assert world.snapshot().table("buildings").sort("bldg_id")["zone_rent"].to_list() == [12.0, 12.0, 20.0]
+    assert world.snapshot().links("firms.building").rows() == [(1, 2)]  # removing a firm took its link
+    assert world.snapshot().raw("zones").height == 2  # no history: one row per key
+
+
+def test_update_keeps_the_rows_where_they_are_and_shares_what_it_did_not_write(world):
+    before = world.snapshot().raw("buildings")
+    # keys in another order and only some of the rows: each lands on its own row
+    world.update("buildings", pl.DataFrame({"bldg_id": [3, 1], "floorspace": [310.0, 60.0]}))
+    after = world.snapshot().raw("buildings")
+    assert after["bldg_id"].to_list() == [1, 2, 3]
+    assert after["floorspace"].to_list() == [60.0, 150.0, 310.0]
+    assert _buffer(after["bldg_id"]) == _buffer(before["bldg_id"])  # not written: shared
+    assert _buffer(after["weight"]) == _buffer(before["weight"])
+    assert _buffer(after["floorspace"]) != _buffer(before["floorspace"])
+    stored = world.snapshot()._stored("buildings")
+    assert _buffer(stored["zone"]) == _buffer(world._rows["buildings"]["zone"])
+    with pytest.raises(DataError, match="1 keys to update have no row"):
+        world.update("buildings", pl.DataFrame({"bldg_id": [1, 9], "floorspace": [1.0, 2.0]}))
+    assert world.snapshot().raw("buildings")["floorspace"].to_list() == [60.0, 150.0, 310.0]
+
+
+def test_a_written_null_lands_and_a_column_takes_the_type_that_holds_old_and_new(world):
+    world.update(
+        "buildings", pl.DataFrame({"bldg_id": [2], "floorspace": [None]}, schema_overrides={"floorspace": pl.Float64})
+    )
+    assert world.snapshot().raw("buildings")["floorspace"].to_list() == [50.0, None, 300.0]
+    world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [None]}))  # an all-null column has no type yet
+    world.update("firms", pl.DataFrame({"firm_id": [3], "employees": [4]}))
+    firms = world.snapshot().raw("firms").sort("firm_id")
+    assert firms["employees"].to_list() == [5.0, 9.0, 4.0] and firms["employees"].dtype == pl.Float64
+
+
+def test_removing_a_target_nulls_the_links_to_it_and_drops_the_pairs(world):
+    world.link("firms.sites", [1, 1, 2], [1, 2, 3])
+    world.remove("buildings", [3])
+    firms = world.snapshot().table("firms").sort("firm_id")
+    assert firms["building"].to_list() == [1, None]  # firm 2 pointed at building 3
+    assert world.snapshot().links("firms.sites").sort("target").rows() == [(1, 1), (1, 2)]
+    world.remove("firms", [1])  # a source: its pairs go too
+    assert world.snapshot().links("firms.sites").height == 0
+    world.remove("firms", [999])  # a key with no row is left alone
+    assert world.snapshot().raw("firms")["firm_id"].to_list() == [2]
+
+
+def test_rows_added_again_replace_the_earlier_ones_and_their_links(world):
+    world.add("firms", pl.DataFrame({"firm_id": [1001, 1002], "employees": [1.0, 2.0]}))
+    world.link("firms.building", [1001, 1002], [2, 2])
+    world.link("firms.sites", [1002], [1])
+    world.add("firms", pl.DataFrame({"firm_id": [1002, 1003], "employees": [7.0, 8.0]}))  # the step ran again
+    world.link("firms.building", [1003], [3])
+    f = world.snapshot().table("firms")
+    assert f.select("firm_id", "employees", "building").rows() == [
+        (1, 5.0, 1),
+        (2, 9.0, 3),
+        (1001, 1.0, 2),
+        (1002, 7.0, None),  # the earlier row went with its links; the new rows go last
+        (1003, 8.0, 3),
+    ]
+    assert world.snapshot().links("firms.sites").height == 0
+
+
+def test_a_link_needs_a_row_for_its_source(world):
+    with pytest.raises(DataError, match="1 keys to link in firms.building have no row"):
+        world.link("firms.building", [1, 77], [1, 2])
+    with pytest.raises(DataError, match="a source has no row in firms"):
+        world.link("firms.sites", [77], [1])
+    with pytest.raises(DataError, match="linked twice"):
+        world.link("firms.building", [1, 1], [1, 2])
+    assert world.snapshot().links("firms.building").sort("source").rows() == [(1, 1), (2, 3)]  # nothing was written
+    world.unlink("firms.building", [1, 77])  # no row, or no link: left as it is
+    world.unlink("firms.sites", [1])
+    assert world.snapshot().table("firms").sort("firm_id")["building"].to_list() == [None, 3]
+
+
+def test_restore_brings_back_rows_and_links(world):
+    before = world.checkpoint()
+    world.link("firms.building", [1], [3])
+    world.link("firms.sites", [1], [2])
+    world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [99.0]}))
+    world.remove("buildings", [2])
+    world.restore(before)
+    assert world.snapshot().table("firms").sort("firm_id")["building"].to_list() == [1, 3]
+    assert world.snapshot().links("firms.sites").height == 0
+    assert world.snapshot().raw("buildings")["bldg_id"].to_list() == [1, 2, 3]
+    assert world.snapshot().raw("zones")["rent"].to_list() == [10.0, 20.0]
 
 
 def test_save_and_load_world(world, tmp_path):
-    world.link("firms.building", [1], [2], 2027)
+    world.link("firms.building", [1], [2])
+    world.link("firms.sites", [1, 2], [1, 3])
     world.save(tmp_path / "w")
     again = World.load(tmp_path / "w", world.decl)
-    for year in (2025, 2027):
-        assert (
-            again.snapshot(year)
-            .table("firms")
-            .sort("firm_id")
-            .equals(world.snapshot(year).table("firms").sort("firm_id"))
-        )
+    assert again.snapshot().table("firms").sort("firm_id").equals(world.snapshot().table("firms").sort("firm_id"))
+    assert again.snapshot().links("firms.sites").sort("source").rows() == [(1, 1), (2, 3)]
     assert again.new_keys("firms", 2).tolist() == [3, 4]
+    assert not (tmp_path / "w" / "link" / "firms.building.parquet").exists()  # a one-target link is a column
 
 
 def test_unknown_columns_and_entities_are_refused(world):
     with pytest.raises(DataError):
-        world.add("zones", pl.DataFrame({"zone_id": [3], "colour": ["red"]}), 2025)
+        world.add("zones", pl.DataFrame({"zone_id": [3], "colour": ["red"]}))
     with pytest.raises(DataError):
-        world.add("cars", pl.DataFrame({"car_id": [1]}), 2025)
+        world.add("cars", pl.DataFrame({"car_id": [1]}))
 
 
 def test_declarations_must_fit_together(tmp_path):
@@ -146,31 +236,13 @@ def test_new_keys_counts_on_or_follows_parents(world):
         world.new_keys("firms", 2, parents=[3])
 
 
-def test_rows_added_again_in_their_first_year_replace_the_earlier_ones(world):
-    world.add("firms", pl.DataFrame({"firm_id": [1001, 1002], "employees": [1.0, 2.0]}), 2026)
-    world.link("firms.building", [1001, 1002], [2, 2], 2026)
-    world.add("firms", pl.DataFrame({"firm_id": [1002, 1003], "employees": [7.0, 8.0]}), 2026)  # the step ran again
-    world.link("firms.building", [1003], [3], 2026)
-    f = world.snapshot(2026).table("firms").sort("firm_id")
-    assert f.select("firm_id", "employees", "building").rows() == [
-        (1, 5.0, 1),
-        (2, 9.0, 3),
-        (1001, 1.0, 2),
-        (1002, 7.0, None),  # the earlier row went with its link
-        (1003, 8.0, 3),
-    ]
-    assert world.snapshot(2025).table("firms").height == 2
-    with pytest.raises(DataError, match="firms: 1 keys already exist"):  # a row from an earlier year stays
-        world.add("firms", pl.DataFrame({"firm_id": [1002], "employees": [0.0]}), 2027)
-
-
-def _recomputed(world, year, name):
+def _recomputed(world, name):
     """The entity's table with every derived column worked out afresh."""
     kept, world._derived = world._derived, {}
-    world._snapshots.clear()
-    out = world.snapshot(year).table(name)
+    world._snapshot = None
+    out = world.snapshot().table(name)
     world._derived = kept
-    world._snapshots.clear()
+    world._snapshot = None
     return out
 
 
@@ -178,33 +250,46 @@ def test_kept_derived_columns_are_worked_out_again_when_what_they_read_changes(w
     before = world.checkpoint()
     rent = lambda r: pl.DataFrame({"zone_id": [1], "rent": [r]})
     writes = [
-        lambda: world.update("zones", rent(12.0), 2025),  # through a link
-        lambda: world.link("buildings.zone", [1], [2], 2025),
-        lambda: world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [500.0]}), 2025),
-        lambda: world.link("firms.building", [1], [2], 2025),
-        lambda: world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}), 2025),
-        lambda: world.remove("firms", [2], 2025),
+        lambda: world.update("zones", rent(12.0)),  # through a link
+        lambda: world.link("buildings.zone", [1], [2]),
+        lambda: world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [500.0]})),
+        lambda: world.link("firms.building", [1], [2]),
+        lambda: world.unlink("firms.building", [2]),
+        lambda: world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]})),
+        lambda: world.remove("firms", [2]),
+        lambda: world.remove("buildings", [3]),  # a target: the links to it go null
         lambda: world.restore(before),
-        lambda: world.update("zones", rent(99.0), 2025),
+        lambda: world.update("zones", rent(99.0)),
         lambda: world.restore(before),  # the same writes were counted before this restore
-        lambda: world.update("zones", rent(7.0), 2026),
+        lambda: world.update("zones", rent(7.0)),
     ]
     for i, write in enumerate(writes):
-        world.snapshot(2025).table("firms"), world.snapshot(2025).table("buildings")  # keep the columns
+        world.snapshot().table("firms"), world.snapshot().table("buildings")  # keep the columns
         write()
-        for year in (2025, 2026):
-            for name in ("buildings", "firms"):
-                got = world.snapshot(year).table(name)
-                assert got.equals(_recomputed(world, year, name)), (i, year, name)
+        for name in ("buildings", "firms"):
+            got = world.snapshot().table(name)
+            assert got.equals(_recomputed(world, name)), (i, name)
+
+
+def test_a_derived_column_that_reads_a_link_path_is_worked_out_again_after_link(world):
+    assert world.snapshot().table("firms").sort("firm_id")["zone"].to_list() == [1, 2]
+    world.link("firms.building", [1], [3])
+    assert world.snapshot().table("firms").sort("firm_id")["zone"].to_list() == [2, 2]
 
 
 def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
-    world.snapshot(2025).table("buildings")
+    world.snapshot().table("buildings")
     big, zone_rent = world._derived["buildings", "big"], world._derived["buildings", "zone_rent"]
-    world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [12.0]}), 2025)
-    world.snapshot(2025).table("buildings")
+    world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [12.0]}))
+    world.snapshot().table("buildings")
     assert world._derived["buildings", "big"] is big
     assert world._derived["buildings", "zone_rent"] is not zone_rent
+    # an update moves no row, so it does not touch what only reads other columns
+    zone_rent = world._derived["buildings", "zone_rent"]
+    world.update("buildings", pl.DataFrame({"bldg_id": [2], "floorspace": [10.0]}))
+    world.snapshot().table("buildings")
+    assert world._derived["buildings", "zone_rent"] is zone_rent
+    assert world._derived["buildings", "big"] is not big
 
 
 # ===================================================================== a copy-free view
@@ -212,42 +297,38 @@ def _buffer(s: pl.Series) -> int:
     return s.to_arrow(compat_level=pl.CompatLevel.newest()).buffers()[1].address
 
 
-def test_a_row_and_a_link_made_and_ended_in_one_year_are_not_kept(world):
-    world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}), 2026)
-    world.link("firms.building", [3], [2], 2026)
-    world.remove("firms", [3], 2026)  # also ends its link
-    assert world.history("firms")["firm_id"].sort().to_list() == [1, 2]
-    assert world.link_history("firms.building")["source"].sort().to_list() == [1, 2]
-    world.link("firms.building", [1], [2], 2026)  # a move in the year it was made
-    world.unlink("firms.building", [1], 2026)
-    assert world.link_history("firms.building")["source"].sort().to_list() == [1, 2]  # the 2025 link of 1, closed
-    assert (world.link_history("firms.building")["_from"] < world.link_history("firms.building")["_to"]).all()
-    assert (world.history("firms")["_from"] < world.history("firms")["_to"]).all()
-
-
-def test_a_snapshot_of_a_table_with_every_row_current_shares_the_stored_columns(world):
-    stored = world.history("buildings")
-    view = world.snapshot(2025).raw("buildings")
-    assert view.columns == ["bldg_id", "floorspace", "weight"]
+def test_a_view_of_a_table_shares_the_stored_columns(world):
+    stored = world._rows["buildings"]
+    view = world.snapshot().raw("buildings")
+    assert view.columns == ["bldg_id", "floorspace", "weight"]  # without the link columns
     assert _buffer(view["floorspace"]) == _buffer(stored["floorspace"])
-    # a table with rows of other years goes through the filter and still reads the right rows
-    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [60.0]}), 2027)
-    assert world.snapshot(2025).raw("buildings").sort("bldg_id")["floorspace"].to_list() == [50.0, 150.0, 300.0]
-    assert world.snapshot(2027).raw("buildings").sort("bldg_id")["floorspace"].to_list() == [60.0, 150.0, 300.0]
+    columns = world.snapshot().columns("buildings", set())
+    assert columns.columns == ["bldg_id", "floorspace", "weight", "zone"]
+    assert _buffer(columns["zone"]) == _buffer(stored["zone"])  # the link columns are the stored ones too
 
 
-def test_stored_tables_stay_one_chunk_through_writes(world):
-    world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}), 2026)
-    world.update("firms", pl.DataFrame({"firm_id": [1], "employees": [6.0]}), 2026)
-    world.link("firms.building", [3], [2], 2026)
-    world.remove("firms", [2], 2026)
-    assert world.history("firms").n_chunks() == 1
-    assert world.link_history("firms.building").n_chunks() == 1
+def test_stored_tables_stay_one_chunk_through_every_kind_of_write(world):
+    def chunks():
+        return world._rows["firms"].n_chunks(), world._links["firms.sites"].n_chunks()
+
+    world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}))
+    world.link("firms.sites", [3], [2])
+    world.link("firms.sites", [1], [2])
+    assert chunks() == (1, 1)
+    world.update("firms", pl.DataFrame({"firm_id": [1], "employees": [6.0]}))  # some rows
+    world.update("firms", world.snapshot().raw("firms").with_columns(employees=pl.col("employees") + 1))  # every row
+    world.link("firms.building", [3], [2])
+    world.unlink("firms.building", [1])
+    world.unlink("firms.sites", [1])
+    world.remove("firms", [2])
+    world.remove("buildings", [2])
+    assert chunks() == (1, 1)
+    assert world._rows["buildings"].n_chunks() == 1
 
 
 def test_a_table_view_has_one_column_order_whatever_the_cache_held(world):
-    order = world.snapshot(2025).table("buildings").columns
+    order = world.snapshot().table("buildings").columns
     assert order == ["bldg_id", "floorspace", "weight", "zone", "zone_rent", "big"]
     world.keep_derived([("buildings", "big")])  # drops zone_rent from the cache
-    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [70.0]}), 2025)
-    assert world.snapshot(2025).table("buildings").columns == order
+    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [70.0]}))
+    assert world.snapshot().table("buildings").columns == order

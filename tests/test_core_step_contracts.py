@@ -19,23 +19,23 @@ def sneaky_read(step):
 
 def renumber(step):
     t = step.table("tours")
-    step.world.update("tours", t.select("tour_id", period=pl.lit("AM")), step.year)
+    step.world.update("tours", t.select("tour_id", period=pl.lit("AM")))
 
 
 def more_tours(step):
-    step.world.add("tours", step.table("tours").head(0), step.year)
+    step.world.add("tours", step.table("tours").head(0))
 
 
 def second_tours(step):
     t = step.table("tours").unique("person", keep="first", maintain_order=True)
     keys = step.new_keys("tours", t["person"])
-    step.world.add("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"), step.year)
-    step.world.link("tours.person", keys, t["person"].to_numpy(), step.year)
+    step.world.add("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"))
+    step.world.link("tours.person", keys, t["person"].to_numpy())
 
 
 def relink(step):
     t = step.table("tours")
-    step.world.unlink("tours.person", t["tour_id"].to_numpy(), step.year + 1)
+    step.world.link("tours.person", t["tour_id"].to_numpy(), t["person"].to_numpy())
 
 
 def peek(step):
@@ -166,7 +166,7 @@ def test_a_table_step_takes_tables_and_returns_columns(tmp_path):
     cg = run(project(tmp_path, "flag_tours", "[tours, households]", "[tours.period, tours.long]"))
     tours = cg.view("tours", 2025)
     assert set(tours["period"]) == {"IP"} and set(tours["long"]) == {True}
-    stored = cg.world.history("tours")
+    stored = cg.world.snapshot().raw("tours")
     assert "period" in stored.columns and "long" not in stored.columns  # long lasts the year
 
 

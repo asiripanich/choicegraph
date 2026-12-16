@@ -46,7 +46,7 @@ def build(world, year, *, links, data_dir, **options):
     from choicegraph.extensions.aequilibrae import read_links
 
     _build(world, year, data_dir=data_dir, **options)
-    zones = world.skims_for(year).zone_ids.tolist()  # the region's skims hold its 21 gateways too
+    zones = world.skims_for().zone_ids.tolist()  # the region's skims hold its 21 gateways too
     read_links(world, year, links, zones=zones, centroids=(1, 1475))
 """
 
@@ -176,7 +176,7 @@ def main() -> None:
         "links": cg.view("links", 2025).height,
         "seconds": round(seconds, 1),
         "peak_memory_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),  # KB on Linux
-        "minutes": compare(catalog.base(2025), cg.world.skims_for(2025), cg.log.demand),
+        "minutes": compare(catalog.base(2025), cg.world.skims_for(), cg.log.demand),
         "most_loaded_link_by_period": dict(
             links.group_by("period").agg(pl.col("volume_to_capacity").max()).sort("period").iter_rows()
         ),

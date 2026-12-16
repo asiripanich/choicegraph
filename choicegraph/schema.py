@@ -197,7 +197,6 @@ ENTITY = obj(
             "additionalProperties": obj(
                 {
                     "to": described(STR, "the entity the link points to"),
-                    "dated": BOOL,
                     "many": BOOL,
                     "back": described(STR, "the name of the rows that point here"),
                 },

@@ -65,11 +65,11 @@ DATA = """
 import polars as pl
 
 def build(world, year, **_):
-    world.add("households", pl.DataFrame({"household_id": [10, 20]}), year)
+    world.add("households", pl.DataFrame({"household_id": [10, 20]}))
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5], "ptype": [1, 1, 7, 1, 4],
                                        "age": [40, 38, 8, 50, 70], "x": [0.5, -0.2, 0.1, 0.3, -0.4],
-                                       "cdap_activity": [None] * 5}), year)
-    world.link("persons.household", [1, 2, 3, 4, 5], [10, 10, 10, 20, 20], year)
+                                       "cdap_activity": [None] * 5}))
+    world.link("persons.household", [1, 2, 3, 4, 5], [10, 10, 10, 20, 20])
 """
 
 

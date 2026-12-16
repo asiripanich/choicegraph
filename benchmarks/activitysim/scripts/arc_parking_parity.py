@@ -53,15 +53,15 @@ from choicegraph import Skims
 W = {str(work)!r}
 
 def build(world, year, **_):
-    world.add("zones", pl.read_parquet(W + "/zones.parquet"), year)
+    world.add("zones", pl.read_parquet(W + "/zones.parquet"))
     world.use_skims(Skims(np.load(W + "/zones.npy").tolist(),
         {{("SOV_FREE_DISTANCE", "MD"): np.load(W + "/dist.npy")}}), "zones")
-    world.add("persons", pl.read_parquet(W + "/persons.parquet"), year)
-    world.add("tours", pl.read_parquet(W + "/tours.parquet"), year)
+    world.add("persons", pl.read_parquet(W + "/persons.parquet"))
+    world.add("tours", pl.read_parquet(W + "/tours.parquet"))
     trips = pl.read_parquet(W + "/trips.parquet")
-    world.add("trips", trips.select("trip_id", "trip_mode"), year)
+    world.add("trips", trips.select("trip_id", "trip_mode"))
     for link, col in [("tour", "tour_id"), ("person", "person_id"), ("origin", "origin"), ("destination", "destination")]:
-        world.link("trips." + link, trips["trip_id"], trips[col], year)
+        world.link("trips." + link, trips["trip_id"], trips[col])
 """
 )
 pkg = work / "packages" / "trips"
@@ -96,7 +96,7 @@ pdecl = p.declarations.packages["trips"]
 step = pdecl.steps[0]
 model, compiled = p.compiled(step)
 ctx = StepContext(p, pdecl, step, 2025, "micro")
-snap = p.world.snapshot(2025)
+snap = p.world.snapshot()
 choosers = p._prepare(model, ctx, snap)
 bound = compiled.bind(snap.context(model.choosers, choosers=choosers, table=ctx.table), choosers)
 mine = pl.DataFrame({"trip_id": bound.ids.astype(np.int64)}).with_columns(

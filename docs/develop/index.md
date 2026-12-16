@@ -1,7 +1,7 @@
 # Developer guide
 
 choicegraph is one Python package. Specs become plans, plans become generated Numba
-kernels, and a project runs them as steps over a dated world store. Most changes touch
+kernels, and a project runs them as steps over a world store with one state of every table. Most changes touch
 one box of the map below.
 
 ```{raw} html
@@ -11,7 +11,8 @@ one box of the map below.
 ## How one model step runs
 
 1. `core/project.py` takes the next step from the package's run order.
-2. It builds a dated snapshot of the tables the step reads from `core/store.py`.
+2. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
+   frames, plus the derived columns the step needs.
 3. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
    code in an extension, which calls the same machinery.
 4. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their

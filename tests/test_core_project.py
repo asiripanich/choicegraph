@@ -82,10 +82,10 @@ def test_travel_runs_on_the_core(travel):
     f = travel.log.frame
     assert set(f["model"].unique()) == {"tour_mode"}
     assert set(f["year"].unique()) == {2025}
-    tours = travel.world.snapshot(2025).table("tours")
+    tours = travel.world.snapshot().table("tours")
     assert f.height == tours.height > 0
     assert tours["home_zone"].null_count() == 0 and tours["dest_zone"].null_count() == 0
-    assert travel.world.measure("travel.logsum", 2025)["_year"][0] == 2025
+    assert travel.world.measure("travel.logsum").height > 0
 
 
 def test_runs_are_reproducible(travel):
@@ -98,7 +98,7 @@ def test_fractional_travel_keeps_weights():
     cg = choicegraph.open(CITY, packages=["travel"], households=600, segment_size=20)
     cg.run("travel", 2025, mode="fractional")
     f = cg.log.frame
-    tours = cg.world.snapshot(2025).table("tours")
+    tours = cg.world.snapshot().table("tours")
     assert np.isclose(f["weight"].sum(), tours["weight"].sum())
     assert np.allclose(f.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
 

@@ -130,8 +130,8 @@ def od(step, model, compiled):
     prob = P[np.arange(n), j]
 
     world = step.project.world
-    world.link(links["origin"].id, ids, o, step.year)
-    world.link(links["destination"].id, ids, d, step.year)
+    world.link(links["origin"].id, ids, o)
+    world.link(links["destination"].id, ids, d)
     if home is not None:
         _move_home(step, home, ids, o)
     labels, options = np.unique(np.char.add(np.char.add(o.astype(str), "_"), d.astype(str)), return_inverse=True)
@@ -179,7 +179,7 @@ def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:
     )
     if first["household"].null_count():
         raise SpecError(f"{home.name}: some tours have no person in a household")
-    step.project.world.link(home.id, first["household"].to_numpy(), first["zone"].to_numpy(), step.year)
+    step.project.world.link(home.id, first["household"].to_numpy(), first["zone"].to_numpy())
 
 
 def _softmax(U: np.ndarray) -> np.ndarray:

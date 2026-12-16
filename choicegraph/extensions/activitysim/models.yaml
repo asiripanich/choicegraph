@@ -68,7 +68,6 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: mandatory, number_of_participants: 1}
       links: {destination: {work: work_zone, school: school_zone}}   # ActivitySim's tour destination
-      lasts: year
   mandatory_tour_scheduling:
     description: >
       Each mandatory tour's start and end hour (ActivitySim's mandatory_tour_scheduling),
@@ -121,7 +120,6 @@ models:
       types: [shopping, othmaint, eatout, social, othdiscr]
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: joint}
-      lasts: year
   joint_tour_frequency_composition:
     description: >
       Each household's joint tours and their parties in one choice (ActivitySim's
@@ -145,7 +143,6 @@ models:
           values: {1: adults, 2: children, 3: mixed}
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: joint}
-      lasts: year
   external_joint_tour_identification:
     description: >
       Which joint tours leave the region (external_joint_tour_identification, from the SANDAG
@@ -204,7 +201,6 @@ models:
       types: [escort, shopping, othmaint, othdiscr, eatout, social]
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: non_mandatory, number_of_participants: 1}
-      lasts: year
   external_non_mandatory_identification:
     description: >
       Which non-mandatory tours leave the region (external_non_mandatory_identification, from
@@ -312,7 +308,6 @@ models:
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: atwork, number_of_participants: 1}
       links: {person: {eat: person, business: person, maint: person}}
-      lasts: year
   atwork_subtour_destination:
     description: >
       Each at-work subtour's destination zone (ActivitySim's atwork_subtour_destination),
@@ -360,7 +355,6 @@ models:
         destination: {out: destination, in: origin}
       last: {purpose: {out: primary_purpose, in: return_purpose}}
       set: {school_escort: false, num_escortees: 0}   # escorting.trips makes the school escort trips
-      lasts: year
   trip_purpose:
     description: >
       The purpose of each stop (ActivitySim's trip_purpose): the activity at the end of each

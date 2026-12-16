@@ -32,16 +32,16 @@ N = 400
 
 def build(world, year, households=None, flip=False, **_):
     world.use_skims(Skims(np.array([1, 2]), {"T": np.ones((2, 2))}))
-    world.add("zones", pl.DataFrame({"zone_id": [1, 2]}), year)
+    world.add("zones", pl.DataFrame({"zone_id": [1, 2]}))
     hh = pl.DataFrame({"household_id": np.arange(1, N + 1)})
     hh = world.sample("households", hh.reverse() if flip else hh, households)
     ids = hh["household_id"].to_numpy()
-    world.add("households", hh, year)
-    world.add("persons", pl.DataFrame({"person_id": ids}), year)
-    world.link("persons.household", ids, ids, year)
-    world.add("trips", pl.DataFrame({"trip_id": ids, "origin": 1, "destination": 2}), year)
-    world.link("trips.person", ids, ids, year)
-    world.add("trucks", pl.DataFrame({"truck_id": [1, 2, 3], "origin": 1, "destination": 2}), year)
+    world.add("households", hh)
+    world.add("persons", pl.DataFrame({"person_id": ids}))
+    world.link("persons.household", ids, ids)
+    world.add("trips", pl.DataFrame({"trip_id": ids, "origin": 1, "destination": 2}))
+    world.link("trips.person", ids, ids)
+    world.add("trucks", pl.DataFrame({"truck_id": [1, 2, 3], "origin": 1, "destination": 2}))
 """
 OD = "{name: %s, from: %s, origin: origin, destination: destination, classes: {all: {}}%s}"
 

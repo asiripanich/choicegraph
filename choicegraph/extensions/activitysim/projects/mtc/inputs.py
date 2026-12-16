@@ -46,7 +46,7 @@ def build(
         )
 
     lu = pl.read_csv(data / "land_use.csv").rename(LAND_USE)
-    world.add("zones", keep("zones", lu), year)
+    world.add("zones", keep("zones", lu))
 
     hh = pl.read_csv(data / "households.csv").rename(HOUSEHOLDS)
     hh = world.sample("households", hh, households)
@@ -54,12 +54,12 @@ def build(
     # draws a lognormal; entities.yaml turns this draw into hh_value_of_time)
     u1, u2 = world.draw("vot_a", hh["household_id"]), world.draw("vot_b", hh["household_id"])
     hh = hh.with_columns(vot_draw=pl.Series(np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)))
-    world.add("households", keep("households", hh), year)
-    world.link("households.home_zone", hh["household_id"], hh["home_zone"], year)
+    world.add("households", keep("households", hh))
+    world.link("households.home_zone", hh["household_id"], hh["home_zone"])
 
     per = pl.read_csv(data / "persons.csv").rename(PERSONS)
     per = per.filter(pl.col("household_id").is_in(hh["household_id"].implode()))
-    world.add("persons", keep("persons", per), year)
-    world.link("persons.household", per["person_id"], per["household_id"], year)
+    world.add("persons", keep("persons", per))
+    world.link("persons.household", per["person_id"], per["household_id"])
 
     read_alternatives(world, year, root, alternatives)
