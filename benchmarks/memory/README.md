@@ -69,22 +69,26 @@ and `other` (extra tables, timetables, chains and the rest).
 
 ## Baseline
 
-Since the one-state store (single year, step 2), main gives this digest, 50,000 households
-of the 100,000 sample, seed 0 (the digest of main at `7bec335`, before it, is below):
+Results do not depend on the order of the input rows (a household's members are summed in
+person-id order, and CDAP ties in age and type break by person id). Main gives this digest,
+50,000 households of the 100,000 sample, seed 0, and it is the same when the rows of
+`households.csv` and `persons.csv` are shuffled:
 
 - DIGEST (columns sorted by name):
-  households `[50000, "13354532471299426146"]`, persons `[130982, "15881988247005771864"]`,
+  households `[50000, "2248946751013537982"]`, persons `[130982, "15881988247005771864"]`,
   tours `[189161, "3568532732257145870"]`, trips `[474078, "4172863321016583569"]`.
-- Rows now keep their place when a column is written (they used to move to the end), so
-  two things that read row order give different last bits and different tie-breaks than
-  before: the float sum of a household's members (`sum(members, ...)` in a derived column)
-  and `cdap_rank`, which breaks ties between members of equal age by row position. With both
-  made independent of row order (a throwaway sort by key, `order-patch.diff` in the
-  project files), main at `7bec335` and the one-state store give the same digest.
-  The change is 12 of 189,173 tours and 19 of 474,097 trips; no share moves by more than 0.01 points.
-- Three runs a side, one after the other: all steps 80.7 s (branch) against 82.4 s (main).
-  Own memory at trip_modes 0.75 GB against 0.92 GB, at the end 0.67 GB against 0.76 GB.
-  Held at trip_modes, MB: stored rows 162 (136), links 0 (69), derived cache 11, extra 10.
+- Before this change, with the same sorted input, the households hash was `13354532471299426146`
+  (the last bits of the float sums over members, such as `total_hh_dist_to_work`) and the other
+  three tables were the same as above. With the input shuffled, the old code gave other results in
+  all four tables (189,285 tours and 474,384 trips, against 189,161 and 474,078).
+- Run time, all steps, 3 runs a side taking turns, same machine: 76.8 s (main before) and 86.4 s
+  (after) in the first set, 75.0 s and 75.3 s in a second set with the order reversed; the first set
+  was slower on the branch side only because of the order. All the sorting in a run takes 0.65 s
+  (238 sorts, 14.9 million rows in all).
+- The one-state store (single year, step 2) against the store before it, three runs a side: all
+  steps 80.7 s against 82.4 s. Own memory at trip_modes 0.75 GB against 0.92 GB, at the end
+  0.67 GB against 0.76 GB. Held at trip_modes, MB: stored rows 162 (136), links 0 (69),
+  derived cache 11, extra 10.
 
 ## Baseline before the one-state store
 

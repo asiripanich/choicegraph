@@ -132,3 +132,41 @@ def test_joint_tour_option_is_stored_on_households(tmp_path):
     # the option is only open to households with two out, and it is very likely there
     assert (hh["has_joint_tour"].to_numpy() <= (out["cdap_activity"].to_numpy() >= 2)).all()
     assert hh["has_joint_tour"].sum() >= 1
+
+
+def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
+    # household 10 has four persons of one type and age: which two rank first (max_members is 2)
+    # must not depend on the order the rows were read in
+    ids = [1, 2, 3, 4, 5, 6]
+    x = {1: 0.5, 2: -0.2, 3: 0.1, 4: 0.3, 5: -0.4, 6: 0.9}
+    found = []
+    for n, order in enumerate((ids, ids[::-1], [4, 1, 6, 3, 5, 2])):
+        root = tmp_path / f"order{n}"
+        pkg = root / "packages" / "travel"
+        (pkg / "models").mkdir(parents=True)
+        (root / "project.yaml").write_text(
+            "packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: [travel]\n"
+        )
+        (root / "data.py").write_text(
+            "import polars as pl\n"
+            "def build(world, year, **_):\n"
+            '    world.add("households", pl.DataFrame({"household_id": [10, 20]}))\n'
+            f"    ids, x = {order!r}, {x!r}\n"
+            '    world.add("persons", pl.DataFrame({"person_id": ids, "ptype": [1] * len(ids),\n'
+            '        "age": [40] * len(ids), "x": [x[i] for i in ids], "cdap_activity": [None] * len(ids)}))\n'
+            '    world.link("persons.household", ids, [10 if i <= 4 else 20 for i in ids])\n'
+        )
+        (pkg / "entities.yaml").write_text(ENTITIES)
+        (pkg / "package.yaml").write_text(
+            "package: travel\nsteps:\n  - model: models/cdap.yaml\n"
+            "    kind: activitysim.cdap\n"
+            "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n"
+        )
+        (pkg / "models" / "cdap.yaml").write_text(CDAP)
+        (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
+        (pkg / "models" / "cdap.csv").write_text("name,index,value\nb_m,,1.5\nasc_n,,-0.3\ncoef_H_11,,4.0\n")
+        cg = choicegraph.open(root)
+        cg.simulate()
+        persons = cg.view("persons", 2025).sort("person_id")
+        found.append(persons["cdap_activity"].to_list())
+    assert found[0] == found[1] == found[2]
