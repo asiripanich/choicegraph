@@ -111,7 +111,6 @@ class ProjectDecl:
     name: str
     root: Path
     packages: list[str]
-    base_year: int
     seed: int
     data: str | None
     options: dict = field(default_factory=dict)
@@ -136,7 +135,8 @@ class ProjectDecl:
             run = raw.get("run")
             if run is not None and not isinstance(run, list):
                 raise SpecError("run: a run is one year; list the packages under run:, as in run: [travel]")
-            base_year = int(raw.get("base_year", 0))
+            if "base_year" in raw:
+                raise SpecError("base_year: a run is one year and has no year; delete base_year:")
             run = list(run) if run is not None else list(packages)
             for name in run:
                 if name not in packages:
@@ -145,7 +145,6 @@ class ProjectDecl:
                 raw.get("name", root.name),
                 root,
                 packages,
-                base_year,
                 int(raw.get("seed", 0)),
                 raw.get("data"),
                 dict(raw.get("options") or {}),
@@ -266,7 +265,6 @@ class Project:
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
-        self.streams.tag = decl.base_year  # stage 1 only: keeps every draw as it was
         self.world = World(self.declarations, streams=self.streams)
         self.log = ChoiceLog(world=self.world)
         self.progress = Progress()  # the steps run so far, with their time and memory
@@ -1218,9 +1216,7 @@ class Project:
                 new = have.select(e.key, *rest).update(new, on=e.key, how="full")
             self.attach(model.choosers, new)
 
-    def view(
-        self, entity: str, derived: set[str] | None = None, columns: frozenset[str] | None = None
-    ) -> pl.DataFrame:
+    def view(self, entity: str, derived: set[str] | None = None, columns: frozenset[str] | None = None) -> pl.DataFrame:
         """The entity, with the columns that the run's choices made.
         derived: the derived columns to work out (None: all of them); others may be there.
         columns: the only columns to give besides the key, the links and the weight (None: every column)."""
@@ -1585,7 +1581,7 @@ class StepContext:
 
     def draw(self, name: str, keys) -> np.ndarray:
         """Keyed uniform draws for a python step (same rules as model draws)."""
-        return self.project.streams.step_at(f"{self.package.name}.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
+        return self.project.streams.step(f"{self.package.name}.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
 
 class DeclaredWorld:

@@ -33,9 +33,7 @@ HOUSEHOLDS = {
 PERSONS = {"hhid": "household_id", "perid": "person_id", "pnum": "PNUM", "pstudent": "pstudent_input"}
 
 
-def build(
-    world, *, data_dir, skim_store, zone_skims, ignore_skims, pair_skims, alternatives, households=None, **_
-):
+def build(world, *, data_dir, skim_store, zone_skims, ignore_skims, pair_skims, alternatives, households=None, **_):
     root = Path(__file__).resolve().parent  # paths in project.yaml are relative to the project
     data = (root / data_dir).resolve()
     decl = world.decl

@@ -66,7 +66,6 @@ class Edge:
 @dataclass
 class SystemGraph:
     name: str
-    base_year: int
     run: list[str]
     packages: list[str]
     descriptions: dict[str, str] = field(default_factory=dict)
@@ -257,7 +256,6 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(
         title,
-        pdecl.base_year,
         [p for p in pdecl.run if p in names],
         list(names),
     )

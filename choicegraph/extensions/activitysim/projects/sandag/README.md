@@ -9,7 +9,7 @@ models themselves come from the activitysim extension.
 
 | File | What it holds |
 |---|---|
-| `project.yaml` | Packages, base year, seed, where the input data is and which skims to use |
+| `project.yaml` | Packages, seed, where the input data is and which skims to use |
 | `inputs.py` | Reads the land use, household and person CSV files, and writes the skims between large zones and between pairs of small zones |
 | `packages/sandag/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |

@@ -118,9 +118,6 @@ class _Streams:
     def step(self, name: str):
         return self._s.step(f"{name}#retry{self._n}")
 
-    def step_at(self, name: str):
-        return self._s.step_at(f"{name}#retry{self._n}")
-
 
 def _set(trips: pl.DataFrame, key: str, column: str, new: pl.DataFrame) -> pl.DataFrame:
     """The trips with `column` taken from `new` (the key and the column) for the trips it has."""

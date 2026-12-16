@@ -201,7 +201,7 @@ class _Capacity:
             return ranked.filter(pl.col("rank") <= pl.col("over")).select(self.key, "lot")
         rate = (pl.col("over") / pl.col("count")).clip(0, 1).fill_nan(0)
         at_full = at_full.with_columns(rate.alias("rate"))
-        stream = self.step.project.streams.step_at(f"{self.lot_model.name}.resample_{i}")
+        stream = self.step.project.streams.step(f"{self.lot_model.name}.resample_{i}")
         u = stream.uniform(at_full[self.key].to_numpy().astype(np.int64))[:, 0]
         return at_full.filter(pl.Series(u >= 1 - at_full["rate"].to_numpy())).select(self.key, "lot")
 

@@ -373,7 +373,7 @@ class _ShadowPricing:
         zone_of = dict(zip(final.keys.tolist(), final.options.tolist(), strict=True))
         pos = {int(z): j for j, z in enumerate(self.zone_ids.tolist())}
         again: list = []
-        stream = self.step.project.streams.step_at(f"{self.compiled.spec.name}.shadow_{i}")
+        stream = self.step.project.streams.step(f"{self.compiled.spec.name}.shadow_{i}")
         for s, seg in enumerate(self.segments):
             d, m = self.target[s], self._together(M, s)
             with np.errstate(divide="ignore", invalid="ignore"):

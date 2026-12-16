@@ -3,7 +3,6 @@
 # Clone it and point data_dir at its data folder.
 name: activitysim_sandag
 packages: [sandag, activitysim]
-base_year: 2022
 seed: 0
 data: inputs.py:build
 skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}   # inputs.py makes both on first run, from the files below; docs/two-zone.md

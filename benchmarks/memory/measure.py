@@ -287,6 +287,18 @@ def digest(project: Project) -> dict[str, list[Any]]:
     return out
 
 
+def shares(project: Project) -> dict[str, dict[str, int]]:
+    """Counts of tours and trips by purpose and mode, for comparing two runs that draw differently."""
+    out: dict[str, dict[str, int]] = {}
+    for table, columns in {"tours": ["tour_type", "tour_mode"], "trips": ["purpose", "trip_mode"]}.items():
+        t = project.view(table)
+        for c in columns:
+            if c in t.columns:
+                counts = t.group_by(c).len().sort(c)
+                out[f"{table}.{c}"] = {str(k): int(n) for k, n in counts.iter_rows()}
+    return out
+
+
 def teardown(project: Project, out: Path) -> None:
     """Drop the holders one at a time and record what the process gives back."""
     libc = ctypes.CDLL("libc.so.6")
@@ -407,6 +419,7 @@ def main() -> None:
     d = digest(project)
     print("  DIGEST", json.dumps(d), flush=True)
     (args.out / "digest.json").write_text(json.dumps(d))
+    (args.out / "shares.json").write_text(json.dumps(shares(project)))
     (args.out / "steps.json").write_text(json.dumps(steps, indent=1))
     project.progress.frame().write_csv(args.out / "progress.csv")
     counts = {n: project.world.snapshot().raw(n).height for n in project.world._rows}

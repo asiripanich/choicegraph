@@ -48,14 +48,9 @@ class RandomStreams:
 
     def __init__(self, seed: int):
         self.seed = int(seed)
-        self.tag = 0  # STAGE 1 ONLY: the base year that names used to carry; goes with base_year:
 
     def step(self, name: str) -> "StepStream":
         return StepStream(_key(self.seed, name))
-
-    def step_at(self, name: str) -> "StepStream":
-        """The stream of a model's name as it was keyed when names ended in @<year> (stage 1 only)."""
-        return self.step(f"{name}@{self.tag}")
 
 
 class StepStream:

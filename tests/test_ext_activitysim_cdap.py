@@ -76,9 +76,7 @@ def build(world, **_):
 def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 2\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(
@@ -102,9 +100,7 @@ def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
 def test_joint_tour_option_is_stored_on_households(tmp_path):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 2\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(
@@ -144,9 +140,7 @@ def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
         root = tmp_path / f"order{n}"
         pkg = root / "packages" / "travel"
         (pkg / "models").mkdir(parents=True)
-        (root / "project.yaml").write_text(
-            "packages: [travel]\nbase_year: 2025\nseed: 2\ndata: data.py:build\nrun: [travel]\n"
-        )
+        (root / "project.yaml").write_text("packages: [travel]\nseed: 2\ndata: data.py:build\nrun: [travel]\n")
         (root / "data.py").write_text(
             "import polars as pl\n"
             "def build(world, **_):\n"

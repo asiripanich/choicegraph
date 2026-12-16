@@ -58,9 +58,7 @@ def build(world, **_):
 def make(tmp_path, with_=WITH):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 1\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(
@@ -139,14 +137,15 @@ def test_links_follow_the_choosers_links_by_type(tmp_path):
     (root / "data.py").write_text(
         DATA
         + """    world.add("zones", pl.DataFrame({"zone_id": [7, 8]}))
-    world.link("persons.work_zone", [1, 2, 3], [7, 7, 8])
-    world.link("persons.school_zone", [1, 2, 3], [8, 8, 7])
+    world.link("persons.work_zone", [1, 2, 3, 4], [7, 7, 8, 7])
+    world.link("persons.school_zone", [1, 2, 3, 4], [8, 8, 7, 8])
 """
     )
     cg = choicegraph.open(root)
     cg.simulate()
     t = cg.view("tours")
-    zone = {("work", 1): 7, ("work", 2): 7, ("work", 3): 8, ("school", 1): 8, ("school", 2): 8, ("school", 3): 7}
+    zone = {("work", 1): 7, ("work", 2): 7, ("work", 3): 8, ("work", 4): 7}
+    zone |= {("school", 1): 8, ("school", 2): 8, ("school", 3): 7, ("school", 4): 8}
     for typ, person, dest in t.select("tour_type", "person", "destination").iter_rows():
         assert dest == zone[(typ, person)]
     assert t["start"].null_count() == t.height
@@ -294,7 +293,7 @@ def test_extend_needs_probs_for_each_group(tmp_path):
     (root / "packages" / "travel" / "probs.csv").write_text(
         "worker,nonmandatory_tour_type,0_tours,1_tours,2_tours\n1,1,0,0,1\n"
     )
-    with pytest.raises(SpecError, match="has no row for some school choosers"):
+    with pytest.raises(SpecError, match="has no row for some (work|school) choosers"):
         choicegraph.open(root).simulate()
 
 

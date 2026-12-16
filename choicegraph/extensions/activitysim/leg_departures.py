@@ -62,7 +62,7 @@ def leg_departures(step, model, compiled):
     U = _by_hours(np.asarray(bound.utilities(), dtype=np.float64), col)
     rows = dict(zip(ids.tolist(), range(len(ids))))
 
-    stops, prob, ahead = _choose(side, U, rows, step.project.streams.step_at(f"{model.name}"))
+    stops, prob, ahead = _choose(side, U, rows, step.project.streams.step(f"{model.name}"))
     depart = _departs(trips, stops)
     keys = trips["trip_id"].to_numpy()
     p = np.ones(len(keys))

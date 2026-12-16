@@ -115,11 +115,7 @@ def test_explain_says_how_far_ahead_an_error_term_choice_came(world):
     assert log.frame["margin"].to_list() == [0.25, np.inf, None, 1.5]
     lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
     assert lines == ["  tour_id 2 chose walk (p 0.4)", "  tour_id 3 chose walk (p 0.6)"]  # nothing to say: no margin
-    assert (
-        log.where(model="tour_mode", key=4)
-        .explain()
-        .text.startswith("tour_id 4 chose bus (p 0.3, ahead by 1.5);")
-    )
+    assert log.where(model="tour_mode", key=4).explain().text.startswith("tour_id 4 chose bus (p 0.3, ahead by 1.5);")
     _modes(log, margin=[0.139, 1005.4, 12.34, 1e-4])  # a re-run replaces the margins
     lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
     assert lines == ["  tour_id 2 chose walk (p 0.4, ahead by 1,005)", "  tour_id 3 chose walk (p 0.6, ahead by 12.3)"]
@@ -264,10 +260,7 @@ entities:
 
 
 def test_household_filter_follows_links_to_persons_and_tours(family):
-    keys = {
-        m: family.where(model=m, household=1).frame["key"].to_list()
-        for m in ("move", "survival", "tour_mode")
-    }
+    keys = {m: family.where(model=m, household=1).frame["key"].to_list() for m in ("move", "survival", "tour_mode")}
     assert keys == {"move": [1], "survival": [10, 11], "tour_mode": [100, 101]}
     assert family.where(model="tour_mode", households=[1, 2]).frame.height == 3  # entity name, a list
     text = family.where(model="tour_mode", household=1).explain().text

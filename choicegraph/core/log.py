@@ -187,9 +187,7 @@ class ChoiceLog:
         why = None
         if reasons is not None and reasons.height:
             why = (
-                reasons.with_columns(
-                    pl.lit(run).alias("run"), pl.lit(model).alias("model")
-                )
+                reasons.with_columns(pl.lit(run).alias("run"), pl.lit(model).alias("model"))
                 .select(list(REASON_SCHEMA))
                 .cast(REASON_SCHEMA)  # type: ignore[arg-type]  # polars stub: invariant Mapping key union
             )
@@ -238,9 +236,7 @@ class ChoiceLog:
 
     def record_demand(self, run: str, matrices: "OdMatrices") -> None:
         """A loop's final averaged matrices: the demand its last assignment saw."""
-        df = matrices.frame().with_columns(
-            pl.lit(run).alias("run"), pl.lit(matrices.name).alias("name")
-        )
+        df = matrices.frame().with_columns(pl.lit(run).alias("run"), pl.lit(matrices.name).alias("name"))
         self._demand[(run, matrices.name)] = df.select(list(DEMAND_SCHEMA))
         if self.folder is not None:
             self._write_meta(models=False)
@@ -441,7 +437,9 @@ class ChoiceLog:
             log._skims[(row.pop("run"), row.pop("model"))] = row
         for (run, loop), rows in pl.read_parquet(folder / "loops.parquet").group_by("run", "loop", maintain_order=True):
             log._loops[(str(run), str(loop))] = rows.to_dicts()
-        for (run, name), rows in pl.read_parquet(folder / "demand.parquet").group_by("run", "name", maintain_order=True):
+        for (run, name), rows in pl.read_parquet(folder / "demand.parquet").group_by(
+            "run", "name", maintain_order=True
+        ):
             log._demand[(str(run), str(name))] = rows
         return log
 

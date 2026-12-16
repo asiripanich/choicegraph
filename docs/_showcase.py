@@ -100,7 +100,7 @@ def _a_household(saved) -> tuple[int, int]:
         keys = tours.where(household=household).frame["key"].to_list()
         if len(keys) == 3:
             return household, min(keys)
-    raise RuntimeError(f"no household of the example city has three tours")
+    raise RuntimeError("no household of the example city has three tours")
 
 
 def _mode_shares(saved) -> dict[str, float]:

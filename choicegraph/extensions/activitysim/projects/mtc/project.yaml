@@ -3,7 +3,6 @@
 # and point data_dir at its data folder.
 name: activitysim_mtc
 packages: [mtc, activitysim]
-base_year: 2025
 seed: 0
 data: inputs.py:build
 skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}

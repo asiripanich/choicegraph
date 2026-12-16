@@ -49,7 +49,7 @@ def build(world, **_):
 def make(tmp_path, match="{}", step="    link: partner\n", coef="age_gap,-1.0\n"):
     pkg = tmp_path / "packages" / "demo"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [demo]\nbase_year: 2025\ndata: data.py:build\nseed: 3\n")
+    (tmp_path / "project.yaml").write_text("packages: [demo]\ndata: data.py:build\nseed: 3\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "models" / "partner_match.yaml").write_text(MODEL.replace("{MATCH}", match))

@@ -896,4 +896,6 @@ class Snapshot:
         if alt_table is not None:
             tables[zones] = alt_table
         ids = {n: decl.entities[n].key for n in tables}
-        return DataContext(tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world.current_skims(), zones)
+        return DataContext(
+            tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world.current_skims(), zones
+        )

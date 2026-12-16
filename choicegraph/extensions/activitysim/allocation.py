@@ -59,7 +59,7 @@ def allocation(step, model, compiled):
         ids = np.asarray(bound.ids).astype(np.int64)
         P = np.asarray(bound.probabilities(), dtype=np.float64)
         suffix = _suffix(level)
-        draws = step.project.streams.step_at(f"{model.name}_{suffix}")
+        draws = step.project.streams.step(f"{model.name}_{suffix}")
         cum = np.cumsum(P, axis=1)
         margin = None
         if METHOD.get() == "eet":  # an error per tour and vehicle, new at each level (its own stream)

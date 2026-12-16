@@ -4,7 +4,6 @@
 # `activitysim create -e prototype_mwcog -d <folder>` and point data_dir at its data folder.
 name: activitysim_mwcog
 packages: [mwcog, activitysim]
-base_year: 2018
 seed: 0
 data: inputs.py:build
 skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}

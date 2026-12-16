@@ -1,7 +1,6 @@
 # One year of travel, with demand and supply repeated until they agree.
 name: travel_loop
 packages: [travel]
-base_year: 2025
 seed: 42
 data: data.py:build
 log:

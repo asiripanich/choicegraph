@@ -21,7 +21,7 @@ def _project(tmp_path, chunk=None, step_chunk=None):
     """A sampled destination model then a plain mode choice, on 2,000 persons."""
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True, exist_ok=True)
-    head = "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\nlog: {reasons: all}\n"
+    head = "packages: [travel]\ndata: data.py:build\nrun: [travel]\nlog: {reasons: all}\n"
     (tmp_path / "project.yaml").write_text(head + ("" if chunk is None else f"chunk_mb: {chunk}\n"))
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, **_):\n"

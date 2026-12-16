@@ -53,7 +53,7 @@ def cdap(step, model, compiled):
     # cdap_rank breaks a tie (equal age and type) by position, so fix the position by key:
     # the same households then rank the same whatever order their persons were read in.
     members = members.sort(key)
-    u = step.project.streams.step_at(f"{sp.name}.rank").uniform(members[key].to_numpy())[:, 0]
+    u = step.project.streams.step(f"{sp.name}.rank").uniform(members[key].to_numpy())[:, 0]
     rank = cdap_rank(
         members[sp.group].to_numpy(),
         members[sp.member_type].to_numpy(),

@@ -88,9 +88,7 @@ def accessibility(ctx) -> None:
         if step is None:
             raise SpecError(f"{where}: columns: {column}: step {how.get('step')!r} is not a model step of the project")
         if step.label not in computed:
-            computed[step.label] = sandbox.model(
-                f"{step.package}.{step.label}", sample=size or "all"
-            ).logsums()
+            computed[step.label] = sandbox.model(f"{step.package}.{step.label}", sample=size or "all").logsums()
         ls = computed[step.label]
         chooser = sandbox.compiled(step)[0].choosers
         if chooser not in owner:

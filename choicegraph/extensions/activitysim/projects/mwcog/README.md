@@ -7,7 +7,7 @@ this project's own; the models themselves come from the activitysim extension.
 
 | File | What it holds |
 |---|---|
-| `project.yaml` | Packages, base year, seed and where the input data is |
+| `project.yaml` | Packages, seed and where the input data is |
 | `inputs.py` | Reads MWCOG's land use, synthetic households and persons CSV files and the skims |
 | `packages/mwcog/entities.yaml` | MWCOG's columns, and its annotate steps as derived columns |
 | `packages/activitysim/package.yaml` | The models to run, in order |

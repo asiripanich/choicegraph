@@ -222,7 +222,7 @@ class ModelCall:
     @functools.cached_property
     def _bind_kw(self) -> dict:
         p, model = self.project, self.spec
-        draws = p.streams.step_at(f"{model.name}.sample") if model.sample else None
+        draws = p.streams.step(f"{model.name}.sample") if model.sample else None
         method = "poisson" if p.decl.method == "eet" else None  # the sample a run takes under method: eet
         return {"apply_filter": False, "draws": draws, "sample_method": method, **self._extra}
 
@@ -589,9 +589,7 @@ class ModelCall:
 
 
 # ---------------------------------------------------------------------------- opening
-def open_call(
-    project: Project, name: str, sample: int | str | None, shadow: Any = "run"
-) -> ModelCall:
+def open_call(project: Project, name: str, sample: int | str | None, shadow: Any = "run") -> ModelCall:
     """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet."""
     pkg, step = project.step(name)
     model, compiled = project.compiled(step)

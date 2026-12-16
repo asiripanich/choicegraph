@@ -35,6 +35,7 @@ import numpy as np
 from ..data import DataError, Skims
 from ..spec import SpecError
 
+
 @dataclass
 class SkimSource:
     """One catalog entry: a store folder (opened lazily), or skims held in memory."""

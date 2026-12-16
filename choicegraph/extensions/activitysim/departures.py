@@ -106,7 +106,7 @@ def relative(step, model, trips, offsets, where) -> dict[int, tuple[int, float]]
     earliest, latest = t["earliest"].astype(np.int64), t["latest"].astype(np.int64)
     hour, prob = np.full(len(ids), -1, dtype=np.int64), np.zeros(len(ids))
     hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
-    u = step.project.streams.step_at(f"{model.name}.i1")
+    u = step.project.streams.step(f"{model.name}.i1")
     columns = list(model.prepare.lookup.columns)
 
     def draw(sel):
@@ -207,7 +207,7 @@ def schedule(trips, P, rows, hours, max_iterations, streams, name) -> dict[int, 
     todo = trips
     for it in range(1, max_iterations + 1):
         last = it == max_iterations
-        hour, prob = _iteration(todo, P, rows, hours, streams.step_at(f"{name}.i{it}"), last)
+        hour, prob = _iteration(todo, P, rows, hours, streams.step(f"{name}.i{it}"), last)
         ids = todo["trip_id"].to_numpy()
         bad = todo.filter(pl.Series(np.isnan(hour))).select("tour", "outbound").unique()
         again = todo.join(bad, on=["tour", "outbound"], how="semi")

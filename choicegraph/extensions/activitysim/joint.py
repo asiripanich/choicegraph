@@ -397,7 +397,7 @@ def run_joint(
         )
     bound = compiled.bind(ctx, members)
     eet = METHOD.get() == "eet"
-    chosen, groups = bound.choose(streams.step_at(sp.name), METHOD.get())
+    chosen, groups = bound.choose(streams.step(sp.name), METHOD.get())
     P = bound.member_probabilities()
     t = (
         chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"), *(["margin"] if eet else []))

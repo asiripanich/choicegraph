@@ -60,9 +60,7 @@ def build(world, **_):
 def make(tmp_path, with_="{first_hour: 8, max_iterations: 5}", seed=3):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        f"packages: [travel]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text(f"packages: [travel]\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(

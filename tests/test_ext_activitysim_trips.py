@@ -78,7 +78,7 @@ def make(tmp_path, tries=8, steps=STEPS, seed=1):
     pkg = tmp_path / "packages" / "activitysim"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        f"packages: [activitysim]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n"
+        f"packages: [activitysim]\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n"
     )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)

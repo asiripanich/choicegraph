@@ -66,9 +66,7 @@ def build(world, **_):
 def make(tmp_path, with_="{participate: participate, max_iterations: 5000}"):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\nseed: 3\ndata: data.py:build\nrun: [travel]\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 3\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(
@@ -118,11 +116,7 @@ def test_a_run_is_reproducible(tmp_path):
     b = choicegraph.open(make(tmp_path / "b"))
     a.simulate()
     b.simulate()
-    assert (
-        a.view("tour_participants")
-        .sort("participant_id")
-        .equals(b.view("tour_participants").sort("participant_id"))
-    )
+    assert a.view("tour_participants").sort("participant_id").equals(b.view("tour_participants").sort("participant_id"))
 
 
 def test_chunks_keep_each_party_whole(tmp_path):

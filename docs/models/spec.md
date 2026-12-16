@@ -462,7 +462,7 @@ utility that uses `p.` names without a `coefficients:` file is an error.
 - `balance: target` matches demand to supply shares (shadow pricing),
 - `balance: shadow` treats supply as a ceiling,
 - `balance: price` does the same and turns each balancing constant into a price
-  change through the price coefficient, so a step can post next year's rents.
+  change through the price coefficient, so a step can post the new rents.
 
 `available:` keeps only the alternatives a chooser can take, in the same words as
 the utility: `available: zone != chooser.home_zone`.

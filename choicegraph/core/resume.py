@@ -94,9 +94,7 @@ def record(project: Project) -> dict:
     k, at, _ = state
     reads = {}
     for name, step in _steps_run(project):
-        reads[f"{name}:{step.label}"] = {
-            _shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()
-        }
+        reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()}
     labels = [s.label for s in project.declarations.packages[order[k]].steps[:at]]
     return {"reads": reads, "steps": {"order": order[: k + 1], "package": labels}}
 

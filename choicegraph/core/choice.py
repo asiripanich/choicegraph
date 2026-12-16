@@ -489,7 +489,7 @@ def _fixed_name(compiled: CompiledModel) -> str:
 
 
 def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str) -> np.ndarray:
-    return pick(P, streams.step_at(model).uniform(keys)[:, 0])
+    return pick(P, streams.step(model).uniform(keys)[:, 0])
 
 
 # How micro choices are drawn (project.yaml method:), set by the project around each model step.
@@ -578,13 +578,13 @@ def _finish(
             if (forced < 0).any():  # no logged choice: drawn, as the run would
                 j = np.where(forced < 0, _draw(P, bound_ids, streams, stream or model), forced)
         elif eet:
-            j, margin = errors(streams.step_at(model), None)  # one stream, whatever the iteration
+            j, margin = errors(streams.step(model), None)  # one stream, whatever the iteration
         else:
             j = _draw(P, bound_ids, streams, stream or model)
         if redraw is not None:  # a kind draws some choices again (participation retries)
 
             def again(name: str, rows: np.ndarray) -> np.ndarray:
-                draws = streams.step_at(name)
+                draws = streams.step(name)
                 if not eet:
                     return pick(P[rows], draws.uniform(bound_ids[rows])[:, 0])
                 assert margin is not None
@@ -729,7 +729,7 @@ def run_named(
     eet = METHOD.get() == "eet" and kind == "micro"
     sname = compiled.spec.name if eet else stream or compiled.spec.name
     sampled = getattr(compiled.spec, "sample", None)
-    draws = streams.step_at(f"{sname}.sample") if sampled else None
+    draws = streams.step(f"{sname}.sample") if sampled else None
     mb = CHUNK_MB.get()
     if mb and choosers.height > 1:
         rows = chunk_rows(compiled, ctx, choosers, mb, draws=draws, shadow=shadow)
@@ -991,7 +991,7 @@ def run_match(
     reply = compile_model(m.spec, model.spec.coefficients)
     for c in (compiled, reply):
         c.allow_stranded = True  # a row may have nobody it would pair with
-    stream = streams.step_at(f"{model.name}.match")
+    stream = streams.step(f"{model.name}.match")
     if m.by:
         groups = choosers.select(m.by).unique().join(alternatives.select(m.by).unique(), on=list(m.by)).rows()
     else:

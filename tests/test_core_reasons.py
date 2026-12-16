@@ -75,15 +75,11 @@ def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
     cg = run(root)
     assert cg.log.frame.height > 0
     assert cg.log.reasons.height == 0
-    why = (
-        cg.log.where(model="tour_mode", key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
-    )
+    why = cg.log.where(model="tour_mode", key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
     assert "no reasons were kept" in why and "rerun with --option log.reasons=all" in why
     again = run(root, **{"log.reasons": "all"})
     assert again.log.reasons.height > 0
-    assert again.log.frame.sort("model", "key").equals(
-        cg.log.frame.sort("model", "key")
-    )  # same choices
+    assert again.log.frame.sort("model", "key").equals(cg.log.frame.sort("model", "key"))  # same choices
 
 
 def test_the_hint_names_the_households_asked_about(tmp_path):
