@@ -1,4 +1,8 @@
 runs/mtc_loop/
+  config/
+    packages/  ...
+    inputs.py
+    project.yaml
   console.txt
   graph.html
   results/

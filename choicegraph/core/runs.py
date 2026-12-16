@@ -7,6 +7,12 @@ a reader knows what a folder is without opening anything else, and a second run 
 over one that is still writing. A rerun under the same name replaces the run: the folder is cleared
 first, and only a folder that holds a run.json is ever cleared.
 
+A run folder also keeps `config/`: a copy of what the run was made from (project.yaml, the input adapter
+and the project's own packages/), so a run opens with the specs and coefficients that made it even after
+the project is edited, moved or renamed (`Project.load` reads them from there, and the inputs from the
+recorded project folder). Extensions that ship with choicegraph are not copied: run.json records
+choicegraph's version. local.yaml is not copied either; the options it set are in run.json.
+
 Paths inside a run folder are relative to it (a skim version, the project), so a run folder can be
 moved or zipped. The project is recorded relative to the run folder when the run is under it
 (`../..`), else as an absolute path.
@@ -172,6 +178,34 @@ class Record:
             meta["peak_gb"] = round(peak / 1e9, 3)
         self.meta = meta
         self._write()
+
+
+# --------------------------------------------------------------------------- config/
+CONFIG = "config"
+
+
+def write_config(decl, folder: str | Path) -> Path:
+    """Copy what a run is made from into folder/config: project.yaml, the files of the input adapters
+    (`data: inputs.py:build`, and `python:` of an inputs: entry) and each package the project holds a
+    folder for (`packages/<name>`). They are read from decl.config. An earlier copy is replaced."""
+    config, packages = decl.config, decl.packages
+    adapters = [decl.data, *(d.python for d in decl.inputs.values())]
+    dest = Path(folder) / CONFIG
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    shutil.copy2(config / "project.yaml", dest / "project.yaml")
+    for ref in dict.fromkeys(a for a in adapters if a):
+        adapter = config / ref.partition(":")[0]
+        if adapter.is_file():
+            (dest / adapter.relative_to(config)).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(adapter, dest / adapter.relative_to(config))
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
+    for name in packages:
+        src = config / "packages" / name
+        if src.is_dir():
+            shutil.copytree(src, dest / "packages" / name, ignore=ignore)
+    return dest
 
 
 # --------------------------------------------------------------------------- replacing a run
