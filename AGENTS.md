@@ -112,8 +112,10 @@ These were decided by the project owner. Don't change them without being asked.
   `prepare` functions, input adapters, summary functions.
 - **No skim names in Python code.** Skims are named in YAML. Use `od.X` for the
   outbound leg and `do.X` for the return leg.
-- **Skims:** the float32 memory-mapped skim store is the only run-time format; OMX
-  is for exchange only. See `docs/skims.md`.
+- **Skims:** the memory-mapped skim store is the only run-time format; OMX is for
+  exchange only. A matrix is float32 or exact integer codes plus a table of its float32
+  values (`convert_omx` codes="exact" by default), never lossy, and every period of a
+  skim has one code width. See `docs/skims.md`.
 - **Polars** for bigger data steps; no SQL.
 - **Link names are nouns named after the target:** `person`, `household`,
   `home_zone`, `work_zone`; plurals for many (`participants`).
