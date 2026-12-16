@@ -22,6 +22,7 @@ import argparse
 import contextlib
 import json
 import logging
+import os
 import shutil
 import sys
 import tempfile
@@ -809,7 +810,7 @@ def _find_what_was_left_out(args) -> None:
         args.run = str(runs.resolve_run(args.run, args.project))
     elif args.command == "explain":
         args.run = str(runs.resolve_run(args.run))
-    elif args.command == "run" and args.resume_from:
+    elif args.command == "run" and args.resume_from and os.sep not in args.resume_from:  # a path says itself
         args.resume_from = str(runs.resolve_run(args.resume_from))
 
 
