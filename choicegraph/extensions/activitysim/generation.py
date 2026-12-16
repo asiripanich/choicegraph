@@ -107,6 +107,7 @@ def generation(step, model, compiled):
         if opts.get("extend"):
             per = _extend(step, model, opts, choosers, result, per, counts.max(axis=0))
         rows = make_rows(result, per, opts)
+        del per, counts
     if rows.height:
         entity = step.project.declarations.entities[opts["makes"]]
         keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
@@ -244,31 +245,36 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     per: (logged rows x types) counts, in the order of opts["types"]."""
     types, cols = opts["types"], opts["columns"]
     n = per.sum(axis=1)
-    parent = np.repeat(result.keys, n)
-    weight = np.repeat(result.weight, n)
     cells = per.ravel()  # one count per (logged row, type), row by row
     total = int(cells.sum())
+    # the columns are made one at a time and kept in the smallest type that holds them (counts and 1.. numbers
+    # are small), so no more than a few arrays of one value per new row are alive at once
+    out: dict = {"_parent": np.repeat(result.keys, n), "weight": np.repeat(result.weight, n)}
     # type_idx: each cell's type, as often as its count; type_num and num: 1.. within the cell and within the row
-    type_idx = np.repeat(np.tile(np.arange(len(types)), len(per)), cells)
-    type_num = np.arange(total) - np.repeat(np.cumsum(cells) - cells, cells) + 1
-    num = np.arange(total) - np.repeat(np.cumsum(n) - n, n) + 1
-    type_count = np.repeat(cells, cells)
-    out = {"_parent": parent, "weight": weight, cols["type"]: np.asarray(types, dtype=str)[type_idx]}
+    type_idx = np.repeat(np.tile(np.arange(len(types), dtype=np.int16), len(per)), cells)
+    out[cols["type"]] = pl.Series(types, dtype=pl.String).gather(type_idx)
+    type_num = _within(np.cumsum(cells) - cells, cells, total)
     if "num" in cols:
-        out[cols["num"]] = num
+        out[cols["num"]] = _within(np.cumsum(n) - n, n, total)
     if "count" in cols:
-        out[cols["count"]] = np.repeat(n, n)
+        out[cols["count"]] = np.repeat(n.astype(np.int16), n)
     if "type_num" in cols:
         out[cols["type_num"]] = type_num
+    type_count = np.repeat(cells.astype(np.int16), cells)
     if "type_count" in cols:
         out[cols["type_count"]] = type_count
     out["_last"] = type_num == type_count
     span = (KEY_ROWS - 1) // len(types)  # each type's share of a chooser's key numbers; 0 marks a row past it
-    out["_ordinal"] = np.where(type_num <= span, type_idx * span + type_num, 0)
+    out["_ordinal"] = np.where(type_num <= span, type_idx.astype(np.int32) * span + type_num, 0).astype(np.int32)
     df = pl.DataFrame(out)
     for c, v in (opts.get("set") or {}).items():
         df = df.with_columns(pl.lit(v).alias(c))
     return df
+
+
+def _within(start: np.ndarray, count: np.ndarray, total: int) -> np.ndarray:
+    """1.. within each run of `count` rows, the runs starting at `start` (row numbers), as Int16 (a run is short)."""
+    return (np.arange(total, dtype=np.int32) - np.repeat(start.astype(np.int32), count) + 1).astype(np.int16)
 
 
 def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataFrame:
