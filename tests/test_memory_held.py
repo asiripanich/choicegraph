@@ -34,8 +34,8 @@ MEASURE = Path(__file__).resolve().parents[1] / "benchmarks" / "memory" / "measu
 # and 220,200 on 10ef41a). PR E (derived cache released) then held 6,722 B per household, PR F (a
 # step's view copies no stored column) 5,342, and the one-state store (links as columns, no history
 # or validity years) 4,678, and narrow stored types (integers in the smallest type that fits, no weight
-# column of 1.0) 3,288.
-CEILING_BYTES_PER_HOUSEHOLD = 3_620
+# column of 1.0) 3,288, and labels as Enums 1,919.
+CEILING_BYTES_PER_HOUSEHOLD = 2_110
 CEILING_MATRICES_BYTES = 64_500
 
 

@@ -97,6 +97,11 @@ values, not types, and main's digest is the same under that rule). Held per hous
 ceiling test 4,678 -> 3,288 B. At 50,000 households, end of run, inventory 0.32 -> 0.24 GB,
 `world.rows` 162 -> 117 MB, `snapshot.partial` 133 -> 93 MB.
 
+Labels as Enums (a text column with up to 255 labels, or more while each is used by 16 rows or
+more, is a Polars `Enum`, 1 or 2 bytes a row; a write with a new label makes a new Enum type): digest
+unchanged. MTC ceiling test 3,288 -> 1,919 B per household (ceiling 2,110). At 50,000 households,
+end of run, inventory 0.24 -> 0.11 GB, `world.rows` 117 -> 64 MB, `snapshot.partial` 93 -> 25 MB.
+
 ## Baseline before the one-state store
 
 Main at `cc4f847`, 50,000 households of the 100,000 sample, seed 0, on the cloud machine:
