@@ -773,9 +773,9 @@ def run_named(
         )
 
     bound = bind(choosers)
-    if bound.stranded_error is not None:  # their households are skipped: the rest choose as they would have
+    while bound.stranded_error is not None:  # their households are skipped: the rest choose as they would have
         choosers = skip_choosers(choosers, ctx.id_column(compiled.spec.choosers), bound.stranded_error)
-        bound = bind(choosers)
+        bound = bind(choosers)  # again, for the other kind of stop (no alternative, blank utilities)
     if (tap := TAP.get()) is not None and tap.see is not None:
         tap.see(bound)
     P, LS = bound.probabilities(), bound.logsums()

@@ -3,7 +3,6 @@ demand and supply loop around them. AequilibraE has no macOS wheels, so on a Mac
 assignment tests run in scripts/container_checks.sh."""
 
 import importlib.util
-import shutil
 import sys
 from pathlib import Path
 
@@ -12,12 +11,13 @@ import polars as pl
 import pytest
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.core.graph import describe
 from choicegraph.data import DataError
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _check, equilibrium, skim
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 # skipped on a Mac only: on Linux a missing AequilibraE must fail, not skip
 needs_aequilibrae = pytest.mark.skipif(
     sys.platform == "darwin" and importlib.util.find_spec("aequilibrae") is None,
@@ -184,9 +184,9 @@ def assign(step):
 
 
 def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
-    """The urban example with a ring of roads: each zone has a node on it, a minute away."""
+    """The city's travel package with a ring of roads: each zone has a node on it, a minute away."""
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel"
     (pkg / "supply.py").write_text(SUPPLY)
     (pkg / "supply.yaml").write_text("classes:\n  car: {modes: [drive_alone]}\n")
@@ -199,8 +199,8 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
         "entities:\n  links:\n    key: link_id\n    attrs: [minutes, capacity, toll_AM, toll_IP]\n"
     )
     y = (proj / "project.yaml").read_text()
-    y = y.replace("[demography, landuse, travel]", "[aequilibrae, roads, travel]")
-    (proj / "project.yaml").write_text(y)
+    y = y.replace("packages: [travel]", "packages: [aequilibrae, roads, travel]")
+    (proj / "project.yaml").write_text(y.replace("run: [travel]", "run: [aequilibrae, roads, travel]"))
     zones = choicegraph.open(proj, households=1).world.skim_catalog.base(2025).zone_ids
     n = len(zones)
     nodes = [1000 + i for i in range(n)]

@@ -13,9 +13,9 @@ options:
   data_dir: prototype_mwcog/data   # LU_taz3722_rnd91a_2018_adj_enrollment.csv, combined_synthetic_*.csv, skims.omx
   skim_store: skims                # float32 skim store, made from skims.omx on first run
   households: null                 # null: all; or a random 1000 or 10%, or ids: [12, 15]
-  workplaces: null                 # until workplace location is ported: a CSV or parquet file with
+  workplaces: null                 # REQUIRED until workplace location is ported (a run without it stops
+                                   # at work_from_home: blank utilities): a CSV or parquet file with
                                    # person_id, workplace_zone_id (a TAZ, -1 for none)
                                    # and workplace_location_logsum, such as the persons table of an
                                    # ActivitySim run's workplace_location checkpoint
-run:
-  base: [mwcog, activitysim]
+run: [mwcog, activitysim]

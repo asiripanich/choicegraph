@@ -10,7 +10,7 @@ steps:
       max_iterations: 12
       until: {demand_change: 0.05}       # stop when under 5% of trips moved
       steps:
-        - model: ../../../urban/packages/travel/models/tour_mode.yaml   # demand: each tour chooses its mode (urban's, on the same data)
+        - model: models/tour_mode.yaml   # demand: each tour chooses its mode
           as: tour_mode
         - od_matrices:                   # sum the car tours into matrices
             from: tours

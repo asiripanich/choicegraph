@@ -58,7 +58,7 @@ def make_project(work: Path, links: Path, scale: float, iterations: int, *, samp
     with (proj / "inputs.py").open("a") as f:
         f.write(INPUTS)
     top = yaml.safe_load((proj / "project.yaml").read_text())
-    top["packages"] = top["run"]["base"] = ["mtc", "aequilibrae", "activitysim"]
+    top["packages"] = top["run"] = ["mtc", "aequilibrae", "activitysim"]
     top["options"]["links"] = str(links)
     top["chunk_mb"] = 256  # a model step takes its choosers in parts this large: 1,454 zones need it
     (proj / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))

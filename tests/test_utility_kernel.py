@@ -33,6 +33,14 @@ from choicegraph.data import DataContext  # noqa: E402
 from choicegraph.timetable import Timetable  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def nan_is_compared(monkeypatch):
+    """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
+    from choicegraph import engine as _engine
+
+    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
+
+
 def _plain(text, function="logsums"):
     """The kernel source as a Python function, with nothing compiled."""
     fake = types.ModuleType("numba")
@@ -241,9 +249,7 @@ def _project(tmp_path):
     """A project with one destination model drawing its sample, over 4,000 persons."""
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [travel]}\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, year, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}), year)\n"

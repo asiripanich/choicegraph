@@ -24,9 +24,8 @@ LOOP = Path(__file__).resolve().parents[1] / "examples" / "travel_loop"
 def project(tmp_path):
     """The travel loop example, with a loop of two iterations."""
     ignore = shutil.ignore_patterns("__pycache__", "runs")
-    for name in ("travel_loop", "urban"):  # the loop example borrows urban's data
-        shutil.copytree(LOOP.parent / name, tmp_path / name, ignore=ignore)
     proj = tmp_path / "travel_loop"
+    shutil.copytree(LOOP, proj, ignore=ignore)
     package = proj / "packages" / "travel" / "package.yaml"
     package.write_text(re.sub(r"max_iterations: \d+", "max_iterations: 2", package.read_text()))
     return choicegraph.open(proj, households=50, run_dir=tmp_path / "run")

@@ -23,8 +23,7 @@ options:
     escort_alts: packages/activitysim/models/school_escorting_alts.csv                    # from prototype_mtc_extended
     jtfc_alts: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv  # from SANDAG ABM3
     schedule_alts: packages/activitysim/models/trip_scheduling_choice_alternatives.csv  # every (out, back) pair within 23 hours
-run:
-  base: [mtc, activitysim]
+run: [mtc, activitysim]
 # outputs:                         # ActivitySim's output_tables: what `choicegraph run --out` keeps
 #   tables: {households: all, persons: all, tours: all, trips: all}
 #   saved_run: false               # true keeps what `choicegraph explain` reads, at several times the disk

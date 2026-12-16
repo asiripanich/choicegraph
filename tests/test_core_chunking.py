@@ -13,7 +13,7 @@ from choicegraph.core.decl import DEFAULT_CHUNK_MB
 from choicegraph.core.project import ProjectDecl
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 ZONE = "alternatives_from: zones\nalternatives: [zone]\nutilities: [log(dest.jobs)]\ncoefficients: coef.csv\n"
 
 
@@ -21,7 +21,7 @@ def _project(tmp_path, chunk=None, step_chunk=None):
     """A sampled destination model then a plain mode choice, on 2,000 persons."""
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True, exist_ok=True)
-    head = "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [travel]}\nlog: {reasons: all}\n"
+    head = "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\nlog: {reasons: all}\n"
     (tmp_path / "project.yaml").write_text(head + ("" if chunk is None else f"chunk_mb: {chunk}\n"))
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, year, **_):\n"
@@ -194,9 +194,9 @@ def test_chunk_mb_is_read_from_project_yaml(tmp_path):
 
 def test_urban_city_chunked_matches_whole():
     def run(mb):
-        cg = choicegraph.open(URBAN, households=300, firms=200)
+        cg = choicegraph.open(CITY, households=300, firms=200)
         with choice.chunked(mb):
-            cg.simulate(years="2026")
+            cg.simulate()
         return cg.log.frame.sort("year", "model", "key").select(pl.exclude("^_.*$"))
 
     assert run(0.005).equals(run(None))

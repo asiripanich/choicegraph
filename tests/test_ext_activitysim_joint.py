@@ -241,3 +241,16 @@ def test_group_option_errors():
     sp = joint(group_option={"label": "J", "member_model": "mem", "terms": [{"when": "n('M') > 1", "coef": "c"}]})
     with pytest.raises(SpecError, match="missing"):
         compile_joint(sp, mm, option=mm)
+
+
+def test_check_lists_the_member_columns_the_count_expressions_read():
+    # describe gives a step only the derived columns it declares reading, so member.<col> in a
+    # group option's terms must count, or the step is run without it (SANDAG's cdap_adult)
+    from choicegraph.extensions.activitysim.joint import JointModel
+
+    model = JointModel(option_joint(), member_model().spec)
+    assert model.expression_reads() == {"adult"}
+    _, problems, reads = model.check({"household_id", "rank", "ptype", "adult"}, "person_id")
+    assert problems == [] and {"adult", "ptype", "household_id"} <= reads
+    _, problems, _ = model.check({"household_id", "rank", "ptype"}, "person_id")
+    assert problems == ["reads persons.adult, which persons does not declare"]

@@ -12,7 +12,7 @@ from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
 from choicegraph.core.summaries import compute, parse_summaries
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 
 TRIPS = pl.DataFrame(
     {"mode": ["car", "car", "walk", "walk"], "am": [1, 0, 1, 1], "miles": [2.0, 5.0, 1.0, 0.0], "weight": [2, 1, 1, 0]}
@@ -91,7 +91,7 @@ def test_python_summary_takes_the_tables_it_reads(tmp_path):
 
 
 def test_a_run_writes_its_summaries(tmp_path):
-    project = choicegraph.open(URBAN, packages=["travel"])
+    project = choicegraph.open(CITY, packages=["travel"])
     project.run("travel", 2025)
     project.save(tmp_path / "out")
     shares = pl.read_csv(tmp_path / "out" / "summaries" / "tour_periods.csv")
@@ -104,7 +104,7 @@ def test_a_run_writes_its_summaries(tmp_path):
 
 
 def test_lint_names_a_column_no_step_makes(tmp_path):
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root)
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root)
     (root / "packages" / "travel" / "summaries.yaml").write_text("summaries:\n  x: {from: tours, share_of: colour}\n")
     assert any("colour" in p for p in describe(root, packages=["travel"]).problems)

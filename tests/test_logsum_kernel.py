@@ -272,6 +272,21 @@ def test_a_chooser_with_no_alternative_is_reported(ctx, plain):
         m.kernel_logsums(ctx, tours, row, zone_ids, zone)
 
 
+@pytest.mark.filterwarnings("ignore:invalid value")
+def test_blank_utilities_are_reported_with_the_term(ctx, plain):
+    """A term that is NaN for an available alternative is a stop, not a logsum of nothing."""
+    from choicegraph.no_alternative import BlankUtilities
+
+    m = _model(["is_a * p.b * od.dist", "is_z * p.b * log(chooser.x)"], **A_Z)  # log of a negative x
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    blank = int((tours["x"] <= 0).sum())
+    assert blank
+    with pytest.raises(BlankUtilities, match=rf"m: {blank} choosers have blank utilities \(NaN\)") as e:
+        m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+    assert "b * log(chooser.x) (z) is NaN for" in str(e.value) or "reads tours.x" in str(e.value)
+
+
 def test_a_model_without_a_plan_has_no_kernel(ctx, plain):
     m = _model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
     tours = ctx.table("tours")

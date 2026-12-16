@@ -20,8 +20,13 @@ output tables number them.
 
 ```
 activitysim create -e prototype_mwcog -d /tmp/asim
-choicegraph run choicegraph/extensions/activitysim/projects/mwcog --option data_dir=/tmp/asim/prototype_mwcog/data
+choicegraph run choicegraph/extensions/activitysim/projects/mwcog --option data_dir=/tmp/asim/prototype_mwcog/data \
+  --option workplaces=<persons table of an ActivitySim run's workplace_location checkpoint>
 ```
+
+`workplaces` is required until workplace location is ported. Without it the workers have no
+work zone and no `workplace_location_logsum`, so `work_from_home` has blank utilities for every
+worker, and the run stops there naming the term (a blank utility never becomes a choice).
 
 ## Models so far
 

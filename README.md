@@ -15,12 +15,11 @@ What it has today:
 - **Runs:** micro-simulation with keyed random streams, and fractional runs that
   apply choice probabilities to weighted population segments.
 - **Shadow pricing** for location choice, with appraisal switches.
-- **A general core** (`choicegraph.core`): declared, weighted entities with dated
-  links and time as a column, a choice log that every model writes to (outputs
-  are views of it, `explain()` says why), capacity balancing for any chooser
-  (shadow, price or target), and loops that repeat demand and supply until they
-  agree. `examples/travel_loop` runs one year; `examples/urban` adds land use and
-  demography and runs year after year.
+- **A general core** (`choicegraph.core`): declared, weighted entities and links, a
+  choice log that every model writes to (outputs are views of it, `explain()` says
+  why), capacity balancing for any chooser (shadow, price or target), and loops that
+  repeat demand and supply until they agree. A run is one year: one state of every
+  table, no history and no year in the project. `examples/travel_loop` runs it.
 - **A `choicegraph` command:** `lint`, `graph` (draws the model system as HTML,
   SVG, Mermaid, DOT or JSON), `run` and `explain`.
 
@@ -46,7 +45,7 @@ choicegraph/          the package (spec, data, engine, logsum kernels, rng, shad
 choicegraph/core/     the general core (decl, store, log, capacity, choice, project, graph)
 choicegraph/extensions/  packages that ship with choicegraph (found like any installed extension)
 tests/                pytest suite, with the specs and toy data it reads in tests/data and tests/toy_data.py
-examples/             the example projects (travel_loop, mtc_loop, urban) and their scripts
+examples/             the example projects (travel_loop, mtc_loop) and their scripts
 benchmarks/activitysim/  ActivitySim comparison: scripts, configs, results
 benchmarks/skims/     skim file formats: why OMX is slow, and the skim store
 ```
@@ -109,8 +108,7 @@ Keep new tests to well under a second; mark anything slower.
 ## Running an example
 
 ```
-uv run python examples/urban/run_examples.py      # the general core: a 2026-2040 land use, demography and travel loop
-uv run python examples/urban/choice_log_tour.py   # the choice log on a smaller city: what it keeps and how to query it
+uv run python examples/travel_loop/choice_log_tour.py   # the choice log on a small city: what it keeps and how to query it
 ```
 
 ## The command line

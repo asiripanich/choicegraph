@@ -19,11 +19,16 @@ def test_project_lints_clean():
 
 
 @pytest.mark.parametrize(
-    ("model", "column"), [("tour_mode_choice", "tour_purpose"), ("trip_mode_choice", "primary_purpose")]
+    ("file", "column"),
+    [
+        ("activitysim/models/tour_mode_choice", "tour_purpose"),
+        ("sandag/entities", "primary_purpose"),  # the trips' value of time, which trip mode choice reads
+    ],
 )
-def test_value_of_time_uses_the_coefficients_own_ratio(model, column):
+def test_value_of_time_uses_the_coefficients_own_ratio(file, column):
     """The specs write coef_ivt / coef_income of each purpose as numbers: they must agree with the file."""
     models = SANDAG / "packages" / "activitysim" / "models"
+    model = "trip_mode_choice" if file.startswith("sandag") else "tour_mode_choice"
     rows = list(csv.DictReader((models / f"{model}.csv").open()))
     coefs = {
         (r["name"], purpose): float(r["value"])
@@ -31,16 +36,48 @@ def test_value_of_time_uses_the_coefficients_own_ratio(model, column):
         if r["name"] in ("coef_ivt", "coef_income")
         for purpose in r["index"].split("|")
     }
-    line = re.search(r"_ivt_per_cost: (.*)", (models / f"{model}.yaml").read_text()).group(1)
+    line = re.search(r"_ivt_per_cost: (.*)", (SANDAG / "packages" / f"{file}.yaml").read_text()).group(1)
 
     def where(condition, yes, no):
         return yes if condition else no
 
     for purpose in {p for _, p in coefs}:
-        chooser = type("Chooser", (), {column: purpose})
-        ratio = eval(line, {"chooser": chooser, "where": where})
+        names = {column: purpose, "where": where}
+        if file.startswith("activitysim"):  # a model attribute reads the chooser's columns
+            names = {"chooser": type("Chooser", (), {column: purpose}), "where": where}
+        ratio = eval(line, names)
         want = coefs["coef_ivt", purpose] / coefs.get(("coef_income", purpose), coefs.get(("coef_income", "*"), 0))
         assert ratio == pytest.approx(want, rel=1e-6), purpose
+
+
+def test_trip_matrices_name_ABM3s_files_and_tables():
+    """write_trip_matrices.yaml's layout: 15 auto files (a period and a value-of-time bin), then 5 transit and 5
+    walk and bike files, with 6, 21 and 2 tables each; every class is written and has the columns it reads."""
+    import yaml
+
+    packages = SANDAG / "packages"
+    classes = yaml.safe_load((packages / "activitysim" / "trip_matrices.yaml").read_text())["classes"]
+    step = next(
+        s
+        for s in yaml.safe_load((packages / "activitysim" / "package.yaml").read_text())["steps"]
+        if s.get("python") == "matrices.write_trip_matrices"
+    )
+    tables = step["with"]["tables"]
+    assert step["with"]["periods"] == ["EA", "AM", "MD", "PM", "EV"]
+    assert {len(t) for f, t in tables.items() if f.startswith("autotrips")} == {6}
+    assert sorted(tables) == sorted(
+        [f"autotrips_{{period}}_{b}.omx" for b in ("low", "med", "high")]
+        + ["trantrips_{period}.omx", "nmottrips_{period}.omx"]
+    )
+    assert [len(tables[f]) for f in ("trantrips_{period}.omx", "nmottrips_{period}.omx")] == [21, 2]
+    written = [c for t in tables.values() for c in t.values()]
+    assert sorted(written) == sorted(classes)  # each class once
+
+    trips = yaml.safe_load((packages / "sandag" / "entities.yaml").read_text())["entities"]["trips"]["derived"]
+    for name, c in classes.items():
+        assert "where" not in c or c["where"] in trips, name
+    for shared, occupancy in (("SHARED2", 2.0), ("SHARED3", 3.33)):  # ABM3's OCC_SHARED2 and OCC_SHARED3
+        assert {c["occupancy"][shared] for c in classes.values() if shared in c.get("occupancy", {})} == {occupancy}
 
 
 def test_scale_operating_cost_gives_the_mean_asked_for():

@@ -1,6 +1,6 @@
 """Which steps depend on which: the arrows of the interactive graph.
 
-    g = describe("examples/urban")
+    g = describe("examples/travel_loop")
     for d in g.depends: print(d.src, "->", d.dst, d.columns)
 
 While `describe` checks a project's names it notes what each step reads and writes as
@@ -17,9 +17,8 @@ of work, joint and other tours). `where` is a table, or one of:
 and the name ALL stands for a whole table (a step that adds rows, or a python step that
 reads the table), so it meets every name there.
 
-A measure read before it is published holds last year's values, and a skim or measure
-read in a loop before it is written holds the last iteration's. Those are feedback: the
-only dependencies that point back in the run order.
+A skim or measure read in a loop before it is written holds the last iteration's. Those
+are feedback: the only dependencies that point back in the run order.
 
 Not known here: what a `prepare: python:` function reads besides the columns it is given.
 """
@@ -44,7 +43,7 @@ class Dependency:
     dst: str  # node id of the step that reads
     columns: list[str]  # what passes between them: persons.work_zone, "tours rows"
     implied: bool = False  # a longer path through other steps joins them too
-    feedback: str = ""  # year | iteration: dst reads what src wrote the year or iteration before
+    feedback: str = ""  # iteration: dst reads what src wrote the iteration before
 
 
 @dataclass
@@ -174,9 +173,8 @@ def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str,
     return out
 
 
-def dependencies(decl: Declarations, steps: list[Touched], yearly: bool) -> list[Dependency]:
-    """The dependencies among `steps`, given in run order. yearly: the steps run again
-    each year, so a measure published late in one year is read early in the next."""
+def dependencies(decl: Declarations, steps: list[Touched]) -> list[Dependency]:
+    """The dependencies among `steps`, given in run order."""
     reads = [stored(decl, s.reads) for s in steps]
     found: dict[tuple[int, int], set[str]] = {}
     back: dict[tuple[int, int], str] = {}
@@ -195,8 +193,6 @@ def dependencies(decl: Declarations, steps: list[Touched], yearly: bool) -> list
                     if j < i:
                         if same_loop and where in ("skims", "measures"):
                             back[i, j] = "iteration"
-                        elif yearly and where == "measures":
-                            back[i, j] = "year"
                         else:
                             continue
                     found.setdefault((i, j), set()).add(label(where, wrote))

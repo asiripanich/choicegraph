@@ -1,0 +1,11 @@
+package: housing
+description: Some households move home to a zone with dwellings to spare.
+reads: [travel.logsum]
+steps:
+  - model: models/household_move.yaml
+    as: {moving: move}
+  - python: steps.vacant_dwellings
+    reads: [households, zones]
+    writes: [zones.vacant_dwellings]
+  - model: models/residential_location.yaml
+    link: home_zone

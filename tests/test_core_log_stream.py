@@ -6,19 +6,18 @@ from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
-import pytest
 
 import choicegraph
 from choicegraph.core.log import ChoiceLog
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 def city(stream=None):
-    cg = choicegraph.open(URBAN, households=200, firms=100)
+    cg = choicegraph.open(CITY, households=200, firms=100)
     if stream is not None:
         cg.log.stream_to(stream)
-    cg.simulate(years="2026")
+    cg.simulate()
     return cg
 
 
@@ -32,12 +31,12 @@ def test_streamed_log_matches_the_log_in_memory(tmp_path):
     assert sort(streamed.log.frame).equals(sort(held.log.frame))
     assert sort(streamed.log.reasons).equals(sort(held.log.reasons))
     assert streamed.log.count() == held.log.count() == held.log.frame.height
-    part = tmp_path / "log" / "choices" / "year=2026" / "iteration=0" / "model=tour_mode" / "part.parquet"
+    part = tmp_path / "log" / "choices" / "year=2025" / "iteration=0" / "model=tour_mode" / "part.parquet"
     assert part.exists()
-    assert (tmp_path / "log" / "reasons" / "year=2026" / "iteration=0" / "model=tour_mode").exists()
-    q = streamed.log.where(model="tour_mode", year=2026)
-    assert q.explain().text == held.log.where(model="tour_mode", year=2026).explain().text
-    assert streamed.log.view("tour_mode", year=2026).equals(held.log.view("tour_mode", year=2026))
+    assert (tmp_path / "log" / "reasons" / "year=2025" / "iteration=0" / "model=tour_mode").exists()
+    q = streamed.log.where(model="tour_mode", year=2025)
+    assert q.explain().text == held.log.where(model="tour_mode", year=2025).explain().text
+    assert streamed.log.view("tour_mode", year=2025).equals(held.log.view("tour_mode", year=2025))
 
 
 def test_reads_open_only_their_partitions(tmp_path, monkeypatch):
@@ -50,8 +49,8 @@ def test_reads_open_only_their_partitions(tmp_path, monkeypatch):
         return read(files, *a, **kw)
 
     monkeypatch.setattr(pl, "read_parquet", spy)
-    cg.log.where(model="tour_mode", year=2026).explain()
-    assert opened and all("year=2026" in f and "model=tour_mode" in f for f in opened)
+    cg.log.where(model="tour_mode", year=2025).explain()
+    assert opened and all("year=2025" in f and "model=tour_mode" in f for f in opened)
 
 
 class Catalog:
@@ -69,7 +68,7 @@ def log_with_iterations(tmp_path, keep):
         catalog.iteration = i
         log.record(
             run="run",
-            year=2026,
+            year=2025,
             model="mode",
             chooser="tours",
             keys=[1, 2],
@@ -84,7 +83,7 @@ def log_with_iterations(tmp_path, keep):
 
 
 def iterations(folder, kind="choices"):
-    return sorted(p.name for p in (folder / kind / "year=2026").iterdir())
+    return sorted(p.name for p in (folder / kind / "year=2025").iterdir())
 
 
 def test_a_new_iteration_replaces_the_last_by_default(tmp_path):
@@ -110,7 +109,7 @@ def test_save_load_and_a_new_run_in_an_old_folder(tmp_path):
     again = choicegraph.load(copy)
     assert again.log.folder == copy / "log" and again.log._parts == {}
     assert sort(again.log.frame).equals(sort(cg.log.frame))
-    assert again.log.where(model="firm_location", year=2026).explain().count > 0
+    assert again.log.where(model="firm_location", year=2025).explain().count > 0
     log = ChoiceLog()
     log.stream_to(tmp_path / "run" / "log")  # a new run there starts with nothing
     assert log.count() == 0
@@ -136,8 +135,7 @@ def test_streaming_writes_what_was_held(tmp_path):
     assert log.view("m", year=2025)["m"].to_list() == ["a", "b", "a"]
 
 
-@pytest.mark.parametrize("year", [2025, 2026])
-def test_count_without_reading_rows(tmp_path, year):
+def test_count_without_reading_rows(tmp_path):
     cg = city(tmp_path / "log")
     assert cg.log.count() == cg.log.frame.height
-    assert cg.log.choices(year=year).height == cg.log.frame.filter(pl.col("year") == year).height
+    assert cg.log.choices(year=2025).height == cg.log.frame.filter(pl.col("year") == 2025).height

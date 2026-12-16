@@ -18,10 +18,9 @@ entities:
       income_group: where(income_k < 60, 'low', where(income_k < 120, 'mid', 'high'))
   persons:
     key: person_id
-    attrs: [birth_year, has_licence, worker]
+    attrs: [age, has_licence, worker]
     as: person
     derived:
-      age: year - birth_year
       licensed_adult: age >= 17 and has_licence
 ```
 
@@ -121,17 +120,12 @@ on a model step means the chooser's `work_zone`.
 
 A link with one target per source reads as a column in a snapshot.
 
-## Time is a column
+## One year
 
-Entity rows and links are versions, each valid from one year to another.
-`world.snapshot(2031)` is the world as of 2031. A move closes one link and opens
-another; a rent rise adds a new version of the building row. Only changed rows
-are stored, so a 15-year run stays close to the size of one year. In the example
-city, the world for 3,000 households and 2,000 firms after 2026 to 2040 takes
-under 3 MB.
-
-A link marked `dated: true` can change over time. A link without it is fixed for
-the life of its source row, such as the person who made a tour.
+A run is one year. Every table has one state: no history, no validity years, and no
+year in `project.yaml`, specs or formulas. A record that needs an age carries it, as
+`persons.age` does above. If many years are ever needed, each year will be a new run
+that starts from the saved run before it.
 
 ## Measures
 

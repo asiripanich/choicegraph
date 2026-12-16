@@ -2,7 +2,6 @@
 entities, the activitysim joint model and its kinds. Each runs its own test project (the
 make() of its test file) with error terms."""
 
-import shutil
 import sys
 from pathlib import Path
 
@@ -21,10 +20,11 @@ import test_ext_activitysim_pnr_capacity as pnr
 import test_ext_activitysim_joint as joint
 
 import choicegraph
+from citydata import copy_city
 from choicegraph import RandomStreams
 from choicegraph.extensions.activitysim.joint import compile_joint
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 def eet(proj: Path) -> Path:
@@ -44,17 +44,14 @@ def margins(cg, model: str) -> pl.Series:
 
 
 def test_a_choice_among_entities_draws_an_error_per_chooser_and_entity(tmp_path):
-    proj = tmp_path / "urban"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("__pycache__"))
-    y = (proj / "project.yaml").read_text().replace("years: 2026-2040", "years: 2026-2026")
-    (proj / "project.yaml").write_text(y)
+    proj = copy_city(tmp_path / "city", "travel", "landuse", "housing")
     mc, e = run(proj, households=300), run(eet(proj), households=300)
     for model in ("residential_location", "firm_location"):
         got = e.log.frame.filter(pl.col("model") == model)
         assert got.height and got["margin"].null_count() == 0 and (got["margin"] > 0).all(), model
         assert margins(mc, model).null_count() == margins(mc, model).len()
     # capacity still holds with error terms: no zone takes more households than it has dwellings
-    moved = e.log.frame.filter((pl.col("model") == "residential_location") & (pl.col("year") == 2026))
+    moved = e.log.frame.filter((pl.col("model") == "residential_location") & (pl.col("year") == 2025))
     assert moved["prob"].is_between(0, 1).all()
 
 

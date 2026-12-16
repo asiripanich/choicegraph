@@ -27,7 +27,8 @@ Three things make a destination model's kernel fast on a big table of zones:
   (`Skims.transposed`, a file of the skim store that every scenario shares) and read along a row.
 * `sample_source` writes the other kernel: for a sample model, the utilities of a chooser
   over every zone, their softmax and the chooser's draws in one pass, returning only the zones
-  drawn. Nothing of size (choosers, zones) is made. It does the arithmetic the engine does
+  drawn (and -1 for the number of zones available to a chooser whose utilities are blank, NaN).
+  Nothing of size (choosers, zones) is made. It does the arithmetic the engine does
   (`BoundModel.probabilities` and `rng.sample_rows`: the sum in `exp` order of NumPy's
   pairwise sum, the running total, the first running share above the draw), so the sample is
   the engine's.
@@ -172,7 +173,7 @@ def sample(first, last, rows, R, A, alt_pos, ends, group, B, S, TB, tcode, mstar
 
 # what follows the loop over the zones of one chooser: the engine's logsumexp, probabilities and
 # running shares, then each of the chooser's like choosers draws from them (rng.sample_rows)
-_SAMPLE_TAIL = """navail[i] = n_ok
+_SAMPLE_TAIL = """navail[i] = n_ok if top == top else -1
 safe = top if np.isfinite(top) else 0.0
 for c in range(Z):
     cum[c] = np.exp(u[c] - safe)

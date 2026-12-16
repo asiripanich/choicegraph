@@ -1,14 +1,12 @@
 """cg.model(name) on a destination model (every zone, in chunks), on a model that reads another
 model's logsum (changing that model's coefficients), and on a choice among entities with capacity."""
 
-import shutil
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
+from citydata import CITY, copy_city
 from choicegraph import coef_edit
 from dataclasses import replace
 
@@ -17,7 +15,6 @@ from choicegraph.core.call import ModelCall
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 DEST = """
 model: tour_destination
@@ -34,7 +31,7 @@ coefficients: tour_destination.csv
 
 def project(tmp_path, spec=DEST):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel"
     (pkg / "models" / "tour_destination.yaml").write_text(spec)
     (pkg / "models" / "tour_destination.csv").write_text("name,index,value,note\nb_ls,*,1.0,\nb_cbd,*,0.3,\n")
@@ -45,7 +42,7 @@ def project(tmp_path, spec=DEST):
             "  - model: models/tour_destination.yaml\n  - model: models/tour_mode.yaml",
         )
     )
-    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    y = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(y)
     return proj
 
@@ -188,25 +185,25 @@ def test_a_table_of_changes_reaches_the_logsum_model_too(stopped):
 
 @pytest.fixture(scope="module")
 def city():
-    """The urban example in 2026, stopped before households that move choose a zone."""
-    cg = choicegraph.open(URBAN, households=150, firms=60)
-    cg.run_until("residential_location", 2026)
+    """The city stopped before households that move choose a zone."""
+    cg = choicegraph.open(CITY, households=150, firms=60)
+    cg.run_until("residential_location")
     return cg
 
 
 def test_a_choice_among_entities_gives_what_the_run_logged():
-    cg = choicegraph.open(URBAN, households=150, firms=60)
-    cg.run_until("residential_location", 2026)
+    cg = choicegraph.open(CITY, households=150, firms=60)
+    cg.run_until("residential_location")
     m = cg.model("residential_location")
     assert m.entity is not None and not m._streamed
     got = m.probabilities()
     assert np.allclose(got.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
-    firms = choicegraph.open(URBAN, households=150, firms=60)
-    firms.run_until("firm_location", 2026)
+    firms = choicegraph.open(CITY, households=150, firms=60)
+    firms.run_until("firm_location")
     f = firms.model("firm_location")  # a price: capacity
     P = f.probabilities()
-    firms.run_until("tour_mode", 2026)
-    logged = firms.log.choices("firm_location", 2026)
+    firms.run_until("household_move")
+    logged = firms.log.choices("firm_location", 2025)
     both = P.join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
     assert both.height == logged.height and logged.height > 0
     assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=1e-9)
@@ -216,12 +213,12 @@ def test_a_choice_among_entities_gives_what_the_run_logged():
 
 def test_capacity_constants_are_found_as_a_run_finds_them():
     """With dwellings short in the popular zones the balance bites, and the call sees the same prices."""
-    cg = choicegraph.open(URBAN, households=400, firms=60)
-    cg.run_until("residential_location", 2026)
-    zones = cg.view("zones", 2026).select("zone_id")
+    cg = choicegraph.open(CITY, households=400, firms=60)
+    cg.run_until("residential_location")
+    zones = cg.view("zones", 2025).select("zone_id")
     movers = cg.model("residential_location").choosers.height
     tight = zones.with_columns(vacant_dwellings=pl.lit(np.ceil(movers / zones.height * 1.3)))
-    cg._extra[(2026, "zones")] = tight  # the column the python step wrote, tighter
+    cg._extra[(2025, "zones")] = tight  # the column the python step wrote, tighter
     m = cg.model("residential_location")
     demand = lambda c: c.shares(weight=None).join(tight, left_on="alternative", right_on="zone_id")  # noqa: E731
     free = ModelCall(m.project, m.package, m.step, m.year, m.spec, m.compiled, replace(m.entity, capacity=None))
@@ -229,8 +226,8 @@ def test_capacity_constants_are_found_as_a_run_finds_them():
     held = demand(m)
     assert (held["weight"] <= held["vacant_dwellings"] * 1.01 + 1e-9).all()  # with it, none is
     P = m.probabilities()
-    cg.run_until("firm_relocation", 2026)
-    logged = cg.log.choices("residential_location", 2026)
+    cg.finish()  # the rest of the run: residential_location is its last model
+    logged = cg.log.choices("residential_location", 2025)
     both = P.join(logged, left_on=["key", "alternative"], right_on=["key", "option"])
     assert both.height == logged.height > 0
     assert np.allclose(both["prob"], both["prob_right"], rtol=0, atol=1e-9)
