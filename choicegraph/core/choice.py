@@ -668,6 +668,16 @@ def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator
         i = end
 
 
+def bound_chunks(compiled: CompiledModel, ctx, choosers: pl.DataFrame, **bind) -> Iterator:
+    """The model bound to the choosers a chunk at a time (chunks fit the step's chunk_mb; one
+    chunk when it is None), for a kind that binds the model itself. Each bound model is
+    dropped before the next is made, so keep only small arrays of it, never the model."""
+    mb = CHUNK_MB.get()
+    rows = chunk_rows(compiled, ctx, choosers, mb, **bind) if mb and choosers.height > 1 else choosers.height
+    for part in _chunks(choosers, max(rows, 1), None):
+        yield compiled.bind(ctx, part, **bind)
+
+
 def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:
     """Chunks of one model's choices as one result (same alternatives in every chunk)."""
     first = parts[0]

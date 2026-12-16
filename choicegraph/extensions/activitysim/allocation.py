@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import METHOD
+from choicegraph.core.choice import METHOD, bound_chunks
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
@@ -55,26 +55,33 @@ def allocation(step, model, compiled):
     for level in opts["levels"]:
         df = choosers.with_columns(pl.lit(float(level)).alias(opts["column"]))
         data = step.snapshot.context(model.choosers, choosers=df, table=step.table)
-        bound = compiled.bind(data, df)
-        ids = np.asarray(bound.ids).astype(np.int64)
-        P = np.asarray(bound.probabilities(), dtype=np.float64)
         suffix = _suffix(level)
         draws = step.project.streams.step(f"{model.name}_{suffix}")
-        cum = np.cumsum(P, axis=1)
-        margin = None
-        if METHOD.get() == "eet":  # an error per tour and vehicle, new at each level (its own stream)
-            chosen, margin = bound.pick_with_errors(draws)
-        else:
-            u = draws.uniform(ids)[:, 0]
-            chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
+        eet = METHOD.get() == "eet"  # an error per tour and vehicle, new at each level (its own stream)
+        parts = []
+        for bound in bound_chunks(compiled, data, df):
+            ids = np.asarray(bound.ids).astype(np.int64)
+            P = np.asarray(bound.probabilities(), dtype=np.float64)
+            cum = np.cumsum(P, axis=1)
+            if eet:
+                chosen, margin = bound.pick_with_errors(draws)
+            else:
+                u = draws.uniform(ids)[:, 0]
+                chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
+                margin = None
+            parts.append((ids, chosen, P[np.arange(len(ids)), chosen], np.log(np.maximum(cum[:, -1], 1e-300)), margin))
+            del bound, P, cum
+        ids, chosen, prob, logsum = (np.concatenate([p[i] for p in parts]) for i in range(4))
+        margin = np.concatenate([p[4] for p in parts]) if eet else None
+        del parts
         step.log.record(
             run=step.project.run_id,
             model=f"{model.name}_{suffix}",
             chooser=model.choosers,
             keys=ids,
             options=chosen,
-            prob=P[np.arange(len(ids)), chosen],
-            logsum=np.log(np.maximum(cum[:, -1], 1e-300)),
+            prob=prob,
+            logsum=logsum,
             weight=np.ones(len(ids)),
             labels=names,
             margin=margin,

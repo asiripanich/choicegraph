@@ -107,3 +107,20 @@ def test_the_alternatives_must_be_the_vehicles_by_number_then_non_hh_veh(tmp_pat
 def test_with_takes_levels(tmp_path):
     with pytest.raises(SpecError, match="with: takes levels"):
         choicegraph.open(make(tmp_path, with_="{occupancy: [1]}")).simulate()
+
+
+@pytest.mark.parametrize("method", ["monte_carlo", "eet"])
+def test_chunks_choose_what_one_chunk_chooses(tmp_path, method):
+    from choicegraph.core.choice import METHOD, chunked
+
+    def run(path, mb):
+        token = METHOD.set(method)
+        try:
+            with chunked(mb):
+                cg = choicegraph.open(make(path))
+                cg.simulate()
+        finally:
+            METHOD.reset(token)
+        return cg.log.frame.sort("model", "chooser_id" if "chooser_id" in cg.log.frame.columns else "key")
+
+    assert run(tmp_path / "a", None).equals(run(tmp_path / "b", 1e-9))
