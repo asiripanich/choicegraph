@@ -91,7 +91,7 @@ def test_lookup_matches_in_memory_skims_by_zone_id(omx, tmp_path):
 
 def test_nothing_is_read_until_asked(omx, tmp_path):
     path, *_ = omx
-    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    s = SkimStore(convert_omx(path, tmp_path / "store", codes="off"))
     assert s._open == {}
     s.lookup("CAR_TIME", [11], [12], "AM")
     assert list(s._open) == [("CAR_TIME", "AM")]
@@ -183,7 +183,7 @@ def test_sync_to_local_copy_and_reuse(omx, tmp_path):
 
 def test_memory_plan_and_prefetch(omx, tmp_path):
     path, *_ = omx
-    s = SkimStore(convert_omx(path, tmp_path / "store"))
+    s = SkimStore(convert_omx(path, tmp_path / "store", codes="off"))
     plan = s.memory_plan(names={"CAR_TIME", "DIST"}, periods={"AM"})
     assert plan["matrices"] == 2 and plan["bytes"] == 2 * 36 * 4
     assert s.prefetch(names={"CAR_TIME"}) >= 0
@@ -266,7 +266,7 @@ def test_prefetch_can_be_switched_off(tmp_path):
 # ---------------------------------------------------------------- transposed matrices
 def test_a_store_keeps_one_transposed_file_for_every_process_to_share(omx, tmp_path):
     path, mats, _ = omx
-    folder = convert_omx(path, tmp_path / "store")
+    folder = convert_omx(path, tmp_path / "store", codes="off")
     s = SkimStore(folder)
     t = s.transposed("CAR_TIME", "AM")
     assert np.array_equal(t, s.matrix("CAR_TIME", "AM").T)
@@ -283,7 +283,7 @@ def test_a_transposed_file_older_than_its_matrix_is_made_again(omx, tmp_path):
     import os
 
     path, _, _ = omx
-    folder = convert_omx(path, tmp_path / "store")
+    folder = convert_omx(path, tmp_path / "store", codes="off")
     SkimStore(folder).transposed("CAR_TIME", "AM")
     (kept,) = [f for f in folder.glob("*__T.npy") if f.name.startswith("CAR_TIME__AM")]
     source = folder / kept.name.replace("__T", "")
@@ -299,7 +299,7 @@ def test_a_store_that_cannot_be_written_gives_a_copy_of_its_own(omx, tmp_path, m
         raise PermissionError("read-only")
 
     monkeypatch.setattr(skimstore, "_write_transposed", refuse)
-    s = SkimStore(convert_omx(omx[0], tmp_path / "store"))
+    s = SkimStore(convert_omx(omx[0], tmp_path / "store", codes="off"))
     t = s.transposed("CAR_TIME", "AM")
     assert np.array_equal(t, s.matrix("CAR_TIME", "AM").T) and not t.flags.writeable
     assert not list((tmp_path / "store").glob("*__T.npy"))

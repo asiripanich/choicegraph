@@ -20,6 +20,19 @@ from collections.abc import Iterable
 from .expressions import OPERATIONS
 from .logsum_plan import Value
 
+# How a kernel reads a skim cell. A leg is a float32 matrix, or a tuple (codes, values) of a coded
+# one: Numba picks the branch when it compiles for the leg's type (a branch on isinstance is
+# pruned), so the source is the same for any mix of float and coded legs. Written into each kernel's
+# source, as a function it calls cannot live in another file (see `_cache`).
+CELL = """
+
+@njit(cache=True, nogil=True)
+def cell(P, x, y):
+    if isinstance(P, tuple):
+        return np.float64(P[1][P[0][x, y]])
+    return np.float64(P[x, y])
+"""
+
 TOP = -1  # the scope of a value more than one alternative reads
 MAX_DEPTH = 24  # brackets inside one another in a line of the source, well under Python's limit
 

@@ -646,7 +646,7 @@ def test_a_kernel_bind_with_no_terms_still_cannot_be_recomputed(ctx, rows):
 def test_the_logsums_and_the_utilities_are_one_function():
     """One compile serves a mode choice that is a model and a logsum sub-model."""
     tree = ast.parse(logsum_numba.source(plan_logsums(load_spec(SPECS / "tour_mode.yaml"))))
-    names = [f.name for f in tree.body if isinstance(f, ast.FunctionDef)]
+    names = [f.name for f in tree.body if isinstance(f, ast.FunctionDef) and f.name != "cell"]
     assert names[-1] == "compute" and len([n for n in names if n.startswith("alt")]) == 4 and len(names) == 5
 
 

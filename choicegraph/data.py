@@ -25,31 +25,87 @@ class DataError(ValueError):
 
 
 # ---------------------------------------------------------------- skims
+class CodedMatrix:
+    """A skim matrix held as small integer codes and a table of its distinct values (a skim store
+    keeps the matrix so when few values repeat over many cells: 1 byte a cell when it has at most
+    256 distinct values, 2 bytes when at most 65,536). A cell is `values[codes[o, d]]`, exactly
+    the float32 the plain store holds, so everything computed from it is the same.
+
+    It answers the reads a run makes: `m[o, d]` for positions, a row or a block, `shape`, `dtype`,
+    `T`. `np.asarray(m)` decodes the whole matrix, 4 bytes a cell in this process's own memory:
+    for tests and `export_omx`, never for a run (`decoded` counts them)."""
+
+    decoded = 0  # whole-matrix decodes in this process, which a run should never make
+
+    def __init__(self, codes: np.ndarray, values: np.ndarray):
+        self.codes, self.values = codes, values
+
+    @property
+    def shape(self) -> tuple[int, ...]:
+        return self.codes.shape
+
+    @property
+    def ndim(self) -> int:
+        return self.codes.ndim
+
+    @property
+    def size(self) -> int:
+        return self.codes.size
+
+    @property
+    def dtype(self) -> np.dtype:
+        return self.values.dtype
+
+    @property
+    def T(self) -> "CodedMatrix":
+        return CodedMatrix(self.codes.T, self.values)
+
+    def __getitem__(self, index):
+        return self.values[self.codes[index]]
+
+    def __len__(self) -> int:
+        return len(self.codes)
+
+    def __array__(self, dtype=None, copy=None) -> np.ndarray:
+        CodedMatrix.decoded += 1
+        out = self.values[self.codes]
+        return out if dtype is None else out.astype(dtype, copy=False)
+
+    def astype(self, dtype) -> np.ndarray:
+        return np.asarray(self, dtype)
+
+    def __repr__(self) -> str:
+        return f"CodedMatrix({self.codes.shape}, {self.codes.dtype} codes, {len(self.values)} values)"
+
+
 PARALLEL_GATHER_MIN = 200_000  # rows; below this numpy's single-threaded gather is quicker than starting threads
 _gather_kernel = None
+_gather_coded_kernel = None
 
 
-def gather_od(m: np.ndarray, o: np.ndarray, d: np.ndarray, rows: np.ndarray, out: np.ndarray) -> None:
+def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows: np.ndarray, out: np.ndarray) -> None:
     """out[rows] = m[o[rows], d[rows]], on all cores for large row sets.
 
     A large OD lookup is one random read per row from a matrix far bigger than
     the CPU cache, so it waits on memory, and several cores wait in parallel.
     12M lookups at 5,000 zones: 1.5 s with numpy on one core."""
-    global _gather_kernel
+    global _gather_kernel, _gather_coded_kernel
     if rows.size < PARALLEL_GATHER_MIN:
         out[rows] = m[o[rows], d[rows]]
+        return
+    o, d, rows = (np.ascontiguousarray(a, dtype=np.int64) for a in (o, d, rows))
+    if isinstance(m, CodedMatrix):
+        if _gather_coded_kernel is None:
+            from ._gather import gather_coded
+
+            _gather_coded_kernel = gather_coded
+        _gather_coded_kernel(np.asarray(m.codes), np.asarray(m.values), o, d, rows, out)
         return
     if _gather_kernel is None:
         from ._gather import gather  # imported only for large lookups
 
         _gather_kernel = gather
-    _gather_kernel(
-        np.asarray(m),
-        np.ascontiguousarray(o, dtype=np.int64),
-        np.ascontiguousarray(d, dtype=np.int64),
-        np.ascontiguousarray(rows, dtype=np.int64),
-        out,
-    )
+    _gather_kernel(np.asarray(m), o, d, rows, out)
 
 
 class PeriodGroups:

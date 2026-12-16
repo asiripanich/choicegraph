@@ -117,7 +117,7 @@ class UtilityPart:
     """The choosers that share one combination of periods, and the matrices of their legs."""
 
     rows: np.ndarray  # (m,) positions in the choosers
-    skims: tuple[np.ndarray, ...]  # one matrix per leg, read where it is (a skim store's memory maps)
+    skims: tuple  # for each leg, its matrix or a coded one's (codes, values) (`logsum_plan.leg_arrays`), read where they are (a skim store's memory maps)
 
 
 GIVEN_BLOCK_BYTES = 64 << 20  # the givens of one block of choosers hold at most this much

@@ -99,7 +99,7 @@ def cmd_lint(args) -> int:
 
 
 def cmd_compile(args) -> int:
-    from .compile_kernels import compile_all, compiled_models, find
+    from .compile_kernels import compile_all, compiled_models, find, store_coding
     from .core.graph import describe
     from .core.project import Project, ProjectDecl
     from .data import DataError
@@ -127,10 +127,16 @@ def cmd_compile(args) -> int:
             print(f"  {names(k)}: {k.what}")
         print(f"{len(kernels)} kernels, kept in {_cache.folder()}")
         return 0
+    coding, unbuilt = store_coding(project)
+    if unbuilt:
+        print(
+            f"  the skim store {unbuilt[0]} is not built yet: the kernels are built for float32 skims, and a run"
+            " on a store with coded skims compiles them again"
+        )
     print(f"{project.decl.name}: {len(kernels)} kernels to build", flush=True)
     start, fresh, failed = time.perf_counter(), 0, 0
     try:
-        for done in compile_all(kernels, args.processes):
+        for done in compile_all(kernels, args.processes, coding):
             fresh += done.compiled
             how = (
                 f"compiled in {done.seconds:.1f} s" if done.compiled else f"in the cache already ({done.seconds:.1f} s)"

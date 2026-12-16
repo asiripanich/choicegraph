@@ -556,7 +556,7 @@ def test_a_leg_from_each_zone_to_the_chooser_is_given_transposed_and_read_along_
     plan = plan_utilities(_spec(["p.b * od.dist", "p.c * dp.dist", "p.b * do.dist"]))
     assert [utility_plan.reads_a_column(leg) for leg in plan.legs] == [False, True, True]  # od, dp, do
     text = source(plan)
-    assert "S[0][e0, a]" in text and "S[1][e1, a]" in text and "S[2][e0, a]" in text
+    assert "cell(S[0], e0, a)" in text and "cell(S[1], e1, a)" in text and "cell(S[2], e0, a)" in text
 
 
 # ---------------------------------------------------------------- the sample kernel
