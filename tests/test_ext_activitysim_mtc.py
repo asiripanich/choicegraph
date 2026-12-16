@@ -94,6 +94,7 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
 
 
 def test_mandatory_tour_frequency_reads_the_projects_counts_table():
+    from choicegraph.core.choice import load_model
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
@@ -102,7 +103,9 @@ def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
     assert w["counts"] == "mtf_alts"
-    assert (MTC / decl.inputs["mtf_alts"].file).exists()
+    spec = load_model(step.target)
+    assert Path(spec.files["mtf_alts"]).name == "mandatory_tour_frequency_alternatives.csv"
+    assert Path(spec.files["mtf_alts"]).exists()
 
 
 def test_initialize_vehicles_makes_one_row_per_car():

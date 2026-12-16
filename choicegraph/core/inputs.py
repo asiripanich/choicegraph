@@ -167,16 +167,6 @@ def normal_draw(world, name: str, keys) -> pl.Series:
     return pl.Series(np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2))
 
 
-def locate(rel: str, root: Path, folders: Sequence[Path] | None = None) -> Path:
-    """Where an input file is. Data is under the project folder `root`; a file under packages/ is the project's
-    config, so it is looked up in the project and then the projects it extends (`folders`, core.extends)."""
-    if rel.startswith("packages/"):
-        for folder in folders or ():
-            if (folder / rel).exists():
-                return folder / rel
-    return root / rel
-
-
 def adapter(folders: Sequence[Path], ref: str):
     """The function a python: names, `file.py:function`, from the first of the project's folders (the project,
     then the projects it extends) that has the file."""
@@ -202,8 +192,8 @@ def load_inputs(
 ) -> None:
     """Read every table inputs: names into the world, with its links. A run of some of the
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
-    root, the project folder; the adapters named by python: and files under packages/ from `folders` (default
-    root): the project's config, a saved run's config/, and the projects it extends."""
+    root, the project folder; the adapters named by python: from `folders` (default root): the project's
+    config, a saved run's config/, and the projects it extends."""
     kept: dict[str, pl.Series] = {}  # tables with sample: or python:, and the keys of the rows kept
     for table, d in entries.items():
         at = f"inputs.{table}"
@@ -214,7 +204,7 @@ def load_inputs(
             raise SpecError(f"{at}: {table} is not a table that the project's packages declare")
         df = None
         if d.file is not None:
-            path = input_file(locate(fill(d.file, options, at), root, folders))
+            path = input_file(root / fill(d.file, options, at))
             df = read_input(path, d.comment)
         if df is not None and d.rename:
             missing = [c for c in d.rename if c not in df.columns]
@@ -351,7 +341,6 @@ def need_problems(
     root: Path,
     options: dict,
     data: bool,
-    folders: Sequence[Path] | None = None,
 ) -> list[str]:
     """Columns the steps read that no `inputs:` entry can fill: a table with no entry, and, for an entry whose
     file is there and that has no adapter, the columns the file lacks once renamed."""
@@ -371,7 +360,7 @@ def need_problems(
         if d.python is not None or d.file is None:
             continue  # an adapter makes columns lint cannot see
         try:
-            path = input_file(locate(fill(d.file, options, at), root, folders))
+            path = input_file(root / fill(d.file, options, at))
         except SpecError:
             continue  # an option that is not set is reported with the entry
         columns = _file_columns(path, d.comment) if path.exists() else None

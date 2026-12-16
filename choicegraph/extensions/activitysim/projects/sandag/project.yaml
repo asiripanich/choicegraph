@@ -24,14 +24,6 @@ inputs:                           # which file fills which table; adapters.py ho
     # annotate_persons.csv draws two lognormal time factors; entities.yaml makes them from these standard normal draws
     draw: {time_factor_work_draw: {normal: time_factor_work}, time_factor_nonwork_draw: {normal: time_factor_nonwork}}
     python: adapters.py:naics_code
-  vehicle_types:  {file: packages/activitysim/models/vehicle_type_data.csv, comment: "#", number_rows: true}
-  mtf_alts:       {file: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv, comment: "#", number_rows: true}
-  tdd_alts:       {file: packages/activitysim/models/tour_departure_and_duration_alternatives.csv, comment: "#", number_rows: true}
-  escort_alts:    {file: packages/activitysim/models/school_escorting_alts.csv, comment: "#", number_rows: true}
-  jtfc_alts:      {file: packages/activitysim/models/joint_tour_frequency_composition_alternatives.csv, comment: "#", number_rows: true}
-  nmtf_alts:      {file: packages/activitysim/models/non_mandatory_tour_frequency_alternatives.csv, comment: "#", number_rows: true}
-  subtour_alts:   {file: packages/activitysim/models/atwork_subtour_frequency_alternatives.csv, comment: "#", number_rows: true}
-  stop_alts:      {file: packages/activitysim/models/stop_frequency_alternatives.csv, comment: "#", number_rows: true}
 skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}
 options:
   data_dir: inputs                # land_use.csv, households.csv, persons.csv and the skim files

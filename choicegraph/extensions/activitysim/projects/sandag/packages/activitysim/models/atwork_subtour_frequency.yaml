@@ -7,6 +7,7 @@ model: atwork_subtour_frequency
 type: mnl
 unit: tours
 coefficients: atwork_subtour_frequency.csv
+files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
 filter: chooser.tour_type == 'work'
 prepare:
   derived:

@@ -384,6 +384,9 @@ class ChoiceModel:
     prepare: Prepare | None = None  # columns this model makes on its choosers
     sample: Sample | None = None  # destination models: choose among a sample of zones
     reasons: Reasons | None = None  # whose reasons the log keeps for this model (None: the project's setting)
+    # files: tables this model reads that come from files kept beside its spec, {table: path};
+    # the run reads each file into its table before the first step (an alternatives file)
+    files: dict = field(default_factory=dict)
     # attributes: as written out per alternative, {name: {alternative: expression}}; an
     # alternative with no entry reads the attribute as 0
     attributes: dict = field(default_factory=dict, compare=False)
@@ -542,6 +545,8 @@ def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
         object.__setattr__(
             model, "sample", replace(model.sample, spec=str((path.parent / model.sample.spec).resolve()))
         )
+    if model.files:
+        object.__setattr__(model, "files", {t: str((path.parent / f).resolve()) for t, f in model.files.items()})
     return model
 
 
@@ -907,6 +912,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         keys=keys,
         sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
         reasons=_parse_model_reasons(raw.get("reasons"), where),
+        files=_parse_files(raw.get("files"), f"{where}.files"),
     )
     _check_via(model, where)
     return model
@@ -1158,6 +1164,17 @@ def _without(node, blank: set[tuple[str, str]]):
     for field_name, value in changes.items():
         setattr(out, field_name, value)
     return out
+
+
+def _parse_files(raw, where: str) -> dict[str, str]:
+    """files: {table: file}, each file relative to the spec's folder."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict) or not raw or not all(isinstance(v, str) and v for v in raw.values()):
+        raise SpecError(
+            f"{where}: name each table and its file, e.g. {{tdd_alts: tour_departure_and_duration_alternatives.csv}}"
+        )
+    return {str(k): v for k, v in raw.items()}
 
 
 def _parse_model_reasons(value, where: str):

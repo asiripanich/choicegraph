@@ -98,8 +98,7 @@ replaces ("delete it"). `choicegraph config PROJECT` prints every resolved value
 project.yaml (or local.yaml, or `--option`) it came from, without running anything. A saved
 run's `config/` holds the resolved project.yaml (no `extends:`) and each package file as it
 was used, and run.json lists the chain, so a run opens without its parents. Data and inputs are
-the child's own: `inputs/` and the options' paths are relative to the child, and a file named
-`packages/...` in an `inputs:` entry is looked up through the chain like any package file.
+the child's own: `inputs/` and the options' paths are relative to the child.
 
 ### What a run keeps
 

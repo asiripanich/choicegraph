@@ -36,7 +36,8 @@ from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package
 from .store import relations_of
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, read_by
 from .extensions import find_kind, package_roots
-from .inputs import input_problems, need_notes, need_problems
+from .inputs import InputDecl, input_problems, need_notes, need_problems
+from .model_files import model_files
 
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
@@ -252,6 +253,24 @@ def describe(
         return _describe(root, packages, options, config)
 
 
+def _spec_files(decl: Declarations, names, problems: list[str]) -> dict[str, InputDecl]:
+    """An inputs: entry for each table that a model spec names under files: (core.model_files)."""
+    specs = []
+    for name in names:
+        for step in decl.packages[name].steps if name in decl.packages else []:
+            if step.kind == "model":
+                try:
+                    specs.append((Path(step.target).name, load_model(step.target, *step_model(step.options))))
+                except (SpecError, OSError, KeyError, TypeError, ValueError):
+                    continue  # the step's own node reports it
+    try:
+        found = model_files(specs)
+    except SpecError as exc:
+        problems.append(str(exc))
+        return {}
+    return {t: InputDecl(t, file=path, comment="#", number_rows=True) for t, (path, _) in found.items()}
+
+
 def _describe(
     root: str | Path, packages: list[str] | None, options: dict | None, config: str | Path | None = None
 ) -> SystemGraph:
@@ -395,17 +414,19 @@ def _describe(
     g.needs = needed_from_inputs(decl, ran)
     if set(names) == set(pdecl.packages):
         g.notes += need_notes(g.needs) if pdecl.inputs else []
+        entries = dict(pdecl.inputs)
+        if entries:  # the files the specs name (files:) fill their tables too
+            entries.update(_spec_files(decl, names, g.problems))
         g.problems += [
             _at_step(p, decl, names)
             for p in need_problems(
                 g.needs,
                 g.nodes,
-                pdecl.inputs,
+                entries,
                 decl,
                 pdecl.root,
                 {**pdecl.options, **(options or {})},
                 bool(pdecl.data),
-                pdecl.folders,
             )
         ]
     return g

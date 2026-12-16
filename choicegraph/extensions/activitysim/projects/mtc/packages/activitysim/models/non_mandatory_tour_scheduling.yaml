@@ -7,6 +7,7 @@ unit: tours
 filter: chooser.tour_category == 'non_mandatory'
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
 coefficients: non_mandatory_tour_scheduling.csv
 prepare:
   derived:
