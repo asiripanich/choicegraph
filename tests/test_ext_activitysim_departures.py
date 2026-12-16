@@ -102,10 +102,11 @@ def test_a_trip_with_no_share_in_its_window_makes_its_direction_draw_again():
     )
     hours = np.array([5, 6])
     P = np.array([[0.5, 0.5], [1.0, 0.0]])  # trip 3 only ever leaves at 5
-    got = schedule(trips, P, {2: 0, 3: 1}, hours, 200, RandomStreams(1), "ts")
-    assert got[2][0] == 5 and got[3][0] == 5  # trip 2 at 6 would leave trip 3 no hour
-    one = schedule(trips, P, {2: 0, 3: 1}, hours, 1, RandomStreams(4), "ts")
-    assert one[3][0] in (5, one[2][0])  # last try: a failed trip leaves at its earliest hour
+    rows = np.array([-1, 0, 1])
+    got = schedule(trips, P, rows, hours, 200, RandomStreams(1), "ts")[0]
+    assert got[1] == 5 and got[2] == 5  # trip 2 at 6 would leave trip 3 no hour
+    one = schedule(trips, P, rows, hours, 1, RandomStreams(4), "ts")[0]
+    assert one[2] in (5, one[1])  # last try: a failed trip leaves at its earliest hour
 
 
 def test_the_filter_must_pick_the_trips_that_draw(tmp_path):

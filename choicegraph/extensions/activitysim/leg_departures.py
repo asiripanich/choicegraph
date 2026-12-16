@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import METHOD, ChoiceResult
+from choicegraph.core.choice import METHOD, ChoiceResult, bound_chunks
 from choicegraph.core.extensions import Kind
 from choicegraph.rng import StepStream, alt_keys, pick_with_errors
 from choicegraph.spec import SpecError
@@ -49,18 +49,29 @@ def leg_departures(step, model, compiled):
         return None
 
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    bound = compiled.bind(data, choosers)
     side = trips.filter(~pl.col("fixed"))
-    ids = np.asarray(bound.ids).astype(np.int64)
+    hours = dict(zip(table[model.alternatives[0].name].to_list(), table[COLUMN].to_list()))
+    id_parts, U_parts = [], []
+    for bound in bound_chunks(compiled, data, choosers):  # a chunk of the choosers at a time
+        id_parts.append(np.asarray(bound.ids).astype(np.int64))
+        col = np.array([hours[a] for a in np.asarray(bound.alt_ids).tolist()], dtype=np.int64)
+        U_parts.append(_by_hours(np.asarray(bound.utilities(), dtype=np.float64), col))
+        del bound
+    ids = np.concatenate(id_parts)
+    width = max(u.shape[1] for u in U_parts)
+    U = np.concatenate(
+        [
+            u if u.shape[1] == width else np.pad(u, ((0, 0), (0, width - u.shape[1])), constant_values=-np.inf)
+            for u in U_parts
+        ]
+    )
+    del id_parts, U_parts
     if not np.array_equal(np.sort(ids), np.sort(side["trip_id"].to_numpy())):
         raise SpecError(
             f"{where}: the spec's filter: must pick the trips in between: "
             "chooser.trip_num > 1 and chooser.trip_num < chooser.trip_count"
         )
-    hours = dict(zip(table[model.alternatives[0].name].to_list(), table[COLUMN].to_list()))
-    col = np.array([hours[a] for a in np.asarray(bound.alt_ids).tolist()], dtype=np.int64)
-    U = _by_hours(np.asarray(bound.utilities(), dtype=np.float64), col)
-    rows = dict(zip(ids.tolist(), range(len(ids))))
+    rows = _rows(ids)
 
     stops, prob, ahead = _choose(side, U, rows, step.project.streams.step(f"{model.name}"))
     depart = _departs(trips, stops)
@@ -97,6 +108,17 @@ def _trips(step, choosers) -> pl.DataFrame:
     )
 
 
+def _rows(ids: np.ndarray):
+    """A function from trip ids to their rows of U (ids found by searching the sorted keys)."""
+    order = np.argsort(ids, kind="stable")
+    sorted_ids = ids[order]
+
+    def rows(keys: np.ndarray) -> np.ndarray:
+        return order[np.searchsorted(sorted_ids, keys)]
+
+    return rows
+
+
 def _by_hours(U, col) -> np.ndarray:
     """The utilities with column h for h hours at the stop (-inf where the grid has no h)."""
     out = np.full((U.shape[0], int(col.max()) + 1), -np.inf)
@@ -120,7 +142,7 @@ def splits(parts: int, hours: int) -> np.ndarray:
 
 
 def _choose(
-    side: pl.DataFrame, U: np.ndarray, rows: dict, stream: StepStream
+    side: pl.DataFrame, U: np.ndarray, rows, stream: StepStream
 ) -> tuple[dict[int, int], dict[int, float], dict[int, float]]:
     """Each trip in between: the hours at the stop before it, its leg's split's probability
     and, with error terms, the margin the split won by."""
@@ -136,7 +158,7 @@ def _choose(
     for (count, hours), group in legs.group_by("trip_count", "leg_duration"):
         sp = splits(int(count) - 1, int(hours))[:, 1:]  # the first part is the time before trip 2
         members = np.array(group["trip_id"].to_list(), dtype=np.int64)  # legs x trips 2..count-1
-        r = np.vectorize(rows.get)(members)
+        r = rows(members)
         V = sum(U[r[:, t][:, None], sp[None, :, t]] for t in range(sp.shape[1]))
         with np.errstate(invalid="ignore", over="ignore"):
             top = V.max(axis=1, keepdims=True)
