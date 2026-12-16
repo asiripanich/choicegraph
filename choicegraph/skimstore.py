@@ -35,6 +35,10 @@ import os
 import shutil
 import tempfile
 import time
+import pickle
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
@@ -450,6 +454,15 @@ class SkimStoreWriter:
         Z = len(self.zone_ids)
         self.shape = (Z, Z)
 
+    @classmethod
+    def _part(cls, folder: Path, shape: tuple[int, int], dtype: np.dtype) -> "SkimStoreWriter":
+        """A writer for some of the matrices of a store whose folder `convert_omx` has made: it keeps
+        the entries and notes of the matrices it writes, and writes neither a manifest nor zones."""
+        w = object.__new__(cls)
+        w.folder, w.shape, w.dtype = Path(folder), shape, np.dtype(dtype)
+        w.zone_ids, w.source, w.entries, w.notes = np.empty(0), {}, [], {}
+        return w
+
     def target(self, name: str, period: str | None, source: str | None = None) -> np.memmap:
         """A writable, file-backed (Z, Z) array to fill in place."""
         _check_name(name)
@@ -540,7 +553,9 @@ def _band_rows(shape: tuple[int, ...], itemsize: int) -> int:
 def _distinct_values(path: Path) -> np.ndarray | None:
     """The distinct values of the float32 matrix at `path` as bit patterns, sorted, or None when
     there are more than MAX_CODES. Cells are compared by bit pattern, so -0.0, every NaN payload
-    and infinity are values of their own and come back exactly. Reads one band at a time."""
+    and infinity are values of their own and come back exactly. Reads one band at a time; a band's
+    values come from one sort (NumPy's vectorised sort is several times faster than `np.unique`,
+    which sorts and then copies twice more)."""
     source = np.load(path, mmap_mode="r")
     if source.dtype != np.float32 or source.ndim != 2:
         raise DataError(f"{path} is not a float32 matrix")
@@ -548,10 +563,25 @@ def _distinct_values(path: Path) -> np.ndarray | None:
     found = np.empty(0, dtype=np.uint32)
     step = _band_rows(bits.shape, 4)
     for first in range(0, bits.shape[0], step):
-        found = np.union1d(found, np.unique(bits[first : first + step]))
+        ordered = np.sort(bits[first : first + step], axis=None)
+        if len(ordered):
+            ordered = ordered[np.concatenate(([True], ordered[1:] != ordered[:-1]))]
+        found = ordered if not len(found) else np.union1d(found, ordered)
         if len(found) > MAX_CODES:
             return None
     return found
+
+
+def _codes_of(band: np.ndarray, found: np.ndarray, kind: type) -> np.ndarray:
+    """The position of each cell of `band` (uint32 bit patterns) among `found`, as `kind`: a hash
+    lookup (Polars), which beats a binary search per cell several times over."""
+    import polars as pl
+
+    positions = pl.Series(np.arange(len(found), dtype=kind))
+    coded = pl.Series(np.ascontiguousarray(band).reshape(-1)).replace_strict(
+        pl.Series(found), positions, return_dtype=pl.UInt8 if kind is np.uint8 else pl.UInt16
+    )
+    return coded.to_numpy().reshape(band.shape)
 
 
 def _write_codes(path: Path, values_path: Path, found: np.ndarray, kind: type) -> None:
@@ -566,8 +596,8 @@ def _write_codes(path: Path, values_path: Path, found: np.ndarray, kind: type) -
         out = np.lib.format.open_memmap(scratch, mode="w+", dtype=kind, shape=bits.shape)
         for first in range(0, bits.shape[0], step):
             band = bits[first : first + step]
-            codes = np.searchsorted(found, band).astype(kind)
-            if not np.array_equal(found[codes], band):
+            codes = _codes_of(band, found, kind)
+            if not (np.take(found, codes) == band).all():
                 raise DataError(f"{path.name}: its codes do not give back its cells")
             out[first : first + step] = codes
         out.flush()
@@ -595,6 +625,7 @@ def convert_omx(
     overwrite: bool = False,
     check_precision: bool = True,
     codes: str = "exact",
+    workers: int | None = None,
 ) -> Path:
     """One-off conversion of one or more OMX files to a skim store.
 
@@ -615,6 +646,11 @@ def convert_omx(
       keeps every matrix float32.
     * Records, per matrix, the largest change float32 storage made, so a
       modeller can see that nothing important was lost.
+    * Converts a skim (all its periods) at a time, ``workers`` skims at once in separate
+      processes (decompressing the OMX is the slowest part and runs on one core each). The store
+      is the same whatever ``workers`` is. Left out, it is the number of cores (at most 8) for a
+      conversion big enough to repay starting processes, and 1 for a small one; each process
+      holds a few matrices at a time. ``workers=1`` converts in this process.
     """
     import h5py
 
@@ -683,47 +719,135 @@ def convert_omx(
         **({} if zones is None else {"zones_kept": len(zones), "of": shape[0]}),
     }
     w = SkimStoreWriter(folder, zone_ids, dtype=dtype, source=source, overwrite=overwrite)
-    for p in omx_paths:
-        with h5py.File(p, "r") as f:
-            for src_path, k, n, per in plan:
-                if src_path != p:
-                    continue
-                ds = f["data"][k]
-                tgt = w.target(n, per, source=k)
-                note = {"source_dtype": ds.dtype.name}
-                whole = None if rows is None else ds[:][np.ix_(rows, rows)]
-                n_rows = shape[0] if rows is None else len(rows)
-                band = max(1, (64 << 20) // (shape[1] * 8))  # ~64 MB of source rows at a time
-                worst, nan = 0.0, 0
-                for r0 in range(0, n_rows, band):
-                    block = ds[r0 : r0 + band] if whole is None else whole[r0 : r0 + band]
-                    tgt[r0 : r0 + band] = block
-                    if check_precision and block.dtype != w.dtype:
-                        back = tgt[r0 : r0 + band].astype(block.dtype)
-                        diff = np.abs(back - block)
-                        with np.errstate(invalid="ignore", divide="ignore"):
-                            rel = np.where(block != 0, diff / np.abs(block), diff)
-                        if np.isfinite(rel).any():
-                            worst = max(worst, float(np.nanmax(np.where(np.isfinite(rel), rel, 0))))
-                        if w.dtype.kind == "f":
-                            nan += int(np.count_nonzero(np.isfinite(block) & ~np.isfinite(tgt[r0 : r0 + band])))
-                    nan_src = ds.attrs.get("NA")
-                    if nan_src is not None:
-                        note["na_value"] = float(nan_src)
-                tgt.flush()
-                del tgt
-                if check_precision and ds.dtype != w.dtype:
-                    note["max_relative_change"] = worst
-                    if nan:
-                        note["overflowed_to_inf"] = nan
-                attrs = {a: _jsonable(v) for a, v in ds.attrs.items()}
-                if attrs:
-                    note["attrs"] = attrs
-                w.notes[f"{n}__{per}.npy"] = note
-    if codes == "exact" and w.dtype == np.float32:
-        for name in dict.fromkeys(e.name for e in w.entries):
-            w.encode(name)
+    groups: dict[str, list[tuple[int, Path, str, str, str]]] = {}
+    for at, (p, k, n, per) in enumerate(sorted(plan, key=lambda item: omx_paths.index(item[0]))):
+        groups.setdefault(n, []).append((at, p, k, n, per))  # `at`: where the matrix is in the manifest
+    job = dict(
+        folder=Path(folder),
+        shape=w.shape,
+        dtype=w.dtype.str,
+        rows=rows,
+        check_precision=check_precision,
+        encode=codes == "exact" and w.dtype == np.float32,
+    )
+    done = [(g, job) for g in sorted(groups.values(), key=len, reverse=True)]
+    if workers is None:
+        big = len(plan) * w.shape[0] * w.shape[1] >= _PARALLEL_CELLS
+        workers = min(_cores(), 8, len(done)) if big else 1
+    if workers > 1 and len(done) > 1:
+        made = _convert_in_processes(done, min(workers, len(done)))
+    else:
+        made = [_convert_skim(*d) for d in done]
+    entries: dict[int, tuple[_Entry, dict]] = {}
+    for group, result in zip((d[0] for d in done), made):
+        for item, (entry, note) in zip(group, result):
+            entries[item[0]] = (entry, note)
+    for at in sorted(entries):
+        entry, note = entries[at]
+        w.entries.append(entry)
+        w.notes[entry.file] = note
     return w.close()
+
+
+_PARALLEL_CELLS = 1 << 27  # cells in a conversion (matrices x zones^2) that repay starting processes
+
+
+def _cores() -> int:
+    try:
+        return len(os.sched_getaffinity(0))
+    except AttributeError:  # macOS
+        return os.cpu_count() or 1
+
+
+def _convert_in_processes(tasks: list[tuple[list, dict]], workers: int) -> list[list[tuple[_Entry, dict]]]:
+    """Run `_convert_skim` over `tasks` in `workers` new Python processes, each given its share of
+    the tasks (the biggest first, to the one with least so far) and returning its results, which
+    come back in the order of `tasks`. Not `multiprocessing`: its "spawn" runs the calling
+    script again (a script with no `if __name__ == "__main__"` guard would start over), and
+    "fork" can hang a child that uses the Polars threads of a parent that has used them."""
+    shares: list[list[int]] = [[] for _ in range(workers)]
+    load = [0] * workers
+    for at in sorted(range(len(tasks)), key=lambda i: -len(tasks[i][0])):
+        i = load.index(min(load))
+        shares[i].append(at)
+        load[i] += len(tasks[at][0])
+    code = "from choicegraph.skimstore import _convert_worker; _convert_worker()"
+
+    def run(share: list[int]) -> list[tuple[int, list[tuple[_Entry, dict]]]]:
+        child = subprocess.Popen(
+            [sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        )
+        out, err = child.communicate(pickle.dumps([(at, *tasks[at]) for at in share]))
+        if child.returncode:
+            raise DataError(f"skim conversion process failed:\n{err.decode(errors='replace')[-2000:]}")
+        return pickle.loads(out)
+
+    with ThreadPoolExecutor(workers) as pool:
+        results = dict(pair for part in pool.map(run, [s for s in shares if s]) for pair in part)
+    return [results[at] for at in range(len(tasks))]
+
+
+def _convert_worker() -> None:
+    """The other end of `_convert_in_processes`: read tasks from stdin, convert them, write the
+    results to stdout (which anything else a library prints is kept off by pointing it at stderr)."""
+    out = os.fdopen(os.dup(1), "wb")
+    os.dup2(2, 1)
+    tasks = pickle.loads(sys.stdin.buffer.read())
+    out.write(pickle.dumps([(at, _convert_skim(items, job)) for at, items, job in tasks]))
+    out.flush()
+
+
+def _convert_skim(items: list[tuple[int, Path, str, str, str]], job: dict) -> list[tuple[_Entry, dict]]:
+    """Convert the matrices of one skim from their OMX files to float32 files in the store's folder
+    and, when `job["encode"]`, keep them as codes. Returns each matrix's manifest entry and note,
+    in the order of `items`. The work of one process of `convert_omx`."""
+    import h5py
+
+    w = SkimStoreWriter._part(job["folder"], job["shape"], np.dtype(job["dtype"]))
+    rows, check_precision = job["rows"], job["check_precision"]
+    n_rows = job["shape"][0]
+    for _, path, k, n, per in items:
+        with h5py.File(path, "r") as f:
+            ds = f["data"][k]
+            tgt = w.target(n, per, source=k)
+            note = {"source_dtype": ds.dtype.name}
+            whole = None if rows is None else ds[:][np.ix_(rows, rows)]
+            band = max(1, (64 << 20) // (ds.shape[1] * 8))  # ~64 MB of source rows at a time
+            worst, nan = 0.0, 0
+            for r0 in range(0, n_rows, band):
+                block = ds[r0 : r0 + band] if whole is None else whole[r0 : r0 + band]
+                tgt[r0 : r0 + band] = block
+                if check_precision and block.dtype != w.dtype:
+                    stored = tgt[r0 : r0 + band]
+                    back = stored.astype(block.dtype)
+                    # a cell that came back unchanged changed by 0: look only at the others
+                    off = back != block
+                    if off.any():
+                        was, now = block[off], back[off]
+                        diff = np.abs(now - was)
+                        with np.errstate(invalid="ignore", divide="ignore"):
+                            rel = np.where(was != 0, diff / np.abs(was), diff)
+                        finite = np.isfinite(rel)
+                        if finite.any():
+                            worst = max(worst, float(rel[finite].max()))
+                        if w.dtype.kind == "f":
+                            nan += int(np.count_nonzero(np.isfinite(block) & ~np.isfinite(stored)))
+                nan_src = ds.attrs.get("NA")
+                if nan_src is not None:
+                    note["na_value"] = float(nan_src)
+            tgt.flush()
+            del tgt
+            if check_precision and ds.dtype != w.dtype:
+                note["max_relative_change"] = worst
+                if nan:
+                    note["overflowed_to_inf"] = nan
+            attrs = {a: _jsonable(v) for a, v in ds.attrs.items()}
+            if attrs:
+                note["attrs"] = attrs
+            w.notes[f"{n}__{per}.npy"] = note
+    if job["encode"]:
+        w.encode(items[0][3])
+    return [(e, w.notes[e.file]) for e in w.entries]
 
 
 def _jsonable(v):

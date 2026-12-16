@@ -313,3 +313,39 @@ def test_in_memory_skims_transpose_once():
     assert (
         np.array_equal(t, np.arange(9.0).reshape(3, 3).T) and t.flags.c_contiguous and skims.transposed("A", "AM") is t
     )
+
+
+def _store_files(folder):
+    """Every file of a store by name, with its bytes, and its manifest without the time it was made."""
+    import json
+
+    files = {p.name: p.read_bytes() for p in folder.iterdir() if p.name != "manifest.json"}
+    manifest = json.loads((folder / "manifest.json").read_text())
+    manifest.pop("created")
+    return files, manifest
+
+
+def test_converting_in_several_processes_makes_the_same_store_as_one(omx, tmp_path):
+    """`workers=2` in a script with no `__main__` guard (`multiprocessing`'s spawn would run it again):
+    the same files and manifest as `workers=1`, with matrices of two OMX files in the manifest's order."""
+    import subprocess
+    import sys
+
+    path, mats, zones = omx
+    rng = np.random.default_rng(1)
+    other = _write_omx(
+        tmp_path / "more.omx",
+        {"CAR_TIME__EV": rng.uniform(1, 60, (6, 6)), "FARE__AM": np.round(rng.uniform(0, 8, (6, 6)), 2)},
+        zones,
+    )
+    convert_omx([path, other], tmp_path / "one", workers=1)
+    script = tmp_path / "convert.py"
+    script.write_text(
+        "from choicegraph import convert_omx\n"
+        f"convert_omx([{str(path)!r}, {str(other)!r}], {str(tmp_path / 'two')!r}, workers=2)\n"
+    )
+    done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, cwd=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert _store_files(tmp_path / "two") == _store_files(tmp_path / "one")
+    names = [e["source_name"] for e in SkimStore(tmp_path / "two").manifest["matrices"]]
+    assert names == ["CAR_TIME__AM", "CAR_TIME__PM", "DIST", "PT_FARE__AM", "CAR_TIME__EV", "FARE__AM"]

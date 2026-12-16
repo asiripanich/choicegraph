@@ -2,6 +2,7 @@
 of its exact float32 values, and every read gives the same bits as the plain store."""
 
 import numpy as np
+import polars as pl
 import pytest
 
 from choicegraph import SkimStore, SkimStoreWriter, compile_model, convert_omx, export_omx, load_spec
@@ -163,3 +164,18 @@ def test_the_kernels_read_coded_skims_and_give_the_same_numbers(ctx, plain, tmp_
         assert CodedMatrix.decoded == before
     for a, b in zip(*results):
         assert np.array_equal(a, b, equal_nan=True)
+
+
+def test_codes_come_from_a_lookup_that_agrees_with_a_binary_search():
+    from choicegraph.skimstore import _codes_of
+
+    bits = _bits(_with_distinct(300, 40))
+    found = np.unique(bits)
+    for kind in (np.uint8, np.uint16):
+        if kind is np.uint8 and len(found) > 256:
+            continue
+        got = _codes_of(bits, found, kind)
+        assert got.dtype == kind and got.shape == bits.shape
+        assert np.array_equal(got, np.searchsorted(found, bits))
+    with pytest.raises(pl.exceptions.PolarsError):  # a cell that is not among the values is an error, not a wrong code
+        _codes_of(bits, found[:-1], np.uint16)
