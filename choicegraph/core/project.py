@@ -34,7 +34,7 @@ import json
 import re
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -1008,8 +1008,8 @@ class Project:
                 else None
             )
             if model.sequence is not None:
-                prep, prepare = ctx._preparing(model, None, None)
-                result = self._run_rounds(model, compiled, snap, prepare, prep.rows, ctx)
+                prep = ctx.prepare(model)
+                result = self._run_rounds(model, compiled, snap, prep.for_rounds(entity), prep.rows, ctx)
             else:
                 result = ctx.run(model, compiled, entity=entity)
         self.log.record(
@@ -1625,17 +1625,7 @@ class _Prepare:
 
     def context(self, choosers: pl.DataFrame):
         """The data context of one chunk of prepared choosers."""
-        data = self.snap.context(self.model.choosers, choosers=choosers, table=self.table, positions=self.positions)
-        entity = self.model.alternatives_from
-        if (
-            entity
-            and self.model.alternatives_table is None
-            and entity in self.project.declarations.entities
-            and entity not in data.tables
-        ):  # alternatives from a table like tdd_alts or vehicle_types
-            key = self.project.declarations.entities[entity].key
-            data = replace(data, tables={**data.tables, entity: self.table(entity)}, ids={**data.ids, entity: key})
-        return data
+        return self.snap.context(self.model.choosers, choosers=choosers, table=self.table, positions=self.positions)
 
     def chunk(self, rows: pl.DataFrame) -> pl.DataFrame:
         """The rows with their prepare: columns."""
@@ -1691,6 +1681,110 @@ def handed(df: pl.DataFrame) -> pl.DataFrame:
     if WEIGHT not in df.columns:
         df = df.with_columns(pl.lit(1.0).alias(WEIGHT))
     return widen(df)
+
+
+class PreparedRows:
+    """A model's chooser rows made ready by StepContext.prepare(): run the model on them, or bind it chunk
+    by chunk, as often as the kind needs. Each call prepares only its chunks."""
+
+    def __init__(self, ctx: "StepContext", model: ChoiceModel, prep: _Prepare, rows: pl.DataFrame | None = None):
+        self.ctx, self.model, self._prep = ctx, model, prep
+        self.rows = prep.rows if rows is None else rows  # the chooser rows, before the prepare: columns
+
+    def with_rows(self, rows: pl.DataFrame) -> "PreparedRows":
+        """The same handle on other rows (a kind's rows with a column it changed, say): what was made once
+        for the step (the python function's columns, the related tables) is shared. The rows keep the
+        columns they had when the handle was made, except those the kind changed."""
+        return PreparedRows(self.ctx, self.model, self._prep, rows)
+
+    def only(self, keys) -> "PreparedRows":
+        """The same handle on the rows whose key is in `keys`."""
+        return self.with_rows(self.rows.filter(pl.col(self._prep.key).is_in(pl.Series(keys).implode())))
+
+    def _prepare(self, part: pl.DataFrame, entity: str | None = None, replace: pl.DataFrame | None = None, after=None):
+        choosers = self._prep.chunk(part)
+        if after is not None:  # a model in rounds adds what the rounds before left (core.rounds)
+            choosers = after(choosers)
+        if replace is not None:  # the key and the columns that take the place of the prepared choosers'
+            key = self._prep.key
+            choosers = choosers.drop(*(c for c in replace.columns if c != key), strict=False).join(
+                replace, on=key, how="left", maintain_order="left"
+            )
+        ctx = self._prep.context(choosers)
+        if entity is not None and entity not in ctx.tables:  # alternatives from a table like vehicle_types
+            ctx = ctx.with_table(entity, self._prep.table(entity), self.ctx.project.declarations.entities[entity].key)
+        return choosers, ctx
+
+    def for_rounds(self, entity: str | None = None):
+        """The function core.rounds.run_rounds prepares each chunk of a round with: (part of the rows, a function
+        that adds columns to its prepared choosers) -> (prepared choosers, data context). `entity` names a
+        declared table the alternatives come from (tdd_alts), added to the context."""
+        return lambda part, after=None: self._prepare(part, entity, None, after)
+
+    def run(
+        self,
+        compiled,
+        *,
+        keep: tuple[str, ...] | list[str] = (),
+        together: str | None = None,
+        entity: str | None = None,
+        redraw=None,
+        shadow=None,
+        stream: str | None = None,
+    ) -> ChoiceResult:
+        """StepContext.run() on these rows."""
+        return run_prepared(
+            compiled,
+            lambda part: self._prepare(part, entity),
+            self.rows,
+            streams=self.ctx.project.streams,
+            kind=self.ctx.mode,
+            keep=keep,
+            entity=entity,
+            redraw=redraw,
+            together=together,
+            shadow=shadow,
+            stream=stream,
+        )
+
+    def row_chunks(
+        self, bytes_per_row: float, *, together: str | None = None, replace: pl.DataFrame | None = None
+    ) -> Iterator:
+        """The rows in chunks that fit the step's chunk_mb, for a kind whose memory is not one plain bind
+        (`bytes_per_row` is what a row costs while its chunk is worked on), each chunk made ready:
+        (its prepared choosers, the data context that holds them). `replace` is a frame of the key and
+        columns that take the place of those columns in the prepared choosers, for every row (a column a kind
+        has just chosen, which a prepare: formula must not overwrite)."""
+        if not self.rows.height:  # one empty chunk, so a kind can bind its model to no rows
+            yield self._prepare(self.rows, None, replace)
+            return
+        for part in row_chunks(self.rows, bytes_per_row, together=together):
+            yield self._prepare(part, None, replace)
+
+    def model_chunks(
+        self,
+        compiled,
+        *,
+        together: str | None = None,
+        keep: Sequence[str] = (),
+        variants: Sequence[Mapping[str, Any]] = (),
+        **bind,
+    ) -> Iterator:
+        """StepContext.model_chunks() on these rows."""
+        return model_chunks(compiled, self._prepare, self.rows, together=together, keep=keep, variants=variants, **bind)
+
+    def columns(self, names: Sequence[str]) -> pl.DataFrame:
+        """The key and the named columns of the rows with their prepare: columns (the ones named, or
+        any a formula reads), made a chunk of rows at a time, for a kind that needs values the model
+        spec works out for rows it does not bind the model to."""
+        rows = self.rows
+        key = self._prep.key
+        if not rows.height:
+            return self._prep.chunk(rows).select(key, *names)
+        # what a chunk holds while it is prepared: its own columns and a few copies of them
+        per = 3 * self._prep.chunk(rows.head(2)).estimated_size() / min(2, rows.height)
+        parts = [self._prep.chunk(part).select(key, *names) for part in row_chunks(rows, per)]
+        return parts[0] if len(parts) == 1 else pl.concat(parts)
 
 
 @dataclass
@@ -1764,27 +1858,20 @@ class StepContext:
         maker = self.project.key_maker(self.step, entity)
         return self.project.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=maker)
 
-    def choosers(self, model: ChoiceModel, df: pl.DataFrame | None = None) -> pl.DataFrame:
-        """The model's choosers with the columns of its prepare: block, for a model kind:
-        all of them, or the rows of df, which may carry columns the kind works out."""
-        return self.project._prepare(model, self, self.snapshot, df)
-
     # A kind computes utilities in chunks that fit the step's chunk_mb, through run(), model_chunks(),
     # chunks() or row_chunks(), or all at once with a reason (all_at_once()); it never binds a model to
     # all its choosers itself.
 
-    def _preparing(self, model: ChoiceModel, rows: pl.DataFrame | None, table) -> tuple[_Prepare, Any]:
-        """What makes a chunk of `rows` (default: the step's table of the model's choosers) ready for the
-        model: (the step's _Prepare, a function from a slice of the rows to (prepared choosers, context))."""
-        prep = _Prepare(self.project, model, self, self.project.world.snapshot(), rows, table)
-
-        def prepare(part: pl.DataFrame, after=None):
-            choosers = prep.chunk(part)
-            if after is not None:  # a model in rounds adds what the round's choices before left (core.rounds)
-                choosers = after(choosers)
-            return choosers, prep.context(choosers)
-
-        return prep, prepare
+    def prepare(self, model: ChoiceModel, rows: pl.DataFrame | None = None, *, table=None) -> "PreparedRows":
+        """A model's chooser rows made ready to run on, for a kind that calls the model several times on the
+        same rows (shadow prices, capacity rounds): the python prepare function, the related tables and the
+        key indexes are made once here, and each run() or model_chunks() of the handle prepares only its
+        chunks. `rows` default to the step's table of the model's choosers; a kind may pass rows that carry
+        columns it worked out (the python prepare function sees them). `table(name)` gives the tables the
+        data context and the link paths read (default: the step's)."""
+        return PreparedRows(
+            self, model, _Prepare(self.project, model, self, self.project.world.snapshot(), rows, table)
+        )
 
     def run(
         self,
@@ -1792,36 +1879,14 @@ class StepContext:
         compiled,
         rows: pl.DataFrame | None = None,
         *,
-        keep: tuple[str, ...] | list[str] = (),
         table=None,
-        together: str | None = None,
-        entity: str | None = None,
-        redraw=None,
-        shadow=None,
-        stream: str | None = None,
+        **options,
     ) -> ChoiceResult:
-        """Run the model on its choosers, one chunk at a time: each chunk of `rows` (default: the step's
-        table of the model's choosers; a kind may pass rows that carry columns it worked out, and the
-        python prepare function sees them) is sliced, given its prepare: columns, bound and chosen, so
-        nothing the size of the whole table is prepared. `keep` names chooser columns (prepare: columns
-        too) to hand back in `result.kept` with the key, for the rows chosen for. `table(name)` gives
-        the tables the data context and the link paths read (default: the step's). `together` names a
-        column of `rows` whose runs of equal values stay in one chunk. `entity`, `redraw`, `shadow` and
-        `stream` are run_named's."""
-        prep, prepare = self._preparing(model, rows, table)
-        return run_prepared(
-            compiled,
-            prepare,
-            prep.rows,
-            streams=self.project.streams,
-            kind=self.mode,
-            keep=keep,
-            entity=entity,
-            redraw=redraw,
-            together=together,
-            shadow=shadow,
-            stream=stream,
-        )
+        """Run the model on its choosers, one chunk at a time: prepare(model, rows, table=table).run(
+        compiled, **options). `keep` names chooser columns (prepare: columns too) to hand back in
+        `result.kept` with the key, for the rows chosen for. `together` names a column of `rows` whose runs
+        of equal values stay in one chunk. `entity`, `redraw`, `shadow` and `stream` are run_named's."""
+        return self.prepare(model, rows, table=table).run(compiled, **options)
 
     def model_chunks(
         self,
@@ -1834,11 +1899,13 @@ class StepContext:
         **bind,
     ) -> Iterator:
         """The model bound to the prepared choosers a chunk at a time, for a kind that binds it itself
-        (rows, table and together as in run(); `bound.choosers` is the prepared chunk). Draws are keyed by
-        chooser, so the choices are the same for any chunk size. Keep small arrays of each bound
-        model, never the model."""
-        prep, prepare = self._preparing(model, rows, table)
-        return model_chunks(compiled, prepare, prep.rows, together=together, **bind)
+        (rows, table and together as in run(); `bound.choosers` is the prepared chunk without the rows the
+        spec's filter: leaves out, and `keep` names columns of the whole prepared chunk, filtered rows
+        too, which come back as `bound.kept`; `variants` binds each chunk once for each mapping of column
+        to value, set on the prepared chunk, so a chunk is prepared once however many ways the kind runs
+        the model on it, and `bound.variant` is the mapping's number). Draws are keyed by chooser, so the
+        choices are the same for any chunk size. Keep small arrays of each bound model, never the model."""
+        return self.prepare(model, rows, table=table).model_chunks(compiled, together=together, **bind)
 
     def chunks(self, compiled, data, choosers: pl.DataFrame, *, together: str | None = None, **bind) -> Iterator:
         """The model bound to the choosers a chunk at a time, each chunk sized to fit the

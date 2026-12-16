@@ -231,8 +231,14 @@ class DataContext:
         if ids[name] not in df.columns:
             raise DataError(f"table {name!r} has no id column {ids[name]!r}")
         return DataContext(
-            {**self.tables, name: df}, ids, self.relations, self.skims, self.zones, timetables=self.timetables
-        )  # keep timetables
+            {**self.tables, name: df},
+            ids,
+            self.relations,
+            self.skims,
+            self.zones,
+            _pos_cache=self._pos_cache,  # the chunks of a step share the positions they find
+            timetables=self.timetables,
+        )
 
     def table(self, name: str) -> pl.DataFrame:
         try:

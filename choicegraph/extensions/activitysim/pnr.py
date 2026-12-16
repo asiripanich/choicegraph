@@ -36,7 +36,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.extensions import Kind, extension_model
 from choicegraph.extensions.activitysim.location import merge_results
 from choicegraph.spec import SpecError
@@ -58,9 +58,9 @@ def mode(step, model, compiled):
     opts = step.step.options.get("with") or {}
     if set(opts) - {"pnr"}:
         raise SpecError(f"{where}: with: takes pnr: (park and ride lot capacity) only")
-    choosers = step.choosers(model)
+    prepared = step.prepare(model)
     if "pnr" not in opts:
-        return _choose(step, compiled, choosers)
+        return prepared.run(compiled)
     pnr = {**_PNR, **(opts["pnr"] or {})}
     unknown = sorted(set(pnr) - set(_PNR))
     if unknown or not (pnr["modes"] and pnr["spaces"] and pnr["full"]):
@@ -72,23 +72,7 @@ def mode(step, model, compiled):
         raise SpecError(f"{where}: pnr.resample is latest or random, not {pnr['resample']!r}")
     if step.mode != "micro":
         raise SpecError(f"{where}: lot capacity counts each tour at one lot, so it runs in micro mode only")
-    return _Capacity(step, model, compiled, choosers, pnr, where).run()
-
-
-def _choose(step, compiled, choosers, *, table=None, entity=None, name=None) -> ChoiceResult:
-    """run_named as a plain model step runs it; with name, drawn from that stream. With
-    error terms the model keeps its one stream, so a tour that chooses again keeps its
-    errors and takes the best lot that is left."""
-    data = step.snapshot.context(compiled.spec.choosers, choosers=choosers, table=table or step.table)
-    return run_named(
-        compiled,
-        data,
-        choosers,
-        streams=step.project.streams,
-        kind=step.mode,
-        entity=entity,
-        stream=name,
-    )
+    return _Capacity(step, model, compiled, prepared, pnr, where).run()
 
 
 def writes(model, options) -> dict[str, list[str]]:
@@ -120,8 +104,9 @@ KIND = Kind(run=mode, writes=writes, reads=reads, plain=True, call_inputs=call_i
 
 
 class _Capacity:
-    def __init__(self, step, model, compiled, choosers, pnr, where):
-        self.step, self.model, self.compiled, self.choosers, self.pnr = step, model, compiled, choosers, pnr
+    def __init__(self, step, model, compiled, prepared, pnr, where):
+        self.step, self.model, self.compiled, self.prepared, self.pnr = step, model, compiled, prepared, pnr
+        choosers = prepared.rows
         decl = step.project.declarations
         lots = [s for s in decl.packages[step.step.package].steps if s.options.get("use") == LOT_MODEL]
         if len(lots) != 1:
@@ -132,6 +117,7 @@ class _Capacity:
         self.key = decl.entities[model.choosers].key
         if "start" not in choosers.columns:
             raise SpecError(f"{where}: pnr: needs the tours' start, to know which tours came last")
+        self.start = choosers.select(self.key, "start")  # which tours came last
         zones = step.table(self.zones)
         self.zkey = decl.entities[self.zones].key
         for col in (pnr["spaces"], pnr["full"]):
@@ -147,8 +133,9 @@ class _Capacity:
 
     def run(self) -> ChoiceResult:
         name = self.model.name
-        result = final = _choose(self.step, self.compiled, self.choosers)
-        lots = self._lots(self.choosers)
+        rows = self.prepared.rows
+        result = final = self.prepared.run(self.compiled)
+        self.first = lots = self._lots(rows)
         for i in range(1, int(self.pnr["max_iterations"])):
             parked = self._parked(result, lots)
             self.occupancy += self._count(parked["lot"])
@@ -159,11 +146,11 @@ class _Capacity:
             self.occupancy -= self._count(again["lot"])
             lots = lots.update(self._choose_lots(again[self.key], full, i), on=self.key, include_nulls=True)
             tours = (
-                self.choosers.filter(pl.col(self.key).is_in(again[self.key].implode()))
+                rows.filter(pl.col(self.key).is_in(again[self.key].implode()))
                 .drop(self.link.name)
                 .join(lots, on=self.key, how="left", maintain_order="left")
             )
-            result = _choose(self.step, self.compiled, tours, name=f"{name}_{i}")
+            result = self.prepared.with_rows(tours).run(self.compiled, stream=f"{name}_{i}")
             final = merge_results(final, result)
         self._write(lots)
         return final
@@ -179,7 +166,7 @@ class _Capacity:
             pl.DataFrame({self.key: result.keys.astype(np.int64)})
             .filter(chose)
             .join(lots.rename({self.link.name: "lot"}), on=self.key, how="left")
-            .join(self.choosers.select(self.key, "start"), on=self.key, how="left")
+            .join(self.start, on=self.key, how="left")
             .filter(pl.col("lot").is_not_null())
         )
 
@@ -209,20 +196,20 @@ class _Capacity:
         """key, lot: each tour's new lot, chosen with the full lots flagged; none for
         every tour when every lot with spaces is full."""
         if full[self.capacity > 0].all():
-            return pl.DataFrame({self.key: keys, self.link.name: None}, schema=self._lots(self.choosers).schema)
+            return pl.DataFrame({self.key: keys, self.link.name: None}, schema=self.first.schema)
         step, flag = self.step, self.pnr["full"]
         zones = step.table(self.zones).with_columns(
             pl.col(self.zkey).is_in(pl.Series(self.zone_ids[full]).implode()).cast(pl.Int64).alias(flag)
         )
-        tours = step.choosers(self.lot_model).filter(pl.col(self.key).is_in(keys.implode()))
         name = f"{self.lot_model.name}_{i}"
-        res = _choose(
-            step,
+        tours = step.table(self.lot_model.choosers).filter(pl.col(self.key).is_in(keys.implode()))
+        res = step.run(
+            self.lot_model,
             self.lot_compiled,
             tours,
             table=lambda e: zones if e == self.zones else step.table(e),
             entity=self.zones,
-            name=name,
+            stream=name,
         )
         step.log.record(
             run=step.project.run_id,
@@ -244,7 +231,7 @@ class _Capacity:
 
     def _write(self, lots: pl.DataFrame) -> None:
         """The tours' lot link, for the tours whose lot changed."""
-        was = self._lots(self.choosers).rename({self.link.name: "was"})
+        was = self.first.rename({self.link.name: "was"})
         moved = lots.join(was, on=self.key).filter(pl.col(self.link.name).ne_missing(pl.col("was")))
         has = moved.filter(pl.col(self.link.name).is_not_null())
         world = self.step.world

@@ -62,10 +62,8 @@ def departures(step, model, compiled):
         return _result(model, trips, depart)
 
     # the table's row for every trip that draws (the spec's filter: picks them)
-    choosers = step.choosers(model)
-    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     id_parts, P_parts = [], []
-    for bound in step.chunks(compiled, data, choosers):  # a chunk of the choosers at a time
+    for bound in step.model_chunks(compiled, model):  # a chunk of the trips at a time, each prepared as it is bound
         id_parts.append(np.asarray(bound.ids).astype(np.int64))
         P_parts.append(np.asarray(bound.probabilities(), dtype=np.float64))
         del bound
@@ -122,7 +120,7 @@ def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray
         df = pl.DataFrame({key: ids[sel], "earliest": earliest[sel], "latest": latest[sel]})
         df = df.join(table.drop("earliest", "latest", strict=False), on=key, how="left", maintain_order="left")
         df = df.with_columns(pl.col(key).cast(table.schema[key]))
-        P = step.choosers(model, df).select(columns).to_numpy().astype(np.float64)
+        P = step.prepare(model, df).columns(columns).select(columns).to_numpy().astype(np.float64)
         r = u.uniform(ids[sel])[:, 0]
         j = (np.cumsum(P, axis=1) <= r[:, None]).sum(axis=1)
         if (j >= P.shape[1]).any():

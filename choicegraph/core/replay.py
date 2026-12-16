@@ -75,10 +75,15 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     tap = Tap(see=lambda b: out.append(make(b)), logged=logged)
     mb = p.step_chunk_mb(step)
     with call._skims_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb):
-        prep, prepare = ctx._preparing(model, rows, None)
+        entity = (
+            model.alternatives_from
+            if model.alternatives_table is None and model.alternatives_from in p.declarations.entities
+            else None
+        )
+        prep = ctx.prepare(model, rows)
         run_rounds(
             call.compiled,
-            prepare,
+            prep.for_rounds(entity),
             prep.rows,
             tt,
             alts,

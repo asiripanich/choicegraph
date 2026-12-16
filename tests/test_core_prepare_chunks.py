@@ -72,6 +72,7 @@ def build(world, **_):
 """
 
 KINDS = """
+import polars as pl
 from choicegraph.core.extensions import Kind
 
 SEEN = []
@@ -90,7 +91,19 @@ def binding(step, model, compiled):
     return step.run(model, compiled)
 
 
-KINDS = {"keeping": Kind(run=keeping), "binding": Kind(run=binding)}
+def handle(step, model, compiled):
+    prepared = step.prepare(model)
+    whole = prepared.run(compiled)
+    again = prepared.run(compiled)  # a handle runs as often as a kind needs
+    some = prepared.only([3, 4, 5, 77, 123]).run(compiled)
+    pairs = lambda r: dict(zip(r.keys.tolist(), r.options.tolist(), strict=True))  # noqa: E731
+    older = pl.DataFrame({"person_id": [1, 2, 3, 4, 5], "age": [90, 91, 92, 93, 94]})
+    chunks = list(prepared.with_rows(prepared.rows.head(5)).row_chunks(1.0, replace=older))
+    SEEN.append((pairs(whole), pairs(again), pairs(some), [c for c, _ in chunks], [d for _, d in chunks]))
+    return whole
+
+
+KINDS = {"keeping": Kind(run=keeping), "binding": Kind(run=binding), "handle": Kind(run=handle)}
 """
 
 
@@ -177,3 +190,15 @@ def test_a_key_index_gives_what_a_left_join_gives(ids):
     assert index.values(table["v"], keys).to_list() == joined["v"].to_list()
     assert index.values(table["label"], keys).to_list() == joined["label"].to_list()
     assert index.values(table["v"], keys.slice(1, 1)).to_list() == [None]  # nothing found
+
+
+def test_a_handle_runs_often_on_all_rows_or_some_and_replaces_a_prepared_column(tmp_path, kinds):
+    _run(make(tmp_path, chunk=0.003, kind="handle"))
+    whole, again, some, chunks, contexts = sys.modules["prep_kinds"].SEEN[-1]
+    assert len(whole) == 300 and again == whole
+    assert sorted(some) == [3, 4, 5, 77, 123] and all(whole[k] == v for k, v in some.items())  # draws are keyed
+    got = pl.concat(chunks).sort("person_id")  # five rows in chunks, a column replaced after prepare:
+    assert got["person_id"].to_list() == [1, 2, 3, 4, 5]
+    assert got["age"].to_list() == [90, 91, 92, 93, 94]
+    assert got["adult"].to_list() == [False] * 5  # derived from the ages of 3 to 7, before the replacement
+    assert all(c.table("persons").height == h.height for c, h in zip(contexts, chunks, strict=True))

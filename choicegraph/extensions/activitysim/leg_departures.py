@@ -27,6 +27,7 @@ from choicegraph.rng import StepStream, alt_keys, pick_with_errors
 from choicegraph.spec import SpecError
 
 COLUMN = "stop_time_duration"
+_KEPT = ("tour", "direction", "trip_num", "trip_count", "leg_duration")
 
 
 def leg_departures(step, model, compiled):
@@ -41,22 +42,21 @@ def leg_departures(step, model, compiled):
             f"{where}: the spec chooses among a grid of hours at a stop, "
             f"alternatives_from: {{grid: {{{COLUMN}: 0..23}}}}"
         )
-    choosers = step.choosers(model)
-    if "leg_duration" not in choosers.columns:
+    if model.prepare is None or "leg_duration" not in model.prepare.columns:
         raise SpecError(f"{where}: the spec's prepare: block must give each trip its leg's hours as leg_duration")
-    trips = _trips(step, choosers)
-    if not trips.height:
+    if not step.table(model.choosers).height:
         return None
-
-    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    side = trips.filter(~pl.col("fixed"))
     hours = dict(zip(table[model.alternatives[0].name].to_list(), table[COLUMN].to_list()))
-    id_parts, U_parts = [], []
-    for bound in step.chunks(compiled, data, choosers):  # a chunk of the choosers at a time
+    id_parts, U_parts, kept = [], [], []
+    # a chunk of the trips at a time: each is prepared as it is bound, and only its small columns are kept
+    for bound in step.model_chunks(compiled, model, keep=_KEPT):
+        kept.append(bound.kept)
         id_parts.append(np.asarray(bound.ids).astype(np.int64))
         col = np.array([hours[a] for a in np.asarray(bound.alt_ids).tolist()], dtype=np.int64)
         U_parts.append(_by_hours(np.asarray(bound.utilities(), dtype=np.float64), col))
         del bound
+    trips = _trips(step, pl.concat(kept))
+    side = trips.filter(~pl.col("fixed"))
     ids = np.concatenate(id_parts)
     width = max(u.shape[1] for u in U_parts)
     U = np.concatenate(
@@ -88,13 +88,13 @@ def leg_departures(step, model, compiled):
     )
 
 
-def _trips(step, choosers) -> pl.DataFrame:
+def _trips(step, kept) -> pl.DataFrame:
     """trip_id, tour, outbound, trip_num, trip_count, leg_duration, start, end, fixed."""
     decl = step.project.declarations
     key = decl.entities["trips"].key
     tours = step.table("tours").select(pl.col(decl.entities["tours"].key).cast(pl.Int64).alias("tour"), "start", "end")
     return (
-        choosers.select(
+        kept.select(
             pl.col(key).cast(pl.Int64).alias("trip_id"),
             pl.col("tour").cast(pl.Int64),
             (pl.col("direction") == "out").alias("outbound"),

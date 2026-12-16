@@ -26,7 +26,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core import expr as cexpr
-from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.extensions import Kind
 from choicegraph.core.rounds import combine
 from choicegraph.spec import SpecError
@@ -128,11 +128,14 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
                 .drop("_at")
             )
         mine = _derive(step, p, mine, stale[bool(starts)], snap)
-        choosers = step.choosers(model, mine)
-        data = snap.context(
-            p.chooser, choosers=choosers, table=lambda name, mine=mine: others(name) if name != p.chooser else mine
+        # the round's trips are prepared a chunk at a time as they are bound; the trips table the links read is theirs
+        res = step.run(
+            model,
+            compiled,
+            mine,
+            table=lambda name, mine=mine: others(name) if name != p.chooser else mine,
+            entity=p.entity,
         )
-        res = run_named(compiled, data, choosers, streams=step.project.streams, entity=p.entity)
         if len(res.keys) == 0:
             continue
         ok = res.prob > 0
@@ -141,7 +144,7 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
             bad = res.keys[~ok]
             failed.append(bad)
             res = _subset(res, ok)
-            begun = choosers.filter(pl.col(key).cast(pl.Int64).is_in(pl.Series(bad, dtype=pl.Int64).implode())).select(
+            begun = mine.filter(pl.col(key).cast(pl.Int64).is_in(pl.Series(bad, dtype=pl.Int64).implode())).select(
                 pl.col(key).cast(pl.Int64).alias("_k"), pl.col(nxt_name).cast(pl.Int64).alias("_at")
             )
             ended = pl.concat([ended, begun])
