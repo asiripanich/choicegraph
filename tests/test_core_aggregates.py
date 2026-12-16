@@ -174,7 +174,9 @@ def test_batch_size_does_not_change_aggregates(tmp_path, monkeypatch):
 
     def run(batch):
         monkeypatch.setattr(store, "AGGREGATE_BATCH", batch)
-        snap = choicegraph.open(make(tmp_path, ENTITIES)).world.snapshot()
+        folder = tmp_path / str(batch)
+        folder.mkdir()
+        snap = choicegraph.open(make(folder, ENTITIES)).world.snapshot()
         return snap.table("households").sort("hh_id")
 
     assert run(1).equals(run(8))
