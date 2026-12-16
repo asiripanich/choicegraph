@@ -42,7 +42,9 @@ utilities:
   Formulas that read its columns run after it.
 - Formulas, link paths and a `probabilities:` lookup are worked out one chunk of choosers at
   a time (the step's `chunk_mb`), so a formula must give a row the same value whatever rows are
-  next to it.
+  next to it. A model that chooses in rounds (`sequence:`) prepares one round's rows a chunk at a
+  time as well; the Python function runs once for the step with a timetable, and once for each
+  round without one (which stores its `keep:` columns after every round).
 - `choicegraph lint` checks every name and path a formula reads, and that the
   function exists.
 - The spec's [`attributes:`](spec.md#attributes) block is different: it names values the

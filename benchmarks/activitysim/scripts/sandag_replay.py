@@ -672,14 +672,14 @@ def schedule(step_name: str, skips: dict[str, int]):
             step = next(s for s in pkg.steps if s.label == name)
             spec, compiled = cg.compiled(step)
             ctx, snap = StepContext(cg, pkg, step, "micro"), cg.world.snapshot()
-            choosers = cg._prepare(spec, ctx, snap)
+            choosers = ctx.table(spec.choosers)  # the rounds prepare their rows themselves
             if skip:
                 draws = wait_draws("tours", step_name, choosers["tour_id"].to_numpy())
                 choosers = choosers.with_columns(pl.Series(c, v) for c, v in draws.items())
-            data = snap.context(spec.choosers, choosers=choosers, table=ctx.table)
+            prep, prepare = ctx._preparing(spec, choosers, None)
             cg.streams = ActivitySimStreams("tours", step_name, skip)
             try:
-                result = cg._run_rounds(spec, compiled, snap, data, ctx, choosers)
+                result = cg._run_rounds(spec, compiled, snap, prepare, prep.rows, ctx)
             finally:
                 cg.streams = streams
             times = ctx.table("tdd_alts")[result.options].select(our_start="start", our_end="end")
