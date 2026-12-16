@@ -8,18 +8,18 @@ import shutil
 from pathlib import Path
 
 import pytest
+from citydata import CITY
 
 import choicegraph
 from choicegraph.cli import main as cli
 from choicegraph.core import graph
 from choicegraph.core.graph import FORMATS, describe, to_dot, to_html, to_json, to_mermaid, to_svg
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 EXTENSION = Path(__file__).resolve().parents[1] / "choicegraph" / "extensions" / "activitysim"
 
 
 def test_graph_of_the_example_city():
-    g = describe(URBAN)
+    g = describe(CITY)
     assert g.problems == []
     kinds = {n.kind for n in g.nodes.values()}
     assert kinds == {"entity", "model", "python", "measure", "skims"}
@@ -30,9 +30,9 @@ def test_graph_of_the_example_city():
     assert ("publishes", "s:travel:2", "m:travel.logsum") in edges
     assert ("skims", "skims", "s:travel:1") in edges
     assert ("link", "e:firms", "e:buildings") in edges
-    assert g.run_order == "2025: travel; 2026–2040, each year: demography → landuse → travel"
+    assert g.run_order == "travel → landuse → housing"
     assert to_mermaid(g).startswith("flowchart LR")
-    assert to_dot(g).startswith('digraph "urban"')
+    assert to_dot(g).startswith('digraph "city"')
     assert '"edges"' in to_json(g)
     svg = to_svg(g)
     assert svg.startswith("<svg") and svg.count('class="box"') >= len(g.nodes)
@@ -44,7 +44,7 @@ def slot(page, tag):
 
 
 def test_the_html_page_holds_everything_it_needs():
-    g = describe(URBAN)
+    g = describe(CITY)
     g.problems.append("a </script><b>problem</b> with {{name}} in it")
     page = to_html(g)
     data = json.loads(slot(page, '<script type="application/json" id="data">'))
@@ -75,8 +75,8 @@ def test_starter_projects_draw_in_every_format(name):
 
 
 def test_lint_finds_problems(tmp_path):
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root)
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root)
     model = root / "packages" / "landuse" / "models" / "firm_location.yaml"
     model.write_text(model.read_text().replace("p.rent   * price", "p.rent   * prise"))
     pkg = root / "packages" / "travel" / "package.yaml"
@@ -89,21 +89,19 @@ def test_lint_finds_problems(tmp_path):
 
 @pytest.mark.slow
 def test_cli(tmp_path, capsys):
-    assert cli(["lint", str(URBAN)]) == 0
+    assert cli(["lint", str(CITY)]) == 0
     capsys.readouterr()
-    assert cli(["graph", str(URBAN)]) == 0
+    assert cli(["graph", str(CITY)]) == 0
     assert capsys.readouterr().out.startswith("flowchart LR")
     for ext in ("html", "svg", "dot", "json", "md"):
-        assert cli(["graph", str(URBAN), "-o", str(tmp_path / f"g.{ext}")]) == 0
+        assert cli(["graph", str(CITY), "-o", str(tmp_path / f"g.{ext}")]) == 0
     assert (tmp_path / "g.md").read_text().startswith("```mermaid")
     out = tmp_path / "run"
     assert (
         cli(
             [
                 "run",
-                str(URBAN),
-                "--years",
-                "2026",
+                str(CITY),
                 "--option",
                 "households=300",
                 "--option",
@@ -116,9 +114,9 @@ def test_cli(tmp_path, capsys):
         == 0
     )
     capsys.readouterr()
-    assert cli(["explain", str(out), "firm_location", "--year", "2026"]) == 0
+    assert cli(["explain", str(out), "firm_location", "--year", "2025"]) == 0
     assert "firms made the firm_location choice" in capsys.readouterr().out
-    assert cli(["explain", str(out), "tour_mode", "--year", "2026", "--shares"]) == 0
+    assert cli(["explain", str(out), "tour_mode", "--year", "2025", "--shares"]) == 0
     assert cli(["explain", str(out), "firm_location", "--year", "1999"]) == 0
     assert "0 firms made the firm_location choice" in capsys.readouterr().out
 
@@ -144,12 +142,12 @@ def test_cli(tmp_path, capsys):
 
 
 def test_svg_layout():
-    g = describe(URBAN)
+    g = describe(CITY)
     plain, io = to_svg(g), to_svg(g, io=True)
     # step-to-entity lines only with io (the legend swatch adds one marker each)
     assert plain.count("url(#a-chooser)") == 0 and plain.count("url(#a-writes)") == 0
     assert io.count("url(#a-chooser)") > 1 and io.count("url(#a-writes)") > 1
     assert "writes firms, buildings" in plain  # the boxes list what each step writes instead
     assert "……" not in plain and "a......" not in plain
-    assert describe(URBAN, packages=["travel"]).name == "urban: travel"
-    assert describe(URBAN).name == "urban"
+    assert describe(CITY, packages=["travel"]).name == "city: travel"
+    assert describe(CITY).name == "city"

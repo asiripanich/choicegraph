@@ -56,7 +56,7 @@ def test_memory_held_per_household_is_under_its_ceiling(tmp_path):
         MTC, tmp_path / "run", {"data_dir": str(mtc_data), "skim_store": str(tmp_path / "skims")}
     )
     project.log.stream_to(str(tmp_path / "log"))
-    project.simulate(years=None, mode="micro", base=True)
+    project.simulate(mode="micro")
     households = project.view("households", project.decl.base_year).height
     assert households == 5000
     held = measure.held(project)

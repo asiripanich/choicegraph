@@ -7,11 +7,12 @@ import polars as pl
 import pytest
 
 import choicegraph
+from citydata import CITY
 from choicegraph.core.choice import parse_entity_choice
-from choicegraph.core.project import ProjectDecl, parse_years
+from choicegraph.core.project import ProjectDecl
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 # ===================================================================== entity choice grammar
@@ -72,31 +73,29 @@ def test_entity_choice_grammar():
 
 @pytest.fixture(scope="module")
 def travel():
-    cg = choicegraph.open(URBAN, packages=["travel"], households=600)
-    cg.simulate(years="2026-2027")
+    cg = choicegraph.open(CITY, packages=["travel"], households=600)
+    cg.simulate()
     return cg
 
 
 def test_travel_runs_on_the_core(travel):
     f = travel.log.frame
     assert set(f["model"].unique()) == {"tour_mode"}
-    assert set(f["year"].unique()) == {2025, 2026, 2027}
-    for year in (2025, 2027):
-        tours = travel.world.snapshot(year).table("tours")
-        assert f.filter(pl.col("year") == year).height == tours.height > 0
-        assert tours["home_zone"].null_count() == 0 and tours["dest_zone"].null_count() == 0
-        assert travel.world.measure("travel.logsum", year)["_year"][0] == year
-    assert travel.world.snapshot(2028).table("tours").height == 0  # tours last one year
+    assert set(f["year"].unique()) == {2025}
+    tours = travel.world.snapshot(2025).table("tours")
+    assert f.height == tours.height > 0
+    assert tours["home_zone"].null_count() == 0 and tours["dest_zone"].null_count() == 0
+    assert travel.world.measure("travel.logsum", 2025)["_year"][0] == 2025
 
 
 def test_runs_are_reproducible(travel):
-    again = choicegraph.open(URBAN, packages=["travel"], households=600)
-    again.simulate(years="2026-2027")
+    again = choicegraph.open(CITY, packages=["travel"], households=600)
+    again.simulate()
     assert again.log.frame.equals(travel.log.frame)
 
 
 def test_fractional_travel_keeps_weights():
-    cg = choicegraph.open(URBAN, packages=["travel"], households=600, segment_size=20)
+    cg = choicegraph.open(CITY, packages=["travel"], households=600, segment_size=20)
     cg.run("travel", 2025, mode="fractional")
     f = cg.log.frame
     tours = cg.world.snapshot(2025).table("tours")
@@ -104,26 +103,26 @@ def test_fractional_travel_keeps_weights():
     assert np.allclose(f.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
 
 
-def test_parse_years():
-    assert parse_years("2026-2040", 2025) == (2026, 2040)
-    assert parse_years(2031, 2025) == (2031, 2031)
-    with pytest.raises(SpecError):
-        parse_years("2020-2030", 2025)
-    with pytest.raises(SpecError):
-        parse_years("2030-2026", 2025)
-
-
 def test_run_order_must_name_loaded_packages(tmp_path):
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nrun: {each_year: [landuse]}\n")
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nrun: [landuse]\n")
     with pytest.raises(SpecError, match="landuse"):
         ProjectDecl.load(tmp_path)
+
+
+def test_a_run_is_one_year_so_run_is_a_list_of_packages(tmp_path):
+    for old in ("{base: [travel]}", "{each_year: [travel], years: 2026-2030}"):
+        (tmp_path / "project.yaml").write_text(f"packages: [travel]\nrun: {old}\n")
+        with pytest.raises(SpecError, match="a run is one year; list the packages under run:"):
+            ProjectDecl.load(tmp_path)
+    (tmp_path / "project.yaml").write_text("packages: [travel]\n")
+    assert ProjectDecl.load(tmp_path).run == ["travel"]  # left out: every package, in order
 
 
 def test_save_and_load_run(travel, tmp_path):
     travel.save(tmp_path / "run")
     again = choicegraph.load(tmp_path / "run")
     assert again.log.frame.equals(travel.log.frame)
-    assert again.view("tours", 2026).equals(travel.view("tours", 2026))
-    assert str(again.log.where(model="tour_mode", year=2026, option="bus").explain()) == str(
-        travel.log.where(model="tour_mode", year=2026, option="bus").explain()
+    assert again.view("tours", 2025).equals(travel.view("tours", 2025))
+    assert str(again.log.where(model="tour_mode", year=2025, option="bus").explain()) == str(
+        travel.log.where(model="tour_mode", year=2025, option="bus").explain()
     )

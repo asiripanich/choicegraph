@@ -54,8 +54,7 @@ column per alternative), and
 to a given model (kept, so each seed runs once).
 A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
-Try the CLI on `examples/travel_loop` (one year, the common case) or `examples/urban`
-(many years). The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
+Try the CLI on `examples/travel_loop`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
 ## Map
 
@@ -71,15 +70,13 @@ choicegraph/extensions/activitysim/projects/mtc/     # starter project on protot
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
-choicegraph/extensions/demography/                   # household dynamics: partner match, separation, leaving home; households.py holds the moves
-choicegraph/extensions/demography/projects/toy/      # starter project on a made-up population
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
-examples/                                            # the example projects: travel_loop, mtc_loop and urban
+examples/                                            # the example projects: travel_loop and mtc_loop
 examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop (needs data and a download; the docs quickstart runs it)
 examples/travel_loop/                                # one year of travel with a demand and supply loop; the docs lead with it
-examples/urban/                                      # land use, demography and travel, 2026 to 2040
 scripts/                                             # repository tooling, such as update_agents_md.py
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
+tests/data/city/                                     # the one-year test city: travel, land use and housing on synthetic data; tests copy it
 ```
 <!-- END GENERATED: map -->
 
@@ -90,6 +87,12 @@ changing how packages, extensions or kinds are found.
 
 These were decided by the project owner. Don't change them without being asked.
 
+- **A run is one year.** One state of every table: no history, no validity years, and no
+  year anywhere (not as an argument, not in `project.yaml`, not in formulas, not in the
+  log's folders). A record that needs an age carries it. `run:` is a plain list of
+  packages. Never add a year back; if many years are ever needed, each year will be a new
+  run started from the saved run before it. Code that still mentions a year is being
+  removed in steps (see `docs/concepts/entities.md#one-year`), not to be built on.
 - **One PR per model or feature.** It may include the small core change that feature
   needs. Core changes that alter shared design or other projects (like link naming)
   get their own PR first.

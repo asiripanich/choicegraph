@@ -64,10 +64,7 @@ def _draw_graphs() -> None:
         ("travel_loop", [], "travel-loop.svg"),
         ("travel_loop", [], "travel-loop.html"),
         ("mtc_loop", [], "mtc-loop.html"),
-        ("urban", [], "urban.svg"),
-        ("urban", [], "urban.html"),
-        ("urban", ["--packages", "travel"], "travel.svg"),
-        ("urban", ["--io"], "urban-io.svg"),
+        ("travel_loop", ["--io"], "travel-loop-io.svg"),
     ]
     for project_name, extra, name in jobs:
         folder = str(ROOT / "examples" / project_name)

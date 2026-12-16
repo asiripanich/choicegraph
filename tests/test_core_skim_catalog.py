@@ -1,19 +1,17 @@
 """The skims catalog: each year reads the store of the latest year at or before it."""
 
-import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.core.catalog import EVERY_YEAR, MissingSkims, SkimCatalog, SkimSource, build_catalog, parse_catalog
 from choicegraph.core.log import ChoiceLog
 from choicegraph.data import DataError, Skims
 from choicegraph.skimstore import SkimStoreWriter, store_digest
 from choicegraph.spec import SpecError
-
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 
 def store(folder, zones, scale=1.0):
@@ -101,31 +99,28 @@ def test_unknown_option_and_missing_store_are_errors(tmp_path):
 
 def project(tmp_path):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
-    text = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
-    text += "skims:\n  2030: skims/2030\n"
-    (proj / "project.yaml").write_text(text)
+    copy_city(proj)
     return proj
 
 
 def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
     proj = project(tmp_path)
     cg = choicegraph.open(proj, households=100)
-    # the 2030 store has the urban skims with longer distances; years before it keep
-    # the skims data.py adds for every year
+    cg.run("travel", 2025)
+    early = cg.log.skims
+    assert early.height and set(early["store"]) == {"in memory"}  # the skims data.py adds
+    # a store with longer distances, named by project.yaml
     base = cg.world.skims_for(2025)
-    with SkimStoreWriter(proj / "skims" / "2030", base.zone_ids) as w:
+    with SkimStoreWriter(proj / "skims" / "city", base.zone_ids) as w:
         for name in sorted(base.names()):
             for period in base.periods():
                 w.add(name, period, base.matrix(name, period) * (2.0 if name == "dist" else 1.0))
+    (proj / "project.yaml").write_text((proj / "project.yaml").read_text() + "skims:\n  2025: skims/city\n")
+    cg = choicegraph.open(proj, households=100)
     cg.run("travel", 2025)
-    cg.run("travel", 2031)
     used = cg.log.skims
-    early = used.filter(year=2025)
-    late = used.filter(year=2031)
-    assert early.height and set(early["store"]) == {"in memory"}
-    assert set(late["skims_year"]) == {2030} and set(late["digest"]) == {store_digest(proj / "skims" / "2030")}
-    assert set(late["model"]) == set(cg.log.frame.filter(year=2031)["model"])
+    assert used.height and set(used["digest"]) == {store_digest(proj / "skims" / "city")}
+    assert set(used["model"]) == set(cg.log.frame["model"])
     cg.log.save(tmp_path / "out")
     assert ChoiceLog.load(tmp_path / "out").skims.equals(used)
 

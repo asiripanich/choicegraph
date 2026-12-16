@@ -120,7 +120,7 @@ def make(tmp_path, size=0, pop=(1, 1, 1), step=STEP, templates=TEMPLATES):
     pkg = tmp_path / "packages" / "activitysim"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        "packages: [activitysim]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [activitysim]}\n"
+        "packages: [activitysim]\nbase_year: 2025\ndata: data.py:build\nrun: [activitysim]\n"
     )
     (tmp_path / "data.py").write_text(
         DATA.format(dist=DIST.tolist(), jobs=JOBS.tolist(), shops=SHOPS.tolist(), pop=list(pop))

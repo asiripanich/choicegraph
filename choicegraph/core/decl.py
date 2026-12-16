@@ -31,7 +31,7 @@ link is called by its entity and name, persons.household (LinkDecl.id).
 
 The core knows nothing about households or tours. Several packages may
 declare the same entity: the keys must agree and the attributes are united,
-so travel can declare the persons it needs and demography can add birth_year.
+so travel can declare the persons it needs and another package can add attributes.
 """
 
 from __future__ import annotations
