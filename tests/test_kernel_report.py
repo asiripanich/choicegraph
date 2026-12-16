@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 import choicegraph  # noqa: E402
-from choicegraph import kernel_report, logsum_plan  # noqa: E402
+from choicegraph import engine, kernel_report, logsum_plan  # noqa: E402
 from choicegraph.core.graph import describe  # noqa: E402
 from choicegraph.core.project import _parse_kernels  # noqa: E402
 from choicegraph.spec import SpecError  # noqa: E402
@@ -64,13 +64,23 @@ def test_require_turns_a_refusal_into_an_error(ctx, plain):
             _score(m, ctx)
 
 
-def test_engine_is_mixed_when_both_scored():
+def test_engine_is_mixed_only_when_a_bind_was_refused():
+    """Rows NumPy scored because there were too few to pay are counted but do not change the label."""
     with kernel_report.collecting() as report:
         assert report.row()["engine"] is None  # nothing scored
         kernel_report.scored("a", 5, kernel=True)
-        kernel_report.scored("b", 3, kernel=False)
+        kernel_report.scored("b", 3, kernel=False)  # a small bind, or a probe: no refusal
         kernel_report.scored("b", 0, kernel=False)
-    assert report.row()["engine"] == "mixed"
+        assert report.row()["engine"] == "kernel" and report.row()["numpy_pairs"] == 3
+        kernel_report.refused("c", "no plan")
+        kernel_report.scored("c", 4, kernel=False)
+    assert report.row()["engine"] == "mixed" and report.row()["kernel_note"] == "c: no plan"
+
+
+def test_engine_is_numpy_when_no_kernel_ran():
+    with kernel_report.collecting() as report:
+        kernel_report.scored("b", 3, kernel=False)
+    assert report.row()["engine"] == "numpy" and report.row()["kernel_note"] is None
 
 
 def test_the_kernels_option():
@@ -80,24 +90,27 @@ def test_the_kernels_option():
         _parse_kernels("always")
 
 
-def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog):
-    cg = choicegraph.open(project(tmp_path), households=150)
+def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatch):
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)  # a refusal is only noted where a kernel is asked for
+    cg = choicegraph.open(project(tmp_path), households=150, **{"log.reasons": "none"})
     with caplog.at_level(logging.INFO, logger="choicegraph.run"):
         cg.run("travel", 2025)
     steps = cg.progress.frame()
     dest = steps.filter(name="tour_destination").row(0, named=True)
-    assert dest["engine"] == "kernel" and dest["kernel_pairs"] > 0 and dest["numpy_pairs"] == 0
-    assert dest["kernel_note"] is None
+    # the mode logsums run in the kernel; the destination model's own utilities read logsum.X, which the
+    # utility plan refuses until the values it is given are in (step B3), so NumPy scores them
+    assert dest["engine"] == "mixed" and dest["kernel_pairs"] > 0 and dest["numpy_pairs"] > 0
+    assert "logsum.tour_mode" in dest["kernel_note"]
     assert steps.filter(name="tour_mode")["engine"].to_list() == [None]  # it scores no sub-model
     assert steps.filter(name="make_tours")["engine"].to_list() == [None]
     table = [r.getMessage() for r in caplog.records if r.getMessage().startswith("    ")]
     assert table[0].rstrip().endswith("engine")
-    assert any(re.search(r"tour_destination .* kernel\s*$", line) for line in table)
+    assert any(re.search(r"tour_destination .* mixed\s*$", line) for line in table)
     assert len({len(line) for line in table}) == 1
     out = cg.save(tmp_path / "out")
     import polars as pl
 
-    assert pl.read_csv(out / "steps.csv").filter(name="tour_destination")["engine"].to_list() == ["kernel"]
+    assert pl.read_csv(out / "steps.csv").filter(name="tour_destination")["engine"].to_list() == ["mixed"]
 
 
 def _refuse(monkeypatch, why="a term nobody can read"):

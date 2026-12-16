@@ -20,18 +20,26 @@ from dataclasses import dataclass, field
 
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
-from .logsum_numba import source, warm
+from . import logsum_numba, utility_numba
 from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums
+from .utility_plan import UtilityPlan, plan_utilities
 
 MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB
 
 
 @dataclass
 class Kernel:
-    """One kernel to build, and the models whose logsums it scores."""
+    """One kernel to build, and the models it scores: their logsums (a LogsumPlan) or their
+    utilities over a table of alternatives (a UtilityPlan)."""
 
-    plan: LogsumPlan
+    plan: LogsumPlan | UtilityPlan
     models: list[str] = field(default_factory=list)
+
+    @property
+    def what(self) -> str:
+        if isinstance(self.plan, UtilityPlan):
+            return "utilities over a table"
+        return f"{len(self.plan.alternatives)} alternatives"
 
 
 @dataclass
@@ -50,32 +58,49 @@ def compiled_models(project: Project) -> Iterator[object]:
 
 
 def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
-    """The kernels the compiled models' logsums use, and why the others have none
-    ({logsum name: reason}). Logsums whose specs give the same source share a kernel."""
+    """The kernels the compiled models use, and why the others have none ({model name:
+    reason}): the logsum kernel of each logsum sub-model, and the utility kernel of each
+    model over a table of alternatives (the model itself, or its sample model). Models whose
+    specs give the same source share a kernel."""
     kernels: dict[str, Kernel] = {}
     refused: dict[str, str] = {}
 
-    def walk(submodels: dict[str, CompiledModel]) -> None:
+    def add(name: str, plan: LogsumPlan | UtilityPlan) -> None:
+        source = logsum_numba.source if isinstance(plan, LogsumPlan) else utility_numba.source
+        found = kernels.setdefault(source(plan), Kernel(plan))  # type: ignore[arg-type]
+        if name not in found.models:
+            found.models.append(name)
+
+    def scored(name: str, model: object) -> None:
+        spec = getattr(model, "spec", None)
+        if spec is not None and getattr(spec, "alternatives_from", None):  # the utilities of a table
+            try:
+                add(name, plan_utilities(spec))
+            except NotPlanned as exc:
+                refused.setdefault(name, str(exc))
+
+    def walk(parent: str, submodels: dict[str, CompiledModel]) -> None:
         for name, sub in submodels.items():
-            if name != SAMPLE_KEY:  # the sample model is scored by the engine; its logsums have kernels
+            if name == SAMPLE_KEY:  # scored by the engine: its logsums have kernels, and its utilities
+                scored(f"{parent}{SAMPLE_KEY}", sub)
+            else:
                 try:
-                    plan = plan_logsums(sub.spec)
+                    add(name, plan_logsums(sub.spec))
                 except NotPlanned as exc:
                     refused[name] = str(exc)
-                else:
-                    found = kernels.setdefault(source(plan), Kernel(plan))
-                    if name not in found.models:
-                        found.models.append(name)
-            walk(sub.submodels)
+            walk(parent if name == SAMPLE_KEY else name, sub.submodels)
 
     for model in models:  # an extension's own models (a joint model) have no logsum sub-models
-        walk(getattr(model, "submodels", {}))
+        top = getattr(getattr(model, "spec", None), "name", "model")
+        scored(top, model)
+        walk(top, getattr(model, "submodels", {}))
     planned = {m for k in kernels.values() for m in k.models}
     return list(kernels.values()), {m: why for m, why in refused.items() if m not in planned}
 
 
 def _warm(kernel: Kernel) -> Result:
-    seconds, compiled = warm(kernel.plan)
+    warm = logsum_numba.warm if isinstance(kernel.plan, LogsumPlan) else utility_numba.warm
+    seconds, compiled = warm(kernel.plan)  # type: ignore[arg-type]
     return Result(kernel, seconds, compiled)
 
 

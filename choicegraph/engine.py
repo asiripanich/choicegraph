@@ -71,6 +71,9 @@ LOGSUM_ROWS = 2**15  # rows a logsum sub-model scores at once: bounds its memory
 # chooser and zone pairs from which a location model's logsums run in the compiled kernel
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
 KERNEL_MIN_PAIRS = 4096
+# chooser and alternative cells from which a model over an alternatives table gets its utilities
+# from a compiled kernel (utility_plan, utility_numba). Fewer are quicker in NumPy.
+UTILITY_KERNEL_MIN_CELLS = 2**16
 SAMPLE_BLOCK_MB = 128  # working memory of the sample model, which scores every zone for a block of choosers
 # the sample model's rows kept from one chunk of choosers to the next (keeping_sample_rows)
 _SAMPLE_ROWS: ContextVar[dict | None] = ContextVar("sample_rows", default=None)
@@ -457,6 +460,7 @@ class CompiledModel:
         draws: StepStream | None = None,
         picks: tuple[np.ndarray, np.ndarray] | None = None,
         sample_method: str | None = None,
+        terms: bool = True,
     ) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
@@ -466,7 +470,9 @@ class CompiledModel:
         probability in the sample), both (choosers, alternatives), for a model kind
         that samples over more than one model run, such as origin-destination pairs.
         sample_method is how a spec whose sample: names no method draws (replacement
-        when left out)."""
+        when left out). terms=False is the caller's promise never to ask this bind for the
+        value of a term (reasons, the design array, a rescore): the utilities of a model over
+        an alternatives table then come from a compiled kernel, which makes none of them."""
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
         if problems:
@@ -474,7 +480,7 @@ class CompiledModel:
         if self.spec.filter is not None and apply_filter:
             df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
         bound = BoundModel(
-            self, ctx, df, unit=unit, draws=draws, picks=picks, shadow=shadow, sample_method=sample_method
+            self, ctx, df, unit=unit, draws=draws, picks=picks, shadow=shadow, sample_method=sample_method, terms=terms
         )
         return bound.with_shadow(shadow) if shadow is not None else bound
 
@@ -505,6 +511,20 @@ class CompiledModel:
                     for i in range(0, df.height, chunk_size)
                 ]
             )
+
+    def utility_kernel(self) -> tuple | str:
+        """(plan, kernel) of the utilities of this model over an alternatives table, or the
+        reason it has none (utility_plan says why); asked once."""
+        if not hasattr(self, "_utility_kernel"):
+            try:
+                from .utility_numba import kernel
+                from .utility_plan import NotPlanned, plan_utilities
+
+                plan = plan_utilities(self.spec)
+                self._utility_kernel: tuple | str = (plan, kernel(plan))
+            except NotPlanned as exc:
+                self._utility_kernel = str(exc)
+        return self._utility_kernel
 
     def kernel_logsums(
         self,
@@ -733,8 +753,10 @@ class BoundModel:
         picks: tuple[np.ndarray, np.ndarray] | None = None,
         shadow: ShadowPrices | None = None,
         sample_method: str | None = None,
+        terms: bool = True,
     ):
-        """shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
+        """terms: whether the value of a term may be asked for (see CompiledModel.bind).
+        shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
         whose sample spec carries the same shadow price terms; with_shadow adds them
         to this model's own utilities."""
         if compiled.spec.alternatives_table is not None:  # the spec's own alternatives (grid:)
@@ -750,6 +772,7 @@ class BoundModel:
         self._cache: dict[tuple, Any] = {}
         self._draws = draws  # kept so explain can draw one chooser's sample again
         self._sample_method = sample_method
+        self.terms = terms
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None
@@ -798,6 +821,7 @@ class BoundModel:
         parameter lookup) is worked out again, and the utilities are summed again.
         The spec's terms must be those of this bind's own spec (same alternatives, terms and
         coefficient keys): a blank cell filled or emptied changes them, and needs a new bind."""
+        self._needs_terms("rescored")
         if self.spec.alternatives_from or self.compiled.submodels or self.shadow is not None:
             raise SpecError(f"{self.spec.name}: only a model with named alternatives and no sub-models is rescored")
         terms = {t.expr.value_key: t.expr.params for a in self.spec.alternatives for t in a.terms}
@@ -900,7 +924,7 @@ class BoundModel:
                 new = np.arange(len(one))
             Q, k = np.empty((len(one), self.J)), np.empty(len(one), dtype=np.int64)
             if len(new):
-                sb = sampler.bind(self.ctx, self.choosers[one[new]], apply_filter=False, unit=unit)
+                sb = sampler.bind(self.ctx, self.choosers[one[new]], apply_filter=False, unit=unit, terms=False)
                 if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                     raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
                 if prices is not None:  # the model's prices, by its own segments
@@ -1308,6 +1332,22 @@ class BoundModel:
 
     def _accumulate(self):
         """(fixed, available), with the utilities summed term by term into self._linear."""
+        scored_by_kernel = self._kernel_utilities()
+        if scored_by_kernel is not None:
+            linear, fixed, avail = scored_by_kernel
+        else:
+            linear, fixed, avail = self._numpy_utilities()
+            if self.spec.alternatives_from:
+                scored(self.spec.name, self.n * self.J, kernel=False)
+        if self.picks is not None:  # sample: drawn alternatives only, with the correction
+            avail &= self.picks > 0
+            if self.corrected:
+                fixed += self.sample_correction()
+        self._linear = linear
+        return fixed, avail
+
+    def _numpy_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(linear, fixed, available) summed term by term with NumPy: the reference."""
         template = bool(self.spec.alternatives_from)
         shape = (self.n, self.J) if template else (self.n,)
         fixed = np.zeros((self.n, self.J), order="C" if template else "F")
@@ -1326,17 +1366,47 @@ class BoundModel:
                 avail[:, slice(None) if template else j] &= np.broadcast_to(
                     np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape
                 )
-        if self.picks is not None:  # sample: drawn alternatives only, with the correction
-            avail &= self.picks > 0
-            if self.corrected:
-                fixed += self.sample_correction()
-        self._linear = linear
-        return fixed, avail
+        return linear, fixed, avail
+
+    def _kernel_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+        """(linear, fixed, available) from the compiled kernel of a model over an alternatives
+        table, or None for NumPy to score: the bind may be asked for term values, it is too
+        small to pay, or the model or its data has no kernel (utility_plan says which; the
+        run is told, and kernels=require makes it an error)."""
+        from .utility_plan import NotPlanned, utility_inputs
+
+        cells = self.n * self.J
+        if self.terms or not self.spec.alternatives_from or cells < UTILITY_KERNEL_MIN_CELLS:
+            return None
+        found = self.compiled.utility_kernel()
+        if isinstance(found, str):
+            refused(self.spec.name, found)
+            return None
+        plan, run = found
+        try:
+            inputs = utility_inputs(plan, self)
+        except NotPlanned as exc:
+            refused(self.spec.name, str(exc))
+            return None
+        linear = np.empty((self.n, self.J))
+        fixed = np.empty((self.n, self.J))
+        avail = np.empty((self.n, self.J), dtype=bool)
+        run(inputs, linear, fixed, avail)
+        scored(self.spec.name, cells, kernel=True)
+        return linear, fixed, avail
+
+    def _needs_terms(self, what: str) -> None:
+        if not self.terms:
+            raise SpecError(
+                f"{self.spec.name}: {what} needs the value of each term, and this bind was made without "
+                f"them (terms=False, so that a compiled kernel can score it); bind again with terms"
+            )
 
     @functools.cached_property
     def X(self) -> np.ndarray:
         """The design array (choosers, alternatives, coefficients), for estimation and
         tests. Simulation never builds it: for a tour mode model it is 95% zeros."""
+        self._needs_terms("the design array")
         k_of = {c: i for i, c in enumerate(self.compiled.coef_names)}
         X = np.zeros((self.n, self.J, len(k_of)))
         for cols, coef, value in self._term_values():
@@ -1358,7 +1428,8 @@ class BoundModel:
         term's expected value under P: what the choice log keeps as reasons. Coefficients
         that are zero throughout are left out."""
         if len(rows) == 0:
-            return {}
+            return {}  # nothing is explained, so no term is needed
+        self._needs_terms("the reasons of a choice")
         need, inv = np.unique(rows, return_inverse=True)
         whole = len(need) == self.n
         Pn = P if whole else P[need]

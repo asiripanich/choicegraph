@@ -5,14 +5,17 @@ gives the same numbers more slowly. That used to happen silently. A project wrap
 step in `collecting()`; the engine reports into it as it scores, and the step's row in
 `steps.csv` (core/progress.py) shows what came of it:
 
-    engine        kernel, numpy or mixed; empty for a step that scores nothing
+    engine        kernel: every bind a kernel was asked for ran in it; mixed: some did and
+                  at least one was refused (kernel_note says why); numpy: none did;
+                  empty for a step that scores nothing
     kernel_pairs  rows (or chooser x alternative pairs) a kernel scored
     numpy_pairs   rows NumPy scored, for want of a kernel or because there were too few to pay
     kernel_note   why a kernel was refused, from the last refusal of each sub-model
 
 `collecting(require=True)` (run option `kernels=require`) turns a refusal into an error naming
 the model and the reason, for tests and benchmarks that must not fall back. A model too small
-to be worth a kernel is not a refusal.
+to be worth a kernel is not a refusal: its rows count as `numpy_pairs`, so the share stays
+visible, but they do not change the `engine` label, which only a refusal does.
 
 Every kernel reports through `scored`, so later kernels (utilities, not only logsums) show up
 in the same columns. Outside `collecting()` nothing is counted and nothing is required.
@@ -44,7 +47,9 @@ class Report:
     @property
     def engine(self) -> str | None:
         k, n = sum(self.kernel.values()), sum(self.numpy.values())
-        return None if not (k or n) else "kernel" if not n else "numpy" if not k else "mixed"
+        if not (k or n):
+            return None
+        return "numpy" if not k else "mixed" if self.why else "kernel"
 
     @property
     def note(self) -> str | None:

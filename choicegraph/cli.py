@@ -124,7 +124,7 @@ def cmd_compile(args) -> int:
     names = lambda k: ", ".join(k.models)
     if args.list:
         for k in kernels:
-            print(f"  {names(k)}: {len(k.plan.alternatives)} alternatives")
+            print(f"  {names(k)}: {k.what}")
         print(f"{len(kernels)} kernels, kept in {_cache.folder()}")
         return 0
     print(f"{project.decl.name}: {len(kernels)} kernels to build", flush=True)

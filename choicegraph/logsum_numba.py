@@ -33,8 +33,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -43,12 +42,8 @@ import numpy as np
 from numba.core.dispatcher import Dispatcher
 
 from . import _cache
-from .expressions import OPERATIONS
+from .kernel_source import TOP, ValueWriter
 from .logsum_plan import LogsumInputs, LogsumPlan, Value
-
-TOP = -1  # the scope of a value more than one alternative reads
-_ATOMS = ("const", "row", "zone", "coef")
-_MAX_DEPTH = 24  # brackets inside one another in a line of the source, well under Python's limit
 
 _HEADER = '''"""Written by choicegraph.logsum_numba; do not edit."""
 import numpy as np
@@ -69,82 +64,29 @@ def logsums(first, last, row, zone, orig, dest, group, R, Z, B, S, out):
 """
 
 
-class _Writer:
+class _Writer(ValueWriter):
     """The body of the loop over pairs, from a plan."""
+
+    atoms = {"row": "R[i, {}]", "zone": "Z[z, {}]", "coef": "B[g, {}]"}
 
     def __init__(self, plan: LogsumPlan):
         self.plan = plan
-        self.refs: dict[Value, int] = defaultdict(int)
-        self.scopes: dict[Value, set[int]] = defaultdict(set)
-        self.forced: set[Value] = set()
-        self.names: dict[Value, str] = {}
-        self.top: list[str] = []
-        self.own: dict[int, list[str]] = defaultdict(list)
+        super().__init__(self._roots(plan))
+
+    @staticmethod
+    def _roots(plan: LogsumPlan) -> Iterator[tuple[Value, int]]:
+        """Each value an alternative reads, with the scope it is worked out in: the
+        alternative's own when its availability guards it."""
         for j, alt in enumerate(plan.alternatives):
             if alt.available is not None:
-                self._count(alt.available, TOP)
+                yield alt.available, TOP
             for _, value in alt.terms:
-                self._count(value, j if alt.available is not None else TOP)
+                yield value, j if alt.available is not None else TOP
 
-    # ---- which values get a name, and where -----------------------------
-    def _count(self, v: Value, scope: int, edge: bool = True) -> None:
-        if v[0] in _ATOMS:
-            return
-        if edge:
-            self.refs[v] += 1
-        if scope in self.scopes[v]:
-            return
-        new = not self.scopes[v]
-        self.scopes[v].add(scope)
-        if v[0] == "skim":
-            return
-        # an operand its source names more than once is worked out once, under a name
-        self.forced.update(v[1 + k] for k in OPERATIONS[v[0]].reads_twice if v[1 + k][0] not in _ATOMS)
-        for child in v[1:]:
-            self._count(child, scope, edge=new)
-
-    def _scope(self, v: Value) -> int:
-        scopes = self.scopes[v]
-        return next(iter(scopes)) if len(scopes) == 1 else TOP
-
-    def _lines(self, scope: int) -> list[str]:
-        return self.top if scope == TOP else self.own[scope]
-
-    def _name(self, v: Value, code: str) -> str:
-        name = f"v{len(self.names)}"
-        self._lines(self._scope(v)).append(f"{name} = {code}")
-        self.names[v] = name
-        return name
-
-    # ---- values as source ------------------------------------------------
-    def code(self, v: Value) -> tuple[str, int]:
-        """(source, depth of its brackets) of a value; lines for the names it needs are added."""
-        kind = v[0]
-        if kind == "const":
-            return _literal(v[1]), 0
-        if kind == "row":
-            return f"R[i, {v[1]}]", 0
-        if kind == "zone":
-            return f"Z[z, {v[1]}]", 0
-        if kind == "coef":
-            return f"B[g, {v[1]}]", 0
-        if v in self.names:
-            return self.names[v], 0
-        if kind == "skim":
-            leg = self.plan.legs[v[1]]
-            at = ", ".join("o" if end == "orig" else "d" for end in (leg.frm, leg.to))
-            return self._name(v, f"np.float64(S[{v[1]}][{at}])"), 0
-        parts = [self.code(c) for c in v[1:]]
-        args, depth = [p[0] for p in parts], 1 + max(p[1] for p in parts)
-        text = self._op(kind, args)
-        if self.refs[v] > 1 or v in self.forced or depth > _MAX_DEPTH:
-            return self._name(v, text), 0
-        return text, depth
-
-    def _op(self, kind: str, a: list[str]) -> str:
-        scalar = OPERATIONS[kind].scalar
-        assert scalar is not None  # the plan holds only what has a form
-        return scalar(a)
+    def skim(self, leg: int) -> str:
+        legs = self.plan.legs[leg]
+        at = ", ".join("o" if end == "orig" else "d" for end in (legs.frm, legs.to))
+        return f"np.float64(S[{leg}][{at}])"
 
     # ---- the loop body ---------------------------------------------------
     def body(self) -> tuple[list[str], list[str]]:
@@ -200,14 +142,6 @@ class _Writer:
 
         lines.extend(_logsumexp([node(m) for m in plan.root], "root"))
         return funcs, lines
-
-
-def _literal(x: float) -> str:
-    if x != x:
-        return "np.nan"
-    if x in (float("inf"), float("-inf")):
-        return "np.inf" if x > 0 else "(-np.inf)"
-    return repr(float(x)) if x >= 0 else f"({float(x)!r})"
 
 
 def _sum(terms: list[str]) -> str:
@@ -294,7 +228,8 @@ def _write(path: Path, text: str) -> None:
         raise
 
 
-def _load(text: str) -> Callable:
+def _load(text: str, function: str = "logsums") -> Callable:
+    """The function `function` of the kernel source `text`, written to the cache folder and loaded."""
     path = _kernel_path(text)
     name = path.stem
     if name not in _LOADED:
@@ -306,7 +241,7 @@ def _load(text: str) -> Callable:
         module = importlib.util.module_from_spec(found)
         sys.modules[name] = module  # Numba's cache finds the function by its module
         found.loader.exec_module(module)
-        _LOADED[name] = module.logsums
+        _LOADED[name] = getattr(module, function)
     return _LOADED[name]
 
 
