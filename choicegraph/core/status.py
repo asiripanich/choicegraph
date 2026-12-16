@@ -1,0 +1,180 @@
+"""What an edit made stale in a saved run: `choicegraph status RUN`.
+
+A run records, for every step it ran, a hash of the files the step read (core.resume, run.json
+state.reads). Status hashes those files again, without loading any data, and marks a step stale when
+
+    - one of its own files changed, appeared or is gone (spec, coefficient CSV, Python module),
+    - its package's entities.yaml changed,
+    - it is new, or
+    - a step it depends on is stale (the columns that pass between steps, core.depends).
+
+A step in a loop that is stale makes the whole loop stale, since the iterations feed each other.
+Not hashed: the input data and the skims, so a change to them is not seen.
+
+    stale = status("runs/base")        # a list of Stale, in run order
+    for s in stale: print(s.step, s.reason)
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from ..spec import SpecError
+from . import resume
+
+
+@dataclass
+class Stale:
+    package: str
+    step: str  # the step's label
+    reason: str  # "spec changed: x.yaml", "after <step>", ...
+    own: bool  # its own files changed, not only something it depends on
+
+    def to_json(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class Status:
+    run: str
+    project: str
+    steps: int  # steps the run ran or the project has now
+    stale: list[Stale]
+    gone: list[str]  # steps the run ran that the project no longer has
+
+    def to_json(self) -> dict:
+        return {**asdict(self), "stale": [s.to_json() for s in self.stale]}
+
+
+class _Light:
+    """What resume.reads_of needs of a Project, with no data loaded."""
+
+    def __init__(self, decl, packages):
+        self.decl = decl
+        self.declarations = decl.declarations(packages)
+        self._models: dict = {}
+
+    def compiled(self, step):
+        from .project import Project
+
+        return Project.compiled(self, step)
+
+
+def _read_meta(folder: Path) -> dict:
+    try:
+        return json.loads((folder / "run.json").read_text())
+    except OSError:
+        raise SpecError(f"{folder} is not a saved run (it has no run.json)") from None
+
+
+def status(run: str | Path, project: str | Path | None = None) -> Status:
+    """Compare a saved run with the project as it is now."""
+    from .graph import describe
+    from .project import ProjectDecl
+
+    folder = Path(run)
+    meta = _read_meta(folder)
+    saved = meta.get("state") or {}
+    if "reads" not in saved:
+        raise SpecError(
+            f"{folder}: this run did not record what its steps read (it is from before choicegraph status). "
+            "Run it again to get a record"
+        )
+    root = Path(project or meta["project"])
+    packages = list(meta["packages"])
+    decl = ProjectDecl.load(root)
+    light: Any = _Light(decl, packages)  # stands in for a Project: reads_of needs no more
+    g = describe(root, packages)
+
+    reads: dict[str, dict[str, str]] = saved["reads"]
+    now: dict[str, tuple[str, int, str]] = {}  # "pkg:label" -> (package, index, label)
+    own: dict[str, str] = {}  # node id -> reason
+    for name in packages:
+        pkg = light.declarations.packages[name]
+        changed_decl = [
+            f
+            for f, digest in (saved.get("declared") or {}).items()
+            if _digest_of(root, f) != digest and _belongs(root, f, pkg)
+        ]
+        for i, step in enumerate(pkg.steps):
+            key = f"{name}:{step.label}"
+            now[key] = (name, i, step.label)
+            sid = f"s:{name}:{i}"
+            if key not in reads:
+                own[sid] = "new step"
+                continue
+            if changed_decl:
+                own[sid] = f"declarations changed: {_name(changed_decl[0])}"
+                continue
+            have = {resume._shown(light, p): resume._digest(p) for p in resume.reads_of(light, step) if p.exists()}
+            diff = _diff(reads[key], have)
+            if diff:
+                own[sid] = diff
+    gone = sorted(k.replace(":", ".") for k in reads if k not in now)
+
+    label = {f"s:{n}:{i}": lab for n, i, lab in now.values()}
+    stale: dict[str, tuple[str, bool]] = {s: (why, True) for s, why in own.items()}
+    # a stale step in a loop makes the loop stale, then dependents of stale steps, until nothing is added
+    loops = {name: [(lp.first, lp.last) for lp in light.declarations.packages[name].loops] for name in packages}
+    changed = True
+    while changed:
+        changed = False
+        for name, spans in loops.items():
+            for first, last in spans:
+                ids = [f"s:{name}:{i}" for i in range(first, last + 1)]
+                hit = next((s for s in ids if s in stale), None)
+                if hit is None:
+                    continue
+                for s in ids:
+                    if s not in stale:
+                        stale[s] = (f"in the loop with {label[hit]}", False)
+                        changed = True
+        for d in g.depends:
+            if d.src in stale and d.dst not in stale and d.dst in label:
+                stale[d.dst] = (f"after {label[d.src]}", False)
+                changed = True
+    out = [Stale(name, lab, *stale[sid]) for name, i, lab in now.values() if (sid := f"s:{name}:{i}") in stale]
+    return Status(str(folder), str(root), len(now), out, gone)
+
+
+def _name(shown: str) -> str:
+    return Path(shown).name
+
+
+def _belongs(root: Path, shown: str, pkg) -> bool:
+    path = Path(shown) if Path(shown).is_absolute() else root.resolve() / shown
+    return any(path.resolve().is_relative_to(r.resolve()) for r in pkg.roots)
+
+
+def _digest_of(root: Path, shown: str) -> str | None:
+    path = Path(shown) if Path(shown).is_absolute() else root.resolve() / shown
+    return resume._digest(path) if path.exists() else None
+
+
+def _diff(saved: dict[str, str], now: dict[str, str]) -> str:
+    """Why a step's files are not those it ran with; empty when they are."""
+    for f, digest in saved.items():
+        if f not in now:
+            return f"file gone: {_name(f)}"
+        if now[f] != digest:
+            kind = "spec" if f.endswith((".yaml", ".yml")) else "coefficients" if f.endswith(".csv") else "code"
+            return f"{kind} changed: {_name(f)}"
+    for f in now:
+        if f not in saved:
+            return f"new file read: {_name(f)}"
+    return ""
+
+
+def format_text(s: Status) -> str:
+    if not s.stale and not s.gone:
+        return f"{s.run}: up to date with {s.project} ({s.steps} steps; data and skims are not checked)"
+    lines = [f"{s.run}: {len(s.stale)} of {s.steps} steps stale against {s.project}"]
+    width = max((len(f"{x.step}") for x in s.stale), default=0)
+    for x in s.stale:
+        lines.append(f"  {x.step:<{width}}  {x.reason}")
+    for g in s.gone:
+        lines.append(f"  {g}  no longer in the project")
+    return "\n".join(lines)

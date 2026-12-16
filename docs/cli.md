@@ -63,6 +63,24 @@ Notes are printed first and don't fail the check: an [attribute](models/spec.md#
 that is never used, that only one alternative has, or that an alternative's own entry
 overrides.
 
+## status
+
+```console
+$ choicegraph status runs/base
+runs/base: 2 of 3 steps stale against /work/city
+  tour_mode      spec changed: tour_mode.yaml
+  accessibility  after tour_mode
+```
+
+Says which steps of a saved run an edit made stale. A run records a hash of the files each step
+read (its spec, coefficient CSVs and Python modules) and of each package's `entities.yaml`; status
+hashes them again, loads no data, and lists a step when its own files changed or a step it depends
+on is stale (the arrows of [`graph`](#graph)). A stale step in a loop makes the whole loop stale.
+It exits with 1 when anything is stale, and `--json` prints the list. The project defaults to the
+one the run was made from; pass another folder after the run to compare against it.
+
+Input data and skims are not hashed, so a change to them is not seen.
+
 ## graph
 
 ```console
