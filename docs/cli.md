@@ -12,6 +12,7 @@ $ choicegraph --help
 | [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
+| [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
 | [`runs`](#runs) | each run's run.json | lists the project's saved runs |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
@@ -89,6 +90,21 @@ Prints each key of project.yaml as it resolves over the projects it
 row, and the file the value came from: the project's own project.yaml, a parent (named as
 `extends:` names it), `local.yaml`, `--option` (give them as for `run`), or `(default)`. It loads no
 data and runs nothing. A `--scenario` goes here once scenario files exist.
+
+## new
+
+```console
+$ choicegraph new my_city --from mtc
+$ choicegraph new my_city --from mtc --copy
+```
+
+Makes the folder `my_city`: a project.yaml holding only `name:` and `extends: activitysim/mtc`, so it keeps what
+you change and gets every fix to the starter ([extending](concepts/packages.md#extending-another-project)),
+plus `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a `.gitignore` for
+`inputs/`, `runs/`, `local.yaml`. `--from` is a starter (`mtc`, `mwcog`, `sandag`, or `extension/starter`) or a
+project folder, which is then extended by path. `--copy` writes the starter's files instead (project.yaml, adapters and
+the project's packages, resolved as a run's `config/` is), for a team that wants to own every file. The
+folder must not exist or be empty.
 
 ## runs
 
