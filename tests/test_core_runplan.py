@@ -1,0 +1,104 @@
+"""The run plan: one flat list of the steps a run runs, with the loops over them."""
+
+import pytest
+
+import choicegraph
+from citydata import copy_city, copy_loop
+from choicegraph.core import runplan
+from choicegraph.core.decl import load_package
+from choicegraph.core.depends import Touched
+from choicegraph.core.graph import describe
+from choicegraph.spec import SpecError
+
+
+def test_the_plan_lists_each_loaded_package_in_run_order_with_its_loop_span(tmp_path):
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
+    plan = cg.plan
+    labels = [cg.declarations.packages[p].steps[i].label for p, i in plan.steps]
+    assert labels == ["make_tours", "tour_mode", "od_matrices.demand", "assign"]
+    (loop,) = plan.loops
+    assert (loop.name, loop.first, loop.last, loop.max_iterations) == ("demand_supply", 1, 3, 12)
+    assert plan.loop_of(0) is None and plan.loop_of(2) is loop and plan.loop_at(1) is loop and plan.loop_at(2) is None
+    assert plan.position("travel", 2) == 2 and plan.position("travel", 9) is None
+    assert plan.loop_of_step("travel", 3) is loop
+    assert list(plan.groups()) == [("travel", 0, 4)]
+
+
+def test_a_package_the_run_leaves_out_is_not_in_the_plan_but_the_graph_shows_it(tmp_path):
+    city = copy_city(tmp_path / "city", "travel", "landuse", "housing")
+    text = (city / "project.yaml").read_text().replace("run: [travel, landuse, housing]", "run: [travel, housing]")
+    (city / "project.yaml").write_text(text)
+    cg = choicegraph.open(city, households=20)
+    assert [p for p, _, _ in cg.plan.groups()] == ["travel", "housing"]
+    g = describe(city)
+    flags = {t.package: t.in_plan for t in g.touched}
+    assert flags == {"travel": True, "housing": True, "landuse": False}
+
+
+def test_run_until_and_finish_walk_positions(tmp_path):
+    whole = choicegraph.open(copy_city(tmp_path / "a"), households=30)
+    whole.simulate()
+    part = choicegraph.open(copy_city(tmp_path / "b"), households=30)
+    part.run_until("tour_mode")
+    at, in_loop = part._upto
+    assert part.plan.steps[at] == (
+        "travel",
+        part.declarations.packages["travel"].steps.index(part.step("tour_mode")[1]),
+    )
+    assert not in_loop
+    part.finish()
+    assert part._upto is None
+    assert part.log.choices().sort(["model", "key"]).equals(whole.log.choices().sort(["model", "key"]))
+
+
+def test_run_until_inside_a_loop_says_so_and_holds_the_stop(tmp_path):
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
+    cg.run_until("assign")
+    assert cg._upto == (3, True)
+    with pytest.raises(SpecError, match="stopped inside a loop before assign"):
+        cg.run_until("tour_mode")
+
+
+def test_a_step_context_knows_the_loop_that_runs_it(tmp_path):
+    from choicegraph.core.project import StepContext, _LoopState
+
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
+    pkg = cg.declarations.packages["travel"]
+    ctx = StepContext(cg, pkg, pkg.steps[1], "micro")
+    assert ctx.loop is None
+    cg._loop = _LoopState(cg.plan.loops[0])
+    assert ctx.loop == "demand_supply"
+
+
+def test_the_saved_plan_names_steps_by_label_and_loops_by_name(tmp_path):
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
+    saved = runplan.saved(cg.declarations, cg.plan)
+    assert saved["steps"] == ["travel:make_tours", "travel:tour_mode", "travel:od_matrices.demand", "travel:assign"]
+    assert saved["loops"] == {"demand_supply": ["travel:tour_mode", "travel:assign"]}
+
+
+def test_compare_says_which_step_differs_and_ignores_what_comes_after_the_stop():
+    was = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": ["p:b", "p:c"]}}
+    same = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": ["p:b", "p:c"]}}
+    assert runplan.compare(was, same, 3) is None
+    moved = {"steps": ["p:a", "p:x", "p:c"], "loops": {}}
+    assert runplan.compare(was, moved, 2) == "step 2 was p.b and is p.x"
+    assert runplan.compare(was, moved, 1) is None  # after the stop, steps may change
+    assert (
+        runplan.compare(was, {"steps": ["p:a"], "loops": {}}, 2)
+        == "the run now has 1 steps before it, not 2 (p.b is gone)"
+    )
+    assert runplan.compare(was, {**same, "loops": {"l": ["p:b", "p:b"]}}, 3) == "loop l changed"
+
+
+def test_two_steps_of_a_package_may_not_share_a_label(tmp_path):
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    step = "  - python: steps.a\n    reads: []\n    writes: []\n"
+    (pkg / "package.yaml").write_text("package: p\nsteps:\n" + step * 2)
+    with pytest.raises(SpecError, match="steps 1 and 2 are both called 'a'"):
+        load_package(pkg)
+
+
+def test_touched_defaults_to_a_step_of_the_run():
+    assert Touched("s:p:0", "p").in_plan

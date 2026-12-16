@@ -115,7 +115,7 @@ def read(
     if saved is None:  # a run saved before state was kept
         return
     upto = saved["upto"]
-    project._upto = None if upto is None else (int(upto[0]), int(upto[1]), bool(upto[2]))
+    project._upto = None if upto is None else (int(upto[0]), bool(upto[1]))
     project._ran = list(saved["ran"])
     keep = keep or {}
     for entity in saved["extra"]:

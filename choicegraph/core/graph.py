@@ -34,6 +34,7 @@ from .choice import EntityChoice, ExtensionModel, compile_any, load_model
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
 from .store import relations_of
+from .runplan import make_run_plan
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, read_by
 from .extensions import find_kind, package_roots
 from .inputs import InputDecl, input_problems, need_notes, need_problems
@@ -361,16 +362,20 @@ def _describe(
                     made.setdefault(ent, set()).update(c for c in cols if c != ALL)
 
     touched: dict[str, Touched] = {}
+    plan = make_run_plan(
+        decl, g.packages_in_order, names
+    )  # the run's steps first, then those of packages it leaves out
     for name in names:
         pkg = decl.packages.get(name)
         if pkg is None:
             continue
         for i, step in enumerate(pkg.steps):
-            t = touched[_sid(name, i)] = Touched(_sid(name, i), name, step.options.get("loop"))
+            lp = plan.loop_of_step(name, i)
+            t = touched[_sid(name, i)] = Touched(_sid(name, i), name, lp.name if lp else None, name in g.run)
             _add_step(g, decl, t, pkg, i, step, scans, kinds, made, aliases)
             if i:
                 g.edge(_sid(name, i - 1), _sid(name, i), "next")
-            loop = next((lp for lp in pkg.loops if lp.first <= i <= lp.last), None)
+            loop = lp
             if loop is not None and _sid(name, i) in g.nodes:
                 until = f" until demand changes under {loop.demand_change:g}" if loop.demand_change else ""
                 g.nodes[_sid(name, i)].detail.append(

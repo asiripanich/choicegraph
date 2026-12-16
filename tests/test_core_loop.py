@@ -314,7 +314,7 @@ def test_a_loop_flattens_into_the_step_list(tmp_path):
     assert (loop.first, loop.last, loop.max_iterations, loop.demand_change, loop.keep_versions) == (1, 2, 3, None, 2)
     assert pkg.loop_at(1) is loop and pkg.loop_at(0) is None
     assert pkg.steps[2].options["legs"] == [("o", "d", "s"), ("d", "o", "e")]
-    assert pkg.steps[1].options["loop"] == "l" and "loop" not in pkg.steps[0].options
+    assert pkg.steps[1].stage == "l" and "loop" not in pkg.steps[0].options  # which loop a step is in is the plan's
 
 
 def test_classes_come_from_a_file_and_skip_other_tables(tmp_path):

@@ -63,6 +63,8 @@ A change that stores, copies or keeps data runs `benchmarks/memory/` (README: wh
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
 Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
 Cloud threads: get the MTC region's data (skim store, households, network, ActivitySim env lock) with `scripts/data_pack.sh use ~/data`, not by downloading; its header says how.
+What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
+from `run:`. Walk it; never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in

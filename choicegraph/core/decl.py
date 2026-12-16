@@ -48,6 +48,7 @@ from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
+from .runplan import check_labels
 from .summaries import Summary, parse_summaries
 
 WEIGHT = "weight"
@@ -114,7 +115,8 @@ OD_MATRICES = "od_matrices"
 @dataclass
 class LoopDecl:
     """A `loop:` block: steps[first..last] of its package run again and again until
-    the demand they sum (od_matrices) stops changing, or max_iterations."""
+    the demand they sum (od_matrices) stops changing, or max_iterations. first and last count
+    in the package; the run plan (core.runplan) holds the loop's place in the run."""
 
     name: str
     first: int  # index of its first step in PackageDecl.steps
@@ -405,7 +407,7 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
                 if isinstance(inner, dict) and "stage" in inner:
                     raise SpecError(f"{where}: a loop is one stage, named after the loop; take stage: out")
                 st = parse(inner, where)
-                st.options["loop"] = st.stage = loop.name
+                st.stage = loop.name
                 st.file, st.line = str(path), lines.get(("steps", i, "loop", "steps", j))
                 steps.append(st)
             loop.last = len(steps) - 1
@@ -422,6 +424,7 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
             st = parse(s, f"{name}.steps[{i}]")
             st.file, st.line, st.stage = str(path), lines.get(("steps", i)), stage
             steps.append(st)
+    check_labels(name, steps)
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))

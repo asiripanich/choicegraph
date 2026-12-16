@@ -282,7 +282,7 @@ def assign_roads(step: StepContext) -> None:
     folder = Layout(step.project.run_dir).assignment
     folder.mkdir(parents=True, exist_ok=True)
     out.write_parquet(folder / "links.parquet")
-    if step.step.options.get("loop"):
+    if step.loop:
         step.report(
             gap=max(r.gap for r in results),
             assignment_iterations=max(r.iterations for r in results),

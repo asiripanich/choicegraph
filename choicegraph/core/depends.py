@@ -53,6 +53,7 @@ class Touched:
     step: str  # node id
     package: str
     loop: str | None = None
+    in_plan: bool = True  # False: a package that run: leaves out; the graph shows it, a run does not run it
     reads: Names = field(default_factory=set)
     writes: Names = field(default_factory=set)
 
@@ -199,7 +200,7 @@ def dependencies(decl: Declarations, steps: list[Touched]) -> list[Dependency]:
         for j, reader in enumerate(steps):
             if i == j:
                 continue
-            same_loop = writer.loop is not None and (writer.package, writer.loop) == (reader.package, reader.loop)
+            same_loop = writer.loop is not None and writer.loop == reader.loop
             for where, name in reads[j]:
                 for wrote in by_place.get(where, ()):
                     if ALL not in (wrote, name) and wrote != name:
