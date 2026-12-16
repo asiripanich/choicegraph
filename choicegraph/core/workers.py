@@ -87,7 +87,7 @@ def _work(rank: int, size: int, job: Job, team: Team) -> dict:
     if "NUMBA_NUM_THREADS" not in os.environ:  # the cores shared out; a step on worker 0 alone has OpenMP's
         import numba
 
-        numba.set_num_threads(max(1, min(numba.config.NUMBA_NUM_THREADS, (os.cpu_count() or 1) // size)))
+        numba.set_num_threads(max(1, min(numba.get_num_threads(), (os.cpu_count() or 1) // size)))
     where = worker_folder(job.folder, rank)
     run_dir = Path(job.run_dir) if rank == 0 and job.run_dir else (where / "run" if rank else None)
     handler = None
