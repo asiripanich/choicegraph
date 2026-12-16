@@ -43,3 +43,14 @@ def test_use_stops_on_another_store_format(tmp_path):
 def test_use_needs_a_pack(tmp_path):
     done = use(tmp_path / "none", tmp_path / "data")
     assert done.returncode == 1 and "no pack" in done.stderr
+
+
+def test_read_table_takes_parquet_before_csv(tmp_path):
+    import polars as pl
+
+    from choicegraph.extensions.activitysim.inputs import read_table
+
+    pl.DataFrame({"a": [1, 2]}).write_csv(tmp_path / "t.csv")
+    assert read_table(tmp_path, "t")["a"].to_list() == [1, 2]
+    pl.DataFrame({"a": [3]}).write_parquet(tmp_path / "t.parquet")
+    assert read_table(tmp_path, "t")["a"].to_list() == [3]

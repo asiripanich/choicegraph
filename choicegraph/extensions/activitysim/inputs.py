@@ -26,6 +26,14 @@ import polars as pl
 from ...spec import SpecError
 
 
+def read_table(folder: Path, name: str, **csv_options) -> pl.DataFrame:
+    """`name`.parquet in `folder` when it is there, else `name`.csv (read with `csv_options`)."""
+    parquet = Path(folder) / f"{name}.parquet"
+    if parquet.exists():
+        return pl.read_parquet(parquet)
+    return pl.read_csv(Path(folder) / f"{name}.csv", **csv_options)
+
+
 def read_alternatives(world, root: Path, files: dict[str, str]) -> None:
     """Each alternatives file into the table it names, keeping the table's declared columns."""
     for name, rel in files.items():
