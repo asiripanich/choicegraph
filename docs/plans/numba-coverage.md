@@ -85,13 +85,13 @@ Where the time goes inside the slow steps (`benchmarks/kernels/profile_steps.py`
 
 | Step | Seconds on main (median of 3) | What it is spent on |
 | --- | --- | --- |
-| Trip destination, whole region | 19.0 | About half trip mode logsums in NumPy (both legs), about 30% the sample model scoring 1,454 zones for each trip, the rest its own terms on the 30 drawn zones |
+| Trip destination, whole region | 19.0 | About half trip mode logsums in NumPy (both legs), about 30% the sample model computing utilities for 1,454 zones for each trip, the rest its own terms on the 30 drawn zones |
 | Mandatory scheduling (work), sample area | 8.6 | About 60% tour mode logsums by period pair in NumPy, the rest its own terms |
 | Non-mandatory tour frequency, sample area | 7.0 | About 60% utility terms over 96 alternatives, 20% working out reasons that nobody keeps |
 | Trip mode choice, sample area | 3.9 | About 60% utility terms, 20% preparing the trips table in Polars |
 | Vehicle type choice, sample area | 4.4 | About 50% utility terms over about 500 vehicle types, 25% building its tables |
 
-The tour destination models are no longer slow: since #193 the sample model scores each
+The tour destination models are no longer slow: since #193 the sample model computes utilities for each
 group of like choosers once and the model holds only the drawn zones, so school and
 workplace location take about 1 s each for 10,000 households on 1,454 zones.
 
@@ -159,7 +159,7 @@ These hold for the kernel that exists. Keep them in every step.
    utility plan; the logsum plan gets it when the model call API asks), so a caller refreshes only those. This is agreed with the thread building
    `cg.model(name)`.
 4. **No per-term arrays.** A kernel writes utilities or logsums. Per-term values, for
-   reasons, `explain`, the design matrix and `rescored`, come from the NumPy engine bound
+   reasons, `explain`, the design matrix and `recomputed`, come from the NumPy engine bound
    on the choosers that need them. A bind says up front whether it will be asked for
    them (see [Phase B](#phase-b-kernels-behind-_accumulate)).
 5. **Nothing of size choosers by all zones.** Outputs are one row per chooser or per
@@ -233,7 +233,7 @@ that fills the same three arrays changes nothing downstream.
 
 **When a bind uses a kernel.** `CompiledModel.bind` gets a keyword `terms`, true by
 default. `terms=False` is the caller's promise that it will not ask this bind for the
-value of a term: no `contrasts`, no design matrix, no `rescored` reuse (each raises a
+value of a term: no `contrasts`, no design matrix, no `recomputed` reuse (each raises a
 clear error on such a bind). `core/choice.py` passes `terms=False` when no chooser of
 the chunk has its reasons kept (`reasons.keep_mask` is all false), which after A0 is
 every chunk of an ordinary run. `_accumulate` uses a kernel only on a `terms=False` bind
@@ -241,21 +241,21 @@ that has a plan and enough rows. The first kernel step to land (B2) adds the key
 A sample model's bind inside `_draw_sample` is always `terms=False`.
 
 **B1. Row kernel: utilities of a model with named alternatives.** Built. The logsum
-kernel's one generated function (`logsum_numba.source`, function `score`) also writes
+kernel's one generated function (`logsum_numba.source`, function `compute`) also writes
 each alternative's linear part, fixed part and availability when it is given the three
 arrays, so a mode choice that is a model and a logsum sub-model compiles once; a model
 with no `od:` plans with no skims and no zone values (`logsum_plan.own_inputs`). Tour,
-at-work subtour and trip mode choice and stop frequency score in it; a model that is
+at-work subtour and trip mode choice and stop frequency compute their utilities in it; a model that is
 chosen from and has less than `ROW_KERNEL_MIN_WORK` terms and skims in its plan (auto
 ownership, the tour frequencies, participation) stays in NumPy, where the kernel gained
 nothing at 50,000 households. Still to do, when the model call API asks:
-`BoundModel.rescored` on a `terms=False` bind (it raises today) would refresh the row
+`BoundModel.recomputed` on a `terms=False` bind (it raises today) would refresh the row
 and zone values that read a changed parameter, pass the new `B` and run the kernel again;
 that needs `param_slots` on the logsum plan (the utility plan has it).
 
 **B2 and B3. Template kernel: utilities of a model over an alternatives table.** Built
 (`choicegraph/utility_plan.py`, `utility_numba.py`, `kernel_source.py`; `terms=False` on
-`bind`). Every model over a table scores in a kernel: the sample models, tour frequency,
+`bind`). Every model over a table computes utilities in a kernel: the sample models, tour frequency,
 vehicle type, school escorting, the destination models and the scheduling models. What the
 engine still works out for the kernel is a sub-model's `logsum.X`, a timetable feature
 (`tt.X`) and a comparison of text, each a "given" (`plan.givens`) the kernel reads as

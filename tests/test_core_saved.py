@@ -88,7 +88,7 @@ def test_a_finished_run_is_called_on_the_rows_that_chose_and_the_skims_they_read
     assert loaded.warnings == [] and loaded.choosers.height == ran.log.choices("tour_mode", 2025).height
 
 
-def test_a_model_is_scored_on_the_rows_the_log_holds_not_those_made_since(urban):
+def test_a_model_is_computed_on_the_rows_the_log_holds_not_those_made_since(urban):
     cg = choicegraph.open(urban, households=100)
     cg.simulate(years="2025")
     chose = cg.log.choices("tour_mode", 2025).height

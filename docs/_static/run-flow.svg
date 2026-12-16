@@ -1,0 +1,77 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 568" role="img" aria-label="How a run flows. Project files are checked and compiled; inside one model year the model steps read and write the world store and read the shared skim store; their choices go to the choice log; road assignment turns the trips into new skims and the year repeats until trips settle. Checkpoints save the world after a step, and calls and outputs read the run.">
+  <defs><marker id="cg-runhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-zone" x="24" y="140" width="712" height="304" rx="14"/>
+  <text class="cg-name" x="152" y="164">One model year</text>
+  <text class="cg-sub" x="620" y="430" text-anchor="middle">repeats until trips settle</text>
+  <rect class="cg-box" x="40" y="20" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="54" y="45">Project files</text>
+  <text class="cg-sub" x="54" y="65">project.yaml: run order</text>
+  <text class="cg-sub" x="54" y="81">entities.yaml: tables, links</text>
+  <text class="cg-sub" x="54" y="97">specs in YAML, coefs in CSV</text>
+  <rect class="cg-box" x="280" y="20" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="294" y="45">Check and compile</text>
+  <text class="cg-sub" x="294" y="65">lint, graph: no data read</text>
+  <text class="cg-sub" x="294" y="81">compile: Numba kernels,</text>
+  <text class="cg-sub" x="294" y="97">built once, cached on disk</text>
+  <rect class="cg-box" x="520" y="20" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="534" y="45">Skims in</text>
+  <text class="cg-sub" x="534" y="65">OMX from any assignment</text>
+  <text class="cg-sub" x="534" y="81">converted once to the store</text>
+  <text class="cg-sub" x="534" y="97">float32, a file per matrix</text>
+  <rect class="cg-box" x="40" y="180" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="54" y="205">World store</text>
+  <text class="cg-sub" x="54" y="225">households, persons, tours,</text>
+  <text class="cg-sub" x="54" y="241">trips as Polars tables</text>
+  <text class="cg-sub" x="54" y="257">links between them, dated</text>
+  <rect class="cg-cmd" x="280" y="180" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="294" y="205">Model steps</text>
+  <text class="cg-sub" x="294" y="225">in run order, each a kind:</text>
+  <text class="cg-sub" x="294" y="241">plain, location, rounds ...</text>
+  <text class="cg-sub" x="294" y="257">utilities in a Numba kernel</text>
+  <rect class="cg-box" x="520" y="180" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="534" y="205">Skim store</text>
+  <text class="cg-sub" x="534" y="225">memory-mapped, read-only</text>
+  <text class="cg-sub" x="534" y="241">one copy in RAM, shared by</text>
+  <text class="cg-sub" x="534" y="257">every run on the machine</text>
+  <rect class="cg-box" x="40" y="316" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="54" y="341">Checkpoints (opt-in)</text>
+  <text class="cg-sub" x="54" y="361">world and log after a step</text>
+  <text class="cg-sub" x="54" y="377">resume or call from one</text>
+  <text class="cg-sub" x="54" y="393">unchanged tables linked</text>
+  <rect class="cg-box" x="280" y="316" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="294" y="341">Choice log</text>
+  <text class="cg-sub" x="294" y="361">every choice, one record</text>
+  <text class="cg-sub" x="294" y="377">outputs are views of it</text>
+  <text class="cg-sub" x="294" y="393">explain reads it</text>
+  <rect class="cg-box" x="520" y="316" width="200" height="88" rx="10"/>
+  <text class="cg-name" x="534" y="341">Road assignment</text>
+  <text class="cg-sub" x="534" y="361">trips become OD matrices</text>
+  <text class="cg-sub" x="534" y="377">AequilibraE assigns roads</text>
+  <text class="cg-sub" x="534" y="393">writes a new skim version</text>
+  <rect class="cg-box" x="40" y="476" width="200" height="72" rx="10"/>
+  <text class="cg-mono" x="54" y="501">cg.model(name)</text>
+  <text class="cg-sub" x="54" y="521">one model's utilities</text>
+  <text class="cg-sub" x="54" y="537">new coefficients, no re-run</text>
+  <rect class="cg-box" x="280" y="476" width="200" height="72" rx="10"/>
+  <text class="cg-name" x="294" y="501">Outputs</text>
+  <text class="cg-sub" x="294" y="521">summaries, trip matrices</text>
+  <text class="cg-sub" x="294" y="537">explain: why each choice</text>
+  <path class="cg-arrow" d="M240,64 L278,64" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M140,108 L140,178" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M380,108 L380,178" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M620,108 L620,178" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M242,224 L278,224" marker-start="url(#cg-runhead)" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M520,224 L482,224" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M380,268 L380,314" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M480,360 L518,360" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M620,316 L620,270" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M140,268 L140,314" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M140,404 L140,474" marker-end="url(#cg-runhead)"/>
+  <path class="cg-arrow" d="M380,404 L380,474" marker-end="url(#cg-runhead)"/>
+  <text class="cg-sub" x="148" y="130" text-anchor="start">input data</text>
+  <text class="cg-sub" x="388" y="130" text-anchor="start">compiled models</text>
+  <text class="cg-sub" x="628" y="130" text-anchor="start">read-only</text>
+  <text class="cg-sub" x="388" y="296" text-anchor="start">choices</text>
+  <text class="cg-sub" x="628" y="296" text-anchor="start">new skims</text>
+  <text class="cg-sub" x="148" y="296" text-anchor="start">saved</text>
+</svg>

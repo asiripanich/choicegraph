@@ -202,7 +202,7 @@ def test_destination_sample_draws_from_the_sample_model(tmp_path):
     )  # the spec's own size: 2
 
 
-def test_a_destination_call_scores_the_sample_or_every_zone(tmp_path):
+def test_a_destination_call_computes_the_sample_or_every_zone(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}), 2025)
     cg.world.link("persons.household", [1, 2], [1, 1], 2025)

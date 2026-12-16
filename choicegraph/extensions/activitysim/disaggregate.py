@@ -31,7 +31,7 @@ above 0 when size is 0 or at least that many zones, otherwise a draw of size zon
 weighted by that column (ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN). It runs, in a
 sandbox with the same packages and skims and only the zones besides the made-up rows,
 each named step's model for its logsums, with nothing chosen (ActivitySim's
-skip_choice). destinations sets those models' sample: 0 scores every zone, a share
+skip_choice). destinations sets those models' sample: 0 computes utilities for every zone, a share
 below 1 that share of the zones (rounded), a whole number that many.
 
 Each made-up household's value of a column is the mean of its choosers' logsums (the
@@ -82,14 +82,16 @@ def accessibility(ctx) -> None:
     size = _sample_size(opts.get("destinations", 0), n_zones, where)
     steps = {s.label: s for p in ctx.project.packages for s in decl.packages[p].steps if s.kind == "model"}
     per_household = []
-    scored: dict[str, pl.DataFrame] = {}  # step -> its choosers' logsums: several columns can read one step
+    computed: dict[str, pl.DataFrame] = {}  # step -> its choosers' logsums: several columns can read one step
     for column, how in opts["columns"].items():
         step = steps.get(str(how.get("step")))
         if step is None:
             raise SpecError(f"{where}: columns: {column}: step {how.get('step')!r} is not a model step of the project")
-        if step.label not in scored:
-            scored[step.label] = sandbox.model(f"{step.package}.{step.label}", ctx.year, sample=size or "all").logsums()
-        ls = scored[step.label]
+        if step.label not in computed:
+            computed[step.label] = sandbox.model(
+                f"{step.package}.{step.label}", ctx.year, sample=size or "all"
+            ).logsums()
+        ls = computed[step.label]
         chooser = sandbox.compiled(step)[0].choosers
         if chooser not in owner:
             raise SpecError(f"{where}: columns: {column}: {step.label} chooses for {chooser}, which has no template")

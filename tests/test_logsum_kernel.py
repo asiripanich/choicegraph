@@ -30,7 +30,7 @@ OD = {
 }
 
 
-def _plain(text, function="score"):
+def _plain(text, function="compute"):
     """The kernel source as a Python function, with nothing compiled."""
     fake = types.ModuleType("numba")
     fake.njit = lambda **options: lambda function: function
@@ -301,19 +301,19 @@ def test_destination_model_reads_the_kernels_logsums(ctx, plain, monkeypatch):
         {"b": 0.5},
         submodels={"tour_mode": mode},
     )
-    scored = {}
+    computed = {}
     for name, pairs in (("kernel", 0), ("numpy", 10**9)):
         monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", pairs)
         with np.errstate(all="ignore"):
-            scored[name] = (
+            computed[name] = (
                 dest.bind(ctx, tours).utilities(),
                 sampled.bind(ctx, tours, picks=picks).utilities(),
             )
-    assert np.array_equal(scored["kernel"][0], scored["numpy"][0])
-    assert np.array_equal(scored["kernel"][1], scored["numpy"][1])
+    assert np.array_equal(computed["kernel"][0], computed["numpy"][0])
+    assert np.array_equal(computed["kernel"][1], computed["numpy"][1])
 
 
-def test_a_sample_scores_a_logsum_from_each_drawn_zone_in_the_kernel(ctx, plain, monkeypatch):
+def test_a_sample_computes_a_logsum_from_each_drawn_zone_in_the_kernel(ctx, plain, monkeypatch):
     """logsum_inputs: {tour_mode: {home_zone: alt.zone_id}} (a trip's return leg): the
     sub-model's kernel with the origin varying, the same logsums as one row per pair."""
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
@@ -344,7 +344,7 @@ def test_a_sample_scores_a_logsum_from_each_drawn_zone_in_the_kernel(ctx, plain,
 
 # ---------------------------------------------------------------- rows with their own destination
 def _own_ends(ctx, monkeypatch, mode, kernel_rows, require=False):
-    """The rows a model with logsum_inputs: hands to _logsums_in_blocks, scored both ways."""
+    """The rows a model with logsum_inputs: hands to _logsums_in_blocks, computed both ways."""
     dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
     tours = ctx.table("tours")
     rng = np.random.default_rng(7)
@@ -366,7 +366,7 @@ def _own_ends(ctx, monkeypatch, mode, kernel_rows, require=False):
     return got, n
 
 
-def test_rows_with_their_own_ends_score_in_the_kernel(ctx, plain, monkeypatch):
+def test_rows_with_their_own_ends_compute_in_the_kernel(ctx, plain, monkeypatch):
     """Varying origins, destinations and periods: the kernel's logsums are NumPy's."""
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     got, n = _own_ends(ctx, monkeypatch, mode, kernel_rows=100)  # several blocks, the last one short
@@ -377,7 +377,7 @@ def test_rows_with_their_own_ends_score_in_the_kernel(ctx, plain, monkeypatch):
 
 
 def test_rows_fall_back_to_numpy_when_the_plan_refuses(ctx, plain, monkeypatch):
-    """No kernel for the model: every row is scored in NumPy, the refusal is noted, and
+    """No kernel for the model: every row has its utilities computed in NumPy, the refusal is noted, and
     kernels=require turns it into an error."""
     refusing = _model(["is_a * p.b * dp.dist", "is_z * p.b"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
     got, n = _own_ends(ctx, monkeypatch, refusing, kernel_rows=100)
@@ -513,7 +513,7 @@ def _binds(model, ctx, choosers=None):
         bound = engine.BoundModel(
             model, ctx, ctx.table("tours") if choosers is None else choosers, build=False, terms=terms
         )
-        bound._score()
+        bound._compute_utilities()
         out.append(bound)
     return out
 
@@ -546,8 +546,8 @@ def test_a_nested_mode_choice_gets_the_engines_utilities_from_the_kernel(ctx, ro
     numpy_, kernel = _binds(mode, ctx)
     assert (~numpy_.avail).any() and numpy_.avail.any()
     with kernel_report.collecting() as report:
-        scored = engine.BoundModel(mode, ctx, ctx.table("tours"), build=False, terms=False)
-        scored._score()
+        fresh = engine.BoundModel(mode, ctx, ctx.table("tours"), build=False, terms=False)
+        fresh._compute_utilities()
     assert report.kernel == {"tour_mode": numpy_.n * numpy_.J} and not report.numpy
     _same(numpy_, kernel)
 
@@ -577,14 +577,14 @@ def test_no_od_at_all_is_planned(ctx, rows):
 
 
 def test_a_plain_model_is_not_worth_a_kernel(ctx, rows, monkeypatch):
-    """Few terms and no skims: NumPy scores it, which is not a refusal, even under kernels=require."""
+    """Few terms and no skims: NumPy computes it, which is not a refusal, even under kernels=require."""
     monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 20)
     plain_model = _model(["is_a * p.b * chooser.x", "is_z * p.b * 0.5"], od={}, **A_Z)
     heavy = compile_model(load_spec(SPECS / "tour_mode.yaml"))  # 40 terms and 12 skims
     assert not logsum_plan.worth_a_row_kernel(plan_logsums(plain_model.spec))
     assert logsum_plan.worth_a_row_kernel(plan_logsums(heavy.spec))
     with kernel_report.collecting(require=True) as report:
-        engine.BoundModel(plain_model, ctx, ctx.table("tours"), build=False, terms=False)._score()
+        engine.BoundModel(plain_model, ctx, ctx.table("tours"), build=False, terms=False)._compute_utilities()
     assert not report.kernel and not report.numpy and not report.why  # said nothing: it never had a kernel
 
 
@@ -619,11 +619,11 @@ def test_a_model_the_plan_refuses_is_scored_in_numpy_and_says_so(ctx, rows):
     m = _model(["is_a * p.b * dp.dist", "is_z * p.b"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
     with kernel_report.collecting() as report:
         bound = engine.BoundModel(m, ctx, ctx.table("tours"), build=False, terms=False)
-        bound._score()
+        bound._compute_utilities()
     assert "dp.dist" in report.why["m"] and not report.kernel
     with pytest.raises(kernel_report.KernelRefused):
         with kernel_report.collecting(require=True):
-            engine.BoundModel(m, ctx, ctx.table("tours"), build=False, terms=False)._score()
+            engine.BoundModel(m, ctx, ctx.table("tours"), build=False, terms=False)._compute_utilities()
 
 
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])
@@ -636,18 +636,18 @@ def test_choices_do_not_change_when_a_mode_choice_scores_in_the_kernel(ctx, rows
     assert on.equals(off)
 
 
-def test_a_kernel_bind_with_no_terms_still_cannot_be_rescored(ctx, rows):
+def test_a_kernel_bind_with_no_terms_still_cannot_be_recomputed(ctx, rows):
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     _, kernel = _binds(mode, ctx)
     with pytest.raises(Exception, match="terms=False"):
-        kernel.rescored(mode, set())
+        kernel.recomputed(mode, set())
 
 
 def test_the_logsums_and_the_utilities_are_one_function():
     """One compile serves a mode choice that is a model and a logsum sub-model."""
     tree = ast.parse(logsum_numba.source(plan_logsums(load_spec(SPECS / "tour_mode.yaml"))))
     names = [f.name for f in tree.body if isinstance(f, ast.FunctionDef)]
-    assert names[-1] == "score" and len([n for n in names if n.startswith("alt")]) == 4 and len(names) == 5
+    assert names[-1] == "compute" and len([n for n in names if n.startswith("alt")]) == 4 and len(names) == 5
 
 
 @pytest.mark.slow
@@ -665,5 +665,5 @@ def test_compiled_utilities_match_the_engine(ctx, monkeypatch, tmp_path):
     assert (~kernel.avail).any()
     _same(numpy_, kernel)
     kernel_rows = engine.BoundModel(mode, ctx, ctx.table("tours"), build=False, terms=False)
-    kernel_rows._score()  # a second bind: the compiled kernel is found, not compiled again
+    kernel_rows._compute_utilities()  # a second bind: the compiled kernel is found, not compiled again
     assert len(list((tmp_path / "kernels").glob("choicegraph_kernel_*.py"))) == 1

@@ -1,4 +1,4 @@
-"""Draw a sample of small zones without scoring each of them for each chooser.
+"""Draw a sample of small zones without computing utilities for each of them for each chooser.
 
 When every term of the sample model reads either skims between large zones or columns of
 the destination, and never both, the utility of small zone j in large zone T is
@@ -143,7 +143,7 @@ def _utilities(parts: Split, sampler, main, rows, first, order, prices, segment)
     by_large.alt_ids, by_large.J = main.alt_ids[first], len(first)
     with np.errstate(invalid="ignore", divide="ignore"):
         A, open_large = total(by_large, parts.large, parts.large_available, len(first))
-    # the choosers who share every value the small-zone terms read score zones alike
+    # the choosers who share every value the small-zone terms read get the same utilities for every zone
     refs: set[Ref] = set()
     for coef, expr in parts.small:
         refs |= expr.refs | (sampler.spec.effective[coef].refs if coef is not None else frozenset())

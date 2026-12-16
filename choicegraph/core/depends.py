@@ -120,6 +120,41 @@ def stored(decl: Declarations, names: Names) -> Names:
     return out
 
 
+def later_reads(decl: Declarations, steps: list[Touched]) -> list[frozenset[tuple[str, str]]]:
+    """The derived columns that steps[k:] read by name, for every k (and the empty set at
+    len(steps)): (entity, column) pairs, including the derived columns a read one passes
+    through. A table read whole (ALL) names none of its derived columns."""
+    out = [frozenset[tuple[str, str]]()] * (len(steps) + 1)
+    for k in reversed(range(len(steps))):
+        found = {
+            (entity, name)
+            for entity, name in stored(decl, steps[k].reads)
+            if entity in decl.entities and name in decl.entities[entity].derived
+        }
+        out[k] = out[k + 1] | found
+    return out
+
+
+def derived_by_entity(decl: Declarations, step: Touched) -> dict[str, frozenset[str]]:
+    """The derived columns `step` reads by name, the columns they are worked out from
+    included, by entity."""
+    out: dict[str, set[str]] = {}
+    for entity, name in stored(decl, step.reads):
+        if entity in decl.entities and name in decl.entities[entity].derived:
+            out.setdefault(entity, set()).add(name)
+    return {e: frozenset(cols) for e, cols in out.items()}
+
+
+def whole_reads(decl: Declarations, step: Touched) -> frozenset[tuple[str, str]]:
+    """Every derived column of the tables that `step` reads whole (ALL)."""
+    return frozenset(
+        (entity, d)
+        for entity, name in step.reads
+        if name == ALL and entity in decl.entities
+        for d in decl.entities[entity].derived
+    )
+
+
 def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str, list[str]]:
     """What steps[at] reads that a step after it in the run order writes: label -> the steps.
     Skims, measures, matrices and the log are left out (a loop reads the last iteration's of

@@ -277,7 +277,7 @@ models:
     description: >
       Each tour's park and ride lot (ActivitySim's park_and_ride_lot_choice), among the
       zones with park and ride spaces. The project's spec makes each zone the via zone
-      (od: via: alt), scores the legs through it (ov. vd. dv. vo.), keeps the zones with
+      (od: via: alt), computes utilities for the legs through it (ov. vd. dv. vo.), keeps the zones with
       spaces in its availability (LANDUSE_PNR_SPACES_COLUMN) and says which tours choose
       in its filter (CHOOSER_FILTER_EXPR, or the destination's
       LANDUSE_COL_FOR_PNR_ELIGIBLE_DEST column through prepare:). Sets the tours'
@@ -419,9 +419,9 @@ models:
       trip_departure_choice, the second stage after trip_scheduling_choice). The first
       trip out leaves at the tour's start and the last trip out when the hours out are
       spent; the first trip back leaves when the hours back begin and the last at the
-      tour's end. The spec scores each trip in between for every number of hours at the
+      tour's end. The spec computes utilities for each trip in between for every number of hours at the
       stop before it; each leg chooses how to split its hours among its stops, a pattern
-      scored by the sum of its trips' utilities, and each trip leaves when the stops
+      computed as the sum of its trips' utilities, and each trip leaves when the stops
       before it on the leg are done.
     choosers: trips
     kind: leg_departures
@@ -436,7 +436,7 @@ models:
   parking_location_choice:
     description: >
       Where each drive trip parks (ActivitySim's parking_location), among the parking
-      zones. The project's spec makes each zone the via zone (od: via: alt), scores the
+      zones. The project's spec makes each zone the via zone (od: via: alt), computes utilities for the
       legs to it from the trip's origin and on to its destination (ov. vd.), keeps the
       parking zones in its availability (ALTERNATIVE_FILTER_COLUMN_NAME), says which
       trips choose in its filter (CHOOSER_FILTER_COLUMN_NAME) and gives each segment its

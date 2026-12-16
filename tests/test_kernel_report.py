@@ -1,4 +1,4 @@
-"""Which engine scored what (kernel_report): the counts and reasons a run keeps for each
+"""Which engine computed what (kernel_report): the counts and reasons a run keeps for each
 step, `kernels=require`, and `lint` naming the sub-models that have no kernel plan. The
 kernels run as plain Python here (the `plain` fixture), which gives the same numbers."""
 
@@ -26,7 +26,7 @@ def _refused_model():
     return _model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
 
 
-def _score(m, ctx):
+def _compute_utilities(m, ctx):
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
     return m.kernel_logsums(ctx, tours, row, zone_ids, zone), len(row)
@@ -34,15 +34,15 @@ def _score(m, ctx):
 
 def test_outside_a_step_nothing_is_counted_or_required(ctx, plain):
     m = _refused_model()
-    assert _score(m, ctx)[0] is None
-    kernel_report.scored("m", 10, kernel=True)
+    assert _compute_utilities(m, ctx)[0] is None
+    kernel_report.computed("m", 10, kernel=True)
     assert not kernel_report.required()
 
 
 def test_a_model_with_a_plan_counts_its_rows_as_kernel(ctx, plain):
     m = _model(["is_a * p.b * od.dist"], **A_Z)
     with kernel_report.collecting() as report:
-        got, n = _score(m, ctx)
+        got, n = _compute_utilities(m, ctx)
     assert got is not None
     assert report.row() == {"engine": "kernel", "kernel_pairs": n, "numpy_pairs": 0, "kernel_note": None}
 
@@ -50,8 +50,8 @@ def test_a_model_with_a_plan_counts_its_rows_as_kernel(ctx, plain):
 def test_a_refused_model_keeps_the_reason(ctx, plain):
     m = _refused_model()
     with kernel_report.collecting() as report:
-        assert _score(m, ctx)[0] is None
-        kernel_report.scored("m", 7, kernel=False)  # what the caller does next
+        assert _compute_utilities(m, ctx)[0] is None
+        kernel_report.computed("m", 7, kernel=False)  # what the caller does next
     row = report.row()
     assert row["engine"] == "numpy" and row["numpy_pairs"] == 7 and row["kernel_pairs"] == 0
     assert row["kernel_note"].startswith("m: ") and "kernel" in row["kernel_note"]
@@ -61,25 +61,25 @@ def test_require_turns_a_refusal_into_an_error(ctx, plain):
     m = _refused_model()
     with kernel_report.collecting(require=True):
         with pytest.raises(kernel_report.KernelRefused, match=r"m: no kernel \(.*kernel.*\); .*kernels=require"):
-            _score(m, ctx)
+            _compute_utilities(m, ctx)
 
 
 def test_engine_is_mixed_only_when_a_bind_was_refused():
-    """Rows NumPy scored because there were too few to pay are counted but do not change the label."""
+    """Rows NumPy computed because there were too few to pay are counted but do not change the label."""
     with kernel_report.collecting() as report:
-        assert report.row()["engine"] is None  # nothing scored
-        kernel_report.scored("a", 5, kernel=True)
-        kernel_report.scored("b", 3, kernel=False)  # a small bind, or a probe: no refusal
-        kernel_report.scored("b", 0, kernel=False)
+        assert report.row()["engine"] is None  # nothing computed
+        kernel_report.computed("a", 5, kernel=True)
+        kernel_report.computed("b", 3, kernel=False)  # a small bind, or a probe: no refusal
+        kernel_report.computed("b", 0, kernel=False)
         assert report.row()["engine"] == "kernel" and report.row()["numpy_pairs"] == 3
         kernel_report.refused("c", "no plan")
-        kernel_report.scored("c", 4, kernel=False)
+        kernel_report.computed("c", 4, kernel=False)
     assert report.row()["engine"] == "mixed" and report.row()["kernel_note"] == "c: no plan"
 
 
 def test_engine_is_numpy_when_no_kernel_ran():
     with kernel_report.collecting() as report:
-        kernel_report.scored("b", 3, kernel=False)
+        kernel_report.computed("b", 3, kernel=False)
     assert report.row()["engine"] == "numpy" and report.row()["kernel_note"] is None
 
 
@@ -101,7 +101,7 @@ def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatc
     # logsum.X as a value NumPy hands the kernel (a given): not a refusal, so the label is kernel
     assert dest["engine"] == "kernel" and dest["kernel_pairs"] > 0
     assert dest["kernel_note"] == "tour_destination: given logsum.tour_mode"
-    assert steps.filter(name="tour_mode")["engine"].to_list() == [None]  # it scores no sub-model
+    assert steps.filter(name="tour_mode")["engine"].to_list() == [None]  # it computes utilities for no sub-model
     assert steps.filter(name="make_tours")["engine"].to_list() == [None]
     table = [r.getMessage() for r in caplog.records if r.getMessage().startswith("    ")]
     assert table[0].rstrip().endswith("engine")

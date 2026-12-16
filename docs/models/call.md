@@ -1,6 +1,6 @@
 # Calling one model
 
-`cg.model(name)` scores one model on the tables as they stand, with nothing drawn,
+`cg.model(name)` computes utilities for one model on the tables as they stand, with nothing drawn,
 logged or written. It gives the utilities, probabilities, logsums and shares a run
 would have used, without running the rest of the chain.
 
@@ -30,7 +30,7 @@ sees the tables the step saw. Called again with a later step it carries on from 
 
 Inside a demand and supply loop the loop runs to its end, and the tables, the skims and
 the averaged matrices of its last iteration are put back as that iteration found them
-before the step: the call scores what the final choices saw. A project stopped inside a
+before the step: the call computes utilities for what the final choices saw. A project stopped inside a
 loop cannot go on to another step; open it again.
 
 ## Which models
@@ -48,7 +48,7 @@ with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and
 
 ### Destination models
 
-`cg.model(name, sample=)` says which zones a destination model scores: `"all"` (the
+`cg.model(name, sample=)` says which zones a destination model computes utilities for: `"all"` (the
 default) every zone, `"run"` the sample the run draws for it (the same draws, since they
 are keyed by chooser), or a number to draw that many with the spec's sample model. A
 destination model is the case where choosers times zones is large, so a call on every
@@ -62,7 +62,7 @@ project sets one), whatever the number of choosers:
 
 ![Chunks of choosers over every zone](call-destination.svg)
 
-A choice among entities (`chooser:`, `alternatives:`) is scored on the same tables the run
+A choice among entities (`chooser:`, `alternatives:`) has its utilities computed on the same tables the run
 reads, with the capacity constants the balance finds on them, so the utilities include the
 shadow price or the price premium the run would settle on. Shadow prices of the
 `location` kind (ActivitySim school and work location) come with model kinds.
@@ -73,36 +73,36 @@ A step whose spec the project owns but whose code an extension runs (`kind:`) is
 when the kind says it is one plain choice per chooser underneath (`Kind(plain=True)`). Four of
 ActivitySim's are:
 
-| kind | what the call scores |
+| kind | what the call computes |
 |---|---|
 | `activitysim.start_end` | the `<start>_<end>` choice; writing the tours' hours is left out |
 | `activitysim.mode` | the tour mode choice on the tours as they stand; with `pnr:` a note says the lots are those the tables hold, not the rounds that moved tours off full lots |
 | `activitysim.location` | the destination choice, with the shadow prices the run settled on |
 | `activitysim.generation` | the frequency choice (mandatory, non-mandatory, joint tour frequency): its probabilities and shares; the tour rows the step makes are left out and the world is not touched |
 
-`shadow=` says which prices a call on a `location` step scores with: `"run"` (the default)
+`shadow=` says which prices a call on a `location` step computes utilities with: `"run"` (the default)
 the prices the run saved, in `result.shadow` or `shadow_prices/<model>_<year>.parquet` of a
 loaded run; `None` none; or a `choicegraph.shadow.ShadowPrices` of your own. With the ctramp
 and daysim methods every chooser's last choice used the final prices, so the call's
 probabilities equal the logged ones. With the simulation method the choosers who moved
-chose again on streams of their own, so the call scores each on the first sample and says
+chose again on streams of their own, so the call computes utilities for each on the first sample and says
 so. A project stopped before the step has no prices yet and says that too. Any other step
 given `shadow=` is an error.
 
-![Which steps a call scores](call-kinds.svg)
+![Which steps a call computes](call-kinds.svg)
 
-A kind with a hook, `Kind(scores=hook)`, supplies what the call binds beyond the spec: the
+A kind with a hook, `Kind(call_inputs=hook)`, supplies what the call binds beyond the spec: the
 hook gets the call and the `shadow=` argument, and returns `{"shadow": prices}` or `{}`.
 
 Kinds that make the rows they choose among or draw in rounds (participation, stops,
 departures, leg departures, allocation by occupancy, origin-destination pairs) still raise the
-"no single-model scoring yet" error; stops, departures and leg departures wait until calibration needs them.
+"cannot be called on its own yet" error; stops, departures and leg departures wait until calibration needs them.
 
 ### Models that choose in rounds
 
 A scheduling model (`sequence:` with a `timetable:`: tour start and end, joint tours,
 at-work subtours) chooses round by round, and each round sees the windows and the last
-choice the rounds before filled. So its rounds cannot be scored one at a time from the
+choice the rounds before filled. So its rounds cannot have its utilities computed one at a time from the
 tables. A call runs the step's own round loop on a copy of the windows and chains, takes
 each round's bound model, reads what was asked of it (utilities, probabilities, shares,
 logsums, terms) and lets it go. The project's windows, chains, tables and choice log are
@@ -113,7 +113,7 @@ not touched, and calling twice gives the same answer.
 - **The step must have run**, so the log holds its choices (a finished run, a loaded one, or a live project that has run past the step). The windows hold every step's choices, so they
   are first set back to what the steps of the year before this one left, by putting their
   logged choices into empty windows (and chains), and each round then takes the logged
-  choice. `with_coefficients` scores the run's own history under other coefficients, which
+  choice. `with_coefficients` computes utilities for the run's own history under other coefficients, which
   is what calibrating one model needs: a second tour has no chance on hours its logged first
   tour fills. A project stopped before the step (`run_until`) is refused with a message that says so; drawing
   the earlier rounds on scratch state is not built.
@@ -123,14 +123,14 @@ not touched, and calling twice gives the same answer.
   keeping it for the next, and puts the tables back. A kept column that the input data held before the
   step is emptied too, not restored to what it held. `choosers` are the rows as the run ended, without the
   `prepare:` columns, which each round makes afresh.
-- Each call replays the rounds again: nothing is kept for re-scoring (`kept_mb` is 0), so a
+- Each call replays the rounds again: nothing is kept for recomputing (`kept_mb` is 0), so a
   `with_coefficients` costs a replay. A round's cells are in memory one round (or chunk) at a time.
 - A forced choice of a sampled destination model would need to be in the sample the run drew;
   rounds with `alternatives_from` a table of start and end hours are not sampled.
 
 ## Changing coefficients
 
-`m.with_coefficients(changes)` gives a new call with other coefficients, scored again
+`m.with_coefficients(changes)` gives a new call with other coefficients, computed again
 without reading the tables or skims again. A calibration loop calls it hundreds of times.
 
 ```python
@@ -150,12 +150,12 @@ tables) and redoes only what reads a changed coefficient: the effective coeffici
 the nest scales, a term that has a parameter inside it (a Box-Cox lambda), the sums and
 the probabilities. The result is bit for bit what a fresh run on the edited CSV gives.
 
-![A coefficient change redoes only the cheap part](call-rescore.svg)
+![A coefficient change redoes only the cheap part](call-recompute.svg)
 
 `m.kept_mb` says how much is kept. When keeping it would pass the step's `chunk_mb`, the
 new call binds afresh instead; it is slower but gives the same numbers. A change that fills
 a blank cell (a term the CSV left out) also binds afresh, as it changes the terms.
-Only models with named alternatives and no other models to read are rescored this way. A
+Only models with named alternatives and no other models to read are recomputed this way. A
 destination model, a choice among entities or a model that reads a logsum binds afresh on
 each change (chunk by chunk, so it holds one chunk), and keeps nothing.
 
@@ -191,7 +191,7 @@ A micro run draws one alternative per chooser, so the count an alternative gets 
 group is a sum of independent draws, with variance the sum of weight² × p × (1 − p). `z`
 is the simulated share minus the analytic one, over that spread: about 1 in size for a
 healthy run, rarely past 3 in a table of a few hundred rows. A large `z` means the draws and
-the probabilities disagree, or the tables the call scores are not those the model saw (a
+the probabilities disagree, or the tables the call computes utilities for are not those the model saw (a
 finished run warns when a later step rewrote a column the model reads). A fractional run
 logs the probabilities, so its `z` is 0.
 
@@ -225,7 +225,7 @@ data adapter when that builds them in memory.
 A **finished run** holds the tables as the year ended, so the call does three things to
 get the model's own view back:
 
-- it scores only the rows the choice log holds for that model and year, not rows made
+- it computes utilities for only the rows the choice log holds for that model and year, not rows made
   since;
 - it reads the skim version the log says the model read (a loop's last iteration sees the
   version before it), and says so if that version is no longer on disk;

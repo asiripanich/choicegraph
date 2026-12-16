@@ -8,7 +8,7 @@ read the origin with `orig.x`, the origin-destination skims with `od.x` and the 
 mode logsum from that origin; each tour then chooses among every (origin, destination)
 pair. With `sample:` the pairs are sampled as ActivitySim does: the sample model is run
 for every origin, each tour draws sample.size pairs from all of them at once, and the
-model scores the drawn pairs only, each with the correction for how often it was drawn.
+model computes utilities for the drawn pairs only, each with the correction for how often it was drawn.
 
 The origins are the zones where the zones column `origins` is true or above 0 (SANDAG's
 ORIG_FILTER, original_MAZ > 0, as a zones column). The choice sets the tours' links
@@ -168,8 +168,8 @@ def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:
     """Each tour's household to its tour's origin; a household's first tour decides."""
     decl = step.project.declarations
     snap = step.snapshot
-    tours = snap.table("tours").select(pl.col(decl.entities["tours"].key).alias("tour"), "person")
-    persons = snap.table("persons").select(pl.col(decl.entities["persons"].key).alias("person"), "household")
+    tours = snap.columns("tours", set()).select(pl.col(decl.entities["tours"].key).alias("tour"), "person")
+    persons = snap.columns("persons", set()).select(pl.col(decl.entities["persons"].key).alias("person"), "household")
     first = (
         pl.DataFrame({"tour": tour_ids, "zone": origin})
         .join(tours, on="tour", how="left")

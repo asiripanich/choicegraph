@@ -65,7 +65,7 @@ def test_a_call_leaves_no_trace(done):
 
 def test_the_runs_history_stands_when_the_coefficients_change(done):
     # person 1's work tours 10 and 11 are logged; a call with other coefficients still sees tour 10's hours
-    # filled when it scores tour 11, so tour 11 has no chance of an hour in the middle of tour 10
+    # filled when it computes utilities for tour 11, so tour 11 has no chance of an hour in the middle of tour 10
     t = pl.concat([done.log.choices("work_schedule", 2025)]).filter(pl.col("key") == 10)
     m = done.model("work_schedule").with_coefficients({"b_dur": -0.4})
     alts = done.compiled(next(s for _, s, mm in done.models() if mm.name == "work_schedule"))[0].alternatives_table

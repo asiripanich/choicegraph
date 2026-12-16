@@ -73,7 +73,7 @@ choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small 
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 choicegraph/extensions/demography/                   # household dynamics: partner match, separation, leaving home; households.py holds the moves
 choicegraph/extensions/demography/projects/toy/      # starter project on a made-up population
-docs/                                                # Sphinx site: concepts/, models/, api/, extensions/, cli.md, skims.md
+docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: travel_loop, mtc_loop and urban
 examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop (needs data and a download; the docs quickstart runs it)
 examples/travel_loop/                                # one year of travel with a demand and supply loop; the docs lead with it

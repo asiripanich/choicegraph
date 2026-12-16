@@ -1,5 +1,5 @@
 """sample: with two zone levels: the draws come from the large zones first, and are the ones
-the sample model gives when it scores every small zone (the same model on skims copied out)."""
+the sample model gives when it computes utilities for every small zone (the same model on skims copied out)."""
 
 import numpy as np
 import polars as pl
@@ -100,7 +100,7 @@ def same(two, full):
     assert np.allclose(two.logsums(), full.logsums(), rtol=1e-12)
 
 
-def test_it_draws_what_scoring_every_small_zone_draws(skims):
+def test_it_draws_what_computing_every_small_zone_draws(skims):
     two, full = both(place(), skims)
     same(two, full)
     assert two.utilities().shape == (80, 5)  # the main model never holds all 24 zones
@@ -120,7 +120,7 @@ def test_availability_and_cap_at_available(skims):
         both(place(sampler=nowhere), skims)
 
 
-@pytest.mark.filterwarnings("ignore:divide by zero")  # scoring every small zone warns
+@pytest.mark.filterwarnings("ignore:divide by zero")  # computing utilities for every small zone warns
 def test_a_zone_worth_minus_infinity_counts_as_available(skims):
     # log of no jobs is never drawn, but the cap counts what availability: allows
     sampler = spec("place_sample", ["log(max(dest.jobs - 15, 0))", *DIST])
@@ -174,7 +174,7 @@ def test_large_zones_apart_in_the_table_are_drawn_as_often(skims):
     assert np.allclose(bound.pick_prob[:, 0], want[bound.drawn[:, 0]], rtol=1e-12)
 
 
-def test_a_sample_model_that_does_not_split_scores_every_zone(skims):
+def test_a_sample_model_that_does_not_split_computes_every_zone(skims):
     mixed = spec("place_sample", ["log(1 + dest.jobs / od.DIST)", *DIST])
     with pytest.warns(UserWarning, match="mixes od.DIST with dest.jobs"):
         two, full = both(place(sampler=mixed), skims)

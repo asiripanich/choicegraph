@@ -89,6 +89,27 @@ a skim named by it, is written as an attribute.
 - `availability:` conditions, `derived:` names and `prepare:` formulas are single
   expressions, not lists.
 
+When a chooser has no available alternative, the run stops and says why: each clause of
+the availability (the conditions joined by `and`) is worked out on its own for the
+choosers that fail, and the error lists the clauses that matter most, for example
+`tt.fits leaves 0 of 190; the other clauses together leave 6`, with up to five chooser
+ids and their households. Every stranded chooser and clause is written to
+`<run folder>/no_alternative/<model>.parquet`.
+
+To go on without them, set `skip_failed_households:` in `project.yaml`, or
+`--option skip_failed_households=0.01%` for one run. It is `none` (stop, the default), a
+number of households (`10`) or a share of the households by weight (`0.01%`; on a small
+test a share rounds to 0, so use a count). A household with a chooser that has no
+available alternative is then left out of that step, and out of every table from then on
+(its persons, tours, trips and the rest). Each is written to `<run folder>/skipped_households.parquet`:
+the household, the model and chooser, the clauses that left nothing, and a command that
+runs the household alone. A run that would skip more than the limit stops with the error
+above, checked after every chunk. Nothing is scaled up for the missing households: the
+run's last line and `run.json` say how many were skipped and their share, and a
+comparison of two scenarios should leave out the households either one skipped. The
+skipped households are not a random sample (they have tight schedules), so a share above
+a few hundredths of a percent says the spec needs fixing, not a bigger limit.
+
 Each term is worked out once where it is the same for every alternative, then
 multiplied by each alternative's coefficient. Explain output names a term at each
 alternative as `term @ alternative`: the choice log's reasons, which
@@ -222,14 +243,14 @@ sample model's own preferences then count twice, so the choices no longer match 
 every alternative: use it only to match an ActivitySim model whose spec has no such row. The draws come from the model's own random
 stream, so they depend only on the chooser.
 
-The sample model scores every zone, but once for the choosers it scores alike: those with
+The sample model computes utilities for every zone, but once for the choosers that get the same utilities: those with
 the same value of every chooser column it reads, such as the home zone and the income
 segment. The model itself then holds only the zones each chooser drew, 30 numbers a
 chooser where every zone would be 1,454 on the full MTC region. A sample model that
 reads a column almost every chooser has their own value of (a distance to work, an
-income in dollars) scores almost every chooser, which is as slow as it was before.
+income in dollars) computes utilities for almost every chooser, which is as slow as it was before.
 A run in chunks keeps the sample model's rows from one chunk to the next, up to 128 MB of
-them, so a group is scored once in the run.
+them, so a group has its utilities computed once in the run.
 Results by zone (`attractions()`, `branch()`, `probabilities_frame()`) are spread back
 over every zone.
 
@@ -241,9 +262,9 @@ microseconds a pair on one core, where NumPy took about 6. The kernel is compile
 on a machine (about 10 s for a 21-mode nested logit) and kept in `~/.cache/choicegraph`,
 or the folder `CHOICEGRAPH_CACHE` names, for the user alone (see [install](../install.md)).
 A logsum model the kernel does not cover is
-scored with NumPy as before: one with `alternatives_from:`, a `sample:` or `logsums:`
+computed with NumPy as before: one with `alternatives_from:`, a `sample:` or `logsums:`
 of its own, legs through a third zone (`dp.`, `ov.` and the like), or
-[two zone levels](../two-zone.md). So is a model with fewer than 4,096 pairs to score.
+[two zone levels](../two-zone.md). So is a model with fewer than 4,096 pairs to compute.
 A run says which it was: each model step's row in `steps.csv` has `engine` (`kernel`,
 `numpy` or `mixed`) and, when a kernel was refused, `kernel_note` with the reason;
 `choicegraph lint` lists the models that have no plan, and `--option kernels=require`
@@ -367,7 +388,7 @@ od: {orig: chooser.origin, dest: chooser.destination,
 | `dv.X` | dest | via | back_period |
 | `vo.X` | via | orig | back_period |
 
-`od_back` and `do_out` cover tolls charged in one direction only. `dp` scores the
+`od_back` and `do_out` cover tolls charged in one direction only. `dp` computes utilities for the
 second leg of a detour in stop location choice. The four via legs go through a zone
 on the way, such as a park and ride lot: `via:` in the `od` block is a chooser column
 (the tour's lot, in tour mode choice), or `alt` when each alternative zone is the via

@@ -9,7 +9,7 @@ sees nothing until it asks. `choicegraph run` shows them; a script does the same
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-engine says what scored the step's sub-models, a compiled kernel or NumPy, and steps.csv adds
+engine says what computed the step's sub-models, a compiled kernel or NumPy, and steps.csv adds
 the rows each took and why a kernel was refused (kernel_report.py).
 
 A step still going after WAIT seconds says so once. Every row is also kept, printed or not:
@@ -19,7 +19,9 @@ memory is the run's own: without the parts of files that are in memory, mostly m
 skims that other runs on the machine share. peak is the most the process has held so far and
 counts those too, since the system keeps no peak without them. On macOS, memory can be far too
 high: it counts memory the program has freed and the system keeps for it, unless the run
-starts with MallocLargeCache=0.
+starts with MallocLargeCache=0. On Linux, and probably on macOS, it also counts memory Polars'
+allocator has freed and not yet returned (about a third between steps at 50,000 households);
+benchmarks/memory/ reports what is held. docs/performance.md says how to have it returned.
 """
 
 from __future__ import annotations
@@ -52,8 +54,8 @@ SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "ended": pl.Datetime("ms"),
     "seconds": pl.Float64,
     "rows": pl.Int64,  # choice rows logged; null for a step that makes no choices
-    "engine": pl.String,  # kernel, numpy or mixed: what scored its sub-models; null if nothing was scored
-    "kernel_pairs": pl.Int64,  # rows or chooser x alternative pairs the kernels scored
+    "engine": pl.String,  # kernel, numpy or mixed: what computed its sub-models; null if nothing was computed
+    "kernel_pairs": pl.Int64,  # rows or chooser x alternative pairs the kernels computed
     "numpy_pairs": pl.Int64,  # the same for NumPy: no kernel, or too few rows to pay for one
     "kernel_note": pl.String,  # why a kernel was refused, by model (kernel_report.py)
     "memory_gb": pl.Float64,

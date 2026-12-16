@@ -56,7 +56,7 @@ from numba import njit
 _LOOP = """
 
 @njit(cache=True, nogil=True, error_model="numpy")
-def score(first, last, row, zone, orig, dest, group, R, Z, B, S, out, linear, fixed, avail):
+def compute(first, last, row, zone, orig, dest, group, R, Z, B, S, out, linear, fixed, avail):
     stranded = 0
     rows = avail.shape[0] > 0  # utilities of each chooser into linear, fixed and avail; else a logsum of each pair into out
     for q in range(first, last):
@@ -248,7 +248,7 @@ def _write(path: Path, text: str) -> None:
         raise
 
 
-def _load(text: str, function: str = "score") -> Callable:
+def _load(text: str, function: str = "compute") -> Callable:
     """The function `function` of the kernel source `text`, written to the cache folder and loaded."""
     path = _kernel_path(text)
     name = path.stem
@@ -269,7 +269,7 @@ def _compile_once(compiled: Callable, name: str, model: str, args: tuple) -> tup
     """Make the kernel ready for arrays of these types, once in this process: the seconds
     it took, and whether it had to compile (it was not in Numba's cache). Under the lock of
     the kernel, so that of several processes asking for a new one only the first compiles.
-    A call over no pairs makes Numba compile or load it and scores nothing."""
+    A call over no pairs makes Numba compile or load it and computes no utilities."""
     key = (name, tuple(numba.typeof(a) for a in args))
     if key in _READY or not isinstance(compiled, Dispatcher):  # a plain function: a test's
         return 0.0, False

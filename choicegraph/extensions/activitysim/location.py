@@ -130,7 +130,7 @@ def prices_from(saved: pl.DataFrame, bound: BoundModel) -> ShadowPrices:
     return ShadowPrices(zones, segments, shadow_term(methods[0], values, bound.shadow_target_rows(segments)))
 
 
-def scores(call, shadow):
+def call_inputs(call, shadow):
     """What a call on this step binds besides the spec: the prices the run settled on (the
     last choice of every chooser used them; with the simulation method only those who chose
     last did)."""
@@ -155,19 +155,19 @@ def scores(call, shadow):
     if saved is None or not saved.height:
         call._note(
             f"{name} asks for shadow prices and the run has none for {call.year} yet; "
-            f"it is scored without them (shadow=None says so)"
+            f"it has its utilities computed without them (shadow=None says so)"
         )
         return {}
     if "simulation" in saved["method"].unique().to_list():
         call._note(
             f"{name} used shadow_pricing: simulation, which moves some choosers again on streams of their own; "
-            f"the call scores every chooser on the first sample and the final prices, so it is not their last choice"
+            f"the call computes utilities for every chooser on the first sample and the final prices, so it is not their last choice"
         )
     data, rows, _ = call._prepared
     return {"shadow": prices_from(saved, BoundModel(call.compiled, data, rows, build=False))}
 
 
-KIND = Kind(run=location, plain=True, scores=scores)
+KIND = Kind(run=location, plain=True, call_inputs=call_inputs)
 
 
 def _logsum_at(step, compiled, choosers, final: ChoiceResult, name: str) -> np.ndarray:
