@@ -59,6 +59,7 @@ def write_trip_matrices(step: StepContext) -> None:
         with tempfile.TemporaryDirectory(dir=folder, prefix=".store_") as tmp:
             with SkimStoreWriter(Path(tmp) / "store", zones, dtype="float64", overwrite=True) as w:
                 for cls in stepdef.options["classes"]:
-                    m = od.cells.get((cls, period))
+                    m = od.get((cls, period))  # one dense matrix at a time
                     w.add(cls, period, np.zeros((n, n)) if m is None else m)
+                    del m
             export_omx(Path(tmp) / "store", folder / file, sep="_", mapping=mapping)

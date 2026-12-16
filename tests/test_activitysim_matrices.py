@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from choicegraph.core.matrices import OdMatrices
+from choicegraph.core.matrices import Cells, OdMatrices
 from choicegraph.data import DataError
 from choicegraph.extensions.activitysim.matrices import write_trip_matrices
 
@@ -14,7 +14,7 @@ h5py = pytest.importorskip("h5py")
 
 
 def step(tmp_path: Path, files: dict) -> SimpleNamespace:
-    od = OdMatrices("trips", np.array([10, 20]), {("car", "AM"): np.array([[0.0, 2.0], [0.0, 0.0]])})
+    od = OdMatrices("trips", np.array([10, 20]), {("car", "AM"): Cells(np.array([1]), np.array([2.0]))})
     od_step = SimpleNamespace(kind="od_matrices", target="trips", options={"classes": {"car": {}, "walk": {}}})
     project = SimpleNamespace(
         run_dir=tmp_path,
