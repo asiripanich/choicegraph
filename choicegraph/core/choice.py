@@ -133,7 +133,8 @@ class EntityChoice:
                     alt.add(r.name)
                 else:
                     other.add(str(r))
-            chooser |= {m.at for m in self.match.measures}
+            chooser |= {m.at for m in self.match.measures} | set(self.match.by)  # by: splits both sides
+            alt |= set(self.match.by)
             measures += self.match.measures
         alt |= {m.at for m in self.measures}
         return {"alternatives": alt, "chooser": chooser, "other": other, "measures": {m.measure for m in measures}}

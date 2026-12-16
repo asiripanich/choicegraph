@@ -58,8 +58,8 @@ test to about 10% above its new figures.
   which counts a shared buffer in every column that uses it.
 - **python**: `sys.getsizeof` of the Python objects around them. Small, and not in the
   inventory total.
-- **DIGEST**: height and a row hash of households, persons, tours and trips at the end.
-  A storage or bookkeeping change must leave it as it was.
+- **DIGEST**: height and a row hash of households, persons, tours and trips at the end, with
+  the columns sorted by name. A storage or bookkeeping change must leave it as it was.
 
 The holders: `world.rows` (stored rows), `world.links`, `world.derived` (the derived column
 cache), `snapshot.*` (the per-year view of the tables), `project.results`,
@@ -70,8 +70,12 @@ and `other` (extra tables, timetables, chains and the rest).
 
 Main at `cc4f847`, 50,000 households of the 100,000 sample, seed 0, on the cloud machine:
 
-- DIGEST: households `[50000, "13006677151964084722"]`, persons `[130982, "12676513050828733626"]`,
-  tours `[189173, "8741661332789982577"]`, trips `[474097, "8247103753770120427"]`
+- DIGEST (columns sorted by name, so the order of derived columns does not matter):
+  households `[50000, "4984742266518128614"]`, persons `[130982, "6691411853843998949"]`,
+  tours `[189173, "11945092204237107053"]`, trips `[474097, "2900493689511744641"]`.
+  Main at `ccaf4ba` gives the same. The first digest, with columns in table order
+  (households `13006677151964084722`, persons `12676513050828733626`, tours
+  `8741661332789982577`, trips `8247103753770120427`), differs from this one only by that order.
 - All steps 166 to 170 s. Own memory at trip_modes 1.18 to 1.29 GB, at the end 2.8 GB.
 
 | Held at the end | MB |

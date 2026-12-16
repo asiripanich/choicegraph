@@ -518,6 +518,36 @@ class World:
         return out
 
 
+def relations_of(decl: Declarations, chooser: str) -> dict[str, tuple[str, str]]:
+    """Spec namespaces reachable from a chooser through one-target links: namespace -> (the
+    entity it reaches, the path of links to it).
+
+    Each link is a namespace (person.age from tours) and so is the target
+    entity's alias where it has one; further hops chain (hh = person.household).
+    """
+    out: dict[str, tuple[str, str]] = {}
+    frontier: list[tuple[str, str | None]] = [(chooser, None)]  # (entity, namespace that reaches it)
+    seen = {chooser}
+    while frontier:
+        nxt: list[tuple[str, str | None]] = []
+        for entity, via in frontier:
+            for link in decl.one_links(entity):
+                key = link.name if via is None else f"{via}.{link.name}"
+                target = link.target
+                names = [link.name]
+                alias = decl.entities[target].alias
+                if alias:
+                    names.append(alias)
+                for ns in names:
+                    if ns not in out and ns not in _RESERVED:
+                        out[ns] = (target, key)
+                if target not in seen:
+                    seen.add(target)
+                    nxt.append((target, names[-1] if names[-1] in out and out[names[-1]][1] == key else link.name))
+        frontier = nxt
+    return out
+
+
 @dataclass
 class Snapshot:
     world: World
@@ -726,33 +756,8 @@ class Snapshot:
 
     # ---------------------------------------------------------------- engine view
     def relations(self, chooser: str) -> dict[str, tuple[str, str]]:
-        """Spec namespaces reachable from a chooser through one-target links.
-
-        Each link is a namespace (person.age from tours) and so is the target
-        entity's alias where it has one; further hops chain (hh = person.household).
-        """
-        decl = self.world.decl
-        out: dict[str, tuple[str, str]] = {}
-        frontier: list[tuple[str, str | None]] = [(chooser, None)]  # (entity, namespace that reaches it)
-        seen = {chooser}
-        while frontier:
-            nxt: list[tuple[str, str | None]] = []
-            for entity, via in frontier:
-                for link in decl.one_links(entity):
-                    key = link.name if via is None else f"{via}.{link.name}"
-                    target = link.target
-                    names = [link.name]
-                    alias = decl.entities[target].alias
-                    if alias:
-                        names.append(alias)
-                    for ns in names:
-                        if ns not in out and ns not in _RESERVED:
-                            out[ns] = (target, key)
-                    if target not in seen:
-                        seen.add(target)
-                        nxt.append((target, names[-1] if names[-1] in out and out[names[-1]][1] == key else link.name))
-            frontier = nxt
-        return out
+        """Spec namespaces reachable from a chooser through one-target links (see `relations_of`)."""
+        return relations_of(self.world.decl, chooser)
 
     def context(
         self,

@@ -37,6 +37,7 @@ import contextlib
 import importlib.util
 import inspect
 import json
+import re
 import shutil
 import tempfile
 from dataclasses import dataclass, field, replace
@@ -102,6 +103,7 @@ from .summaries import compute
 
 if TYPE_CHECKING:
     from .call import ModelCall
+    from .graph import SystemGraph
 
 KINDS = ("micro", "fractional")
 SAVED_RUN_OPTION = "outputs.saved_run"  # the run option that sets outputs: saved_run: for one run
@@ -309,6 +311,9 @@ class Project:
         self.results: dict[tuple[int, str], ChoiceSummary] = {}
         self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
+        self._graph: SystemGraph | None = None  # describe() of this project, made when first needed
+        self._places: dict[str, int] | None = None  # step id -> its place in the run order ({}: no clean describe)
+        self._named: list[dict[str, frozenset[str]]] = []  # entity -> derived columns each step reads by name
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
         self._checkpoints: Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
         self._carried_shadow: Path | None = None  # a resumed checkpoint's shadow_prices/, kept in what is saved next
@@ -333,6 +338,71 @@ class Project:
             options = {**decl.options, **data_options}
             _load_function(decl.root, decl.data)(self.world, decl.base_year, packages=self.packages, **options)
             check_inputs(self.world, decl.base_year)
+
+    # ---------------------------------------------------------------- the described system
+    @property
+    def graph(self) -> "SystemGraph":
+        """What `describe` reads of this project without loading data: the steps in run order
+        and what each reads and writes. Made once; the CLI hands over the one its lint made."""
+        if self._graph is None:
+            from .graph import describe  # here to avoid an import cycle
+
+            self._graph = describe(self.decl.root, self.packages, self.options)
+        return self._graph
+
+    @graph.setter
+    def graph(self, graph: "SystemGraph") -> None:
+        self._graph, self._places = graph, None
+
+    def _plan(self) -> bool:
+        """Work out, once, from the described system what each step reads: False (and nothing
+        planned) when the project does not describe cleanly, so every column is worked out and kept."""
+        if self._places is None:
+            try:
+                g = self.graph
+            except (SpecError, DataError, OSError, KeyError, ValueError):
+                g = None
+            if g is None or g.problems:
+                self._places = {}
+            else:
+                from .depends import derived_by_entity
+
+                decl = self.declarations
+                self._places = {t.step: k for k, t in enumerate(g.touched)}
+                self._named = [derived_by_entity(decl, t) for t in g.touched]
+        return bool(self._places)
+
+    def _place(self, pkg: PackageDecl, step: StepDecl | int) -> int | None:
+        """Where a step of the package stands in the run order of the described system."""
+        i = step if isinstance(step, int) else next((k for k, s in enumerate(pkg.steps) if s is step), None)
+        if i is None or not self._plan() or self._places is None:
+            return None
+        return self._places.get(f"s:{pkg.name}:{i}")
+
+    def named_columns(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str]] | None:
+        """The derived columns of each entity that a model step reads by name, the columns
+        they are worked out from included (entity -> columns); the tables the step is given
+        hold these and no others. None (every column) when the project does not describe cleanly."""
+        at = self._place(pkg, step)
+        return None if at is None else self._named[at]
+
+    def _left_out(self, pkg: PackageDecl, step: StepDecl, exc: Exception) -> Exception:
+        """A model step is given the derived columns describe lists for it. When it then lacks one,
+        say so, naming the step, the table and the column, instead of a bare missing column:
+        a column that describe does not list is a gap in what the spec, kind or hook declares."""
+        named = self.named_columns(pkg, step)
+        if named is None:
+            return exc
+        text = str(exc)
+        for entity, e in self.declarations.entities.items():
+            for d in e.derived:
+                if d not in named.get(entity, ()) and re.search(rf"[\"']{re.escape(d)}[\"']", text):
+                    return DataError(
+                        f"{pkg.name}.{step.label}: {entity}.{d} is a derived column the step is not given, because "
+                        f"nothing declares that it reads it (the spec, or the kind's reads); "
+                        f"declare the read so lint, the run order and the tables agree ({text})"
+                    )
+        return exc
 
     # ---------------------------------------------------------------- models
     def compiled(self, step: StepDecl):
@@ -627,6 +697,8 @@ class Project:
                 result = self._run_model(ctx)
             except NoAlternative as exc:
                 raise self._explain_stop(exc, year) from None
+            except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
+                raise self._left_out(pkg, step, exc) from exc
             finally:
                 self.skip.flush()
             self.skip.remove(year)  # the households this step skipped leave every table
@@ -911,7 +983,7 @@ class Project:
             if len(result.keys):
                 current = (
                     self.world.snapshot(year)
-                    .table(link.source)
+                    .columns(link.source, set())
                     .select(
                         pl.col(self.declarations.entities[link.source].key).alias("key"), pl.col(link.name).alias("cur")
                     )
@@ -1061,7 +1133,7 @@ class Project:
     def _prepare_python(self, model: ChoiceModel, ctx: "StepContext", df: pl.DataFrame) -> pl.DataFrame:
         p, key = model.prepare, self.declarations.entities[model.choosers].key
         assert p is not None and p.python is not None
-        out = ctx.package.function(p.python)(ctx, df)
+        out = ctx.package.function(p.python)(replace(ctx, whole=True), df)
         if not isinstance(out, pl.DataFrame) or set(out.columns) != {key, *p.adds}:
             got = list(out.columns) if isinstance(out, pl.DataFrame) else type(out).__name__
             raise SpecError(f"{model.name}.prepare: {p.python} must return {key} and {list(p.adds)} only, got {got}")
@@ -1092,7 +1164,7 @@ class Project:
         if seq.inside:  # only the owner's own span is free
             tt = inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
         else:
-            owners = snap.table(owner)[own_key].to_numpy()
+            owners = snap.columns(owner, set())[own_key].to_numpy()
             tt = timetable_for(timetables, (ctx.year, owner, model.alternatives_from), alts, alt_id, owners, model.name)
         members = None
         if link.many:
@@ -1384,6 +1456,7 @@ class StepContext:
     year: int
     mode: str
     contract: Contract | None = None  # what a python step or then: hook may touch; None for a model
+    whole: bool = False  # a model step's python (prepare:) takes whole tables, not only the columns the spec reads
 
     @property
     def world(self) -> World:
@@ -1402,9 +1475,13 @@ class StepContext:
         return self.world.snapshot(self.year)
 
     def table(self, entity: str) -> pl.DataFrame:
+        """The entity's table. A python step or hook gets every column; a model step gets the
+        derived columns its spec and kind read by name (describe lists them), and no others."""
         if self.contract is not None:
             self.contract.read(entity)
-        return self.project.view(entity, self.year)
+            return self.project.view(entity, self.year)
+        named = None if self.whole else self.project.named_columns(self.package, self.step)
+        return self.project.view(entity, self.year, None if named is None else set(named.get(entity, ())))
 
     def new_keys(self, entity: str, parents, ordinals=None) -> np.ndarray:
         """Keys for new rows of `entity`, one per parent key (a tour's person, a trip's

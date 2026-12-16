@@ -120,6 +120,16 @@ def stored(decl: Declarations, names: Names) -> Names:
     return out
 
 
+def derived_by_entity(decl: Declarations, step: Touched) -> dict[str, frozenset[str]]:
+    """The derived columns `step` reads by name, the columns they are worked out from
+    included, by entity."""
+    out: dict[str, set[str]] = {}
+    for entity, name in stored(decl, step.reads):
+        if entity in decl.entities and name in decl.entities[entity].derived:
+            out.setdefault(entity, set()).add(name)
+    return {e: frozenset(cols) for e, cols in out.items()}
+
+
 def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str, list[str]]:
     """What steps[at] reads that a step after it in the run order writes: label -> the steps.
     Skims, measures, matrices and the log are left out (a loop reads the last iteration's of
