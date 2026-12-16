@@ -31,8 +31,9 @@ MEASURE = Path(__file__).resolve().parents[1] / "benchmarks" / "memory" / "measu
 # Bytes per household at prototype_mtc's 5,000 households, set 2026-12-16 on main (794e94b, after
 # the results were trimmed (#232) and the trip matrices made sparse (#234)): held 7,259 B per
 # household without the trip matrices and the compiled models, 58,616 B in matrices (was 8,331
-# and 220,200 on 10ef41a). PR E (derived cache released) then held 6,722 B per household.
-CEILING_BYTES_PER_HOUSEHOLD = 7_400
+# and 220,200 on 10ef41a). PR E (derived cache released) then held 6,722 B per household, and PR F (a
+# step's view copies no stored column) 5,342.
+CEILING_BYTES_PER_HOUSEHOLD = 5_900
 CEILING_MATRICES_BYTES = 64_500
 
 
