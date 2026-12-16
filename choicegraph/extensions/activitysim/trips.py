@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.project import StepContext
 from choicegraph.core.rounds import combine
 from choicegraph.extensions.activitysim.stops import choose as stops_choose
@@ -149,13 +149,9 @@ def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept
             out = stops_choose(sub, model, compiled, plan, trips, changed)
             result = combine(out.parts, model, alternatives=plan.entity)
         else:
-            choosers = sub.choosers(model, trips)
-            data = sub.snapshot.context(
-                model.choosers,
-                choosers=choosers,
-                table=lambda name: trips if name == model.choosers else sub.table(name),
+            result = sub.run(
+                model, compiled, trips, table=lambda name: trips if name == model.choosers else sub.table(name)
             )
-            result = run_named(compiled, data, choosers, streams=project.streams, kind=ctx.mode)
     finally:
         project.streams = real
     if out is not None:  # the stops kind marks which stops still fail, whether or not any chose

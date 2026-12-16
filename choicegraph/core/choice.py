@@ -31,7 +31,7 @@ from __future__ import annotations
 import ast
 import functools
 import re
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -956,14 +956,31 @@ def prepared_chunks(
 
 
 def model_chunks(
-    compiled: CompiledModel, prepare: Prepare, rows: pl.DataFrame, *, together: str | None = None, **bind
+    compiled: CompiledModel,
+    prepare: Prepare,
+    rows: pl.DataFrame,
+    *,
+    together: str | None = None,
+    keep: Sequence[str] = (),
+    variants: Sequence[Mapping[str, Any]] = (),
+    **bind,
 ) -> Iterator:
     """The model bound to the prepared rows a chunk at a time, for a kind that binds the model itself
-    (bound.choosers is the prepared chunk). Each bound model is dropped before the next is made, so
-    keep only small arrays of it, never the model."""
+    (bound.choosers is the prepared chunk, without the rows the spec's filter: leaves out). Each bound
+    model is dropped before the next is made, so keep only small arrays of it, never the model.
+    `keep` names columns of the prepared chunk (prepare: columns too) for `bound.kept`, the key and
+    those columns of every row of the chunk, filtered out or not. `variants`: each chunk is bound once
+    for each mapping of column to value, set on the prepared chunk (`bound.variant` is its number), so a
+    kind that runs the model several ways on the same rows (an occupancy level) prepares them once."""
     with opened():  # while each chunk is worked on, too: its sub-models bind as utilities are asked for
         for choosers, ctx in prepared_chunks(compiled, prepare, rows, together=together, **bind):
-            yield compiled.bind(ctx, choosers, **bind)
+            kept = choosers.select(ctx.id_column(compiled.spec.choosers), *keep) if keep else None
+            for i, values in enumerate(variants or [{}]):
+                one = choosers.with_columns(pl.lit(v).alias(c) for c, v in values.items()) if values else choosers
+                bound = compiled.bind(ctx, one, **bind)
+                bound.kept, bound.variant = kept, i
+                yield bound
+                del bound, one  # the next is made while no bound model is held here
 
 
 @_chunker
