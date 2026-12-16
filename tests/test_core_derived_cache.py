@@ -1,0 +1,97 @@
+"""The world keeps a derived column between snapshots only while a step still to run reads it."""
+
+from polars.testing import assert_frame_equal
+
+from choicegraph.core.store import World
+from test_core_step_columns import project
+
+
+def watch(cg, monkeypatch) -> list[set[str]]:
+    """The derived columns the cache holds when each step ends (the world drops what is not wanted then)."""
+    held: list[set[str]] = []
+    keep = World.keep_derived
+
+    def spy(world, wanted):
+        keep(world, wanted)
+        held.append({d for _, d in world._derived})
+
+    monkeypatch.setattr(World, "keep_derived", spy)
+    return held
+
+
+def test_a_column_is_kept_only_until_the_last_step_that_reads_it(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["adult", "senior", "young", "senior"])
+    held = watch(cg, monkeypatch)
+    cg.simulate()
+    # two entries per step: before it runs, then after it ends (what later steps still read)
+    assert held[1] == set()  # a step works out the columns it reads and no others; adult is read by no later step
+    assert held[3] == {"senior"}  # step 4 reads senior again
+    assert held[5] == {"senior"}  # young's only reader has run
+    assert held[7] == set()  # nothing is left once the run ends
+    assert cg.world._derived == {}
+
+
+def test_a_column_a_later_formula_is_worked_out_from_is_kept(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["elder", "senior", "elder"])  # elder = senior and adult
+    held = watch(cg, monkeypatch)
+    cg.simulate()
+    assert held[1] == {"adult", "senior", "elder"}  # steps 2 and 3 read senior and elder; adult is kept for elder
+    assert held[3] == {"adult", "senior", "elder"}  # step 3 reads elder, which is worked out from both
+    assert held[5] == set()
+
+
+def test_reading_a_whole_table_does_not_keep_its_derived_columns(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["*", "*"])
+    held = watch(cg, monkeypatch)
+    cg.simulate()
+    assert all(h == set() for h in held)
+
+
+def test_a_step_that_reads_a_whole_table_keeps_its_derived_columns_while_it_runs(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["*", "senior"])
+    wanted: list[set[str]] = []
+    keep = World.keep_derived
+    monkeypatch.setattr(
+        World, "keep_derived", lambda world, w: (wanted.append({d for _, d in w or ()}), keep(world, w))[1]
+    )
+    cg.simulate()
+    assert wanted[0] == {
+        "adult",
+        "senior",
+        "young",
+        "elder",
+    }  # the step runs: it may read the table again after a write
+    assert wanted[1] == {"senior"}  # it has run: only what a later step names stays
+
+
+def test_a_dropped_column_is_worked_out_again_with_the_same_values(tmp_path):
+    cg = project(tmp_path / "a", ["adult", "senior"])
+    cg.simulate()
+    assert cg.world._derived == {}  # the run is over and nothing later reads anything
+    again = cg.world.snapshot(2025).table("persons")
+    whole = project(tmp_path / "b", ["adult", "senior"])
+    whole.world.snapshot(2025)  # a world that is told nothing keeps what it works out
+    assert whole.world._wanted is None
+    assert_frame_equal(again, whole.world.snapshot(2025).table("persons"))
+    assert again["senior"].to_list() == [False, False, False, True]
+    assert again["elder"].to_list() == [False, False, False, True]
+
+
+def test_a_world_that_is_given_no_set_keeps_every_derived_column(tmp_path):
+    cg = project(tmp_path, ["adult"])
+    cg.world.snapshot(2025).table("persons")
+    assert {d for _, d in cg.world._derived} == {"adult", "senior", "young", "elder"}
+    cg.world.keep_derived({("persons", "young")})
+    assert {d for _, d in cg.world._derived} == {"young"}
+    cg.world._changed()
+    cg.world.snapshot(2025).table("persons")  # the others are worked out again, not stored
+    assert {d for _, d in cg.world._derived} == {"young"}
+
+
+def test_a_project_that_does_not_describe_cleanly_keeps_everything(tmp_path, monkeypatch):
+    cg = project(tmp_path, ["adult", "senior"])
+    cg.graph.problems.append("made up")
+    held = watch(cg, monkeypatch)
+    cg.simulate()
+    assert cg.world._wanted is None
+    assert {"adult", "senior"} <= held[-1]  # nothing was dropped

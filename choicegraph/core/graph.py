@@ -27,12 +27,13 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ..spec import SKIM_NS, ChoiceModel, SpecError, load_sample_spec, load_spec, reuse_loaded_specs
+from ..spec import SKIM_NS, ChoiceModel, Ref, SpecError, load_sample_spec, load_spec, reuse_loaded_specs
 from ..yaml_lines import at_file
 from . import expr as cexpr
 from .choice import EntityChoice, ExtensionModel, compile_any, load_model
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
+from .store import relations_of
 from .depends import ALL, Dependency, Touched, dependencies, label, read_by
 from .extensions import find_kind, package_roots
 
@@ -855,6 +856,11 @@ def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases
         as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
         dest = sub.od.get("dest")  # filled with each candidate destination
         given = set(model.logsum_inputs.get(name, {}))  # filled from each alternative's columns
+        inputs = {
+            r for r in model.logsum_inputs.get(name, {}).values() if isinstance(r, Ref)
+        }  # the alternatives' columns it reads
+        if inputs:
+            _check_named_refs(g, decl, t, f"{where} {model.name} logsum_inputs", model, inputs, made, aliases)
         refs = {
             r
             for r in sub.requires()
@@ -958,15 +964,21 @@ def _check_attrs(g, decl, t: Touched, where, model, entity, names, made, role) -
         )
 
 
-def _ns_entity(model: ChoiceModel, ns: str, aliases: dict[str, str]) -> str | None:
-    """The entity a spec's namespace stands for: person.age -> persons."""
+def _ns_entity(model: ChoiceModel, ns: str, aliases: dict[str, str], decl: Declarations | None = None) -> str | None:
+    """The entity a spec's namespace stands for: person.age -> persons; household.income from
+    a vehicle, by the link vehicles.household (through any number of one-target links)."""
     if ns == "chooser":
         return model.choosers
     if ns in aliases:
         return aliases[ns]
     if ns in ZONE_NS:
         return "zones"
-    return model.alternatives_from if ns == "alt" else None
+    if ns == "alt":
+        return model.alternatives_from
+    if decl is not None and model.choosers in decl.entities:
+        reached = relations_of(decl, model.choosers).get(ns)
+        return None if reached is None else reached[0]
+    return None
 
 
 def _check_codes(g, decl: Declarations, where, model: ChoiceModel, aliases) -> None:
@@ -977,7 +989,7 @@ def _check_codes(g, decl: Declarations, where, model: ChoiceModel, aliases) -> N
         for node, value in cexpr.compared(tree):
             if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)):
                 continue
-            entity = _ns_entity(model, node.value.id, aliases)
+            entity = _ns_entity(model, node.value.id, aliases, decl)
             for problem in decl.code_problem(entity or "", node.attr, value, ast.unparse(node)):
                 line = f"{where} {model.name}: {source!r} {problem}"
                 if line not in g.problems:
@@ -986,7 +998,7 @@ def _check_codes(g, decl: Declarations, where, model: ChoiceModel, aliases) -> N
 
 def _check_named_refs(g, decl, t: Touched, where, model: ChoiceModel, refs, made, aliases) -> None:
     for r in sorted(refs, key=lambda r: (r.ns, r.name)):
-        entity = _ns_entity(model, r.ns, aliases)
+        entity = _ns_entity(model, r.ns, aliases, decl)
         if entity is None and r.ns in SKIM_NS:
             t.read("skims", [r.name])
         if entity is None or entity not in decl.entities:

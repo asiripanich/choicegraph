@@ -31,6 +31,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
+from choicegraph.core.graph import describe
 from choicegraph.core.progress import memory
 from choicegraph.core.project import Project, ProjectDecl
 
@@ -243,14 +244,17 @@ def held(project: Project) -> dict[str, int]:
 
 
 def make_project(project_dir: str | Path, run_dir: str | Path, options: dict[str, Any]) -> Project:
-    """The project as `choicegraph run` builds it, with no choice reasons logged."""
-    return Project(
+    """The project as `choicegraph run` builds it, with no choice reasons logged. The run's lint
+    (describe) is made here, outside any step's time, as the command does before it runs."""
+    project = Project(
         ProjectDecl.load(project_dir),
         None,
         run_id="run",
         run_dir=str(run_dir),
         **{"log.reasons": "none", **options},
     )
+    project.graph = describe(project_dir)
+    return project
 
 
 def smaps() -> dict[str, int]:
@@ -266,11 +270,12 @@ def smaps() -> dict[str, int]:
 
 
 def digest(project: Project) -> dict[str, list[Any]]:
-    """Height and row hash of the four result tables, in key order."""
+    """Height and row hash of the four result tables, in key order, with the columns sorted by name:
+    the order of derived columns in a view depends on what the cache held, so the hash must not."""
     out = {}
     for name in ("households", "persons", "tours", "trips"):
         t = project.view(name, project.decl.base_year)
-        t = t.sort(t.columns[0])
+        t = t.sort(t.columns[0]).select(sorted(t.columns))
         out[name] = [t.height, str(t.select(pl.all().exclude(pl.Null)).hash_rows(seed=7).sum())]
     return out
 

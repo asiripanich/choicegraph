@@ -124,10 +124,9 @@ class ModelCall:
         """A finished run: columns that steps after the model wrote, which the model reads, hold
         what they ended as, not what the model saw."""
         from .depends import later_writes
-        from .graph import describe
 
         p = self.project
-        g = describe(p.decl.root, p.packages, p.options)
+        g = p.graph
         at = next(
             (
                 i

@@ -216,8 +216,10 @@ def cmd_run(args) -> int:
             print(f"stopped: {exc}")
             return 1
         problems = describe(folder, None).problems
+        graph = None
     else:
-        problems = describe(args.project, _packages(args.packages)).problems
+        graph = describe(args.project, _packages(args.packages))
+        problems = graph.problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
@@ -241,6 +243,8 @@ def cmd_run(args) -> int:
                 run_dir=args.out,
                 **_pairs(args.option, "--option"),
             )
+            if graph is not None:
+                project.graph = graph  # the run's cache keeps the columns this describes later steps read
             if args.out and project.outputs.saved_run:
                 project.log.stream_to(Path(args.out) / "log")
             else:

@@ -168,8 +168,8 @@ def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:
     """Each tour's household to its tour's origin; a household's first tour decides."""
     decl = step.project.declarations
     snap = step.snapshot
-    tours = snap.table("tours").select(pl.col(decl.entities["tours"].key).alias("tour"), "person")
-    persons = snap.table("persons").select(pl.col(decl.entities["persons"].key).alias("person"), "household")
+    tours = snap.columns("tours", set()).select(pl.col(decl.entities["tours"].key).alias("tour"), "person")
+    persons = snap.columns("persons", set()).select(pl.col(decl.entities["persons"].key).alias("person"), "household")
     first = (
         pl.DataFrame({"tour": tour_ids, "zone": origin})
         .join(tours, on="tour", how="left")
