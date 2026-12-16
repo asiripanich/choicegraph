@@ -305,7 +305,7 @@ checkpoint: {steps: all, keep: latest}
   in memory until the next one, which costs only the columns the step replaced.
 - `--checkpoint-keep latest` deletes each checkpoint when the next is written, for tight
   disks. What the newest links stays, as those files are its own.
-- `--resume-after STEP` picks the checkpoint made after that step; without it, the latest. A resume is checked as any other (see above).
+- `--resume-after STEP` picks the checkpoint made after that step; without it, `run --from RUN` starts at the latest checkpoint before the first step `choicegraph status` calls stale (and does nothing if none is). A resume is checked as any other (see above).
 - No checkpoint is made inside a loop, once a loop has averaged matrices (they
   are not saved), or after the run's last step, which is the finished run.
 - Checkpoints need the world and the choice log, so not `outputs: saved_run: false`, and

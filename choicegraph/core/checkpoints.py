@@ -160,6 +160,13 @@ class Writer:
         return folder
 
 
+def checkpoints_of(folder: Path) -> list[tuple[Path, dict]]:
+    """(folder, checkpoint.json) of each checkpoint of a run, in the order they were made."""
+    return [
+        (m.parent, json.loads(m.read_text())) for m in sorted((Path(folder) / "checkpoints").glob("*/checkpoint.json"))
+    ]
+
+
 def find(folder: str | Path, step: str | None = None) -> Path:
     """The checkpoint to resume from: `folder` when it is one; else, in a run's folder, the one made
     after `step`, or the latest when no step is named."""
@@ -169,9 +176,7 @@ def find(folder: str | Path, step: str | None = None) -> Path:
         if step is not None:
             raise SpecError(f"{folder} is a checkpoint itself; --resume-after chooses among a run's checkpoints")
         return folder
-    found = []
-    for meta in sorted((folder / "checkpoints").glob("*/checkpoint.json")):
-        found.append((meta.parent, json.loads(meta.read_text())))
+    found = checkpoints_of(folder)
     if not found:
         raise SpecError(f"{folder} has no checkpoints; run with --checkpoint, or save one with --until")
     if step is None:

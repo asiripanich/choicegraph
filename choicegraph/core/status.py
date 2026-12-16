@@ -18,7 +18,7 @@ Not hashed: the input data and the skims, so a change to them is not seen.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -44,9 +44,12 @@ class Status:
     steps: int  # steps the run ran or the project has now
     stale: list[Stale]
     gone: list[str]  # steps the run ran that the project no longer has
+    order: list[tuple[str, str]] = field(default_factory=list)  # (package, label) of every step now, in run order
 
     def to_json(self) -> dict:
-        return {**asdict(self), "stale": [s.to_json() for s in self.stale]}
+        out = {**asdict(self), "stale": [s.to_json() for s in self.stale]}
+        del out["order"]
+        return out
 
 
 class _Light:
@@ -137,7 +140,7 @@ def status(run: str | Path, project: str | Path | None = None) -> Status:
                 stale[d.dst] = (f"after {label[d.src]}", False)
                 changed = True
     out = [Stale(name, lab, *stale[sid]) for name, i, lab in now.values() if (sid := f"s:{name}:{i}") in stale]
-    return Status(str(folder), str(root), len(now), out, gone)
+    return Status(str(folder), str(root), len(now), out, gone, [(n, lab) for n, _, lab in now.values()])
 
 
 def _name(shown: str) -> str:
@@ -178,3 +181,17 @@ def format_text(s: Status) -> str:
     for g in s.gone:
         lines.append(f"  {g}  no longer in the project")
     return "\n".join(lines)
+
+
+def checkpoint_before_stale(run: str | Path, st: Status) -> Path | None:
+    """The latest checkpoint of a run that holds only steps that are not stale, or None when no
+    checkpoint is early enough. `st` is status(run) with something stale."""
+    from .checkpoints import checkpoints_of
+
+    first = st.order.index((st.stale[0].package, st.stale[0].step))
+    best = None
+    for folder, meta in checkpoints_of(Path(run)):
+        at = (meta["package"], meta["step"])
+        if at in st.order and st.order.index(at) < first:
+            best = folder
+    return best
