@@ -100,14 +100,14 @@ def test_row_chunks_fit_the_budget_and_keep_groups_together():
 
 
 def test_a_step_that_binds_all_at_once_says_why_in_its_progress_row(tmp_path, monkeypatch):
-    run = choice.run_named
+    run = choice.run_prepared
 
     def all_at_once(*args, **kw):
         with choice.all_at_once("needs every person"):
             assert choice.CHUNK_MB.get() is None  # the budget is off inside
             return run(*args, **kw)
 
-    monkeypatch.setattr(project, "run_named", all_at_once)
+    monkeypatch.setattr(project, "run_prepared", all_at_once)
     cg = choicegraph.open(_project(tmp_path, chunk=0.004))
     cg.run("travel")
     steps = cg.progress.frame()

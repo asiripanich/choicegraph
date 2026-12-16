@@ -48,7 +48,7 @@ from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
 from ..narrow import narrow_frame, widen
 from ..rng import RandomStreams
-from ..engine import SAMPLE_KEY, compile_model
+from ..engine import SAMPLE_KEY, CompiledModel, compile_model
 from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from ..timetable import Timetable
 from .rounds import Chain, combine, inside_timetable, owner_link, run_rounds, timetable_for
@@ -66,10 +66,12 @@ from .choice import (
     gated,
     load_model,
     noting_all_at_once,
+    model_chunks,
     row_chunks,
     run_entity,
     run_match,
     run_named,
+    run_prepared,
 )
 from . import expr as cexpr
 from . import resume as saved_resume
@@ -1001,24 +1003,17 @@ class Project:
             chooser = model.choosers
             if chooser not in self.declarations.entities:
                 raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
-            choosers = self._prepare(model, ctx, snap)
-            data = snap.context(chooser, choosers=choosers, table=ctx.table)
+            entity = (
+                model.alternatives_from
+                if model.alternatives_table is None and model.alternatives_from in self.declarations.entities
+                else None
+            )
             if model.sequence is not None:
+                choosers = self._prepare(model, ctx, snap)
+                data = snap.context(chooser, choosers=choosers, table=ctx.table)
                 result = self._run_rounds(model, compiled, snap, data, ctx, choosers)
             else:
-                entity = (
-                    model.alternatives_from
-                    if model.alternatives_table is None and model.alternatives_from in self.declarations.entities
-                    else None
-                )
-                result = run_named(
-                    compiled,
-                    data,
-                    choosers,
-                    streams=self.streams,
-                    kind=ctx.mode,
-                    entity=entity,
-                )
+                result = ctx.run(model, compiled, entity=entity)
         self.log.record(
             run=self.run_id,
             model=result.model,
@@ -1245,55 +1240,10 @@ class Project:
             self.attach(table, df.select(ent.key, *temporary))
 
     def _prepare(self, model: ChoiceModel, ctx: "StepContext", snap, df: pl.DataFrame | None = None) -> pl.DataFrame:
-        """The choosers (df, or the whole table) with the columns in the model's prepare:
-        block, for this run only."""
-        df = ctx.table(model.choosers) if df is None else df
-        p = model.prepare
-        if p is None:
-            return df
-        where = f"{model.name}.prepare"
-        clash = sorted(set(p.columns) & set(df.columns))
-        if clash:
-            raise SpecError(f"{where}: {clash} already exist on {model.choosers}; prepare: only adds columns")
-        pending = dict(p.derived)
-        while pending:
-            waiting = set(pending) | (set(p.adds) - set(df.columns))
-            ready = [n for n, src in pending.items() if not cexpr.names(cexpr.parse(src)) & waiting]
-            if not ready:
-                # a formula may read python's adds:, so python runs once nothing else can
-                if p.python and not set(p.adds) & set(df.columns):
-                    df = self._prepare_python(model, ctx, df)
-                    continue
-                raise SpecError(f"{where}: derived columns {sorted(pending)} read each other in a loop")
-            for n in ready:
-                tree = cexpr.parse(pending.pop(n), f"{where}.derived.{n}")
-                tmp = []
-                for path in sorted(cexpr.paths(tree)):
-                    df = df.with_columns(snap.path_values(model.choosers, df, path, ctx.table).alias(path))
-                    tmp.append(path)
-                df = df.with_columns(cexpr.to_polars(tree, self.world.current_skims(), df.schema).alias(n)).drop(tmp)
-        if p.python and not set(p.adds) & set(df.columns):
-            df = self._prepare_python(model, ctx, df)
-        if p.lookup is not None:
-            where = f"{model.name}.probabilities"
-            if model.filter is None:
-                return lookup_probabilities(df, p.lookup, where, model.choosers)
-            # only the rows the filter keeps need a table row; the rest get none
-            data = snap.context(model.choosers, choosers=df, table=ctx.table)
-            keep = pl.Series("_keep", compile_model(model).keeps(data, df))
-            df = df.with_row_index("_row")
-            found = lookup_probabilities(df.filter(keep), p.lookup, where, model.choosers)
-            df = df.join(found.select("_row", *p.lookup.columns), on="_row", how="left").sort("_row").drop("_row")
-        return df
-
-    def _prepare_python(self, model: ChoiceModel, ctx: "StepContext", df: pl.DataFrame) -> pl.DataFrame:
-        p, key = model.prepare, self.declarations.entities[model.choosers].key
-        assert p is not None and p.python is not None
-        out = ctx.package.function(p.python)(replace(ctx, whole=True), df)
-        if not isinstance(out, pl.DataFrame) or set(out.columns) != {key, *p.adds}:
-            got = list(out.columns) if isinstance(out, pl.DataFrame) else type(out).__name__
-            raise SpecError(f"{model.name}.prepare: {p.python} must return {key} and {list(p.adds)} only, got {got}")
-        return df.join(out, on=key, how="left", maintain_order="left")
+        """The choosers (df, or the whole table) with the columns in the model's prepare: block, for this
+        run only, all at once. A model step prepares a chunk at a time instead (StepContext.run)."""
+        prep = _Prepare(self, model, ctx, snap, df, ctx.table)
+        return prep.chunk(prep.rows)
 
     def _round_setup(self, model, snap, data, ctx: "StepContext", timetables: dict, chains: dict) -> tuple:
         """What a timetable `sequence:` model's rounds work on: (data, the owners' windows, the
@@ -1602,6 +1552,133 @@ class Project:
         return project, meta
 
 
+PATH_COLUMNS_MB = 32  # the link paths one batch of derived formulas reads, held at once, in megabytes
+
+
+def _in_groups(layer: list[tuple[str, Any]], budget: int) -> Iterator[tuple[list[tuple[str, Any]], list[str]]]:
+    """The formulas of a layer in batches that read at most `budget` distinct link paths between them
+    (one formula at least), with the paths of each batch."""
+    group: list[tuple[str, Any]] = []
+    paths: set[str] = set()
+    for n, tree in layer:
+        more = set(cexpr.paths(tree))
+        if group and len(paths | more) > budget:
+            yield group, sorted(paths)
+            group, paths = [], set()
+        group.append((n, tree))
+        paths |= more
+    if group:
+        yield group, sorted(paths)
+
+
+class _Prepare:
+    """How a model step makes its choosers' `prepare:` columns, a chunk of rows at a time.
+
+    What is done once for the step (the python function, which sees the rows' own columns and works
+    out its `adds:` for all of them) is done here; chunk() does the rest for any slice of the rows:
+    the python adds, the derived formulas in the order they read each other, the values at the end of
+    link paths, and a `probabilities:` lookup. A formula is row-wise, and an aggregate it reads is a
+    column the store made for the whole table, so a row's values do not depend on the chunk it is in.
+    The positions the context finds are shared, so a related table's keys are indexed once per step."""
+
+    def __init__(self, project: "Project", model: ChoiceModel, ctx: "StepContext", snap, rows, table):
+        self.project, self.model, self.snap = project, model, snap
+        self.rows = ctx.table(model.choosers) if rows is None else rows
+        # every chunk's context reads the same tables: each is cut and widened once for the step
+        # (ctx.table works its table out again at every call)
+        self._tables: dict[str, pl.DataFrame] = (
+            {} if table is not None or rows is not None else {model.choosers: self.rows}
+        )
+        self._table = table or ctx.table
+        self.key = project.declarations.entities[model.choosers].key
+        self.positions: dict = {}  # the data contexts' row positions, shared by every chunk
+        self.indexes: dict = {}  # the key index of each table a link path crosses
+        self.adds: pl.DataFrame | None = None
+        self.layers: list[list[tuple[str, Any]]] = []  # derived formulas, each layer reading only the ones before
+        self._compiled: CompiledModel | None = None
+        p = model.prepare
+        if p is None:
+            return
+        where = f"{model.name}.prepare"
+        clash = sorted(set(p.columns) & set(self.rows.columns))
+        if clash:
+            raise SpecError(f"{where}: {clash} already exist on {model.choosers}; prepare: only adds columns")
+        pending = {n: cexpr.parse(src, f"{where}.derived.{n}") for n, src in p.derived.items()}
+        while pending:
+            ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]
+            if not ready:
+                raise SpecError(f"{where}: derived columns {sorted(pending)} read each other in a loop")
+            self.layers.append([(n, pending.pop(n)) for n in ready])
+        if p.python:
+            self.adds = self._python(ctx, p.python, p.adds)
+
+    def _python(self, ctx: "StepContext", name: str, adds: tuple[str, ...]) -> pl.DataFrame:
+        """The python function's key and adds for every row, kept in narrow types."""
+        out = ctx.package.function(name)(replace(ctx, whole=True), self.rows)
+        if not isinstance(out, pl.DataFrame) or set(out.columns) != {self.key, *adds}:
+            got = list(out.columns) if isinstance(out, pl.DataFrame) else type(out).__name__
+            raise SpecError(
+                f"{self.model.name}.prepare: {name} must return {self.key} and {list(adds)} only, got {got}"
+            )
+        return narrow_frame(out, skip={self.key})
+
+    def table(self, name: str) -> pl.DataFrame:
+        found = self._tables.get(name)
+        if found is None:
+            found = self._tables[name] = self._table(name)
+        return found
+
+    def context(self, choosers: pl.DataFrame):
+        """The data context of one chunk of prepared choosers."""
+        return self.snap.context(self.model.choosers, choosers=choosers, table=self.table, positions=self.positions)
+
+    def chunk(self, rows: pl.DataFrame) -> pl.DataFrame:
+        """The rows with their prepare: columns."""
+        model, p = self.model, self.model.prepare
+        if p is None:
+            return rows
+        df = rows
+        if self.adds is not None:
+            added = rows.select(self.key).join(self.adds, on=self.key, how="left", maintain_order="left")
+            df = df.hstack(widen(added.drop(self.key)))
+        skims = self.project.world.current_skims()
+        # a few calls over many columns (a call costs the same whether the chunk is large or small), but the
+        # link paths held at once stay under PATH_COLUMNS_MB, so a whole table is not worked out with them all
+        budget = max(int(PATH_COLUMNS_MB * 2**20 // (8 * max(df.height, 1))), 1)
+        for layer in self.layers:
+            for group, paths in _in_groups(layer, budget):
+                if paths:
+                    found = [
+                        self.snap.path_values(model.choosers, df, q, self.table, self.indexes).alias(q) for q in paths
+                    ]
+                    df = df.with_columns(found)
+                df = df.with_columns([cexpr.to_polars(tree, skims, df.schema).alias(n) for n, tree in group])
+                if paths:
+                    df = df.drop(paths)
+        if p.lookup is not None:
+            try:
+                df = self._lookup(df)
+            except LookupMismatch:
+                if rows.height < self.rows.height:  # fail with the count over every row, not this chunk's
+                    self.chunk(self.rows)
+                raise
+        return df
+
+    def _lookup(self, df: pl.DataFrame) -> pl.DataFrame:
+        model, lookup = self.model, self.model.prepare.lookup  # type: ignore[union-attr]
+        assert lookup is not None
+        where = f"{model.name}.probabilities"
+        if model.filter is None:
+            return lookup_probabilities(df, lookup, where, model.choosers)
+        # only the rows the filter keeps need a table row; the rest get none
+        if self._compiled is None:
+            self._compiled = compile_model(model)
+        keep = pl.Series("_keep", self._compiled.keeps(self.context(df), df))
+        df = df.with_row_index("_row")
+        found = lookup_probabilities(df.filter(keep), lookup, where, model.choosers)
+        return df.join(found.select("_row", *lookup.columns), on="_row", how="left").sort("_row").drop("_row")
+
+
 def handed(df: pl.DataFrame) -> pl.DataFrame:
     """A stored table as a step is given it: a weight of 1.0 on every row is not stored, so it is
     made here, and narrow integers are Int64, because steps compute with what they are given
@@ -1687,8 +1764,74 @@ class StepContext:
         all of them, or the rows of df, which may carry columns the kind works out."""
         return self.project._prepare(model, self, self.snapshot, df)
 
-    # A kind computes utilities in chunks that fit the step's chunk_mb, through chunks() or row_chunks(),
-    # or all at once with a reason (all_at_once()); it never binds a model to all its choosers itself.
+    # A kind computes utilities in chunks that fit the step's chunk_mb, through run(), model_chunks(),
+    # chunks() or row_chunks(), or all at once with a reason (all_at_once()); it never binds a model to
+    # all its choosers itself.
+
+    def _preparing(self, model: ChoiceModel, rows: pl.DataFrame | None, table) -> tuple[_Prepare, Any]:
+        """What makes a chunk of `rows` (default: the step's table of the model's choosers) ready for the
+        model: (the step's _Prepare, a function from a slice of the rows to (prepared choosers, context))."""
+        prep = _Prepare(self.project, model, self, self.project.world.snapshot(), rows, table)
+
+        def prepare(part: pl.DataFrame):
+            choosers = prep.chunk(part)
+            return choosers, prep.context(choosers)
+
+        return prep, prepare
+
+    def run(
+        self,
+        model: ChoiceModel,
+        compiled,
+        rows: pl.DataFrame | None = None,
+        *,
+        keep: tuple[str, ...] | list[str] = (),
+        table=None,
+        together: str | None = None,
+        entity: str | None = None,
+        redraw=None,
+        shadow=None,
+        stream: str | None = None,
+    ) -> ChoiceResult:
+        """Run the model on its choosers, one chunk at a time: each chunk of `rows` (default: the step's
+        table of the model's choosers; a kind may pass rows that carry columns it worked out, and the
+        python prepare function sees them) is sliced, given its prepare: columns, bound and chosen, so
+        nothing the size of the whole table is prepared. `keep` names chooser columns (prepare: columns
+        too) to hand back in `result.kept` with the key, for the rows chosen for. `table(name)` gives
+        the tables the data context and the link paths read (default: the step's). `together` names a
+        column of `rows` whose runs of equal values stay in one chunk. `entity`, `redraw`, `shadow` and
+        `stream` are run_named's."""
+        prep, prepare = self._preparing(model, rows, table)
+        return run_prepared(
+            compiled,
+            prepare,
+            prep.rows,
+            streams=self.project.streams,
+            kind=self.mode,
+            keep=keep,
+            entity=entity,
+            redraw=redraw,
+            together=together,
+            shadow=shadow,
+            stream=stream,
+        )
+
+    def model_chunks(
+        self,
+        compiled,
+        model: ChoiceModel,
+        rows: pl.DataFrame | None = None,
+        *,
+        table=None,
+        together: str | None = None,
+        **bind,
+    ) -> Iterator:
+        """The model bound to the prepared choosers a chunk at a time, for a kind that binds it itself
+        (rows, table and together as in run(); `bound.choosers` is the prepared chunk). Draws are keyed by
+        chooser, so the choices are the same for any chunk size. Keep small arrays of each bound
+        model, never the model."""
+        prep, prepare = self._preparing(model, rows, table)
+        return model_chunks(compiled, prepare, prep.rows, together=together, **bind)
 
     def chunks(self, compiled, data, choosers: pl.DataFrame, *, together: str | None = None, **bind) -> Iterator:
         """The model bound to the choosers a chunk at a time, each chunk sized to fit the
@@ -2039,6 +2182,10 @@ def resume(folder: str | Path, into: str | Path | None = None) -> Project:
     return Project.resume(folder, into)
 
 
+class LookupMismatch(SpecError):
+    """Some choosers match no row, or more than one, of a `probabilities:` table."""
+
+
 def lookup_probabilities(df: pl.DataFrame, lookup: Lookup, where: str, choosers: str) -> pl.DataFrame:
     """df with each row's probability_<alternative> columns from the one table row it matches."""
     rows, keys = lookup.rows, lookup.keys
@@ -2060,7 +2207,7 @@ def lookup_probabilities(df: pl.DataFrame, lookup: Lookup, where: str, choosers:
         bad = df.with_row_index("_row").join(counts, on="_row", how="left").filter(pl.col("len").fill_null(0) != 1)
         first = bad.row(0, named=True)
         how = "no row" if not first["len"] else f"{first['len']} rows"
-        raise SpecError(
+        raise LookupMismatch(
             f"{where}: {bad.height} of {df.height} {choosers} do not match exactly one row of "
             f"{Path(lookup.table).name} on {list(keys)}; the first, with "
             + ", ".join(f"{k} = {first[k]!r}" for k in keys)

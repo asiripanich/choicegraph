@@ -37,8 +37,12 @@ utilities:
   (`choicegraph/expressions.py`).
 - The Python function is `def tour_mode_prep(step, choosers)`. It returns the
   choosers' key plus the `adds:` columns, nothing else, so it can't touch other
-  tables or replace a column the table already has. Formulas that read its columns
-  run after it.
+  tables or replace a column the table already has. It runs once for the step, on the
+  table's own columns (not the `derived:` ones), and works out its columns for every row.
+  Formulas that read its columns run after it.
+- Formulas, link paths and a `probabilities:` lookup are worked out one chunk of choosers at
+  a time (the step's `chunk_mb`), so a formula must give a row the same value whatever rows are
+  next to it.
 - `choicegraph lint` checks every name and path a formula reads, and that the
   function exists.
 - The spec's [`attributes:`](spec.md#attributes) block is different: it names values the

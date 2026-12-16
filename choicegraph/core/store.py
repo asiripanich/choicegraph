@@ -54,6 +54,46 @@ _PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 
 
+class KeyIndex:
+    """Where each key of a table sits, built once for a table so that many lookups against it (one per chunk
+    of choosers) cost the size of what is looked up, not of the table: keys that are nearly consecutive whole
+    numbers are read straight off an array, others are searched in sorted order (16 bytes a row)."""
+
+    def __init__(self, table: pl.DataFrame, key: str):
+        self.rows = table.height  # an index serves the table's rows as they stand: another height, another index
+        ids = table[key].cast(pl.Int64).to_numpy()
+        self.order = np.argsort(ids, kind="stable")
+        self.sorted = ids[self.order]
+        self.dense = None
+        if (
+            len(ids) and ids.min() >= 0 and ids.max() < 4 * len(ids) + 1024
+        ):  # a few ids per row: an array, else a search
+            self.dense = np.full(int(ids.max()) + 1, -1, np.int64)
+            self.dense[ids[self.order[::-1]]] = self.order[::-1]  # the first row of a key
+
+    def values(self, column: pl.Series, keys: pl.Series) -> pl.Series:
+        """The column's value at each key's row; null where the key is null or no row has it."""
+        valid = keys.is_not_null().to_numpy()
+        k = keys.fill_null(0).cast(pl.Int64).to_numpy()
+        if self.dense is not None:
+            inside = valid & (k >= 0) & (k < len(self.dense))
+            pos = np.where(inside, self.dense[np.where(inside, k, 0)], -1)
+        elif len(self.sorted):
+            at = np.clip(np.searchsorted(self.sorted, k), 0, len(self.sorted) - 1)
+            pos = np.where(valid & (self.sorted[at] == k), self.order[at], -1)
+        else:
+            pos = np.full(len(k), -1, np.int64)
+        found = pos >= 0
+        if not found.any():
+            return pl.Series(column.name, [None] * len(k), dtype=column.dtype)
+        got = column.gather(np.where(found, pos, 0))
+        return (
+            got
+            if found.all()
+            else pl.select(pl.when(pl.Series(found)).then(got).otherwise(None)).to_series().alias(column.name)
+        )
+
+
 def _all_different(values: np.ndarray) -> bool:
     """Whether no value is there twice (Polars hashes: several times faster than np.unique on large arrays)."""
     return bool(pl.Series(values).n_unique() == len(values))
@@ -864,20 +904,23 @@ class Snapshot:
             out.append(column)
         return out
 
-    def path_values(self, name: str, df: pl.DataFrame, path: str, table=None) -> pl.Series:
+    def path_values(self, name: str, df: pl.DataFrame, path: str, table=None, indexes: dict | None = None) -> pl.Series:
         """Values of a link path (parcel.zone_id) aligned to the rows of df.
 
         `table(entity)`, when given, is the entity with the columns earlier steps
-        attached (zone accessibility); the path may end at one of them."""
-        decl, made = self.world.decl, None
-        if table is not None:
+        attached (zone accessibility); the path may end at one of them. `indexes`: a dict the
+        key indexes of the tables on the path are kept in, for a caller that asks for the values of
+        many slices of rows (the chunks of a step), valid while the world does not change; left out, each hop
+        joins the whole table."""
+        decl = self.world.decl
+        resolved = decl.resolve_path(name, path)
+        if resolved is None and table is not None:  # the path may end at a column a step attached
             current: str | None = name
             for p in path.split(".")[:-1]:
                 link = decl.link(current, p) if current else None
                 current = link.target if link is not None and not link.many else None
             if current in decl.entities:
-                made = {current: set(table(current).columns)}
-        resolved = decl.resolve_path(name, path, made)
+                resolved = decl.resolve_path(name, path, {current: set(table(current).columns)})
         if resolved is None:
             raise DataError(f"{name}: link path {path!r} does not resolve")
         hops, last = resolved
@@ -885,6 +928,9 @@ class Snapshot:
         for link in hops[1:]:
             source_table = self.columns(link.source, set())
             k = self.world._entity(link.source).key
+            if indexes is not None:
+                keys = self._index(indexes, link.source, source_table).values(source_table[link.name], keys)
+                continue
             keys = pl.DataFrame({k: keys}).join(
                 source_table.select(k, link.name), on=k, how="left", maintain_order="left"
             )[link.name]
@@ -893,7 +939,15 @@ class Snapshot:
         if last not in t.columns and table is not None:
             t = table(target)
         k = self.world._entity(target).key
+        if indexes is not None:
+            return self._index(indexes, target, t).values(t[last], keys).alias(last)
         return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
+
+    def _index(self, indexes: dict, name: str, table: pl.DataFrame) -> KeyIndex:
+        found = indexes.get(name)
+        if found is None or found.rows != table.height:
+            found = indexes[name] = KeyIndex(table, self.world._entity(name).key)
+        return found
 
     # ---------------------------------------------------------------- engine view
     def relations(self, chooser: str) -> dict[str, tuple[str, str]]:
@@ -907,12 +961,16 @@ class Snapshot:
         alternatives: str | None = None,
         alt_table: pl.DataFrame | None = None,
         table=None,
+        positions: dict | None = None,
     ) -> DataContext:
         """A DataContext for the engine, with namespaces from the declared links.
 
         `table(name)` supplies every table (default: this snapshot's); a project
         passes its view, so columns a choice or step made are
-        seen through links too (person.household.cars)."""
+        seen through links too (person.household.cars).
+
+        `positions`: a dict the context keeps the row positions of its tables' keys in; contexts that
+        share one (the chunks of a step) work out the positions in a related table once."""
         table = table or self.table
         decl = self.world.decl
         rel = self.relations(chooser)
@@ -927,5 +985,10 @@ class Snapshot:
             tables[zones] = alt_table
         ids = {n: decl.entities[n].key for n in tables}
         return DataContext(
-            tables, ids, cast("dict[str, tuple[str, str] | str]", rel), self.world.current_skims(), zones
+            tables,
+            ids,
+            cast("dict[str, tuple[str, str] | str]", rel),
+            self.world.current_skims(),
+            zones,
+            _pos_cache={} if positions is None else positions,
         )
