@@ -20,6 +20,15 @@ You write the files at the top. Inside a run, the highlighted box does the work:
 model step reads the world and the shared skims, and every choice lands in one log. Road
 assignment turns the trips into new skims, and the loop runs again until trips settle.
 
+The same run, step by step, as an interactive graph (the MTC example: which steps feed
+which, and the columns between them). Every saved run holds this page as `graph.html`, and
+[`choicegraph status`](cli.md#status) says which of its steps an edit made stale.
+
+<iframe src="graphs/mtc-loop.html" title="The step graph of the MTC example" loading="lazy"
+  style="width:100%;height:560px;border:1px solid #ccc;border-radius:6px"></iframe>
+
+<p><a href="graphs/mtc-loop.html">Open it full size</a></p>
+
 ## Where to go
 
 | You want to | Start at |
