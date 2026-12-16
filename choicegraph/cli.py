@@ -241,16 +241,17 @@ class _Saved:
     """Where a run is saved, and the run.json that says how it is going: running when it starts,
     then finished, failed or stopped (core.runs). No folder when the run is not saved (--no-save)."""
 
-    def __init__(self, args, root: Path, seed: int, protect: tuple[Path, ...] = ()):
+    def __init__(self, args, decl, protect: tuple[Path, ...] = ()):
         from .core import runs
 
         if args.name:
             runs.check_name(args.name)
         self.folder: Path | None = (
-            None if args.no_save else Path(args.out) if args.out else runs.run_folder(root, args.name)
+            None if args.no_save else Path(args.out) if args.out else runs.run_folder(decl.root, args.name)
         )
         self.name = args.name or (self.folder.name if args.out and self.folder else runs.DEFAULT_NAME)
-        self.root, self.seed, self.protect = root, seed, protect
+        self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
+        self.checkpoint = bool(args.until)  # --until saves a checkpoint, which is read against the live project
         self.record: runs.Record | None = None
         self.tee: runs.Tee | None = None
         self._stdout = sys.stdout
@@ -267,6 +268,8 @@ class _Saved:
         if note:
             print(note, flush=True)
         self.record = runs.Record.start(self.folder, self.root, self.name, self.seed)
+        if not self.checkpoint:  # what the run is made from, kept before anything can fail
+            runs.write_config(self.decl, self.folder)
         self.tee = runs.Tee(self.folder / "console.txt")
         sys.stdout = self.tee
 
@@ -396,7 +399,7 @@ def cmd_run(args) -> int:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
     decl = ProjectDecl.load(folder if args.resume_from else args.project)
-    saved = _Saved(args, decl.root, decl.seed, (Path(args.resume_from),) if args.resume_from else ())
+    saved = _Saved(args, decl, (Path(args.resume_from),) if args.resume_from else ())
     try:
         saved.begin()
     except SpecError as exc:
@@ -414,6 +417,7 @@ def cmd_run(args) -> int:
             assert checkpoint is not None
             project = Project.resume(checkpoint, folder_out)
             project.name = saved.name
+            project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
             if folder_out is None:
                 scratch.append(project.run_dir)  # a temporary folder: gone when this ends
             print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
@@ -428,6 +432,7 @@ def cmd_run(args) -> int:
                 **_pairs(args.option, "--option"),
             )
             project.name = saved.name
+            project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
             if graph is not None:
                 project.graph = graph  # the run's cache keeps the columns this describes later steps read
             if folder_out is not None and project.outputs.saved_run:
@@ -511,7 +516,7 @@ def _run_on_workers(args, size: int) -> int:
         print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
         return 1
     decl = ProjectDecl.load(args.project)
-    saved = _Saved(args, decl.root, decl.seed)
+    saved = _Saved(args, decl)
     try:
         saved.begin()
     except SpecError as exc:

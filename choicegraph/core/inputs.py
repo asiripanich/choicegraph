@@ -179,9 +179,12 @@ def adapter(root: Path, ref: str):
         raise SpecError(f"python: {ref}: {file} has no function {fn!r}") from None
 
 
-def load_inputs(world, entries: dict[str, InputDecl], root: Path, options: dict, whole: bool = True) -> None:
+def load_inputs(
+    world, entries: dict[str, InputDecl], root: Path, options: dict, whole: bool = True, config: Path | None = None
+) -> None:
     """Read every table inputs: names into the world, with its links. A run of some of the
-    project's packages (whole is False) leaves out the tables those do not declare."""
+    project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
+    root, the project folder; the adapters named by python: from config (default root), a saved run's config/."""
     kept: dict[str, pl.Series] = {}  # tables with sample: or python:, and the keys of the rows kept
     for table, d in entries.items():
         at = f"inputs.{table}"
@@ -209,7 +212,7 @@ def load_inputs(world, entries: dict[str, InputDecl], root: Path, options: dict,
                 draws = normal_draw(world, name, keys) if kind == "normal" else pl.Series(world.draw(name, keys))
                 df = df.with_columns(draws.alias(column))
         if d.python is not None:
-            function = adapter(root, d.python)
+            function = adapter(config or root, d.python)
             args = {k: fill(v, options, f"{at}.args") for k, v in d.args.items()}
             if "project" in inspect.signature(function).parameters:
                 args["project"] = root

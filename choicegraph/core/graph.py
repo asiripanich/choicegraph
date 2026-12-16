@@ -243,12 +243,14 @@ def _schema_problems(root: Path, decl: Declarations, names: list[str]) -> list[s
     return out
 
 
-def describe(root: str | Path, packages: list[str] | None = None, options: dict | None = None) -> SystemGraph:
+def describe(
+    root: str | Path, packages: list[str] | None = None, options: dict | None = None, config: str | Path | None = None
+) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws."""
     with reuse_loaded_specs():
-        return _describe(root, packages, options)
+        return _describe(root, packages, options, config)
 
 
 def _spec_files(decl: Declarations, names, problems: list[str]) -> dict[str, InputDecl]:
@@ -269,10 +271,12 @@ def _spec_files(decl: Declarations, names, problems: list[str]) -> dict[str, Inp
     return {t: InputDecl(t, file=path, comment="#", number_rows=True) for t, (path, _) in found.items()}
 
 
-def _describe(root: str | Path, packages: list[str] | None, options: dict | None) -> SystemGraph:
+def _describe(
+    root: str | Path, packages: list[str] | None, options: dict | None, config: str | Path | None = None
+) -> SystemGraph:
     from .project import ProjectDecl  # here to avoid an import cycle
 
-    pdecl = ProjectDecl.load(root)
+    pdecl = ProjectDecl.load(root, config)
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(
@@ -283,10 +287,10 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     decl = Declarations()
     for name in names:
         try:
-            decl.add(load_package(package_roots(pdecl.root, name)))
+            decl.add(load_package(package_roots(pdecl.config, name)))
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
-    g.problems = _schema_problems(pdecl.root, decl, names) + g.problems + decl.check()
+    g.problems = _schema_problems(pdecl.config, decl, names) + g.problems + decl.check()
     g.descriptions = {n: p.description for n, p in decl.packages.items()}
 
     for e in decl.entities.values():
@@ -399,7 +403,7 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
     g.problems += _skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values())
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
-        g.problems += input_problems(pdecl.inputs, decl, pdecl.root, {**pdecl.options, **(options or {})})
+        g.problems += input_problems(pdecl.inputs, decl, pdecl.config, {**pdecl.options, **(options or {})})
     g.problems = [_at_step(p, decl, names) for p in g.problems]
     ran = [t for p in g.packages_in_order for t in touched.values() if t.package == p and t.step in g.nodes]
     for t in ran:

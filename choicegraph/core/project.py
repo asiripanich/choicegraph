@@ -150,13 +150,23 @@ class ProjectDecl:
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
     option_sources: dict = field(default_factory=dict)  # option name -> project.yaml or local.yaml
     inputs: dict[str, InputDecl] = field(default_factory=dict)  # inputs: which file fills which table
+    # where project.yaml, packages/ and the input adapter are read: the project folder, or the config/ a saved
+    # run keeps of them (root is then the project folder its inputs are read from)
+    config: Path = None  # type: ignore[assignment]  # set to root by __post_init__
+
+    def __post_init__(self) -> None:
+        if self.config is None:
+            self.config = self.root
 
     @classmethod
-    def load(cls, root: str | Path) -> "ProjectDecl":
+    def load(cls, root: str | Path, config: str | Path | None = None) -> "ProjectDecl":
+        """The project at `root`. config: read project.yaml, packages/ and the adapter from this folder
+        instead (a saved run's config/); relative paths and the inputs still resolve from root."""
         root = Path(root)
-        path = root / "project.yaml"
+        config = Path(config) if config is not None else root
+        path = config / "project.yaml"
         if not path.exists():
-            raise SpecError(f"{root}: no project.yaml")
+            raise SpecError(f"{config}: no project.yaml")
         with at_file(path):
             raw = load_yaml(path.read_text()) or {}
             packages = list(raw.get("packages") or [])
@@ -168,7 +178,7 @@ class ProjectDecl:
             run = list(run) if run is not None else list(packages)
             options = dict(raw.get("options") or {})
             sources = dict.fromkeys(options, "project.yaml")
-            here = local.read(root, options)  # this machine's options win over project.yaml's
+            here = local.read(config, options)  # this machine's options win over project.yaml's
             options.update(here.options)
             sources.update(dict.fromkeys(here.options, "local.yaml"))
             for name in run:
@@ -191,12 +201,13 @@ class ProjectDecl:
                 parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),
                 sources,
                 parse_inputs(raw.get("inputs"), "project.yaml"),
+                config,
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations()
         for name in packages or self.packages:
-            decl.add(load_package(package_roots(self.root, name)))
+            decl.add(load_package(package_roots(self.config, name)))
         return decl
 
 
@@ -311,6 +322,9 @@ class Project:
         self.name = (
             run_id  # what run.json calls the run (a run carried on from a checkpoint is named by its own folder)
         )
+        self.config_kept: Path | None = (
+            None  # the run folder whose config/ is already this project's (the CLI wrote it)
+        )
         self.started = runs.now()
         self._t0 = time.perf_counter()
         self._models: dict[tuple[str, str | None, str | None], tuple] = {}
@@ -356,12 +370,12 @@ class Project:
         if build:
             whole = set(self.packages) == set(decl.packages)
             if decl.inputs:
-                load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole)
+                load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole, config=decl.config)
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
             if decl.data:
                 options = {**decl.options, **data_options}
-                _load_function(decl.root, decl.data)(self.world, packages=self.packages, **options)
+                _load_function(decl.config, decl.data)(self.world, packages=self.packages, **options)
             if (decl.inputs or decl.data) and not team.alone:
                 self._keep_share()
             if decl.inputs or decl.data:
@@ -410,7 +424,7 @@ class Project:
         if self._graph is None:
             from .graph import describe  # here to avoid an import cycle
 
-            self._graph = describe(self.decl.root, self.packages, self.options)
+            self._graph = describe(self.decl.root, self.packages, self.options, config=self.decl.config)
         return self._graph
 
     @graph.setter
@@ -1516,6 +1530,9 @@ class Project:
                 result.shadow.write_parquet(where.shadow / f"{model}.parquet")
         if self._upto is not None or not final:  # a checkpoint: summaries and tables: need a finished run
             return folder
+        if self.config_kept is None or self.config_kept.resolve() != folder.resolve():
+            runs.write_config(self.decl, folder)
+            self.config_kept = folder
         self.write_results(folder)
         return folder
 
@@ -1534,11 +1551,13 @@ class Project:
                 df.write_csv(summaries / f"{name}.csv")
 
     @classmethod
-    def load(cls, folder: str | Path) -> "Project":
+    def load(cls, folder: str | Path, project: str | Path | None = None) -> "Project":
         """A saved run, ready to query and to call a model of (cg.model). The tables, the choice
         log, the columns steps attached, time windows and the skim versions it wrote come back.
-        To carry on from a checkpoint use resume."""
-        return cls._open(Path(folder), None, None)[0]
+        The specs and coefficients are read from the run's own config/, so editing the project later
+        does not change what the run says; the inputs (the skim store) are read from the project folder
+        run.json names, or `project` when another is given. To carry on from a checkpoint use resume."""
+        return cls._open(Path(folder), None, None, project)[0]
 
     @classmethod
     def resume(cls, folder: str | Path, into: str | Path | None = None) -> "Project":
@@ -1580,15 +1599,19 @@ class Project:
         return project
 
     @classmethod
-    def _open(cls, folder: Path, run_dir: Path | None, log_to: Path | None) -> "tuple[Project, dict]":
+    def _open(
+        cls, folder: Path, run_dir: Path | None, log_to: Path | None, inputs: str | Path | None = None
+    ) -> "tuple[Project, dict]":
         meta = json.loads((folder / "run.json").read_text())
         if not meta["saved_run"]:
             raise DataError(
                 f"{folder} was run with outputs: saved_run: false, so it has no world or choices to read; "
                 f"its tables, summaries and matrices are in the folder"
             )
+        kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
+        use = kept if kept.is_dir() and not Layout.of(folder).flat else None
         project = cls(
-            ProjectDecl.load(runs.project_of(folder, meta)),
+            ProjectDecl.load(Path(inputs) if inputs else runs.project_of(folder, meta), use),
             meta["packages"],
             meta["run_id"],
             build=False,
@@ -1602,7 +1625,9 @@ class Project:
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
-            _load_function(project.decl.root, project.decl.data)(scratch, packages=project.packages, **project.options)
+            _load_function(project.decl.config, project.decl.data)(
+                scratch, packages=project.packages, **project.options
+            )
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         if log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
@@ -2344,9 +2369,10 @@ class _LoopState:
         return sum(m.average.total() for m in self.msa.values() if m.average is not None)
 
 
-def load(folder: str | Path) -> Project:
-    """A run saved with Project.save or `choicegraph run --out`."""
-    return Project.load(folder)
+def load(folder: str | Path, project: str | Path | None = None) -> Project:
+    """A saved run (a folder under PROJECT/runs, or one made with Project.save). It reads its specs from its own
+    config/; project names the folder its inputs are read from when run.json's is not where they are."""
+    return Project.load(folder, project)
 
 
 def resume(folder: str | Path, into: str | Path | None = None) -> Project:
