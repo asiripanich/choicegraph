@@ -65,7 +65,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult, run_named
+from choicegraph.core.choice import _WORKING_COPIES, ChoiceResult, run_named
 from choicegraph.core.extensions import Kind
 from choicegraph.data import DataError
 from choicegraph.engine import BoundModel
@@ -176,7 +176,14 @@ def _logsum_at(step, compiled, choosers, final: ChoiceResult, name: str) -> np.n
     chosen = pl.DataFrame({key: final.keys, to.name: final.options})
     rows = chosen.join(choosers.drop(to.name, strict=False), on=key, how="left", maintain_order="left")
     data = step.snapshot.context(compiled.spec.choosers, choosers=rows, table=step.table)
-    return BoundModel(compiled, data, rows, build=False)._submodel_logsum(name, False)
+    # a chooser's logsum is one row of the sub-model's alternatives and its terms: in chunks of the step's chunk_mb
+    per_row = 8 * len(compiled.submodels[name].spec.alternative_names) * (2 * _WORKING_COPIES)
+    return np.concatenate(
+        [
+            BoundModel(compiled, data, part, build=False)._submodel_logsum(name, False)
+            for part in step.row_chunks(rows, per_row)
+        ]
+    )
 
 
 def _simulate(step, model, compiled, choosers, opts, where) -> ChoiceResult:

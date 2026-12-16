@@ -57,6 +57,11 @@ choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_
 memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
 chunk. A computation that needs every row at once (capacity balancing, a stable match) runs
 inside `with step.all_at_once("why"):`, and the reason shows in the step's row of steps.csv.
+A kind that binds a model to its choosers any other way stops the run with an error naming
+the step, and `tests/test_core_bind_gate.py` lists the few places in the shipped extensions
+that bind inside a chunker. An extension's own tests can run
+`choicegraph.testing.assert_chunking(project)` on a small project: the same choices and tables
+in one chunk as in tiny ones.
 
 </details>
 

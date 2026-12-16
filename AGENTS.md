@@ -58,6 +58,8 @@ A change that stores, copies or keeps data runs `benchmarks/memory/` (README: wh
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
 Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
 Cloud threads: get the MTC region's data (skim store, households, network, ActivitySim env lock) with `scripts/data_pack.sh use ~/data`, not by downloading; its header says how.
+A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
+outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
 `tests/citydata.py`), never `examples/` and never a download. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 

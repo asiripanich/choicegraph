@@ -270,6 +270,24 @@ def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -
     return out
 
 
+# Inside a model step a model is bound only by core's chunker (core.choice: run_named,
+# bound_chunks, row_chunks, all_at_once; cg.model's own streams), so every step keeps to its
+# chunk_mb. The value: None outside a model step (a notebook, a python step: any bind goes),
+# the step's name inside one (a bind is refused), OPEN inside the chunker.
+BIND_GATE: ContextVar[str | None] = ContextVar("bind_gate", default=None)
+OPEN = ""
+
+
+def check_bind(model: str) -> None:
+    """Refuse a bind made inside a model step but outside core's chunker."""
+    if step := BIND_GATE.get():
+        raise SpecError(
+            f"{step}: {model} was bound to its choosers outside core's chunker, so the step's chunk_mb "
+            f"would not hold. A kind binds through step.chunks(...) or step.row_chunks(...), or inside "
+            f'`with step.all_at_once("why"):` when it needs every row at once (docs/develop/index.md, Kinds)'
+        )
+
+
 @dataclass
 class CompiledModel:
     spec: ChoiceModel
@@ -485,6 +503,7 @@ class CompiledModel:
         an alternatives table then come from a compiled kernel, which makes none of them.
         skip_stranded: choosers with no available alternative do not stop the bind; the error
         that would have stopped it is kept as `stranded_error`, for the caller to drop them."""
+        check_bind(self.spec.name)
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
         if problems:

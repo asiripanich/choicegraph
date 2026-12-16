@@ -36,7 +36,7 @@ from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ..spec import ChoiceModel, SpecError
 from . import expr as cexpr
 from .capacity import balance
-from .choice import EntityChoice, _chunks, _with_measures, chunk_rows
+from .choice import EntityChoice, _chunks, _with_measures, chunk_rows, opened
 from .decl import PackageDecl, StepDecl
 from .extensions import find_kind
 
@@ -228,7 +228,7 @@ class ModelCall:
 
     def _bind(self, rows: pl.DataFrame) -> BoundModel:
         """The model on these rows, its utilities worked out while the skims are the ones it read."""
-        with self._skims_as_read():
+        with self._skims_as_read(), opened():  # cg.model streams its own chunks
             bound = self.compiled.bind(self._prepared[0], rows, **self._bind_kw)
             bound.utilities()
         return bound
@@ -261,7 +261,7 @@ class ModelCall:
         mb = self.project.step_chunk_mb(self.step) or DEFAULT_CHUNK_MB
         n = rows.height
         if n > 1:
-            with self._skims_as_read():
+            with self._skims_as_read(), opened():
                 n = chunk_rows(self.compiled, self._prepared[0], rows, mb, **self._bind_kw)
         return list(_chunks(rows, n, None)) or [rows]
 

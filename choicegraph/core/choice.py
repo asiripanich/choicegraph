@@ -29,6 +29,7 @@ runs log probabilities.
 from __future__ import annotations
 
 import ast
+import functools
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -42,7 +43,7 @@ import polars as pl
 
 from .._yaml import load_yaml
 from ..data import DataError
-from ..engine import CompiledModel, compile_model, keeping_sample_rows
+from ..engine import BIND_GATE, OPEN, CompiledModel, compile_model, keeping_sample_rows
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
 from ..spec import (
@@ -638,6 +639,26 @@ def chunked(mb: float | None) -> Iterator[None]:
         CHUNK_MB.reset(token)
 
 
+@contextmanager
+def opened() -> Iterator[None]:
+    """Binds inside are core's chunker's own (engine.BIND_GATE)."""
+    token = BIND_GATE.set(OPEN)
+    try:
+        yield
+    finally:
+        BIND_GATE.reset(token)
+
+
+@contextmanager
+def gated(step: str) -> Iterator[None]:
+    """Inside, a model step named `step`: a bind outside core's chunker is refused (engine.BIND_GATE)."""
+    token = BIND_GATE.set(step)
+    try:
+        yield
+    finally:
+        BIND_GATE.reset(token)
+
+
 def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, **bind) -> int:
     """How many choosers fit in `mb` megabytes: what one chooser holds (its data and terms,
     and a few numbers per alternative) is measured on the first chooser. Logsum models
@@ -675,10 +696,11 @@ def bound_chunks(
     chunk when it is None), for a kind that binds the model itself. Choosers next to each other
     with the same value of the column `together` stay in one chunk. Each bound model is dropped
     before the next is made, so keep only small arrays of it, never the model."""
-    mb = CHUNK_MB.get()
-    rows = chunk_rows(compiled, ctx, choosers, mb, **bind) if mb and choosers.height > 1 else choosers.height
-    for part in _chunks(choosers, max(rows, 1), together):
-        yield compiled.bind(ctx, part, **bind)
+    with opened():  # while each chunk is worked on, too: its sub-models bind as utilities are asked for
+        mb = CHUNK_MB.get()
+        rows = chunk_rows(compiled, ctx, choosers, mb, **bind) if mb and choosers.height > 1 else choosers.height
+        for part in _chunks(choosers, max(rows, 1), together):
+            yield compiled.bind(ctx, part, **bind)
 
 
 def row_chunks(frame: pl.DataFrame, bytes_per_row: float, *, together: str | None = None) -> Iterator[pl.DataFrame]:
@@ -687,7 +709,8 @@ def row_chunks(frame: pl.DataFrame, bytes_per_row: float, *, together: str | Non
     costs while its chunk is worked on. `together` as in bound_chunks."""
     mb = CHUNK_MB.get()
     rows = max(int(mb * 2**20 // max(bytes_per_row, 1)), 1) if mb else max(frame.height, 1)
-    yield from _chunks(frame, rows, together)
+    with opened():  # the kind binds its model to each chunk while it works on it
+        yield from _chunks(frame, rows, together)
 
 
 # Why the steps that ran all their rows at once did so (all_at_once()), collected around a step for its progress row
@@ -701,7 +724,7 @@ def all_at_once(reason: str) -> Iterator[None]:
     reason goes on the step's progress row, so a run says which steps ran unbounded and why."""
     if (reasons := ALL_AT_ONCE.get()) is not None and reason not in reasons:
         reasons.append(reason)
-    with chunked(None):
+    with chunked(None), opened():
         yield
 
 
@@ -737,6 +760,18 @@ def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:
     )
 
 
+def _chunker(run: Callable) -> Callable:
+    """A function of core's chunker: the binds inside are its own (engine.BIND_GATE)."""
+
+    @functools.wraps(run)
+    def wrapped(*args, **kw):
+        with opened():
+            return run(*args, **kw)
+
+    return wrapped
+
+
+@_chunker
 def run_named(
     compiled: CompiledModel,
     ctx,
