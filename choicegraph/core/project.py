@@ -199,7 +199,7 @@ class ProjectDecl:
             resolved = extends.resolve(config)  # project.yaml over the projects it extends
             raw = resolved.raw
             packages = list(raw.get("packages") or [])
-            flows = parse_flows(raw.get("run"), "project.yaml")
+            flows = parse_flows(raw.get("run"))
             name = flow or next(iter(flows))
             if name not in flows:
                 near = difflib.get_close_matches(name, list(flows), n=3)
