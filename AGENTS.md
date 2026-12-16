@@ -18,7 +18,7 @@ uv run pytest -q --runslow                                         # what CI run
 uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
 uv run ruff format --check .                                       # formatting; run `uv run ruff format .` to fix
 uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
-uv run pytest -q --runslow --cov                                   # tests with coverage; CI fails below the floor in pyproject.toml
+uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
@@ -32,7 +32,7 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 ```
 <!-- END GENERATED: commands -->
 
-`scripts/container_checks.sh` runs CI's lint and test jobs on Python 3.11 and 3.12, in
+`scripts/container_checks.sh` runs CI's lint and test jobs on Python 3.11 (the only version CI tests), in
 Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
 merge and record the results in the PR.
 

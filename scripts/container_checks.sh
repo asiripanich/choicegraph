@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # Run CI's checks (.github/workflows/tests.yml) in Linux Docker containers, or
 # directly on this machine where Docker can't be used (a cloud machine, say).
-# CI lints on Python 3.11 (the floor in pyproject.toml) and tests on 3.11 and 3.12; docs build on 3.11.
+# CI lints and tests on Python 3.11 (the floor in pyproject.toml, the only version tested); docs build on 3.11.
 #
-#     scripts/container_checks.sh              # both versions
-#     scripts/container_checks.sh 3.11         # one of them: 3.11 also lints, 3.12 also measures coverage
+#     scripts/container_checks.sh              # lint and tests on 3.11
 #     CHECKS_NATIVE=1 scripts/container_checks.sh    # skip Docker
 #
 # Each job runs on a copy of the checkout (tracked and new files, not ignored ones),
 # so it sees what CI would see and writes nothing back. Extra pytest options go in
-# PYTEST_ARGS (a narrowed run measures no coverage). Both ways need git and use this
+# PYTEST_ARGS (add --cov to measure coverage, which CI does only in a manual job). Both ways need git and use this
 # machine's architecture; CI's runners are x86_64
 # (DOCKER_DEFAULT_PLATFORM=linux/amd64 emulates them, much more slowly).
 # Without Docker the script needs uv, which fetches a missing Python version.
@@ -17,14 +16,13 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 jobs=("$@")
-[ ${#jobs[@]} -gt 0 ] || jobs=(3.11 3.12)
+[ ${#jobs[@]} -gt 0 ] || jobs=(3.11)
 
 # Keep these in step with tests.yml.
 steps_for() {
   case "$1" in
     3.11) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
-    3.12) printf '%s\n' "pytest -q -rs --runslow ${PYTEST_ARGS:---cov}" ;;
-    *) echo "choose Python 3.11 or 3.12, not $1" >&2; return 1 ;;
+    *) echo "choose Python 3.11, not $1" >&2; return 1 ;;
   esac
 }
 
