@@ -313,6 +313,8 @@ class Project:
         self._loop: _LoopState | None = None  # the loop running now
         self._graph: SystemGraph | None = None  # describe() of this project, made when first needed
         self._places: dict[str, int] | None = None  # step id -> its place in the run order ({}: no clean describe)
+        self._later: list[frozenset[tuple[str, str]]] = []  # derived columns read from each step on
+        self._whole: list[frozenset[tuple[str, str]]] = []  # derived columns of the tables each step reads whole
         self._named: list[dict[str, frozenset[str]]] = []  # entity -> derived columns each step reads by name
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
         self._checkpoints: Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
@@ -365,10 +367,12 @@ class Project:
             if g is None or g.problems:
                 self._places = {}
             else:
-                from .depends import derived_by_entity
+                from .depends import derived_by_entity, later_reads, whole_reads
 
                 decl = self.declarations
                 self._places = {t.step: k for k, t in enumerate(g.touched)}
+                self._later = later_reads(decl, g.touched)
+                self._whole = [whole_reads(decl, t) for t in g.touched]
                 self._named = [derived_by_entity(decl, t) for t in g.touched]
         return bool(self._places)
 
@@ -403,6 +407,25 @@ class Project:
                         f"declare the read so lint, the run order and the tables agree ({text})"
                     )
         return exc
+
+    def _derived_wanted(self, pkg: PackageDecl, i: int, after: bool) -> frozenset[tuple[str, str]] | None:
+        """The derived columns (entity, column) that step i of the package (after: the steps
+        after it) and every step later in the run order read by name; the world keeps only
+        these between snapshots. A step in a loop counts the loop's steps as later until the
+        loop ends. While a step runs it also keeps every derived column of the tables it reads
+        whole, so that one that writes and reads again does not work them all out each time.
+        None (keep everything) when the project does not describe cleanly."""
+        here = self._place(pkg, i)
+        if here is None:
+            return None
+        loop = next((lp for lp in pkg.loops if lp.first <= i <= lp.last), None)
+        if loop is not None and (i < loop.last or not after):
+            at = self._place(pkg, loop.first)
+        else:
+            at = here + after
+        if at is None:
+            return None
+        return self._later[at] if after else self._later[at] | self._whole[here]
 
     # ---------------------------------------------------------------- models
     def compiled(self, step: StepDecl):
@@ -671,8 +694,12 @@ class Project:
 
     def _run_logged(self, pkg: PackageDecl, i: int, year: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.progress)."""
+        self.world.keep_derived(self._derived_wanted(pkg, i, after=False))
         with self.progress.step(pkg, i, year) as row, collecting(self.kernels_required) as engines:
-            result = self._run_step(pkg, pkg.steps[i], year, mode)
+            try:
+                result = self._run_step(pkg, pkg.steps[i], year, mode)
+            finally:
+                self.world.keep_derived(self._derived_wanted(pkg, i, after=True))
             if result is not None:
                 row["rows"] = len(result.keys)
             row.update(engines.row())

@@ -23,6 +23,7 @@ import ast
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -144,6 +145,7 @@ class World:
         self._versions: dict[str, int] = {}
         self._derived: dict[tuple[str, str], tuple] = {}  # (entity, column) -> year, stamp, skims, values
         self._reads: dict[tuple[str, str], frozenset[str]] = {}
+        self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
 
     # ---------------------------------------------------------------- skims
@@ -218,6 +220,16 @@ class World:
         self._rows, self._links, self._max_key = dict(rows), dict(links), dict(keys)
         self._derived.clear()  # any column may differ now
         self._changed()
+
+    def keep_derived(self, wanted: Iterable[tuple[str, str]] | None) -> None:
+        """Keep a derived column across snapshots only if (entity, column) is in `wanted`: the
+        columns the step running and the steps after it read by name. What is held and not
+        wanted is dropped now. None keeps every column (a world used on its own). The cache
+        only saves work: a column that is not there is worked out again when asked for."""
+        self._wanted = None if wanted is None else frozenset(wanted)
+        if self._wanted is not None:
+            for key in [k for k in self._derived if k not in self._wanted]:
+                del self._derived[key]
 
     # ---------------------------------------------------------------- writes
     def _changed(self, *what: str) -> None:
@@ -629,7 +641,13 @@ class Snapshot:
             values = self.formula(name, self.world._entity(name).derived[d])
             self._partial[name] = self._partial[name].with_columns(values.alias(d))
             world = self.world
-            world._derived[name, d] = (self.year, world._stamp(name, d), world.skims_for(self.year), values.alias(d))
+            if world._wanted is None or (name, d) in world._wanted:
+                world._derived[name, d] = (
+                    self.year,
+                    world._stamp(name, d),
+                    world.skims_for(self.year),
+                    values.alias(d),
+                )
         finally:
             self._building.discard((name, d))
 
