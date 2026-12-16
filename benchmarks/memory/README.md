@@ -1,0 +1,106 @@
+# Memory held per household
+
+How much memory a run holds, and by what. Memory is the limit on how many households and
+scenarios fit on a machine, so every change that stores, copies or keeps data runs this
+and records the figure.
+
+Two tools and a test:
+
+| | What it does |
+|---|---|
+| `measure.py` | Runs a project as `choicegraph run` does and, after each step, records the process's own memory and an inventory of every Polars column and NumPy array the project holds. `held(project)` is the inventory in bytes by holder. |
+| `analyze.py` | Prints one step's inventory by holder, by table and by dtype. |
+| `tests/test_memory_held.py` | Runs the MTC starter on its 5,000 households and fails when held bytes per household, or the trip matrices, pass a ceiling. |
+
+## Run it
+
+Whole-region data and project (the 100,000-household sample downloads 1 GB once; use the
+cloud machine, 4 vCPU and about 16 GB):
+
+```bash
+uv sync --extra omx
+python benchmarks/aequilibrae/region.py /tmp/work/cache /tmp/work/region100k --households 100000
+python benchmarks/kernels/region_project.py /tmp/work/region_project
+uv run python benchmarks/memory/measure.py /tmp/work/region_project /tmp/work/region100k /tmp/work/skims 50000 /tmp/work/OUT \
+    --only=stop_frequency,trip_modes,trip_distances
+uv run python benchmarks/memory/analyze.py /tmp/work/OUT "(end)"
+```
+
+The first run builds the skim store (2.1 GB) and compiles the kernels; leave it out of any
+comparison. 50,000 households take about 3 minutes. `--only` takes the inventory only at
+the named steps and at the end (it takes a few seconds each time). `--teardown` drops the
+holders one at a time at the end, so the process's memory can be checked against the
+inventory.
+
+The test needs ActivitySim's prototype_mtc data (25 zones, 5,000 households):
+
+```bash
+activitysim create -e prototype_mtc -d $CHOICEGRAPH_BENCH_DATA
+uv run pytest --runbenchmark tests/test_memory_held.py -n 0 -s
+```
+
+It takes under a minute once the kernels are cached and prints the held bytes by holder.
+The benchmark tier does not run in CI, so **a memory PR runs this test itself and records
+the figure in its description**. Each memory PR lowers the two ceilings at the top of the
+test to about 10% above its new figures.
+
+## What each number means
+
+- **own**: the process's memory as the step table shows it, without the parts of files in
+  memory (mostly memory-mapped skims, which scenarios share). `gc` and `trim` repeat it
+  after `gc.collect()` and `malloc_trim(0)`. On Linux `own` includes memory Polars'
+  allocator has freed but not returned, about a third between steps; `lazyfree` and
+  `anon` come from `/proc/self/smaps_rollup`.
+- **inventory**: the bytes of every Polars column and NumPy array reachable from the
+  project, each buffer counted once, by its address, under the first holder that reaches
+  it. A column two holders share (a snapshot's view of a stored table) counts under the
+  stored rows only. A memory-mapped array counts as 0. `est` is Polars' own estimate,
+  which counts a shared buffer in every column that uses it.
+- **python**: `sys.getsizeof` of the Python objects around them. Small, and not in the
+  inventory total.
+- **DIGEST**: height and a row hash of households, persons, tours and trips at the end.
+  A storage or bookkeeping change must leave it as it was.
+
+The holders: `world.rows` (stored rows), `world.links`, `world.derived` (the derived column
+cache), `snapshot.*` (the per-year view of the tables), `project.results`,
+`project.matrices` (trip matrices), `project.models` (compiled models; fixed per scenario),
+and `other` (extra tables, timetables, chains and the rest).
+
+## Baseline
+
+Main at `cc4f847`, 50,000 households of the 100,000 sample, seed 0, on the cloud machine:
+
+- DIGEST: households `[50000, "13006677151964084722"]`, persons `[130982, "12676513050828733626"]`,
+  tours `[189173, "8741661332789982577"]`, trips `[474097, "8247103753770120427"]`
+- All steps 166 to 170 s. Own memory at trip_modes 1.18 to 1.29 GB, at the end 2.8 GB.
+
+| Held at the end | MB |
+|---|---|
+| Trip matrices (fixed per scenario: 100 dense float64 matrices of 1,475 zones) | 1,741 |
+| Derived cache | 239 |
+| Snapshot | 158 |
+| Stored rows | 142 |
+| Results | 100 |
+| Links | 73 |
+| Extra tables, timetables, chains | about 30 |
+| Bare process | 330 |
+
+That is about 15 KB per household at 100,000 households, against about 0.6 KB that the
+stored data needs.
+
+The test's own baseline, main at `10ef41a`, MTC starter, 5,000 households (bytes):
+
+| Holder | Held |
+|---|---|
+| Derived cache | 14,956,548 |
+| Snapshot | 9,034,683 |
+| Stored rows | 7,397,769 |
+| Results | 5,380,080 |
+| Links | 3,580,736 |
+| Models | 2,109,541 |
+| Other | 1,305,276 |
+| Trip matrices | 220,200 |
+
+8,331 per household without the trip matrices and the compiled models; the ceiling is 9,100.
+The matrices are small here because 25 zones is a small system; the region's 1,475 zones are
+the case the matrices ceiling guards in the table above.

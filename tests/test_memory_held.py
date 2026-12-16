@@ -1,0 +1,64 @@
+"""Memory a run holds per household stays under a ceiling.
+
+Runs the MTC starter project on prototype_mtc's 5,000 households with no choice reasons
+logged and the log streamed to disk (what a large run does), then adds up every Polars
+column and NumPy array the project holds (benchmarks/memory/measure.py counts each buffer
+once). The holders besides the trip matrices and the compiled models must stay under
+CEILING_BYTES_PER_HOUSEHOLD, and the trip matrices under CEILING_MATRICES_BYTES.
+
+The ceilings are about 10% above what main held on 2026-12-16. Each memory fix lowers them
+in the same PR: run this test with the fix, and set them again 10% above the new figures.
+
+Needs ActivitySim's example data, which is not in the repository (benchmarks/memory/README.md):
+set CHOICEGRAPH_BENCH_DATA to the folder that holds ``prototype_mtc/`` (the one
+`activitysim create -e prototype_mtc -d FOLDER` makes) and run with ``--runbenchmark``.
+It takes about 100 seconds. CI does not run the benchmark tier, so a memory PR runs it.
+"""
+
+import importlib.util
+import os
+from pathlib import Path
+
+import pytest
+
+import choicegraph
+
+pytestmark = pytest.mark.benchmark
+
+MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
+MEASURE = Path(__file__).resolve().parents[1] / "benchmarks" / "memory" / "measure.py"
+
+# Bytes per household at prototype_mtc's 5,000 households, set 2026-12-16 on main (10ef41a):
+# held 8,331 B per household without the trip matrices and the compiled models, 220,200 B in matrices.
+CEILING_BYTES_PER_HOUSEHOLD = 9_100
+CEILING_MATRICES_BYTES = 242_000
+
+
+def _load_measure():
+    spec = importlib.util.spec_from_file_location("memory_measure", MEASURE)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_memory_held_per_household_is_under_its_ceiling(tmp_path):
+    data = os.environ.get("CHOICEGRAPH_BENCH_DATA")
+    mtc_data = Path(data) / "prototype_mtc" / "data" if data else None
+    if not mtc_data or not (mtc_data / "households.csv").exists():
+        pytest.skip(
+            "set CHOICEGRAPH_BENCH_DATA to the folder holding prototype_mtc/ (activitysim create -e prototype_mtc)"
+        )
+    measure = _load_measure()
+    project = measure.make_project(
+        MTC, tmp_path / "run", {"data_dir": str(mtc_data), "skim_store": str(tmp_path / "skims")}
+    )
+    project.log.stream_to(str(tmp_path / "log"))
+    project.simulate(years=None, mode="micro", base=True)
+    households = project.view("households", project.decl.base_year).height
+    assert households == 5000
+    held = measure.held(project)
+    per_household = sum(v for k, v in held.items() if k not in ("matrices", "models")) / households
+    print(f"held, bytes: {held}; {per_household:,.0f} per household without matrices and models")
+    assert per_household < CEILING_BYTES_PER_HOUSEHOLD, f"{per_household:,.0f} B per household: {held}"
+    assert held["matrices"] < CEILING_MATRICES_BYTES, f"trip matrices hold {held['matrices']:,} B"
