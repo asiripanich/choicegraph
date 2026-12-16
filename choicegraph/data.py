@@ -92,6 +92,17 @@ class Skims:
         except KeyError:
             raise DataError(f"skim {name!r} has no period {period!r}") from None
 
+    def transposed(self, name: str, period: str) -> np.ndarray:
+        """The matrix with its two zone axes swapped, C-contiguous and read-only, so that a
+        kernel reading a column (every origin to one destination) walks along a row instead.
+        A copy kept by this object; a skim store keeps one on disk that every process shares."""
+        held = self.__dict__.setdefault("_transposed", {})
+        if (name, period) not in held:
+            copy = np.ascontiguousarray(self.matrix(name, period).T)
+            copy.flags.writeable = False
+            held[(name, period)] = copy
+        return held[(name, period)]
+
     def positions(self, zones) -> np.ndarray:
         zones = np.asarray(zones)
         pos = np.searchsorted(self._sorted, zones.ravel())

@@ -26,6 +26,7 @@ from choicegraph.utility_plan import (  # noqa: E402
     TextValue,
     UtilityPlan,
     plan_utilities,
+    reads_a_column,
     refresh_parameters,
     utility_coefficients,
     utility_data,
@@ -96,10 +97,15 @@ def _model(utilities, **kw):
 
 
 # ---------------------------------------------------------------- the reference evaluator
+TABLES: list = [[]]  # the tables of the plan being evaluated
+
+
 def _cell(v, atoms):
     """Python source of value v for chooser i, alternative row t and coefficients row g."""
     if v[0] == "const":
         return "np.nan" if v[1] != v[1] else repr(float(v[1]))
+    if v[0] == "table":  # a sub-expression read from its table: worked out here from its own values
+        return _cell(TABLES[-1][v[1]], atoms)
     if v[0] in atoms:
         return atoms[v[0]].format(v[1])
     scalar = OPERATIONS[v[0]].scalar
@@ -112,6 +118,7 @@ def evaluate(plan: UtilityPlan, data, coefs, n: int, columns: int):
     its arrays alone. Only an available alternative's terms are worked out, as a kernel
     would, so the other cells are left at 0."""
     atoms = {"row": "R[i, {}]", "alt": "A[t, {}]", "coef": "B[g, {}]", "skim": "K({})"}
+    TABLES.append(plan.tables)
     part_of = np.empty(n, dtype=int)
     for p, part in enumerate(data.parts):
         part_of[part.rows] = p
@@ -123,7 +130,8 @@ def evaluate(plan: UtilityPlan, data, coefs, n: int, columns: int):
         at = [data.alt_pos[t] if end == "alt" else data.ends[i, plan.ends.index(end)] for end in (leg.frm, leg.to)]
         if min(at) < 0:
             return np.nan  # an end with no zone
-        return float(data.parts[part_of[i]].skims[k][at[0], at[1]])
+        matrix = data.parts[part_of[i]].skims[k]
+        return float(matrix[at[1], at[0]] if reads_a_column(leg) else matrix[at[0], at[1]])  # given transposed
 
     env["K"] = skim
     code = lambda v: compile(_cell(v, atoms), "<cell>", "eval")
@@ -388,7 +396,10 @@ def test_the_matrices_are_the_skims_own_and_one_part_is_made_for_each_pair_of_pe
     assert sorted(np.concatenate([p.rows for p in data.parts])) == list(range(tours.height))  # each chooser once
     for part in data.parts:
         for leg, matrix in zip(plan.legs, part.skims):
-            assert any(np.shares_memory(matrix, ctx.skims.matrix(leg.name, label)) for label in ("AM", "IP"))
+            if reads_a_column(leg):  # from each zone to the origin: given as its transpose, read along a row
+                assert any(np.array_equal(matrix, ctx.skims.matrix(leg.name, label).T) for label in ("AM", "IP"))
+            else:
+                assert any(np.shares_memory(matrix, ctx.skims.matrix(leg.name, label)) for label in ("AM", "IP"))
 
 
 def test_coefficients_are_apart_from_the_data(ctx):

@@ -25,6 +25,7 @@ from contextvars import ContextVar
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -76,6 +77,7 @@ KERNEL_MIN_PAIRS = 4096
 # chooser and alternative cells from which a model over an alternatives table gets its utilities
 # from a compiled kernel (utility_plan, utility_numba). Fewer are quicker in NumPy.
 UTILITY_KERNEL_MIN_CELLS = 2**16
+SAMPLE_FUSED_ROWS = 1 << 15  # groups of like choosers the sample kernel draws for at a time: its memory is theirs
 SAMPLE_BLOCK_MB = (
     128  # working memory of the sample model, which computes utilities for every zone for a block of choosers
 )
@@ -534,17 +536,30 @@ class CompiledModel:
         """(plan, kernel) of the utilities of this model over an alternatives table, or the
         reason it has none (utility_plan says why); asked once for each set of values the
         data showed to be text (`text_values`: a comparison of them is a given)."""
+        return self._kernel("utilities")
+
+    def sample_kernel(self) -> tuple | str:
+        """`utility_kernel` for the kernel that draws the sample of a sample model: the
+        utilities over every zone, their probabilities and the draws, in one pass. A model
+        whose utilities read a sub-model's logsum or a timetable has none: the engine works
+        those out, and it computes such a model with the utility kernel."""
+        return self._kernel("sample")
+
+    def _kernel(self, kind: str) -> tuple | str:
         cache = self.__dict__.setdefault("_utility_kernels", {})
-        if self.text_values not in cache:
+        if (kind, self.text_values) not in cache:
             try:
-                from .utility_numba import kernel
+                from . import utility_numba
                 from .utility_plan import NotPlanned, plan_utilities
 
                 plan = plan_utilities(self.spec, self.text_values)
-                cache[self.text_values] = (plan, kernel(plan))
+                if kind == "sample" and plan.givens:
+                    raise NotPlanned("the utilities read a value NumPy works out for the kernel")
+                make = utility_numba.kernel if kind == "utilities" else utility_numba.sample_kernel
+                cache[kind, self.text_values] = (plan, make(plan))
             except NotPlanned as exc:
-                cache[self.text_values] = str(exc)
-        return cache[self.text_values]
+                cache[kind, self.text_values] = str(exc)
+        return cache[kind, self.text_values]
 
     def kernel_logsums(
         self,
@@ -940,8 +955,11 @@ class BoundModel:
         prices = None if shadow is None else shadow.aligned(self.alt_ids)[shadow.segment_codes(self.shadow_segments())]
         size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
         step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
-        blocks: list[tuple[np.ndarray, ...]] = []
-        for lo in range(0, len(first), step):
+        fused = (
+            None if poisson or shadow is not None else self._fused_sample(sampler, draws, unit, first, order, ends, cap)
+        )
+        blocks: list[tuple[np.ndarray, ...]] = [] if fused is None else fused
+        for lo in range(0, len(first) if fused is None else 0, step):
             one = first[lo : lo + step]
             # named with the sample model too: a logsum model inside may draw a sample of its own
             mine_names = [(id(sampler), *name) for name in names[lo : lo + step]] if shared and names else []
@@ -990,6 +1008,59 @@ class BoundModel:
             at[rows, : a.shape[1]], picks[rows, : a.shape[1]], prob[rows, : a.shape[1]] = a, c, q
         self._hold_drawn(at)
         self.picks, self.pick_prob = picks, prob
+
+    def _fused_sample(
+        self,
+        sampler: CompiledModel,
+        draws: StepStream,
+        unit: str | None,
+        first: np.ndarray,
+        order: np.ndarray,
+        ends: np.ndarray,
+        cap: bool,
+    ) -> list[tuple[np.ndarray, ...]] | None:
+        """The sample, from the compiled kernel that computes the sample model over every zone and
+        draws in the same pass (utility_numba.sample_kernel): for each block of groups of like
+        choosers, (their rows, the zones drawn, how many times each and its probability), which is
+        what `sample_rows` gives for the probabilities of the same zones. Nothing of size
+        (choosers, zones) is held, and a group's utilities are worked out once for all its choosers.
+        None when the sample model has no such kernel, there are too few cells to pay, or the data
+        has none (the caller computes it as before, which tells the run why)."""
+        assert self.spec.sample is not None
+        if len(first) * self.J < UTILITY_KERNEL_MIN_CELLS or not sampler.spec.alternatives_from:
+            return None
+        problems = self.ctx.check(self.choosers, sampler.spec.requires(), set(sampler.submodels))
+        if problems:
+            raise DataError(f"{sampler.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
+        size = min(self.J, self.spec.sample.size)
+        blocks: list[tuple[np.ndarray, ...]] = []
+        for lo in range(0, len(first), SAMPLE_FUSED_ROWS):
+            reps = first[lo : lo + SAMPLE_FUSED_ROWS]
+            sb = BoundModel(sampler, self.ctx, self.choosers[reps], unit=unit, terms=False, build=False)
+            if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
+                raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
+            sb._warm_skims()
+            found = sb._kernel_inputs(sampler.sample_kernel, report=False)
+            if found is None:
+                return None
+            _, run, inputs = found
+            rows = order[ends[lo] : ends[lo + len(reps)]]
+            navail, at, counts, prob = run(
+                inputs,
+                ends[lo : lo + len(reps) + 1] - ends[lo],
+                draws.uniform(self.ids[rows], size),
+                cap,
+                self.spec.sample.size,
+            )
+            stranded = navail == 0
+            if stranded.any() and not getattr(sampler, "allow_stranded", False):
+                raise DataError(
+                    f"{sampler.spec.name}: {int(stranded.sum())} choosers have no available "
+                    f"alternative, e.g. ids {sb.ids[stranded][:5].tolist()}"
+                )
+            blocks.append((rows, at, counts, prob))
+        computed(sampler.spec.name, len(first) * self.J, kernel=True)
+        return blocks
 
     def _computed_alike(
         self, sampler: CompiledModel, shadow: ShadowPrices | None
@@ -1418,34 +1489,45 @@ class BoundModel:
                 )
         return linear, fixed, avail
 
+    def _kernel_inputs(self, kernel_of: Callable[[], tuple | str], report: bool = True) -> tuple | None:
+        """(plan, kernel, inputs) of this bind for the kernel `kernel_of` asks the model for, or
+        None when the model or the data has no kernel (utility_plan says which; `report` tells the
+        run, which `kernels=require` makes an error)."""
+        from .utility_plan import NotPlanned, TextValue, utility_inputs
+
+        while True:
+            found = kernel_of()
+            if isinstance(found, str):
+                if report:
+                    refused(self.spec.name, found)
+                return None
+            plan, run = found
+            try:
+                return plan, run, utility_inputs(plan, self)
+            except TextValue as exc:  # plan again: a comparison of text is a given
+                known = self.compiled.text_values
+                if exc.keys <= known:
+                    if report:
+                        refused(self.spec.name, str(exc))
+                    return None
+                self.compiled.text_values = known | exc.keys
+            except NotPlanned as exc:
+                if report:
+                    refused(self.spec.name, str(exc))
+                return None
+
     def _kernel_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """(linear, fixed, available) from the compiled kernel of a model over an alternatives
         table, or None for NumPy to compute: the bind may be asked for term values, it is too
         small to pay, or the model or its data has no kernel (utility_plan says which; the
         run is told, and kernels=require makes it an error)."""
-        from .utility_plan import NotPlanned, TextValue, utility_inputs
-
         cells = self.n * self.J
         if self.terms or not self.spec.alternatives_from or cells < UTILITY_KERNEL_MIN_CELLS:
             return None
-        while True:
-            found = self.compiled.utility_kernel()
-            if isinstance(found, str):
-                refused(self.spec.name, found)
-                return None
-            plan, run = found
-            try:
-                inputs = utility_inputs(plan, self)
-                break
-            except TextValue as exc:  # plan again: a comparison of text is a given
-                known = self.compiled.text_values
-                if exc.keys <= known:
-                    refused(self.spec.name, str(exc))
-                    return None
-                self.compiled.text_values = known | exc.keys
-            except NotPlanned as exc:
-                refused(self.spec.name, str(exc))
-                return None
+        found = self._kernel_inputs(self.compiled.utility_kernel)
+        if found is None:
+            return None
+        plan, run, inputs = found
         if plan.givens:
             given(self.spec.name, [ast.unparse(t) for t in plan.givens])
         linear = np.empty((self.n, self.J))

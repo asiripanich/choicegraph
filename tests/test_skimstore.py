@@ -261,3 +261,55 @@ def test_prefetch_can_be_switched_off(tmp_path):
     assert not store._warm
     with pytest.raises(DataError, match="prefetch must be"):
         SkimStore(tmp_path / "store", prefetch="always")
+
+
+# ---------------------------------------------------------------- transposed matrices
+def test_a_store_keeps_one_transposed_file_for_every_process_to_share(omx, tmp_path):
+    path, mats, _ = omx
+    folder = convert_omx(path, tmp_path / "store")
+    s = SkimStore(folder)
+    t = s.transposed("CAR_TIME", "AM")
+    assert np.array_equal(t, s.matrix("CAR_TIME", "AM").T)
+    assert t.flags.c_contiguous and not t.flags.writeable and isinstance(t, np.memmap)  # mapped from its file
+    (kept,) = [f for f in folder.glob("*__T.npy") if f.name.startswith("CAR_TIME__AM")]
+    stamp = kept.stat().st_mtime_ns
+    again = SkimStore(folder).transposed("CAR_TIME", "AM")  # another process: the file, not a new one
+    assert np.array_equal(again, t) and kept.stat().st_mtime_ns == stamp
+    assert s.transposed("CAR_TIME", "AM") is t  # and one object holds it once
+    assert np.array_equal(s.transposed("DIST", "AM"), s.matrix("DIST", "AM").T)  # a matrix with no period
+
+
+def test_a_transposed_file_older_than_its_matrix_is_made_again(omx, tmp_path):
+    import os
+
+    path, _, _ = omx
+    folder = convert_omx(path, tmp_path / "store")
+    SkimStore(folder).transposed("CAR_TIME", "AM")
+    (kept,) = [f for f in folder.glob("*__T.npy") if f.name.startswith("CAR_TIME__AM")]
+    source = folder / kept.name.replace("__T", "")
+    os.utime(kept, ns=(1, 1))
+    got = SkimStore(folder).transposed("CAR_TIME", "AM")
+    assert np.array_equal(got, np.load(source).T) and kept.stat().st_mtime_ns > source.stat().st_mtime_ns - 10**9
+
+
+def test_a_store_that_cannot_be_written_gives_a_copy_of_its_own(omx, tmp_path, monkeypatch):
+    from choicegraph import skimstore
+
+    def refuse(*_):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(skimstore, "_write_transposed", refuse)
+    s = SkimStore(convert_omx(omx[0], tmp_path / "store"))
+    t = s.transposed("CAR_TIME", "AM")
+    assert np.array_equal(t, s.matrix("CAR_TIME", "AM").T) and not t.flags.writeable
+    assert not list((tmp_path / "store").glob("*__T.npy"))
+    with pytest.raises(DataError, match="no period"):
+        s.transposed("CAR_TIME", "XX")
+
+
+def test_in_memory_skims_transpose_once():
+    skims = Skims(np.array([1, 2, 3]), {("A", "AM"): np.arange(9.0).reshape(3, 3)})
+    t = skims.transposed("A", "AM")
+    assert (
+        np.array_equal(t, np.arange(9.0).reshape(3, 3).T) and t.flags.c_contiguous and skims.transposed("A", "AM") is t
+    )
