@@ -216,7 +216,8 @@ def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(city
 
 
 def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
-    from types import SimpleNamespace
+    from choicegraph.core.inputs import InputDecl
+    from choicegraph.core.project import ProjectDecl
 
     root = tmp_path / "p"
     (root / "packages" / "a").mkdir(parents=True)
@@ -224,11 +225,13 @@ def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
     (root / "project.yaml").write_text("name: p\n")
     (root / "inputs.py").write_text("def build(): ...\n")
     (root / "adapters.py").write_text("def fix(): ...\n")
-    decl = SimpleNamespace(
-        config=root,
-        packages=["a", "installed_only"],
-        data="inputs.py:build",
-        inputs={"persons": SimpleNamespace(python="adapters.py:fix"), "zones": SimpleNamespace(python=None)},
+    decl = ProjectDecl(
+        "p",
+        root,
+        ["a", "installed_only"],
+        0,
+        "inputs.py:build",
+        inputs={"persons": InputDecl("persons", python="adapters.py:fix"), "zones": InputDecl("zones")},
     )
     dest = runs.write_config(decl, tmp_path / "run")
     assert sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file()) == [

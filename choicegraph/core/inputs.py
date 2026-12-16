@@ -34,6 +34,7 @@ import difflib
 import inspect
 import re
 import string
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -166,13 +167,15 @@ def normal_draw(world, name: str, keys) -> pl.Series:
     return pl.Series(np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2))
 
 
-def adapter(root: Path, ref: str):
-    """The function a python: names, `file.py:function` from the project folder."""
+def adapter(folders: Sequence[Path], ref: str):
+    """The function a python: names, `file.py:function`, from the first of the project's folders (the project,
+    then the projects it extends) that has the file."""
     from .project import _load_function  # here to avoid an import cycle
 
     file, _, fn = ref.partition(":")
-    if not (root / file).exists():
-        raise SpecError(f"python: {ref}: no file {root / file}")
+    root = next((f for f in folders if (f / file).exists()), None)
+    if root is None:
+        raise SpecError(f"python: {ref}: no file {Path(folders[0]) / file}")
     try:
         return _load_function(root, ref)
     except AttributeError:
@@ -180,11 +183,17 @@ def adapter(root: Path, ref: str):
 
 
 def load_inputs(
-    world, entries: dict[str, InputDecl], root: Path, options: dict, whole: bool = True, config: Path | None = None
+    world,
+    entries: dict[str, InputDecl],
+    root: Path,
+    options: dict,
+    whole: bool = True,
+    folders: Sequence[Path] | None = None,
 ) -> None:
     """Read every table inputs: names into the world, with its links. A run of some of the
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
-    root, the project folder; the adapters named by python: from config (default root), a saved run's config/."""
+    root, the project folder; the adapters named by python: from `folders` (default root): the project's
+    config, a saved run's config/, and the projects it extends."""
     kept: dict[str, pl.Series] = {}  # tables with sample: or python:, and the keys of the rows kept
     for table, d in entries.items():
         at = f"inputs.{table}"
@@ -212,7 +221,7 @@ def load_inputs(
                 draws = normal_draw(world, name, keys) if kind == "normal" else pl.Series(world.draw(name, keys))
                 df = df.with_columns(draws.alias(column))
         if d.python is not None:
-            function = adapter(config or root, d.python)
+            function = adapter(folders or [root], d.python)
             args = {k: fill(v, options, f"{at}.args") for k, v in d.args.items()}
             if "project" in inspect.signature(function).parameters:
                 args["project"] = root
@@ -261,7 +270,7 @@ def _declared(entity, df: pl.DataFrame) -> pl.DataFrame:
     return keep.with_columns(pl.lit(None).alias(a) for a in entity.attrs if a not in keep.columns)
 
 
-def input_problems(entries: dict[str, InputDecl], decl, root: Path, options: dict) -> list[str]:
+def input_problems(entries: dict[str, InputDecl], decl, folders: Sequence[Path], options: dict) -> list[str]:
     """What lint can say of inputs: without reading any file, the names that cannot be right."""
     out = []
     for table, d in entries.items():
@@ -286,7 +295,7 @@ def input_problems(entries: dict[str, InputDecl], decl, root: Path, options: dic
                 out.append(
                     f"{at}.rename: {column} is not a column that {table} declares (a column the table lacks is left out)"
                 )
-        if d.python is not None and not (root / d.python.partition(":")[0]).exists():
+        if d.python is not None and not any((f / d.python.partition(":")[0]).exists() for f in folders):
             out.append(f"{at}.python: no file {d.python.partition(':')[0]}")
         for where, value in (("file", d.file), ("sample", d.sample), ("args", d.args)):
             try:
@@ -325,7 +334,13 @@ def _file_columns(path: Path, comment: str | None) -> list[str] | None:
 
 
 def need_problems(
-    needs, graph_nodes, entries: dict[str, InputDecl], decl, root: Path, options: dict, data: bool
+    needs,
+    graph_nodes,
+    entries: dict[str, InputDecl],
+    decl,
+    root: Path,
+    options: dict,
+    data: bool,
 ) -> list[str]:
     """Columns the steps read that no `inputs:` entry can fill: a table with no entry, and, for an entry whose
     file is there and that has no adapter, the columns the file lacks once renamed."""

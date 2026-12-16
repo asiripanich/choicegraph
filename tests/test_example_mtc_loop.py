@@ -8,6 +8,7 @@ import yaml
 
 import choicegraph
 from choicegraph.core.graph import describe
+from choicegraph.core.project import ProjectDecl
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "mtc_loop"
@@ -31,14 +32,20 @@ def test_lints_clean():
     assert not d.problems, d.problems
 
 
-def test_keeps_the_starters_specs_and_coefficients():
-    models = Path("packages", "activitysim", "models")
-    ours = {p.relative_to(EXAMPLE / models) for p in (EXAMPLE / models).rglob("*") if p.is_file()}
-    theirs = {p.relative_to(STARTER / models) for p in (STARTER / models).rglob("*") if p.is_file()}
-    assert ours == theirs
-    assert [p for p in ours if (EXAMPLE / models / p).read_bytes() != (STARTER / models / p).read_bytes()] == []
-    starter, ours = (yaml.safe_load((d / "project.yaml").read_text())["inputs"] for d in (STARTER, EXAMPLE))
-    assert {k: v for k, v in ours.items() if k != "links"} == starter
+def test_extends_the_starter_and_holds_only_what_it_changes():
+    files = sorted(str(p.relative_to(EXAMPLE)) for p in (EXAMPLE / "packages").rglob("*") if p.is_file())
+    assert files == [
+        "packages/activitysim/package.yaml",
+        "packages/activitysim/road_trips.yaml",
+        "packages/activitysim/supply.py",
+        "packages/mtc/entities.yaml",
+    ]
+    decl = ProjectDecl.load(EXAMPLE)
+    assert [layer.folder for layer in decl.chain] == [EXAMPLE, STARTER]
+    starter = ProjectDecl.load(STARTER)
+    assert {k: v for k, v in decl.inputs.items() if k != "links"} == starter.inputs
+    assert decl.options == {**starter.options, "links": "inputs/network/links.parquet"}
+    assert decl.origins["inputs.zones"] == "activitysim/mtc" and decl.origins["inputs.links"] == "project.yaml"
 
 
 def test_loop_holds_the_models_from_accessibility_to_trip_mode():

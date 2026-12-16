@@ -4,6 +4,7 @@ choicegraph graph   examples/mtc_loop                  # Mermaid text to stdout
 choicegraph graph   examples/mtc_loop -o mtc_loop.html    # an interactive page, with lint and Mermaid
 choicegraph graph   examples/mtc_loop -o mtc_loop.svg     # also .dot, .json, .mmd, .md
 choicegraph lint    examples/mtc_loop
+choicegraph config  examples/mtc_loop                  # what project.yaml resolves to, and which file each value came from
 choicegraph compile examples/mtc_loop                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_loop              # the run order in project.yaml; saved to examples/mtc_loop/runs/base
 choicegraph run     examples/mtc_loop --mode fractional --option segment_size=50
@@ -143,11 +144,21 @@ def _say_local(root) -> None:
         print(f"local.yaml puts the runs in {here.runs}")
 
 
+def _say_extends(decl) -> None:
+    """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
+    from .core import extends
+
+    for line in extends.report(decl.chain, decl.packages):
+        print(line)
+
+
 def cmd_lint(args) -> int:
     from .core.graph import describe
+    from .core.project import ProjectDecl
 
     _say_local(args.project)
     g = describe(args.project, _packages(args.packages), _pairs(args.option, "--option"))
+    _say_extends(ProjectDecl.load(args.project))
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if g.notes:
         print(f"{g.name}: {len(g.notes)} notes")
@@ -163,6 +174,23 @@ def cmd_lint(args) -> int:
     for p in g.problems:
         print(f"  - {p}")
     return 1
+
+
+def cmd_config(args) -> int:
+    """Print what project.yaml resolves to, and which file each value came from. Nothing is run or loaded."""
+    from .core import extends
+    from .core.project import ProjectDecl
+
+    decl = ProjectDecl.load(args.project)
+    rows = extends.config_rows(decl, _pairs(args.option, "--option"))
+    print(f"{decl.name}: {decl.root}")
+    for layer in decl.chain[1:]:
+        print(f"extends {layer.label}: {layer.folder}")
+    width = max([len(k) for k, _, _ in rows] + [4])
+    value = max([len(v) for _, v, _ in rows] + [5])
+    for key, text, source in rows:
+        print(f"  {key:<{width}}  {text:<{value}}  {source}")
+    return 0
 
 
 def cmd_compile(args) -> int:
@@ -264,6 +292,7 @@ class _Saved:
         if self.folder is None:
             return
         _say_local(self.root)
+        _say_extends(self.decl)
         note = runs.prepare(self.folder, protect=self.protect)
         if note:
             print(note, flush=True)
@@ -778,6 +807,13 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("--packages")
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.set_defaults(fn=cmd_lint)
+
+    cfg = sub.add_parser(
+        "config", help="print what project.yaml resolves to, each value with the file it came from (no run)"
+    )
+    cfg.add_argument("project")
+    cfg.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
+    cfg.set_defaults(fn=cmd_config)
 
     tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace PROJECT tours.cars")
     tr.add_argument("project")

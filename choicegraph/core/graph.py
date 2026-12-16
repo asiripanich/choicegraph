@@ -213,15 +213,15 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
 
 
 # ===================================================================== describe
-def _schema_problems(root: Path, decl: Declarations, names: list[str]) -> list[str]:
-    """Unknown keys and wrong shapes in project.yaml, each package's package.yaml and
-    entities.yaml, and the spec of every model step, by file and line."""
+def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) -> list[str]:
+    """Unknown keys and wrong shapes in project.yaml (and the project.yaml of each project it extends), each
+    package's package.yaml and entities.yaml, and the spec of every model step, by file and line."""
     from ..schema import check
 
-    files: list[tuple[Path, str]] = [(Path(root) / "project.yaml", "project")]
+    files: list[tuple[Path, str]] = [(Path(f) / "project.yaml", "project") for f in folders]
     for name in names:
         try:
-            roots = package_roots(root, name)
+            roots = package_roots(folders, name)
         except SpecError:
             continue  # reported when the package is loaded
         for fname, kind in (
@@ -287,10 +287,10 @@ def _describe(
     decl = Declarations()
     for name in names:
         try:
-            decl.add(load_package(package_roots(pdecl.config, name)))
+            decl.add(load_package(package_roots(pdecl.folders, name)))
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
-    g.problems = _schema_problems(pdecl.config, decl, names) + g.problems + decl.check()
+    g.problems = _schema_problems(pdecl.folders, decl, names) + g.problems + decl.check()
     g.descriptions = {n: p.description for n, p in decl.packages.items()}
 
     for e in decl.entities.values():
@@ -403,7 +403,7 @@ def _describe(
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
     g.problems += _skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values())
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
-        g.problems += input_problems(pdecl.inputs, decl, pdecl.config, {**pdecl.options, **(options or {})})
+        g.problems += input_problems(pdecl.inputs, decl, pdecl.folders, {**pdecl.options, **(options or {})})
     g.problems = [_at_step(p, decl, names) for p in g.problems]
     ran = [t for p in g.packages_in_order for t in touched.values() if t.package == p and t.step in g.nodes]
     for t in ran:
@@ -420,7 +420,13 @@ def _describe(
         g.problems += [
             _at_step(p, decl, names)
             for p in need_problems(
-                g.needs, g.nodes, entries, decl, pdecl.root, {**pdecl.options, **(options or {})}, bool(pdecl.data)
+                g.needs,
+                g.nodes,
+                entries,
+                decl,
+                pdecl.root,
+                {**pdecl.options, **(options or {})},
+                bool(pdecl.data),
             )
         ]
     return g

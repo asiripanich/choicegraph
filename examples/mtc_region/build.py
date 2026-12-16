@@ -6,10 +6,10 @@
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
 1.0 GB, downloaded once into the cache, which defaults to WORK/cache) and MTC's 2015 road
 network (11 MB). The households are a random sample of that example, or all of them with
---households all. The project is a copy of examples/mtc_loop with four changes (README.md):
-the data and road folders, the traffic scale that stands the sample for every household,
-no household 72220 to explain, and a limit on the loop's passes. A copy rather than a second set of files,
-so that the models and the loop stay the ones mtc_loop has.
+--households all. The project extends examples/mtc_loop (`extends:` in its project.yaml) with four changes
+(README.md): the data and road folders, the traffic scale that stands the sample for every household,
+no household 72220 to explain, and a limit on the loop's passes. Its package.yaml is the loop's with the
+scale and the limit set, the one file it replaces, so that the models and the loop stay the ones mtc_loop has.
 """
 
 from __future__ import annotations
@@ -25,7 +25,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 LOOP = ROOT / "examples" / "mtc_loop"
 BENCH = ROOT / "benchmarks" / "aequilibrae"
-SKIP = shutil.ignore_patterns("__pycache__", "network", "skims", "runs", ".gitignore")
 DEFAULT_HOUSEHOLDS = 50_000
 DEFAULT_PASSES = 4
 
@@ -41,20 +40,22 @@ def make_project(
     loop: Path = LOOP,
     chunk_mb: int = 256,
 ) -> Path:
-    """A copy of the loop example in `out`, reading `data`, `links` and `skims`, with its trips scaled by `scale`.
+    """A project in `out` that extends the loop example: its project.yaml sets the data, links and skims
+    folders, and its one package file is the loop's package.yaml with the trips scaled by `scale`.
 
     The loop stops at `passes` if under 1% of the car trips haven't moved by then."""
     shutil.rmtree(out, ignore_errors=True)
-    shutil.copytree(loop, out, ignore=SKIP)
-    path = out / "project.yaml"
-    top = yaml.safe_load(path.read_text())
-    top["name"] = "mtc_region"
-    top["options"].update(data_dir=str(data), links=str(links), skim_store=str(skims), households=None)
-    top.pop("log", None)  # household 72220 is the 25-zone example's; the sample may not hold it
-    top["chunk_mb"] = chunk_mb  # 1,454 zones need smaller parts than 25
-    path.write_text(yaml.safe_dump(top, sort_keys=False))
     package = out / "packages" / "activitysim" / "package.yaml"
-    doc = yaml.safe_load(package.read_text())
+    package.parent.mkdir(parents=True)
+    top = {
+        "name": "mtc_region",
+        "extends": str(loop.resolve()),  # the models, the loop and the road network step stay the loop's
+        "options": {"data_dir": str(data), "links": str(links), "skim_store": str(skims), "households": None},
+        "log": {"reasons": "none"},  # household 72220 is the 25-zone example's; the sample may not hold it
+        "chunk_mb": chunk_mb,  # 1,454 zones need smaller parts than 25
+    }
+    (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
+    doc = yaml.safe_load((loop / "packages" / "activitysim" / "package.yaml").read_text())
     assigned = [s for s in _walk(doc["steps"]) if s.get("python") == "supply.assign"]
     if len(assigned) != 1:
         raise SystemExit(f"{loop}: expected one supply.assign step, found {len(assigned)}")

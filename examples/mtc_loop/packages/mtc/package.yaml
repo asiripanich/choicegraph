@@ -1,6 +1,0 @@
-package: mtc
-description: >
-  The MTC region's columns on ActivitySim's tables, with ActivitySim's annotate
-  steps (annotate_landuse, annotate_households, annotate_persons, the workplace
-  annotations) written as derived columns.
-steps: []

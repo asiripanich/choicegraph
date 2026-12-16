@@ -16,13 +16,14 @@ A project names packages in project.yaml as before. For each name the
 search path is:
 
     <project>/packages/<name>/     the project's own files (optional)
+    <parent>/packages/<name>/      each project it extends, nearest first (core.extends)
     the installed extension        (optional)
 
 and every file is looked up in that order, so a project can replace any
-file of an extension (a spec, its coefficients, the step list in
+file of a parent or an extension (a spec, its coefficients, the step list in
 package.yaml) by putting a file with the same relative path in its own
-folder, the way ActivitySim stacks config folders. A name with neither is
-an error.
+folder. `lint` and a run's first lines list every file a project replaces
+(core.extends.report). A name with none of them is an error.
 
 Model kinds
 -----------
@@ -95,7 +96,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.metadata
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -277,19 +278,18 @@ def extension_model(name: str) -> dict:
     return out
 
 
-def package_roots(project_root: str | Path, name: str) -> list[Path]:
-    """The folders a package's files are looked up in, first match wins."""
-    roots = []
-    local = Path(project_root) / "packages" / name
-    if local.is_dir():
-        roots.append(local)
+def package_roots(project_folders: str | Path | Sequence[str | Path], name: str) -> list[Path]:
+    """The folders a package's files are looked up in, first match wins: `packages/<name>` of
+    the project, then of each parent it extends (core.extends), then the installed extension."""
+    folders = [project_folders] if isinstance(project_folders, (str, Path)) else list(project_folders)
+    roots = [p for f in folders if (p := Path(f) / "packages" / name).is_dir()]
     ext = installed().get(name)
     if ext is not None:
         roots.append(ext)
     if not roots:
         raise SpecError(
-            f"package {name!r}: no folder packages/{name} in the project and no installed "
-            f"extension of that name (installed: {sorted(installed())})"
+            f"package {name!r}: no folder packages/{name} in the project or a project it extends, and no "
+            f"installed extension of that name (installed: {sorted(installed())})"
         )
     if not any((r / "package.yaml").exists() for r in roots):
         raise SpecError(f"package {name!r}: no package.yaml in {', '.join(str(r) for r in roots)}")

@@ -4,7 +4,8 @@ ActivitySim's prototype_mtc example (25 zones of downtown San Francisco, 5,000 h
 on choicegraph's models, with AequilibraE assigning the car trips to MTC's own 2015 road
 network. The congested times go back to the models until the trips settle. It is the MTC
 starter project (`choicegraph/extensions/activitysim/projects/mtc`) with the loop added,
-so the models, specs and coefficients are the starter's.
+so the models, specs and coefficients are the starter's: the project `extends: activitysim/mtc` and holds only the
+files below that differ (`choicegraph lint examples/mtc_loop` lists them, `choicegraph config examples/mtc_loop` says which file each setting comes from).
 
 ```bash
 uv sync --extra aequilibrae                       # Linux or Windows; AequilibraE has no macOS wheels

@@ -1,5 +1,8 @@
 $ choicegraph lint examples/mtc_loop
-mtc_loop: 11 notes
+extends activitysim/mtc
+packages/mtc: replaces 1 file of activitysim/mtc: entities.yaml
+packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: road_trips.yaml, supply.py
+mtc_loop: 12 notes
   - activitysim.steps[3] school_location: its kernel is given from NumPy: logsum.tour_mode_choice
   - activitysim.steps[4] workplace_location: its kernel is given from NumPy: logsum.tour_mode_choice
   - activitysim.steps[11] mandatory_tour_scheduling_work: its kernel is given from NumPy: logsum.tour_mode_choice, tt.ends_at_start, tt.begins_at_end, tt.adjacent_before, tt.adjacent_after, tt.remaining, tt.fits
@@ -11,4 +14,5 @@ mtc_loop: 11 notes
   - activitysim.steps[31] atwork_subtour_destination: its kernel is given from NumPy: logsum.tour_mode_choice
   - activitysim.steps[32] atwork_subtour_scheduling: its kernel is given from NumPy: tt.fits
   - activitysim.steps[37] trip_destination: its kernel is given from NumPy: logsum.trip_mode_out, logsum.trip_mode_back
+  - inputs: 66 columns and links in 7 tables are read before any step writes them, so an input must fill them (zones, households, persons, vehicle_types, tdd_alts, escort_alts, nmtf_alts); `choicegraph tables` lists them
 mtc_loop: no problems in 3 packages and 33 models (names and links checked; data is not loaded)

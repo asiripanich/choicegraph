@@ -1,0 +1,242 @@
+"""`extends:` in project.yaml: a project that names one parent and holds only what it changes.
+
+    extends: activitysim/mtc        # <extension>/<starter>: a project under an installed extension's projects/
+    extends: ../base_project        # or a path to a project folder, from this project's folder
+
+The parent may extend another; the chain runs from the project up to the root parent and a
+cycle is an error. Two things are looked up through the chain, nothing else:
+
+- project.yaml. A key the child sets replaces the parent's whole, except `options:` and
+  `inputs:`, which merge by key (the child's entry wins; a new key comes after the parent's
+  keys, which is the order tables load in). There is no other deep merge.
+- Package files. `package_roots` (core.extensions) looks a file up in the project's
+  `packages/<name>/`, then each parent's, then the installed extension, first match wins.
+
+Nothing is replaced silently: `report` lists the files a project replaces and adds, and a file
+identical to the one it replaces is a note. A saved run's config/ holds the resolved
+project.yaml and every resolved package file (`core.runs.write_config`), so a run never needs
+the parent again.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .._yaml import load_yaml
+from ..spec import SpecError
+from . import extensions
+
+KEY = "extends"
+MERGED = ("options", "inputs")  # the project.yaml keys that merge by key; every other key replaces whole
+OWN = "project.yaml"  # how a project's own project.yaml is named in messages
+
+
+@dataclass(frozen=True)
+class Layer:
+    """One project of the chain: its folder, and how messages name it (project.yaml for the
+    project itself, else the `extends:` text that reached it)."""
+
+    folder: Path
+    label: str = OWN
+
+
+@dataclass
+class Resolved:
+    """The project.yaml of a project and its parents, merged."""
+
+    chain: list[Layer]  # the project first, then its parent, and so on
+    raw: dict  # the merged project.yaml, without extends:
+    origins: dict[str, str] = field(
+        default_factory=dict
+    )  # "seed", "options.links", "inputs.zones" -> label of the layer
+
+
+def parent_folder(ref: object, folder: Path) -> Path:
+    """The project folder `extends: ref` names, from the project at `folder`."""
+    if not isinstance(ref, str) or not ref.strip():
+        raise SpecError(f"{folder / OWN}: extends: names one parent, such as activitysim/mtc or ../base (got {ref!r})")
+    ref = ref.strip()
+    as_path = (folder / ref).expanduser()
+    if (as_path / OWN).is_file():
+        return as_path
+    ext, _, starter = ref.partition("/")
+    where = extensions.installed().get(ext)
+    if starter and "/" not in starter and where is not None and (where / "projects" / starter / OWN).is_file():
+        return where / "projects" / starter
+    starters = sorted(
+        f"{name}/{p.name}"
+        for name, path in extensions.installed().items()
+        for p in (path / "projects").glob("*")
+        if (p / OWN).is_file()
+    )
+    raise SpecError(
+        f"{folder / OWN}: extends: {ref!r} is no project folder (no {as_path / OWN}) and no starter of an "
+        f"installed extension (starters: {', '.join(starters) or 'none'})"
+    )
+
+
+def _read(folder: Path) -> dict:
+    path = folder / OWN
+    if not path.exists():
+        raise SpecError(f"{folder}: no project.yaml")
+    raw = load_yaml(path.read_text()) or {}
+    if not isinstance(raw, dict):
+        raise SpecError(f"{path}: project.yaml is a mapping of keys, such as name: and packages:")
+    return raw
+
+
+def chain_of(folder: str | Path) -> tuple[list[Layer], list[dict]]:
+    """The project at `folder` and its parents, each with the project.yaml it wrote."""
+    layers: list[Layer] = []
+    raws: list[dict] = []
+    seen: dict[Path, str] = {}
+    here, label = Path(folder), OWN
+    while True:
+        key = here.resolve()
+        if key in seen:
+            names = " -> ".join([*seen.values(), key.name])
+            raise SpecError(f"extends: the projects extend each other in a circle: {names}")
+        seen[key] = here.resolve().name
+        raw = _read(here)
+        layers.append(Layer(here, label))
+        raws.append(raw)
+        if KEY not in raw:
+            return layers, raws
+        ref = raw[KEY]
+        here, label = parent_folder(ref, here), str(ref).strip()
+
+
+def resolve(folder: str | Path) -> Resolved:
+    """project.yaml of the project at `folder`, merged over its parents'."""
+    layers, raws = chain_of(folder)
+    merged: dict = {}
+    origins: dict[str, str] = {}
+    for layer, raw in zip(reversed(layers), reversed(raws)):
+        for key, value in raw.items():
+            if key == KEY:
+                continue
+            if key in MERGED and isinstance(value, dict) and isinstance(merged.get(key), dict):
+                merged[key] = {**merged[key], **value}
+                origins.update({f"{key}.{k}": layer.label for k in value})
+            else:
+                merged[key] = value
+                for stale in [o for o in origins if o.startswith(f"{key}.")]:
+                    del origins[stale]  # a replaced block takes its entries' origins with it
+                if key in MERGED and isinstance(value, dict):
+                    origins.update({f"{key}.{k}": layer.label for k in value})
+                else:
+                    origins[key] = layer.label
+    return Resolved(layers, merged, origins)
+
+
+# --------------------------------------------------------------------------- looking up files
+def find(chain: list[Layer], rel: str | Path) -> Path | None:
+    """A file of the project (an adapter, say), from the first project of the chain that has it."""
+    for layer in chain:
+        if (layer.folder / rel).exists():
+            return layer.folder / rel
+    return None
+
+
+def package_files(root: Path) -> list[Path]:
+    """Every file of a package folder, relative to it (no caches)."""
+    return sorted(
+        p.relative_to(root)
+        for p in root.rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+    )
+
+
+# --------------------------------------------------------------------------- saying what is replaced
+def report(chain: list[Layer], packages: list[str]) -> list[str]:
+    """What the project at the head of the chain does to the files below it: its parents' and
+    the installed extension's. One line for the chain, one per package that has replaced or added
+    files, and a note for a file identical to the one it replaces. Empty for a project that
+    extends nothing and replaces nothing."""
+    lines: list[str] = []
+    notes: list[str] = []
+    if len(chain) > 1:
+        lines.append("extends " + " -> ".join(layer.label for layer in chain[1:]))
+    installed = extensions.installed()
+    for name in packages:
+        own = chain[0].folder / "packages" / name
+        if not own.is_dir():
+            continue
+        below: list[tuple[str, Path]] = [
+            (layer.label, layer.folder / "packages" / name)
+            for layer in chain[1:]
+            if (layer.folder / "packages" / name).is_dir()
+        ]
+        if name in installed:
+            below.append((f"{name} extension", installed[name]))
+        replaced: dict[str, list[str]] = {}
+        added: list[str] = []
+        for rel in package_files(own):
+            hit = next(((label, root) for label, root in below if (root / rel).is_file()), None)
+            if hit is None:
+                added.append(str(rel))
+                continue
+            replaced.setdefault(hit[0], []).append(str(rel))
+            if (own / rel).read_bytes() == (hit[1] / rel).read_bytes():
+                notes.append(f"packages/{name}/{rel} is the same as {hit[0]}'s; delete it")
+        parts = [
+            f"replaces {len(files)} file{'s' if len(files) != 1 else ''} of {label}: {_shown(files)}"
+            for label, files in replaced.items()
+        ]
+        if added and len(chain) > 1:
+            parts.append(f"adds {len(added)} file{'s' if len(added) != 1 else ''}: {_shown(added)}")
+        if parts:
+            lines.append(f"packages/{name}: " + "; ".join(parts))
+    return lines + [f"note: {n}" for n in notes]
+
+
+def _shown(files: list[str], most: int = 6) -> str:
+    return ", ".join(files[:most]) + (f" and {len(files) - most} more" if len(files) > most else "")
+
+
+# --------------------------------------------------------------------------- choicegraph config
+_DEFAULTS = {"seed": 0, "method": "eet", "chunk_mb": 256}
+
+
+def _value(value: object, width: int = 60) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, default=str)
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
+def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
+    """(key, value, where it came from) for everything the project's project.yaml resolves to: each top-level key,
+    each option and each inputs: entry on its own row. An option's source is project.yaml, a project it extends,
+    local.yaml, or --option (`overrides`)."""
+    resolved = resolve(decl.config)
+    rows: list[tuple[str, str, str]] = []
+    for key, value in resolved.raw.items():
+        if key == "options" and isinstance(value, dict):
+            for name in {**value, **decl.options}:
+                rows.append(
+                    (
+                        f"options.{name}",
+                        _value((overrides or {}).get(name, decl.options.get(name))),
+                        _origin(decl, overrides, name),
+                    )
+                )
+        elif key == "inputs" and isinstance(value, dict):
+            rows += [
+                (f"inputs.{name}", _value(entry), resolved.origins.get(f"inputs.{name}", OWN))
+                for name, entry in value.items()
+            ]
+        else:
+            rows.append((key, _value(value), resolved.origins.get(key, OWN)))
+    for name, value in (overrides or {}).items():
+        if name not in decl.options:
+            rows.append((f"options.{name}", _value(value), "--option"))
+    present = {r[0] for r in rows}
+    rows += [(k, _value(v), "(default)") for k, v in _DEFAULTS.items() if k not in present]
+    return rows
+
+
+def _origin(decl, overrides: dict | None, name: str) -> str:
+    if overrides and name in overrides:
+        return "--option"
+    return decl.option_sources.get(name, OWN)
