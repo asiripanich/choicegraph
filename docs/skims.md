@@ -66,6 +66,9 @@ export_omx(store, "skims_2026_out.omx")
   from the OMX mapping, reads in bands so memory stays small whatever the file
   size, and records the largest change float32 storage made to each matrix.
   `exclude=` leaves out matrices by name pattern, and `zones=` keeps only those zone ids.
+  A big conversion runs a skim at a time in one process per core (`workers=`, at most 8; 1 converts in
+  the calling process): the full MTC region (826 matrices, 1,475 zones) takes about 27 s on 4 cores,
+  against about 2 minutes on one, and makes the same files byte for byte.
 - `SkimStore.open(share, local_copy=...)` copies the store to a local disk once,
   checked by the manifest's digest, then opens the copy. Every process on that
   machine shares it.
