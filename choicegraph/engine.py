@@ -871,6 +871,8 @@ class BoundModel:
         self.terms = terms
         self._skip_stranded = skip_stranded
         self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
+        self.kept: pl.DataFrame | None = None  # core.choice.model_chunks: columns of the chunk's rows before the filter
+        self.variant = 0  # core.choice.model_chunks: which of the kind's variants of the chunk this is
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self._U0: np.ndarray | None = None

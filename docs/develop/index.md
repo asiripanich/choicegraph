@@ -56,8 +56,13 @@ chooses with the step's model calls `step.run(model, compiled, rows=None, keep=.
 rows (default: the step's table of the choosers) a chunk at a time, gives each chunk its `prepare:`
 columns, binds and chooses, so nothing the size of the whole table is prepared; `keep` names chooser
 columns (`prepare:` ones too) handed back in `result.kept`. A kind that binds the model itself
-iterates `step.model_chunks(compiled, model, rows=None)`, which yields the model bound to one prepared
-chunk at a time (`bound.choosers` is the chunk). With choosers it prepared itself, it binds through
+iterates `step.model_chunks(compiled, model, rows=None, keep=...)`, which yields the model bound to one
+prepared chunk at a time (`bound.choosers` is the chunk without the rows the spec's `filter:` leaves
+out; `keep` names columns of the whole chunk, `prepare:` ones too, which come back as `bound.kept`).
+`step.prepare(model, rows, given=...)` makes the rows ready once for a kind that calls the model more
+than once; `.columns(names)` gives a prepared column for rows the kind does not bind (a lookup's
+probabilities), and `given` names `prepare:` columns the kind sets in `rows` itself (an occupancy
+level). With choosers it prepared itself, it binds through
 `step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
 choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
 memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one

@@ -34,7 +34,7 @@ import json
 import re
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -1730,9 +1730,30 @@ class PreparedRows:
             stream=stream,
         )
 
-    def model_chunks(self, compiled, *, together: str | None = None, **bind) -> Iterator:
+    def model_chunks(
+        self,
+        compiled,
+        *,
+        together: str | None = None,
+        keep: Sequence[str] = (),
+        variants: Sequence[Mapping[str, Any]] = (),
+        **bind,
+    ) -> Iterator:
         """StepContext.model_chunks() on these rows."""
-        return model_chunks(compiled, self._prepare, self.rows, together=together, **bind)
+        return model_chunks(compiled, self._prepare, self.rows, together=together, keep=keep, variants=variants, **bind)
+
+    def columns(self, names: Sequence[str]) -> pl.DataFrame:
+        """The key and the named columns of the rows with their prepare: columns (the ones named, or
+        any a formula reads), made a chunk of rows at a time, for a kind that needs values the model
+        spec works out for rows it does not bind the model to."""
+        rows = self.rows
+        key = self._prep.key
+        if not rows.height:
+            return self._prep.chunk(rows).select(key, *names)
+        # what a chunk holds while it is prepared: its own columns and a few copies of them
+        per = 3 * self._prep.chunk(rows.head(2)).estimated_size() / min(2, rows.height)
+        parts = [self._prep.chunk(part).select(key, *names) for part in row_chunks(rows, per)]
+        return parts[0] if len(parts) == 1 else pl.concat(parts)
 
 
 @dataclass
@@ -1852,9 +1873,12 @@ class StepContext:
         **bind,
     ) -> Iterator:
         """The model bound to the prepared choosers a chunk at a time, for a kind that binds it itself
-        (rows, table and together as in run(); `bound.choosers` is the prepared chunk). Draws are keyed by
-        chooser, so the choices are the same for any chunk size. Keep small arrays of each bound
-        model, never the model."""
+        (rows, table and together as in run(); `bound.choosers` is the prepared chunk without the rows the
+        spec's filter: leaves out, and `keep` names columns of the whole prepared chunk, filtered rows
+        too, which come back as `bound.kept`; `variants` binds each chunk once for each mapping of column
+        to value, set on the prepared chunk, so a chunk is prepared once however many ways the kind runs
+        the model on it, and `bound.variant` is the mapping's number). Draws are keyed by chooser, so the
+        choices are the same for any chunk size. Keep small arrays of each bound model, never the model."""
         return self.prepare(model, rows, table=table).model_chunks(compiled, together=together, **bind)
 
     def chunks(self, compiled, data, choosers: pl.DataFrame, *, together: str | None = None, **bind) -> Iterator:
