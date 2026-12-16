@@ -93,7 +93,17 @@ from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, Skipper, parse_skip_limit, skipping
-from .reasons import NONE, Reasons, Scope, end_households, households_of, link_path, logging_reasons, parse_reasons, partitioned_entities
+from .reasons import (
+    NONE,
+    Reasons,
+    Scope,
+    end_households,
+    households_of,
+    link_path,
+    logging_reasons,
+    parse_reasons,
+    partitioned_entities,
+)
 from .store import HOUSEHOLDS, World
 from .team import ALONE, Team
 from .summaries import compute
@@ -331,9 +341,7 @@ class Project:
             if name in self.partitioned:
                 continue
             for d in e.derived:
-                split = sorted(
-                    r.partition(":")[2] for r in self.world.derived_reads(name, d) if r.startswith("rows:")
-                )
+                split = sorted(r.partition(":")[2] for r in self.world.derived_reads(name, d) if r.startswith("rows:"))
                 split = [t for t in split if t in self.partitioned]
                 if split:
                     raise SpecError(

@@ -118,7 +118,12 @@ def test_matrices_add_cell_by_cell():
     zones = np.array([1, 2, 3])
     a = OdMatrices("m", zones, {("car", "AM"): Cells(np.array([0, 4]), np.array([1.0, 2.0]))})
     b = OdMatrices(
-        "m", zones, {("car", "AM"): Cells(np.array([4, 8]), np.array([3.0, 4.0])), ("bus", "AM"): Cells(np.array([1]), np.array([5.0]))}
+        "m",
+        zones,
+        {
+            ("car", "AM"): Cells(np.array([4, 8]), np.array([3.0, 4.0])),
+            ("bus", "AM"): Cells(np.array([1]), np.array([5.0])),
+        },
     )
     got = a.added([b])
     assert got.keys() == [("bus", "AM"), ("car", "AM")]
@@ -128,9 +133,16 @@ def test_matrices_add_cell_by_cell():
 
 
 def test_tables_stack_with_one_type_per_column():
-    a = pl.DataFrame({"id": [1, 2], "n": pl.Series([1, 2], dtype=pl.Int8), "label": pl.Series(["x", "y"], dtype=pl.Enum(["x", "y"]))})
+    a = pl.DataFrame(
+        {"id": [1, 2], "n": pl.Series([1, 2], dtype=pl.Int8), "label": pl.Series(["x", "y"], dtype=pl.Enum(["x", "y"]))}
+    )
     b = pl.DataFrame(
-        {"id": [3], "n": pl.Series([300], dtype=pl.Int16), "label": pl.Series(["z"], dtype=pl.Enum(["z"])), "weight": [2.0]}
+        {
+            "id": [3],
+            "n": pl.Series([300], dtype=pl.Int16),
+            "label": pl.Series(["z"], dtype=pl.Enum(["z"])),
+            "weight": [2.0],
+        }
     )
     got = stack_frames([a, b])
     assert got["n"].to_list() == [1, 2, 300] and got["n"].dtype == pl.Int16

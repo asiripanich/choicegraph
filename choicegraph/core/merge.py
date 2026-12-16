@@ -86,7 +86,9 @@ def _world(parts: list[Path], out: Path, decl: Declarations, partitioned: frozen
             else:
                 split = False
             if split:
-                stack_frames([pl.read_parquet(p / kind / path.name) for p in parts]).write_parquet(out / kind / path.name)
+                stack_frames([pl.read_parquet(p / kind / path.name) for p in parts]).write_parquet(
+                    out / kind / path.name
+                )
             else:
                 shutil.copy2(path, out / kind / path.name)
     keys: dict[str, int] = {}
@@ -163,7 +165,9 @@ def _shadow(first: Path, out: Path) -> None:
 
 def merge_skipped(parts: list[Path], out: Path) -> None:
     """skipped_households.parquet: the households every worker skipped."""
-    frames = [pl.read_parquet(p / "skipped_households.parquet") for p in parts if (p / "skipped_households.parquet").exists()]
+    frames = [
+        pl.read_parquet(p / "skipped_households.parquet") for p in parts if (p / "skipped_households.parquet").exists()
+    ]
     if frames:
         pl.concat(frames).write_parquet(out / "skipped_households.parquet")
 
