@@ -77,6 +77,34 @@ def cmd_graph(args) -> int:
     return 0
 
 
+def _picks_stale(args) -> bool:
+    """--from a run's folder (not one checkpoint) with no --resume-after: start at the first stale step."""
+    run = Path(args.resume_from)
+    return not args.resume_after and (run / "checkpoints").exists()
+
+
+def _from_stale(run: str):
+    """The checkpoint to carry on from after an edit: the latest before the first stale step. "none" when
+    nothing is stale (it says so)."""
+    from .core.status import checkpoint_before_stale, format_text, status
+
+    st = status(run)
+    if not st.stale:
+        print(format_text(st))
+        print("nothing to rerun")
+        return "none"
+    print(format_text(st))
+    found = checkpoint_before_stale(run, st)
+    first = st.stale[0]
+    if found is None:
+        raise SpecError(
+            f"no checkpoint of {run} is before {first.step}, the first stale step. Run the project again "
+            f"from its start, with --checkpoint all (or checkpoint: in project.yaml) so a later edit has one to start from"
+        )
+    print(f"carrying on from {found.name}, the latest checkpoint before {first.step}")
+    return found
+
+
 def cmd_status(args) -> int:
     from .core.status import format_text, status
 
@@ -244,7 +272,10 @@ def cmd_run(args) -> int:
     checkpoint = None
     if args.resume_from:
         try:
-            checkpoint = find_checkpoint(args.resume_from, args.resume_after)
+            checkpoint = _from_stale(args.resume_from) if _picks_stale(args) else None
+            if checkpoint == "none":
+                return 0
+            checkpoint = checkpoint or find_checkpoint(args.resume_from, args.resume_after)
             folder = _checkpoint_project(checkpoint)
         except (ValueError, SpecError) as exc:
             print(f"stopped: {exc}")

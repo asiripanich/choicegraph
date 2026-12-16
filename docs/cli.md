@@ -194,8 +194,8 @@ and load it.
 | `--until STEP` | stop before the step and save a checkpoint to `--out` ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
 | `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to `--out/checkpoints` after every step, or after the steps named, as the run goes (`checkpoint:` in `project.yaml` sets it for every run; default none) |
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
-| `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest) |
-| `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--out` gets the finished run and the checkpoint is left as it was. Refused when a file a saved step read changed |
+| `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step [`status`](#status) calls stale) |
+| `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--out` gets the finished run and the checkpoint is left as it was. From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file a saved step read changed |
 | `--workers N` | run on N processes, each with its share of the households (a number, or `auto`: the cores, as many as fit in memory; default 1). The choices are the same as on one process. [How it works](performance.md#many-cores-workers) |
 | `--out folder` | save the world and the choice log for `explain` and later queries, and the tables [`outputs:`](concepts/packages.md#what-a-run-keeps) names; skim versions a run writes go here too |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |

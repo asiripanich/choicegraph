@@ -52,3 +52,28 @@ def test_an_edited_coefficient_file_and_entities_are_seen(run):
     ent = proj / "packages" / "travel" / "entities.yaml"
     ent.write_text(ent.read_text() + "\n# edited\n")
     assert stale(proj, folder)["make_tours"].startswith("declarations changed")
+
+
+def test_run_from_a_run_starts_at_the_latest_checkpoint_before_the_first_stale_step(tmp_path, capsys):
+    proj = copy_city(tmp_path / "city")
+    run = tmp_path / "run"
+    opt = ["--option", "households=30", "-q"]
+    assert cli.main(["run", str(proj), "--out", str(run), "--checkpoint", "all", *opt]) == 0
+    capsys.readouterr()
+
+    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "same"), "-q"]) == 0
+    assert "nothing to rerun" in capsys.readouterr().out
+    assert not (tmp_path / "same").exists()
+
+    spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text() + "\n# edited\n")
+    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "again"), "-q"]) == 0
+    out = capsys.readouterr().out
+    assert "latest checkpoint before tour_mode" in out and "make_tours" in out
+    assert (tmp_path / "again" / "run.json").exists()
+
+    steps = proj / "packages" / "travel" / "steps.py"
+    steps.write_text(steps.read_text() + "\n# edited\n")
+    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "early"), "-q"]) == 1
+    out = capsys.readouterr().out
+    assert "no checkpoint" in out and "--checkpoint all" in out
