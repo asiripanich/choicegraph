@@ -137,6 +137,7 @@ def finish(
         project._upto = None
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
     if looped is not None:
+        assert plan.loop is not None  # `looped` is what a loop in passes leaves
         project._matrices.update(looped.averages)  # what the loop's last pass left for the steps that read it
         for row in looped.rows:
             project.log.record_loop(run=project.run_id, loop=plan.loop.name, **row)
