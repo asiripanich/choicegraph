@@ -169,11 +169,11 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
         a, b = one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option")
         assert a.height == b.height and a.height > 0, model
         assert_frame_equal(a, b)
-    prices = pl.read_parquet(tmp_path / "one" / "shadow_prices" / "workplace_location.parquet")
-    got = pl.read_parquet(tmp_path / "many" / "shadow_prices" / "workplace_location.parquet")
+    prices = pl.read_parquet(tmp_path / "one" / "state" / "shadow_prices" / "workplace_location.parquet")
+    got = pl.read_parquet(tmp_path / "many" / "state" / "shadow_prices" / "workplace_location.parquet")
     assert_frame_equal(prices, got)
-    for f in sorted((tmp_path / "one" / "summaries").glob("*.csv")):
-        assert f.read_text() == (tmp_path / "many" / "summaries" / f.name).read_text(), f.name
+    for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
     assert not (tmp_path / "many" / "blocks").exists() and not (tmp_path / "many" / "stage1").exists()
 
 
@@ -192,8 +192,8 @@ def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
     assert_frame_equal(
         one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
     )
-    for f in sorted((tmp_path / "one" / "summaries").glob("*.csv")):
-        assert f.read_text() == (tmp_path / "many" / "summaries" / f.name).read_text(), f.name
+    for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
     # the step put off ran once, in stage 3, and saw every household's trips
     first = (tmp_path / "one" / "note.txt").read_text().split()
     got = (tmp_path / "many" / "note.txt").read_text().split()
@@ -202,14 +202,14 @@ def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
 
 
 @pytest.mark.slow
-def test_a_run_in_blocks_without_out_does_the_sums_and_the_step_put_off(tmp_path, capsys):
+def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_put_off(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
     assert main(["run", str(project), "--blocks", "2", "--at-once", "2", "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
     assert "stage 3 put off: travel.note" in said and "in 2 blocks, 2 at once" in said
-    note = project / "runs" / "run" / "note.txt"
+    note = project / "runs" / "base" / "note.txt"
     assert note.exists() and len(note.read_text().split()) == 1
 
 
@@ -316,7 +316,9 @@ def test_a_block_loads_its_share_of_a_saved_world_and_the_shares_are_the_world(t
     whole_run(project, tmp_path / "one")
     decl = ProjectDecl.load(project).declarations(None)
     saved = load(tmp_path / "one")
-    shares = [World.load(tmp_path / "one" / "world", decl, slice=(r, 3), streams=saved.streams) for r in range(3)]
+    shares = [
+        World.load(tmp_path / "one" / "state" / "world", decl, slice=(r, 3), streams=saved.streams) for r in range(3)
+    ]
     for table, key in (("households", "hh_id"), ("persons", "person_id"), ("tours", "tour_id")):
         whole = saved.world.snapshot().raw(table).sort(key)
         parts = pl.concat([w.snapshot().raw(table) for w in shares]).sort(key)

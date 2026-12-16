@@ -648,8 +648,9 @@ def _run_on_workers(args, size: int) -> int:
 
 def _run_in_blocks(args) -> int:
     """`run --blocks B --at-once K`: the project in three stages (core.blocks)."""
-    from .core import blocks
+    from .core import blocks, runs
     from .core.graph import describe
+    from .core.layout import Layout
     from .core.project import Project, ProjectDecl
     from .data import DataError
 
@@ -671,6 +672,13 @@ def _run_in_blocks(args) -> int:
     if plan.split is None:  # every step meets: one piece, as without the flag
         args.blocks = args.at_once = None
         return cmd_run(args)
+    decl = ProjectDecl.load(args.project)
+    saved = _Saved(args, decl)
+    try:
+        saved.begin()
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
     t = time.perf_counter()
     at_once = min(args.at_once or 1, args.blocks)
     background = None if args.no_compile else _compile_ahead(args)
@@ -681,10 +689,9 @@ def _run_in_blocks(args) -> int:
                 print(f"kernels: {said}", flush=True)
             background = None
         mode = args.mode or "micro"
-        print(
-            f"running {ProjectDecl.load(args.project).name} ({mode}) in {args.blocks} blocks, {at_once} at once",
-            flush=True,
-        )
+        print(f"running {decl.name} ({mode}) in {args.blocks} blocks, {at_once} at once", flush=True)
+        if decl.checkpoint.on:
+            print("project.yaml asks for checkpoints, which a run in blocks does not make")
         outcome = blocks.run(
             args.project,
             packages,
@@ -692,25 +699,41 @@ def _run_in_blocks(args) -> int:
             args.blocks,
             at_once,
             mode=mode,
-            run_id=args.run_id or "run",
-            out=args.out,
+            run_id=args.name or runs.DEFAULT_NAME,
+            out=saved.folder,
+            name=saved.name,
             options=options,
             quiet=args.quiet,
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
         if outcome.skipped["households"]:
+            where = (
+                Layout(saved.folder).results / "skipped_households.parquet"
+                if saved.folder
+                else "--no-save keeps no list of them"
+            )
             print(
                 f"skipped {outcome.skipped['households']:,} households ({outcome.skipped['share']:.4%}) with no "
-                f"available alternative: {Path(args.out) / 'skipped_households.parquet' if args.out else 'give --out to keep them'}"
+                f"available alternative: {where}"
             )
-        if args.out:
-            print(f"saved the run to {args.out}")
+        if saved.folder:
+            print(f"saved the run to {saved.folder}")
+            peaks = [v for v in outcome.stage_peaks_gb.values() if v is not None]
+            saved.end("finished", peak=max(peaks) * 1e9 if peaks else None)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
+        saved.end("failed", str(exc.args[0] if exc.args else exc))
         return 1
+    except KeyboardInterrupt:
+        saved.end("stopped", "interrupted")
+        raise
+    except Exception as exc:
+        saved.end("failed", f"{type(exc).__name__}: {exc}")
+        raise
     finally:
         if background is not None:
             background.wait()
+        saved.close()
     return 0
 
 

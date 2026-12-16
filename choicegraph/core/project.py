@@ -358,6 +358,7 @@ class Project:
             str, dict[str, tuple]
         ] = {}  # entity -> {as: column: (model, label)}; its values are in _extra
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
+        self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
         self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._timetables: dict[tuple, Timetable] = {}  # (owner entity, alternatives) -> windows (sequence models)
@@ -1728,6 +1729,7 @@ class Project:
             project.log = ChoiceLog.load(here.log, record)
         project.log.world = project.world
         project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
+        project._saved_run = folder
         for v in meta["views"]:
             project._views.setdefault(v["entity"], {})[v["column"]] = (v["model"], v["label"])
         saved_state.read(project, folder, meta, project.world.share, only)

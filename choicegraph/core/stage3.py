@@ -18,8 +18,10 @@ from pathlib import Path
 
 import polars as pl
 
+from . import runs
 from .blocks import BLOCKS, PUT_OFF, Plan, block_folder
 from .decl import Declarations, OD_MATRICES
+from .layout import Layout
 from .matrices import OdMatrices
 from .merge import merge, merge_skipped, merge_steps
 from .outputs import Outputs
@@ -97,6 +99,11 @@ def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict],
             "households": skipped,
             "share": skipped / first["skip_total"] if first["skip_total"] else 0.0,
         }
+        meta["project"] = runs.project_ref(decl.root, folder)  # the first part's was written for its own folder
+        if not (folder / runs.CONFIG).exists():
+            runs.write_config(decl, folder)
+        meta["name"] = job.extra.get("name", job.run_id)
+        meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
         meta["saved_run"] = True  # until the project is loaded to work out its summaries
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
         base = folder
@@ -126,10 +133,11 @@ def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict],
         shutil.rmtree(folder / "blocks", ignore_errors=True)
         shutil.rmtree(stage1, ignore_errors=True)
         if not outputs.saved_run:  # as a run on one process leaves it: the small tables only
-            shutil.rmtree(folder / "world", ignore_errors=True)
+            here = Layout(folder)
+            shutil.rmtree(here.world, ignore_errors=True)
             for kind in ("choices", "reasons"):
-                shutil.rmtree(folder / "log" / kind, ignore_errors=True)
-            (folder / "log" / "models.json").unlink(missing_ok=True)
+                shutil.rmtree(here.log / kind, ignore_errors=True)
+            (here.log / "models.json").unlink(missing_ok=True)
     return {"peak": peak}
 
 

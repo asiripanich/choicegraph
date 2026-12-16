@@ -87,7 +87,7 @@ def write_tables(project: Project, outputs: Outputs, folder: Path, streamed: fro
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{name}.{outputs.format}"
         if name in streamed:
-            lazy = _stream_all(project, name, project._saved_from)
+            lazy = _stream_all(project, name, project._saved_run)
             lazy.sink_csv(path) if outputs.format == "csv" else lazy.sink_parquet(path)
             continue
         df = _table(project, name, columns)

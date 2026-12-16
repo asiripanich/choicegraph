@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 from .choice import EntityChoice, load_model
 from .decl import OD_MATRICES, StepDecl, step_model
 from .extensions import find_kind
+from .runs import DEFAULT_NAME
 from .team import BlockTeam, Job, TeamError, threads_for
 
 if TYPE_CHECKING:
@@ -281,8 +282,9 @@ def run(
     at_once: int,
     *,
     mode: str = "micro",
-    run_id: str = "run",
+    run_id: str = DEFAULT_NAME,
     out: str | Path | None = None,
+    name: str | None = None,
     options: dict | None = None,
     quiet: bool = False,
 ) -> Outcome:
@@ -302,7 +304,12 @@ def run(
         run_dir=str(folder / "stage1" / "run"),
         save=True,
         quiet=quiet,
-        extra={"split": [split.package, split.index], "options": options or {}, "graph": plan.graph},
+        extra={
+            "split": [split.package, split.index],
+            "options": options or {},
+            "graph": plan.graph,
+            "name": name or run_id,
+        },
     )
     say = (lambda *_: None) if quiet else (lambda m: print(m, flush=True))
     t0 = time.perf_counter()
