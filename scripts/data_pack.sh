@@ -7,7 +7,7 @@
 #     scripts/data_pack.sh env VENV              # a Python 3.13 environment for ActivitySim, from the pack's lock file
 #     scripts/data_pack.sh build [WORK]          # rebuild the pack from the source files (about 3 minutes)
 #
-# Parts: skims (the compact skim store, 3 GB), region-5k, region-50k and region-full (households, persons and
+# Parts: skims (the compact skim store, 3 GB), region-5k, region-50k and region-full (Parquet households, persons and
 # land use of that many households of ActivitySim's prototype_mtc_full: 1,454 zones), network (links.parquet),
 # env (requirements.lock). `use` copies skims, region-5k, region-50k, network and env unless parts are named.
 # Run with the data:

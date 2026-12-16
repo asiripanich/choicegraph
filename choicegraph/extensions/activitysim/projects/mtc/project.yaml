@@ -7,7 +7,7 @@ seed: 0
 data: inputs.py:build
 skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
-  data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
+  data_dir: prototype_mtc/data   # land_use, households, persons (.parquet or .csv) and skims.omx
   skim_store: skims              # float32 skim store, made from skims.omx on first run
   households: null               # null: all; or a random 1000 or 10%, or ids: [12, 15]
   alternatives:                  # ActivitySim's alternatives files, each read into the table it names
