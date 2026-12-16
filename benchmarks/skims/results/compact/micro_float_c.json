@@ -1,0 +1,16 @@
+[
+ {
+  "kind": "float",
+  "tours": 1000000,
+  "measures": 8,
+  "numpy_s": 0.29838590200006365,
+  "parallel_s": 0.063822756999798
+ },
+ {
+  "kind": "float",
+  "tours": 12000000,
+  "measures": 8,
+  "numpy_s": 3.972527510999953,
+  "parallel_s": 1.147212440000203
+ }
+]

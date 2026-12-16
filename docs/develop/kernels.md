@@ -59,6 +59,21 @@ compiles again. Compile time depends on the size of the spec, not on the input.
 </details>
 
 <details>
+<summary>Why the logsum kernel's functions switch off reference counting</summary>
+
+Numba counts a reference every time an array is handed to a function that is not
+inlined, with an atomic operation on a count that every thread shares. A logsum kernel
+hands each skim to an alternative's function for every pair, so counting took half its
+time on float skims and two thirds on coded ones (a coded skim is two arrays). Its
+functions make no arrays, so they are compiled with `_nrt=False` and count nothing. The
+utility and sample kernels make arrays and keep counting, and a test of the generated
+source fails if a logsum function loses the flag. Taking each skim out of its tuple once
+before the loop is as fast but made the mode kernels compile four times slower (21 s to
+88 s).
+
+</details>
+
+<details>
 <summary>Why compiling is quicker than in sharrow</summary>
 
 ActivitySim's sharrow also compiles utilities with Numba. Compiling the MTC models took

@@ -1,8 +1,8 @@
 # The skim store
 
 Skims (level of service by origin, destination and period) are the largest inputs
-of a travel model. choicegraph keeps them in a **skim store**: a folder of float32
-matrices that are memory-mapped and read on demand.
+of a travel model. choicegraph keeps them in a **skim store**: a folder of matrices,
+float32 or exact integer codes, that are memory-mapped and read on demand.
 
 ## How skims flow
 
@@ -13,7 +13,7 @@ matrices that are memory-mapped and read on demand.
  convert_omx              once per scenario-year
         |
         v
- Skim store               float32 .npy per matrix + manifest; read-only, never edited
+ Skim store               .npy per matrix (float32, or codes) + manifest; read-only, never edited
         |  copied once to each run machine's local disk, checked by digest
         v
  SkimStore.open           memory-mapped; reads only the matrices each model declares
@@ -82,8 +82,13 @@ what models read, and the operating system can drop those pages under pressure.
 
 ## Design rules
 
-- The float32 store is the only run-time format; OMX is for exchange.
-- No encoding or compression at run time.
+- The skim store is the only run-time format; OMX is for exchange.
+- A matrix is float32 or exact codes, never anything lossy: a matrix with at most 65,536
+  distinct values is kept as uint8 or uint16 codes plus a table of its float32 values
+  (`convert_omx(..., codes="exact")`, the default; `codes="off"` keeps float32), and a cell
+  reads back the same bits. All periods of a skim share one width of codes (a skim with
+  any period over 65,536 values stays float32 in every period), so one compiled kernel
+  serves every pair of periods. Skim versions a run writes are float32. No compression at run time.
 - One zone system per store. Ids that aren't in the store raise an error that
   names them.
 - A model whose zones are smaller than the zones most skims are between lays its

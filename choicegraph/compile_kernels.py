@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
+from .skimstore import SkimStore
 from . import logsum_numba, utility_numba
 from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums, varies_for, worth_a_row_kernel
 from .spec import ChoiceModel, Ref
@@ -121,24 +122,44 @@ def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
     return list(kernels.values()), {m: why for m, why in refused.items() if m not in planned}
 
 
-def _warm(kernel: Kernel) -> Result:
+def store_coding(project: Project) -> tuple[dict[str, str], list[str]]:
+    """(which skims the project's stores keep as codes, and the stores not built yet). A kernel
+    is compiled for the types of its skims, so it is built for the coded ones as the run will
+    read them; the manifest is read, no matrix. A skim the stores disagree on is left out."""
+    coding: dict[str, str] = {}
+    odd: set[str] = set()
+    missing: list[str] = []
+    for folder in project.world.skim_catalog.stores():
+        if not (folder / "manifest.json").exists():
+            missing.append(str(folder))
+            continue
+        for name, kind in SkimStore(folder).coding.items():
+            if coding.setdefault(name, kind) != kind:
+                odd.add(name)
+    return {n: k for n, k in coding.items() if n not in odd}, missing
+
+
+def _warm(kernel: Kernel, coding: dict[str, str] | None = None) -> Result:
     if isinstance(kernel.plan, LogsumPlan):
-        seconds, compiled = logsum_numba.warm(kernel.plan)
+        seconds, compiled = logsum_numba.warm(kernel.plan, coding)
     else:
         warm = utility_numba.warm_sample if kernel.sample else utility_numba.warm
-        seconds, compiled = warm(kernel.plan)
+        seconds, compiled = warm(kernel.plan, coding)
     return Result(kernel, seconds, compiled)
 
 
-def compile_all(kernels: list[Kernel], processes: int | None = None) -> Iterator[Result]:
+def compile_all(
+    kernels: list[Kernel], processes: int | None = None, coding: dict[str, str] | None = None
+) -> Iterator[Result]:
     """Compile the kernels, giving each result as it is done. In `processes` separate
-    processes (default: one for each, up to the cores and MAX_PROCESSES); one runs here."""
+    processes (default: one for each, up to the cores and MAX_PROCESSES); one runs here.
+    `coding` says which skims are coded (`store_coding`)."""
     n = processes or min(len(kernels), os.cpu_count() or 1, MAX_PROCESSES)
     if n <= 1 or len(kernels) <= 1:
         for kernel in kernels:
-            yield _warm(kernel)
+            yield _warm(kernel, coding)
         return
     with ProcessPoolExecutor(n, mp_context=multiprocessing.get_context("spawn")) as pool:
-        futures: list[Future[Result]] = [pool.submit(_warm, kernel) for kernel in kernels]
+        futures: list[Future[Result]] = [pool.submit(_warm, kernel, coding) for kernel in kernels]
         for done in as_completed(futures):
             yield done.result()

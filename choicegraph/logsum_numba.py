@@ -9,7 +9,11 @@ both, so that a mode choice used both ways compiles once. Numba and LLVM take fa
 over one large function than over many small ones, and over a conditional expression (`1.0 if a < b else 0.0`, two blocks and a name
 assigned in both) than over `np.float64(a < b)`, so the source avoids both. For each pair it reads each
 skim it needs once, works out the utilities in the NumPy engine's order and writes one logsum; it
-makes no arrays. A value only one alternative uses is worked out only when the
+makes no arrays, so its functions are compiled with `_nrt=False`: Numba then counts no
+references to the arrays they are given. Counted, each pair would count the references of every skim
+array it hands to an alternative's function up and down, with atomic operations on counts that every
+thread shares, and twice as many for a coded skim (a codes array and a values array): half of the
+kernel's time for float skims and two thirds for coded ones. A value only one alternative uses is worked out only when the
 alternative is available, so the skims of an unavailable mode are never read.
 
 The source is kept in the kernels folder of the cache (see `_cache`) under a name made
@@ -36,7 +40,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -45,8 +49,8 @@ import numpy as np
 from numba.core.dispatcher import Dispatcher
 
 from . import _cache
-from .kernel_source import TOP, ValueWriter
-from .logsum_plan import LogsumInputs, LogsumPlan, Value
+from .kernel_source import CELL, TOP, ValueWriter
+from .logsum_plan import LogsumInputs, LogsumPlan, Value, example_legs
 
 _HEADER = '''"""Written by choicegraph.logsum_numba; do not edit."""
 import numpy as np
@@ -55,7 +59,7 @@ from numba import njit
 
 _LOOP = """
 
-@njit(cache=True, nogil=True, error_model="numpy")
+@njit(cache=True, nogil=True, error_model="numpy", _nrt=False)
 def compute(first, last, row, zone, orig, dest, group, R, Z, B, S, out, linear, fixed, avail):
     stranded = 0
     rows = avail.shape[0] > 0  # utilities of each chooser into linear, fixed and avail; else a logsum of each pair into out
@@ -90,7 +94,7 @@ class _Writer(ValueWriter):
     def skim(self, leg: int) -> str:
         legs = self.plan.legs[leg]
         at = ", ".join("o" if end == "orig" else "d" for end in (legs.frm, legs.to))
-        return f"np.float64(S[{leg}][{at}])"
+        return f"cell(S[{leg}], {at})"
 
     # ---- the loop body ---------------------------------------------------
     def body(self) -> tuple[list[str], list[str]]:
@@ -127,7 +131,7 @@ class _Writer(ValueWriter):
             text = re.sub(r"\bS\[(\d+)\]", r"S\1", text)
             params = ", ".join(["i", "z", "o", "d", "g", "R", "Z", "B", *(f"S{n}" for n in skims), *tops])
             funcs.append(
-                f'@njit(cache=True, nogil=True, error_model="numpy")\ndef alt{j}({params}):\n'
+                f'@njit(cache=True, nogil=True, error_model="numpy", _nrt=False)\ndef alt{j}({params}):\n'
                 + "\n".join("    " + line for line in text.splitlines())
                 + "\n"
             )
@@ -212,7 +216,7 @@ def source(plan: LogsumPlan) -> str:
         indent + "    stranded += 1",
         "    return stranded",
     ]
-    return _HEADER + "\n\n" + "\n\n".join(funcs) + _LOOP + "\n".join(lines + tail) + "\n"
+    return _HEADER + (CELL if plan.legs else "") + "\n\n" + "\n\n".join(funcs) + _LOOP + "\n".join(lines + tail) + "\n"
 
 
 # ---------------------------------------------------------------- compiling
@@ -291,22 +295,23 @@ def _compile_once(compiled: Callable, name: str, model: str, args: tuple) -> tup
     return seconds, fresh
 
 
-def _example_arrays(plan: LogsumPlan) -> tuple:
+def _example_arrays(plan: LogsumPlan, coding: Mapping[str, str] | None = None) -> tuple:
     """Arrays of the types a run gives the kernel of this plan (see `logsum_plan.inputs`):
-    skims as a store holds them, float32 and read-only."""
-    ints, floats, skim = np.zeros(1, dtype=np.int64), np.zeros((1, 1)), np.zeros((1, 1), dtype=np.float32)
-    skim.flags.writeable = False
+    skims as a store holds them, read-only (`coding` says which are coded, as `example_legs`)."""
+    ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     return (
-        ints, ints, ints, ints, ints, floats, floats, floats, (skim,) * len(plan.legs),
+        ints, ints, ints, ints, ints, floats, floats, floats, example_legs(plan, coding),
         np.zeros(1), floats, floats, np.zeros((1, 1), dtype=bool),
     )  # fmt: skip
 
 
-def warm(plan: LogsumPlan) -> tuple[float, bool]:
+def warm(plan: LogsumPlan, coding: Mapping[str, str] | None = None) -> tuple[float, bool]:
     """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
-    run would on its first call: (seconds, whether it was compiled). `choicegraph compile`."""
+    run would on its first call: (seconds, whether it was compiled). `coding` says which of
+    the store's skims are coded (`SkimStore.coding`); without it they are all float32.
+    `choicegraph compile`."""
     text = source(plan)
-    return _compile_once(_load(text), _name(text), plan.model, _example_arrays(plan))
+    return _compile_once(_load(text), _name(text), plan.model, _example_arrays(plan, coding))
 
 
 _POOLS: dict[int, ThreadPoolExecutor] = {}  # by thread count, so a pool in use is never resized

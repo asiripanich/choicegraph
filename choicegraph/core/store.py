@@ -795,6 +795,10 @@ class Snapshot:
             ],
         )
         joined = pairs.join(rows, on=rkey, how="inner")
+        if any(isinstance(a.func, ast.Name) and a.func.id in ("sum", "mean") for a in aggs):
+            # Float sums depend on the order they add in. Put every group's rows in key order, so a
+            # household's total does not change with the order its members were read in.
+            joined = joined.sort(["_owner", rkey])
         value = {
             "count": lambda v: v.cast(pl.Int64).sum(),
             "sum": lambda v: v.sum(),

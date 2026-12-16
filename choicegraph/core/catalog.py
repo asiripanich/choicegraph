@@ -104,6 +104,10 @@ class SkimCatalog:
     def add(self, year: int | None, source: SkimSource) -> None:
         self._sources[year] = source
 
+    def stores(self) -> list[Path]:
+        """The store folders the entries name, whether or not they are built yet."""
+        return [s.store for s in self._sources.values() if s.store is not None]
+
     def copy(self) -> SkimCatalog:
         out = SkimCatalog()
         out._sources = dict(self._sources)  # sources are shared, so a store opens once

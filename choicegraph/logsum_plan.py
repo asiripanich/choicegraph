@@ -37,12 +37,13 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from collections.abc import Mapping
 from typing import Any, NoReturn
 
 import numpy as np
 import polars as pl
 
-from .data import DataContext, DataError
+from .data import CodedMatrix, DataContext, DataError
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from .spec import ChoiceModel, Ref, _index_nodes, _is_param_leaf
 
@@ -121,7 +122,7 @@ class LogsumInputs:
     row_values: np.ndarray  # (choosers, len(plan.rows))
     zone_values: np.ndarray  # (zones, len(plan.zones))
     coefs: np.ndarray  # (groups, len(plan.coefs))
-    skims: tuple[np.ndarray, ...]  # one matrix per leg
+    skims: tuple  # for each leg, its matrix, or a coded one's (codes, values) (`leg_arrays`)
 
 
 class _Values:
@@ -581,15 +582,48 @@ def period_sets(
         read = lambda leg: (  # noqa: E731
             skims.transposed if transposed is not None and transposed(leg) else skims.matrix
         )(leg.name, back if leg.period == "back_period" else out)
-        return _alike([np.asarray(read(leg)) for leg in legs])
+        return tuple(leg_arrays(read(leg)) for leg in legs)
 
     return combo, matrices
 
 
-def _alike(matrices: list[np.ndarray]) -> tuple[np.ndarray, ...]:
-    """The matrices as arrays of one type, which a kernel indexes without a copy: a skim
-    store's are already (float32, read-only); anything else is copied to float64."""
-    kinds = {(m.dtype, m.flags.c_contiguous, m.flags.writeable, m.ndim) for m in matrices}
-    if len(kinds) == 1 and next(iter(kinds))[1] and next(iter(kinds))[3] == 2:
-        return tuple(matrices)
-    return tuple(np.ascontiguousarray(m, dtype=np.float64) for m in matrices)
+def leg_arrays(m: Any) -> Any:
+    """What a kernel reads a leg's matrix from, without a copy: a skim store's matrix is read where it
+    is, read-only (a float32 matrix, or the tuple (codes, values) of a coded one); anything else is
+    copied to float64. The type of a leg is part of what Numba compiles a kernel for, so the store
+    keeps one width of codes for all periods of a skim, and one kernel serves every pair of periods."""
+    if isinstance(m, CodedMatrix):
+        codes, values = np.asarray(m.codes), np.asarray(m.values)
+        if (
+            codes.dtype in (np.uint8, np.uint16)
+            and values.dtype == np.float32
+            and codes.ndim == 2
+            and codes.flags.c_contiguous
+            and not codes.flags.writeable
+            and not values.flags.writeable
+        ):
+            return codes, values
+        m = np.asarray(m)
+    m = np.asarray(m)
+    if m.dtype == np.float32 and m.ndim == 2 and m.flags.c_contiguous and not m.flags.writeable:
+        return m
+    return np.ascontiguousarray(m, dtype=np.float64)
+
+
+def example_legs(plan: Any, coding: Mapping[str, str] | None = None) -> tuple:
+    """The legs of the types a run gives a kernel of `plan` for a skim store: float32 matrices, and
+    `coding` (skim name -> "uint8" or "uint16", as `SkimStore.coding` gives it) the coded ones."""
+
+    def one(leg: Leg) -> Any:
+        matrix = _readonly(np.zeros((1, 1), dtype=np.float32))
+        kind = (coding or {}).get(leg.name)
+        if kind is None:
+            return matrix
+        return _readonly(np.zeros((1, 1), dtype=kind)), _readonly(np.zeros(1, dtype=np.float32))
+
+    return tuple(one(leg) for leg in plan.legs)
+
+
+def _readonly(a: np.ndarray) -> np.ndarray:
+    a.flags.writeable = False
+    return a
