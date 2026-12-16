@@ -83,7 +83,7 @@ works, and disappears when its job ends.
 ## What to know
 
 - **Run one `start.sh`.** The CPU share is worked out for that one script. Two copies in
-  two terminals would each hand out all the CPUs, and the quick tests (3 s limit) would
+  two terminals would each hand out all the CPUs, and the quick tests (3 s CPU-time limit) would
   fail from the load. For more jobs at once, use `RUNNERS=N` in one terminal.
 - **Jobs wait while the runner is off.** When the Mac sleeps, Docker is stopped or
   `start.sh` isn't running, pull requests show their checks as "queued". Nothing fails;
