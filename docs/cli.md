@@ -269,6 +269,22 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 choices to disk as it goes, so memory holds one step's choices at a time (see
 [the choice log](concepts/choice-log.md#on-disk)).
 
+## local.yaml
+
+A file at the project root that is not in Git and holds this machine's settings: `options:` (the
+same keys as project.yaml's options, such as `data_dir` or `skim_store`) and `runs:` (another folder
+for the runs, such as a bigger disk). Nothing else is allowed, because a seed, a package or a method
+changes the results and belongs in project.yaml. An option that project.yaml does not have is an
+error that names the closest one. The order is project.yaml, then local.yaml, then `--option`.
+`lint` and `run` print what local.yaml sets, and run.json records where each option came from
+(`option_sources`).
+
+```yaml
+options:
+  skim_store: ~/data/mtc/skims    # one store for every checkout of this region
+runs: /bigdisk/mtc_runs
+```
+
 ## explain
 
 The choices of one household, each with its probability:

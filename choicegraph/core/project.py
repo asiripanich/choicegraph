@@ -77,7 +77,7 @@ from . import expr as cexpr
 from . import resume as saved_resume
 from .checkpoints import Checkpoint, Writer
 from .checkpoints import parse as parse_checkpoint
-from . import runs
+from . import local, runs
 from . import state as saved_state
 from .catalog import Entry, build_catalog, parse_catalog
 from .contract import LOG, Contract, contract
@@ -143,6 +143,7 @@ class ProjectDecl:
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
     checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
+    option_sources: dict = field(default_factory=dict)  # option name -> project.yaml or local.yaml
 
     @classmethod
     def load(cls, root: str | Path) -> "ProjectDecl":
@@ -159,6 +160,11 @@ class ProjectDecl:
             if "base_year" in raw:
                 raise SpecError("base_year: a run is one year and has no year; delete base_year:")
             run = list(run) if run is not None else list(packages)
+            options = dict(raw.get("options") or {})
+            sources = dict.fromkeys(options, "project.yaml")
+            here = local.read(root, options)  # this machine's options win over project.yaml's
+            options.update(here.options)
+            sources.update(dict.fromkeys(here.options, "local.yaml"))
             for name in run:
                 if name not in packages:
                     raise SpecError(f"project.yaml: run names package {name!r}, which is not under packages:")
@@ -168,7 +174,7 @@ class ProjectDecl:
                 packages,
                 int(raw.get("seed", 0)),
                 raw.get("data"),
-                dict(raw.get("options") or {}),
+                options,
                 run,
                 chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), "project.yaml"),
                 parse_catalog(raw.get("skims"), "project.yaml"),
@@ -177,6 +183,7 @@ class ProjectDecl:
                 parse_outputs(raw.get("outputs"), "project.yaml"),
                 parse_checkpoint(raw.get("checkpoint"), "project.yaml"),
                 parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),
+                sources,
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -283,7 +290,7 @@ class Project:
         self.decl = decl
         self.team = team  # the workers this run is one of (core.team); ALONE for a run on one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
-        self.run_dir = Path(run_dir) if run_dir is not None else decl.root / "runs" / run_id
+        self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
@@ -337,6 +344,7 @@ class Project:
         if saved_run is not None:
             self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
         self.options = {**decl.options, **data_options}
+        self.data_options = frozenset(data_options)  # the options this run was given, over the files'
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build and decl.data:
             options = {**decl.options, **data_options}
@@ -1454,6 +1462,10 @@ class Project:
                     "packages": self.packages,
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
+                    "option_sources": {
+                        k: "--option" if k in self.data_options else self.decl.option_sources.get(k, "--option")
+                        for k in self.options
+                    },
                     SKIP_OPTION: str(self.skip.limit),
                     "skipped": self.skip.summary(),
                     "sample_rates": self.world.sample_rates,
