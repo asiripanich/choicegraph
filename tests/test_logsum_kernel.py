@@ -18,7 +18,8 @@ import pytest
 from choicegraph import RandomStreams, compile_model, load_spec, parse_spec
 from choicegraph import _cache, engine, kernel_report, logsum_numba
 from choicegraph.data import DataContext, DataError, Skims
-from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums
+from choicegraph.spec import Ref
+from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums, varies_for
 from toy_data import SPECS, build_context
 
 OD = {
@@ -72,6 +73,12 @@ def _every_pair(ctx, n):
 
 def _by_numpy(model, ctx, tours, zone_ids, row, zone):
     pairs = tours[row].with_columns(pl.Series("dest_zone", zone_ids[zone]))
+    return model.bind(ctx, pairs, apply_filter=False).logsums()
+
+
+def _from_numpy(model, ctx, tours, zone_ids, row, zone):
+    """The logsum of each pair (choosers[row[q]], zone_ids[zone[q]]) as the pair's origin."""
+    pairs = tours[row].with_columns(pl.Series("home_zone", zone_ids[zone]))
     return model.bind(ctx, pairs, apply_filter=False).logsums()
 
 
@@ -163,6 +170,52 @@ def test_kernel_gives_the_engines_logsums(ctx, plain):
     got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone)
     want = _by_numpy(mode, ctx, tours, zone_ids, row, zone)
     assert np.array_equal(got, want)
+
+
+def test_kernel_gives_the_engines_logsums_from_each_zone(ctx, plain):
+    """With the origin varying (a trip's return leg: from each drawn zone to the tour's end),
+    zones are origins, the chooser's own zone is the destination, and the legs swap."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone, varies="orig")
+    assert np.array_equal(got, _from_numpy(mode, ctx, tours, zone_ids, row, zone))
+    assert not np.array_equal(got, mode.kernel_logsums(ctx, tours, row, zone_ids, zone))  # not the same pairs
+
+
+def test_every_leg_and_zone_value_swaps_with_the_origin_varying(ctx, plain):
+    m = _model(
+        [
+            "is_a * p.b * (od.asym + 2 * do.asym + 3 * od_back.asym + 4 * do_out.asym)",
+            "is_z * p.b * (orig.parking_cost + 0.1 * dest.jobs / 1000 + chooser.x) * od.dist",
+        ],
+        **A_Z,
+    )
+    plan = plan_logsums(m.spec, "orig")
+    assert plan.varies == "orig" and plan_logsums(m.spec).varies == "dest"
+    assert {(leg.frm, leg.to) for leg in plan.legs} == {("alt", "orig"), ("orig", "alt")}
+    assert {(leg.name, leg.frm, leg.to) for leg in plan.legs if leg.name == "dist"} == {("dist", "alt", "orig")}
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    got = m.kernel_logsums(ctx, tours, row, zone_ids, zone, varies="orig")
+    assert np.array_equal(got, _from_numpy(m, ctx, tours, zone_ids, row, zone))
+
+
+def test_a_logsum_from_each_zone_needs_the_origin_in_a_chooser_column():
+    m = _model(["is_a * p.b * od.dist"], od={**OD, "orig": "hh.home_zone"}, **A_Z)
+    with pytest.raises(NotPlanned, match="od.orig is not a chooser column"):
+        plan_logsums(m.spec, "orig")
+
+
+def test_which_logsum_inputs_take_the_zone_as_the_origin():
+    m = _model(["is_a * p.b * od.dist"], **A_Z)
+    zone = Ref("alt", "zone_id")
+    assert varies_for(m.spec, {"home_zone": zone}) == "orig"
+    assert varies_for(m.spec, {"home_zone": zone}, "zone_id") == "orig"
+    assert varies_for(m.spec, {"home_zone": zone}, "other") is None  # not the zone's id
+    assert varies_for(m.spec, {"dest_zone": zone}) is None  # the destination: the usual kernel
+    assert varies_for(m.spec, {"home_zone": zone, "period": Ref("alt", "period")}) is None
+    assert varies_for(m.spec, {}) is None
 
 
 def test_every_operation_reads_as_the_engine_reads_it(ctx, plain):
@@ -260,6 +313,35 @@ def test_destination_model_reads_the_kernels_logsums(ctx, plain, monkeypatch):
     assert np.array_equal(scored["kernel"][1], scored["numpy"][1])
 
 
+def test_a_sample_scores_a_logsum_from_each_drawn_zone_in_the_kernel(ctx, plain, monkeypatch):
+    """logsum_inputs: {tour_mode: {home_zone: alt.zone_id}} (a trip's return leg): the
+    sub-model's kernel with the origin varying, the same logsums as one row per pair."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    tours = ctx.table("tours")
+    rng = np.random.default_rng(3)
+    picks = (rng.integers(0, 3, (tours.height, 8)), np.full((tours.height, 8), 1 / 8))
+    spec = {
+        "model": "sampled",
+        "unit": "tours",
+        "alternatives_from": "zones",
+        "od": {"orig": "chooser.home_zone", "period": "chooser.period"},
+        "alternatives": ["zone"],
+        "utilities": ["p.b * logsum.tour_mode", "dest.log_jobs"],
+        "sample": {"size": 3, "spec": "none.yaml"},
+        "logsum_inputs": {"tour_mode": {"home_zone": "alt.zone_id"}},
+    }
+    sampled = compile_model(parse_spec(spec), {"b": 0.5}, submodels={"tour_mode": mode})
+    got = {}
+    for name, pairs in (("kernel", 0), ("numpy", 10**9)):
+        monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", pairs)
+        with kernel_report.collecting() as report, np.errstate(all="ignore"):
+            got[name] = sampled.bind(ctx, tours, picks=picks).utilities(), report
+    assert np.array_equal(got["kernel"][0], got["numpy"][0])
+    assert got["kernel"][1].kernel.get("tour_mode", 0) > 0 and "tour_mode" not in got["kernel"][1].numpy
+    assert got["numpy"][1].numpy.get("tour_mode", 0) > 0 and "tour_mode" not in got["numpy"][1].kernel
+    assert set(mode.__dict__["_logsum_kernels"]) == {"orig"}  # the origin kernel, none for the destination
+
+
 # ---------------------------------------------------------------- rows with their own destination
 def _own_ends(ctx, monkeypatch, mode, kernel_rows, require=False):
     """The rows a model with logsum_inputs: hands to _logsums_in_blocks, scored both ways."""
@@ -327,6 +409,19 @@ def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
 
 
 @pytest.mark.slow
+def test_compiled_kernel_with_the_origin_varying_matches_the_engine(ctx, monkeypatch, tmp_path):
+    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
+    (tmp_path / "kernels").mkdir()
+    monkeypatch.setattr(logsum_numba, "_LOADED", {})
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    got = mode.kernel_logsums(ctx, tours, row, zone_ids, zone, varies="orig")
+    np.testing.assert_allclose(got, _from_numpy(mode, ctx, tours, zone_ids, row, zone), rtol=1e-13)
+    assert len(list((tmp_path / "kernels").glob("choicegraph_kernel_*.py"))) == 1  # its own source
+
+
+@pytest.mark.slow
 def test_choices_do_not_change_with_the_kernel(monkeypatch):
     micro = build_context(n_tours=1500)
     chosen = {}
@@ -335,7 +430,7 @@ def test_choices_do_not_change_with_the_kernel(monkeypatch):
         mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
         dest = compile_model(load_spec(SPECS / "work_destination.yaml"), submodels={"tour_mode": mode})
         chosen[name] = dest.simulate(micro, RandomStreams(3), chunk_size=400)
-        assert hasattr(mode, "_logsum_kernel") == (name == "kernel")
+        assert bool(mode.__dict__.get("_logsum_kernels")) == (name == "kernel")
     assert chosen["kernel"].height > 1000 and chosen["kernel"]["work_destination"].n_unique() == 8
     assert chosen["kernel"].equals(chosen["numpy"])
 

@@ -157,18 +157,46 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     assert cli(["compile", str(MTC), "--list"]) == 0
     out = capsys.readouterr().out
     assert "tour_mode_choice: 21 alternatives" in out and "trip_mode_out, trip_mode_back: 21 alternatives" in out
+    assert "trip_mode_back: 21 alternatives, zone as origin" in out  # the return leg of trip_destination
     assert "vehicle_type_choice: utilities over a table" in out and "non_mandatory_tour_frequency: utilities" in out
 
     from choicegraph import compile_kernels
 
     def pretend(kernels, processes=None):
-        assert processes == 2 and len(kernels) == 22
+        assert processes == 2 and len(kernels) == 23
         for k in kernels:
             yield compile_kernels.Result(k, 1.5, True)
 
     monkeypatch.setattr(compile_kernels, "compile_all", pretend)
     assert cli(["compile", str(MTC), "--processes", "2"]) == 0
     out = capsys.readouterr().out
-    assert "22 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
+    assert "23 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
     assert "vehicle_type_choice: compiled in 1.5 s" in out and "trip_destination@sample: compiled" in out
-    assert "22 of 22 kernels compiled" in out
+    assert "23 of 23 kernels compiled" in out
+
+
+def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():
+    """trip_destination's return leg: logsum_inputs sets the sub-model's origin to each
+    zone, which its kernel with the origin varying scores; `choicegraph compile` lists both."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    back = compile_model(load_spec(SPECS / "tour_mode.yaml", name="back"))
+    parent = compile_model(
+        parse_spec(
+            {
+                "model": "sampled",
+                "unit": "tours",
+                "alternatives_from": "zones",
+                "od": {"orig": "chooser.home_zone", "period": "chooser.period"},
+                "alternatives": ["zone"],
+                "utilities": ["p.b * logsum.tour_mode", "p.b * logsum.back"],
+                "logsum_inputs": {"back": {"home_zone": "alt.zone_id"}},
+            }
+        ),
+        {"b": 0.5},
+        submodels={"tour_mode": mode, "back": back},
+    )
+    kernels, _ = find([parent])
+    assert {tuple(k.models): k.plan.varies for k in kernels if hasattr(k.plan, "varies")} == {
+        ("tour_mode", "back"): "dest",
+        ("back",): "orig",
+    }

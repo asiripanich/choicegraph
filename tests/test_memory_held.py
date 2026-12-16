@@ -6,7 +6,7 @@ column and NumPy array the project holds (benchmarks/memory/measure.py counts ea
 once). The holders besides the trip matrices and the compiled models must stay under
 CEILING_BYTES_PER_HOUSEHOLD, and the trip matrices under CEILING_MATRICES_BYTES.
 
-The ceilings are about 10% above what main held on 2026-12-16. Each memory fix lowers them
+The ceilings are about 10% above what main held on 2026-12-16 (794e94b). Each memory fix lowers them
 in the same PR: run this test with the fix, and set them again 10% above the new figures.
 
 Needs ActivitySim's example data, which is not in the repository (benchmarks/memory/README.md):
@@ -28,10 +28,12 @@ pytestmark = pytest.mark.benchmark
 MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 MEASURE = Path(__file__).resolve().parents[1] / "benchmarks" / "memory" / "measure.py"
 
-# Bytes per household at prototype_mtc's 5,000 households, set 2026-12-16 on main (10ef41a):
-# held 8,331 B per household without the trip matrices and the compiled models, 220,200 B in matrices.
-CEILING_BYTES_PER_HOUSEHOLD = 9_100
-CEILING_MATRICES_BYTES = 242_000
+# Bytes per household at prototype_mtc's 5,000 households, set 2026-12-16 on main (794e94b, after
+# the results were trimmed (#232) and the trip matrices made sparse (#234)): held 7,259 B per
+# household without the trip matrices and the compiled models, 58,616 B in matrices (was 8,331
+# and 220,200 on 10ef41a).
+CEILING_BYTES_PER_HOUSEHOLD = 8_000
+CEILING_MATRICES_BYTES = 64_500
 
 
 def _load_measure():

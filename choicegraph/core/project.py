@@ -57,6 +57,7 @@ from .rounds import combine, inside_timetable, owner_link, run_rounds, timetable
 from .choice import (
     METHODS,
     ChoiceResult,
+    ChoiceSummary,
     EntityChoice,
     ExtensionModel,
     choosing,
@@ -301,7 +302,7 @@ class Project:
         self._ran: list[tuple[int, str]] = []  # (year, package), for the summaries
         self._timetables: dict[tuple, Timetable] = {}  # (year, owner entity, alternatives) -> windows (sequence models)
         self._chains: dict[tuple, dict] = {}  # (year, choosers, previous_by, alternatives) -> last choice per chain
-        self.results: dict[tuple[int, str], ChoiceResult] = {}
+        self.results: dict[tuple[int, str], ChoiceSummary] = {}
         self._matrices: dict[tuple[int, str], OdMatrices] = {}  # (year, name) -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
@@ -400,17 +401,24 @@ class Project:
         if base:
             for name in self.decl.base:
                 if name in self.packages:
-                    self.run(name, self.decl.base_year, mode)
+                    self._run_package(name, self.decl.base_year, mode)
         if span is None:
             return
         for year in range(span[0], span[1] + 1):
             for name in self.decl.each_year:
                 if name in self.packages:
-                    self.run(name, year, mode)
+                    self._run_package(name, year, mode)
 
     def run(self, package: str, year: int, mode: str = "micro") -> list[ChoiceResult]:
+        """Run a package in a year; the full results of its steps, rows and all, come back as a list
+        that the caller holds. simulate() and the CLI do not keep it: project.results keeps
+        the small part (ChoiceSummary) and the rows are in project.log."""
         pkg = self._begin(package, year, mode)
-        return self._run_steps(pkg, year, mode, 0, len(pkg.steps))
+        return self._run_steps(pkg, year, mode, 0, len(pkg.steps), keep=True)
+
+    def _run_package(self, package: str, year: int, mode: str) -> None:
+        pkg = self._begin(package, year, mode)
+        self._run_steps(pkg, year, mode, 0, len(pkg.steps))
 
     def _begin(self, package: str, year: int, mode: str) -> PackageDecl:
         if mode not in KINDS:
@@ -427,10 +435,11 @@ class Project:
         return pkg
 
     def _run_steps(
-        self, pkg: PackageDecl, year: int, mode: str, first: int, stop: int, hold: bool = False
+        self, pkg: PackageDecl, year: int, mode: str, first: int, stop: int, hold: bool = False, keep: bool = False
     ) -> list[ChoiceResult]:
         """Steps first..stop-1 of the package, loops whole. hold: stop is a step of a loop, which runs
-        to the end; the tables are then put back as the loop's last iteration found them before step `stop`."""
+        to the end; the tables are then put back as the loop's last iteration found them before step `stop`.
+        keep: collect the steps' full results for the caller; otherwise each is dropped once logged."""
         loop = next((lp for lp in pkg.loops if hold and lp.first <= stop <= lp.last), None)
         end = stop if loop is None else loop.first
         out: list[ChoiceResult] = []
@@ -438,17 +447,17 @@ class Project:
         while i < end:
             lp = pkg.loop_at(i)
             if lp is not None:
-                out += self._run_loop(pkg, lp, year, mode)
+                out += self._run_loop(pkg, lp, year, mode, collect=keep)
                 i = lp.last + 1
                 continue
             result = self._run_logged(pkg, i, year, mode)
-            if result is not None:
+            if keep and result is not None:
                 out.append(result)
             i += 1
             if self._checkpoints is not None:
                 self._checkpoints.after(pkg, year, i)
         if loop is not None:
-            out += self._run_loop(pkg, loop, year, mode, hold=stop)
+            out += self._run_loop(pkg, loop, year, mode, hold=stop, collect=keep)
         return out
 
     def checkpoint_to(
@@ -607,7 +616,7 @@ class Project:
             return self._run_model(ctx)
 
     def _run_loop(
-        self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str, hold: int | None = None
+        self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str, hold: int | None = None, collect: bool = False
     ) -> list[ChoiceResult]:
         """Run the loop's steps until the demand they sum stops changing or max_iterations.
         Every iteration starts from the tables as they stood before the loop, so a step
@@ -639,7 +648,7 @@ class Project:
                         if i == hold:
                             held = (self._checkpoint(), self.world.skim_catalog.copy(), dict(self._matrices))
                         result = self._run_logged(pkg, i, year, mode)
-                        if result is not None:
+                        if collect and result is not None:
                             out.append(result)
                     change = state.change()
                     if change is not None:
@@ -836,7 +845,7 @@ class Project:
             reasons=result.reasons,
             margin=result.margin,
         )
-        self.results[(year, result.model)] = result
+        self.results[(year, result.model)] = result.summary()
         if "as" in step.options:
             if ctx.mode != "micro":
                 raise SpecError(
@@ -1416,7 +1425,7 @@ class StepContext:
             )
         return m
 
-    def iteration_before(self, model: str) -> ChoiceResult | None:
+    def iteration_before(self, model: str) -> ChoiceSummary | None:
         """The result a model had in the running loop's iteration before this one; None in
         the first iteration and outside a loop."""
         state = self.project._loop

@@ -13,9 +13,16 @@ Every value in a utility is sorted by what it varies with:
 * row   : the chooser only (chooser columns, related tables, the origin zone, a
           parameter indexed by data). The NumPy engine evaluates these once per
           chooser, so text columns and parameter lookups stay there.
-* zone  : the destination zone only (dest.<column>). Evaluated once per zone.
+* zone  : the zone being scored only (dest.<column>). Evaluated once per zone.
 * skim  : one cell of one matrix, for the pair's origin and destination.
 * pair  : anything that mixes those. Only these are compiled.
+
+The zone being scored is the pair's destination (`varies="dest"`, the plan of a location
+model's tour mode logsum) or its origin (`varies="orig"`: the logsum from each drawn zone
+back to the chooser's own destination, a trip destination model's return leg). With the
+origin varying, orig.<column> and the chooser's origin column are the zone values, dest.
+and the rest are row values, and each leg's two ends swap, so the kernel reads the matrix
+along the chooser's fixed zone; the arithmetic is the same.
 
 The plan keeps the NumPy engine's order of work (terms in spec order, the same sums for
 the nests), so a kernel gives the engine's logsums to rounding.
@@ -91,6 +98,7 @@ class LogsumPlan:
     """What a backend compiles, and what `inputs` evaluates for it."""
 
     model: str
+    varies: str = "dest"  # the od: end the zone being scored takes: dest, or orig for a logsum from the zone
     rows: list[ast.AST] = field(default_factory=list)  # one value per chooser
     zones: list[ast.AST] = field(default_factory=list)  # one value per destination zone
     legs: list[Leg] = field(default_factory=list)
@@ -276,12 +284,18 @@ class _Values:
 class _Planner(_Values):
     """The plan of a model with named alternatives: a logsum for each pair of chooser and zone."""
 
-    def __init__(self, spec: ChoiceModel):
+    def __init__(self, spec: ChoiceModel, varies: str = "dest"):
         dest = spec.od.get("dest")
         if not (isinstance(dest, Ref) and dest.ns == "chooser"):
             raise NotPlanned("od.dest is not a chooser column")
-        self.dest = dest
-        self.plan = LogsumPlan(spec.name)
+        orig = spec.od.get("orig")
+        if varies == "orig" and not (isinstance(orig, Ref) and orig.ns == "chooser"):
+            raise NotPlanned("od.orig is not a chooser column")
+        self.varies = varies
+        zone_ref = orig if varies == "orig" else dest
+        assert isinstance(zone_ref, Ref)
+        self.zone_column = zone_ref.name  # the chooser column the zone replaces
+        self.plan = LogsumPlan(spec.name, varies)
         super().__init__(spec, self.plan.rows, self.plan.zones, self.plan.coefs)
         self._leg: dict[Leg, int] = {}
 
@@ -290,7 +304,7 @@ class _Planner(_Values):
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
         if ns in LEGS:
             return PAIR
-        if ns == "dest" or (ns == "chooser" and node.attr == self.dest.name):
+        if ns == self.varies or (ns == "chooser" and node.attr == self.zone_column):
             return ZONE
         if ns in _NOT_ROW:
             self._refuse(node, "not read by a logsum kernel")
@@ -298,7 +312,11 @@ class _Planner(_Values):
 
     def _skim(self, node: ast.Attribute) -> Value:
         assert isinstance(node.value, ast.Name)
-        leg = Leg(node.attr, *LEGS[node.value.id])
+        frm, to, period = LEGS[node.value.id]
+        if self.varies == "orig":  # "orig" now names the chooser's fixed zone (its dest) and ALT the varying origin
+            swap = {"orig": ALT_END, ALT_END: "orig"}
+            frm, to = swap.get(frm, frm), swap.get(to, to)
+        leg = Leg(node.attr, frm, to, period)
         if leg not in self._leg:
             self._leg[leg] = len(self.plan.legs)
             self.plan.legs.append(leg)
@@ -336,9 +354,23 @@ def _index_refs(spec: ChoiceModel, coefs: list[str]) -> tuple[Ref, ...]:
     return tuple(sorted(refs, key=str))
 
 
-def plan_logsums(spec: ChoiceModel) -> LogsumPlan:
-    """The plan of spec's logsum, or NotPlanned with the reason."""
-    return _Planner(spec).build()
+def plan_logsums(spec: ChoiceModel, varies: str = "dest") -> LogsumPlan:
+    """The plan of spec's logsum for a zone that takes the od: end `varies` (dest, or orig),
+    or NotPlanned with the reason."""
+    return _Planner(spec, varies).build()
+
+
+def varies_for(sub: ChoiceModel, given: dict, id_column: str | None = None) -> str | None:
+    """ "orig" when a parent's logsum_inputs `given` for sub-model `sub` set only the sub-model's
+    origin column to the zone being scored (alt.<id_column>), so its logsum from each zone is
+    planned with the origin varying; else None. Without id_column any alternatives column fits."""
+    orig = sub.od.get("orig")
+    if not (isinstance(orig, Ref) and orig.ns == "chooser" and set(given) == {orig.name}):
+        return None
+    ref = given[orig.name]
+    if isinstance(ref, Ref) and ref.ns == "alt" and (id_column is None or ref.name == id_column):
+        return "orig"
+    return None
 
 
 # ---------------------------------------------------------------- the arrays
@@ -378,8 +410,8 @@ def inputs(
     skims = ctx.skims
     if isinstance(skims, TwoZoneSkims) or (plan.legs and skims is None):
         raise NotPlanned("the skims are not whole matrices")
-    n, zone_ids, dest = choosers.height, np.asarray(zone_ids), spec.od["dest"]
-    choosers = choosers.with_columns(pl.lit(zone_ids[0]).alias(dest.name))  # no row value reads it
+    n, zone_ids, varying = choosers.height, np.asarray(zone_ids), spec.od[plan.varies]
+    choosers = choosers.with_columns(pl.lit(zone_ids[0]).alias(varying.name))  # no row value reads it
     problems = ctx.check(choosers, spec.requires(), set(compiled.submodels))
     if problems:
         raise DataError(f"{spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
@@ -389,7 +421,7 @@ def inputs(
     for k, tree in enumerate(plan.rows):
         row_values[:, k] = _as_floats(bound._eval(tree, False), n, tree)
 
-    at_zones = choosers[np.zeros(len(zone_ids), dtype=np.int64)].with_columns(pl.Series(dest.name, zone_ids))
+    at_zones = choosers[np.zeros(len(zone_ids), dtype=np.int64)].with_columns(pl.Series(varying.name, zone_ids))
     by_zone = BoundModel(compiled, ctx, at_zones, build=False, unit=unit)
     zone_values = np.empty((len(zone_ids), len(plan.zones)))
     for k, tree in enumerate(plan.zones):
@@ -399,7 +431,8 @@ def inputs(
     check_nest_scales(spec, {nest.scale: one_each._coef(nest.scale) for nest in spec.nests})
 
     if skims is not None and plan.legs:
-        orig, dest_pos = skims.positions(bound._od("orig")), skims.positions(zone_ids)
+        fixed = bound._od("dest" if plan.varies == "orig" else "orig")  # the chooser's own end of each pair
+        orig, dest_pos = skims.positions(fixed), skims.positions(zone_ids)
     else:
         orig, dest_pos = np.zeros(n, dtype=np.int64), np.zeros(len(zone_ids), dtype=np.int64)
     combo, matrices = period_sets(plan.legs, bound, skims)

@@ -84,9 +84,10 @@ an `od_matrices` step.
 
 ## od_matrices
 
-An `od_matrices` step sums the rows of a table (tours or trips) into dense float64
-matrices, zones by zones, one per class and period, in the zone order of the
-year's skims. Classes come from the step or from a file in the package
+An `od_matrices` step sums the rows of a table (tours or trips) into matrices, zones
+by zones, one per class and period, in the zone order of the year's skims. A matrix
+holds only the cells that have trips, so memory follows the trips and not the zones
+squared. Classes come from the step or from a file in the package
 (`supply.yaml#classes`), which the assignment step can read too:
 
 ```yaml
@@ -131,7 +132,7 @@ def roads(step):
     m = step.matrices("demand")  # inside a loop: the average so far
     with step.write_skims() as w:
         for cls, period in m.keys():
-            w.add("CAR_TIME", period, congested(m[cls, period]))
+            w.add("CAR_TIME", period, congested(m.dense((cls, period))))
     step.report(gap=final_gap, vehicle_hours=vht)  # adds columns to log.loops
 ```
 

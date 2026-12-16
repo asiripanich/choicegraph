@@ -61,6 +61,7 @@ from .spec import (
 )
 from .expressions import apply_numpy
 from .kernel_report import given, refused, scored
+from .logsum_plan import varies_for
 from .twozone import TwoZoneSkims
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
@@ -538,25 +539,28 @@ class CompiledModel:
         zone_ids: np.ndarray,
         zone: np.ndarray,
         unit: str | None = None,
+        varies: str = "dest",
     ) -> np.ndarray | None:
         """This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]) from its
         compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
-        to the zone, to rounding. None when the model or the data has no kernel
-        (logsum_plan says which), and the caller scores it with NumPy."""
+        to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
+        None when the model or the data has no kernel (logsum_plan says which), and the
+        caller scores it with NumPy."""
         from .logsum_plan import NotPlanned, inputs, plan_logsums
 
-        if not hasattr(self, "_logsum_kernel"):
+        kernels = self.__dict__.setdefault("_logsum_kernels", {})
+        if varies not in kernels:
             try:
                 from .logsum_numba import kernel
 
-                plan = plan_logsums(self.spec)
-                self._logsum_kernel: tuple | str = (plan, kernel(plan))  # or why there is none
+                plan = plan_logsums(self.spec, varies)
+                kernels[varies] = (plan, kernel(plan))  # or why there is none
             except NotPlanned as exc:
-                self._logsum_kernel = str(exc)
-        if isinstance(self._logsum_kernel, str):
-            refused(self.spec.name, self._logsum_kernel)
+                kernels[varies] = str(exc)
+        if isinstance(kernels[varies], str):
+            refused(self.spec.name, kernels[varies])
             return None
-        plan, run = self._logsum_kernel
+        plan, run = kernels[varies]
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
         except NotPlanned as exc:
@@ -1272,6 +1276,17 @@ class BoundModel:
         if self.picks is not None:  # sample: drawn pairs only; the rest are unavailable
             rows, cols = np.nonzero(self.picks)
             out = np.zeros((self.n, self.J))
+            if rows.size >= KERNEL_MIN_PAIRS and varies_for(
+                sub.spec, inputs, self.ctx.id_column(self.spec.alternatives_from)
+            ):
+                # the zone is the sub-model's origin: its kernel with the origin varying
+                zone = self.drawn[rows, cols] if self.drawn is not None else cols
+                scores = sub.kernel_logsums(
+                    self.ctx, choosers, rows, self.every_alt_id, zone, unit=self.spec.choosers, varies="orig"
+                )
+                if scores is not None:
+                    out[rows, cols] = scores
+                    return out
             if rows.size:
                 base = choosers.drop([c for c in inputs if c in choosers.columns])
                 pairs = lambda s: base[rows[s]].with_columns(

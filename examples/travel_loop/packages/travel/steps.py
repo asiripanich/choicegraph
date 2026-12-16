@@ -37,5 +37,5 @@ def assign(step):
     demand = step.matrices("demand")  # inside a loop: the average over the iterations so far
     with step.write_skims() as w:
         for cls, period in demand.keys():
-            trips = demand[cls, period]
+            trips = demand.dense((cls, period))
             w.add("car_time", period, np.broadcast_to(6 + 0.3 * trips.sum(axis=0), trips.shape))

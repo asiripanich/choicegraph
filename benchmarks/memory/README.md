@@ -88,19 +88,21 @@ Main at `cc4f847`, 50,000 households of the 100,000 sample, seed 0, on the cloud
 That is about 15 KB per household at 100,000 households, against about 0.6 KB that the
 stored data needs.
 
-The test's own baseline, main at `10ef41a`, MTC starter, 5,000 households (bytes):
+The test's own baseline, main at `794e94b`, MTC starter, 5,000 households (bytes), next to
+main at `10ef41a` before the results were trimmed (#232) and the trip matrices made sparse (#234):
 
-| Holder | Held |
-|---|---|
-| Derived cache | 14,956,548 |
-| Snapshot | 9,034,683 |
-| Stored rows | 7,397,769 |
-| Results | 5,380,080 |
-| Links | 3,580,736 |
-| Models | 2,109,541 |
-| Other | 1,305,276 |
-| Trip matrices | 220,200 |
+| Holder | Held at `794e94b` | At `10ef41a` |
+|---|---|---|
+| Derived cache | 14,956,548 | 14,956,548 |
+| Snapshot | 9,034,683 | 9,034,683 |
+| Stored rows | 7,397,769 | 7,397,769 |
+| Results | 18,159 | 5,380,080 |
+| Links | 3,580,736 | 3,580,736 |
+| Models | 2,109,541 | 2,109,541 |
+| Other | 1,305,276 | 1,305,276 |
+| Trip matrices | 58,616 | 220,200 |
 
-8,331 per household without the trip matrices and the compiled models; the ceiling is 9,100.
-The matrices are small here because 25 zones is a small system; the region's 1,475 zones are
-the case the matrices ceiling guards in the table above.
+7,259 per household without the trip matrices and the compiled models (8,331 before); the
+ceilings are 8,000 and 64,500 bytes. Sparse matrices cost by trips, not by zones squared, so
+the region's 1,475 zones hold the same few MB per 50,000 households as here; the dense 1,741 MB
+in the table above is gone.

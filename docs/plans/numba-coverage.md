@@ -56,7 +56,7 @@ again on `0f3657b`.
 | Group | In Numba | What stops the rest |
 | --- | --- | --- |
 | School, workplace, non-mandatory, joint and at-work destination | The tour mode logsum of each drawn zone (`logsum_plan`, `logsum_numba`); the sample draws | Their own utilities are NumPy, on the drawn zones only since #193 |
-| Trip destination | The sample draws | `trip_mode_out` is planned, then refused when it runs: one row value is a column of Python objects (`... * orig.PRKCST`). `trip_mode_back` goes through `logsum_inputs:`, a path that never asks for a kernel |
+| Trip destination | The sample draws | `trip_mode_out` is planned, then refused when it runs: one row value is a column of Python objects (`... * orig.PRKCST`). `trip_mode_back` (`logsum_inputs: {origin: alt.zone_id}`) runs the logsum kernel with the origin varying (`plan_logsums(spec, "orig")`) |
 | Mandatory and (SANDAG) non-mandatory scheduling | Nothing | Their tour mode logsums go through `logsum_inputs:` too. Their own utilities are terms over the 190 start and end pairs, in NumPy |
 | Tour, subtour and trip mode choice | Nothing | The kernel returns a logsum; there is none that returns utilities |
 | Models over an alternatives table: non-mandatory tour frequency, vehicle type, the sample models | Nothing | No plan for a spec with `alternatives_from:` |

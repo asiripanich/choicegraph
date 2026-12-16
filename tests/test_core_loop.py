@@ -11,7 +11,7 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
-from choicegraph.core.matrices import Msa, OdMatrices, sum_trips
+from choicegraph.core.matrices import Cells, Msa, OdMatrices, sum_trips
 from choicegraph.core.project import load
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
@@ -38,10 +38,10 @@ def test_trips_sum_by_class_and_period_with_both_legs():
     m = sum_trips("t", "demand", TOURS, "tour_id", OPTIONS, modes, np.array([30, 10, 20]))
     assert m.keys() == [("car", "AM"), ("car", "PM"), ("transit", "AM"), ("transit", "PM")]
     pos = {30: 0, 10: 1, 20: 2}
-    car_am = m["car", "AM"]
+    car_am = m.dense(("car", "AM"))
     assert car_am[pos[10], pos[20]] == 1 and car_am[pos[20], pos[30]] == 0.5  # two people share a car
-    assert m["car", "PM"][pos[20], pos[10]] == 1  # the return leg runs destination to origin
-    assert m["transit", "AM"][pos[30], pos[10]] == 3 and m.total() == 2 * (1.5 + 3)
+    assert m.dense(("car", "PM"))[pos[20], pos[10]] == 1  # the return leg runs destination to origin
+    assert m.dense(("transit", "AM"))[pos[30], pos[10]] == 3 and m.total() == 2 * (1.5 + 3)
     frame = m.frame()
     assert frame.height == 6 and frame["trips"].sum() == pytest.approx(9)
 
@@ -49,14 +49,14 @@ def test_trips_sum_by_class_and_period_with_both_legs():
 def test_fractional_choices_count_weight_times_probability():
     modes = pl.DataFrame({"key": [1, 1], "mode": ["drive", "bus"], "weight": [0.25, 0.75]})
     m = sum_trips("t", "demand", TOURS.head(1), "tour_id", OPTIONS, modes, np.array([10, 20, 30]))
-    assert m["car", "AM"][0, 1] == 0.25 and m["transit", "AM"][0, 1] == 0.75
+    assert m.dense(("car", "AM"))[0, 1] == 0.25 and m.dense(("transit", "AM"))[0, 1] == 0.75
 
 
 def test_a_class_without_modes_counts_every_row_by_its_weight():
     opts = {"from": "trucks", "legs": [("o", "d", None)], "classes": {"truck": {"modes": [], "occupancy": {}}}}
     rows = TOURS.with_columns(weight=pl.Series([2.0, 1.0, 1.0]))
     m = sum_trips("t", "trucks", rows, "tour_id", opts, None, np.array([10, 20, 30]))
-    assert m.keys() == [("truck", "all")] and m["truck", "all"][0, 1] == 2
+    assert m.keys() == [("truck", "all")] and m.dense(("truck", "all"))[0, 1] == 2
 
 
 def test_zones_outside_the_skims_and_missing_zones_are_refused():
@@ -70,13 +70,59 @@ def test_zones_outside_the_skims_and_missing_zones_are_refused():
 
 def test_msa_averages_the_iterations_and_measures_the_move():
     def mats(v):
-        return OdMatrices("demand", np.array([1, 2]), {("car", "AM"): np.full((2, 2), float(v))})
+        return OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.arange(4), np.full(4, float(v)))})
 
     msa = Msa()
     assert msa.add(mats(4)) == (0.0, 0.0)
     assert msa.add(mats(2)) == (8.0, 16.0)  # |2 - 4| in 4 cells, over 4 x 4 trips
     msa.add(mats(6))
-    assert msa.average is not None and msa.average["car", "AM"][0, 0] == pytest.approx(4)  # (4 + 2 + 6) / 3
+    assert msa.average is not None and msa.average.dense(("car", "AM"))[0, 0] == pytest.approx(4)  # (4 + 2 + 6) / 3
+
+
+def _sparse(cells: dict[tuple[str, str], dict[int, float]]) -> OdMatrices:
+    """Matrices on 3 zones from {key: {cell number: trips}}."""
+    return OdMatrices(
+        "demand",
+        np.array([5, 6, 7]),
+        {k: Cells(np.array(sorted(c), dtype=np.int32), np.array([c[i] for i in sorted(c)])) for k, c in cells.items()},
+    )
+
+
+def test_msa_and_scaled_match_dense_arithmetic_with_cells_on_one_side_only():
+    runs = [
+        {("car", "AM"): {0: 4.0, 5: 1.0}, ("car", "PM"): {8: 2.0}},
+        {("car", "AM"): {5: 3.0, 7: 2.0}, ("truck", "AM"): {1: 1.0}},
+        {("car", "AM"): {0: 1.0, 7: 5.0}},
+    ]
+    msa, dense = Msa(), {}
+    for count, run in enumerate(runs, 1):
+        raw = _sparse(run)
+        have = {k: raw.dense(k) for k in raw.keys()}
+        if count == 1:
+            want, dense = (0.0, 0.0), {k: v.copy() for k, v in have.items()}
+        else:
+            moved = base = 0.0
+            for k in sorted(set(dense) | set(have)):
+                a = dense.get(k, np.zeros((3, 3)))
+                r = have.get(k, np.zeros((3, 3)))
+                moved, base = moved + np.abs(r - a).sum(), base + a.sum()
+                dense[k] = a + (r - a) / count
+            want = (moved, base)
+        assert msa.add(raw) == pytest.approx(want, rel=1e-12)
+        assert msa.average is not None and msa.average.keys() == sorted(dense)
+        for k, m in dense.items():
+            assert np.allclose(msa.average.dense(k), m, rtol=1e-12, atol=0)
+    assert msa.average.total() == pytest.approx(sum(m.sum() for m in dense.values()))
+    raw = _sparse(runs[0])
+    half = raw.scaled(0.5)
+    assert half.sparse[("car", "AM")].cell is raw.sparse[("car", "AM")].cell  # the cell numbers are shared
+    assert np.array_equal(half.dense(("car", "AM")), raw.dense(("car", "AM")) * 0.5)
+    assert raw.get(("bus", "AM")) is None and ("car", "AM") in raw
+    with pytest.raises(KeyError, match="has no class and period"):
+        raw.dense(("bus", "AM"))
+    frame = raw.frame()
+    assert frame["origin"].to_list() == [5, 6, 7] and frame["destination"].to_list() == [5, 7, 7]  # cells 0, 5, 8
+    assert frame["trips"].to_list() == [4.0, 1.0, 2.0] and frame["class"].to_list() == ["car"] * 3
 
 
 # ------------------------------------------------------------------ the urban loop
@@ -111,7 +157,7 @@ def assign(step):
     m = step.matrices("demand")
     with step.write_skims() as w:
         for period in ("AM", "IP"):
-            cars = m["car", period].sum() if ("car", period) in m.cells else 0.0
+            cars = m.dense(("car", period)).sum() if ("car", period) in m else 0.0
             w.add("car_time", period, {time})
     step.report(gap=1e-5, vehicle_hours=float(m.total()))
 """
@@ -368,7 +414,7 @@ def test_where_mode_column_and_weight_pick_and_multiply_rows():
         }
     )
     m = sum_trips("t", "demand", rows, "trip_id", opts, None, np.array([10, 20]))
-    assert m["car", "AM"][0, 1] == 1.5 and m["drive_out", "AM"][0, 1] == 2
+    assert m.dense(("car", "AM"))[0, 1] == 1.5 and m.dense(("drive_out", "AM"))[0, 1] == 2
     with pytest.raises(DataError, match="'outbound' is not a true or false column"):
         sum_trips("t", "demand", rows.drop("outbound"), "trip_id", opts, None, np.array([10, 20]))
     with pytest.raises(DataError, match="1 rows of trips have no people"):
