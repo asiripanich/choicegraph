@@ -64,7 +64,7 @@ coefficients: cdap.csv
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"household_id": [10, 20]}))
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5], "ptype": [1, 1, 7, 1, 4],
                                        "age": [40, 38, 8, 50, 70], "x": [0.5, -0.2, 0.1, 0.3, -0.4],
@@ -92,9 +92,9 @@ def test_kind_ranks_members_and_stores_the_pattern(tmp_path):
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path)
     cg.simulate()
-    persons = cg.view("persons", 2025)
+    persons = cg.view("persons")
     assert set(persons["cdap_activity"]) <= {"M", "N", "H"} and persons["cdap_activity"].null_count() == 0
-    hh = cg.view("households", 2025).sort("household_id")
+    hh = cg.view("households").sort("household_id")
     expect = persons.group_by("household").agg((pl.col("cdap_activity") == "H").sum()).sort("household")
     assert hh["n_home"].to_list() == expect["cdap_activity"].to_list()  # the stored column is counted
 
@@ -125,8 +125,8 @@ def test_joint_tour_option_is_stored_on_households(tmp_path):
     assert not d.problems, d.problems
     cg = choicegraph.open(tmp_path)
     cg.simulate()
-    persons = cg.view("persons", 2025)
-    hh = cg.view("households", 2025).sort("household_id")
+    persons = cg.view("persons")
+    hh = cg.view("households").sort("household_id")
     out = persons.group_by("household").agg(pl.col("cdap_activity").is_in(["M", "N"]).sum()).sort("household")
     assert hh["has_joint_tour"].dtype == pl.Int64
     # the option is only open to households with two out, and it is very likely there
@@ -149,7 +149,7 @@ def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
         )
         (root / "data.py").write_text(
             "import polars as pl\n"
-            "def build(world, year, **_):\n"
+            "def build(world, **_):\n"
             '    world.add("households", pl.DataFrame({"household_id": [10, 20]}))\n'
             f"    ids, x = {order!r}, {x!r}\n"
             '    world.add("persons", pl.DataFrame({"person_id": ids, "ptype": [1] * len(ids),\n'
@@ -167,6 +167,6 @@ def test_ties_in_the_rank_break_by_person_id_not_row_position(tmp_path):
         (pkg / "models" / "cdap.csv").write_text("name,index,value\nb_m,,1.5\nasc_n,,-0.3\ncoef_H_11,,4.0\n")
         cg = choicegraph.open(root)
         cg.simulate()
-        persons = cg.view("persons", 2025).sort("person_id")
+        persons = cg.view("persons").sort("person_id")
         found.append(persons["cdap_activity"].to_list())
     assert found[0] == found[1] == found[2]

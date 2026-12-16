@@ -222,9 +222,9 @@ def assign_roads(step: StepContext) -> None:
             raise DataError(f"{where}: the matrices hold trips in periods {strange}, which periods: does not list")
     run = {k: opts[k] for k in ("algorithm", "max_iterations", "cores")} | {"gap": float(opts["gap"])}
     flows, results = [], []
-    skims = step.project.world.skims_for()
+    skims = step.project.world.current_skims()
     if skims is None:
-        raise DataError(f"{where}: the year has no skims to take the zones from")
+        raise DataError(f"{where}: the project has no skims to take the zones from")
     zones = np.asarray(skims.whole.zone_ids)
     with step.write_skims() as w:
         ends = np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy()])

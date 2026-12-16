@@ -7,7 +7,7 @@ import choicegraph
 DATA = """
 import polars as pl
 
-def build(world, year, keys=(1, 2, 3, 4), **_):
+def build(world, keys=(1, 2, 3, 4), **_):
     keys = list(keys)
     world.add("persons", pl.DataFrame({"person_id": keys, "luck": world.draw("luck", keys)}))
 """

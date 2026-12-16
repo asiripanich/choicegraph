@@ -6,8 +6,7 @@ packages: [sandag, activitysim]
 base_year: 2022
 seed: 0
 data: inputs.py:build
-skims:                             # inputs.py makes both on first run, from the files below
-  2022: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}   # docs/two-zone.md
+skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}   # inputs.py makes both on first run, from the files below; docs/two-zone.md
 options:
   data_dir: sandag-abm3-example/data   # land_use.csv, households.csv, persons.csv and the skim files
   skim_store: skims                # folder of the skims, between large zones (TAZs) and pairs of small ones (MAZs)

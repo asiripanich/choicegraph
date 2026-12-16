@@ -202,9 +202,6 @@ def cmd_run(args) -> int:
     if args.until and not args.out:
         print("stopped: --until saves a checkpoint to --out")
         return 1
-    if args.year and not (args.until or args.resume_after):
-        print("stopped: --year says the year of the step --until stops before, or --resume-after was made in")
-        return 1
     if args.resume_after and not args.resume_from:
         print("stopped: --resume-after chooses a checkpoint of the run --from names")
         return 1
@@ -214,7 +211,7 @@ def cmd_run(args) -> int:
     checkpoint = None
     if args.resume_from:
         try:
-            checkpoint = find_checkpoint(args.resume_from, args.resume_after, args.year)
+            checkpoint = find_checkpoint(args.resume_from, args.resume_after)
             folder = _checkpoint_project(checkpoint)
         except (ValueError, SpecError) as exc:
             print(f"stopped: {exc}")
@@ -267,7 +264,7 @@ def cmd_run(args) -> int:
                 print("project.yaml asks for checkpoints, which go into --out/checkpoints; none without --out")
         with contextlib.nullcontext() if args.quiet else _show_steps():
             if args.until:
-                project.run_until(args.until, args.year, mode=mode)
+                project.run_until(args.until, mode=mode)
             elif args.resume_from:
                 project.finish()
             else:
@@ -330,8 +327,6 @@ def cmd_explain(args) -> int:
         )
         return 1
     filters = {"model": args.model, **_pairs(args.where, "--where")}
-    if args.year is not None:
-        filters["year"] = args.year
     models = project.log.models
     if filters["model"] not in models:
         print(f"{args.run} has no model {filters['model']!r}; its models: {', '.join(models)}", file=sys.stderr)
@@ -344,7 +339,7 @@ def cmd_explain(args) -> int:
         return 1
     if args.shares and args.analytic:
         try:
-            call = project.model(args.model, args.year)
+            call = project.model(args.model)
             table = call.check(by=args.by)
         except (SpecError, DataError, KeyError) as exc:
             print(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}", file=sys.stderr)
@@ -506,7 +501,6 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="STEP",
         help="stop before this step and save a checkpoint to --out, to carry on from with --from",
     )
-    r.add_argument("--year", type=int, help="with --until: the year of the step (default: its package's first year)")
     r.add_argument(
         "--checkpoint",
         metavar="STEPS",
@@ -521,8 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--resume-after",
         metavar="STEP",
-        help="with --from a run's folder: carry on from the checkpoint made after this step "
-        "(--year when it ran in several); left out, from the latest",
+        help="with --from a run's folder: carry on from the checkpoint made after this step; left out, from the latest",
     )
     r.add_argument(
         "--from",
@@ -537,7 +530,6 @@ def build_parser() -> argparse.ArgumentParser:
     e = sub.add_parser("explain", help="why choosers chose what they chose, from a saved run")
     e.add_argument("run", help="folder written by choicegraph run --out")
     e.add_argument("model")
-    e.add_argument("--year", type=int)
     e.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
     e.add_argument("--top", type=int, default=2)
     e.add_argument("--shares", action="store_true", help="print shares by option instead")

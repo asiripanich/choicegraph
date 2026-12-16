@@ -6,7 +6,7 @@
       cars_by_mode:  {from: tours, value: cars, by: [tour_mode], stat: mean}
       cbd_inflow:    {python: summaries.cbd_inflow, reads: [tours]}
 
-Each is worked out from the table as of the year (`from:`, optionally filtered by
+Each is worked out from the table at the end of the run (`from:`, optionally filtered by
 `where:`), every row counting its weight column, or 1. A Python summary takes
 the tables it names under `reads:` as its arguments and returns one table.
 """
@@ -131,8 +131,8 @@ def _number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def compute(s: Summary, package, table, year: int, skims=None) -> pl.DataFrame:
-    """One summary for one year. `table` gives a table by name as of the year."""
+def compute(s: Summary, package, table, skims=None) -> pl.DataFrame:
+    """One summary. `table` gives a table by name."""
     where = f"{package.name}.summaries.{s.name}"
     if s.kind == "python":
         fn = package.function(s.function)
@@ -148,7 +148,7 @@ def compute(s: Summary, package, table, year: int, skims=None) -> pl.DataFrame:
     df = table(s.table)
     missing = [c for c in s.columns() if c not in df.columns]
     if missing:
-        raise DataError(f"{where}: {s.table} has no column {', '.join(map(repr, missing))} in {year}")
+        raise DataError(f"{where}: {s.table} has no column {', '.join(map(repr, missing))}")
     weight = pl.col("weight").cast(pl.Float64) if "weight" in df.columns else pl.lit(1.0)
     df = df.with_columns(weight.alias("__w"))
     if s.where is not None:

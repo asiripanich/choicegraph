@@ -42,7 +42,7 @@ coefficients: mode.csv
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2], "jobs": [10.0, 10.0], "fare": [0.0, 3.0]}))
     world.add("persons", pl.DataFrame({"person_id": list(range(1, 2001)), "age": [30] * 2000}))
 """
@@ -62,7 +62,7 @@ def test_tours_logsum_inside_a_persons_location_model(tmp_path):
         "package: travel\nsteps:\n  - model: models/work_place.yaml\n    link: work_zone\n"
     )
     cg = choicegraph.open(tmp_path)
-    cg.run("travel", 2025)
+    cg.run("travel")
     frame = cg.log.frame.filter(cg.log.frame["model"] == "work_place")
     # zone 1's mode logsum is log(1 + 1) = 0.69, zone 2's log(1 + e^-3) = 0.05
     share = float((frame["option"].to_numpy() == 1).mean())

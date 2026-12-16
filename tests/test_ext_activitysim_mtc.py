@@ -122,11 +122,10 @@ def test_initialize_vehicles_makes_one_row_per_car():
     ctx = SimpleNamespace(
         table=lambda name: hh,
         world=world,
-        year=2020,
         project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": vehicles})),
     )
     initialize_vehicles(ctx)
-    assert [c[0] for c in calls] == ["add", "link"]  # the rows stay: a run is one year
+    assert [c[0] for c in calls] == ["add", "link"]  # the rows stay
     (_, table, df), (_, link, ids, parents) = calls
     assert (table, link) == ("vehicles", "vehicles.household")
     assert df["vehicle_id"].to_list() == [11, 12, 31] and df["vehicle_num"].to_list() == [1, 2, 1]

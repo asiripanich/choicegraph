@@ -31,10 +31,10 @@ def make_tours(step):
 
 def accessibility(step):
     """Labour market access of each zone: the log of the sum of exp(mode
-    logsum) over this year's work tours to it, from the choice log. A zone
+    logsum) over the work tours to it, from the choice log. A zone
     that many workers reach easily computes utilities for high, so the CBD comes out on top."""
     log = step.log.frame.filter(
-        (pl.col("model") == "tour_mode") & (pl.col("year") == step.year) & (pl.col("run") == step.project.run_id)
+        (pl.col("model") == "tour_mode") & (pl.col("run") == step.project.run_id)
     )
     per_tour = log.group_by("key").agg(pl.col("logsum").first(), pl.col("weight").sum())
     tours = step.table("tours").select(pl.col("tour_id").alias("key"), "dest_zone")

@@ -11,7 +11,7 @@ A project's input adapter names the files in project.yaml:
         tdd_alts: packages/activitysim/models/tour_departure_and_duration_alternatives.csv
         mtf_alts: packages/activitysim/models/mandatory_tour_frequency_alternatives.csv
 
-and calls read_alternatives(world, year, root, alternatives). A table takes its key from
+and calls read_alternatives(world, root, alternatives). A table takes its key from
 the file's column of that name when the file has one (school escorting's Alt); otherwise
 its rows are numbered from 0 in file order (ActivitySim's tdd and alternative numbers).
 A file's own `alt` labels (work1, 0out_1in) stay as the table's alt column.
@@ -26,7 +26,7 @@ import polars as pl
 from ...spec import SpecError
 
 
-def read_alternatives(world, year, root: Path, files: dict[str, str]) -> None:
+def read_alternatives(world, root: Path, files: dict[str, str]) -> None:
     """Each alternatives file into the table it names, keeping the table's declared columns."""
     for name, rel in files.items():
         entity = world.decl.entities.get(name)

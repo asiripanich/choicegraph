@@ -91,7 +91,7 @@ def od(step, model, compiled):
         Uq = np.hstack([sampler.bind(data, df, apply_filter=False).utilities() for df in at])
         Q = _softmax(Uq)
         k = min(spec.sample.size, Uq.shape[1])
-        draws = step.project.streams.step(f"{model.name}.sample@{step.year}")
+        draws = step.project.streams.step_at(f"{model.name}.sample")
         picks = (pick_counts(Q, draws.uniform(ids, k)), Q)
 
     U = None
@@ -120,7 +120,7 @@ def od(step, model, compiled):
     P = _softmax(U)
     top = U.max(axis=1)
     logsum = top + np.log(np.exp(U - top[:, None]).sum(axis=1))
-    draws = step.project.streams.step(f"{model.name}@{step.year}")
+    draws = step.project.streams.step_at(f"{model.name}")
     margin = None
     if METHOD.get() == "eet":  # an error per tour and pair, keyed by the pair's origin and destination
         j, margin = pick_with_errors(U, ids, _pair_keys(np.repeat(origins, J), np.tile(alt_ids, O), where), draws)

@@ -8,7 +8,7 @@ conf.py calls `build()`, which runs the example project:
 Everything lands in docs/_generated/showcase/:
 
     lint.txt, graph.txt, run.txt, ...        a command and what it printed
-    mode-shares.html                         bar chart of the year's tour modes
+    mode-shares.html                         bar chart of the run's tour modes
     convergence.html                         line chart of the loop settling
     workflow.html, loop.html, run-flow.html  the diagrams in docs/_static/, ready to include
 
@@ -26,7 +26,6 @@ import tempfile
 from html import escape
 from pathlib import Path
 
-BASE_YEAR = 2025  # the year examples/travel_loop runs
 LOOPS = 'cg.load("runs/travel").log.loops.select("iteration", "demand_change", "trips", "skim_change", "converged")'
 
 
@@ -78,7 +77,7 @@ def build(docs: Path, root: Path) -> None:
         shares = _mode_shares(one_year)
         loops = one_year.log.loops
 
-    (out / "mode-shares.html").write_text(_figure(_bars(shares, f"Work tours by mode, {BASE_YEAR}")))
+    (out / "mode-shares.html").write_text(_figure(_bars(shares, "Work tours by mode")))
     changes = dict(zip(loops["iteration"].to_list(), loops["demand_change"].to_list()))
     (out / "convergence.html").write_text(_figure(_convergence(changes, _until(root / "examples" / "travel_loop"))))
     for diagram in ("workflow", "loop", "mtc-cycle", "run-flow", "code-map"):
@@ -96,12 +95,12 @@ def _until(project: Path) -> float:
 def _a_household(saved) -> tuple[int, int]:
     """A household with three work tours, and one of those tours: something for
     `explain --where household=...` to show whatever the example's data is today."""
-    tours = saved.log.where(model="tour_mode", year=BASE_YEAR)
-    for household in saved.view("households", BASE_YEAR)["hh_id"].to_list():
+    tours = saved.log.where(model="tour_mode")
+    for household in saved.view("households")["hh_id"].to_list():
         keys = tours.where(household=household).frame["key"].to_list()
         if len(keys) == 3:
             return household, min(keys)
-    raise RuntimeError(f"no household of the example city has three tours in {BASE_YEAR}")
+    raise RuntimeError(f"no household of the example city has three tours")
 
 
 def _mode_shares(saved) -> dict[str, float]:

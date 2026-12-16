@@ -29,9 +29,9 @@ def loop(tmp_path):
 def tables(project):
     """Every table, and the choice log, in a fixed order."""
     out = {}
-    for year, entity in sorted(project._views):
-        df = project.view(entity, year)
-        out[year, entity] = df.sort(df.columns[0])
+    for entity in sorted(project._views):
+        df = project.view(entity)
+        out[entity] = df.sort(df.columns[0])
     return out
 
 
@@ -39,7 +39,7 @@ def assert_same(a, b):
     ta, tb = tables(a), tables(b)
     assert ta.keys() == tb.keys()
     assert [k for k in ta if not ta[k].equals(tb[k])] == []
-    key = ["year", "model", "key"]
+    key = ["model", "key"]
     la = a.log.choices().sort(key)
     assert la.height > 0 and la.equals(b.log.choices().sort(key))
     assert {n: df.to_dicts() for n, df in a.summaries().items()} == {
@@ -123,14 +123,14 @@ def test_a_changed_file_a_saved_step_read_is_refused_naming_the_file_and_the_ste
     with pytest.raises(SpecError) as err:
         choicegraph.resume(ck, into=tmp_path / "rest")
     text = str(err.value)
-    assert "tour_mode.csv changed, read by travel.tour_mode (2025)" in text and "Run from an earlier checkpoint" in text
+    assert "tour_mode.csv changed, read by travel.tour_mode" in text and "Run from an earlier checkpoint" in text
 
 
 def test_a_changed_python_module_is_refused_too(city, tmp_path):
     ck = checkpoint(city, tmp_path, "tour_mode")  # make_tours ran
     steps = city / "packages" / "travel" / "steps.py"
     steps.write_text(steps.read_text() + "\n# edited\n")
-    with pytest.raises(SpecError, match=r"steps.py changed, read by travel.make_tours \(2025\)"):
+    with pytest.raises(SpecError, match=r"steps.py changed, read by travel.make_tours"):
         choicegraph.resume(ck, into=tmp_path / "rest")
 
 
@@ -156,7 +156,7 @@ def test_skim_versions_that_are_gone_are_a_warning_on_a_resume(city, tmp_path):
 
     ck = checkpoint(city, tmp_path, "tour_mode")
     meta = json.loads((ck / "run.json").read_text())
-    meta["state"]["skim_versions"] = {"2025": [{"iteration": 1, "folder": str(tmp_path / "gone"), "digest": "x"}]}
+    meta["state"]["skim_versions"] = [{"iteration": 1, "folder": str(tmp_path / "gone"), "digest": "x"}]
     (ck / "run.json").write_text(json.dumps(meta))
     with pytest.warns(UserWarning, match="skim version 1 is gone"):
         choicegraph.resume(ck, into=tmp_path / "rest")

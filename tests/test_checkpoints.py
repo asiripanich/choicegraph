@@ -31,9 +31,9 @@ def loop(tmp_path):
 
 def tables(project):
     out = {}
-    for year, entity in sorted(project._views):
-        df = project.view(entity, year)
-        out[year, entity] = df.sort(df.columns[0])
+    for entity in sorted(project._views):
+        df = project.view(entity)
+        out[entity] = df.sort(df.columns[0])
     return out
 
 
@@ -41,7 +41,7 @@ def assert_same(a, b):
     ta, tb = tables(a), tables(b)
     assert ta.keys() == tb.keys()
     assert [k for k in ta if not ta[k].equals(tb[k])] == []
-    key = ["year", "model", "key"]
+    key = ["model", "key"]
     la = a.log.choices().sort(key)
     assert la.height > 0 and la.equals(b.log.choices().sort(key))
     assert {n: df.to_dicts() for n, df in a.summaries().items()} == {
@@ -75,7 +75,7 @@ def test_a_checkpoint_writes_only_the_tables_its_step_changed(tmp_path):
     cg = choicegraph.open(two, households=40)
     cg.log.stream_to(tmp_path / "run" / "log")
     cg.checkpoint_to(tmp_path / "run" / "checkpoints", ["make_tours", "tour_mode", "accessibility"])
-    cg.run("travel", 2025)
+    cg.run("travel")
     first, second, third = folders(tmp_path / "run")
     assert "entity/tours" in meta(first)["wrote"] and "entity/persons" in meta(first)["wrote"]
     # tour_mode only logs choices, and accessibility only adds a measure: nothing else is written again
@@ -88,16 +88,15 @@ def test_a_checkpoint_writes_only_the_tables_its_step_changed(tmp_path):
     assert all((third / "log" / p.relative_to(first / "log")).stat().st_ino == p.stat().st_ino for p in choices)
 
 
-@pytest.mark.parametrize("after", [("make_tours", 2025), ("tour_mode", 2025)])
-def test_resuming_from_any_checkpoint_equals_the_unbroken_run(city, tmp_path, after):
+@pytest.mark.parametrize("step", ["make_tours", "tour_mode"])
+def test_resuming_from_any_checkpoint_equals_the_unbroken_run(city, tmp_path, step):
     whole = choicegraph.open(city, households=40)
     whole.simulate()
     cg = choicegraph.open(city, households=40)
     cg.log.stream_to(tmp_path / "run" / "log")
     cg.checkpoint_to(tmp_path / "run" / "checkpoints", "all")
     cg.simulate()
-    step, year = after
-    ck = find(tmp_path / "run", step, year)
+    ck = find(tmp_path / "run", step)
     resumed = choicegraph.resume(ck, into=tmp_path / "rest").finish()
     assert_same(resumed, whole)
     assert (tmp_path / "run" / "checkpoints").exists() and len(folders(tmp_path / "run")) == 2  # all still there
@@ -120,8 +119,8 @@ def test_only_the_steps_named_are_checkpointed(city, tmp_path):
     cg.log.stream_to(tmp_path / "run" / "log")
     cg.checkpoint_to(tmp_path / "run" / "checkpoints", ["tour_mode", "accessibility"])
     cg.simulate()
-    assert [(meta(f)["step"], meta(f)["year"]) for f in folders(tmp_path / "run")] == [
-        ("tour_mode", 2025)
+    assert [meta(f)["step"] for f in folders(tmp_path / "run")] == [
+        "tour_mode"
     ]  # not accessibility: it is the last step of the run
 
 
@@ -171,8 +170,8 @@ def test_a_run_folder_without_that_checkpoint_says_what_it_has(city, tmp_path):
     cg = choicegraph.open(city, households=20)
     cg.log.stream_to(tmp_path / "run" / "log")
     cg.checkpoint_to(tmp_path / "run" / "checkpoints", ["tour_mode"])
-    cg.run("travel", 2025)
-    with pytest.raises(SpecError, match=r"no checkpoint after 'accessibility'; it has tour_mode \(2025\)"):
+    cg.run("travel")
+    with pytest.raises(SpecError, match=r"no checkpoint after 'accessibility'; it has tour_mode"):
         find(tmp_path / "run", "accessibility")
     with pytest.raises(SpecError, match="has no checkpoints"):
         find(tmp_path)

@@ -60,7 +60,7 @@ def test_memory_held_per_household_is_under_its_ceiling(tmp_path):
     )
     project.log.stream_to(str(tmp_path / "log"))
     project.simulate(mode="micro")
-    households = project.view("households", project.decl.base_year).height
+    households = project.view("households").height
     assert households == 5000
     held = measure.held(project)
     per_household = sum(v for k, v in held.items() if k not in ("matrices", "models")) / households

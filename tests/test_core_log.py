@@ -29,7 +29,7 @@ entities:
     return w
 
 
-def _modes(log, year=2026, run="run", options=(0, 2, 2, 1), kind="micro", margin=None):
+def _modes(log, run="run", options=(0, 2, 2, 1), kind="micro", margin=None):
     n = len(options)
     reasons = pl.DataFrame(
         {
@@ -41,7 +41,6 @@ def _modes(log, year=2026, run="run", options=(0, 2, 2, 1), kind="micro", margin
     )
     log.record(
         run=run,
-        year=year,
         model="tour_mode",
         chooser="tours",
         keys=np.arange(1, n + 1),
@@ -59,7 +58,7 @@ def _modes(log, year=2026, run="run", options=(0, 2, 2, 1), kind="micro", margin
 def test_view_decodes_labels(world):
     log = ChoiceLog(world)
     _modes(log)
-    v = log.view("tour_mode", year=2026)
+    v = log.view("tour_mode")
     assert v.columns == ["key", "tour_mode", "prob"]
     assert v["tour_mode"].to_list() == ["car", "walk", "walk", "bus"]
     s = log.where(model="tour_mode").shares().sort("label")
@@ -70,7 +69,6 @@ def test_view_of_whole_number_alternatives_is_a_number_column(world):
     log = ChoiceLog(world)
     log.record(
         run="run",
-        year=2026,
         model="cars",
         chooser="tours",
         keys=np.arange(1, 4),
@@ -80,32 +78,33 @@ def test_view_of_whole_number_alternatives_is_a_number_column(world):
         weight=[1.0] * 3,
         labels=["0", "1", "2"],
     )
-    v = log.view("cars", year=2026)
+    v = log.view("cars")
     assert v["cars"].dtype == pl.Int64 and v["cars"].to_list() == [2, 0, 1]
 
 
-def test_rerun_replaces_the_same_run_year_and_model(world):
+def test_rerun_replaces_the_same_run_and_model(world):
     log = ChoiceLog(world)
     _modes(log)
     _modes(log, options=(1, 1, 1, 1))
-    _modes(log, year=2027)
+    assert log.frame.height == 4
+    assert log.view("tour_mode")["tour_mode"].to_list() == ["bus"] * 4
+    _modes(log, run="other")
     assert log.frame.height == 8
-    assert log.view("tour_mode", year=2026)["tour_mode"].to_list() == ["bus"] * 4
-    with pytest.raises(ValueError, match="several years"):
+    with pytest.raises(ValueError, match="several runs"):
         log.view("tour_mode")
 
 
 def test_where_and_explain(world):
     log = ChoiceLog(world)
     _modes(log)
-    q = log.where(model="tour_mode", year=2026, option="walk")
+    q = log.where(model="tour_mode", option="walk")
     assert q.frame["key"].to_list() == [2, 3]
     e = q.explain()
     assert e.count == 2
     assert e.text == (
         "2 tours chose walk; top reasons: time -1.0, cost +0.5\n  tour_id 2 chose walk (p 0.4)\n  tour_id 3 chose walk (p 0.6)"
     )
-    one = log.where(model="tour_mode", year=2026, key=4).explain()
+    one = log.where(model="tour_mode", key=4).explain()
     assert one.text == "tour_id 4 chose bus (p 0.3); top reasons: time -1.0, cost +0.5"
     assert str(log.where(model="tour_mode").explain()).startswith("4 tours made the tour_mode choice")
 
@@ -114,22 +113,21 @@ def test_explain_says_how_far_ahead_an_error_term_choice_came(world):
     log = ChoiceLog(world)
     _modes(log, margin=[0.25, np.inf, np.nan, 1.5])  # one option only, then no margin
     assert log.frame["margin"].to_list() == [0.25, np.inf, None, 1.5]
-    _modes(log, year=2027, margin=[0.139, 1005.4, 12.34, 1e-4])
-    lines = log.where(model="tour_mode", year=2027, option="walk").explain().text.splitlines()[1:]
-    assert lines == ["  tour_id 2 chose walk (p 0.4, ahead by 1,005)", "  tour_id 3 chose walk (p 0.6, ahead by 12.3)"]
+    lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
+    assert lines == ["  tour_id 2 chose walk (p 0.4)", "  tour_id 3 chose walk (p 0.6)"]  # nothing to say: no margin
     assert (
-        log.where(model="tour_mode", year=2026, key=4)
+        log.where(model="tour_mode", key=4)
         .explain()
         .text.startswith("tour_id 4 chose bus (p 0.3, ahead by 1.5);")
     )
-    lines = log.where(model="tour_mode", year=2026, option="walk").explain().text.splitlines()[1:]
-    assert lines == ["  tour_id 2 chose walk (p 0.4)", "  tour_id 3 chose walk (p 0.6)"]
+    _modes(log, margin=[0.139, 1005.4, 12.34, 1e-4])  # a re-run replaces the margins
+    lines = log.where(model="tour_mode", option="walk").explain().text.splitlines()[1:]
+    assert lines == ["  tour_id 2 chose walk (p 0.4, ahead by 1,005)", "  tour_id 3 chose walk (p 0.6, ahead by 12.3)"]
 
 
-def _tours(log, model, year=2026, reasons=None):
+def _tours(log, model, reasons=None):
     log.record(
         run="run",
-        year=year,
         model=model,
         chooser="tours",
         keys=[1],
@@ -147,7 +145,7 @@ def test_explain_tells_a_model_without_reasons_from_reasons_not_kept(world, tmp_
     log = ChoiceLog(world)
     log.stream_to(tmp_path / "log")
     _tours(log, "cdap")
-    _tours(log, "mode", year=2025)  # a year whose step gave no reasons does not make it a model without them
+    _tours(log, "mode")  # a step that gave no reasons does not make it a model without them
     _tours(log, "mode", reasons=none_kept)
     for held in (log, ChoiceLog.load(tmp_path / "log")):
         text = held.where(model="cdap").explain().text
@@ -172,11 +170,10 @@ def test_explain_shows_small_values_and_shortens_long_expressions(world):
     assert size in e.terms["term"].to_list()
 
 
-def test_chosen_attribute_reads_the_world_as_of_the_year(world):
+def test_chosen_attribute_reads_the_world_as_it_stands(world):
     log = ChoiceLog(world)
     log.record(
         run="run",
-        year=2026,
         model="firm_location",
         chooser="firms",
         keys=[1, 2, 3],
@@ -186,17 +183,16 @@ def test_chosen_attribute_reads_the_world_as_of_the_year(world):
         weight=[1.0] * 3,
         alternatives="buildings",
     )
-    assert log.where(model="firm_location", year=2026, chosen_zone=1).frame["key"].to_list() == [1, 2]
-    world.link("buildings.zone", [11], [2])  # building 11 is in zone 2 from 2026
-    assert log.where(model="firm_location", year=2026, chosen_zone=1).frame["key"].to_list() == [1]
-    assert log.view("firm_location", year=2026)["firm_location"].to_list() == [10, 11, 12]
+    assert log.where(model="firm_location", chosen_zone=1).frame["key"].to_list() == [1, 2]
+    world.link("buildings.zone", [11], [2])  # building 11 is in zone 2
+    assert log.where(model="firm_location", chosen_zone=1).frame["key"].to_list() == [1]
+    assert log.view("firm_location")["firm_location"].to_list() == [10, 11, 12]
 
 
 def test_fractional_rows_carry_weight_times_probability(world):
     log = ChoiceLog(world)
     log.record(
         run="run",
-        year=2026,
         model="tour_mode",
         chooser="tours",
         keys=[1, 1, 1],
@@ -207,7 +203,7 @@ def test_fractional_rows_carry_weight_times_probability(world):
         labels=["car", "bus", "walk"],
         kind="fractional",
     )
-    v = log.view("tour_mode", year=2026)
+    v = log.view("tour_mode")
     assert v.columns == ["key", "tour_mode", "prob", "weight"]
     assert log.where(model="tour_mode", option="walk").explain().count == 50.0
 
@@ -246,42 +242,38 @@ entities:
     w.add("tours", pl.DataFrame({"tour_id": [100, 101, 102]}))
     w.link("tours.person", [100, 101, 102], [10, 11, 12])
     log = ChoiceLog(w)
-    for year in (2026, 2027):
-        for model, chooser, keys in (
-            ("move", "households", [1, 2]),
-            ("survival", "persons", [10, 11, 12]),
-            ("tour_mode", "tours", [100, 101, 102]),
-            ("firm_location", "firms", [7]),
-        ):
-            n = len(keys)
-            log.record(
-                run="run",
-                year=year,
-                model=model,
-                chooser=chooser,
-                keys=keys,
-                options=[0] * n,
-                prob=[0.25] * n,
-                logsum=[0.0] * n,
-                weight=[1.0] * n,
-                labels=["a", "b"],
-            )
+    for model, chooser, keys in (
+        ("move", "households", [1, 2]),
+        ("survival", "persons", [10, 11, 12]),
+        ("tour_mode", "tours", [100, 101, 102]),
+        ("firm_location", "firms", [7]),
+    ):
+        n = len(keys)
+        log.record(
+            run="run",
+            model=model,
+            chooser=chooser,
+            keys=keys,
+            options=[0] * n,
+            prob=[0.25] * n,
+            logsum=[0.0] * n,
+            weight=[1.0] * n,
+            labels=["a", "b"],
+        )
     return log
 
 
 def test_household_filter_follows_links_to_persons_and_tours(family):
     keys = {
-        m: family.where(model=m, year=2026, household=1).frame["key"].to_list()
+        m: family.where(model=m, household=1).frame["key"].to_list()
         for m in ("move", "survival", "tour_mode")
     }
     assert keys == {"move": [1], "survival": [10, 11], "tour_mode": [100, 101]}
-    assert family.where(model="tour_mode", year=2026, households=[1, 2]).frame.height == 3  # entity name, a list
+    assert family.where(model="tour_mode", households=[1, 2]).frame.height == 3  # entity name, a list
     text = family.where(model="tour_mode", household=1).explain().text
     assert text.splitlines()[1:] == [
-        "  2026: tour_id 100 chose a (p 0.25)",
-        "  2026: tour_id 101 chose a (p 0.25)",
-        "  2027: tour_id 100 chose a (p 0.25)",
-        "  2027: tour_id 101 chose a (p 0.25)",
+        "  tour_id 100 chose a (p 0.25)",
+        "  tour_id 101 chose a (p 0.25)",
     ]
 
 
@@ -295,7 +287,7 @@ def test_household_filter_needs_choosers_that_link_to_households(family):
 def test_explain_lists_each_choice_only_for_a_few(family):
     from choicegraph.core import log as log_module
 
-    q = family.where(model="survival", year=2026)
+    q = family.where(model="survival")
     assert len(q.explain().text.splitlines()) == 4
     old, log_module.EACH = log_module.EACH, 2
     try:

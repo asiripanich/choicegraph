@@ -51,7 +51,7 @@ def test_a_choice_among_entities_draws_an_error_per_chooser_and_entity(tmp_path)
         assert got.height and got["margin"].null_count() == 0 and (got["margin"] > 0).all(), model
         assert margins(mc, model).null_count() == margins(mc, model).len()
     # capacity still holds with error terms: no zone takes more households than it has dwellings
-    moved = e.log.frame.filter((pl.col("model") == "residential_location") & (pl.col("year") == 2025))
+    moved = e.log.frame.filter(pl.col("model") == "residential_location")
     assert moved["prob"].is_between(0, 1).all()
 
 
@@ -106,7 +106,7 @@ def test_a_joint_model_step_logs_each_members_margin(tmp_path):
     log = a.log.frame.filter(pl.col("model") == "cdap").sort("key")
     assert log.height == 9 and log["margin"].null_count() == 0 and (log["margin"] > 0).all()
     assert log.equals(b.log.frame.filter(pl.col("model") == "cdap").sort("key"))
-    persons = a.view("persons", 2025)
+    persons = a.view("persons")
     assert set(persons["cdap_activity"]) <= {"M", "N", "H"} and persons["cdap_activity"].null_count() == 0
 
 
@@ -122,9 +122,9 @@ def test_vehicle_allocation_draws_errors_at_each_level(tmp_path):
 
 def test_joint_tour_parties_fit_when_retries_draw_new_errors(tmp_path):
     cg = run(eet(participation.make(tmp_path / "a")))
-    parts = cg.view("tour_participants", 2025).sort("participant_id")
-    tours = cg.view("tours", 2025).sort("tour_id")
-    persons = cg.view("persons", 2025).select(pl.col("person_id").alias("person"), "adult")
+    parts = cg.view("tour_participants").sort("participant_id")
+    tours = cg.view("tours").sort("tour_id")
+    persons = cg.view("persons").select(pl.col("person_id").alias("person"), "adult")
     by = (
         parts.join(persons, on="person")
         .group_by("tour")
@@ -143,7 +143,7 @@ def test_joint_tour_parties_fit_when_retries_draw_new_errors(tmp_path):
     log = cg.log.frame.filter(pl.col("model") == "joint_tour_participation")
     assert log.height == 3 + 2 + 2 + 3 and log["margin"].null_count() == 0 and (log["margin"] > 0).all()
     again = run(eet(participation.make(tmp_path / "b")))
-    assert parts.equals(again.view("tour_participants", 2025).sort("participant_id"))
+    assert parts.equals(again.view("tour_participants").sort("participant_id"))
 
 
 def test_a_tour_at_a_full_lot_keeps_its_errors_and_takes_the_next_lot(tmp_path):
@@ -180,16 +180,16 @@ def test_origin_and_destination_pairs_keep_their_shares_with_error_terms(tmp_pat
 def test_leg_departures_split_each_legs_hours_with_error_terms(tmp_path):
     for seed in range(3):
         cg = run(eet(legs.make(tmp_path / str(seed), seed=seed)))
-        tours = {r["tour_id"]: r for r in cg.view("tours", 2025).iter_rows(named=True)}
-        d = dict(cg.view("trips", 2025).select("trip_id", "depart").iter_rows())
+        tours = {r["tour_id"]: r for r in cg.view("tours").iter_rows(named=True)}
+        d = dict(cg.view("trips").select("trip_id", "depart").iter_rows())
         ob, ib = tours[1]["outbound_duration"], tours[1]["inbound_duration"]
         assert d[11] == 8 and d[12] <= d[13] == 8 + ob
         assert d[14] == 16 - ib and d[15] == 16
     # the spec's computes utilities for decide, as with Monte Carlo
     for sign, late in (("10", True), ("-10", False)):
         cg = run(eet(legs.make(tmp_path / sign, tdc=legs.TDC.replace("0 * alt", f"{sign} * alt"))))
-        ob = cg.view("tours", 2025).filter(pl.col("tour_id") == 1)["outbound_duration"][0]
-        d = dict(cg.view("trips", 2025).select("trip_id", "depart").iter_rows())
+        ob = cg.view("tours").filter(pl.col("tour_id") == 1)["outbound_duration"][0]
+        d = dict(cg.view("trips").select("trip_id", "depart").iter_rows())
         assert d[12] == (8 + ob if late else 8)
     log = cg.log.frame
     between = log.filter(pl.col("margin").is_not_null())

@@ -41,7 +41,7 @@ def luck(step, persons):
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"hh_id": [1, 2], "cars": [1, 0]}))
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [40, 41, 9, 30]}))
     world.link("persons.household", [1, 2, 3, 4], [1, 1, 1, 2])
@@ -64,7 +64,7 @@ def make(tmp_path, model=MODEL, steps=STEPS):
 def test_prepare_columns_reach_the_model_and_are_not_saved(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.simulate()
-    persons = cg.view("persons", 2025).sort("person_id")
+    persons = cg.view("persons").sort("person_id")
     # go when lucky adult (1) + household cars (1 or 0) beats 1.5: only person 1
     assert persons["going"].to_list() == ["go", "stay", "stay", "stay"]
     assert not {"adult", "hh_cars", "lucky", "lucky_adult"} & set(persons.columns)
@@ -109,7 +109,7 @@ def test_prepare_syntax(tmp_path, block, message):
 
 
 def test_a_link_path_can_end_at_a_column_a_step_attached_this_year(tmp_path):
-    # a python step attaches households.garage for the year; the model's prepare: reads it
+    # a python step attaches households.garage; the model's prepare: reads it
     # through the person's household, as non-mandatory tour frequency reads zone accessibility
     root = make(tmp_path, MODEL.replace("household.cars", "household.garage"))
     pkg = root / "packages" / "travel"
@@ -130,4 +130,4 @@ def garages(step):
     assert not describe(root).problems
     cg = choicegraph.open(root)
     cg.simulate()
-    assert cg.view("persons", 2025).sort("person_id")["going"].to_list() == ["go", "stay", "stay", "stay"]
+    assert cg.view("persons").sort("person_id")["going"].to_list() == ["go", "stay", "stay", "stay"]

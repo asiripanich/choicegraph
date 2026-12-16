@@ -39,9 +39,9 @@ def project(tmp_path):
 
 def test_columns_are_log_one_plus_the_sum_over_destinations(project):
     cg = choicegraph.open(project, households=50)
-    cg.run("travel", 2025)
-    zones = cg.view("zones", 2025).sort("zone_id")
-    skims = cg.world.skims_for()
+    cg.run("travel")
+    zones = cg.view("zones").sort("zone_id")
+    skims = cg.world.current_skims()
     pos = skims.positions(zones["zone_id"].to_numpy())
     m = lambda name, period: np.asarray(skims.matrix(name, period), dtype=float)[np.ix_(pos, pos)]
     cost = zones["parking_cost"].to_numpy().astype(float)

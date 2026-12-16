@@ -41,14 +41,14 @@ WITH = (
 
 READ_ALTS = """    from pathlib import Path
     from choicegraph.extensions.activitysim.inputs import read_alternatives
-    read_alternatives(world, year, Path(__file__).parent, {"mtf_alts": "packages/travel/models/counts.csv"})
+    read_alternatives(world, Path(__file__).parent, {"mtf_alts": "packages/travel/models/counts.csv"})
 """
 
 DATA = (
     """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "worker": [1, 1, 1, 0]}))
 """
     + READ_ALTS
@@ -78,7 +78,7 @@ def test_micro_makes_a_row_per_count(tmp_path):
     chosen = dict(
         cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency").select("key", "option").iter_rows()
     )  # options: 0 none, 1 work1, 2 work_and_school
-    tours = cg.view("tours", 2025).sort("person", "tour_num")
+    tours = cg.view("tours").sort("person", "tour_num")
     assert tours.group_by("person").len().sort("person").rows() == sorted((p, o) for p, o in chosen.items() if o)
     assert set(tours["tour_category"]) <= {"mandatory"}
     for _, g in tours.group_by("person"):
@@ -93,7 +93,7 @@ def test_a_rows_key_is_its_choosers_key_and_its_place_among_the_types(tmp_path):
     # school tours 50 to 98, so a person's work tour has one key whatever else is made
     cg = choicegraph.open(make(tmp_path))
     cg.simulate()
-    tours = cg.view("tours", 2025)
+    tours = cg.view("tours")
     place = {"work": 1, "school": 50}
     assert tours.height and all(
         key == person * 1000 + place[kind]
@@ -107,7 +107,7 @@ def test_a_rows_key_is_its_choosers_key_and_its_place_among_the_types(tmp_path):
     (pkg / "models" / "again.yaml").write_text(SPEC.replace("mandatory_tour_frequency", "again"))
     two = choicegraph.open(root)
     two.simulate()
-    digits = two.view("tours", 2025).select(digit=pl.col("tour_id") % 1000 // 100)["digit"]
+    digits = two.view("tours").select(digit=pl.col("tour_id") % 1000 // 100)["digit"]
     assert set(digits) == {0, 1}
 
 
@@ -145,7 +145,7 @@ def test_links_follow_the_choosers_links_by_type(tmp_path):
     )
     cg = choicegraph.open(root)
     cg.simulate()
-    t = cg.view("tours", 2025)
+    t = cg.view("tours")
     zone = {("work", 1): 7, ("work", 2): 7, ("work", 3): 8, ("school", 1): 8, ("school", 2): 8, ("school", 3): 7}
     for typ, person, dest in t.select("tour_type", "person", "destination").iter_rows():
         assert dest == zone[(typ, person)]
@@ -159,7 +159,7 @@ def test_add_gives_each_type_more_rows_than_its_count(tmp_path):
     chosen = dict(
         cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency").select("key", "option").iter_rows()
     )
-    tours = cg.view("tours", 2025)
+    tours = cg.view("tours")
     per = dict(tours.group_by("person").len().iter_rows())
     assert per == {p: 2 + (o == 1) + 2 * (o == 2) for p, o in chosen.items()}
     for (_, typ), g in tours.group_by("person", "tour_type"):
@@ -173,7 +173,7 @@ def test_last_row_of_each_type_takes_a_chooser_column(tmp_path):
         make(tmp_path, WITH.replace("counts: mtf_alts", "counts: mtf_alts, add: 1, last: {label: {work: worker}}"))
     )
     cg.simulate()
-    tours = cg.view("tours", 2025)
+    tours = cg.view("tours")
     last = (pl.col("tour_type") == "work") & (pl.col("tour_type_num") == pl.col("tour_type_count"))
     worker = {1: 1, 2: 1, 3: 1, 4: 0}
     assert all(label == worker[p] for p, label in tours.filter(last).select("person", "label").iter_rows())
@@ -182,8 +182,8 @@ def test_last_row_of_each_type_takes_a_chooser_column(tmp_path):
 
 def test_fractional_rows_carry_choice_weights(tmp_path):
     cg = choicegraph.open(make(tmp_path))
-    cg.run("travel", 2025, mode="fractional")
-    tours = cg.view("tours", 2025)
+    cg.run("travel", mode="fractional")
+    tours = cg.view("tours")
     log = cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency")
     expected_work = log.filter(pl.col("option") != 0)["weight"].sum()
     assert tours.filter(pl.col("tour_type") == "work")["weight"].sum() == pytest.approx(expected_work)
@@ -230,7 +230,7 @@ def test_rows_can_link_to_a_choosers_column(tmp_path):
         """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "worker": [1, 1, 1], "lead": [1, 2, 3]}))
     world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}))
 """
@@ -240,7 +240,7 @@ def build(world, year, **_):
     cg = choicegraph.open(root)
     cg.simulate()
     chosen = dict(cg.log.frame.select("key", "option").iter_rows())
-    t = cg.view("tours", 2025)
+    t = cg.view("tours")
     assert t.height and sorted(set(t["person"])) == sorted(10 * h for h, o in chosen.items() if o)
 
 
@@ -271,7 +271,7 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
     assert not describe(root).problems
     cg = choicegraph.open(root)
     cg.simulate()
-    t = cg.view("tours", 2025).sort("person", "tour_num")
+    t = cg.view("tours").sort("person", "tour_num")
     assert t.group_by("person").len().sort("person").rows() == [(1, 3), (2, 3), (3, 3)]
     assert set(t["tour_type"]) == {"escort"} and (t["tour_type_count"] == 3).all()
     assert t.filter(pl.col("person") == 1)["tour_type_num"].to_list() == [1, 2, 3]
@@ -280,7 +280,7 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
 def test_order_numbers_the_rows_by_the_projects_own_order_of_types(tmp_path):
     cg = choicegraph.open(make(tmp_path, WITH[:-1] + ", order: [school, work]}"))
     cg.simulate()
-    t = cg.view("tours", 2025).filter(pl.col("tour_count") == 2).sort("person", "tour_num")
+    t = cg.view("tours").filter(pl.col("tour_count") == 2).sort("person", "tour_num")
     assert t.height and t["tour_type"].to_list() == ["school", "work"] * (t.height // 2)
 
 
@@ -334,7 +334,7 @@ def test_slots_make_a_row_per_filled_slot_in_slot_order(tmp_path):
     assert not describe(root).problems
     cg = choicegraph.open(root)
     cg.simulate()
-    t = cg.view("tours", 2025).sort("person", "tour_num")
+    t = cg.view("tours").sort("person", "tour_num")
     cols = ["person", "tour_type", "composition", "tour_num", "tour_count", "tour_type_num", "tour_type_count"]
     assert t.select(cols).rows() == [
         (1, "shopping", "adults", 1, 1, 1, 1),
@@ -380,30 +380,30 @@ def test_read_alternatives_keys_and_columns(tmp_path):
         ),
         add=lambda name, df: added.__setitem__(name, df),
     )
-    read_alternatives(world, 2025, tmp_path, {"a_alts": "a.csv", "b_alts": "b.csv"})
+    read_alternatives(world, tmp_path, {"a_alts": "a.csv", "b_alts": "b.csv"})
     assert added["a_alts"].rows() == [(3, 1.5), (5, 2.5)]  # the file's own key, declared columns only
     assert added["b_alts"].rows() == [(0, "first", 1), (1, "second", 2)]  # rows numbered from 0
     with pytest.raises(SpecError, match="not a table"):
-        read_alternatives(world, 2025, tmp_path, {"c_alts": "a.csv"})
+        read_alternatives(world, tmp_path, {"c_alts": "a.csv"})
     world.decl.entities["a_alts"].attrs = ["x", "y"]
     with pytest.raises(SpecError, match=r"lacks a_alts's columns \['y'\]"):
-        read_alternatives(world, 2025, tmp_path, {"a_alts": "a.csv"})
+        read_alternatives(world, tmp_path, {"a_alts": "a.csv"})
 
 
 def test_counts_table_rows_follow_the_spec_labels(tmp_path):
     cg = choicegraph.open(make(tmp_path))
-    assert cg.view("mtf_alts", 2025)["alt"].to_list() == ["none", "work1", "work_and_school"]
+    assert cg.view("mtf_alts")["alt"].to_list() == ["none", "work1", "work_and_school"]
 
 
 def logged_probabilities(cg, model):
     """The probability of each chooser's logged choice, as a run recorded it."""
-    return cg.log.choices(model, 2025).select("key", "prob").sort("key")
+    return cg.log.choices(model).select("key", "prob").sort("key")
 
 
 def called_probability_of_choice(cg, model):
     probs = cg.model(model).probabilities()
     probs = probs.with_columns(option=pl.int_range(pl.len()).over("key"))
-    chosen = cg.log.choices(model, 2025).select("key", "option")
+    chosen = cg.log.choices(model).select("key", "option")
     return chosen.join(probs, on=["key", "option"]).select("key", "prob").sort("key")
 
 
@@ -412,9 +412,9 @@ def test_a_frequency_choice_is_called_as_the_plain_choice_it_makes_under_its_row
     cg.simulate()
     called = called_probability_of_choice(cg, "mandatory_tour_frequency")
     assert called.height == 4 and called.equals(logged_probabilities(cg, "mandatory_tour_frequency"))
-    rows = cg.view("tours", 2025).height
+    rows = cg.view("tours").height
     cg.model("mandatory_tour_frequency").shares()
-    assert cg.view("tours", 2025).height == rows  # no rows were made by the call
+    assert cg.view("tours").height == rows  # no rows were made by the call
 
 
 def test_a_frequency_choice_over_an_alternatives_table_is_called_the_same_way(tmp_path):

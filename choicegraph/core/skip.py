@@ -29,7 +29,6 @@ FILE = "skipped_households.parquet"
 ROOT = "households"
 COLUMNS = {
     "household": pl.Int64,
-    "year": pl.Int64,
     "model": pl.String,
     "unit": pl.String,
     "chooser": pl.Int64,
@@ -93,44 +92,42 @@ class Skipper:
 
     def __init__(self, project: "Project", limit: SkipLimit):
         self.project, self.limit = project, limit
-        self.year = project.decl.base_year  # the year of the step running
         self.records: list[dict] = []
-        self._by_year: dict[int, set[int]] = {}
-        self._total: dict[int, float] = {}
+        self._skipped: set[int] = set()
+        self._total: float | None = None
 
     @property
     def skipped(self) -> int:
-        return len({h for hs in self._by_year.values() for h in hs})
+        return len(self._skipped)
 
-    def total(self, year: int) -> float:
-        """The households' weight in year (their count, with no weight column)."""
-        if year not in self._total:
+    def total(self) -> float:
+        """The households' weight (their count, with no weight column)."""
+        if self._total is None:
             table = self.project.world.snapshot().raw(ROOT)
-            self._total[year] = float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
-        return self._total[year]
+            self._total = float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
+        return self._total
 
     def summary(self) -> dict:
         """What run.json and the run's last line say: how many households, and which share."""
-        total = self.total(self.year) if self.skipped else 0.0
+        total = self.total() if self.skipped else 0.0
         return {"households": self.skipped, "share": self.skipped / total if total else 0.0}
 
     def skip(self, error: NoAlternative) -> None:
         """Take the households of the stranded choosers out of the step: record them, and stop with
         `error` when they cannot be skipped or are more than the limit allows."""
-        world, year = self.project.world, self.year
-        households = households_of(world, year, error.unit, error.ids)
+        households = households_of(self.project.world, error.unit, error.ids)
         if households is None or any(int(i) not in households for i in error.ids):
-            raise self.project._explain_stop(error, year, reason="these choosers are not linked to a household")
-        fresh = {h for h in households.values() if h not in self._by_year.get(year, set())}
-        already = {h for hs in self._by_year.values() for h in hs}
-        limit = self.limit.households(self.total(year))
+            raise self.project._explain_stop(error, reason="these choosers are not linked to a household")
+        fresh = {h for h in households.values() if h not in self._skipped}
+        already = self._skipped
+        limit = self.limit.households(self.total())
         if len(already | fresh) > limit:
             reason = (
                 f"skipping their households would take the skipped households to {len(already | fresh)}, "
                 f"over {OPTION}: {self.limit} ({limit:g})"
             )
-            raise self.project._explain_stop(error, year, reason=reason)
-        self._by_year.setdefault(year, set()).update(fresh)
+            raise self.project._explain_stop(error, reason=reason)
+        self._skipped = self._skipped | fresh
         root = str(self.project.decl.root)
         for cid in error.ids.tolist():
             h = households[int(cid)]
@@ -138,7 +135,6 @@ class Skipper:
             self.records.append(
                 {
                     "household": h,
-                    "year": year,
                     "model": error.model,
                     "unit": error.unit,
                     "chooser": int(cid),
@@ -156,9 +152,9 @@ class Skipper:
         pl.DataFrame(self.records, schema=COLUMNS).write_parquet(path)
         return path
 
-    def remove(self, year: int) -> None:
-        """End the skipped households of year, and everything that belongs to them, in the world."""
-        households = self._by_year.get(year)
+    def remove(self) -> None:
+        """End the skipped households, and everything that belongs to them, in the world."""
+        households = self._skipped
         if not households:
             return
         world = self.project.world
@@ -166,15 +162,11 @@ class Skipper:
         for entity in world.decl.entities:  # find them all first: ending a household ends the links to it
             if link_path(world.decl, entity, ROOT) is None:
                 continue
-            keys = linked_keys(world, year, entity, ROOT, households)
+            keys = linked_keys(world, entity, ROOT, households)
             if keys is not None and len(keys):
                 found[entity] = keys
         for entity, keys in found.items():
             world.remove(entity, keys)
-
-    def remove_all(self) -> None:
-        for year in sorted(self._by_year):
-            self.remove(year)
 
 
 SKIPPER: ContextVar[Skipper | None] = ContextVar("skipper", default=None)

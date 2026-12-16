@@ -184,7 +184,7 @@ def test_the_loop_repeats_until_demand_settles(tmp_path):
     assert any(e.label == "matrices" for e in g.edges)
     assert any("in loop demand_supply: repeats up to 6 times" in d for n in g.nodes.values() for d in n.detail)
     cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
-    cg.run("travel", 2025)
+    cg.run("travel")
     loops = cg.log.loops
     n = loops.height
     assert n == 6 and loops["iteration"].to_list() == list(range(1, n + 1))  # stopped by max_iterations
@@ -193,10 +193,10 @@ def test_the_loop_repeats_until_demand_settles(tmp_path):
     assert not loops["converged"].any() and loops["demand_change"][-1] > 0.01
     assert loops["skim_change"].to_list() == sorted(loops["skim_change"].to_list(), reverse=True)  # settling
     # the log keeps the last iteration's choices, once per tour
-    tours = cg.view("tours", 2025).height
+    tours = cg.view("tours").height
     assert cg.log.frame.filter(model="tour_mode").height == tours
     assert cg.log.skims.filter(model="tour_mode")["iteration"].to_list() == [n - 1]  # read the version before
-    assert len(cg.world.skim_catalog.versions(2025)) == 2  # the final version and the one before
+    assert len(cg.world.skim_catalog.versions()) == 2  # the final version and the one before
     # the final averaged demand is kept next to the choices
     demand = cg.log.demand
     assert set(demand["name"]) == {"demand"} and set(demand["class"]) == {"car"}
@@ -212,7 +212,7 @@ def test_skims_that_do_not_move_stop_the_loop_on_the_second_iteration(tmp_path):
     # the same draws every iteration: with the same skims, every choice repeats
     time = 'step.skims.matrix("car_time", period)'  # the skims the iteration read, written back
     cg = choicegraph.open(project(tmp_path, time=time), households=200, run_dir=tmp_path / "run")
-    cg.run("travel", 2025)
+    cg.run("travel")
     loops = cg.log.loops
     assert loops["iteration"].to_list() == [1, 2]
     assert loops["demand_change"][1] == 0 and loops["converged"][1]
@@ -222,17 +222,17 @@ def test_skims_that_do_not_move_stop_the_loop_on_the_second_iteration(tmp_path):
 def test_without_until_the_loop_runs_every_iteration_and_keeps_all_versions(tmp_path):
     loop = LOOP.format(n=3, keep="\n      keep_versions: all").replace("      until: {demand_change: 0.01}\n", "")
     cg = choicegraph.open(project(tmp_path, step=loop), households=100, run_dir=tmp_path / "run")
-    cg.run("travel", 2025)
+    cg.run("travel")
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
-    assert len(cg.world.skim_catalog.versions(2025)) == 3
+    assert len(cg.world.skim_catalog.versions()) == 3
     assert cg.keep_versions == 2  # the loop's setting lasts while it runs
-    cg.run("travel", 2025)  # a re-run of the year starts its loop rows afresh
+    cg.run("travel")  # a re-run starts its loop rows afresh
     assert cg.log.loops["iteration"].to_list() == [1, 2, 3]
 
 
 def test_a_fractional_run_sums_probabilities(tmp_path):
     cg = choicegraph.open(project(tmp_path, n=1), households=100, segment_size=5, run_dir=tmp_path / "run")
-    cg.run("travel", 2025, mode="fractional")
+    cg.run("travel", mode="fractional")
     log = cg.log.labelled(cg.log.frame.filter(model="tour_mode"))
     want = log.filter(pl.col("label") == "drive_alone")["weight"].sum() + 0.5 * (
         log.filter(pl.col("label") == "shared_ride")["weight"].sum()
@@ -251,8 +251,8 @@ def test_report_and_matrices_outside_a_loop(tmp_path):
     assert not describe(proj).problems
     cg = choicegraph.open(proj, households=100, run_dir=tmp_path / "run")
     with pytest.raises(SpecError, match="report\\(\\) is for a step inside a loop"):
-        cg.run("travel", 2025)
-    assert cg._matrices[(2025, "demand")].keys() == [("car", "all")]  # one period without period:
+        cg.run("travel")
+    assert cg._matrices["demand"].keys() == [("car", "all")]  # one period without period:
     assert cg.log.loops.height == 0 and cg.log.demand.height == 0
 
 
@@ -262,7 +262,7 @@ def test_a_step_reading_matrices_it_does_not_name_is_refused(tmp_path):
     pkg.write_text(pkg.read_text().replace("reads: [od_matrices.demand]", "reads: [tours]"))
     cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
     with pytest.raises(SpecError, match="reads 'od_matrices.demand', which is not under reads"):
-        cg.run("travel", 2025)
+        cg.run("travel")
 
 
 @pytest.mark.parametrize(
@@ -380,11 +380,11 @@ def test_a_streamed_loop_keeps_the_final_iteration_on_disk(tmp_path):
     proj = project(tmp_path, n=3)
     cg = choicegraph.open(proj, households=200, run_dir=tmp_path / "run")
     cg.log.stream_to(tmp_path / "run" / "log")
-    cg.run("travel", 2025)
-    year = tmp_path / "run" / "log" / "choices" / "year=2025"
+    cg.run("travel")
+    choices = tmp_path / "run" / "log" / "choices"
     # tour_mode ran in every iteration; only the final one (it read version 2) is kept
-    assert sorted(p.parent.name for p in year.glob("iteration=*/model=tour_mode")) == ["iteration=2"]
-    assert cg.log.choices("tour_mode").height == cg.view("tours", 2025).height
+    assert sorted(p.parent.name for p in choices.glob("iteration=*/model=tour_mode")) == ["iteration=2"]
+    assert cg.log.choices("tour_mode").height == cg.view("tours").height
     assert pl.read_parquet(tmp_path / "run" / "log" / "loops.parquet").height == 3  # written as the loop goes
     saved = load(cg.save(tmp_path / "run"))
     assert saved.log.demand.height == cg.log.demand.height > 0
@@ -428,7 +428,6 @@ def test_the_travel_loop_example_settles(tmp_path):
     cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
     cg.simulate()
     loops = cg.log.loops
-    assert loops["year"].unique().to_list() == [2025]  # one year, no years after it
     assert loops["demand_change"][-1] < loops["demand_change"][1]  # demand settles
     assert cg.summaries()["mode_share"]["share"].sum() == pytest.approx(1)
 
@@ -480,7 +479,7 @@ def tours_in_loop(tmp_path, n, time, code=""):
     (pkg / "package.yaml").write_text(MAKES_TOURS.format(n=n))
     (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + code)
     cg = choicegraph.open(proj, households=200, run_dir=tmp_path / "run")
-    cg.run("travel", 2025)
+    cg.run("travel")
     return cg
 
 
@@ -489,8 +488,8 @@ def test_a_loop_that_makes_tours_makes_them_afresh_each_iteration(tmp_path):
     once, thrice = (tours_in_loop(tmp_path / str(n), n, same) for n in (1, 3))
     assert thrice.log.loops["iteration"].to_list() == [1, 2, 3]
     assert thrice.log.loops["demand_change"].to_list() == [None, 0, 0]
-    tours = once.view("tours", 2025)
-    assert tours.height > 50 and thrice.view("tours", 2025).equals(tours)
+    tours = once.view("tours")
+    assert tours.height > 50 and thrice.view("tours").equals(tours)
     # the same choices; later iterations read the skims as float32, which moves a probability by 1e-7
     assert_frame_equal(thrice.log.frame, once.log.frame, abs_tol=1e-5)
 
@@ -498,7 +497,7 @@ def test_a_loop_that_makes_tours_makes_them_afresh_each_iteration(tmp_path):
 def test_rows_an_earlier_iteration_made_are_gone(tmp_path):
     times = "np.full((25, 25), 100.0 * (1 + step.project._loop.iteration))"  # 200, 300, 400 minutes
     cg = tours_in_loop(tmp_path, 4, times, FEWER)
-    made = cg.view("tours", 2025)
+    made = cg.view("tours")
     assert made.height and (made["person"] % 4 == 0).all()  # the fourth iteration's: 400 minutes
     log = cg.log.frame.filter(model="tour_mode")
     assert sorted(log["key"]) == sorted(made["tour_id"])
@@ -531,7 +530,7 @@ def test_time_windows_start_each_iteration_as_they_stood_before_the_loop(tmp_pat
         runs.append(cg)
     once, thrice = runs
     assert thrice.log.frame.equals(once.log.frame)  # the work tours' windows kept, the others' chosen again
-    a, b = (cg._timetables[(2025, "persons", "tdd")].windows for cg in runs)
+    a, b = (cg._timetables[("persons", "tdd")].windows for cg in runs)
     assert a.any() and (a == b).all()
 
 
@@ -545,7 +544,7 @@ def test_choices_of_a_step_the_last_iteration_did_not_log_are_dropped(tmp_path, 
 
 def once(step):
     if step.project._loop.iteration == 1:
-        step.log.record(run=step.project.run_id, year=step.year, model="extra", chooser="persons",
+        step.log.record(run=step.project.run_id, model="extra", chooser="persons",
                         keys=[1], options=[0], prob=[1.0], logsum=[0.0], weight=[1.0], labels=["a"])
 """
     )
@@ -558,7 +557,7 @@ def once(step):
     cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
     if stream:
         cg.log.stream_to(tmp_path / "log")
-    cg.run("travel", 2025)
+    cg.run("travel")
     assert cg.log.loops.height == 2
     assert cg.log.choices("tour_mode").height and not cg.log.choices("extra").height
     assert not list((tmp_path / "log").rglob("model=extra"))

@@ -1,5 +1,5 @@
 """A streamed choice log: each step's choices and reasons go to Parquet as they are
-logged, partitioned by year, iteration and model, and reads open only what they need."""
+logged, partitioned by iteration and model, and reads open only what they need."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -31,12 +31,12 @@ def test_streamed_log_matches_the_log_in_memory(tmp_path):
     assert sort(streamed.log.frame).equals(sort(held.log.frame))
     assert sort(streamed.log.reasons).equals(sort(held.log.reasons))
     assert streamed.log.count() == held.log.count() == held.log.frame.height
-    part = tmp_path / "log" / "choices" / "year=2025" / "iteration=0" / "model=tour_mode" / "part.parquet"
+    part = tmp_path / "log" / "choices" / "iteration=0" / "model=tour_mode" / "part.parquet"
     assert part.exists()
-    assert (tmp_path / "log" / "reasons" / "year=2025" / "iteration=0" / "model=tour_mode").exists()
-    q = streamed.log.where(model="tour_mode", year=2025)
-    assert q.explain().text == held.log.where(model="tour_mode", year=2025).explain().text
-    assert streamed.log.view("tour_mode", year=2025).equals(held.log.view("tour_mode", year=2025))
+    assert (tmp_path / "log" / "reasons" / "iteration=0" / "model=tour_mode").exists()
+    q = streamed.log.where(model="tour_mode")
+    assert q.explain().text == held.log.where(model="tour_mode").explain().text
+    assert streamed.log.view("tour_mode").equals(held.log.view("tour_mode"))
 
 
 def test_reads_open_only_their_partitions(tmp_path, monkeypatch):
@@ -49,14 +49,14 @@ def test_reads_open_only_their_partitions(tmp_path, monkeypatch):
         return read(files, *a, **kw)
 
     monkeypatch.setattr(pl, "read_parquet", spy)
-    cg.log.where(model="tour_mode", year=2025).explain()
-    assert opened and all("year=2025" in f and "model=tour_mode" in f for f in opened)
+    cg.log.where(model="tour_mode").explain()
+    assert opened and all("model=tour_mode" in f for f in opened)
 
 
 class Catalog:
     iteration = 0
 
-    def record(self, year):
+    def record(self):
         return {"iteration": self.iteration}
 
 
@@ -68,7 +68,6 @@ def log_with_iterations(tmp_path, keep):
         catalog.iteration = i
         log.record(
             run="run",
-            year=2025,
             model="mode",
             chooser="tours",
             keys=[1, 2],
@@ -83,7 +82,7 @@ def log_with_iterations(tmp_path, keep):
 
 
 def iterations(folder, kind="choices"):
-    return sorted(p.name for p in (folder / kind / "year=2025").iterdir())
+    return sorted(p.name for p in (folder / kind).iterdir())
 
 
 def test_a_new_iteration_replaces_the_last_by_default(tmp_path):
@@ -109,7 +108,7 @@ def test_save_load_and_a_new_run_in_an_old_folder(tmp_path):
     again = choicegraph.load(copy)
     assert again.log.folder == copy / "log" and again.log._parts == {}
     assert sort(again.log.frame).equals(sort(cg.log.frame))
-    assert again.log.where(model="firm_location", year=2025).explain().count > 0
+    assert again.log.where(model="firm_location").explain().count > 0
     log = ChoiceLog()
     log.stream_to(tmp_path / "run" / "log")  # a new run there starts with nothing
     assert log.count() == 0
@@ -120,7 +119,6 @@ def test_streaming_writes_what_was_held(tmp_path):
     log = ChoiceLog()
     log.record(
         run="run",
-        year=2025,
         model="m",
         chooser="tours",
         keys=np.arange(3),
@@ -132,10 +130,10 @@ def test_streaming_writes_what_was_held(tmp_path):
     )
     log.stream_to(tmp_path)
     assert log._parts == {} and log.count() == 3
-    assert log.view("m", year=2025)["m"].to_list() == ["a", "b", "a"]
+    assert log.view("m")["m"].to_list() == ["a", "b", "a"]
 
 
 def test_count_without_reading_rows(tmp_path):
     cg = city(tmp_path / "log")
     assert cg.log.count() == cg.log.frame.height
-    assert cg.log.choices(year=2025).height == cg.log.frame.filter(pl.col("year") == 2025).height
+    assert cg.log.choices("tour_mode").height == cg.log.frame.filter(pl.col("model") == "tour_mode").height

@@ -108,10 +108,7 @@ PROJECT = obj(
             {"enum": ["monte_carlo", "eet"]},
             "how micro choices are drawn: monte_carlo (the default) or eet, explicit error terms",
         ),
-        "skims": {
-            "anyOf": [STR, {"type": "object", "additionalProperties": _SKIM_ENTRY}],
-            "description": "a skim store, or years to stores; each year reads the latest at or before it",
-        },
+        "skims": {**_SKIM_ENTRY, "description": "the run's skim store: a folder, or store: and omx: (and small_zones:)"},
         "log": obj({"reasons": REASONS}),
         "checkpoint": {
             "anyOf": [

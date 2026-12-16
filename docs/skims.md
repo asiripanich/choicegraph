@@ -8,9 +8,9 @@ float32 or exact integer codes, that are memory-mapped and read on demand.
 
 ```text
  Assignment (Emme / Cube / Visum)
-        |  OMX files, one set per scenario and year
+        |  OMX files, one set per scenario
         v
- convert_omx              once per scenario-year
+ convert_omx              once per scenario
         |
         v
  Skim store               .npy per matrix (float32, or codes) + manifest; read-only, never edited
@@ -56,8 +56,8 @@ are not in the manifest, so they are not copied by `local_copy` or counted in it
 ```python
 from choicegraph import SkimStore, convert_omx, export_omx
 
-convert_omx(["skims_2026.omx"], "skims/2026")  # CAR_TIME__AM -> name CAR_TIME, period AM
-store = SkimStore.open("skims/2026", local_copy="/local/skims/2026")
+convert_omx(["skims_base.omx"], "skims/base")  # CAR_TIME__AM -> name CAR_TIME, period AM
+store = SkimStore.open("skims/base", local_copy="/local/skims/base")
 store.lookup("CAR_TIME", orig, dest, "AM")
 export_omx(store, "skims_2026_out.omx")
 ```
@@ -96,37 +96,28 @@ what models read, and the operating system can drop those pages under pressure.
 
 ## The skims catalog
 
-`skims:` in `project.yaml` says which store each simulated year reads. A year
-reads the store of the latest year at or before it:
+`skims:` in `project.yaml` names the store the run reads. A run is one year, so there is one:
 
 ```yaml
-skims:
-  2026: skims/2026_base
-  2036: {store: skims/2036, omx: assign/2036.omx}   # converted to the store on first use
+skims: {store: skims/base, omx: assign/base.omx}   # converted to the store on first use
 ```
 
-| Simulated year | Reads |
-|---|---|
-| 2026 to 2035 | `skims/2026_base` |
-| 2036 onwards | `skims/2036` |
-| before 2026 | nothing: a model that reads skims stops with an error naming the year |
+A store that already exists is just a path: `skims: skims/base`.
 
-- One path serves every year: `skims: skims/base`.
 - Paths are relative to the project folder. A path may name a project option in
   braces, such as `"{data_dir}/skims.omx"`, so `choicegraph run --option
   data_dir=...` moves it. The ActivitySim starter projects work this way.
 - With `omx:` (a file or a list of files), a store that doesn't exist yet is made
-  from the OMX files the first time a year needs it. Without it, a missing store
+  from the OMX files the first time a model needs it. Without it, a missing store
   is an error.
-- A store opens only when a year first needs it, and is never edited.
+- A store opens only when a model first needs it, and is never edited.
 - An input adapter that builds skims in memory adds them with
-  `world.use_skims(skims, year=...)`. With no year they serve every year that has
-  no entry of its own.
-- The choice log records, for each run, year and model, the catalog year, the
+  `world.use_skims(skims)`; a store named by `skims:` in `project.yaml` wins.
+- The choice log records, for each run and model, the
   store and its digest, so any result traces back to the exact skims it read:
 
 ```python
-project.log.skims  # run, year, model, skims_year, store, digest
+project.log.skims  # run, model, store, digest, version, version_digest, iteration
 ```
 
 Scenarios will be able to swap `skims:` entries once scenario files are built.
@@ -151,7 +142,7 @@ def roads(step):
 ```
 
 ```text
- catalog store for the year      CAR_TIME, CAR_DIST, WALK_TIME, transit ...
+ catalog store                  CAR_TIME, CAR_DIST, WALK_TIME, transit ...
         ^
         |  matrices the version doesn't hold come from here
  skim version (newest)           CAR_TIME, CAR_DIST
@@ -161,14 +152,14 @@ def roads(step):
 ```
 
 - A version is an ordinary store holding only the matrices the step wrote, under
-  `<run folder>/skims/<year>/iter_01/`, `iter_02/` and so on. The run folder is
+  `<run folder>/skims/iter_01/`, `iter_02/` and so on. The run folder is
   `choicegraph run --out`, or `runs/<run id>` in the project folder.
-- Models after the step read the newest version laid over the year's store: a
+- Models after the step read the newest version laid over the store: a
   matrix the version holds comes from it, any other from the store. Both must
-  have the same zone ids. A version serves only its own year.
+  have the same zone ids.
 - Each store prefetches the matrices it serves, so the first model after a new
   version reads the new files.
-- The run keeps the newest two versions of each year (the final one and the one
+- The run keeps the newest two versions (the final one and the one
   before it) and deletes older ones.
 - The choice log adds the version, its digest and its iteration to each model's
   record in `log.skims`.

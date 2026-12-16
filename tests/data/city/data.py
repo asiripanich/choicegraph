@@ -57,7 +57,7 @@ def _skims(dist):
 
 
 def build(
-    world, year: int, *, packages=None, households: int = 1500, firms: int = 300, segment_size: int = 1, seed: int = 7
+    world, *, packages=None, households: int = 1500, firms: int = 300, segment_size: int = 1, seed: int = 7
 ) -> None:
     rng = np.random.default_rng(seed)
     decl = world.decl

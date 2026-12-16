@@ -23,7 +23,7 @@ coefficients: coef.csv
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("persons", pl.DataFrame({"person_id": [1, 2], "kind": [None, None]}))
 """
 

@@ -51,7 +51,7 @@ availability:
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("zones", pl.DataFrame(ZONES))
     n = 3000
     world.add("households", pl.DataFrame({"household_id": list(range(1, n + 1))}))
@@ -103,7 +103,7 @@ def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, 
 def run(proj):
     cg = choicegraph.open(proj)
     cg.simulate()
-    return cg, cg.view("tours", 2025).sort("tour_id")
+    return cg, cg.view("tours").sort("tour_id")
 
 
 def expected() -> dict[tuple[int, int], float]:
@@ -133,11 +133,11 @@ def test_each_tour_chooses_among_all_origin_destination_pairs(tmp_path):
     chi2 = sum((got.get(k, 0) - p) ** 2 / p for k, p in exp.items()) * n
     assert chi2 < 30  # 7 degrees of freedom
     # logged as ActivitySim's od_id
-    log = cg.log.view("tour_od_choice", year=2025, name="od").sort("key")
+    log = cg.log.view("tour_od_choice", name="od").sort("key")
     first = tours.row(0, named=True)
     assert log["od"][0] == f"{first['origin']}_{first['destination']}"
     # each household moves to its tour's origin; household 1's first tour decides
-    hh = cg.view("households", 2025).sort("household_id")
+    hh = cg.view("households").sort("household_id")
     tour_of = dict(zip(tours["tour_id"].to_list(), tours["origin"].to_list()))
     assert hh["home_zone"][0] == tour_of[1]
     assert hh["home_zone"][1:].to_list() == [tour_of[t] for t in range(2, tours.height)]

@@ -9,7 +9,8 @@ choicegraph reads such skims, and why it does it this way.
 
 ```yaml
 skims:
-  2022: {store: skims/large, small_zones: skims/small}
+  store: skims/large
+  small_zones: skims/small
 ```
 
 - `store:` is an ordinary [skim store](skims.md), between large zones.

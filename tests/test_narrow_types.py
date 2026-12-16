@@ -132,7 +132,7 @@ def double(step, persons):
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [40, 41, 9, 30]}))
 """
 
@@ -150,7 +150,7 @@ def test_a_spec_term_a_derived_formula_a_prepare_formula_and_a_python_step_compu
     cg = choicegraph.open(tmp_path)
     assert cg.world._rows["persons"]["age"].dtype == pl.Int8
     cg.simulate()
-    persons = cg.view("persons", 2025).sort("person_id")
+    persons = cg.view("persons").sort("person_id")
     assert persons["age"].dtype == pl.Int64  # a step is given 64-bit columns
     assert persons["age100"].to_list() == [4000, 4100, 900, 3000]
     # age * 100 - 3500 is above 0 for the first two, which an Int8 would wrap around

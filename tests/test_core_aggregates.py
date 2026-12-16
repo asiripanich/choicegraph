@@ -34,7 +34,7 @@ entities:
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"hh_id": [1, 2, 3], "cars": [2, 0, 1]}))
     world.add("persons", pl.DataFrame({"person_id": [11, 12, 13, 21], "age": [40, 38, 9, 70],
                                        "worker": [1, 1, 0, 0]}))
@@ -150,7 +150,7 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
         (root / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\n")
         (root / "data.py").write_text(
             "import polars as pl\n"
-            "def build(world, year, **_):\n"
+            "def build(world, **_):\n"
             '    world.add("households", pl.DataFrame({"hh_id": [1]}))\n'
             f"    ids, ages = {order!r}, dict(zip({ids!r}, {ages!r}))\n"
             '    world.add("persons", pl.DataFrame({"person_id": ids, "age": [ages[i] for i in ids]}))\n'

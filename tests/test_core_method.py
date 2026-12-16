@@ -19,7 +19,7 @@ def project(tmp_path, method: str | None, name: str = "proj"):
 
 def modes(proj, households=300, kind=None):
     cg = choicegraph.open(proj, households=households)
-    cg.run("travel", 2025, **({"mode": kind} if kind else {}))
+    cg.run("travel", **({"mode": kind} if kind else {}))
     return cg.log.frame.filter(pl.col("model") == "tour_mode").sort("key")
 
 

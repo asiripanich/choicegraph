@@ -75,7 +75,7 @@ def departures(step, model, compiled):
     P = np.asarray(bound.probabilities(), dtype=np.float64)
     rows = dict(zip(ids.tolist(), range(len(ids))))
 
-    depart = schedule(trips, P, rows, hours, int(opts["max_iterations"]), step.project.streams, model.name, step.year)
+    depart = schedule(trips, P, rows, hours, int(opts["max_iterations"]), step.project.streams, model.name)
     return _result(model, trips, depart)
 
 
@@ -106,7 +106,7 @@ def relative(step, model, trips, offsets, where) -> dict[int, tuple[int, float]]
     earliest, latest = t["earliest"].astype(np.int64), t["latest"].astype(np.int64)
     hour, prob = np.full(len(ids), -1, dtype=np.int64), np.zeros(len(ids))
     hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
-    u = step.project.streams.step(f"{model.name}.i1@{step.year}")
+    u = step.project.streams.step_at(f"{model.name}.i1")
     columns = list(model.prepare.lookup.columns)
 
     def draw(sel):
@@ -201,13 +201,13 @@ def legs(step) -> pl.DataFrame:
     )
 
 
-def schedule(trips, P, rows, hours, max_iterations, streams, name, year) -> dict[int, tuple[int, float]]:
+def schedule(trips, P, rows, hours, max_iterations, streams, name) -> dict[int, tuple[int, float]]:
     """Each trip's (hour, probability): ActivitySim's iterations over failed directions."""
     done: dict[int, tuple[int, float]] = {}
     todo = trips
     for it in range(1, max_iterations + 1):
         last = it == max_iterations
-        hour, prob = _iteration(todo, P, rows, hours, streams.step(f"{name}.i{it}@{year}"), last)
+        hour, prob = _iteration(todo, P, rows, hours, streams.step_at(f"{name}.i{it}"), last)
         ids = todo["trip_id"].to_numpy()
         bad = todo.filter(pl.Series(np.isnan(hour))).select("tour", "outbound").unique()
         again = todo.join(bad, on=["tour", "outbound"], how="semi")

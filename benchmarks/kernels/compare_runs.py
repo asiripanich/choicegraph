@@ -4,7 +4,7 @@
 
 BEFORE and AFTER are folders written by `choicegraph run PROJECT --out FOLDER` with
 `outputs: saved_run: true` or the default of the starter projects, which keep the choice
-log. Every logged choice is matched by model, year and chooser. The script exits 1 when
+log. Every logged choice is matched by model and chooser. The script exits 1 when
 any choice differs, so a kernel PR can use it as its parity check.
 
 A step's seconds move by a tenth or more from one run to the next. Give several runs of
@@ -19,7 +19,7 @@ import sys
 
 import polars as pl
 
-KEY = ["model", "year", "key"]
+KEY = ["model", "key"]
 
 
 def choices(folder: str) -> pl.DataFrame:

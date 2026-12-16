@@ -22,7 +22,7 @@ def plain(step, model, compiled):
     choosers = step.table(model.choosers)
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     CALLS.append(dict(step.step.options["with"]))
-    return run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, kind=step.mode)
+    return run_named(compiled, data, choosers, streams=step.project.streams, kind=step.mode)
 
 
 def flag(step, model, compiled):
@@ -75,7 +75,7 @@ def project(tmp_path, monkeypatch):
 def test_kind_runs_the_projects_spec(project):
     proj, _ = project
     cg = choicegraph.open(proj, households=300)
-    cg.run("travel", 2025)
+    cg.run("travel")
     import fakeext_kinds
 
     assert fakeext_kinds.CALLS == [{"sample": 30}]
@@ -115,9 +115,9 @@ def test_kind_can_write_columns_instead_of_choosing(project):
     assert "works out tours columns; nothing is chosen" in node.detail
     assert any(e.kind == "writes" and e.src == node.id and e.label == "even" for e in g.edges)
     cg = choicegraph.open(proj, households=300)
-    assert all(r.model != "flag" for r in cg.run("travel", 2025))
+    assert all(r.model != "flag" for r in cg.run("travel"))
     assert cg.log.frame.filter(pl.col("model") == "flag").height == 0
-    tours = cg.view("tours", 2025)
+    tours = cg.view("tours")
     assert tours["even"].to_list() == (tours["tour_id"] % 2 == 0).to_list()
 
 

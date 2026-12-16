@@ -36,7 +36,7 @@ def start_end(step, model, compiled):
     if not choosers.height:
         return None
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    result = run_named(compiled, data, choosers, year=step.year, streams=step.project.streams)
+    result = run_named(compiled, data, choosers, streams=step.project.streams)
     if not len(result.keys):
         return result
     labels = [str(a) for a in result.labels or names]

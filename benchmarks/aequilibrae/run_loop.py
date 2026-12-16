@@ -42,12 +42,12 @@ INPUTS = """
 _build = build
 
 
-def build(world, year, *, links, data_dir, **options):
+def build(world, *, links, data_dir, **options):
     from choicegraph.extensions.aequilibrae import read_links
 
-    _build(world, year, data_dir=data_dir, **options)
-    zones = world.skims_for().zone_ids.tolist()  # the region's skims hold its 21 gateways too
-    read_links(world, year, links, zones=zones, centroids=(1, 1475))
+    _build(world, data_dir=data_dir, **options)
+    zones = world.current_skims().zone_ids.tolist()  # the region's skims hold its 21 gateways too
+    read_links(world, links, zones=zones, centroids=(1, 1475))
 """
 
 
@@ -164,19 +164,19 @@ def main() -> None:
     )
     catalog = cg.world.skim_catalog
     start = time.perf_counter()
-    cg.run("activitysim", 2025)
+    cg.run("activitysim")
     seconds = time.perf_counter() - start
     links = pl.read_parquet(work / "run" / "assignment" / "links.parquet")
     demand = cg.log.demand.group_by("class").agg(pl.col("trips").sum()).sort("trips", descending=True)
-    loops = cg.log.loops.drop("run", "year", "loop")
+    loops = cg.log.loops.drop("run", "loop")
     result = {
         "households": min(households or example, example),
         "scale": round(scale, 3),
         "traffic": args.traffic,
-        "links": cg.view("links", 2025).height,
+        "links": cg.view("links").height,
         "seconds": round(seconds, 1),
         "peak_memory_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),  # KB on Linux
-        "minutes": compare(catalog.base(2025), cg.world.skims_for(), cg.log.demand),
+        "minutes": compare(catalog.base(), cg.world.current_skims(), cg.log.demand),
         "most_loaded_link_by_period": dict(
             links.group_by("period").agg(pl.col("volume_to_capacity").max()).sort("period").iter_rows()
         ),

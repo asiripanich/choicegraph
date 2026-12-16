@@ -49,7 +49,7 @@ utilities:
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"household_id": [1, 2, 3], "cars": [2, 1, 0]}))
     world.add("persons", pl.DataFrame({"person_id": [10, 20, 30]}))
     world.link("persons.household", [10, 20, 30], [1, 2, 3])
@@ -80,7 +80,7 @@ def make(tmp_path, with_="{levels: [1, 2, 3.5]}", spec=SPEC):
 def test_each_level_writes_the_chosen_vehicle_type_or_non_hh_veh(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.simulate()
-    tours = cg.view("tours", 2025).sort("tour_id")
+    tours = cg.view("tours").sort("tour_id")
     # level 1 is declared, so it is stored
     assert tours["vehicle_occup_1"].to_list() == ["Car_3_Gas", "Van_12_Hybrid", "non_hh_veh"]
     log = cg.log.frame
@@ -95,7 +95,7 @@ def test_each_level_writes_the_chosen_vehicle_type_or_non_hh_veh(tmp_path):
 def test_keep_writes_columns_of_the_chosen_vehicle(tmp_path):
     cg = choicegraph.open(make(tmp_path, with_="{levels: [1, 2], keep: [age]}"))
     cg.simulate()
-    tours = cg.view("tours", 2025).sort("tour_id")
+    tours = cg.view("tours").sort("tour_id")
     assert tours["vehicle_occup_1_age"].to_list() == [3, 12, None]  # none from outside the household
     assert tours["vehicle_occup_2_age"].to_list() == [7, 12, None]
 

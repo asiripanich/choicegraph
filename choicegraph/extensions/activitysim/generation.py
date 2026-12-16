@@ -96,7 +96,6 @@ def generation(step, model, compiled):
         compiled,
         data,
         choosers,
-        year=step.year,
         streams=step.project.streams,
         kind=step.mode,
         entity=entity,
@@ -455,6 +454,6 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
         cum = p.select(_EXTEND).to_numpy().astype(float)
         if np.isnan(cum).any():
             raise SpecError(f"{where} {ext['probs']} has no row for some {typ} choosers' {by}")
-        u = step.project.streams.step(f"{model.name}.extend.{typ}@{step.year}").uniform(result.keys[rows])[:, 0]
+        u = step.project.streams.step_at(f"{model.name}.extend.{typ}").uniform(result.keys[rows])[:, 0]
         per[rows, i] += (u[:, None] >= cum[:, :2]).sum(axis=1)
     return per

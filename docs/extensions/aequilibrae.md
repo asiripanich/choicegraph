@@ -33,7 +33,7 @@ and reads the file (Parquet or CSV) in its input adapter:
 ```python
 from choicegraph.extensions.aequilibrae import read_links
 
-read_links(world, year, "links.parquet")
+read_links(world, "links.parquet")
 ```
 
 A run on some of a network's zones also passes `zones=` (the ones it has) and

@@ -14,7 +14,7 @@ written once, after the last round. The step's with: names the columns:
 A trip with no zone available (every zone fails the spec's availability, or the
 sample draws none) fails, as in ActivitySim: it keeps its destination, the next trip
 starts from where it started, and its id is listed in the step's failed column
-(trips.failed, true from that year) for a later step to deal with.
+(trips.failed) for a later step to deal with.
 """
 
 from __future__ import annotations
@@ -132,7 +132,7 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
         data = snap.context(
             p.chooser, choosers=choosers, table=lambda name, mine=mine: others(name) if name != p.chooser else mine
         )
-        res = run_named(compiled, data, choosers, year=step.year, streams=step.project.streams, entity=p.entity)
+        res = run_named(compiled, data, choosers, streams=step.project.streams, entity=p.entity)
         if len(res.keys) == 0:
             continue
         ok = res.prob > 0
@@ -188,7 +188,7 @@ def _reading(step, p: Plan, columns: frozenset[str] | set[str]) -> dict[str, Any
 
 def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap) -> pl.DataFrame:
     """The derived columns in `stale` worked out again over the rows of df."""
-    skims = step.project.world.skims_for()
+    skims = step.project.world.current_skims()
     pending = dict(stale)
     while pending:
         ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]

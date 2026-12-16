@@ -39,7 +39,7 @@ True,False,65,120,2,2,0
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("persons", pl.DataFrame({
         "person_id": range(1, 2001),
         "age": [9, 40, 41, 70] + [80] * 1996,
@@ -63,19 +63,19 @@ def make(tmp_path, model=MODEL, table=TABLE, step="  - model: models/purpose.yam
 def test_each_chooser_draws_from_its_row(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.simulate()
-    persons = cg.view("persons", 2025).sort("person_id")
+    persons = cg.view("persons").sort("person_id")
     assert persons["purpose"].head(4).to_list() == ["school", "work", "shop", "shop"]
     rest = persons["purpose"].slice(4)
     assert set(rest) == {"work", "shop"} and abs((rest == "work").mean() - 0.5) < 0.05
     assert not any(c.startswith("probability_") for c in persons.columns)
     # the log keeps each choice's probability, as for a logit
-    probs = cg.log.view("purpose", year=2025).sort("key")["prob"].to_numpy()
+    probs = cg.log.view("purpose").sort("key")["prob"].to_numpy()
     assert np.allclose(probs[:4], 1) and np.allclose(probs[4:], 0.5)
 
 
 def test_fractional_mode_splits_by_the_table(tmp_path):
     cg = choicegraph.open(make(tmp_path, step="  - model: models/purpose.yaml\n"))
-    cg.run("travel", 2025, mode="fractional")
+    cg.run("travel", mode="fractional")
     f = cg.log.frame
     assert np.allclose(f.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
     late = f.filter(pl.col("key") > 4)
@@ -87,7 +87,7 @@ def test_a_filter_leaves_out_choosers_with_no_row(tmp_path):
     table = TABLE.replace("0,17", "0,5")
     cg = choicegraph.open(make(tmp_path, MODEL + "filter: chooser.age >= 18\n", table))
     cg.simulate()
-    persons = cg.view("persons", 2025).sort("person_id")
+    persons = cg.view("persons").sort("person_id")
     assert persons["purpose"][0] is None and persons["purpose"][1] == "work"
 
 

@@ -31,7 +31,7 @@ steps:
 | a skim, `skims.CAR_TIME` | | writing it into a skim version with `step.write_skims()` (see [skim versions](../skims.md#skim-versions)) |
 
 A column needs no declaration: a column the entity declares is stored, any other
-lasts the year, like `step.attach`.
+lasts the run, like `step.attach`.
 
 `choicegraph lint` checks the names against the declarations, and reads the step's
 code (with `ast`, not running it) for calls that touch something it does not name,
@@ -161,4 +161,4 @@ Two more calls on the project serve steps that compute utilities for made-up row
 | on `step.project` | what it does |
 |---|---|
 | `sandbox()` | a project with the same packages, seed and skims and an empty world, to add made-up rows to and run steps on, leaving this world and its log alone |
-| `logsums(model_step, year, sample=None)` | each chooser's logsum over a model step's alternatives (`key`, `logsum`), with nothing chosen or logged; `sample` sets a destination model's sample size for the call (0 for every zone) |
+| `model(model_step, sample=None)` | a call on a model step (see [calling a model](call.md)): `.logsums()` gives each chooser's logsum over the step's alternatives (`key`, `logsum`), with nothing chosen or logged; `sample` sets a destination model's sample size for the call ("all" for every zone) |

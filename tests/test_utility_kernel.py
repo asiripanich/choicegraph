@@ -251,7 +251,7 @@ def _project(tmp_path):
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(
-        "import polars as pl\n\ndef build(world, year, **_):\n"
+        "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 4001))}))\n"
     )
@@ -283,7 +283,7 @@ def test_a_chunk_with_a_kept_chooser_is_computed_with_terms_and_the_choices_do_n
     def run(reasons):
         binds.clear()
         cg = choicegraph.open(tmp_path, **{"log.reasons": reasons})
-        cg.run("travel", 2025)
+        cg.run("travel")
         return cg, list(binds)
 
     everyone, with_terms = run("all")
@@ -292,7 +292,7 @@ def test_a_chunk_with_a_kept_chooser_is_computed_with_terms_and_the_choices_do_n
     assert with_terms and all(t for t, _ in with_terms)
     assert without and not any(t for t, _ in without)
     assert mixed and all(t for t, _ in mixed)  # the chunk holds a chooser whose reasons are kept
-    key = ["model", "year", "key"]
+    key = ["model", "key"]
     assert nobody.log.frame.sort(key).equals(everyone.log.frame.sort(key))
     assert one.log.reasons.filter(pl.col("model") == "place").height > 0
     assert nobody.log.reasons.height == 0

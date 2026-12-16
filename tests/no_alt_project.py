@@ -8,7 +8,7 @@ from pathlib import Path
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     n = 10
     ids = list(range(1, n + 1))
     world.add("households", pl.DataFrame({"hh_id": ids, "size": [1] * n}))

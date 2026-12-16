@@ -6,8 +6,7 @@ packages: [mtc, aequilibrae, activitysim]
 base_year: 2025
 seed: 0
 data: inputs.py:build
-skims:                             # year -> skim store; {option} reads the options below
-  2025: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
+skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
   data_dir: prototype_mtc/data   # land_use.csv, households.csv, persons.csv, skims.omx
   links: network/links.parquet   # the road network: python benchmarks/aequilibrae/network.py CACHE network/links.parquet

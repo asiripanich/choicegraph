@@ -87,7 +87,7 @@ def _plain(ctx) -> pl.DataFrame:
     worked out over every trip: a step that reads only these does not need them)."""
     if ctx.contract is not None:
         ctx.contract.read(TRIPS)
-    return ctx.project.view(TRIPS, ctx.year, derived=set())
+    return ctx.project.view(TRIPS, derived=set())
 
 
 def _legs(trips: pl.DataFrame, key: str) -> pl.DataFrame:
@@ -110,14 +110,16 @@ class _Kept:
 
 
 class _Streams:
-    """The project's random numbers, apart for each try (name#retry<n>@year)."""
+    """The project's random numbers, apart for each try (name#retry<n>)."""
 
     def __init__(self, streams, n: int):
         self._s, self._n = streams, n
 
     def step(self, name: str):
-        head, at, year = name.rpartition("@")
-        return self._s.step(f"{head}#retry{self._n}@{year}" if at else f"{name}#retry{self._n}")
+        return self._s.step(f"{name}#retry{self._n}")
+
+    def step_at(self, name: str):
+        return self._s.step_at(f"{name}#retry{self._n}")
 
 
 def _set(trips: pl.DataFrame, key: str, column: str, new: pl.DataFrame) -> pl.DataFrame:
@@ -138,7 +140,7 @@ def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept
     <model>.retry<n>. Returns the trips as the step leaves them (the purpose column set, or
     the stops' destinations, origins and failed flags), and puts what it chose in `kept`."""
     project, key = ctx.project, kept.key
-    sub = StepContext(project, project.declarations.packages[step.package], step, ctx.year, ctx.mode)
+    sub = StepContext(project, project.declarations.packages[step.package], step, ctx.mode)
     model, compiled = project.compiled(step)
     real = project.streams
     project.streams = _Streams(real, n)
@@ -157,7 +159,7 @@ def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept
                 choosers=choosers,
                 table=lambda name: trips if name == model.choosers else sub.table(name),
             )
-            result = run_named(compiled, data, choosers, year=ctx.year, streams=project.streams, kind=ctx.mode)
+            result = run_named(compiled, data, choosers, streams=project.streams, kind=ctx.mode)
     finally:
         project.streams = real
     if out is not None:  # the stops kind marks which stops still fail, whether or not any chose
@@ -168,7 +170,7 @@ def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept
         return trips
     _record(ctx, result, f"{result.model}.retry{n}")
     if out is None:
-        v = ctx.log.view(f"{result.model}.retry{n}", year=ctx.year, run=project.run_id, name=column)
+        v = ctx.log.view(f"{result.model}.retry{n}", run=project.run_id, name=column)
         v = v.select("key", column).rename({"key": key})
         kept.columns.setdefault(str(column), []).append(v)
         return _set(trips, key, str(column), v)
@@ -193,7 +195,6 @@ def _flush(ctx, kept: _Kept) -> None:
 def _record(ctx, r: ChoiceResult, name: str) -> None:
     ctx.log.record(
         run=ctx.project.run_id,
-        year=ctx.year,
         model=name,
         chooser=r.chooser,
         keys=r.keys,

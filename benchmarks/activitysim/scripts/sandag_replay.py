@@ -39,7 +39,6 @@ from choicegraph.spec import Ref
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"
-YEAR = 2022
 
 
 # ---------------------------------------------------------------- ActivitySim's random numbers
@@ -144,7 +143,7 @@ class Replay:
         self.packages = self.cg.declarations.packages
         for s in self.packages["activitysim"].steps:  # zone columns, checked on their own
             if s.kind == "python" and "zones" in str(s.options.get("writes")) or "accessibility_" in str(s.label):
-                self.cg._run_step(self.packages["activitysim"], s, YEAR, "micro")
+                self.cg._run_step(self.packages["activitysim"], s, "micro")
         self._draws()
 
     def _draws(self) -> None:
@@ -197,7 +196,7 @@ class Replay:
                 have = pl.col(e.key).is_in(ours.implode())
                 for put, some in ((world.update, rows.filter(have)), (world.add, rows.filter(~have))):
                     if some.height:
-                        put(name, some, YEAR)
+                        put(name, some)
             else:
                 world.update(name, rows)
             for column, link in LINKS[name].items():
@@ -231,7 +230,7 @@ class Replay:
         cg, df = self.cg, self.ref.table("person_windows", step, before=True)
         cg._timetables.clear()
         cg._chains.clear()
-        ctx = StepContext(cg, self.packages["activitysim"], self.packages["activitysim"].steps[0], YEAR, "micro")
+        ctx = StepContext(cg, self.packages["activitysim"], self.packages["activitysim"].steps[0], "micro")
         ctx.timetable("persons", "tdd_alts").set_windows(df["person_id"], df.drop("person_id").to_numpy())
 
     def _link_bundles(self, step: str) -> None:
@@ -303,7 +302,7 @@ class Replay:
         """Run a Python step of the project."""
         pkg = self.packages["activitysim"]
         step = next(s for s in pkg.steps if s.kind == "python" and s.target == target)
-        self.cg._run_step(pkg, step, YEAR, "micro")
+        self.cg._run_step(pkg, step, "micro")
 
     def run(self, label: str, draws) -> None:
         """Run a step whole, as the project runs it, with draws(stream name, ids, k) in place of
@@ -312,7 +311,7 @@ class Replay:
         step = next(s for s in pkg.steps if s.label == label)
         streams, self.cg.streams = self.cg.streams, _Draws(draws)
         try:
-            self.cg._run_step(pkg, step, YEAR, "micro")
+            self.cg._run_step(pkg, step, "micro")
         finally:
             self.cg.streams = streams
 
@@ -323,7 +322,7 @@ class Replay:
         pkg = self.packages["activitysim"]
         step = next(s for s in pkg.steps if s.label == label)
         model, compiled = self.cg.compiled(step)
-        ctx, snap = StepContext(self.cg, pkg, step, YEAR, "micro"), self.cg.world.snapshot()
+        ctx, snap = StepContext(self.cg, pkg, step, "micro"), self.cg.world.snapshot()
         choosers = self.cg._prepare(model, ctx, snap)
         if draws is not None:
             ids = choosers[self.cg.declarations.entities[model.choosers].key].to_numpy()
@@ -559,7 +558,7 @@ def operating_cost(run: Replay, name: str) -> tuple[int, int]:
     run.before(step_name)
     pkg = run.packages["activitysim"]
     step = next(s for s in pkg.steps if s.kind == "python" and name in str(s.label))
-    run.cg._run_step(pkg, step, YEAR, "micro")
+    run.cg._run_step(pkg, step, "micro")
     ours = run.cg.world.snapshot().raw("vehicles").select("vehicle_id", ours="auto_operating_cost")
     got = ours.join(run.ref.table("vehicles", step_name), on="vehicle_id")
     return got.height, got.filter((pl.col("ours") - pl.col("auto_operating_cost")).abs() > 1e-6).height
@@ -574,7 +573,7 @@ def cdap(run: Replay, model: str) -> tuple[int, int]:
     pkg = run.packages["activitysim"]
     step = next(s for s in pkg.steps if s.label == model)
     spec, compiled = run.cg.compiled(step)
-    ctx, snap = StepContext(run.cg, pkg, step, YEAR, "micro"), run.cg.world.snapshot()
+    ctx, snap = StepContext(run.cg, pkg, step, "micro"), run.cg.world.snapshot()
     members, kinds = ctx.table("persons"), step.options["with"]
     ids = members["person_id"].to_numpy()
     columns = (members[c].to_numpy() for c in ("household", "ptype", "age"))
@@ -672,7 +671,7 @@ def schedule(step_name: str, skips: dict[str, int]):
         for name, skip in skips.items():
             step = next(s for s in pkg.steps if s.label == name)
             spec, compiled = cg.compiled(step)
-            ctx, snap = StepContext(cg, pkg, step, YEAR, "micro"), cg.world.snapshot()
+            ctx, snap = StepContext(cg, pkg, step, "micro"), cg.world.snapshot()
             choosers = cg._prepare(spec, ctx, snap)
             if skip:
                 draws = wait_draws("tours", step_name, choosers["tour_id"].to_numpy())
@@ -701,7 +700,7 @@ def school_escorting(run: Replay, model: str) -> tuple[int, int]:
     run.before(step_name)
     cg, pkg = run.cg, run.packages["activitysim"]
     python = {s.target: s for s in pkg.steps if s.kind == "python"}
-    cg._run_step(pkg, python["escorting.participants"], YEAR, "micro")
+    cg._run_step(pkg, python["escorting.participants"], "micro")
     theirs = run.ref.table("households", step_name)
     n, differ = 0, 0
     for k, stage in enumerate(("outbound", "inbound", "outbound_cond")):
@@ -720,7 +719,7 @@ def school_escorting(run: Replay, model: str) -> tuple[int, int]:
         chosen = got.filter(pl.col("ours").is_not_null())
         link = f"households.escort_{stage}"
         cg.world.link(link, chosen["household_id"].to_numpy(), chosen[column].to_numpy())
-    cg._run_step(pkg, python["escorting.tours"], YEAR, "micro")
+    cg._run_step(pkg, python["escorting.tours"], "micro")
 
     snap = cg.world.snapshot()
     bundles = [
@@ -802,7 +801,7 @@ def non_mandatory_frequency(run: Replay, model: str) -> tuple[int, int]:
     off = got.filter(pl.col("ours").fill_null(0) != pl.col("theirs")).height
     cg.streams = EachOnesNextDraw("persons", model)
     for step in pkg.steps[at : at + 2]:
-        cg._run_step(pkg, step, YEAR, "micro")
+        cg._run_step(pkg, step, "micro")
     columns = ["tour_category", "tour_type", "tour_num", "tour_count", "tour_type_num", "tour_type_count"]
     made = cg.world.snapshot().table("tours").select("person", *columns)
     ref = run.ref.table("tours", model).select("person_id", *columns)
@@ -896,7 +895,7 @@ def vehicles(run: Replay, model: str) -> tuple[int, int]:
         return uniform("tours", step, ids, skip)[:, None]
 
     run.run(model, draws)
-    ours = run.cg.view("tours", YEAR).select("tour_id", pl.col("^vehicle_occup_.*$"))
+    ours = run.cg.view("tours").select("tour_id", pl.col("^vehicle_occup_.*$"))
     theirs = run._tours(run.ref.table("tours", step), step)
     n = differ = 0
     for k, level in levels.items():
@@ -915,7 +914,7 @@ def subtour_schedule(step_name: str):
     def check(run: Replay, model: str) -> tuple[int, int]:
         run.before(step_name)
         run.run(model, lambda name, ids, k: uniform("tours", step_name, ids)[:, None])
-        ours = run.cg.view("tours", YEAR).select("tour_id", ours_start="start", ours_end="end")
+        ours = run.cg.view("tours").select("tour_id", ours_start="start", ours_end="end")
         was = run.ref.table("tours", step_name, before=True).select("tour_id", was="start")
         got = run.ref.table("tours", step_name).select("tour_id", "start", "end")
         got = got.join(was, on="tour_id", how="left").join(ours, on="tour_id", how="left")
@@ -970,7 +969,7 @@ def stops(run: Replay, model: str) -> tuple[int, int]:
     run.before(step)
     run.run(model, lambda name, ids, k: uniform("tours", step, ids)[:, None])
     run.python("escorting.trips")
-    ours = run.cg.view("tours", YEAR).select("tour_id", ours=pl.col("stop_frequency").cast(pl.String))
+    ours = run.cg.view("tours").select("tour_id", ours=pl.col("stop_frequency").cast(pl.String))
     tours = run.ref.table("tours", step).select("tour_id", pl.col("stop_frequency").cast(pl.String))
     differ = tours.join(ours, on="tour_id", how="left").filter(pl.col("ours").ne_missing(pl.col("stop_frequency")))
     columns = ["tour", "direction", "trip_num", "trip_count", "school_escort", "escort_participants"]
@@ -1100,7 +1099,7 @@ def trip_scheduling(run: Replay, model: str) -> tuple[int, int]:
     step = "trip_scheduling"
     run.before(step)
     run.run(model, lambda name, ids, k: uniform("trips", step, ids)[:, None])
-    ours = run.cg.view("trips", YEAR).select("trip_id", "school_escort", ours="depart")
+    ours = run.cg.view("trips").select("trip_id", "school_escort", ours="depart")
     theirs = run.ref.table("trips", step)
     inside = (pl.col("outbound") & (pl.col("trip_num") > 1)) | (
         ~pl.col("outbound") & (pl.col("trip_num") < pl.col("trip_count"))
@@ -1131,7 +1130,7 @@ def trip_mode(run: Replay, model: str) -> tuple[int, int]:
     # ABM3 then means to give escorted children their chauffeur's mode, but its merge does the
     # reverse: some chauffeurs' trips take the child's. Here escorting.trip_modes does what was meant
     ride = ["bundle", "origin", "destination", "escort_participants"]
-    got = got.join(run.cg.view("trips", YEAR).select("trip_id", "bundle"), on="trip_id")
+    got = got.join(run.cg.view("trips").select("trip_id", "bundle"), on="trip_id")
     child = pl.col("escort_participants") == pl.col("person_id").cast(pl.String)
     kids = got.filter(child).select(*ride, child="ours").unique(ride)
     got = got.join(kids, on=ride, how="left")

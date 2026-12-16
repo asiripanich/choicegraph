@@ -21,7 +21,7 @@ A sample and a list of ids pick households (or another entity the list names), t
 keep each chooser linked to one: its persons, their tours, the tours' trips, through
 the links the packages declare. A chooser with no link to households, such as a firm,
 is sampled on its own key. The sample is keyed by household alone (not the project's
-seed), so the same households are kept in every step, year, run and scenario.
+seed), so the same households are kept in every step, run and scenario.
 Choices and probabilities are logged for everyone either way; only reasons are left out.
 A model run on its own, outside a project, explains everyone (keep_mask gives None).
 """
@@ -107,10 +107,10 @@ def parse_reasons(value, where: str) -> Reasons:
 
 
 class Scope:
-    """One model step's reasons setting, resolved on the world as of the step's year."""
+    """One model step's reasons setting, resolved on the world."""
 
-    def __init__(self, setting: Reasons, world: World, year: int):
-        self.setting, self.world, self.year = setting, world, year
+    def __init__(self, setting: Reasons, world: World):
+        self.setting, self.world = setting, world
         self._kept: dict[str, np.ndarray | None] = {}  # chooser entity -> keys kept (None: all)
 
     @property
@@ -136,7 +136,7 @@ class Scope:
         return SAMPLE_STREAM.uniform(keys)[:, 0]
 
     def _resolve(self, entity: str) -> np.ndarray | None:
-        """The keys of entity that get reasons this year (None: sample the choosers' own keys)."""
+        """The keys of entity that get reasons (None: sample the choosers' own keys)."""
         decl = self.world.decl
         if self.setting.mode == "sample":
             hops = link_path(decl, entity, ROOT) if ROOT in decl.entities and entity in decl.entities else None
@@ -157,11 +157,11 @@ class Scope:
         return np.unique(np.concatenate(out)) if out else np.empty(0, np.int64)
 
     def _linked(self, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
-        return _linked(self.world, self.year, entity, hops)
+        return _linked(self.world, entity, hops)
 
 
-def _linked(world: World, year: int, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
-    """Every row of entity in year, with the key it reaches through the links in hops."""
+def _linked(world: World, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
+    """Every row of entity, with the key it reaches through the links in hops."""
     # columns(..., set()) has the links but no derived columns: those may read skims,
     # which a saved run does not have
     snap = world.snapshot()
@@ -180,8 +180,8 @@ def _linked(world: World, year: int, entity: str, hops: list[str]) -> tuple[np.n
     return cur["_row"].to_numpy().astype(np.int64), cur["_at"].cast(pl.Int64)
 
 
-def households_of(world: World, year: int, entity: str, ids) -> dict[int, int] | None:
-    """The household of each of these rows of entity in year ({id: household id}), by the links
+def households_of(world: World, entity: str, ids) -> dict[int, int] | None:
+    """The household of each of these rows of entity ({id: household id}), by the links
     the packages declare; None for an entity with no link path to households."""
     decl = world.decl
     if ROOT not in decl.entities or entity not in decl.entities:
@@ -189,7 +189,7 @@ def households_of(world: World, year: int, entity: str, ids) -> dict[int, int] |
     hops = link_path(decl, entity, ROOT)
     if hops is None:
         return None
-    keys, roots = _linked(world, year, entity, hops)
+    keys, roots = _linked(world, entity, hops)
     want = pl.Series(np.asarray(ids, np.int64)).implode()
     hit = pl.Series(keys).is_in(want) & roots.is_not_null()
     mask = hit.to_numpy()
@@ -204,13 +204,13 @@ def link_target(decl, name: str) -> str | None:
     return targets.pop() if len(targets) == 1 else None
 
 
-def linked_keys(world: World, year: int, entity: str, target: str, ids) -> np.ndarray | None:
-    """Keys of entity in year that reach one of these target ids through links to one row
+def linked_keys(world: World, entity: str, target: str, ids) -> np.ndarray | None:
+    """Keys of entity that reach one of these target ids through links to one row
     (persons of household 165, tours of its persons). None when entity has no such path."""
     hops = link_path(world.decl, entity, target) if entity in world.decl.entities else None
     if hops is None:
         return None
-    keys, roots = _linked(world, year, entity, hops)
+    keys, roots = _linked(world, entity, hops)
     hit = roots.is_in(pl.Series(list(ids), dtype=pl.Int64).implode()).fill_null(False).to_numpy()
     return keys[hit]
 

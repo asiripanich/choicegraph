@@ -52,7 +52,7 @@ from choicegraph import Skims
 
 W = {str(work)!r}
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("zones", pl.read_parquet(W + "/zones.parquet"))
     world.use_skims(Skims(np.load(W + "/zones.npy").tolist(),
         {{("SOV_FREE_DISTANCE", "MD"): np.load(W + "/dist.npy")}}), "zones")
@@ -95,7 +95,7 @@ p = Project(ProjectDecl.load(work))
 pdecl = p.declarations.packages["trips"]
 step = pdecl.steps[0]
 model, compiled = p.compiled(step)
-ctx = StepContext(p, pdecl, step, 2025, "micro")
+ctx = StepContext(p, pdecl, step, "micro")
 snap = p.world.snapshot()
 choosers = p._prepare(model, ctx, snap)
 bound = compiled.bind(snap.context(model.choosers, choosers=choosers, table=ctx.table), choosers)

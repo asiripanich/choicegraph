@@ -11,7 +11,6 @@ fractional run:
 | column | meaning |
 |---|---|
 | `run` | the run's id |
-| `year` | simulation year |
 | `model` | the model that made the choice |
 | `chooser` | the entity that chose (tours, firms, households) |
 | `key` | the chooser's key |
@@ -43,7 +42,7 @@ log:
 
 A sample or a list of households keeps every chooser linked to those households:
 their persons, the persons' tours, and so on through the links the packages declare,
-in every model and year. The sample is keyed by household alone, not by the project's
+in every model. The sample is keyed by household alone, not by the project's
 `seed`, so the same households are explained in every run and scenario and two runs
 can be compared household by household. A chooser with no link to households, such
 as a firm, is sampled on its own key; a list of households keeps none of them.
@@ -65,9 +64,9 @@ origin-destination kinds. `explain` says "(cdap does not record reasons)" for th
 
 ## Views
 
-`log.view("tour_mode", year=2031)` gives one row per tour with its chosen mode and
+`log.view("tour_mode")` gives one row per tour with its chosen mode and
 probability, as if the model had written a column. A model step with `as:` makes
-its choice a column of the chooser for the rest of the year; that column is a view
+its choice a column of the chooser for the rest of the run; that column is a view
 of the log, not a stored copy. The column holds the alternative's name, or a whole
 number when the spec names its alternatives by whole numbers (`alternatives: [0, 1, 2]`).
 
@@ -76,12 +75,12 @@ number when the spec names its alternatives by whole numbers (`alternatives: [0,
 `explain` answers "why did these choosers choose this":
 
 ```python
-project.log.where(model="firm_location", year=2031, chosen_zone=412).explain()
+project.log.where(model="firm_location", chosen_zone=412).explain()
 # 18 firms chose zone 412; top reasons: access +1.5, rent -1.1
 ```
 
 A filter on an attribute of the chosen option, such as `chosen_zone`, is read from
-the world as of that year. The same works from the command line, here on the
+the world as it stands. The same works from the command line, here on the
 [MTC starter project](../extensions/activitysim/index.md):
 
 ```console
@@ -91,7 +90,7 @@ $ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13
 
 A filter named after an entity the choosers link to, such as `household=1` (the
 link's name) or `households=[1, 2]` (the entity's), keeps the choices of that
-household, its persons and their tours, through the links as of each choice's year.
+household, its persons and their tours, through the links.
 When a query covers ten choices or fewer, `explain` lists each one with the option it
 chose and its probability, and for one choice it says so in the first line:
 
@@ -109,8 +108,7 @@ marks a chooser who a small change to the utilities would move. The engine can s
 error terms themselves. On a model bound to its choosers (`compile_model(...).bind(...)`),
 `bound.explain(584, errors=stream)` adds each alternative's error term and its utility
 plus error, which is highest for the alternative chosen. `stream` is the one the choice
-drew from: for a project step, `project.streams.step("tour_mode@2026")`, the model's name
-and the year.
+drew from: for a project step, `project.streams.step("tour_mode")`, the model's name.
 
 Reasons of 1 or more print with one decimal and smaller ones with two significant
 digits. Each is named after its coefficient, apart from:
@@ -125,9 +123,9 @@ digits. Each is named after its coefficient, apart from:
 `shares()` gives weighted shares by option, so micro and fractional runs give the
 same table.
 
-`log.skims` says which skims each model read in each run and year: the catalog
-year, the store folder and its digest, and any skim version a step wrote that
-year with its digest and iteration (see [the skims catalog](../skims.md)). It
+`log.skims` says which skims each model read in each run: the
+store folder and its digest, and any skim version a step wrote
+with its digest and iteration (see [the skims catalog](../skims.md)). It
 is saved next to the choices as `skims.parquet`.
 
 A [demand and supply loop](../models/loops.md) adds two tables: `log.loops`, one
@@ -140,24 +138,24 @@ origin-destination matrices the last assignment loaded. They are saved as
 
 `choicegraph run` writes each model step's choices and reasons to Parquet as soon as
 the step logs them, and keeps none of them in memory, so a run holds one step's
-choices at a time however many years it runs. They go under `--out` (or to a
+choices at a time however long it runs. They go under `--out` (or to a
 folder that is deleted when the run ends, without `--out`):
 
 ```text
-runs/base/log/choices/year=2026/iteration=0/model=tour_mode/part.parquet
-runs/base/log/reasons/year=2026/iteration=0/model=tour_mode/part.parquet
+runs/base/log/choices/iteration=0/model=tour_mode/part.parquet
+runs/base/log/reasons/iteration=0/model=tour_mode/part.parquet
 runs/base/log/models.json
 runs/base/log/skims.parquet, loops.parquet, demand.parquet
 ```
 
-`iteration` is the skim version the step read: 0 for the year's skims from the
-catalog, 1, 2, ... for versions a demand-supply loop wrote. When a model runs again
-in the same year, its new choices replace the earlier ones, so only the final
+`iteration` is the skim version the step read: 0 for the skims from the
+catalog, 1, 2, ... for versions a demand-supply loop wrote. When a model runs again,
+its new choices replace the earlier ones, so only the final
 iteration is kept; `ChoiceLog(keep_iterations=True)` keeps each iteration's choices
 beside the final one.
 
-`where(model=..., year=...)`, `view()` and `explain` read only the partitions they
-need, so explaining one model in one year of a long run reads that model and year
+`where(model=...)`, `view()` and `explain` read only the partitions they
+need, so explaining one model of a long run reads that model
 alone. A saved run, opened with `choicegraph.load`, reads the same way. In Python,
 `project.log.stream_to(folder)` streams a run the same way; without it the log stays
 in memory until `save`.
@@ -168,7 +166,7 @@ in memory until `save`.
 Designed, not built yet:
 
 - Models that run in rounds (scheduling, trip destination) record each round under
-  its own name in the same year.
+  its own name.
 - `explain` rebuilds the reasons of a chooser whose reasons were not kept, from the
   saved world, in place of storing them.
 :::

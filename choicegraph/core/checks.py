@@ -29,10 +29,10 @@ if TYPE_CHECKING:
 EXAMPLES = 5  # ids and values named per problem
 
 
-def check_inputs(world: World, year: int) -> None:
-    """Raise DataError with every problem in the tables as they stand in `year`.
+def check_inputs(world: World) -> None:
+    """Raise DataError with every problem in the tables as they stand.
     Checks of level warn never stop a run; on their own they are a warning."""
-    errors, notes = problems(world, year)
+    errors, notes = problems(world)
     if errors:
         raise DataError(_report(errors + [f"{n} (warning)" for n in notes]))
     if notes:
@@ -43,7 +43,7 @@ def _report(found: list[str]) -> str:
     return f"input checks found {len(found)} problem{'s' * (len(found) != 1)}:\n  " + "\n  ".join(found)
 
 
-def problems(world: World, year: int) -> tuple[list[str], list[str]]:
+def problems(world: World) -> tuple[list[str], list[str]]:
     """(errors, warnings), one line each."""
     snap, decl = world.snapshot(), world.decl
     errors: list[str] = []

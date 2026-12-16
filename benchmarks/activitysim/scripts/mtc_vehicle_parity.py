@@ -63,7 +63,7 @@ ours, theirs = [], []
 for seed, run in enumerate(RUNS):
     cg = Project(replace(ProjectDecl.load(MTC), seed=seed), data_dir=D, skim_store=S)
     cg.simulate()
-    ours.append(summary(cg.view("vehicles", 2025)))
+    ours.append(summary(cg.view("vehicles")))
     theirs.append(summary(activitysim(run)))
 o, t = np.array(ours), np.array(theirs)
 z = (o.mean(0) - t.mean(0)) / np.sqrt((o.var(0) + t.var(0)) / len(o) + 1e-12)

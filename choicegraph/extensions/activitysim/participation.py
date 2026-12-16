@@ -20,7 +20,7 @@ With force: true (ActivitySim's FORCE_PARTICIPATION), a tour whose party still d
 fit by then takes every candidate who could go, in place of an error.
 
 Afterwards the tour_participants rows are the participants, numbered 1.. by
-person within each tour (participant_num), and they last for the year. Each
+person within each tour (participant_num), and they last for the run. Each
 tour's person becomes participant 1, tours.number_of_participants counts them,
 and tours.participants links each tour to its participants' persons.
 """
@@ -70,7 +70,6 @@ def participation(step, model, compiled):
         compiled,
         data,
         choosers,
-        year=step.year,
         streams=step.project.streams,
         kind="micro",
         redraw=redraw,

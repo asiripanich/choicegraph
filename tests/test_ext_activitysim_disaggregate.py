@@ -77,7 +77,7 @@ import numpy as np
 import polars as pl
 from choicegraph.data import Skims
 
-def build(world, year, **_):
+def build(world, **_):
     d = np.array({dist})
     world.use_skims(Skims([11, 12, 13], {{("DIST", "MD"): d}}), "zones")
     world.add("zones", pl.DataFrame({{"zone_id": [11, 12, 13], "jobs": {jobs}, "shops": {shops}, "pop": {pop}}}))
@@ -151,8 +151,8 @@ def run_step(tmp_path, **kw):
     cg = choicegraph.open(make(tmp_path, **kw))
     pkg = cg.declarations.packages["activitysim"]
     step = pkg.steps[0]
-    pkg.function(step.target)(choicegraph.core.project.StepContext(cg, pkg, step, 2025, "micro"))
-    return cg, cg.view("households", 2025).sort("household_id")
+    pkg.function(step.target)(choicegraph.core.project.StepContext(cg, pkg, step, "micro"))
+    return cg, cg.view("households").sort("household_id")
 
 
 def test_each_household_takes_the_mean_over_the_made_up_persons_of_its_zone(tmp_path):
@@ -179,9 +179,9 @@ def test_origins_skip_zones_without_weight_and_the_rest_take_the_nearest(tmp_pat
 def test_origin_sample_draws_size_zones_by_weight(tmp_path):
     cg, _ = run_step(tmp_path, size=2, pop=(0, 3, 5))  # two zones with weight: both, whatever the draw
     pkg = cg.declarations.packages["activitysim"]
-    ctx = choicegraph.core.project.StepContext(cg, pkg, pkg.steps[0], 2025, "micro")
+    ctx = choicegraph.core.project.StepContext(cg, pkg, pkg.steps[0], "micro")
     dis = pkg.module("disaggregate")
-    zones = cg.view("zones", 2025)
+    zones = cg.view("zones")
     assert dis._origins(ctx, zones, "zone_id", {"size": 2, "weight": "pop"}, "x").tolist() == [12, 13]
     drawn = dis._origins(ctx, zones, "zone_id", {"size": 1, "weight": "pop"}, "x")
     assert drawn.tolist() in ([12], [13])
@@ -192,12 +192,12 @@ def test_destination_sample_draws_from_the_sample_model(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}))
     cg.world.link("persons.household", [1, 2], [1, 1])
-    full = cg.model("work_place", 2025, sample="all").logsums()
+    full = cg.model("work_place", sample="all").logsums()
     assert full["key"].to_list() == [1]  # the filter keeps the worker
     assert full["logsum"][0] == pytest.approx(work(1)[0])
-    sampled = cg.model("work_place", 2025, sample=2).logsums()  # two draws, with the sampling correction
+    sampled = cg.model("work_place", sample=2).logsums()  # two draws, with the sampling correction
     assert sampled["logsum"][0] != pytest.approx(full["logsum"][0])
-    assert cg.model("work_place", 2025, sample="run").logsums()["logsum"][0] == pytest.approx(
+    assert cg.model("work_place", sample="run").logsums()["logsum"][0] == pytest.approx(
         sampled["logsum"][0]
     )  # the spec's own size: 2
 
@@ -206,9 +206,9 @@ def test_a_destination_call_computes_the_sample_or_every_zone(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.world.add("persons", pl.DataFrame({"person_id": [1, 2], "works": [1, 0]}))
     cg.world.link("persons.household", [1, 2], [1, 1])
-    every = cg.model("work_place", 2025, sample="all").probabilities()
+    every = cg.model("work_place", sample="all").probabilities()
     assert every["prob"].sum() == pytest.approx(1.0) and every["alternative"].n_unique() > 2  # all zones
-    drawn = cg.model("work_place", 2025, sample=2)
+    drawn = cg.model("work_place", sample=2)
     assert drawn.probabilities()["prob"].sum() == pytest.approx(1.0)
     assert drawn.utilities().height == 2 and drawn.shares().height <= 2  # two draws, one chooser
 
@@ -216,7 +216,7 @@ def test_a_destination_call_computes_the_sample_or_every_zone(tmp_path):
 def test_logsums_errors(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     with pytest.raises(SpecError, match="needs the spec's sample"):
-        cg.model("shop_place", 2025, sample=3)
+        cg.model("shop_place", sample=3)
 
 
 @pytest.mark.parametrize(

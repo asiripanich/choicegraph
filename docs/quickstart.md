@@ -236,7 +236,7 @@ project.save("runs/mtc_loop")
 
 project.log.loops  # one row per iteration
 shares = project.log.where(model="tour_mode_choice").shares()
-modes = project.log.view("tour_mode_choice", year=2025)  # key, tour_mode, prob
+modes = project.log.view("tour_mode_choice")  # key, tour_mode, prob
 ```
 
 The smaller `examples/travel_loop` (about 2,600 workers in a synthetic city, a few

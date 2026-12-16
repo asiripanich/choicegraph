@@ -9,7 +9,7 @@ import polars as pl
 from choicegraph.data import DataError
 
 
-def read_links(world, year: int, path: str | Path, zones=None, centroids: tuple[int, int] | None = None) -> None:
+def read_links(world, path: str | Path, zones=None, centroids: tuple[int, int] | None = None) -> None:
     """Add a links file (Parquet or CSV, one row per direction of travel) to the links
     table, keeping the columns the project declares.
 

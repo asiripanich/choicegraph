@@ -12,7 +12,7 @@ sample:), and the Python modules it names (prepare: python, then:). For a python
 Not recorded: the entity declarations and constants (entities.yaml) and the input data; changed
 skims are warned about when the state is read (core.state).
 
-    run.json state.reads    {"<year>:<package>:<step label>": {"<file>": "<sha256>"}}  (saved steps only)
+    run.json state.reads    {"<package>:<step label>": {"<file>": "<sha256>"}}  (saved steps only)
     run.json state.steps    the run order up to the stop and the labels of the steps run in its package
 """
 
@@ -70,18 +70,18 @@ def reads_of(project: Project, step: StepDecl) -> list[Path]:
     return list(files)
 
 
-def _steps_run(project: Project) -> list[tuple[int, str, StepDecl]]:
-    """(year, package, step) for every step the project has run before its stop, each once."""
+def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
+    """(package, step) for every step the project has run before its stop, each once."""
     state = project._upto
     order = project.run_order()
     if state is None:
         return []
     k, at, _ = state
-    seen: dict[tuple[str, str], tuple[int, str, StepDecl]] = {}
-    for j, (year, name) in enumerate(order[: k + 1]):
+    seen: dict[tuple[str, str], tuple[str, StepDecl]] = {}
+    for j, name in enumerate(order[: k + 1]):
         steps = project.declarations.packages[name].steps
         for step in steps[: at if j == k else len(steps)]:
-            seen.setdefault((name, step.label), (year, name, step))
+            seen.setdefault((name, step.label), (name, step))
     return list(seen.values())
 
 
@@ -93,12 +93,12 @@ def record(project: Project) -> dict:
         return {}
     k, at, _ = state
     reads = {}
-    for year, name, step in _steps_run(project):
-        reads[f"{year}:{name}:{step.label}"] = {
+    for name, step in _steps_run(project):
+        reads[f"{name}:{step.label}"] = {
             _shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()
         }
-    labels = [s.label for s in project.declarations.packages[order[k][1]].steps[:at]]
-    return {"reads": reads, "steps": {"order": [list(o) for o in order[: k + 1]], "package": labels}}
+    labels = [s.label for s in project.declarations.packages[order[k]].steps[:at]]
+    return {"reads": reads, "steps": {"order": order[: k + 1], "package": labels}}
 
 
 def _shown(project: Project, path: Path) -> str:
@@ -114,14 +114,14 @@ def check(project: Project, saved: dict, folder: Path) -> None:
     are not those the checkpoint holds. Raises SpecError naming each file and step."""
     if not saved or "steps" not in saved:  # a checkpoint from before these were recorded
         return
-    order = [(int(y), p) for y, p in saved["steps"]["order"]]
+    order = list(saved["steps"]["order"])
     now = project.run_order()
     if now[: len(order)] != order:
         raise SpecError(
-            f"cannot resume {folder}: the run order changed; it was {[f'{p} {y}' for y, p in order]} "
-            f"and is {[f'{p} {y}' for y, p in now[: len(order)]]}. Run from the start, or put the run order back"
+            f"cannot resume {folder}: the run order changed; it was {order} and is {now[: len(order)]}. "
+            "Run from the start, or put the run order back"
         )
-    pkg = project.declarations.packages[order[-1][1]]
+    pkg = project.declarations.packages[order[-1]]
     first = [s.label for s in pkg.steps[: len(saved["steps"]["package"])]]
     if first != saved["steps"]["package"]:
         raise SpecError(
@@ -140,7 +140,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         lines = []
         for shown, hits in problems.items():
             what = hits[0][1]
-            steps = ", ".join(f"{k.split(':', 1)[1].replace(':', '.')} ({k.split(':')[0]})" for k, _ in hits[:3])
+            steps = ", ".join(k.replace(":", ".") for k, _ in hits[:3])
             more = f" and {len(hits) - 3} more" if len(hits) > 3 else ""
             lines.append(f"{shown} {what}, read by {steps}{more}")
         raise SpecError(

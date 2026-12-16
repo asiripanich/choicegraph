@@ -18,7 +18,7 @@ writes:  a table (tours: its rows, every column and every link it holds),
          or a skim (skims.CAR_TIME: the step writes it into a skim version)
 
 A column needs no declaration: a column the entity declares is stored, any other
-lasts the year (step.attach).
+lasts the run (step.attach).
 """
 
 from __future__ import annotations

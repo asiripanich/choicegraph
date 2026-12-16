@@ -368,7 +368,7 @@ class JointModel(ExtensionModel):
 
 
 def run_joint(
-    model: JointModel, compiled, ctx, members: pl.DataFrame, *, year: int, streams: RandomStreams, kind: str = "micro"
+    model: JointModel, compiled, ctx, members: pl.DataFrame, *, streams: RandomStreams, kind: str = "micro"
 ) -> ChoiceResult:
     """Every group's members choose together; one logged row per member, keyed by member,
     with the member's marginal probability of its alternative and the group's logsum."""
@@ -397,7 +397,7 @@ def run_joint(
         )
     bound = compiled.bind(ctx, members)
     eet = METHOD.get() == "eet"
-    chosen, groups = bound.choose(streams.step(f"{sp.name}@{year}"), METHOD.get())
+    chosen, groups = bound.choose(streams.step_at(sp.name), METHOD.get())
     P = bound.member_probabilities()
     t = (
         chosen.select(sp.member, sp.group, pl.col(sp.name).alias("_member_alt"), *(["margin"] if eet else []))

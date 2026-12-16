@@ -53,7 +53,7 @@ def cdap(step, model, compiled):
     # cdap_rank breaks a tie (equal age and type) by position, so fix the position by key:
     # the same households then rank the same whatever order their persons were read in.
     members = members.sort(key)
-    u = step.project.streams.step(f"{sp.name}.rank@{step.year}").uniform(members[key].to_numpy())[:, 0]
+    u = step.project.streams.step_at(f"{sp.name}.rank").uniform(members[key].to_numpy())[:, 0]
     rank = cdap_rank(
         members[sp.group].to_numpy(),
         members[sp.member_type].to_numpy(),
@@ -65,7 +65,7 @@ def cdap(step, model, compiled):
     )
     members = members.with_columns(pl.Series(sp.order, rank))
     data = step.snapshot.context(model.choosers, choosers=members, table=step.table)
-    result = run_joint(model, compiled, data, members, year=step.year, streams=step.project.streams, kind=step.mode)
+    result = run_joint(model, compiled, data, members, streams=step.project.streams, kind=step.mode)
     if sp.option is not None:
         _store_option(step, model, result.groups, where)
     return result

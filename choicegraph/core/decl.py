@@ -121,7 +121,7 @@ class LoopDecl:
     last: int  # index of its last step
     max_iterations: int
     demand_change: float | None = None  # until: {demand_change: 0.01}; None runs every iteration
-    keep_versions: int | None = 2  # skim versions kept per year; None keeps every one
+    keep_versions: int | None = 2  # skim versions kept; None keeps every one
     average: str = "msa"  # how od_matrices inside it are averaged between iterations
     description: str = ""
 

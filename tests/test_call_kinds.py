@@ -19,9 +19,9 @@ CITY = Path(__file__).resolve().parent / "data" / "city"
 WITH = "{shadow_pricing: {method: %s, max_iterations: 8}}"
 
 
-def worst(call, cg, model, year=2025):
+def worst(call, cg, model):
     """The largest gap between the call's probabilities and the logged ones."""
-    logged = cg.log.labelled(cg.log.choices(model, year)).with_columns(pl.col("label").cast(pl.String))
+    logged = cg.log.labelled(cg.log.choices(model)).with_columns(pl.col("label").cast(pl.String))
     got = call.probabilities().with_columns(pl.col("alternative").cast(pl.String))
     got = got.join(logged, left_on=["key", "alternative"], right_on=["key", "label"])
     assert got.height == logged.height
@@ -44,7 +44,7 @@ def test_the_prices_can_be_left_out_or_given(tmp_path):
     priced = cg.model("workplace_location", sample="run")
     bare = cg.model("workplace_location", sample="run", shadow=None)
     assert not priced.shares().equals(bare.shares())
-    own = cg.results[(2025, "workplace_location")].shadow
+    own = cg.results["workplace_location"].shadow
     zeros = ShadowPrices.zeros([1, 2, 3, 4, 5], segments=("1", "2"))
     again = cg.model("workplace_location", sample="run", shadow=zeros)
     assert np.allclose(again.shares()["share"], bare.shares()["share"], rtol=0, atol=1e-12)  # prices of zero are none
@@ -66,7 +66,7 @@ def test_a_live_project_before_the_step_has_no_prices_and_says_so(tmp_path):
     cg.run_until("workplace_location")
     call = cg.model("workplace_location", sample="run")
     assert call.probabilities().height > 0
-    assert any("has none for 2025 yet" in w for w in call.warnings)
+    assert any("has none yet" in w for w in call.warnings)
 
 
 def test_simulation_prices_are_computed_with_a_note(tmp_path):
@@ -105,8 +105,8 @@ def test_results_keep_no_rows_once_they_are_logged(tmp_path):
     cg = choicegraph.open(make_location(tmp_path, WITH % "ctramp"))
     cg.simulate()
     assert cg.results
-    for (year, model), kept in cg.results.items():
-        assert kept.rows == cg.log.choices(model, year).height
+    for model, kept in cg.results.items():
+        assert kept.rows == cg.log.choices(model).height
         for name in ("keys", "options", "prob", "logsum", "weight", "reasons"):
             assert not hasattr(kept, name)  # a wrong read fails loudly
-    assert cg.results[(2025, "workplace_location")].shadow.height == 10
+    assert cg.results["workplace_location"].shadow.height == 10

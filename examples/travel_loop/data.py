@@ -54,7 +54,7 @@ def _skims(dist):
     return Skims(ZONES, mats)
 
 
-def build(world, year: int, *, packages=None, households: int = 1500, segment_size: int = 1, seed: int = 7) -> None:
+def build(world, *, packages=None, households: int = 1500, segment_size: int = 1, seed: int = 7) -> None:
     rng = np.random.default_rng(seed)
     decl = world.decl
 

@@ -131,11 +131,11 @@ def run_skipping(tmp_path, limit):
 
 def test_skipped_households_leave_every_table_and_are_written_out(tmp_path):
     cg = run_skipping(tmp_path, 2)
-    assert sorted(cg.view("tours", 2025)["tour_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
-    assert sorted(cg.view("households", 2025)["hh_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
-    assert sorted(cg.view("persons", 2025)["person_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    assert sorted(cg.view("tours")["tour_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    assert sorted(cg.view("households")["hh_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
+    assert sorted(cg.view("persons")["person_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
     # the second step ran without them, and nobody's choice was made for them
-    assert cg.log.choices("choose", 2025).height == 8 and cg.log.choices("after", 2025).height == 8
+    assert cg.log.choices("choose").height == 8 and cg.log.choices("after").height == 8
     out = pl.read_parquet(cg.run_dir / "skipped_households.parquet").sort("household")
     assert out["household"].to_list() == [3, 7] and set(out["model"]) == {"choose"}
     assert out["chooser"].to_list() == [3, 7]
@@ -186,11 +186,11 @@ def test_chunks_and_loops_keep_the_households_out(tmp_path):
     # one chooser to a chunk: the second bad household is found in a later chunk
     cg = choicegraph.open(make(tmp_path / "a", "skip_failed_households: 2\nchunk_mb: 0.0001\n"))
     cg.simulate()
-    assert cg.skip.skipped == 2 and cg.view("tours", 2025).height == 8
+    assert cg.skip.skipped == 2 and cg.view("tours").height == 8
     with pytest.raises(NoAlternative, match="over skip_failed_households: 1"):
         choicegraph.open(make(tmp_path / "b", "skip_failed_households: 1\nchunk_mb: 0.0001\n")).simulate()
     # a loop starts its second iteration from the tables before the loop: the households stay out
     cg = choicegraph.open(make(tmp_path / "c", "skip_failed_households: 2\n", loop=True))
     cg.simulate()
-    assert cg.skip.skipped == 2 and cg.view("tours", 2025).height == 8
-    assert cg.log.choices("after", 2025).height == 8
+    assert cg.skip.skipped == 2 and cg.view("tours").height == 8
+    assert cg.log.choices("after").height == 8

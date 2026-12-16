@@ -73,7 +73,7 @@ steps:
   - use: activitysim.transit_pass_ownership
     spec: models/transit_pass_ownership.yaml
   - python: vehicles.initialize_vehicles
-    description: one vehicle per car each household owns, for the year
+    description: one vehicle per car each household owns, for the run
     reads: [households]
     writes: [vehicles]
   - use: activitysim.vehicle_type_choice
@@ -108,7 +108,7 @@ steps:
     spec: models/mandatory_tour_scheduling_univ.yaml
   - stage: School escorting
     python: escorting.participants
-    description: the children to escort to school and the adults who could take them, for the year
+    description: the children to escort to school and the adults who could take them, for the run
     reads: [persons]
     writes: [households.child1, households.child2, households.child3, households.chauf1, households.chauf2]
   - use: activitysim.school_escorting_outbound

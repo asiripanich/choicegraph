@@ -34,7 +34,7 @@ coefficients: coef.csv
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({"hh_id": [1, 2, 3, 4, 5, 6], "region": [1, 1, 1, 2, 2, 2]}))
     world.add("persons", pl.DataFrame({
         "person_id": [10, 11, 12, 13, 14, 15, 16, 17, 18],
@@ -93,7 +93,7 @@ def test_proposers_get_their_best_stable_partner():
 
 def test_match_pairs_each_person_once_never_within_a_household(tmp_path):
     cg = choicegraph.open(make(tmp_path))
-    cg.run("demo", 2025)
+    cg.run("demo")
     log = cg.log.frame.filter(pl.col("model") == "partner_match")
     women, men = log["key"].to_list(), log["option"].to_list()
     assert len(set(women)) == len(women) and len(set(men)) == len(men)
@@ -110,7 +110,7 @@ def test_matches_are_reproducible_and_close_in_age(tmp_path):
     a = choicegraph.open(make(tmp_path / "a", coef="age_gap,-5.0\n"))
     b = choicegraph.open(make(tmp_path / "b", coef="age_gap,-5.0\n"))
     for cg in (a, b):
-        cg.run("demo", 2025)
+        cg.run("demo")
     fa, fb = (cg.log.frame.filter(pl.col("model") == "partner_match").sort("key") for cg in (a, b))
     assert fa["option"].to_list() == fb["option"].to_list()
     # with a strong age term each woman pairs with the man nearest her age outside her household
@@ -119,7 +119,7 @@ def test_matches_are_reproducible_and_close_in_age(tmp_path):
 
 def test_by_splits_the_market(tmp_path):
     cg = choicegraph.open(make(tmp_path, match="{by: [region]}"))
-    cg.run("demo", 2025)
+    cg.run("demo")
     log = cg.log.frame.filter(pl.col("model") == "partner_match")
     persons = cg.world.snapshot().table("persons")
     region = dict(zip(persons["person_id"], persons["region"]))
@@ -129,7 +129,7 @@ def test_by_splits_the_market(tmp_path):
 def test_reply_is_the_other_sides_utility(tmp_path):
     # the women want the man nearest their age; the men, written as reply:, want the youngest woman
     cg = choicegraph.open(make(tmp_path, match="{reply: [p.younger * age]}", coef="age_gap,-5.0\nyounger,-5.0\n"))
-    cg.run("demo", 2025)
+    cg.run("demo")
     log = cg.log.frame.filter(pl.col("model") == "partner_match")
     # man 15 (30) is first choice of women 10 (25) and 14 (30), and keeps the younger one
     assert dict(zip(log["key"], log["option"])) == {10: 15, 12: 13, 14: 17}
@@ -140,4 +140,4 @@ def test_match_and_capacity_do_not_go_together(tmp_path):
     path = root / "packages" / "demo" / "models" / "partner_match.yaml"
     path.write_text(path.read_text() + "capacity: {supply: seeking}\n")
     with pytest.raises(SpecError, match="don't go together"):
-        choicegraph.open(root).run("demo", 2025)
+        choicegraph.open(root).run("demo")

@@ -50,7 +50,7 @@ def project(tmp_path, households=(), persons=(), homes=(1, 1, 2), entities=ENTIT
     (tmp_path / "data.py").write_text(
         f"""import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     world.add("households", pl.DataFrame({hh!r}, strict=False))
     world.add("persons", pl.DataFrame({people!r}, strict=False))
     world.link("persons.household", {people["person_id"]!r}, {list(homes)!r})
@@ -68,7 +68,7 @@ def report(tmp_path, **kw):
 def test_good_inputs_pass_and_are_left_as_they_are(tmp_path, recwarn):
     cg = choicegraph.open(project(tmp_path))
     assert not recwarn.list
-    assert cg.view("households", 2025)["income"].dtype == pl.Int64  # whole numbers will do for a float
+    assert cg.view("households")["income"].dtype == pl.Int64  # whole numbers will do for a float
 
 
 def test_one_report_lists_every_problem(tmp_path):

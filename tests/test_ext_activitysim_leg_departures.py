@@ -67,7 +67,7 @@ utilities:
 DATA = """
 import polars as pl
 
-def build(world, year, **_):
+def build(world, **_):
     alts = [(o, i) for o in range(10) for i in range(10)]
     world.add("schedule_alts", pl.DataFrame({"alt": list(range(len(alts))),
         "outbound_duration": [a[0] for a in alts], "inbound_duration": [a[1] for a in alts]}))
@@ -130,8 +130,8 @@ def test_both_stages_give_every_trip_an_hour_in_its_tours_legs(tmp_path):
     for seed in range(4):
         cg = choicegraph.open(make(tmp_path / str(seed), seed=seed))
         cg.simulate()
-        tours = {r["tour_id"]: r for r in cg.view("tours", 2025).iter_rows(named=True)}
-        d = dict(cg.view("trips", 2025).select("trip_id", "depart").iter_rows())
+        tours = {r["tour_id"]: r for r in cg.view("tours").iter_rows(named=True)}
+        d = dict(cg.view("trips").select("trip_id", "depart").iter_rows())
         ob, ib = tours[1]["outbound_duration"], tours[1]["inbound_duration"]
         assert ob + ib <= 8 and tours[2]["leg_schedule"] is None
         assert d[11] == 8 and d[12] <= d[13] == 8 + ob  # out: the tour's start, then the stops
@@ -156,6 +156,6 @@ def test_each_leg_splits_its_hours_as_the_spec_computes_them(tmp_path):
     for sign, late in (("10", True), ("-10", False)):
         cg = choicegraph.open(make(tmp_path / sign, tdc=TDC.replace("0 * alt", f"{sign} * alt")))
         cg.simulate()
-        ob = cg.view("tours", 2025).filter(pl.col("tour_id") == 1)["outbound_duration"][0]
-        d = dict(cg.view("trips", 2025).select("trip_id", "depart").iter_rows())
+        ob = cg.view("tours").filter(pl.col("tour_id") == 1)["outbound_duration"][0]
+        d = dict(cg.view("trips").select("trip_id", "depart").iter_rows())
         assert d[12] == (8 + ob if late else 8)

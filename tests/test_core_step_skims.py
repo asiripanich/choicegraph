@@ -41,8 +41,8 @@ def project(tmp_path, name="dist", declared="[dist]", target="far_tours"):
 
 def test_declared_skim_is_read(tmp_path):
     cg = choicegraph.open(project(tmp_path), households=200)
-    cg.run("travel", 2025)
-    far = cg.view("tours", 2025)["far"]
+    cg.run("travel")
+    far = cg.view("tours")["far"]
     assert far.null_count() == 0 and far.dtype == pl.Boolean
     g = describe(project(tmp_path / "b"))
     assert not g.problems
@@ -55,7 +55,7 @@ def test_undeclared_skim_stops_the_step_and_lint_names_it(tmp_path):
     assert any("reads skim 'dist'" in p for p in g.problems)
     cg = choicegraph.open(proj, households=200)
     with pytest.raises(DataError, match="without declaring it"):
-        cg.run("travel", 2025)
+        cg.run("travel")
 
 
 def test_world_skims_are_closed_to_steps(tmp_path):
@@ -63,12 +63,12 @@ def test_world_skims_are_closed_to_steps(tmp_path):
     assert any("through the world" in p for p in describe(proj).problems)
     cg = choicegraph.open(proj, households=200)
     with pytest.raises(DataError, match="step.skims"):
-        cg.run("travel", 2025)
+        cg.run("travel")
 
 
 def test_models_still_read_skims_through_their_specs(tmp_path):
     cg = choicegraph.open(project(tmp_path), households=200)
-    cg.run("travel", 2025)
+    cg.run("travel")
     assert np.isfinite(cg.log.frame["logsum"].to_numpy()).all()
 
 

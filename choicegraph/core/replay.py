@@ -6,8 +6,8 @@ loop (core.rounds.run_rounds) on a copy of the windows and chains, and a tap (co
 each round's bound model to the call, which reads utilities, probabilities or shares off it and lets it go.
 The project's windows, chains, tables and choice log are never touched.
 
-The step must have run, so that the log holds its choices. The year's windows then hold every step's
-choices, so they are first set back to what the earlier steps of the year left (their logged choices put in an
+The step must have run, so that the log holds its choices. The windows then hold every step's
+choices, so they are first set back to what the earlier steps left (their logged choices put in an
 empty timetable), and each round applies the logged choice in place of a draw. A call with other coefficients
 then computes utilities for the run's own history, which is what calibrating one model needs. A project stopped before the step
 (run_until) has no choices to replay and is refused; drawing the earlier rounds on scratch state was left out.
@@ -46,24 +46,24 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     """make(bound) for each round's (or chunk's) bound model, in the order the rounds run."""
     from .project import StepContext  # here to avoid an import cycle
 
-    p, model, step, year = call.project, call.spec, call.step, call.year
-    ctx = StepContext(p, call.package, step, year, "micro")
+    p, model, step = call.project, call.spec, call.step
+    ctx = StepContext(p, call.package, step, "micro")
     snap = p.world.snapshot()
     data, rows, _ = call._prepared
     if call._logged is None:
         raise DataError(
             f"{model.name}: a model that chooses in rounds has its utilities computed on the choices the run logged for the rounds "
-            f"before, and this project has none for {year}. Run it past the step, or open a finished run with "
+            f"before, and this project has none. Run it past the step, or open a finished run with "
             f"choicegraph.load(folder); a call on a project stopped before the step is not supported"
         )
     seq = _seq(model)
     if seq.timetable is None:
         return _replay_plain(call, ctx, make)
     timetables, chains = dict(p._timetables), dict(p._chains)
-    key = (year, owner_link(model, p.declarations).target, model.alternatives_from)
+    key = (owner_link(model, p.declarations).target, model.alternatives_from)
     if key in timetables and not seq.inside:
         timetables[key] = timetables[key].fork()  # scratch windows; the project's stay as they are
-    chain_key = (year, model.choosers, seq.previous_by, model.alternatives_from)
+    chain_key = (model.choosers, seq.previous_by, model.alternatives_from)
     chains[chain_key] = chains[chain_key].copy() if chain_key in chains else Chain()
     data, tt, alts, members, last = p._round_setup(model, snap, data, ctx, timetables, chains)
     if tt is p._timetables.get(key):  # cannot happen (forked above); a guard for what shares state
@@ -81,7 +81,6 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
             rows,
             tt,
             alts,
-            year=year,
             streams=p.streams,
             members=members,
             last=last,
@@ -104,39 +103,37 @@ def _replay_plain(call: ModelCall, ctx, make: Callable[[Any], Any]) -> list:
 
 def _unkeep(call: ModelCall, keep) -> None:
     """Empty the kept columns of the rows the step chose for, so a round's prepare: sees only the rounds before it."""
-    p, model, year = call.project, call.spec, call.year
+    p, model = call.project, call.spec
     e = p.declarations.entities[model.choosers]
     keys = _logged(call)["key"]
-    now = p.view(model.choosers, year)
+    now = p.view(model.choosers)
     stored = [c for c in keep if c in e.attrs]
     if stored:
         alive = now.filter(pl.col(e.key).is_in(keys.implode())).select(e.key)
         empty = alive.with_columns(*(pl.lit(None, dtype=now.schema[c]).alias(c) for c in stored))
         if empty.height:
             p.world.update(model.choosers, empty)
-    have = p._extra.get((year, model.choosers))
+    have = p._extra.get(model.choosers)
     rest = [c for c in keep if c not in e.attrs and have is not None and c in have.columns]
     if have is not None and rest:
         hit = pl.col(e.key).is_in(keys.implode())
         cols = (pl.when(hit).then(None).otherwise(pl.col(c)).alias(c) for c in rest)
-        p._extra[(year, model.choosers)] = have.with_columns(*cols)
+        p._extra[model.choosers] = have.with_columns(*cols)
 
 
 def _logged(call: ModelCall) -> pl.DataFrame:
-    """key, option of the model's choices in this run and year."""
+    """key, option of the model's choices in this run."""
     p = call.project
-    got = p.log.choices(call.spec.name, call.year).filter(pl.col("run") == p.run_id)
+    got = p.log.choices(call.spec.name).filter(pl.col("run") == p.run_id)
     return got.select("key", "option")
 
 
 def _earlier(call: ModelCall, same: Callable[[ChoiceModel], bool]) -> list:
-    """The models of steps that ran before this one in its year, in run order, for which `same` is true:
+    """The models of steps that ran before this one, in run order, for which `same` is true:
     [(model, logged choices)], those with choices in the log."""
-    p, year = call.project, call.year
+    p = call.project
     found: list = []
-    for y, name in p.run_order():
-        if y != year:
-            continue
+    for name in p.run_order():
         pkg = p.declarations.packages[name]
         for step in pkg.steps:
             if pkg is call.package and step is call.step:
@@ -146,14 +143,14 @@ def _earlier(call: ModelCall, same: Callable[[ChoiceModel], bool]) -> list:
             model, _ = p.compiled(step)
             if isinstance(model, ChoiceModel) and model.sequence is not None and same(model):
                 if model.name in p.log.models:
-                    got = p.log.choices(model.name, year).filter(pl.col("run") == p.run_id)
+                    got = p.log.choices(model.name).filter(pl.col("run") == p.run_id)
                     if got.height:
                         found.append((model, got.select("key", "option")))
     return found
 
 
 def _rewind(call: ModelCall, tt, last: Chain, members, snap, ctx) -> None:
-    """Set the windows and chains back to what the steps of the year before this one left."""
+    """Set the windows and chains back to what the steps before this one left."""
     p, model = call.project, call.spec
     seq = _seq(model)
     link = owner_link(model, p.declarations)

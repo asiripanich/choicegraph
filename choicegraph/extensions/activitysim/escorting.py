@@ -21,8 +21,7 @@ participants, as ActivitySim's determine_escorting_participants, for each househ
   100 * ptype + 10 * (1 for a man, 2 for a woman) + 1 if over 25, highest first (then by
   person id), linked as households.chauf1, chauf2.
 
-Only households with a child to escort get links. The links last for the year, since
-next year's tours and day patterns pick them again. The person columns read are the
+Only households with a child to escort get links. The links last for the run. The person columns read are the
 project's: is_student, age, cdap_activity, ptype and sex.
 
 tours makes the escort_bundles rows from the outbound_cond and inbound choices: the
