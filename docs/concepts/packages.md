@@ -5,12 +5,12 @@
 A project folder holds `project.yaml` and one folder per package:
 
 ```yaml
-name: travel_loop
-packages: [travel]
+name: mtc_loop
+packages: [mtc, aequilibrae, activitysim]
 base_year: 2025
-seed: 42
-data: data.py:build
-run: [travel]             # the packages a run runs, in order
+seed: 0
+data: inputs.py:build
+run: [mtc, aequilibrae, activitysim]   # the packages a run runs, in order
 ```
 
 `run:` is a plain list of the packages to run, in order. `choicegraph run` runs them for

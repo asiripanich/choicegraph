@@ -54,7 +54,9 @@ column per alternative), and
 to a given model (kept, so each seed runs once).
 A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
-Try the CLI on `examples/travel_loop`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
+Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
+Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
+`tests/citydata.py`), never `examples/` and never a download. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
 ## Map
 
@@ -71,9 +73,8 @@ choicegraph/extensions/activitysim/projects/mwcog/   # starter project on protot
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
-examples/                                            # the example projects: travel_loop and mtc_loop
+examples/                                            # the example project: mtc_loop, the one the README, the docs and the quickstart lead with
 examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop (needs data and a download; the docs quickstart runs it)
-examples/travel_loop/                                # one year of travel with a demand and supply loop; the docs lead with it
 scripts/                                             # repository tooling, such as update_agents_md.py
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
 tests/data/city/                                     # the one-year test city: travel, land use and housing on synthetic data; tests copy it

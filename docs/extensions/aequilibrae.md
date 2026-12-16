@@ -50,7 +50,7 @@ The project lists `aequilibrae` among its packages and calls the extension from 
 function of its own:
 
 ```python
-# packages/travel/supply.py
+# packages/activitysim/supply.py
 from choicegraph.extensions.aequilibrae import assign_roads
 
 
@@ -59,7 +59,7 @@ def assign(step):
 ```
 
 ```yaml
-# the last step of the loop in packages/travel/package.yaml
+# the last step of the loop in packages/activitysim/package.yaml
 - python: supply.assign
   reads: [links, od_matrices.demand]
   writes: [skims.CAR_TIME, skims.CAR_DIST]

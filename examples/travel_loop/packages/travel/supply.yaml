@@ -1,3 +1,0 @@
-# What od_matrices sums: one matrix per class and period, in vehicles.
-classes:
-  car: {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}}

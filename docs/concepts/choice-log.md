@@ -95,12 +95,15 @@ household, its persons and their tours, through the links as of each choice's ye
 When a query covers ten choices or fewer, `explain` lists each one with the option it
 chose and its probability, and for one choice it says so in the first line:
 
-```{literalinclude} ../_generated/showcase/explain-household.txt
+```{literalinclude} ../mtc_loop_output/explain-household.txt
 :language: console
 ```
 
-```{literalinclude} ../_generated/showcase/explain-tour.txt
-:language: console
+For a single tour the line reads, for example:
+
+```console
+$ choicegraph explain runs/mtc_loop tour_mode_choice --where key=72220001
+tour_id 72220001 chose DRIVEALONEFREE (p 0.267); top reasons: ...
 ```
 
 A choice made with error terms (`method: eet`) also says how far ahead of the runner-up

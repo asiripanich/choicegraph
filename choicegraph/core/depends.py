@@ -1,6 +1,6 @@
 """Which steps depend on which: the arrows of the interactive graph.
 
-    g = describe("examples/travel_loop")
+    g = describe("examples/mtc_loop")
     for d in g.depends: print(d.src, "->", d.dst, d.columns)
 
 While `describe` checks a project's names it notes what each step reads and writes as

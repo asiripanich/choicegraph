@@ -1,4 +1,0 @@
-# What every run reports, written to summaries/<name>.csv beside the choice log.
-summaries:
-  mode_share: {from: tours, share_of: tour_mode}
-  mode_share_by_income: {from: tours, share_of: tour_mode, within: [income_group]}

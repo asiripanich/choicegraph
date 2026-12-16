@@ -46,3 +46,14 @@ def accessibility(step):
     out = zones.join(by_zone.select(pl.col("dest_zone").alias("key"), "value"), on="key", how="left")
     out = out.with_columns(pl.col("value").fill_null(out["value"].min()), purpose=pl.lit("work"))
     step.publish("travel.logsum", out)
+
+
+def assign(step):
+    """A stand-in for a road assignment: driving to a zone takes 6 minutes, and 0.3
+    more for each car arriving there in the period. A real project assigns the
+    matrices to its road network here."""
+    demand = step.matrices("demand")  # inside a loop: the average over the iterations so far
+    with step.write_skims() as w:
+        for cls, period in demand.keys():
+            trips = demand.dense((cls, period))
+            w.add("car_time", period, np.broadcast_to(6 + 0.3 * trips.sum(axis=0), trips.shape))

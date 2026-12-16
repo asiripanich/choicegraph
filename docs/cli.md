@@ -21,12 +21,13 @@ $ choicegraph --help
 :file: _generated/showcase/workflow.html
 ```
 
-The output shown for `examples/travel_loop` on this page is made when the docs are built, by
-running the command.
+The output on this page is from `examples/mtc_loop`, the MTC example. What needs no data
+(`lint`, `graph`, `coefficients`) the docs build runs itself; what needs a run is captured
+from one (`docs/capture_mtc_loop.py` makes it again).
 
 ## lint
 
-```{literalinclude} _generated/showcase/lint.txt
+```{literalinclude} mtc_loop_output/lint.txt
 :language: console
 ```
 
@@ -43,8 +44,8 @@ Each problem starts with the file and line it points at, so an editor or termina
 can jump there:
 
 ```console
-$ choicegraph lint examples/travel_loop
-travel_loop: 2 problems
+$ choicegraph lint my_project
+my_project: 2 problems
   - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log
   - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set
 ```
@@ -65,11 +66,11 @@ overrides.
 ## graph
 
 ```console
-$ choicegraph graph examples/travel_loop                    # Mermaid text to stdout
-$ choicegraph graph examples/travel_loop -o travel_loop.html   # an interactive page to explore
-$ choicegraph graph examples/travel_loop -o travel_loop.svg    # also .dot, .json, .mmd, .md
-$ choicegraph graph examples/travel_loop --packages travel -o travel.svg
-$ choicegraph graph examples/travel_loop --io -o travel_loop-io.svg
+$ choicegraph graph examples/mtc_loop                    # Mermaid text to stdout
+$ choicegraph graph examples/mtc_loop -o mtc_loop.html   # an interactive page to explore
+$ choicegraph graph examples/mtc_loop -o mtc_loop.svg    # also .dot, .json, .mmd, .md
+$ choicegraph graph examples/mtc_loop --packages mtc -o mtc.svg
+$ choicegraph graph examples/mtc_loop --io -o mtc_loop-io.svg
 ```
 
 The format follows the file's extension, or `--format`. No format needs Graphviz or a
@@ -79,7 +80,7 @@ network: the SVG layout is built in, and the HTML page carries the library that 
 ### The interactive page
 
 `-o page.html` writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/travel-loop.html">Open the one for <code>examples/travel_loop</code></a>.
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_loop</code></a>.
 
 An arrow says the second step reads what the first writes; hover over it for the
 columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
@@ -99,16 +100,10 @@ the columns it is given has no arrow.
 
 The graph runs left to right in a wide window and top to bottom in a narrow one.
 
-```{image} _generated/graphs/travel-loop-io.svg
-:alt: The examples/travel_loop project: inputs on the left, one lane per package with steps numbered in run order, entities on the right
-:width: 100%
-```
-
-*`examples/travel_loop` as an SVG, with `--io`.*
-
 ### Reading the SVG
 
-Left to right: inputs (skims, published measures), one lane per package with its
+The SVG is for projects of a few steps; a project of 47 steps such as the MTC example is
+easier to read in the interactive page. Left to right: inputs (skims, published measures), one lane per package with its
 steps numbered in run order, then the entities with link arcs between them.
 
 | box | is |
@@ -162,7 +157,7 @@ and load it.
 
 ## run
 
-```{literalinclude} _generated/showcase/run.txt
+```{literalinclude} mtc_loop_output/run-short.txt
 :language: console
 ```
 
@@ -182,12 +177,9 @@ and load it.
 | `--option outputs.saved_run=false` | leave the world and the choice log out of `--out`, to save disk |
 | `-q` | no row per step, only the start and the result |
 
-With `--out` the folder holds the world, the choice log and each package's
-[summaries](models/summaries.md) as `summaries/<name>.csv`:
-
-```{literalinclude} _generated/showcase/run-folder.txt
-:language: text
-```
+With `--out` the folder holds `world/` (the tables), `log/` (the choice log), `state/`,
+`run.json`, `steps.csv` and each package's [summaries](models/summaries.md) as
+`summaries/<name>.csv`.
 
 Each step prints one row when it ends: the time of day, its number in the package, how long
 it took, the choice rows it logged, the memory held, and `engine`: what computed the
@@ -209,11 +201,7 @@ with how far demand moved.
   too small to need a kernel.
 
 With `--out`, the same rows go to `steps.csv`, `-q` or not, so you can compare time and
-memory between scenarios:
-
-```{literalinclude} _generated/showcase/steps.txt
-:language: text
-```
+memory between scenarios.
 
 A Python script that calls `cg.run()` prints nothing by default. To see the same rows, turn
 on Python's logging first (`cg.progress.frame()` holds them as a table either way):
@@ -232,24 +220,14 @@ choices to disk as it goes, so memory holds one step's choices at a time (see
 
 The choices of one household, each with its probability:
 
-```{literalinclude} _generated/showcase/explain-household.txt
+```{literalinclude} mtc_loop_output/explain-household.txt
 :language: console
 ```
 
-Why the choosers of one option chose it:
+Why the choosers of one option chose it (`--where option=WALK`), and shares instead of reasons:
 
-```{literalinclude} _generated/showcase/explain-option.txt
+```{literalinclude} mtc_loop_output/explain-shares.txt
 :language: console
-```
-
-Shares instead of reasons:
-
-```{literalinclude} _generated/showcase/explain-shares.txt
-:language: console
-```
-
-```{raw} html
-:file: _generated/showcase/mode-shares.html
 ```
 
 | option | meaning |
@@ -263,10 +241,10 @@ Shares instead of reasons:
 
 Whether the draws agree with the probabilities is `--shares --analytic`, which computes utilities for the
 model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
-and compares, by group:
+and compares, by group (`--by` names a chooser column):
 
-```{literalinclude} _generated/showcase/explain-analytic.txt
-:language: console
+```console
+$ choicegraph explain runs/mtc_loop tour_mode_choice --shares --analytic
 ```
 
 `z` is the difference in shares over the spread chance alone gives a run that draws one
@@ -320,7 +298,7 @@ in. `--width N` sets how many characters of each term or expression are printed.
 ## tables
 
 ```console
-$ choicegraph tables examples/travel_loop --out tables.md
+$ choicegraph tables examples/mtc_loop --out tables.md
 ```
 
 Writes a Markdown section for each table, from what
@@ -331,9 +309,9 @@ columns and checks. Without `--out` the text goes to the terminal.
 ## schema
 
 ```console
-$ choicegraph schema examples/travel_loop --vscode
-wrote 6 schemas to examples/travel_loop/.choicegraph/schemas
-set yaml.schemas in examples/travel_loop/.vscode/settings.json
+$ choicegraph schema examples/mtc_loop --vscode
+wrote 6 schemas to examples/mtc_loop/.choicegraph/schemas
+set yaml.schemas in examples/mtc_loop/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
