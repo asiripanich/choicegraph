@@ -112,10 +112,11 @@ def format_runs(rows: list[dict]) -> str:
     """The table `choicegraph runs` prints."""
 
     def size(n: int) -> str:
+        x = float(n)
         for unit in ("B", "KB", "MB", "GB"):
-            if n < 1000 or unit == "GB":
-                return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
-            n /= 1000
+            if x < 1000 or unit == "GB":
+                return f"{x:.0f} {unit}" if unit == "B" else f"{x:.1f} {unit}"
+            x /= 1000
         return ""
 
     table = [["name", "status", "started", "seconds", "peak GB", "households", "scenario", "seed", "disk"]]
