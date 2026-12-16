@@ -71,13 +71,10 @@ def od(step, model, compiled):
     if not origins.size:
         raise SpecError(f"{where}: no zone has {opts['origins']} set, so no tour can start anywhere")
 
-    choosers = step.choosers(model)
-    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
-    choosers = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
-    if not choosers.height:
-        return None
-    O, J = len(origins), data.table("zones").height
-    alt_ids = np.asarray(data.table("zones")[zkey].to_numpy())
+    prepared = step.prepare(model)
+    J = zones.height
+    alt_ids = np.asarray(zones[zkey].to_numpy())
+    O = len(origins)
     pair_keys = _pair_keys(np.repeat(origins, J), np.tile(alt_ids, O), where) if METHOD.get() == "eet" else None
     sample_draws = step.project.streams.step(f"{model.name}.sample") if spec.sample else None
     draws = step.project.streams.step(f"{model.name}")
@@ -88,10 +85,27 @@ def od(step, model, compiled):
         )
     # a tour's utilities are one row of every origin and destination pair, held in a few working copies
     per_tour = 8 * O * J * (_WORKING_COPIES + (2 if spec.sample else 0))
-    parts = [
-        _choose(compiled, data, part, origins, orig.name, zones[zkey].dtype, J, spec, sample_draws, draws, pair_keys)
-        for part in step.row_chunks(choosers, per_tour)
-    ]
+    parts = []
+    for choosers, data in prepared.row_chunks(per_tour):
+        choosers = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
+        if choosers.height:
+            parts.append(
+                _choose(
+                    compiled,
+                    data,
+                    choosers,
+                    origins,
+                    orig.name,
+                    zones[zkey].dtype,
+                    J,
+                    spec,
+                    sample_draws,
+                    draws,
+                    pair_keys,
+                )
+            )
+    if not parts:
+        return None
     stranded = np.concatenate([p[5] for p in parts])
     if stranded.size:
         raise SpecError(f"{where}: {stranded.size} tours have no available pair, e.g. {stranded[:5].tolist()}")

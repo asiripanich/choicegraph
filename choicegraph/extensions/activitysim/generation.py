@@ -60,7 +60,6 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.choice import run_named
 from ...core.extensions import Kind
 from ...core.store import KEY_ROWS
 from ...data import DataError
@@ -86,29 +85,24 @@ _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
 def generation(step, model, compiled):
     opts = _options(step, model)
-    choosers = step.choosers(model)
-    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     entities = step.project.declarations.entities
     entity = model.alternatives_from if model.alternatives_from in entities else None
-    if entity is not None and entity not in data.tables:  # alternatives from a table like nmtf_alts
-        data = data.with_table(entity, step.table(entity), entities[entity].key)
-    result = run_named(
-        compiled,
-        data,
-        choosers,
-        streams=step.project.streams,
-        kind=step.mode,
-        entity=entity,
-    )
+    # the columns of the choosers the new rows copy or count from: all that is kept of them after the run
+    prepared = step.prepare(model)
+    key = entities[model.choosers].key
+    known = {*prepared.rows.columns, *(model.prepare.columns if model.prepare else ())}
+    wanted = dict.fromkeys(c for c in _chooser_columns(opts) if c in known and c != key)
+    result = prepared.run(compiled, keep=list(wanted), entity=entity)
+    choosers = result.kept if result.kept is not None else pl.DataFrame({key: result.keys})  # aligned to result.keys
     if entity is None:
         labels, chosen = result.labels, result.options
     else:  # the choice is logged as the alternatives table's key
-        keys = np.sort(data.table(entity)[entities[entity].key].to_numpy())
+        keys = np.sort(step.table(entity)[entities[entity].key].to_numpy())
         labels, chosen = [str(k) for k in keys], np.searchsorted(keys, result.options)
     if "slots" in opts:
-        rows = make_slot_rows(result, _slots(step, model, opts, labels, data, chosen), opts)
+        rows = make_slot_rows(result, _slots(step, model, opts, labels, chosen), opts)
     else:
-        counts = _counts(step, model, opts, labels, data)
+        counts = _counts(step, model, opts, labels)
         per = counts[chosen] + opts.get("add", 0)  # logged rows x types
         if opts.get("extend"):
             per = _extend(step, model, opts, choosers, result, per, counts.max(axis=0))
@@ -133,6 +127,14 @@ def generation(step, model, compiled):
             step.world.link(link.id, keys[ok], parent.filter(ok).cast(pl.Int64).to_numpy())
         _set_links(step, model, opts, choosers, rows, keys, at)
     return result
+
+
+def _chooser_columns(opts) -> list[str]:
+    """The chooser columns read after the run: the ones copied to the new rows (links:, last:), the link's
+    column and the ones extend: counts by."""
+    copied = [c for k in ("links", "last") for by_type in (opts.get(k) or {}).values() for c in by_type.values()]
+    column = _link(opts)[1]
+    return [*copied, *([column] if column else []), *((opts.get("extend") or {}).get("by") or [])]
 
 
 def _ordinals(step, model, rows: pl.DataFrame) -> np.ndarray | None:
@@ -375,11 +377,11 @@ def _slot_types(where, opts) -> list[str]:
     return list(dict.fromkeys(str(values[k]) for k in sorted(values)))
 
 
-def _slots(step, model, opts, labels, data, chosen) -> dict[str, np.ndarray]:
+def _slots(step, model, opts, labels, chosen) -> dict[str, np.ndarray]:
     """Each logged row's slot values, by column: (logged rows x slots), None where empty."""
     slots = opts["slots"]
     need = [c for slot in slots.values() for c in slot["columns"]]
-    t, _ = _alternatives(step, model, opts, labels, data, need)
+    t, _ = _alternatives(step, model, opts, labels, need)
     typ = opts["columns"]["type"]
     filled = None
     out = {}
@@ -395,7 +397,7 @@ def _slots(step, model, opts, labels, data, chosen) -> dict[str, np.ndarray]:
     return out
 
 
-def _alternatives(step, model, opts, labels, data, need) -> tuple[pl.DataFrame, str]:
+def _alternatives(step, model, opts, labels, need) -> tuple[pl.DataFrame, str]:
     """The alternatives' columns need, one row per label in order, from the counts table (or
     the spec's alternatives table): its alt column holds the labels, or else its key does."""
     table = opts.get("counts") or (model.alternatives_from if isinstance(model.alternatives_from, str) else None)
@@ -404,7 +406,7 @@ def _alternatives(step, model, opts, labels, data, need) -> tuple[pl.DataFrame, 
         raise SpecError(f"{model.name}: with: needs counts: a table, or a spec with alternatives_from: a table")
     if table not in entities:
         raise SpecError(f"{model.name}: counts table {table} is not declared in entities.yaml")
-    t = data.table(table) if table in data.tables else step.table(table)
+    t = step.table(table)
     key = entities[table].key
     where = f"the {table} table"
     if key == "alt" or "alt" not in t.columns:
@@ -419,9 +421,9 @@ def _alternatives(step, model, opts, labels, data, need) -> tuple[pl.DataFrame, 
     return pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left"), where
 
 
-def _counts(step, model, opts, labels, data) -> np.ndarray:
+def _counts(step, model, opts, labels) -> np.ndarray:
     """(alternatives x types) counts, in the order of labels."""
-    t, _ = _alternatives(step, model, opts, labels, data, opts["types"])
+    t, _ = _alternatives(step, model, opts, labels, opts["types"])
     return t.select(opts["types"]).to_numpy().astype(np.int64)
 
 
