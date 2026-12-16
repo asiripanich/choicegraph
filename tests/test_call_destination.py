@@ -118,6 +118,8 @@ def test_every_zone_is_the_default_and_the_run_sample_is_asked_for(tmp_path):
     sample += "utilities:\n  - p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
     proj = project(tmp_path, sampled)
     (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
+    y = proj / "project.yaml"
+    y.write_text(y.read_text() + "\nmethod: monte_carlo\n")  # a sample of three draws (eet takes a Poisson sample)
     cg = choicegraph.open(proj, households=60)
     cg.run_until("tour_destination")
     default, every = cg.model("tour_destination"), cg.model("tour_destination", sample="all")
@@ -247,6 +249,8 @@ def test_the_sample_models_coefficients_change_what_is_drawn(tmp_path):
     sample += "utilities:\n  - p.b_cbd * dest.is_cbd\ncoefficients: tour_destination.csv\n"
     proj = project(tmp_path, sampled)
     (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
+    y = proj / "project.yaml"
+    y.write_text(y.read_text() + "\nmethod: monte_carlo\n")  # a sample of three draws (eet takes a Poisson sample)
     cg = choicegraph.open(proj, households=60)
     cg.run_until("tour_destination")
     run = cg.model("tour_destination", sample="run")

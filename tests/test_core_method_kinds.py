@@ -27,10 +27,20 @@ from choicegraph.extensions.activitysim.joint import compile_joint
 CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
-def eet(proj: Path) -> Path:
+def method(proj: Path, name: str) -> Path:
+    """The project with method: name in its project.yaml, in place of any it had."""
     y = proj / "project.yaml"
-    y.write_text(y.read_text() + "\nmethod: eet\n")
+    kept = [line for line in y.read_text().splitlines() if not line.startswith("method:")]
+    y.write_text("\n".join(kept) + f"\nmethod: {name}\n")
     return proj
+
+
+def eet(proj: Path) -> Path:
+    return method(proj, "eet")
+
+
+def mc(proj: Path) -> Path:
+    return method(proj, "monte_carlo")
 
 
 def run(proj: Path, **kw) -> choicegraph.Project:
@@ -45,11 +55,11 @@ def margins(cg, model: str) -> pl.Series:
 
 def test_a_choice_among_entities_draws_an_error_per_chooser_and_entity(tmp_path):
     proj = copy_city(tmp_path / "city", "travel", "landuse", "housing")
-    mc, e = run(proj, households=300), run(eet(proj), households=300)
+    mc_run, e = run(mc(proj), households=300), run(eet(proj), households=300)
     for model in ("residential_location", "firm_location"):
         got = e.log.frame.filter(pl.col("model") == model)
         assert got.height and got["margin"].null_count() == 0 and (got["margin"] > 0).all(), model
-        assert margins(mc, model).null_count() == margins(mc, model).len()
+        assert margins(mc_run, model).null_count() == margins(mc_run, model).len()
     # capacity still holds with error terms: no zone takes more households than it has dwellings
     moved = e.log.frame.filter(pl.col("model") == "residential_location")
     assert moved["prob"].is_between(0, 1).all()
@@ -173,8 +183,8 @@ def test_origin_and_destination_pairs_keep_their_shares_with_error_terms(tmp_pat
     assert chi2 < 30  # 7 degrees of freedom
     log = cg.log.frame.filter(pl.col("model") == "tour_od_choice")
     assert log.height == tours.height and log["margin"].null_count() == 0 and (log["margin"] > 0).all()
-    mc = od.run(od.make(tmp_path / "mc"))[1]
-    assert not mc["destination"].equals(tours["destination"])  # other draws, the same shares
+    drawn = od.run(mc(od.make(tmp_path / "mc")))[1]
+    assert not drawn["destination"].equals(tours["destination"])  # other draws, the same shares
 
 
 def test_leg_departures_split_each_legs_hours_with_error_terms(tmp_path):

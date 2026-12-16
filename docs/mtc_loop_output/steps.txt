@@ -1,6 +1,6 @@
 $ head -5 runs/mtc_loop/steps.csv
 package,step,name,loop,iteration,ended,seconds,rows,engine,kernel_pairs,numpy_pairs,kernel_note,memory_gb,memory_with_files_gb,peak_gb
-activitysim,1,free_flow,,,2026-12-16T10:56:52.164,2.486,,,,,,0.246,0.379,0.386
-activitysim,2,accessibility_peak,demand_supply,1,2026-12-16T10:56:52.194,0.029,,numpy,0,2500,,0.261,0.395,0.395
-activitysim,3,accessibility_offpeak,demand_supply,1,2026-12-16T10:56:52.221,0.026,,numpy,0,3750,,0.261,0.395,0.395
-activitysim,4,school_location,demand_supply,1,2026-12-16T10:56:53.535,1.313,1633,kernel,9951,42500,,0.292,0.496,0.496
+activitysim,1,free_flow,,,2026-12-16T11:10:39.107,2.566,,,,,,0.285,0.457,0.466
+activitysim,2,accessibility_peak,demand_supply,1,2026-12-16T11:10:39.145,0.037,,numpy,0,2500,,0.299,0.472,0.474
+activitysim,3,accessibility_offpeak,demand_supply,1,2026-12-16T11:10:39.176,0.03,,numpy,0,3750,,0.299,0.472,0.474
+activitysim,4,school_location,demand_supply,1,2026-12-16T11:10:39.939,0.762,1633,kernel,9907,29436,,0.309,0.514,0.514

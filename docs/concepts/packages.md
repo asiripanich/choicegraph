@@ -20,12 +20,15 @@ Leave `run:` out to run every package in the order of `packages:`.
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.
 
-`method: eet` draws micro choices with explicit error terms: each chooser takes the
-alternative with the highest utility plus a random error, and the error belongs to the
-chooser and the alternative. A scenario that improves one alternative then moves choosers
-only to that alternative, where the default (`monte_carlo`, one draw against the running
-probabilities) also shuffles some choosers between the alternatives that did not change.
-The shares are the same either way, and so is the run time. A location model step that
+`method:` says how micro choices are drawn. The default, `eet`, draws them with explicit
+error terms: each chooser takes the alternative with the highest utility plus a random
+error, and the error belongs to the chooser and the alternative. A scenario that improves
+one alternative then moves choosers only to that alternative, and a demand and supply loop
+settles in fewer passes ([loops](../models/loops.md#when-it-stops)). `method: monte_carlo`
+draws as ActivitySim does, one draw against the running probabilities, which also shuffles
+some choosers between the alternatives that did not change; the ActivitySim starter
+projects set it, so their runs compare with ActivitySim's own. The shares are the same
+either way, and so is the run time. A location model step that
 samples its zones then takes a Poisson sample unless its spec names a method (see
 `sample:` in the spec reference). The log's `margin` column
 says how far ahead of the runner-up each choice came. The setting covers every micro choice a model step
@@ -39,7 +42,7 @@ once in a run keeps one stream, so only what changed moves a chooser: shadow pri
 iterations, and a tour that chooses a lot and a mode again when its park and ride lot is
 full, which then takes the best lot left. A joint tour's candidates who must choose again
 until the party fits do draw new errors each time, since the same ones would give the
-same party. These still draw the default way, and log no margin: a match (it has its own
+same party. These still draw one draw against the probabilities, and log no margin: a match (it has its own
 error per pair), a choice drawn from a table of probabilities (trip scheduling, the
 extra tours of a tour frequency) and a python step that runs a model
 itself.

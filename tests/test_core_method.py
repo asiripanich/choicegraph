@@ -1,5 +1,7 @@
 """project.yaml method: how model steps draw their micro choices."""
 
+from pathlib import Path
+
 import polars as pl
 import pytest
 
@@ -27,7 +29,7 @@ def test_eet_draws_model_steps_with_error_terms_and_logs_the_margin(tmp_path):
     eet = modes(project(tmp_path, "eet"))
     assert eet.height and eet["margin"].null_count() == 0 and (eet["margin"] > 0).all()
     assert eet.equals(modes(project(tmp_path, "eet", "again")))  # the same run, the same choices
-    mc = modes(project(tmp_path, None, "mc"))
+    mc = modes(project(tmp_path, "monte_carlo", "mc"))
     assert mc["margin"].null_count() == mc.height  # Monte Carlo has no margin
     assert mc["key"].equals(eet["key"]) and not mc["option"].equals(eet["option"])
     # both follow the same probabilities: a chosen option's mean probability is alike
@@ -35,6 +37,12 @@ def test_eet_draws_model_steps_with_error_terms_and_logs_the_margin(tmp_path):
     for option in eet["option"].unique():  # each mode's count against the sum of its probabilities
         n = (eet["option"] == option).sum()
         assert abs(n - (mc["option"] == option).sum()) < 5 * (n**0.5 + 1), option
+
+
+def test_error_terms_are_the_default():
+    from choicegraph.core.project import ProjectDecl
+
+    assert ProjectDecl("p", Path("."), [], 0, None).method == "eet"
 
 
 def test_a_fractional_run_has_no_draws_so_no_margin(tmp_path):

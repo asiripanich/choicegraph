@@ -517,7 +517,7 @@ class CompiledModel:
         ctx: DataContext,
         streams: RandomStreams,
         chunk_size: int | None = None,
-        method: str = "monte_carlo",
+        method: str = "eet",
         shadow: ShadowPrices | None = None,
     ) -> pl.DataFrame:
         """Bind and simulate in chunks. Results are identical for any chunk size."""
@@ -1912,7 +1912,7 @@ class BoundModel:
             [holds.get(a, -1) for a in self.alt_names],
         )
 
-    def choose(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> np.ndarray:
+    def choose(self, streams: RandomStreams | StepStream, method: str = "eet") -> np.ndarray:
         """Chosen alternative per row, as a NumPy array aligned to the choosers."""
         stream = streams.step(self.spec.name) if isinstance(streams, RandomStreams) else streams
         if method == "monte_carlo":
@@ -1938,7 +1938,7 @@ class BoundModel:
                 nests = NestKeys(nests.parent, nests.mu[rows], nests.keys, nests.leaf)
         return pick_with_errors(U, ids, keys, stream, nests)
 
-    def simulate(self, streams: RandomStreams | StepStream, method: str = "monte_carlo") -> pl.DataFrame:
+    def simulate(self, streams: RandomStreams | StepStream, method: str = "eet") -> pl.DataFrame:
         return pl.DataFrame({self.id_col: self.ids, self.spec.name: self.choose(streams, method)})
 
     # ---- fractional (sample enumeration) operations ----------------------
