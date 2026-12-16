@@ -691,3 +691,21 @@ def test_the_compiled_kernel_with_tables_gives_the_engines_utilities(ctx, monkey
     model = _model([*utilities, "p.b * dp.dist"], availability="dest.jobs > 1000")
     _equal(*_both(model, ctx))
     _equal(*_both(model, ctx, drawn=_drawn(40, 8)))
+
+
+def test_a_kernel_is_ready_by_the_types_numba_compiles_for():
+    a = np.zeros((3, 2), dtype=np.float32)
+    frozen = a.copy()
+    frozen.flags.writeable = False
+    others = [
+        a.astype(np.float64),  # width
+        a[:, 0],  # dimensions
+        np.asfortranarray(a),  # layout
+        a[:, ::2],  # not contiguous at all
+        frozen,  # cannot be written
+    ]
+    types = [logsum_numba._types((a, (frozen, 1)))] + [logsum_numba._types((x, (frozen, 1))) for x in others]
+    assert len(set(types)) == len(types)  # each of them is a type of its own
+    assert logsum_numba._types((a.copy(), (frozen, 1))) == types[0]  # a copy of the same kind is the same
+    typeof = [numba.typeof(x) for x in (a, *others)]
+    assert len(set(typeof)) == len(typeof)  # as Numba tells them apart

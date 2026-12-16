@@ -305,6 +305,7 @@ class CompiledModel:
             for p, v in ps:
                 self._by_first.setdefault((n, p[0] if p else None), []).append((p, v))
         self._memo: dict[tuple, float] = {}
+        self._coef_rows: dict[tuple, dict[tuple, np.ndarray]] = {}  # logsum_plan.coefficient_rows keeps its rows here
         self._check_resolves()
 
     @property
@@ -1861,16 +1862,22 @@ class BoundModel:
         return self._inclusive(U)[1] if self.spec.nests else _logsumexp(U)
 
     def probabilities(self) -> np.ndarray:
+        return self.probabilities_and_logsums()[0]
+
+    def probabilities_and_logsums(self) -> tuple[np.ndarray, np.ndarray]:
+        """(probabilities(), logsums()) from one pass over the nests: both start from the same
+        inclusive values."""
+        U = self.utilities()
         if not self.spec.nests:  # every alternative under the root: one pass, not one per column
-            U = self.utilities()
+            lse = _logsumexp(U)
             with np.errstate(invalid="ignore"):
-                return np.nan_to_num(np.exp(U - _logsumexp(U)[:, None]))
-        iv, root, nests, roots = self._inclusive(self.utilities())
+                return np.nan_to_num(np.exp(U - lse[:, None])), lse
+        iv, root, nests, roots = self._inclusive(U)
         P = np.zeros((self.n, self.J))
         col = {a: j for j, a in enumerate(self.alt_names)}
         for r in roots:
             self._descend(r, np.ones(self.n), root, 1.0, iv, nests, col, P)
-        return P
+        return P, root
 
     def _descend(self, name, p, parent_iv, parent_mu, iv, nests, col, P):
         with np.errstate(invalid="ignore"):
