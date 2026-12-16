@@ -27,6 +27,12 @@ Leave `run:` out to run every package that has steps, in the order of `packages:
 `choicegraph lint` and the first lines of a run print the order this makes. A run is one year;
 `base:`, `years:` and `each_year:` are refused.
 
+`run:` may name several flows instead of one list, as in
+`run: {peak: [travel], full: [travel, landuse, housing]}`. The first flow is the default;
+`--flow full` runs another, and lint, graph, status and compile take `--flow` too. A saved run
+keeps the name of its flow when that is not the default, so `runs/full`, and it records the flow
+so that `--from` and `status` carry on with the same one.
+
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.
 

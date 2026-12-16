@@ -46,6 +46,7 @@ def run(
     name: str | None = None,
     options: dict | None = None,
     quiet: bool = False,
+    flow: str | None = None,
 ) -> Outcome:
     """Run the project on `workers` processes. With out, the saved run goes there (named `name`) exactly as a run on
     one process saves it (tables of households in one file each, the choice log in a file for each worker)."""
@@ -56,6 +57,7 @@ def run(
         packages=packages,
         run_id=run_id,
         mode=mode,
+        flow=flow,
         options=options or {},
         folder=str(folder),
         run_dir=str(folder),
@@ -100,7 +102,7 @@ def _work(rank: int, size: int, job: Job, team: Team) -> dict:
         logger.setLevel(logging.INFO)
         logger.propagate = False
     project = Project(
-        ProjectDecl.load(job.project),
+        ProjectDecl.load(job.project, flow=job.flow),
         job.packages,
         run_id=job.run_id,
         run_dir=run_dir,
@@ -129,7 +131,7 @@ def _finish(out: Path, job: Job, results: list[dict], name: str) -> None:
     from .project import Project, ProjectDecl
     from .reasons import partitioned_entities
 
-    decl = ProjectDecl.load(job.project)
+    decl = ProjectDecl.load(job.project, flow=job.flow)
     declarations = decl.declarations(job.packages)
     parts = [worker_folder(out, r) / "save" for r in range(len(results))]
     meta = merge(parts, out, declarations, partitioned_entities(declarations))

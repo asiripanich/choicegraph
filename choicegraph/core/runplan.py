@@ -145,6 +145,39 @@ def _loop(body: object, where: str, earlier: list[LoopEntry]) -> LoopEntry:
     return LoopEntry(settings, tuple(refs))
 
 
+DEFAULT_FLOW = "default"  # the name of run: when it is a list (one flow), and of the first flow of a mapping
+FLOW_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+YEAR_KEYS = ("base", "years", "each_year")  # refused: a run is one year, so these are not flows
+
+
+def parse_flows(raw: object, where: str = "run") -> dict[str, list[RunEntry] | None]:
+    """project.yaml's `run:` as named flows, in the order written. A list is one flow, named default; a mapping
+    names several flows, `run: {name: [entries]}`, and the first of them is the default. None (run: left out) is
+    one flow, default, with no entries: every package that has steps."""
+    if raw is None:
+        return {DEFAULT_FLOW: None}
+    if isinstance(raw, list):
+        return {DEFAULT_FLOW: parse_run(raw, where)}
+    if not isinstance(raw, dict) or not raw:
+        raise SpecError(
+            f"{where}: a run is a list of packages, stages and loops, such as run: [travel], or named flows, "
+            f"such as run: {{peak: [travel]}}"
+        )
+    flows: dict[str, list[RunEntry] | None] = {}
+    for name, body in raw.items():
+        if name in YEAR_KEYS:  # the years of the old multi-year runs: a run is one year
+            raise SpecError(
+                f"{where}: a run is a list of packages, stages and loops, and one year: {name}: is not a flow; "
+                f"name the flow, such as run: {{peak: [...]}}"
+            )
+        if not isinstance(name, str) or not FLOW_NAME.fullmatch(name):
+            raise SpecError(
+                f"{where}: flow name {name!r} is letters, digits, '_', '-' and '.', not starting with a dot"
+            )
+        flows[name] = parse_run(body, f"{where}.{name}")
+    return flows
+
+
 # ===================================================================== the plan
 @dataclass(frozen=True)
 class PlanLoop:

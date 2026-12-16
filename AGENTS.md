@@ -64,7 +64,7 @@ A change that stores, copies or keeps data runs `benchmarks/memory/` (README: wh
 Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
 Cloud threads: get the MTC region's data (skim store, households, network, ActivitySim env lock) with `scripts/data_pack.sh use ~/data`, not by downloading; its header says how.
 What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
-from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml). Walk it;
+from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package lists one with
 `use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads and writes come from its settings.

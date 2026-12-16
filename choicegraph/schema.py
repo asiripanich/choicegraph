@@ -120,6 +120,8 @@ _LOOP = {
     },
 }
 
+_RUN_FLOW = {"type": "array", "items": {"anyOf": [STR, _LOOP]}}
+
 _INPUT = obj(
     {
         "file": described(
@@ -155,9 +157,18 @@ PROJECT = obj(
         ),
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
         "run": described(
-            {"type": "array", "items": {"anyOf": [STR, _LOOP]}},
+            {
+                "anyOf": [
+                    _RUN_FLOW,
+                    {
+                        "type": "object",
+                        "minProperties": 1,
+                        "additionalProperties": _RUN_FLOW,
+                    },
+                ]
+            },
             "what a run runs, in order: a package, package.stage, or a loop over several of them; "
-            "default: every package that has steps",
+            "or named flows, run: {name: [...]}, the first one the default; default: every package that has steps",
         ),
         "chunk_mb": CHUNK_MB,
         "memory": described(

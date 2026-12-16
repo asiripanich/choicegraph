@@ -1,6 +1,7 @@
 """Where a run is saved, and the record it keeps of itself in run.json.
 
-`choicegraph run PROJECT` saves to `PROJECT/runs/NAME`: NAME is `--name`, else `base`. A run's
+`choicegraph run PROJECT` saves to `PROJECT/runs/NAME`: NAME is `--name`, else the flow's name when project.yaml
+names several flows and this one is not the first, else `base`. A run's
 folder holds `run.json` first of all. It is written when the run starts (`status: running`, the
 process, the time) and again when it ends (`finished`, `failed` with the message, or `stopped`), so
 a reader knows what a folder is without opening anything else, and a second run is not started
@@ -34,6 +35,7 @@ import yaml
 
 from ..spec import SpecError
 from . import extends
+from .runplan import DEFAULT_FLOW
 
 DEFAULT_NAME = "base"
 RUNS = "runs"
@@ -47,6 +49,13 @@ def check_name(name: str) -> str:
             f"--name {name!r}: a run's name is letters, digits, '-', '_' and '.', and does not start with a dot"
         )
     return name
+
+
+def default_name(decl) -> str:
+    """A run's name when --name is not given: the name of its flow of run:, unless it is the project's default
+    (the first flow written, or the only one), which is base."""
+    first = next(iter(decl.flows), DEFAULT_FLOW)
+    return DEFAULT_NAME if decl.flow == first else decl.flow
 
 
 def run_folder(root: str | Path, name: str | None) -> Path:
