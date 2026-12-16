@@ -17,6 +17,7 @@ from choicegraph.cli import main as cli
 from choicegraph.compile_kernels import find
 from choicegraph.logsum_plan import plan_logsums
 from choicegraph.logsum_plan import inputs
+from citydata import CITY
 from toy_data import SPECS, build_context
 
 TESTS = Path(__file__).parent
@@ -239,3 +240,65 @@ def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():
         ("tour_mode", "back"): "dest",
         ("back",): "orig",
     }
+
+
+@pytest.mark.slow
+def test_a_check_looks_at_the_cache_and_compiles_nothing(tmp_path):
+    """`warm(check=True)` says whether the kernel would compile, from Numba's index alone: it
+    does not load or compile it, so a warm cache is a fraction of a second; a kernel built
+    for other types than the run's still counts as missing."""
+    code = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(TESTS)!r})\n"
+        "from choicegraph import load_spec, logsum_numba\n"
+        "from choicegraph.logsum_plan import plan_logsums\n"
+        "from toy_data import SPECS\n"
+        "plan = plan_logsums(load_spec(SPECS / 'tour_mode.yaml'))\n"
+        "say = lambda *r: print(*r, flush=True)\n"
+        "say('before', logsum_numba.warm(plan, check=True))\n"
+        "say('warm', logsum_numba.warm(plan)[1])\n"
+        "say('after', logsum_numba.warm(plan, check=True)[1])\n"
+        "say('once more', logsum_numba._in_cache(logsum_numba._load(logsum_numba.source(plan)), ()))\n"
+    )
+    env = {**os.environ, "CHOICEGRAPH_CACHE": str(tmp_path / "root")}
+    env.pop("NUMBA_CACHE_DIR", None)
+    out = subprocess.run([sys.executable, "-I", "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert out.stdout.splitlines() == [
+        "before (0.0, True)",  # not there: it would compile, and nothing did
+        "warm True",
+        "after False",  # in the cache now
+        "once more False",  # other types than a run's: not there
+    ]
+
+
+class _Ahead:
+    """What `compile_kernels.start` gives the run: kernels compiling in the background."""
+
+    def wait(self):
+        return "2 of 2 kernels compiled, 0 s from the start"
+
+
+def test_a_run_compiles_the_missing_kernels_before_its_steps(monkeypatch, capsys):
+    from choicegraph import compile_kernels
+
+    asked = []
+    monkeypatch.setattr(compile_kernels, "start", lambda project, processes=None: asked.append(project) or _Ahead())
+    options = ["--option", "households=20", "--option", "firms=10", "-q"]
+    assert cli(["run", str(CITY), *options]) == 0
+    out = capsys.readouterr().out
+    assert len(asked) == 1  # one project, made to plan from
+    assert out.index("kernels: 2 of 2") < out.index("running ")
+    assert cli(["run", str(CITY), "--no-compile", *options]) == 0  # kernels compile when a step needs them
+    assert "kernels:" not in capsys.readouterr().out and len(asked) == 1
+
+
+def test_a_run_goes_on_when_it_cannot_tell_which_kernels_are_missing(monkeypatch, capsys):
+    from choicegraph import compile_kernels
+
+    def broken(project, processes=None):
+        raise OSError("no cache folder")
+
+    monkeypatch.setattr(compile_kernels, "start", broken)
+    assert cli(["run", str(CITY), "--option", "households=20", "--option", "firms=10", "-q"]) == 0
+    out = capsys.readouterr().out
+    assert "not compiled ahead of the run (OSError: no cache folder)" in out and "running " in out
