@@ -98,3 +98,15 @@ def test_a_start_end_step_is_one_plain_choice(tmp_path):
     call = cg.model(name)
     assert worst(call, cg, name) < 1e-12
     assert set(call.alternatives) == set(cg.log.models[name].labels)  # <start>_<end>
+
+
+def test_results_keep_no_rows_once_they_are_logged(tmp_path):
+    """project.results holds the small part of a step's result; the rows are in the log."""
+    cg = choicegraph.open(make_location(tmp_path, WITH % "ctramp"))
+    cg.simulate()
+    assert cg.results
+    for (year, model), kept in cg.results.items():
+        assert kept.rows == cg.log.choices(model, year).height
+        for name in ("keys", "options", "prob", "logsum", "weight", "reasons"):
+            assert not hasattr(kept, name)  # a wrong read fails loudly
+    assert cg.results[(2025, "workplace_location")].shadow.height == 10

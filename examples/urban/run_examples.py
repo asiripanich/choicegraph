@@ -44,7 +44,7 @@ print(f"3. ran 2025-2040 in {time.perf_counter() - t:.1f} s; {cg.log.frame.heigh
 res = cg.results[(2031, "firm_location")]
 rep = res.capacity.report(res.alt_ids).filter(pl.col("price_change") > 0.5).sort("price_change", descending=True)
 print(
-    f"2. firm_location 2031: {len(res.keys)} firms moved; rents balanced in {res.capacity.iterations} rounds; "
+    f"2. firm_location 2031: {res.rows} firms moved; rents balanced in {res.capacity.iterations} rounds; "
     f"{rep.height} buildings were bid up, the most by {rep['price_change'][0]:.0f}"
 )
 

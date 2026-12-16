@@ -371,6 +371,23 @@ def compile_any(model, submodels: dict | None = None):
 
 
 # ================================================================ results
+@dataclass(frozen=True)
+class ChoiceSummary:
+    """What Project.results keeps of a step once its rows are logged: the parts that are small
+    (shadow prices, capacity, one value per alternative) and how many rows there were. The rows
+    themselves are in the choice log: project.log.choices(model, year)."""
+
+    model: str
+    chooser: str
+    kind: str
+    rows: int
+    labels: list | None = None
+    alternatives: str | None = None
+    capacity: CapacityResult | None = None
+    alt_ids: np.ndarray | None = None
+    shadow: pl.DataFrame | None = None
+
+
 @dataclass
 class ChoiceResult:
     model: str
@@ -389,6 +406,20 @@ class ChoiceResult:
     groups: pl.DataFrame | None = None  # a model that chooses for groups: each group's pick
     shadow: pl.DataFrame | None = None  # shadow pricing: segment, zone, target, modelled, value, iterations, converged
     margin: np.ndarray | None = None  # method: eet: how far ahead of the runner-up each choice came
+
+    def summary(self) -> ChoiceSummary:
+        """The part Project.results keeps after the rows are logged."""
+        return ChoiceSummary(
+            model=self.model,
+            chooser=self.chooser,
+            kind=self.kind,
+            rows=len(self.keys),
+            labels=self.labels,
+            alternatives=self.alternatives,
+            capacity=self.capacity,
+            alt_ids=self.alt_ids,
+            shadow=self.shadow,
+        )
 
     def frame(self) -> pl.DataFrame:
         opt = (
