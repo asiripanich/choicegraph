@@ -38,7 +38,7 @@ import polars as pl
 import yaml
 
 from ..data import DataContext, DataError, Skims
-from ..narrow import narrow
+from ..narrow import label_type, narrow, narrowable
 from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
 from . import expr as cexpr
@@ -143,6 +143,20 @@ def _same_weight(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.Da
         have = True
     if unit and not have:
         return current, new.drop(WEIGHT)
+    return current, new
+
+
+def _same_labels(current: pl.DataFrame | None, new: pl.DataFrame) -> tuple[pl.DataFrame | None, pl.DataFrame]:
+    """The stored rows and the new rows with one type for each label column: an Enum with the labels
+    of both (an Enum holds only the labels it lists, so a new label makes a new type)."""
+    if current is None:
+        return current, new
+    for c in new.columns:
+        if c in current.columns and current[c].dtype != new[c].dtype:
+            wider = label_type(current[c].dtype, new[c])
+            if wider is not None:
+                current = current.with_columns(current[c].cast(wider))
+                new = new.with_columns(new[c].cast(wider))
     return current, new
 
 
@@ -348,7 +362,7 @@ class World:
         if df[e.key].is_duplicated().any():
             raise DataError(f"{name}: key {e.key!r} has duplicates")
         df = df.with_columns(pl.col(e.key).cast(pl.Int64))
-        return df.with_columns(narrow(df[c]) for c in df.columns if c != e.key and df[c].dtype.is_integer())
+        return df.with_columns(narrow(df[c]) for c in df.columns if c != e.key and narrowable(df[c].dtype))
 
     def _link_columns(self, name: str) -> list[str]:
         return [link.name for link in self.decl.one_links(name)]
@@ -363,6 +377,7 @@ class World:
         df = df.with_columns([pl.lit(None, pl.Int64).alias(c) for c in self._link_columns(name)])
         current = self._rows.get(name)
         current, df = _same_weight(current, df)
+        current, df = _same_labels(current, df)
         if current is not None and current.height and df.height:
             again = current.filter(pl.col(e.key).is_in(df[e.key].implode()))
             if again.height:
@@ -419,12 +434,15 @@ class World:
         out = []
         for c in columns:
             old, fresh = rows[c], (df[c] if aligned else keyed[c])
-            wider = _wider(old, fresh)
-            if old.null_count() == old.len() and c not in links and wider.is_integer():
+            if old.null_count() == old.len() and c not in links and narrowable(fresh.dtype):
                 wider = narrow(fresh).dtype  # its first values: the column takes its type now, and only widens after
+            else:
+                wider = label_type(old.dtype, fresh) or _wider(old, fresh)
             fresh = fresh if fresh.dtype == wider else fresh.cast(wider)
             if not aligned:
                 fresh = fresh.zip_with(hit, old if old.dtype == wider else old.cast(wider))
+            if fresh.dtype == pl.String:  # text written in parts: once its labels are few, it is an Enum
+                fresh = narrow(fresh)
             out.append(fresh.alias(c))
         self._rows[name] = rows.with_columns(out)
 
@@ -715,7 +733,7 @@ class Snapshot:
         self._building.add((name, d))
         try:
             values = self.formula(name, self.world._entity(name).derived[d])
-            if values.dtype.is_integer():
+            if narrowable(values.dtype):
                 values = narrow(values)
             self._partial[name] = self._partial[name].with_columns(values.alias(d))
             world = self.world
