@@ -404,8 +404,11 @@ def trips(ctx) -> None:
         trip_num=pl.int_range(1, pl.len() + 1).over("tour", "direction"),
         trip_count=pl.len().over("tour", "direction"),
     )
-    escorted = tours_now.select(pl.col(tkey).alias("tour"), "school_esc_outbound", "school_esc_inbound")
-    old = ctx.table("trips").join(escorted, on="tour", how="inner")
+    escorted = tours_now.select(pl.col(tkey).alias("tour"), "school_esc_outbound", "school_esc_inbound").filter(
+        pl.col("school_esc_outbound").is_not_null() | pl.col("school_esc_inbound").is_not_null()
+    )  # a trip of any other tour is not replaced
+    old = ctx.table("trips", small=True).select(rkey, "tour", "direction", "school_escort")  # as stored, three columns
+    old = old.join(escorted, on="tour", how="inner")
     gone = old.filter(
         ~pl.col("school_escort").fill_null(False)
         & (

@@ -24,6 +24,7 @@ import polars as pl
 from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.project import StepContext
 from choicegraph.core.rounds import combine
+from choicegraph.narrow import widen
 from choicegraph.extensions.activitysim.stops import choose as stops_choose
 from choicegraph.extensions.activitysim.stops import plan as stops_plan
 from choicegraph.spec import SpecError
@@ -62,9 +63,13 @@ def trip_purpose_and_destination(ctx) -> None:
     # The tries run on a frame of the legs that failed, as the tries before left them, and
     # the world is written once, after the last: every write drops the views of the whole
     # trips table, and the next read of it builds them again.
-    if not _plain(ctx, {"failed"})["failed"].fill_null(False).any():
+    plain = _plain(ctx, {"failed", "tour", "direction"}, wide=False)
+    if not plain["failed"].fill_null(False).any():
         return
-    state, touched = ctx.table(TRIPS), False
+    # the tries need the legs that failed only, and the columns the two steps read: cut from the stored
+    # (narrow) tables the steps are given, so no table of every trip is widened
+    state, touched = _failed_legs(ctx, plain, purpose, destination), False
+    del plain
     kept = _Kept(key)
     exhausted = True
     for n in range(1, tries + 1):
@@ -81,12 +86,30 @@ def trip_purpose_and_destination(ctx) -> None:
         _cleanup(ctx, key)
 
 
-def _plain(ctx, columns: set[str]) -> pl.DataFrame:
+def _plain(ctx, columns: set[str], wide: bool = True) -> pl.DataFrame:
     """The trips with the key, the links and these columns, without the derived columns (which are
-    worked out over every trip: a step that reads only these does not need them)."""
+    worked out over every trip: a step that reads only these does not need them). wide=False: as stored."""
     if ctx.contract is not None:
         ctx.contract.read(TRIPS)
-    return ctx.project.view(TRIPS, derived=set(), columns=frozenset(columns))
+    return ctx.project.view(TRIPS, derived=set(), columns=frozenset(columns), wide=wide)
+
+
+def _failed_legs(ctx, plain: pl.DataFrame, *steps) -> pl.DataFrame:
+    """The trips of the legs with a failed trip, wide, with the columns each of the steps is given (the
+    columns it reads, derived ones worked out) and the failed flag. Each step's table is cut as stored
+    and cut down to these legs before the next is made, so no whole table is held or widened."""
+    project = ctx.project
+    key = project.declarations.entities[TRIPS].key
+    legs = _bad_legs(plain)
+    base = legs.select(key, "failed", "tour", "direction")
+    ids = legs[key]
+    for step in steps:
+        sub = StepContext(project, project.declarations.packages[step.package], step, ctx.mode)
+        mine = sub.table(TRIPS, small=True)
+        mine = mine.filter(pl.col(key).is_in(ids.implode()))
+        new = [c for c in mine.columns if c not in base.columns]
+        base = base.join(mine.select(key, *new), on=key, how="left", maintain_order="left")
+    return widen(base)
 
 
 def _bad_legs(trips: pl.DataFrame) -> pl.DataFrame:
@@ -149,8 +172,12 @@ def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept
             out = stops_choose(sub, model, compiled, plan, trips, changed)
             result = combine(out.parts, model, alternatives=plan.entity)
         else:
+            wide = {project.world.zones, model.alternatives_from}  # the engine reads the zones' columns whole
             result = sub.run(
-                model, compiled, trips, table=lambda name: trips if name == model.choosers else sub.table(name)
+                model,
+                compiled,
+                trips,
+                table=lambda name: trips if name == model.choosers else sub.table(name, small=name not in wide),
             )
     finally:
         project.streams = real
