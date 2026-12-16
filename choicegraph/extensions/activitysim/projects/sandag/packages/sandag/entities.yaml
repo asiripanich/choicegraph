@@ -346,6 +346,7 @@ entities:
     key: trip_id
     derived:
       outbound: direction == 'out'
+      inbound: direction == 'in'
       primary_purpose: tour.primary_purpose
       # where the half tour starts and ends: home (work, for an at-work subtour) and the tour's destination
       tour_origin: where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
@@ -390,6 +391,39 @@ entities:
       parking_per_tour: where(parks_free, 0, where(pays_by_month, tour.parking_by_month, tour.parking_by_day))
       at_tour_destination: (outbound and trip_num == trip_count) or (not outbound and trip_num == 1)
       parking: parking_per_tour / (trip_count + 4) * where(at_tour_destination, 2, 1)
+      # the trip's period, ABM3's time_periods (half hours 1 to 6, 7 to 12, 13 to 25, 26 to 32, 33 to 48): the skims'
+      # and write_trip_matrices'
+      depart_period: where(depart <= 6, 'EA', where(depart <= 12, 'AM', where(depart <= 25, 'MD', where(depart <= 32, 'PM', 'EV'))))
+      # the person's value of time in dollars an hour, and its bin of vot_threshold_low (8.81) and vot_threshold_med (18)
+      # for a drive alone, shared 2 and shared 3 trip (a shared ride divides it by what the person pays of its cost). Trip
+      # mode choice reads the skims of the bin, and write_trip_matrices sums the trips of each bin.
+      # The ratio is coef_ivt / coef_income of the tour's purpose: change it here when those coefficients change (a test
+      # checks that they agree)
+      _ivt_per_cost: where(primary_purpose == 'work', 0.0256, where(primary_purpose == 'univ', 0.032 / 0.524, where(primary_purpose == 'school', 0.020 / 0.524, where(primary_purpose == 'atwork', 0.064 / 0.524, where(primary_purpose in ['shopping', 'escort', 'othmaint'], 0.034 / 0.524, 0.030 / 0.524)))))
+      cost_sensitivity: max(income, 1000) ** where(tour_type == 'work', 0.6, 0.5)
+      value_of_time: 0.6 * _ivt_per_cost * time_factor * cost_sensitivity
+      vot_bin_da: where(value_of_time < 8.81, 1, where(value_of_time < 18, 2, 3))
+      vot_bin_s2: where(value_of_time / 0.57 < 8.81, 1, where(value_of_time / 0.57 < 18, 2, 3))
+      vot_bin_s3: where(value_of_time / 0.37 < 8.81, 1, where(value_of_time / 0.37 < 18, 2, 3))
+      # write_trip_matrices' auto classes (trip_matrices.yaml): a bin and a transponder or not, for each of the three modes
+      da_low_notr: vot_bin_da == 1 and not owns_transponder
+      da_low_tr: vot_bin_da == 1 and owns_transponder
+      da_med_notr: vot_bin_da == 2 and not owns_transponder
+      da_med_tr: vot_bin_da == 2 and owns_transponder
+      da_high_notr: vot_bin_da == 3 and not owns_transponder
+      da_high_tr: vot_bin_da == 3 and owns_transponder
+      s2_low_notr: vot_bin_s2 == 1 and not owns_transponder
+      s2_low_tr: vot_bin_s2 == 1 and owns_transponder
+      s2_med_notr: vot_bin_s2 == 2 and not owns_transponder
+      s2_med_tr: vot_bin_s2 == 2 and owns_transponder
+      s2_high_notr: vot_bin_s2 == 3 and not owns_transponder
+      s2_high_tr: vot_bin_s2 == 3 and owns_transponder
+      s3_low_notr: vot_bin_s3 == 1 and not owns_transponder
+      s3_low_tr: vot_bin_s3 == 1 and owns_transponder
+      s3_med_notr: vot_bin_s3 == 2 and not owns_transponder
+      s3_med_tr: vot_bin_s3 == 2 and owns_transponder
+      s3_high_notr: vot_bin_s3 == 3 and not owns_transponder
+      s3_high_tr: vot_bin_s3 == 3 and owns_transponder
   jtfc_alts:                                    # joint_tour_frequency_composition_alternatives.csv
     key: alt
     attrs: []
