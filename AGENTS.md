@@ -21,6 +21,7 @@ uv run mypy                                                        # mypy on cho
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
+uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph trace PROJECT COLUMN                            # where a column comes from and which steps use it: trace PROJECT tours.cars
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded

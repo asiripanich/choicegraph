@@ -21,7 +21,7 @@ $ uv run choicegraph run WORK/project --out WORK/run
 ```
 
 `build.py` draws the households, makes the road network table and writes `WORK/project`,
-a copy of `examples/mtc_loop` that reads them. `--households` is the number of households
+a project that extends `examples/mtc_loop` and reads them. `--households` is the number of households
 (`all` for 2.8 million) and `--passes` the loop's most passes.
 
 </details>

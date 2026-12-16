@@ -118,6 +118,11 @@ PROJECT = obj(
     {
         "name": STR,
         "packages": described({"type": "array", "items": STR}, "the packages, in the order they are read"),
+        "extends": described(
+            STR,
+            "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
+            "path to a project folder; options: and inputs: merge by key, every other key replaces the parent's",
+        ),
         "seed": INT,
         "data": described(STR, "a function that loads more of the run's data: file.py:function"),
         "inputs": described(

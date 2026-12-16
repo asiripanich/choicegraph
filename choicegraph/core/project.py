@@ -45,7 +45,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from .._yaml import load_yaml
 from ..data import DataError
 from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
@@ -96,6 +95,8 @@ from .decl import (
     load_package,
     step_model,
 )
+from . import extends
+from .extends import Layer
 from .extensions import find_kind, package_roots
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
@@ -152,10 +153,31 @@ class ProjectDecl:
     # where project.yaml, packages/ and the input adapter are read: the project folder, or the config/ a saved
     # run keeps of them (root is then the project folder its inputs are read from)
     config: Path = None  # type: ignore[assignment]  # set to root by __post_init__
+    # the project and the projects it extends (core.extends), nearest first; packages and adapters are looked up in
+    # each in turn. A saved run's config/ is one project with no parent.
+    chain: list[Layer] = None  # type: ignore[assignment]  # set to [config] by __post_init__
+    origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
 
     def __post_init__(self) -> None:
         if self.config is None:
             self.config = self.root
+        if self.chain is None:
+            self.chain = [Layer(self.config)]
+
+    @property
+    def folders(self) -> list[Path]:
+        """The folders project.yaml, packages/ and the adapters are read from, nearest first."""
+        return [layer.folder for layer in self.chain]
+
+    def find_config(self, rel: str | Path) -> Path | None:
+        """A file of the project's config (an adapter, a file under packages/), from the first project of the
+        chain that has it."""
+        return extends.find(self.chain, rel)
+
+    def adapter_root(self, ref: str) -> Path:
+        """The folder of the chain that holds the file of `file.py:function`, for _load_function."""
+        file = ref.partition(":")[0]
+        return next((f for f in self.folders if (f / file).exists()), self.config)
 
     @classmethod
     def load(cls, root: str | Path, config: str | Path | None = None) -> "ProjectDecl":
@@ -167,7 +189,8 @@ class ProjectDecl:
         if not path.exists():
             raise SpecError(f"{config}: no project.yaml")
         with at_file(path):
-            raw = load_yaml(path.read_text()) or {}
+            resolved = extends.resolve(config)  # project.yaml over the projects it extends
+            raw = resolved.raw
             packages = list(raw.get("packages") or [])
             run = raw.get("run")
             if run is not None and not isinstance(run, list):
@@ -176,7 +199,7 @@ class ProjectDecl:
                 raise SpecError("base_year: a run is one year and has no year; delete base_year:")
             run = list(run) if run is not None else list(packages)
             options = dict(raw.get("options") or {})
-            sources = dict.fromkeys(options, "project.yaml")
+            sources = {k: resolved.origins.get(f"options.{k}", "project.yaml") for k in options}
             here = local.read(config, options)  # this machine's options win over project.yaml's
             options.update(here.options)
             sources.update(dict.fromkeys(here.options, "local.yaml"))
@@ -201,12 +224,14 @@ class ProjectDecl:
                 sources,
                 parse_inputs(raw.get("inputs"), "project.yaml"),
                 config,
+                resolved.chain,
+                resolved.origins,
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations()
         for name in packages or self.packages:
-            decl.add(load_package(package_roots(self.config, name)))
+            decl.add(load_package(package_roots(self.folders, name)))
         return decl
 
 
@@ -374,11 +399,11 @@ class Project:
                     decl.root,
                     self.options,
                     whole=set(self.packages) == set(decl.packages),
-                    config=decl.config,
+                    folders=decl.folders,
                 )
             if decl.data:
                 options = {**decl.options, **data_options}
-                _load_function(decl.config, decl.data)(self.world, packages=self.packages, **options)
+                _load_function(decl.adapter_root(decl.data), decl.data)(self.world, packages=self.packages, **options)
             if not team.alone:
                 self._keep_share()
             check_inputs(self.world)
@@ -1495,6 +1520,7 @@ class Project:
                     "seconds": round(time.perf_counter() - self._t0, 1),
                     "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
                     "packages": self.packages,
+                    "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
                     "option_sources": {
@@ -1619,7 +1645,7 @@ class Project:
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
-            _load_function(project.decl.config, project.decl.data)(
+            _load_function(project.decl.adapter_root(project.decl.data), project.decl.data)(
                 scratch, packages=project.packages, **project.options
             )
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones

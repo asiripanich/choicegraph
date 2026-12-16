@@ -30,7 +30,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import yaml
+
 from ..spec import SpecError
+from . import extends
 
 DEFAULT_NAME = "base"
 RUNS = "runs"
@@ -186,25 +189,40 @@ CONFIG = "config"
 
 def write_config(decl, folder: str | Path) -> Path:
     """Copy what a run is made from into folder/config: project.yaml, the files of the input adapters
-    (`data: inputs.py:build`, and `python:` of an inputs: entry) and each package the project holds a
-    folder for (`packages/<name>`). They are read from decl.config. An earlier copy is replaced."""
-    config, packages = decl.config, decl.packages
+    (`data: inputs.py:build`, and `python:` of an inputs: entry) and the package files the project and the
+    projects it extends hold (`packages/<name>`). They are read from decl.config and its chain. A project that
+    extends another gets its project.yaml resolved (the parents' keys merged in, no extends:) and each file
+    from the nearest project that has it, so the run never needs the parent again. An earlier copy is replaced.
+    Installed extensions are not copied; run.json names choicegraph's version."""
     adapters = [decl.data, *(d.python for d in decl.inputs.values())]
     dest = Path(folder) / CONFIG
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    shutil.copy2(config / "project.yaml", dest / "project.yaml")
+    if len(decl.chain) == 1:
+        shutil.copy2(decl.config / "project.yaml", dest / "project.yaml")
+    else:
+        chain = " -> ".join(layer.label for layer in decl.chain[1:])
+        text = yaml.safe_dump(extends.resolve(decl.config).raw, sort_keys=False, width=120)
+        (dest / "project.yaml").write_text(
+            f"# the project's project.yaml resolved over its parents ({chain}); extends: is gone\n{text}"
+        )
     for ref in dict.fromkeys(a for a in adapters if a):
-        adapter = config / ref.partition(":")[0]
-        if adapter.is_file():
-            (dest / adapter.relative_to(config)).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(adapter, dest / adapter.relative_to(config))
-    ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
-    for name in packages:
-        src = config / "packages" / name
-        if src.is_dir():
-            shutil.copytree(src, dest / "packages" / name, ignore=ignore)
+        file = ref.partition(":")[0]
+        adapter = decl.find_config(file)
+        if adapter is not None and adapter.is_file():
+            (dest / file).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(adapter, dest / file)
+    for name in decl.packages:
+        for layer in decl.chain:  # nearest first: a file already copied is the one that wins
+            src = layer.folder / "packages" / name
+            if not src.is_dir():
+                continue
+            for rel in extends.package_files(src):
+                target = dest / "packages" / name / rel
+                if not target.exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src / rel, target)
     return dest
 
 

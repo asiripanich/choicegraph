@@ -9,6 +9,7 @@ import polars as pl
 import pytest
 import yaml
 
+from choicegraph.core import extends
 from choicegraph.core.graph import describe
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +39,8 @@ def _project(tmp_path: Path, scale: float = 57.5) -> Path:
 def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     project = _project(tmp_path)
     top = yaml.safe_load((project / "project.yaml").read_text())
-    assert top["name"] == "mtc_region" and top["chunk_mb"] == 256 and "log" not in top
+    assert top["name"] == "mtc_region" and top["chunk_mb"] == 256 and top["log"] == {"reasons": "none"}
+    assert top["extends"] == str(ROOT / "examples" / "mtc_loop")
     assert top["options"]["data_dir"] == str(tmp_path / "data")
     assert top["options"]["links"] == str(tmp_path / "links.parquet")
     assert top["options"]["skim_store"] == str(tmp_path / "skims")
@@ -47,13 +49,12 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     assert [s["with"]["scale"] for s in assigned] == [57.5]
 
 
-def test_project_keeps_the_loops_models_and_leaves_its_data_out(tmp_path):
+def test_project_holds_only_what_it_changes_of_the_loop(tmp_path):
     project = _project(tmp_path)
-    loop = ROOT / "examples" / "mtc_loop"
-    models = Path("packages", "activitysim", "models")
-    ours = sorted(p.name for p in (project / models).iterdir())
-    assert ours == sorted(p.name for p in (loop / models).iterdir())
-    assert not (project / "network").exists() and not (project / "skims").exists()
+    files = sorted(str(p.relative_to(project)) for p in project.rglob("*") if p.is_file())
+    assert files == [str(Path("packages", "activitysim", "package.yaml")), "project.yaml"]
+    chain = extends.resolve(project).chain
+    assert [layer.folder.name for layer in chain] == ["project", "mtc_loop", "mtc"]
 
 
 @pytest.mark.slow  # reading 33 specs takes several seconds

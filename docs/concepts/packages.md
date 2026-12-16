@@ -70,6 +70,37 @@ sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` 
 
 `skims:` names the run's skim store (see [the skims catalog](../skims.md)).
 
+### Extending another project
+
+A project that differs from another in a few files names it as its parent and holds only
+those files:
+
+```yaml
+name: mtc_loop
+extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base
+packages: [mtc, aequilibrae, activitysim]
+options: {links: inputs/network/links.parquet}   # the starter's options stay; this one is added
+```
+
+A parent may extend another, a cycle is an error, and there is one parent, not a stack of
+folders named on the command line. Two things come from the parents:
+
+- **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
+  and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
+  parent's). There is no other deep merge, and a key no loader reads is still an error.
+- **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
+  parent's, then in the installed extension, and the first match is used. A child that writes
+  `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
+
+Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
+the project replaces and the files it adds, and say when a file is the same as the one it
+replaces ("delete it"). `choicegraph config PROJECT` prints every resolved value with the
+project.yaml (or local.yaml, or `--option`) it came from, without running anything. A saved
+run's `config/` holds the resolved project.yaml (no `extends:`) and each package file as it
+was used, and run.json lists the chain, so a run opens without its parents. Data and inputs are
+the child's own: `inputs/` and the options' paths are relative to the child, and a file named
+`packages/...` in an `inputs:` entry is looked up through the chain like any package file.
+
 ### What a run keeps
 
 `outputs:` in `project.yaml` names the tables a run writes, and their columns:

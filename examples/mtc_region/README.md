@@ -12,8 +12,8 @@ uv run choicegraph run WORK/project --out WORK/run
 ```
 
 `build.py` downloads and checks the data (a download that stops goes on from where it
-stopped), draws the sample, builds the road network table and writes `WORK/project`: a copy
-of `examples/mtc_loop` with the changes below. The first run also turns the 733 MB skims
+stopped), draws the sample, builds the road network table and writes `WORK/project`: a project
+that `extends:` `examples/mtc_loop` and holds only the changes below (its project.yaml and one package.yaml). The first run also turns the 733 MB skims
 file into a 3.0 GB skim store in `WORK/skims`, which every later run, and every scenario on
 the same machine, reads from disk without copying it into memory.
 
@@ -41,8 +41,8 @@ has the picture.
 
 ## What differs from mtc_loop
 
-`build.py` copies `examples/mtc_loop` and changes only these (so the models, the loop and
-anything done to them there carry over):
+`build.py` writes a project that extends `examples/mtc_loop` and changes only these (so the models, the loop and
+anything done to them there carry over; `choicegraph lint WORK/project` lists the file it replaces):
 
 | file | change |
 | --- | --- |

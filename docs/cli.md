@@ -9,6 +9,7 @@ $ choicegraph --help
 | command | reads | does |
 |---|---|---|
 | [`lint`](#lint) | YAML only | checks declarations, models, links and measures; loads no data |
+| [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -40,6 +41,9 @@ model whose logsum another model reads and that has no
 [compiled kernel](models/spec.md) plan, with the reason, so you see
 before a run that NumPy will compute its utilities.
 
+A project that `extends:` another starts with the chain and the files it replaces and adds
+(`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`).
+
 Each problem starts with the file and line it points at, so an editor or terminal
 can jump there:
 
@@ -64,6 +68,26 @@ that a file lacks, and the tables with no entry ([what the models need from inpu
 Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
 that is never used, that only one alternative has, or that an alternative's own entry
 overrides.
+
+## config
+
+```console
+$ choicegraph config examples/mtc_loop
+mtc_loop: examples/mtc_loop
+extends activitysim/mtc: .../extensions/activitysim/projects/mtc
+  name              mtc_loop                       project.yaml
+  seed              0                              activitysim/mtc
+  method            eet                            project.yaml
+  options.data_dir  inputs                         activitysim/mtc
+  options.links     inputs/network/links.parquet   project.yaml
+  ...
+```
+
+Prints each key of project.yaml as it resolves over the projects it
+[extends](concepts/packages.md#extending-another-project), each option and each `inputs:` entry on its own
+row, and the file the value came from: the project's own project.yaml, a parent (named as
+`extends:` names it), `local.yaml`, `--option` (give them as for `run`), or `(default)`. It loads no
+data and runs nothing. A `--scenario` goes here once scenario files exist.
 
 ## status
 
