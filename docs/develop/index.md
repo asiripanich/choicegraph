@@ -57,7 +57,9 @@ rows (default: the step's table of the choosers) a chunk at a time, gives each c
 columns, binds and chooses, so nothing the size of the whole table is prepared; `keep` names chooser
 columns (`prepare:` ones too) handed back in `result.kept`. A kind that binds the model itself
 iterates `step.model_chunks(compiled, model, rows=None)`, which yields the model bound to one prepared
-chunk at a time (`bound.choosers` is the chunk). A kind that calls the model more than once on the same
+chunk at a time (`bound.choosers` is the chunk, with integers as Int64 and labels as text; the tables of its
+data context, the ones the choosers reach through links, are in their stored narrow types, so read a value
+through `bound.ctx.related(...)`, which widens what it gathers, and not a whole column). A kind that calls the model more than once on the same
 rows (shadow prices, capacity rounds) makes `prepared = step.prepare(model, rows=None)` once, so the
 python prepare function and the related tables are made once, and calls `prepared.run(compiled, ...)`
 or `prepared.model_chunks(compiled, ...)` as often as it needs; `prepared.only(keys)` and

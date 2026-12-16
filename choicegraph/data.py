@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
-from .narrow import wide_numpy
+from .narrow import is_narrow, wide_numpy, widen_series
 from .spec import Ref, SKIM_NS
 
 
@@ -325,7 +325,19 @@ class DataContext:
             keys = self.related(choosers, key_ns, key_col)
         else:
             keys = wide_numpy(choosers[key])
-        return wide_numpy(self.table(table)[column])[self.positions(table, keys)]
+        return _gathered(self.table(table)[column], self.positions(table, keys))
 
     def zone_values(self, column: str, zone_ids) -> np.ndarray:
-        return wide_numpy(self.table(self.zones)[column])[self.positions(self.zones, zone_ids)]
+        return _gathered(self.table(self.zones)[column], self.positions(self.zones, zone_ids))
+
+
+def _gathered(column: pl.Series, positions: np.ndarray) -> np.ndarray:
+    """The column's values at `positions` (any shape), as a NumPy array that is safe to compute with
+    (narrow integers as int64, labels as text). A table may hold the column in a narrow type: the rows
+    asked for are taken first and then widened, so the whole column is never cast. A column with nulls
+    is cast whole, as NumPy turns an integer column into floats only when it is read with them."""
+    if not is_narrow(column.dtype) or column.null_count():
+        return wide_numpy(column)[positions]
+    positions = np.asarray(positions)
+    taken = widen_series(column.gather(positions.reshape(-1))).to_numpy()
+    return taken.reshape(positions.shape)
