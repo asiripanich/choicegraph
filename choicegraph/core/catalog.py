@@ -129,8 +129,12 @@ class SkimCatalog:
         self._versions.append(version)
         if keep is not None:
             old, self._versions = self._versions[:-keep], self._versions[-keep:]
+            self._stack = None  # it may lie over an old version
             for v in old:
                 if not v.borrowed:
+                    release = getattr(v.store, "release", None)
+                    if release is not None:
+                        release()  # unmap its data file, so that deleting it frees the disk space
                     shutil.rmtree(v.folder)  # a version this catalog wrote, under the run folder
         return version
 

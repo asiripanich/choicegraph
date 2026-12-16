@@ -12,7 +12,16 @@ import numba
 import numpy as np
 import pytest
 
-from choicegraph import _cache, compile_model, load_spec, logsum_numba, logsum_plan, parse_spec
+from choicegraph import (
+    SkimStore,
+    SkimStoreWriter,
+    _cache,
+    compile_model,
+    load_spec,
+    logsum_numba,
+    logsum_plan,
+    parse_spec,
+)
 from choicegraph.cli import main as cli
 from choicegraph.compile_kernels import find
 from choicegraph.logsum_plan import plan_logsums
@@ -100,8 +109,9 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(tmp_path):
     # the same function writes utilities: arrays of columns by choosers, and of choosers by columns (at least two of each)
     utilities = (*run[:9], logsum_numba._NO_PAIRS, np.zeros((4, 20)), np.zeros((4, 20)), np.zeros((20, 4), dtype=bool))
     assert kinds(example[9:]) == kinds(utilities[9:])
-    np.save(tmp_path / "skim.npy", np.arange(9, dtype=np.float32).reshape(3, 3))
-    stored = np.load(tmp_path / "skim.npy", mmap_mode="r")  # how the skim store opens a matrix
+    with SkimStoreWriter(tmp_path / "store", [1, 2, 3]) as w:
+        w.add("A", "AM", np.arange(9, dtype=np.float32).reshape(3, 3))
+    stored = SkimStore(tmp_path / "store").matrix("A", "AM")  # how the skim store opens a matrix: a view of its map
     assert numba.typeof(example[8][0]) == numba.typeof(stored)
 
 

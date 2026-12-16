@@ -66,9 +66,33 @@ use() {
     say "copying $part ($(du -sh "$PACK/$part" | cut -f1))"
     rm -rf "$dest/$part" "$dest/$part.partial"
     if [ "$part" = skims ]; then
-      # 1,700 files: a few copies at once hide the mount's delay per file
+      # skims.bin is one 3 GB file: copy it in 8 streams at once, which hides the mount's latency
       mkdir -p "$dest/$part.partial"
-      (cd "$PACK/$part" && ls | xargs -P 8 -n 40 cp -t "$dest/$part.partial")
+      (cd "$PACK/$part" && ls | grep -v '^skims\.bin$' | xargs -P 8 -n 40 cp -rt "$dest/$part.partial")
+      if [ -f "$PACK/$part/skims.bin" ]; then
+        python3 -I - "$PACK/$part/skims.bin" "$dest/$part.partial/skims.bin" <<'PYCOPY'
+import concurrent.futures as cf, os, sys
+
+src, dst = sys.argv[1:]
+size, step = os.path.getsize(src), 64 << 20
+fin, fout = os.open(src, os.O_RDONLY), os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+os.ftruncate(fout, size)
+
+def copy(start):
+    pos, end = start, min(start + step, size)
+    while pos < end:
+        data = os.pread(fin, end - pos, pos)
+        if not data:
+            raise SystemExit(f"{src}: ends at {pos}, expected {size} bytes")
+        pos += os.pwrite(fout, data, pos)
+
+with cf.ThreadPoolExecutor(8) as pool:
+    list(pool.map(copy, range(0, size, step)))
+os.close(fin), os.close(fout)
+if os.path.getsize(dst) != size:
+    raise SystemExit(f"{dst} is not {size} bytes")
+PYCOPY
+      fi
     else
       cp -r "$PACK/$part" "$dest/$part.partial"
     fi

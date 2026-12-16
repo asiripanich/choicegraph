@@ -9,19 +9,29 @@ This store keeps OMX as the exchange format (convert once, export back when a
 tool needs it) and gives the engine plain float32 arrays that the operating
 system pages in only where they are touched and shares between processes.
 
-Layout (format "choicegraph-skims/2")
+Layout (format "choicegraph-skims/3")
 -----------------------------------
-    <store>/manifest.json   format, shape, dtype, zone mapping name, matrices, source
+    <store>/manifest.json   format, shape, dtype, zone mapping name, the data file, matrices, source
     <store>/zones.npy       zone ids, in matrix row order (from the OMX mapping)
-    <store>/<NAME>__<PERIOD>.npy   one standard .npy per matrix (NumPy can open it alone)
-    <store>/<NAME>__<PERIOD>__V.npy   of a coded matrix: its distinct values (float32, sorted by bit pattern)
+    <store>/skims.bin       every matrix, back to back, each starting at a multiple of 16,384 bytes;
+                            then every coded matrix's table of values (float32, 64-byte aligned)
+    <store>/transposed/<NAME>__<PERIOD>.npy   a matrix with its axes swapped, made when a kernel first asks
+
+One data file, so a run holds one file handle for the whole store however many matrices it reads
+(Python's ``mmap`` keeps a handle for each map, and a store used to hold a file, and a handle, per
+matrix: about 1,500 for the MTC region, more than a Mac Terminal allows). The manifest says where
+each matrix is: ``offset`` and ``dtype`` of its cells; a coded one also ``values_offset`` and
+``distinct``. The 16 KB alignment is Apple Silicon's page size (a multiple of the 4 KB pages
+elsewhere): no page is shared by two matrices, so one matrix's region can be advised alone, and
+every array starts aligned for its type. The padding costs under 0.5%. Read a matrix through
+``SkimStore(folder).matrix(name, period)``, or ``choicegraph skims``, or ``export_omx``; it is no
+longer a ``.npy`` that ``numpy.load`` opens alone.
 
 A matrix with few distinct values is kept as integer codes (uint8 for at most 256 values,
-uint16 for at most 65,536) and a table of its values: the manifest entry then has
-``codes`` (the code type), ``values`` (the table's file) and ``distinct``, and the
-matrix file holds the codes. A cell is ``values[codes[o, d]]``, bit for bit the float32 the
-plain store holds (``data.CodedMatrix``). Any other matrix is float32. Skim versions a run
-writes are float32.
+uint16 for at most 65,536) and a table of its values: the manifest entry then has ``codes`` (the
+code type), ``values_offset`` and ``distinct``, and the matrix's region holds the codes. A cell is
+``values[codes[o, d]]``, bit for bit the float32 the plain store holds (``data.CodedMatrix``). Any
+other matrix is float32. Skim versions a run writes are float32, one small ``skims.bin`` each.
 
 Matrices without a period are stored under period "ALL" and are returned for
 any period asked for.
@@ -31,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import mmap
 import os
 import shutil
 import tempfile
@@ -49,7 +60,9 @@ import numpy as np
 from ._limits import ensure_open_files
 from .data import CodedMatrix, DataError, PeriodGroups, Skims
 
-FORMAT = "choicegraph-skims/2"
+FORMAT = "choicegraph-skims/3"
+ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
+VALUES_ALIGN = 64  # and each table of values at a multiple of this
 MAX_CODES = 1 << 16  # distinct values a matrix may have to be kept as codes
 ALL = "ALL"
 
@@ -100,9 +113,12 @@ class SkimStore(IndexedSkims):
             raise DataError(f"{self.folder} is not a skim store (no manifest.json)")
         self.manifest = json.loads(mf.read_text())
         if self.manifest.get("format") != FORMAT:
-            raise DataError(f"{mf}: unknown skim store format {self.manifest.get('format')!r}")
-        # Each matrix (and a coded matrix's values) can keep a file handle for the whole run.
-        ensure_open_files(sum(len(_files(e)) for e in self.manifest["matrices"]), f"the skim store {self.folder}")
+            raise DataError(
+                f"{mf}: skim store format {self.manifest.get('format')!r}, this version reads {FORMAT!r}; "
+                "rebuild the store from its OMX file with convert_omx"
+            )
+        # The data file's map keeps one handle for the run, and so does each transposed matrix made later.
+        ensure_open_files(8, f"the skim store {self.folder}")
         self.access = access
         self._entries = {(e["name"], e["period"]): e for e in self.manifest["matrices"]}
         self._open: dict[tuple[str, str], Any] = {}
@@ -110,6 +126,12 @@ class SkimStore(IndexedSkims):
         super().__init__(np.load(self.folder / "zones.npy"), self._open)
         self.dtype = np.dtype(self.manifest["dtype"])
         self.shape = tuple(self.manifest["shape"])
+        data = self.manifest["data"]
+        self._data_path = self.folder / data["file"]
+        size = self._data_path.stat().st_size
+        if size != data["bytes"]:
+            raise DataError(f"{self._data_path} is {size} bytes, its manifest says {data['bytes']}")
+        self._map = _map_file(self._data_path) if data["bytes"] else None
 
     # -- Skims interface --------------------------------------------------
     def names(self) -> set[str]:
@@ -138,20 +160,26 @@ class SkimStore(IndexedSkims):
                 raise DataError(
                     f"skim {name!r} has no period {period!r}" + (f" (has {have})" if have else " (no such skim)")
                 )
-            m = np.load(self.folder / e["file"], mmap_mode="r")
+            m = self._view(e["offset"], np.dtype(e["dtype"]), self.shape)
             if self.access == "random":
                 # no read-ahead. Measured slower for OD lookups at 5,000 zones (59 s vs 6 s for
                 # 1M tours x 12 skims, cold), so only for very sparse use on slow storage
-                _madvise(m, "MADV_RANDOM")
+                _madvise(self._map, e["offset"], m.nbytes)
             if "codes" in e:
-                m = CodedMatrix(m, np.load(self.folder / e["values"], mmap_mode="r"))
+                m = CodedMatrix(m, self._view(e["values_offset"], np.dtype(np.float32), (e["distinct"],)))
             self._open[key] = m
         return m
 
+    def _view(self, offset: int, dtype: np.dtype, shape: tuple[int, ...]) -> np.ndarray:
+        """A read-only array over the data file's map: no read, no copy, no new file handle."""
+        if self._map is None:
+            raise DataError(f"{self._data_path} holds no matrices")
+        return np.frombuffer(self._map, dtype=dtype, count=int(np.prod(shape)), offset=offset).reshape(shape)
+
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
-        """The matrix with its zone axes swapped (`Skims.transposed`), kept in a file next to
-        the matrix's own, memory-mapped like it (a coded matrix's file holds its codes, and the
-        table of values is the matrix's own). It is made the first time a kernel asks (by
+        """The matrix with its zone axes swapped (`Skims.transposed`), kept in its own file in
+        the store's ``transposed`` folder, memory-mapped (a coded matrix's file holds its codes,
+        and the table of values is the matrix's own). It is made the first time a kernel asks (by
         whichever process gets there first, under a temporary name and renamed whole), so
         every process and scenario on the store shares one copy in the page cache. A folder
         that cannot be written to gives a copy held by this object instead."""
@@ -160,10 +188,10 @@ class SkimStore(IndexedSkims):
         if key not in held:
             matrix = self.matrix(*key)  # the error of a skim the store lacks
             source = matrix.codes if isinstance(matrix, CodedMatrix) else matrix
-            path = self.folder / self._entries[key]["file"]
-            path = path.with_name(f"{path.stem}__T.npy")
+            path = self.folder / "transposed" / f"{key[0]}__{key[1]}.npy"
             try:
-                if not _newer(path, self.folder / self._entries[key]["file"]):
+                if not _newer(path, self._data_path):
+                    path.parent.mkdir(exist_ok=True)
                     _write_transposed(source, path)
                 found = np.load(path, mmap_mode="r")
                 if found.shape != source.shape[::-1]:
@@ -210,9 +238,8 @@ class SkimStore(IndexedSkims):
         }
 
     def _nbytes(self, e: dict) -> int:
-        """Bytes of the files that hold one matrix: its cells (codes or float32) and its table of values."""
-        cell = np.dtype(e["codes"]).itemsize if "codes" in e else self.dtype.itemsize
-        return int(np.prod(self.shape)) * cell + (4 * e["distinct"] if "codes" in e else 0)
+        """Bytes of the data file that hold one matrix: its cells (codes or float) and its table of values."""
+        return int(np.prod(self.shape)) * np.dtype(e["dtype"]).itemsize + (4 * e["distinct"] if "codes" in e else 0)
 
     def prefetch(self, names=None, periods=None) -> float:
         """Read the chosen matrices once, sequentially, into the page cache.
@@ -252,19 +279,45 @@ class SkimStore(IndexedSkims):
         return t
 
     def _read(self, keys) -> float:
+        """Read the byte ranges of these matrices from the data file once, in file order, merging
+        ranges that touch (or sit a padding apart), so the pages are in the shared cache."""
         t = time.perf_counter()
-        buf = bytearray(16 << 20)
+        ranges = []
         for key in keys:
-            for file in _files(self._entries[key]):
-                with open(self.folder / file, "rb", buffering=0) as fh:
-                    while fh.readinto(buf):
-                        pass
+            e = self._entries[key]
+            ranges.append((e["offset"], e["offset"] + int(np.prod(self.shape)) * np.dtype(e["dtype"]).itemsize))
+            if "codes" in e:
+                ranges.append((e["values_offset"], e["values_offset"] + 4 * e["distinct"]))
+        merged: list[list[int]] = []
+        for start, end in sorted(ranges):
+            if merged and start - merged[-1][1] <= ALIGN:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        buf = bytearray(16 << 20)
+        view = memoryview(buf)
+        with open(self._data_path, "rb", buffering=0) as fh:
+            for start, end in merged:
+                fh.seek(start)
+                left = end - start
+                while left > 0:
+                    got = fh.readinto(view[: min(left, len(buf))])
+                    if not got:
+                        break
+                    left -= got
         return time.perf_counter() - t
 
     def release(self) -> None:
-        """Close the mappings (pages stay in the shared cache for other processes)."""
+        """Drop the matrices and close the map (pages stay in the shared cache for other processes).
+        A view still held elsewhere keeps the map open until it is let go."""
         self._open.clear()
         self._transposed.clear()
+        if self._map is not None:
+            try:
+                self._map.close()
+                self._map = None
+            except BufferError:
+                pass  # an array over it is still in use; the map closes when the last one goes
 
     def __repr__(self) -> str:
         z = self.shape[0]
@@ -348,9 +401,13 @@ class SkimStack(Skims):
         return f"SkimStack(version {str(self.version.folder)!r} over {self.base!r})"
 
 
-def _files(entry: dict) -> list[str]:
-    """The files that hold a manifest entry's matrix: its cells, and a coded matrix's values."""
-    return [entry["file"], *([entry["values"]] if "values" in entry else [])]
+def _map_file(path: Path) -> mmap.mmap:
+    """The whole file, mapped read-only. The map keeps one file handle; the one opened here is closed."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    try:
+        return mmap.mmap(fd, 0, access=mmap.ACCESS_READ)
+    finally:
+        os.close(fd)
 
 
 def _newer(path: Path, than: Path) -> bool:
@@ -380,11 +437,11 @@ def _write_transposed(matrix: np.ndarray, path: Path) -> None:
         raise
 
 
-def _madvise(m: np.memmap, advice: str) -> None:
+def _madvise(m: mmap.mmap | None, offset: int, length: int) -> None:
+    """Tell the system a matrix's region is read at random. Advice only: where it is refused, it is skipped."""
     try:
-        import mmap
-
-        m._mmap.madvise(getattr(mmap, advice))  # type: ignore[attr-defined]  # np.memmap's private mmap object
+        if m is not None:
+            m.madvise(mmap.MADV_RANDOM, offset, length)
     except (AttributeError, OSError, ValueError):
         pass
 
@@ -403,7 +460,7 @@ def _bad_zones(flat, dense) -> str:
 
 def sync_store(src: str | Path, dst: str | Path) -> Path:
     """Copy a store to ``dst`` unless an identical copy is already there
-    (same manifest content). Copies matrices first and the manifest last, so a
+    (same manifest content). Copies the data first and the manifest last, so a
     half-finished copy is never mistaken for a good one."""
     src, dst = Path(src), Path(dst)
     want = (src / "manifest.json").read_bytes()
@@ -412,10 +469,12 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
     dst.mkdir(parents=True, exist_ok=True)
     (dst / "manifest.json").unlink(missing_ok=True)
     m = json.loads(want)
-    for f in m.get("files") or ["zones.npy"] + [f for e in m["matrices"] for f in _files(e)]:
-        s, d = src / f, dst / f
-        if not d.exists() or d.stat().st_size != s.stat().st_size:
-            shutil.copyfile(s, d)
+    for f in m.get("files") or ["zones.npy", m["data"]["file"]]:  # a small zones folder lists its files
+        s_, d_ = src / f, dst / f
+        if not d_.exists() or d_.stat().st_size != s_.stat().st_size:
+            tmp = d_.with_name(d_.name + ".partial")
+            shutil.copyfile(s_, tmp)
+            os.replace(tmp, d_)  # a copy cut short is never taken for the file
     (dst / "manifest.json").write_bytes(want)
     return dst
 
@@ -425,11 +484,14 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
 class _Entry:
     name: str
     period: str
-    file: str
+    file: str  # its scratch file until close() packs it into skims.bin
     source: str | None = None
-    codes: str | None = None  # the type of a coded matrix's codes; the file then holds them
-    values: str | None = None  # and the file of its distinct values
+    codes: str | None = None  # the type of a coded matrix's codes; the scratch file then holds them
+    values: str | None = None  # and the scratch file of its distinct values
     distinct: int | None = None
+    offset: int = 0  # where its cells start in skims.bin (set by close)
+    dtype: str = ""
+    values_offset: int = 0
 
 
 class SkimStoreWriter:
@@ -437,6 +499,11 @@ class SkimStoreWriter:
 
     with SkimStoreWriter("skims/2026_base", zone_ids) as w:
         w.add("CAR_TIME", "AM", array)
+
+    Each matrix goes to a scratch file in ``<store>/.scratch`` as it is added (and a skim is
+    recoded there by ``encode``); ``close()`` packs them one by one into ``skims.bin``, deleting
+    each scratch file once it is in, then writes the manifest. The store is valid only when the
+    manifest exists. Disk use peaks at the scratch matrices plus the pack, as the loose files did.
     """
 
     def __init__(
@@ -447,6 +514,12 @@ class SkimStoreWriter:
             raise FileExistsError(f"{self.folder} already holds a skim store (pass overwrite=True)")
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "manifest.json").unlink(missing_ok=True)
+        for stale in ("skims.bin", "skims.bin.partial"):
+            (self.folder / stale).unlink(missing_ok=True)
+        shutil.rmtree(self.folder / ".scratch", ignore_errors=True)
+        shutil.rmtree(self.folder / "transposed", ignore_errors=True)
+        self.scratch = self.folder / ".scratch"
+        self.scratch.mkdir()
         self.zone_ids = np.asarray(zone_ids)
         if len(np.unique(self.zone_ids)) != len(self.zone_ids):
             raise DataError("zone ids are not unique")
@@ -463,6 +536,7 @@ class SkimStoreWriter:
         the entries and notes of the matrices it writes, and writes neither a manifest nor zones."""
         w = object.__new__(cls)
         w.folder, w.shape, w.dtype = Path(folder), shape, np.dtype(dtype)
+        w.scratch = w.folder / ".scratch"  # made by the writer of the whole store
         w.zone_ids, w.source, w.entries, w.notes = np.empty(0), {}, [], {}
         return w
 
@@ -475,7 +549,7 @@ class SkimStoreWriter:
             raise DataError(f"skim {name}/{period} added twice")
         fname = f"{name}__{period}.npy"
         self.entries.append(_Entry(name, period, fname, source))
-        return np.lib.format.open_memmap(self.folder / fname, mode="w+", dtype=self.dtype, shape=self.shape)
+        return np.lib.format.open_memmap(self.scratch / fname, mode="w+", dtype=self.dtype, shape=self.shape)
 
     def add(self, name: str, period: str | None, array, source: str | None = None) -> None:
         array = np.asarray(array)
@@ -498,32 +572,35 @@ class SkimStoreWriter:
         entries = [e for e in self.entries if e.name == name]
         found = []
         for e in entries:
-            values = _distinct_values(self.folder / e.file)
+            values = _distinct_values(self.scratch / e.file)
             if values is None:
                 return False
             found.append(values)
         kind = np.uint8 if max(len(v) for v in found) <= 256 else np.uint16
         for e, values in zip(entries, found):
             e.values = f"{e.name}__{e.period}__V.npy"
-            _write_codes(self.folder / e.file, self.folder / e.values, values, kind)
+            _write_codes(self.scratch / e.file, self.scratch / e.values, values, kind)
             e.codes, e.distinct = np.dtype(kind).name, len(values)
         return True
 
     def close(self) -> Path:
+        total = self._pack()
         manifest = {
             "format": FORMAT,
             "shape": list(self.shape),
             "dtype": self.dtype.name,
             "zones": {"file": "zones.npy", "count": len(self.zone_ids), "mapping": self.source.get("mapping")},
+            "data": {"file": "skims.bin", "bytes": total, "align": ALIGN},
             "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "source": self.source,
             "matrices": [
                 {
                     "name": e.name,
                     "period": e.period,
-                    "file": e.file,
+                    "offset": e.offset,
+                    "dtype": e.dtype,
                     **({"source_name": e.source} if e.source else {}),
-                    **({"codes": e.codes, "values": e.values, "distinct": e.distinct} if e.codes else {}),
+                    **({"codes": e.codes, "values_offset": e.values_offset, "distinct": e.distinct} if e.codes else {}),
                     **({"note": self.notes[e.file]} if e.file in self.notes else {}),
                 }
                 for e in self.entries
@@ -535,12 +612,57 @@ class SkimStoreWriter:
         os.replace(tmp, self.folder / "manifest.json")  # store becomes valid only now
         return self.folder
 
+    def _pack(self) -> int:
+        """Append every scratch matrix to ``skims.bin.partial`` (each at a multiple of ALIGN, then
+        deleted), then the tables of values (at a multiple of VALUES_ALIGN), and rename it to
+        skims.bin. Returns the file's size."""
+        partial = self.folder / "skims.bin.partial"
+        tables: list[tuple[_Entry, np.ndarray]] = []
+        pos = 0
+        with open(partial, "wb") as out:
+            for e in self.entries:
+                path = self.scratch / e.file
+                cells = np.load(path, mmap_mode="r")
+                pos = _pad_to(out, pos, ALIGN)
+                e.offset, e.dtype = pos, cells.dtype.name
+                step = _band_rows(cells.shape, cells.dtype.itemsize)
+                for first in range(0, cells.shape[0], step):
+                    out.write(np.ascontiguousarray(cells[first : first + step]).data)
+                pos += cells.nbytes
+                del cells
+                path.unlink()
+                if e.values:
+                    tables.append((e, np.load(self.scratch / e.values)))
+                    (self.scratch / e.values).unlink()
+            for e, table in tables:
+                pos = _pad_to(out, pos, VALUES_ALIGN)
+                e.values_offset = pos
+                out.write(table.data)
+                pos += table.nbytes
+            out.flush()
+            os.fsync(out.fileno())
+        os.chmod(partial, 0o644)
+        os.replace(partial, self.folder / "skims.bin")
+        shutil.rmtree(self.scratch, ignore_errors=True)
+        return pos
+
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, *_):
         if exc_type is None:
             self.close()
+        else:
+            shutil.rmtree(self.scratch, ignore_errors=True)
+            (self.folder / "skims.bin.partial").unlink(missing_ok=True)
+
+
+def _pad_to(out, pos: int, align: int) -> int:
+    """Write zeros to `out` (at `pos`) up to the next multiple of `align`; the new position."""
+    gap = -pos % align
+    if gap:
+        out.write(bytes(gap))
+    return pos + gap
 
 
 def _check_name(s: str) -> None:

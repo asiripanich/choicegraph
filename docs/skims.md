@@ -2,7 +2,7 @@
 
 Skims (level of service by origin, destination and period) are the largest inputs
 of a travel model. choicegraph keeps them in a **skim store**: a folder of matrices,
-float32 or exact integer codes, that are memory-mapped and read on demand.
+float32 or exact integer codes, kept in one file that is memory-mapped and read on demand.
 
 ## How skims flow
 
@@ -13,7 +13,7 @@ float32 or exact integer codes, that are memory-mapped and read on demand.
  convert_omx              once per scenario
         |
         v
- Skim store               .npy per matrix (float32, or codes) + manifest; read-only, never edited
+ Skim store               one skims.bin (float32, or codes) + manifest; read-only, never edited
         |  copied once to each run machine's local disk, checked by digest
         v
  SkimStore.open           memory-mapped; reads only the matrices each model declares
@@ -31,24 +31,39 @@ only the store.
 ## Layout
 
 ```text
-<store>/manifest.json            format, shape, dtype, zone ids, matrices, source
+<store>/manifest.json            format, shape, dtype, zone ids, the data file, matrices (offset, dtype), source
 <store>/zones.npy                zone ids in matrix row order
-<store>/<NAME>__<PERIOD>.npy     one standard .npy per matrix
-<store>/<NAME>__<PERIOD>__T.npy  the matrix transposed, made the first time a kernel needs it
+<store>/skims.bin                every matrix, each starting at a multiple of 16,384 bytes, then the tables of values
+<store>/transposed/<NAME>__<PERIOD>.npy   a matrix transposed, made the first time a kernel needs it
 ```
 
-Each matrix is a plain NumPy file, so you can open one with `numpy.load` to debug
-it. A matrix without a period is stored under period `ALL` and serves every
+One data file, so a run holds one file handle for the store however many matrices it reads
+(Python's `mmap` keeps a handle for every map, and the loose files this replaces needed about
+1,500 for the MTC region, more than a Mac Terminal's 256 or most Linux shells' 1,024). Each
+manifest entry says where its matrix starts (`offset`) and its `dtype`; a coded one also says
+where its table of values is (`values_offset`) and how many (`distinct`). A matrix starts on a
+16 KB boundary, the page size of Apple Silicon and a multiple of the 4 KB pages elsewhere, so no
+page is shared by two matrices and every array is aligned for its type; the padding costs under
+0.5%. The reader views `skims.bin` through one read-only map, so Numba sees the same array types
+as before and no kernel is compiled again.
+
+A matrix without a period is stored under period `ALL` and serves every
 period. Period labels are plain strings that come from the assignment, such as
 `AM` or `PM`.
+
+**Looking at a skim.** `skims.bin` is not a `.npy`, so `numpy.load` cannot open one matrix alone. Use
+`SkimStore("skims/base").matrix("CAR_TIME", "AM")` (a read-only NumPy array, or a `CodedMatrix` that
+indexes like one), or `export_omx` to write the whole store back to OMX. A store written by an
+older version (format `choicegraph-skims/2`, one `.npy` per matrix) is refused with a message that
+says to rebuild it with `convert_omx`.
 
 A kernel that reads a column of a matrix (every zone to one destination, as the distance
 from a drawn stop back to the tour's end) walks a cache line for each zone, so the
 first one to ask makes the matrix's transpose, `store.transposed(name, period)`, as a
-`__T.npy` file in the same folder and every later read, in this process or any other on
+file in the store's `transposed` folder and every later read, in this process or any other on
 the store, maps it. It is made under a temporary name and renamed whole, so scenarios
 started together cannot see half of it; a store that cannot be written to gives the caller a
-copy held in memory instead. A matrix newer than its transpose makes it again. The files
+copy held in memory instead. A data file newer than a transpose makes it again. The files
 are not in the manifest, so they are not copied by `local_copy` or counted in its digest.
 
 ## Converting and opening
@@ -91,7 +106,9 @@ what models read, and the operating system can drop those pages under pressure.
   (`convert_omx(..., codes="exact")`, the default; `codes="off"` keeps float32), and a cell
   reads back the same bits. All periods of a skim share one width of codes (a skim with
   any period over 65,536 values stays float32 in every period), so one compiled kernel
-  serves every pair of periods. Skim versions a run writes are float32. No compression at run time.
+  serves every pair of periods. Skim versions a run writes are float32, each one small `skims.bin`
+  of the matrices the step changed, laid over the base store and deleted (and unmapped) when it is
+  replaced. No compression at run time.
 - One zone system per store. Ids that aren't in the store raise an error that
   names them.
 - A model whose zones are smaller than the zones most skims are between lays its
