@@ -1,0 +1,91 @@
+"""Named flows: run: as a mapping of flows, the first the default, and --flow to take another."""
+
+import pytest
+
+from citydata import copy_city
+from choicegraph.core import runs
+from choicegraph.core.graph import describe
+from choicegraph.core.project import ProjectDecl
+from choicegraph.core.runplan import DEFAULT_FLOW, Ref, parse_flows
+from choicegraph.spec import SpecError
+
+
+def with_flows(city, text):
+    (city / "project.yaml").write_text(
+        (city / "project.yaml").read_text().replace("run: [travel, landuse, housing]", text)
+    )
+    return city
+
+
+def test_a_list_is_one_default_flow_and_left_out_runs_every_package():
+    assert parse_flows(["travel", "landuse.assign"]) == {DEFAULT_FLOW: [Ref("travel"), Ref("landuse", "assign")]}
+    assert parse_flows(None) == {DEFAULT_FLOW: None}
+
+
+def test_a_mapping_names_flows_in_order_and_the_first_is_the_default():
+    flows = parse_flows({"peak": ["travel"], "full": ["travel", "landuse"]})
+    assert list(flows) == ["peak", "full"]
+    assert flows["full"] == [Ref("travel"), Ref("landuse")]
+
+
+@pytest.mark.parametrize(
+    "raw, match",
+    [
+        ({"bad name": ["travel"]}, "flow name 'bad name'"),
+        ({".hidden": ["travel"]}, "flow name '.hidden'"),
+        ({}, "named flows"),
+        ("travel", "a run is a list"),
+        ({"peak": "travel"}, "a run is a list"),
+    ],
+)
+def test_a_bad_flows_block_says_what_it_takes(raw, match):
+    with pytest.raises(SpecError, match=match):
+        parse_flows(raw)
+
+
+def test_the_first_flow_is_loaded_unless_another_is_named(tmp_path):
+    city = with_flows(
+        copy_city(tmp_path / "city", "travel", "landuse", "housing"),
+        "run:\n  peak: [travel]\n  full: [travel, landuse, housing]",
+    )
+    decl = ProjectDecl.load(city)
+    assert decl.flow == "peak" and list(decl.flows) == ["peak", "full"]
+    assert decl.run == [Ref("travel")]
+    full = ProjectDecl.load(city, flow="full")
+    assert full.flow == "full" and full.run == [Ref("travel"), Ref("landuse"), Ref("housing")]
+
+
+def test_an_unknown_flow_names_the_closest_ones(tmp_path):
+    city = with_flows(
+        copy_city(tmp_path / "city", "travel", "landuse", "housing"), "run:\n  peak: [travel]\n  full: [travel]"
+    )
+    with pytest.raises(SpecError, match="no flow 'pek' under run:; closest: peak"):
+        ProjectDecl.load(city, flow="pek")
+
+
+def test_every_flow_must_name_packages_of_the_project(tmp_path):
+    city = with_flows(
+        copy_city(tmp_path / "city", "travel", "landuse", "housing"), "run:\n  peak: [travel]\n  odd: [nowhere]"
+    )
+    with pytest.raises(SpecError, match="run: names package 'nowhere'"):
+        ProjectDecl.load(city)
+
+
+def test_the_graph_draws_the_flow_it_is_given(tmp_path):
+    city = with_flows(
+        copy_city(tmp_path / "city", "travel", "landuse", "housing"),
+        "run:\n  peak: [travel]\n  full: [travel, landuse, housing]",
+    )
+    assert describe(city).flow == "peak"
+    g = describe(city, flow="full")
+    assert g.flow == "full" and g.run == ["travel", "landuse", "housing"]
+
+
+def test_a_run_of_the_first_flow_is_named_base_and_another_after_its_flow(tmp_path):
+    city = with_flows(
+        copy_city(tmp_path / "city", "travel", "landuse", "housing"),
+        "run:\n  peak: [travel]\n  full: [travel, landuse, housing]",
+    )
+    assert runs.default_name(ProjectDecl.load(city)) == "base"
+    assert runs.default_name(ProjectDecl.load(city, flow="full")) == "full"
+    assert runs.default_name(ProjectDecl.load(copy_city(tmp_path / "plain", "travel"))) == "base"

@@ -34,7 +34,7 @@ from .choice import EntityChoice, ExtensionModel, compile_any, load_model
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
 from .store import relations_of
-from .runplan import RunPlan, make_run_plan
+from .runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, read_by
 from .extensions import find_kind, package_roots
 from .inputs import InputDecl, input_problems, need_notes, need_problems
@@ -73,6 +73,7 @@ class SystemGraph:
     packages: list[str]
     plan: RunPlan = field(default_factory=RunPlan)  # the steps a run runs, in order (core.runplan)
     order_text: str = ""  # the plan on one line
+    flow: str = DEFAULT_FLOW  # the flow of run: drawn (project.yaml's run:)
     descriptions: dict[str, str] = field(default_factory=dict)
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: list[Edge] = field(default_factory=list)
@@ -247,13 +248,17 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
 
 
 def describe(
-    root: str | Path, packages: list[str] | None = None, options: dict | None = None, config: str | Path | None = None
+    root: str | Path,
+    packages: list[str] | None = None,
+    options: dict | None = None,
+    config: str | Path | None = None,
+    flow: str | None = None,
 ) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
-    project still draws."""
+    project still draws. flow: which of project.yaml's flows of run: to draw (None: the first)."""
     with reuse_loaded_specs():
-        return _describe(root, packages, options, config)
+        return _describe(root, packages, options, config, flow)
 
 
 def _spec_files(decl: Declarations, names, problems: list[str]) -> dict[str, InputDecl]:
@@ -275,11 +280,15 @@ def _spec_files(decl: Declarations, names, problems: list[str]) -> dict[str, Inp
 
 
 def _describe(
-    root: str | Path, packages: list[str] | None, options: dict | None, config: str | Path | None = None
+    root: str | Path,
+    packages: list[str] | None,
+    options: dict | None,
+    config: str | Path | None = None,
+    flow: str | None = None,
 ) -> SystemGraph:
     from .project import ProjectDecl  # here to avoid an import cycle
 
-    pdecl = ProjectDecl.load(root, config)
+    pdecl = ProjectDecl.load(root, config, flow)
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(title, [], list(names))
@@ -296,6 +305,7 @@ def _describe(
         g.problems.append(str(exc))
         plan = make_run_plan(decl, None, names, packages=pdecl.packages)  # so that the rest is still checked
     g.plan, g.run, g.order_text = plan, plan.packages, plan.order(decl)
+    g.flow = pdecl.flow
     g.descriptions = {n: p.description for n, p in decl.packages.items()}
 
     for e in decl.entities.values():

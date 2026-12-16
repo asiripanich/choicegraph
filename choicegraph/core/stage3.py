@@ -83,7 +83,7 @@ def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict],
     from .progress import memory
     from .project import Project, ProjectDecl
 
-    decl = ProjectDecl.load(job.project)
+    decl = ProjectDecl.load(job.project, flow=job.flow)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the parts ran

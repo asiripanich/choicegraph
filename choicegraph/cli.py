@@ -60,7 +60,7 @@ def _pairs(items: list[str] | None, flag: str) -> dict:
 def cmd_graph(args) -> int:
     from .core.graph import FORMATS, SUFFIX, describe, to_svg
 
-    g = describe(args.project, _packages(args.packages))
+    g = describe(args.project, _packages(args.packages), flow=args.flow)
     fmt = args.format or (SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
     if fmt is None:
         raise SystemExit(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(FORMATS)})")
@@ -153,7 +153,7 @@ def cmd_trace(args) -> int:
 def cmd_status(args) -> int:
     from .core.status import format_text, status
 
-    s = status(args.run, args.project)
+    s = status(args.run, args.project, flow=args.flow)
     if args.json:
         print(json.dumps(s.to_json(), indent=1))
     else:
@@ -185,9 +185,12 @@ def cmd_lint(args) -> int:
     from .core.project import ProjectDecl
 
     _say_local(args.project)
-    g = describe(args.project, _packages(args.packages), _pairs(args.option, "--option"))
-    _say_extends(ProjectDecl.load(args.project))
+    g = describe(args.project, _packages(args.packages), _pairs(args.option, "--option"), flow=args.flow)
+    decl = ProjectDecl.load(args.project, flow=args.flow)
+    _say_extends(decl)
     n_models = sum(n.kind == "model" for n in g.nodes.values())
+    if len(decl.flows) > 1:
+        print(f"{g.name}: flows {', '.join(decl.flows)}; this checks {decl.flow} (--flow NAME checks another)")
     if g.order_text:
         print(f"{g.name}: runs {g.order_text}")
     if g.notes:
@@ -230,7 +233,9 @@ def _lint_blocks(args, g) -> int:
     from .core.project import Project, ProjectDecl
 
     packages, options = _packages(args.packages), _pairs(args.option, "--option")
-    plan = blocks.make_plan(Project(ProjectDecl.load(args.project), packages, build=False, **options), g)
+    plan = blocks.make_plan(
+        Project(ProjectDecl.load(args.project, flow=args.flow), packages, build=False, **options), g
+    )
     print("a run in blocks:")
     for line in plan.lines():
         print(f"  {line}")
@@ -238,7 +243,7 @@ def _lint_blocks(args, g) -> int:
         print(f"    {blocks.STAGES[s.stage]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
     for p in plan.problems:
         print(f"  - {p}")
-    decl = ProjectDecl.load(args.project)
+    decl = ProjectDecl.load(args.project, flow=args.flow)
     try:
         budget_gb = decl.memory_gb or budget.default_budget_gb()
         households = budget.count_households(decl, options)
@@ -257,12 +262,14 @@ def cmd_compile(args) -> int:
     from . import _cache
 
     options = _pairs(args.option, "--option")
-    problems = describe(args.project, _packages(args.packages), options).problems
+    problems = describe(args.project, _packages(args.packages), options, flow=args.flow).problems
     if problems:
         print("lint found problems, so nothing was compiled:", *problems, sep="\n  - ")
         return 1
     try:
-        project = Project(ProjectDecl.load(args.project), _packages(args.packages), build=False, **options)
+        project = Project(
+            ProjectDecl.load(args.project, flow=args.flow), _packages(args.packages), build=False, **options
+        )
         kernels, refused = find(compiled_models(project))
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
@@ -330,10 +337,11 @@ class _Saved:
 
         if args.name:
             runs.check_name(args.name)
+        default = runs.default_name(decl)  # the flow's name, unless it is the default flow: then base
         self.folder: Path | None = (
-            None if args.no_save else Path(args.out) if args.out else runs.run_folder(decl.root, args.name)
+            None if args.no_save else Path(args.out) if args.out else runs.run_folder(decl.root, args.name or default)
         )
-        self.name = args.name or (self.folder.name if args.out and self.folder else runs.DEFAULT_NAME)
+        self.name = args.name or (self.folder.name if args.out and self.folder else default)
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
         self.checkpoint = bool(args.until)  # --until saves a checkpoint, which is read against the live project
         self.record: runs.Record | None = None
@@ -416,13 +424,14 @@ def cmd_run(args) -> int:
                 ("--option", args.option),
                 ("--mode", args.mode),
                 ("--until", args.until),
+                ("--flow", args.flow),
             ]
             if value
         ]
         if given:
             print(
                 f"stopped: {', '.join(given)} cannot go with --from: "
-                "the checkpoint holds the packages, options and mode it ran with"
+                "the checkpoint holds the packages, flow, options and mode it ran with"
             )
             return 1
         if not (args.name or args.out or args.no_save):
@@ -467,6 +476,7 @@ def cmd_run(args) -> int:
             return 1
         return _run_on_workers(args, size)
     checkpoint = None
+    flow = args.flow  # a checkpoint carries on with the flow its run ran
     if args.resume_from:
         try:
             _refuse_same_run(args)
@@ -475,18 +485,19 @@ def cmd_run(args) -> int:
                 return 0
             checkpoint = checkpoint or find_checkpoint(args.resume_from, args.resume_after)
             folder = _checkpoint_project(checkpoint)
+            flow = runs.read(checkpoint).get("flow")
         except (ValueError, SpecError) as exc:
             print(f"stopped: {exc}")
             return 1
-        problems = describe(folder, None).problems
+        problems = describe(folder, None, flow=flow).problems
         graph = None
     else:
-        graph = describe(args.project, _packages(args.packages))
+        graph = describe(args.project, _packages(args.packages), flow=flow)
         problems = graph.problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
-    decl = ProjectDecl.load(folder if args.resume_from else args.project)
+    decl = ProjectDecl.load(folder if args.resume_from else args.project, flow=flow)
     saved = _Saved(args, decl, (Path(args.resume_from),) if args.resume_from else ())
     try:
         saved.begin()
@@ -515,7 +526,7 @@ def cmd_run(args) -> int:
             project = Project(
                 decl,
                 _packages(args.packages),
-                run_id=args.name or runs.DEFAULT_NAME,
+                run_id=args.name or runs.default_name(decl),
                 run_dir=folder_out if folder_out is not None else scratch[0],
                 **_pairs(args.option, "--option"),
             )
@@ -534,7 +545,10 @@ def cmd_run(args) -> int:
                 if said:
                     print(f"kernels: {said}", flush=True)
             print(f"running {project.decl.name} ({mode})", flush=True)
-            print(f"run order: {project.plan.order(project.declarations)}", flush=True)
+            flows = (
+                f"flow {project.decl.flow} of {', '.join(project.decl.flows)}: " if len(project.decl.flows) > 1 else ""
+            )
+            print(f"run order: {flows}{project.plan.order(project.declarations)}", flush=True)
         every = parse_checkpoint(args.checkpoint, "--checkpoint") if args.checkpoint else project.decl.checkpoint
         if args.checkpoint_keep:
             every = replace(every, keep=args.checkpoint_keep)
@@ -600,11 +614,11 @@ def _run_on_workers(args, size: int) -> int:
     from .core.project import ProjectDecl
     from .data import DataError
 
-    graph = describe(args.project, _packages(args.packages))
+    graph = describe(args.project, _packages(args.packages), flow=args.flow)
     if graph.problems:
         print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
         return 1
-    decl = ProjectDecl.load(args.project)
+    decl = ProjectDecl.load(args.project, flow=args.flow)
     saved = _Saved(args, decl)
     try:
         saved.begin()
@@ -628,11 +642,12 @@ def _run_on_workers(args, size: int) -> int:
             _packages(args.packages),
             size,
             mode=mode,
-            run_id=args.name or runs.DEFAULT_NAME,
+            run_id=args.name or runs.default_name(decl),
             out=saved.folder,
             name=saved.name,
             options=_pairs(args.option, "--option"),
             quiet=args.quiet,
+            flow=args.flow,
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {workers.describe(outcome)}")
         if outcome.skipped["households"]:
@@ -707,7 +722,7 @@ def _route(args) -> int | None:
         print("stopped: --blocks and --at-once are at least 1")
         return 1
     try:
-        decl = ProjectDecl.load(args.project)
+        decl = ProjectDecl.load(args.project, flow=args.flow)
     except (SpecError, DataError, OSError, KeyError, ValueError) as exc:
         if not flags:
             return None  # the run reports it
@@ -759,7 +774,9 @@ def _run_in_blocks(args, budget_gb: float | None, asked: bool, households: int |
         print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
         return 1
     try:
-        plan = blocks.make_plan(Project(ProjectDecl.load(args.project), packages, build=False, **options), graph)
+        plan = blocks.make_plan(
+            Project(ProjectDecl.load(args.project, flow=args.flow), packages, build=False, **options), graph
+        )
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
         return 1
@@ -786,7 +803,7 @@ def _run_in_blocks(args, budget_gb: float | None, asked: bool, households: int |
     if picked is not None and not auto:
         for line in picked.lines():
             print(line, flush=True)
-    decl = ProjectDecl.load(args.project)
+    decl = ProjectDecl.load(args.project, flow=args.flow)
     saved = _Saved(args, decl)
     try:
         saved.begin()
@@ -812,11 +829,12 @@ def _run_in_blocks(args, budget_gb: float | None, asked: bool, households: int |
             args.blocks,
             at_once,
             mode=mode,
-            run_id=args.name or runs.DEFAULT_NAME,
+            run_id=args.name or runs.default_name(decl),
             out=saved.folder,
             name=saved.name,
             options=options,
             quiet=args.quiet,
+            flow=args.flow,
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
         for line in budget.report(picked, outcome.stage_peaks_gb, outcome.block_peaks_gb, outcome.block_households):
@@ -861,7 +879,10 @@ def _compile_ahead(args):
 
     try:
         project = Project(
-            ProjectDecl.load(args.project), _packages(args.packages), build=False, **_pairs(args.option, "--option")
+            ProjectDecl.load(args.project, flow=args.flow),
+            _packages(args.packages),
+            build=False,
+            **_pairs(args.option, "--option"),
         )
         return start(project)
     except Exception as exc:  # a run that will stop will say why itself
@@ -1058,6 +1079,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     g.add_argument("--format", choices=["mermaid", "dot", "json", "svg", "html"])
     g.add_argument("--packages", help="comma-separated subset of packages")
+    g.add_argument("--flow", help="the flow of run: to draw, by name (default: the first one in project.yaml)")
     g.add_argument(
         "--io",
         action="store_true",
@@ -1068,6 +1090,7 @@ def build_parser() -> argparse.ArgumentParser:
     lint = sub.add_parser("lint", help="check declarations, models, links and measures without loading data")
     lint.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     lint.add_argument("--packages")
+    lint.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.add_argument(
         "--blocks",
@@ -1108,6 +1131,10 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
     st.add_argument("run", nargs="?", default="base", help="a saved run: its folder or its name (default base)")
     st.add_argument("project", nargs="?", help="the project folder (default: the one the run was made from)")
+    st.add_argument(
+        "--flow",
+        help="the flow of run: to compare the run with, by name (default: the flow the run ran)",
+    )
     st.add_argument("--json", action="store_true", help="print the stale steps as JSON")
     st.set_defaults(fn=cmd_status)
 
@@ -1116,6 +1143,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cp.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cp.add_argument("--packages")
+    cp.add_argument("--flow", help="the flow of run: to compile for, by name (default: the first one in project.yaml)")
     cp.add_argument("--option", action="append", help="project option, name=value (repeatable)")
     cp.add_argument(
         "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
@@ -1130,6 +1158,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="the project folder (default: the project this folder is in; left out with --from, which knows it)",
     )
     r.add_argument("--packages")
+    r.add_argument(
+        "--flow",
+        help="the flow of run: to run, by name (default: the first one in project.yaml; the run is then named "
+        "after the flow unless --name is given, when it is not the default flow)",
+    )
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
     r.add_argument(
