@@ -11,6 +11,7 @@ import pytest
 import choicegraph
 from citydata import copy_city
 from choicegraph.core.depends import Touched, later_writes
+from choicegraph.core.rounds import Chain
 from choicegraph.timetable import Timetable
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -52,7 +53,7 @@ def test_what_steps_attach_and_scheduling_fills_in_is_saved_and_comes_back(city,
     tt = Timetable.from_alternatives(alts, [10, 20])
     tt.windows[0, 2:4] = 7
     cg._timetables[2025, "persons", "tdd"] = tt
-    cg._chains[2025, "tours", "household", "tdd"] = {1: 5, 2: 7}
+    cg._chains[2025, "tours", "household", "tdd"] = Chain([1, 2], [5, 7])
     cg.save(tmp_path / "ck")
     back = choicegraph.load(tmp_path / "ck")
     assert back._extra[2025, "persons"].equals(cg._extra[2025, "persons"])

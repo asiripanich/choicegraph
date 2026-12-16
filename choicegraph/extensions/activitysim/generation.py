@@ -158,7 +158,11 @@ def reads(model, options) -> dict[str, list[str]]:
     """The chooser columns that with: copies to the new rows or extends their counts by."""
     copied = [c for k in ("links", "last") for by_type in (options.get(k) or {}).values() for c in by_type.values()]
     parent = [] if isinstance(options["link"], str) else list(options["link"].values())
-    return {model.choosers: [*copied, *parent, *(options.get("extend") or {}).get("by", [])]}
+    out = {model.choosers: [*copied, *parent, *(options.get("extend") or {}).get("by", [])]}
+    table = options.get("counts") or (model.alternatives_from if isinstance(model.alternatives_from, str) else None)
+    if table is not None:  # the counts of each type per alternative: a small table, read whole
+        out[table] = [*out.get(table, []), "*"]
+    return out
 
 
 KIND = Kind(run=generation, writes=writes, reads=reads, plain=True)

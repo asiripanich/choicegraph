@@ -100,7 +100,10 @@ def writes(model, options) -> dict[str, list[str]]:
 def reads(model, options) -> dict[str, list[str]]:
     if "pnr" not in options:
         return {}
-    return {model.choosers: [extension_model(LOT_MODEL)["link"], "start"], "zones": [options["pnr"]["spaces"]]}
+    return {
+        model.choosers: [extension_model(LOT_MODEL)["link"], "start"],
+        "zones": [options["pnr"]["spaces"], options["pnr"]["full"]],
+    }
 
 
 def call_inputs(call, shadow) -> dict:

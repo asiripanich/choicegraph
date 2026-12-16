@@ -50,7 +50,7 @@ def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
 def test_a_call_leaves_no_trace(done):
     p = done
     windows = {k: v.windows.copy() for k, v in p._timetables.items()}
-    chains = {k: dict(v) for k, v in p._chains.items()}
+    chains = {k: v.copy() for k, v in p._chains.items()}
     frames = {n: df for n, df in p.world._rows.items()}
     rows = p.log.choices("work_schedule", 2025).height
     m = done.model("other_schedule")
@@ -58,7 +58,7 @@ def test_a_call_leaves_no_trace(done):
     m.shares()
     assert m.probabilities().equals(first)
     assert {k: v.windows.tolist() for k, v in p._timetables.items()} == {k: v.tolist() for k, v in windows.items()}
-    assert {k: dict(v) for k, v in p._chains.items()} == chains
+    assert {k: v.copy() for k, v in p._chains.items()} == chains
     assert all(p.world._rows[n] is df for n, df in frames.items())
     assert p.log.choices("work_schedule", 2025).height == rows
 

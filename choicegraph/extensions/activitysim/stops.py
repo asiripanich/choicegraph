@@ -199,7 +199,7 @@ def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap) -> pl.
             paths = sorted(cexpr.paths(tree))
             for path in paths:
                 df = df.with_columns(snap.path_values(p.chooser, df, path, step.table).alias(path))
-            df = df.with_columns(cexpr.to_polars(tree, skims).alias(n)).drop(paths)
+            df = df.with_columns(cexpr.to_polars(tree, skims, df.schema).alias(n)).drop(paths)
     return df
 
 

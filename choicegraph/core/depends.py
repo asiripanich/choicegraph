@@ -144,6 +144,20 @@ def derived_by_entity(decl: Declarations, step: Touched) -> dict[str, frozenset[
     return {e: frozenset(cols) for e, cols in out.items()}
 
 
+def columns_by_entity(decl: Declarations, step: Touched) -> dict[str, frozenset[str] | None]:
+    """Every column `step` reads by name, stored or derived, by entity; None for a table it reads
+    whole (ALL). An entity the step does not name is not there."""
+    out: dict[str, set[str] | None] = {}
+    for entity, name in stored(decl, step.reads):
+        if entity not in decl.entities:
+            continue
+        if name == ALL:
+            out[entity] = None
+        elif out.get(entity, set()) is not None:
+            out.setdefault(entity, set()).add(name)  # type: ignore[union-attr]
+    return {e: None if cols is None else frozenset(cols) for e, cols in out.items()}
+
+
 def whole_reads(decl: Declarations, step: Touched) -> frozenset[tuple[str, str]]:
     """Every derived column of the tables that `step` reads whole (ALL)."""
     return frozenset(

@@ -31,7 +31,7 @@ from ..data import DataError
 from ..spec import ChoiceModel, SpecError
 from ..spec import Sequence as SequenceSpec
 from .choice import Tap, chunked, choosing, tapping
-from .rounds import owner_link, run_rounds
+from .rounds import Chain, owner_link, run_rounds
 
 if TYPE_CHECKING:
     from .call import ModelCall
@@ -64,7 +64,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     if key in timetables and not seq.inside:
         timetables[key] = timetables[key].fork()  # scratch windows; the project's stay as they are
     chain_key = (year, model.choosers, seq.previous_by, model.alternatives_from)
-    chains[chain_key] = dict(chains.get(chain_key, {}))
+    chains[chain_key] = chains[chain_key].copy() if chain_key in chains else Chain()
     data, tt, alts, members, last = p._round_setup(model, snap, data, ctx, timetables, chains)
     if tt is p._timetables.get(key):  # cannot happen (forked above); a guard for what shares state
         raise SpecError(f"{model.name}: a call would change the project's windows")
@@ -152,7 +152,7 @@ def _earlier(call: ModelCall, same: Callable[[ChoiceModel], bool]) -> list:
     return found
 
 
-def _rewind(call: ModelCall, tt, last: dict, members, snap, ctx) -> None:
+def _rewind(call: ModelCall, tt, last: Chain, members, snap, ctx) -> None:
     """Set the windows and chains back to what the steps of the year before this one left."""
     p, model = call.project, call.spec
     seq = _seq(model)
@@ -201,4 +201,4 @@ def _rewind(call: ModelCall, tt, last: dict, members, snap, ctx) -> None:
             )
         by = table.select(pl.col(id_col).alias("key"), pl.col(str(_seq(m).previous_by)).alias("_chain"))
         joined = got.join(by, on="key", how="left", maintain_order="left")  # in logged order: the last one stands
-        last.update(zip(joined["_chain"].to_list(), joined["option"].to_list()))
+        last.update(joined["_chain"].to_numpy(), joined["option"].to_numpy())

@@ -33,8 +33,9 @@ MEASURE = Path(__file__).resolve().parents[1] / "benchmarks" / "memory" / "measu
 # household without the trip matrices and the compiled models, 58,616 B in matrices (was 8,331
 # and 220,200 on 10ef41a). PR E (derived cache released) then held 6,722 B per household, PR F (a
 # step's view copies no stored column) 5,342, and the one-state store (links as columns, no history
-# or validity years) 4,678.
-CEILING_BYTES_PER_HOUSEHOLD = 5_150
+# or validity years) 4,678, and narrow stored types (integers in the smallest type that fits, no weight
+# column of 1.0) 3,288.
+CEILING_BYTES_PER_HOUSEHOLD = 3_620
 CEILING_MATRICES_BYTES = 64_500
 
 

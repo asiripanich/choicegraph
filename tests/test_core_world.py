@@ -48,12 +48,12 @@ def test_snapshot_reads_links_and_derived_paths(world):
     b = world.snapshot().table("buildings").sort("bldg_id")
     assert b["zone_rent"].to_list() == [10.0, 10.0, 20.0]
     assert b["big"].to_list() == [False, True, True]
-    assert b["weight"].to_list() == [1.0, 1.0, 1.0]
+    assert "weight" not in b.columns  # a weight of 1.0 on every row is not stored
 
 
 def test_a_one_target_link_is_a_column_of_its_table_from_the_first_add(world):
     stored = world.snapshot()._stored("firms")
-    assert stored.columns == ["firm_id", "employees", "weight", "building"]  # the many-link has no column
+    assert stored.columns == ["firm_id", "employees", "building"]  # the many-link has no column
     assert stored["building"].dtype == pl.Int64
     world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]}))
     assert world.snapshot().links("firms.building").sort("source").rows() == [(1, 1), (2, 3)]  # 3 has no target
@@ -83,7 +83,7 @@ def test_update_keeps_the_rows_where_they_are_and_shares_what_it_did_not_write(w
     assert after["bldg_id"].to_list() == [1, 2, 3]
     assert after["floorspace"].to_list() == [60.0, 150.0, 310.0]
     assert _buffer(after["bldg_id"]) == _buffer(before["bldg_id"])  # not written: shared
-    assert _buffer(after["weight"]) == _buffer(before["weight"])
+    assert "weight" not in world._rows["buildings"].columns
     assert _buffer(after["floorspace"]) != _buffer(before["floorspace"])
     stored = world.snapshot()._stored("buildings")
     assert _buffer(stored["zone"]) == _buffer(world._rows["buildings"]["zone"])
@@ -303,7 +303,7 @@ def test_a_view_of_a_table_shares_the_stored_columns(world):
     assert view.columns == ["bldg_id", "floorspace", "weight"]  # without the link columns
     assert _buffer(view["floorspace"]) == _buffer(stored["floorspace"])
     columns = world.snapshot().columns("buildings", set())
-    assert columns.columns == ["bldg_id", "floorspace", "weight", "zone"]
+    assert columns.columns == ["bldg_id", "floorspace", "zone"]
     assert _buffer(columns["zone"]) == _buffer(stored["zone"])  # the link columns are the stored ones too
 
 
@@ -328,7 +328,7 @@ def test_stored_tables_stay_one_chunk_through_every_kind_of_write(world):
 
 def test_a_table_view_has_one_column_order_whatever_the_cache_held(world):
     order = world.snapshot().table("buildings").columns
-    assert order == ["bldg_id", "floorspace", "weight", "zone", "zone_rent", "big"]
+    assert order == ["bldg_id", "floorspace", "zone", "zone_rent", "big"]
     world.keep_derived([("buildings", "big")])  # drops zone_rent from the cache
     world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [70.0]}))
     assert world.snapshot().table("buildings").columns == order

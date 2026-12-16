@@ -874,9 +874,9 @@ def run_entity(
     decl = world.decl
     akey = decl.entities[model.alternatives].key
     if model.chooser_filter:
-        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter)))
+        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema))
     if model.alt_filter:
-        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter)))
+        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema))
     if not alternatives.height:
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r} in {year}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
@@ -976,9 +976,9 @@ def run_match(
     decl = world.decl
     ckey, akey = decl.entities[model.chooser].key, decl.entities[model.alternatives].key
     if model.chooser_filter:
-        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter)))
+        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema))
     if model.alt_filter:
-        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter)))
+        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema))
     for side, df in (("choosers", choosers), ("alternatives", alternatives)):
         if df.height and (df["weight"] != 1).any():
             raise DataError(f"{where}: the {side} have weights other than 1; a match pairs single rows")

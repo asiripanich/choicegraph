@@ -1,0 +1,158 @@
+"""Store narrow, compute wide: columns are stored in the smallest integer type that fits, and every
+place that computes with them gets 64-bit values (Int8 * 100 wraps around silently in Polars and NumPy)."""
+
+import numpy as np
+import polars as pl
+import pytest
+
+import choicegraph
+from choicegraph.core.decl import Declarations, load_package
+from choicegraph.core.rounds import Chain
+from choicegraph.core.store import World
+from choicegraph.narrow import narrow, widen
+
+
+# ===================================================================== narrow
+def test_an_integer_column_takes_the_smallest_type_that_holds_twice_its_range():
+    assert narrow(pl.Series([1, 2, 60])).dtype == pl.Int8
+    assert narrow(pl.Series([1, 2, 70])).dtype == pl.Int16  # 140 does not fit an Int8
+    assert narrow(pl.Series([-5, 20000])).dtype == pl.Int32
+    assert narrow(pl.Series([0, 2**40])).dtype == pl.Int64
+    assert narrow(pl.Series([1.0, 2.0])).dtype == pl.Float64  # real values stay as they are
+    assert narrow(pl.Series([None, None], dtype=pl.Int64)).dtype == pl.Int64  # no values yet
+
+
+def test_widen_gives_int64_and_shares_the_other_columns():
+    df = pl.DataFrame({"a": pl.Series([1, 2], dtype=pl.Int8), "b": [1.5, 2.5]})
+    out = widen(df)
+    assert out["a"].dtype == pl.Int64 and out["b"].dtype == pl.Float64
+    assert widen(out) is out  # nothing narrow: nothing copied
+
+
+# ===================================================================== the world
+@pytest.fixture
+def world(tmp_path):
+    root = tmp_path / "p"
+    root.mkdir()
+    (root / "package.yaml").write_text(
+        "package: p\nentities:\n  things: {key: thing_id, attrs: [n, x, tag], derived: {n100: n * 100}}\n"
+    )
+    decl = Declarations()
+    decl.add(load_package(root))
+    w = World(decl)
+    w.add("things", pl.DataFrame({"thing_id": [1, 2, 3], "n": [1, 2, 3], "x": [0.5, 1.5, 2.5], "tag": ["a", "b", "c"]}))
+    return w
+
+
+def test_a_stored_column_is_narrow_and_its_derived_formula_computes_wide(world):
+    assert world._rows["things"]["n"].dtype == pl.Int8
+    assert world._rows["things"]["thing_id"].dtype == pl.Int64  # keys stay wide
+    assert world._rows["things"]["x"].dtype == pl.Float64
+    n100 = world.snapshot().table("things")["n100"]
+    assert n100.to_list() == [100, 200, 300]  # an Int8 would give 100, -56, 44
+    assert n100.dtype == pl.Int16  # and the derived column is stored narrow too
+
+
+def test_a_column_widens_when_a_later_update_needs_it_and_never_truncates(world):
+    world.update("things", pl.DataFrame({"thing_id": [2], "n": [50_000]}))
+    assert world._rows["things"]["n"].dtype == pl.Int32
+    assert world._rows["things"]["n"].to_list() == [1, 50_000, 3]
+    world.update("things", pl.DataFrame({"thing_id": [1], "n": [2]}))  # a small value does not narrow it again
+    assert world._rows["things"]["n"].dtype == pl.Int32
+    world.update("things", pl.DataFrame({"thing_id": [3], "n": [2**40]}))
+    assert world._rows["things"]["n"].dtype == pl.Int64
+    assert world._rows["things"]["n"].to_list() == [2, 50_000, 2**40]
+
+
+def test_a_column_with_no_values_yet_takes_its_type_from_its_first_values(world):
+    world.add("things", pl.DataFrame({"thing_id": [4, 5], "n": [None, None], "x": [1.0, 2.0], "tag": ["a", "b"]}))
+    world.update("things", pl.DataFrame({"thing_id": [4], "n": [7]}))
+    assert world._rows["things"]["n"].dtype == pl.Int8
+
+
+def test_a_weight_of_one_everywhere_is_not_stored_and_another_weight_is(world):
+    assert "weight" not in world._rows["things"].columns
+    assert world.snapshot().raw("things")["weight"].to_list() == [1.0, 1.0, 1.0]  # made where it is read
+    world.add("things", pl.DataFrame({"thing_id": [4], "n": [4], "x": [0.0], "tag": ["d"], "weight": [2.5]}))
+    assert world._rows["things"]["weight"].to_list() == [1.0, 1.0, 1.0, 2.5]  # one real column, for every row
+    world.update("things", pl.DataFrame({"thing_id": [1], "weight": [3.0]}))
+    assert world._rows["things"]["weight"].to_list() == [3.0, 1.0, 1.0, 2.5]
+
+
+def test_save_and_load_round_trip_the_stored_types(world, tmp_path):
+    world.save(tmp_path / "w")
+    back = World.load(tmp_path / "w", world.decl)
+    assert back._rows["things"].equals(world._rows["things"])
+    assert back._rows["things"]["n"].dtype == pl.Int8
+
+
+# ===================================================================== a chain
+def test_a_chain_keeps_the_last_position_of_each_key():
+    c = Chain()
+    assert c.get([5, 9]).tolist() == [0, 0]
+    c.update([9, 5, 7], [1, 2, 3])
+    c.update([5, 5], [8, 6])  # a key twice: the last stands
+    assert c.get([5, 7, 9, 11]).tolist() == [6, 3, 1, 0]
+    assert c.copy() == c and len(c) == 3
+    c.clear()
+    assert len(c) == 0
+
+
+# ===================================================================== a project
+ENTITIES = """
+entities:
+  persons: {key: person_id, attrs: [age], derived: {age100: age * 100}}
+"""
+
+MODEL = """
+model: go
+unit: persons
+alternatives: [stay, go]
+prepare:
+  derived:
+    a100: age * 100
+  python: steps.double
+  adds: [d100]
+attributes:
+  go: {is_go: 1}
+utilities:
+  - is_go * (chooser.age * 100 - 3500)
+coefficients: coef.csv
+"""
+
+STEPS = '''
+import polars as pl
+
+def double(step, persons):
+    """A python step does arithmetic on what it is given."""
+    assert persons["age"].dtype == pl.Int64
+    return persons.select("person_id", d100=pl.col("age") * 100)
+'''
+
+DATA = """
+import polars as pl
+
+def build(world, year, **_):
+    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4], "age": [40, 41, 9, 30]}))
+"""
+
+
+def test_a_spec_term_a_derived_formula_a_prepare_formula_and_a_python_step_compute_in_64_bits(tmp_path):
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "data.py").write_text(DATA)
+    (pkg / "entities.yaml").write_text(ENTITIES)
+    (pkg / "steps.py").write_text(STEPS)
+    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/go.yaml\n    as: going\n")
+    (pkg / "models" / "go.yaml").write_text(MODEL)
+    (pkg / "models" / "coef.csv").write_text("name,index,value,note\n")
+    cg = choicegraph.open(tmp_path)
+    assert cg.world._rows["persons"]["age"].dtype == pl.Int8
+    cg.simulate()
+    persons = cg.view("persons", 2025).sort("person_id")
+    assert persons["age"].dtype == pl.Int64  # a step is given 64-bit columns
+    assert persons["age100"].to_list() == [4000, 4100, 900, 3000]
+    # age * 100 - 3500 is above 0 for the first two, which an Int8 would wrap around
+    assert persons["going"].to_list() == ["go", "go", "stay", "stay"]
+    assert not np.isin(["a100", "d100"], persons.columns).any()

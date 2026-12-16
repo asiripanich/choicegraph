@@ -92,7 +92,15 @@ def writes(model, options) -> dict[str, list[str]]:
     )
 
 
-KIND = Kind(run=cdap, writes=writes)
+def reads(model, options) -> dict[str, list[str]]:
+    """The columns that rank the members: their household, person type and age."""
+    sp = getattr(model, "spec", None)
+    if sp is None or not (sp.group and sp.member_type):
+        return {}
+    return {model.choosers: [sp.group, sp.member_type, "age"]}
+
+
+KIND = Kind(run=cdap, writes=writes, reads=reads)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

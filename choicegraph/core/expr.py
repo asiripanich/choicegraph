@@ -22,12 +22,14 @@ from __future__ import annotations
 
 import ast
 import functools
+from collections.abc import Mapping
 from typing import cast
 
 import numpy as np
 import polars as pl
 
 from ..expressions import apply_polars, function_names
+from ..narrow import is_narrow
 from ..spec import SpecError
 
 _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
@@ -164,7 +166,14 @@ def _skim_lookup(skims, name: str, period: str):
     return look
 
 
-def to_polars(tree: ast.AST, skims=None) -> pl.Expr:
+def to_polars(tree: ast.AST, skims=None, schema: Mapping[str, pl.DataType] | None = None) -> pl.Expr:
+    """The expression as a Polars expression. schema: the dtype of each column of the frame it will run on;
+    a narrow integer column is read as Int64, so that nothing computes in a narrow type."""
+
+    def column(name: str) -> pl.Expr:
+        c = pl.col(name)
+        return c.cast(pl.Int64) if schema is not None and name in schema and is_narrow(schema[name]) else c
+
     def go(n):
         if isinstance(n, ast.Call) and n.func.id == "skim":
             if skims is None:
@@ -179,13 +188,13 @@ def to_polars(tree: ast.AST, skims=None) -> pl.Expr:
         if isinstance(n, ast.Constant):
             return pl.lit(n.value)
         if isinstance(n, ast.Name):
-            return pl.col(n.id)
+            return column(n.id)
         if isinstance(n, ast.Attribute):
-            return pl.col(ast.unparse(n))  # link path, materialised by the store
+            return column(ast.unparse(n))  # link path, materialised by the store
         if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):
             return apply_polars(n, go, ast.literal_eval)
         if isinstance(n, ast.Call) and n.func.id in AGGREGATES:
-            return pl.col(ast.unparse(n))  # aggregate, materialised by the store
+            return column(ast.unparse(n))  # aggregate, materialised by the store
         if isinstance(n, ast.Call):
             return apply_polars(n, go, ast.literal_eval)
         raise SpecError(f"unsupported expression {ast.unparse(n)!r}")

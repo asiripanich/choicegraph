@@ -59,7 +59,8 @@ test to about 10% above its new figures.
 - **python**: `sys.getsizeof` of the Python objects around them. Small, and not in the
   inventory total.
 - **DIGEST**: height and a row hash of households, persons, tours and trips at the end, with
-  the columns sorted by name. A storage or bookkeeping change must leave it as it was.
+  the columns sorted by name, integers as Int64 and labels as text, so that how a column is stored
+  (Int8 or Int64) does not change it. A storage or bookkeeping change must leave it as it was.
 
 The holders: `world.rows` (stored rows, with their one-target links as columns), `world.links` (pairs of
 links to many rows only), `world.derived` (the derived column
@@ -85,6 +86,12 @@ of the 100,000 sample, seed 0 (the digest of main at `7bec335`, before it, is be
 - Three runs a side, one after the other: all steps 80.7 s (branch) against 82.4 s (main).
   Own memory at trip_modes 0.75 GB against 0.92 GB, at the end 0.67 GB against 0.76 GB.
   Held at trip_modes, MB: stored rows 162 (136), links 0 (69), derived cache 11, extra 10.
+
+Narrow stored types (integers in the smallest type that fits, no weight column of 1.0, chains as
+arrays; model steps are given only the columns describe lists): the digest is unchanged (it hashes
+values, not types, and main's digest is the same under that rule). Held per household in the MTC
+ceiling test 4,678 -> 3,288 B. At 50,000 households, end of run, inventory 0.32 -> 0.24 GB,
+`world.rows` 162 -> 117 MB, `snapshot.partial` 133 -> 93 MB.
 
 ## Baseline before the one-state store
 

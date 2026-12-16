@@ -29,6 +29,7 @@ import polars as pl
 
 from ..timetable import Timetable
 from . import resume
+from .rounds import Chain
 
 if TYPE_CHECKING:
     from .project import Project
@@ -61,7 +62,7 @@ def write(project: Project, folder: Path) -> dict:
     chains = []
     for n, (key, last) in enumerate(project._chains.items()):
         (state / "chains").mkdir(parents=True, exist_ok=True)
-        pl.DataFrame({"key": list(last), "pos": list(last.values())}).write_parquet(state / "chains" / f"{n}.parquet")
+        pl.DataFrame({"key": last.keys, "pos": last.positions}).write_parquet(state / "chains" / f"{n}.parquet")
         chains.append(list(key))
     return {
         **(resume.record(project) if project._upto is not None else {}),
@@ -93,7 +94,7 @@ def read(project: Project, folder: Path, meta: dict) -> None:
                 project._timetables[int(key[0]), key[1], key[2]] = Timetable(**got)
     for n, key in enumerate(saved["chains"]):
         df = pl.read_parquet(state / "chains" / f"{n}.parquet")
-        project._chains[int(key[0]), key[1], key[2], key[3]] = dict(zip(df["key"].to_list(), df["pos"].to_list()))
+        project._chains[int(key[0]), key[1], key[2], key[3]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
     problems = project.world.skim_catalog.reopen(saved["skim_versions"])
     if problems:
         warnings.warn(

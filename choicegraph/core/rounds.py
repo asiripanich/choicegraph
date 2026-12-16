@@ -100,6 +100,53 @@ def timetable_for(
     return tt
 
 
+class Chain:
+    """The last choice of each chain (previous_by key -> chosen position) as two sorted arrays,
+    not a Python dict of boxed numbers: a chain has a key for every household."""
+
+    def __init__(self, keys=(), positions=()):
+        self.keys = np.asarray(keys)
+        self.positions = np.asarray(positions, dtype=np.int64)
+
+    def get(self, keys, default: int = 0) -> np.ndarray:
+        """The last position of each key; default for a key with none."""
+        keys = np.asarray(keys)
+        out = np.full(len(keys), default, dtype=np.int64)
+        if len(self.keys) and len(keys):
+            at = np.minimum(np.searchsorted(self.keys, keys), len(self.keys) - 1)
+            found = self.keys[at] == keys
+            out[found] = self.positions[at[found]]
+        return out
+
+    def update(self, keys, positions) -> None:
+        """Set these keys' positions; a key given twice keeps its last."""
+        keys, positions = np.asarray(keys), np.asarray(positions, dtype=np.int64)
+        if not len(keys):
+            return
+        both_keys = np.concatenate([self.keys, keys]) if len(self.keys) else keys
+        both_pos = np.concatenate([self.positions, positions])
+        order = np.argsort(both_keys, kind="stable")
+        sk, sp = both_keys[order], both_pos[order]
+        last = np.r_[sk[1:] != sk[:-1], True]  # stable sort: the later write of a key comes last
+        self.keys, self.positions = sk[last], sp[last]
+
+    def clear(self) -> None:
+        self.keys, self.positions = self.keys[:0], self.positions[:0]
+
+    def copy(self) -> "Chain":
+        return Chain(self.keys.copy(), self.positions.copy())
+
+    def __len__(self) -> int:
+        return len(self.keys)
+
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, Chain)
+            and np.array_equal(self.keys, other.keys)
+            and np.array_equal(self.positions, other.positions)
+        )
+
+
 def run_rounds(
     compiled,
     data,
@@ -110,7 +157,7 @@ def run_rounds(
     year: int,
     streams,
     members: pl.DataFrame | None = None,
-    last: dict | None = None,
+    last: Chain | None = None,
 ) -> ChoiceResult:
     """Choose round by round, filling `tt` and the `<carry>_previous` columns as it goes.
 
@@ -131,12 +178,11 @@ def run_rounds(
     carry = {c: alts[c].to_numpy() for c in seq.carry}
     if members is None:
         data.timetables = {**data.timetables, "tt": (tt, seq.timetable)}
-    last = {} if last is None else last  # previous_by key -> chosen position
+    last = Chain() if last is None else last  # previous_by key -> chosen position
     parts: list[ChoiceResult] = []
     for r in sorted(choosers[seq.rounds].drop_nulls().unique().to_list()):
         df = choosers.filter(pl.col(seq.rounds) == r)
-        chains = df[seq.previous_by].to_list()
-        prev = np.array([last.get(k, 0) for k in chains], dtype=np.int64)  # ActivitySim: first alternative
+        prev = last.get(df[seq.previous_by].to_numpy())  # ActivitySim: first alternative
         df = df.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in carry.items()})
         if members is not None:  # the union of the participants' windows
             m = members.filter(pl.col("owner").is_in(df[id_col].implode()))
@@ -153,7 +199,7 @@ def run_rounds(
         else:
             fill = m.join(chosen.select(pl.col(id_col).alias("owner"), "_pos"), on="owner", how="inner")
             tt.assign(fill["member"].to_numpy(), fill["_pos"].to_numpy())
-        last.update(zip(chosen[seq.previous_by].to_list(), chosen["_pos"].to_list()))
+        last.update(chosen[seq.previous_by].to_numpy(), chosen["_pos"].to_numpy())
         parts.append(res)
     return combine(parts, spec, labels=[str(a) for a in tt.alt_ids])
 
