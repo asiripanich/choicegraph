@@ -1,2 +1,2 @@
 $ choicegraph explain runs/mtc_loop tour_mode_choice --where key=72220001
-tour_id 72220001 chose DRIVEALONEFREE (p 0.405); top reasons: coef_ivt[chooser.tour_purpose] +0.22, ASC_auto_sufficient[chooser.tour_purpose,alt] @ WALK_LOC +0.11
+tour_id 72220001 chose TNC_SINGLE (p 0.37, ahead by 1.05); top reasons: ASC_no_auto[chooser.tour_purpose,alt] @ TNC_SINGLE +3.6, ASC_no_auto[chooser.tour_purpose,alt] @ WALK -2.3

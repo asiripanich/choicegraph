@@ -105,7 +105,7 @@ PROJECT = obj(
         ),
         "method": described(
             {"enum": ["monte_carlo", "eet"]},
-            "how micro choices are drawn: monte_carlo (the default) or eet, explicit error terms",
+            "how micro choices are drawn: eet, explicit error terms (the default), or monte_carlo, one draw against the probabilities",
         ),
         "skims": {
             **_SKIM_ENTRY,

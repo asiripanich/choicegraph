@@ -791,9 +791,7 @@ class BoundJoint:
         )
         return ov.bind(octx, self.overflow_members, apply_filter=False)
 
-    def choose(
-        self, streams: RandomStreams | StepStream, method: str = "monte_carlo"
-    ) -> tuple[pl.DataFrame, pl.DataFrame]:
+    def choose(self, streams: RandomStreams | StepStream, method: str = "eet") -> tuple[pl.DataFrame, pl.DataFrame]:
         """Each group's joint choice. Returns (members: member id, group, alternative,
         position, modelled) and (groups: group id, joint alternative label). Draws are keyed
         on the group id (joint choice) and the member id (overflow members).

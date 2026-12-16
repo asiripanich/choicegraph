@@ -1,4 +1,2 @@
 $ choicegraph explain runs/mtc_loop tour_mode_choice --where household=72220 --top 3
-2 tours made the tour_mode_choice choice; top reasons: ASC_auto_sufficient[chooser.tour_purpose,alt] @ WALK +0.15, coef_ivt[chooser.tour_purpose] +0.1, ASC_auto_sufficient[chooser.tour_purpose,alt] @ WALK_LOC +0.099
-  tour_id 72220001 chose DRIVEALONEFREE (p 0.405)
-  tour_id 72220317 chose WALK (p 0.559)
+tour_id 72220001 chose TNC_SINGLE (p 0.37, ahead by 1.05); top reasons: ASC_no_auto[chooser.tour_purpose,alt] @ TNC_SINGLE +3.6, ASC_no_auto[chooser.tour_purpose,alt] @ WALK -2.3, ASC_no_auto[chooser.tour_purpose,alt] @ WALK_LOC -1.0

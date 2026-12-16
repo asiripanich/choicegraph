@@ -494,7 +494,7 @@ def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str) -
 
 # How micro choices are drawn (project.yaml method:), set by the project around each model step.
 METHODS = ("monte_carlo", "eet")
-METHOD: ContextVar[str] = ContextVar("method", default="monte_carlo")
+METHOD: ContextVar[str] = ContextVar("method", default="eet")
 
 
 @contextmanager

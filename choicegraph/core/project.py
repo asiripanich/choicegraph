@@ -130,7 +130,7 @@ class ProjectDecl:
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
     reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
-    method: str = "monte_carlo"  # how micro choices are drawn: monte_carlo or eet (explicit error terms)
+    method: str = "eet"  # how micro choices are drawn: eet (explicit error terms) or monte_carlo
     outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
     checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
@@ -178,9 +178,9 @@ class ProjectDecl:
 
 
 def _parse_method(raw: object, where: str) -> str:
-    """method: of project.yaml: monte_carlo (the default) or eet."""
+    """method: of project.yaml: eet (the default) or monte_carlo."""
     if raw is None:
-        return METHODS[0]
+        return "eet"
     if raw not in METHODS:
         raise SpecError(f"{where}: method: is {' or '.join(METHODS)}, got {raw!r}")
     return str(raw)

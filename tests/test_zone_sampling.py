@@ -217,7 +217,9 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
 
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text(
+        "packages: [travel]\ndata: data.py:build\nrun: [travel]\nmethod: monte_carlo\n"
+    )
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
@@ -249,7 +251,7 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     monkeypatch.setattr(BoundModel, "_poisson_sample", lambda self, *a: used.append(1) or real(self, *a))
     cg.run("travel")
     assert not used
-    (tmp_path / "project.yaml").write_text((tmp_path / "project.yaml").read_text() + "method: eet\n")
+    (tmp_path / "project.yaml").write_text((tmp_path / "project.yaml").read_text().replace("monte_carlo", "eet"))
     eet = choicegraph.open(tmp_path)
     eet.run("travel")
     log = eet.log.frame.filter(pl.col("model") == "place")

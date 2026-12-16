@@ -4,6 +4,7 @@
 name: activitysim_sandag
 packages: [sandag, activitysim]
 seed: 0
+method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
 data: inputs.py:build
 skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}   # inputs.py makes both on first run, from the files below; docs/two-zone.md
 options:

@@ -167,13 +167,14 @@ Draws are keyed by step and chooser, not by iteration, so a chooser draws the
 same numbers every iteration and its choices move only when its utilities move.
 A loop whose skims stop moving therefore stops on the next iteration.
 
-How choices are drawn matters as much. With the default draw against the running
-probabilities, a small change in any alternative's share can move a chooser to an
-unrelated one, so a large model keeps reshuffling: on the 50,000 MTC households about 1%
-of car trips moved every pass even when road times moved under 0.1%. With
-[`method: eet`](../concepts/packages.md) a chooser moves only to an alternative that
-gained, the same change in the roads moved a quarter as many trips, and the loop settled
-under 1% at the fourth pass where the default draws were still at 4%.
+How choices are drawn matters as much. With explicit error terms, the default
+[`method:`](../concepts/packages.md), a chooser moves only to an alternative that gained.
+With `method: monte_carlo`, one draw against the running probabilities, a small change in
+any alternative's share can move a chooser to an unrelated one, so a large model keeps
+reshuffling: on the 50,000 MTC households about 1% of car trips moved every pass even when
+road times moved under 0.1%. Error terms moved a quarter as many trips for the same change
+in the roads, and the loop settled under 1% at the fourth pass where one draw was still at
+4%.
 
 ## What a run keeps
 
