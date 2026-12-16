@@ -19,7 +19,9 @@ memory is the run's own: without the parts of files that are in memory, mostly m
 skims that other runs on the machine share. peak is the most the process has held so far and
 counts those too, since the system keeps no peak without them. On macOS, memory can be far too
 high: it counts memory the program has freed and the system keeps for it, unless the run
-starts with MallocLargeCache=0.
+starts with MallocLargeCache=0. On Linux, and probably on macOS, it also counts memory Polars'
+allocator has freed and not yet returned (about a third between steps at 50,000 households);
+benchmarks/memory/ reports what is held. docs/performance.md says how to have it returned.
 """
 
 from __future__ import annotations
