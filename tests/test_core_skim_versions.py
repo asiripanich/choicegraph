@@ -107,7 +107,7 @@ def test_a_step_writes_a_version_the_next_model_reads(tmp_path):
     assert cg.world.current_skims().lookup("car_cost", [401], [402], "AM")[0] < 500  # from data.py's skims
     used = cg.log.skims.filter(model="tour_mode")
     assert used["iteration"].to_list() == [1] and used["store"].to_list() == ["in memory"]
-    assert used["version"].to_list() == [str(tmp_path / "run" / "skims" / "iter_01")]
+    assert used["version"].to_list() == [str(tmp_path / "run" / "state" / "skims" / "iter_01")]
     cg.run("travel")  # a second pass writes the next version
     assert cg.log.skims.filter(model="tour_mode")["iteration"].to_list() == [2]
 

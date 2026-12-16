@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
+from choicegraph.core.layout import Layout
 from choicegraph.core.project import StepContext
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
@@ -278,7 +279,7 @@ def assign_roads(step: StepContext) -> None:
     if demand is None:
         return
     out = pl.concat(flows)
-    folder = step.project.run_dir / "assignment"
+    folder = Layout(step.project.run_dir).assignment
     folder.mkdir(parents=True, exist_ok=True)
     out.write_parquet(folder / "links.parquet")
     if step.step.options.get("loop"):

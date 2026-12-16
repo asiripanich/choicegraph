@@ -1,55 +1,58 @@
 runs/mtc_loop/
-  assignment/
-    links.parquet
-  log/
-    choices/  ...
-    reasons/  ...
+  console.txt
+  graph.html
+  results/
+    assignment/
+      links.parquet
+    matrices/
+      trips_am.omx
+      trips_ea.omx
+      trips_ev.omx
+      trips_md.omx
+      trips_pm.omx
+    summaries/
+      households_count.csv
+      low_income_share_by_taz_deciles.csv
+      non_mandatory_tours_tod_count.csv
+      non_motorized_trip_distance_bins.csv
+      person_tours.csv
+      person_trips.csv
+      persons_count.csv
+      school_tours_tod_count.csv
+      taz_population_density_quintiles.csv
+      total_vmt.csv
+      tour_mode_to_trip_mode.csv
+      tours_count.csv
+      tours_per_household_count.csv
+      trip_by_income_category_major_mode.csv
+      trip_purpose_by_time_of_day.csv
+      trips_by_mode_count.csv
+      trips_by_purpose_count.csv
+      trips_count.csv
+      trips_per_household_count.csv
+      vmt_per_capita.csv
+      vmt_per_capita_by_home_taz.csv
+      vmt_per_capita_by_home_taz_quintiles.csv
+      vmt_per_capita_by_work_taz.csv
+      work_tours_tod_count.csv
     demand.parquet
-    loops.parquet
-    models.json
-    skims.parquet
-  matrices/
-    trips_am.omx
-    trips_ea.omx
-    trips_ev.omx
-    trips_md.omx
-    trips_pm.omx
-  skims/
-    iter_03/  ...
-    iter_04/  ...
+    loop.parquet
   state/
     chains/  ...
     extra/  ...
+    log/
+      choices/  ...
+      reasons/  ...
+      models.json
+      skims.parquet
+    skims/
+      iter_03/  ...
+      iter_04/  ...
+    world/
+      entity/  ...
+      link/  ...
+      measure/  ...
+      keys.json
     timetables.npz
-  summaries/
-    households_count.csv
-    low_income_share_by_taz_deciles.csv
-    non_mandatory_tours_tod_count.csv
-    non_motorized_trip_distance_bins.csv
-    person_tours.csv
-    person_trips.csv
-    persons_count.csv
-    school_tours_tod_count.csv
-    taz_population_density_quintiles.csv
-    total_vmt.csv
-    tour_mode_to_trip_mode.csv
-    tours_count.csv
-    tours_per_household_count.csv
-    trip_by_income_category_major_mode.csv
-    trip_purpose_by_time_of_day.csv
-    trips_by_mode_count.csv
-    trips_by_purpose_count.csv
-    trips_count.csv
-    trips_per_household_count.csv
-    vmt_per_capita.csv
-    vmt_per_capita_by_home_taz.csv
-    vmt_per_capita_by_home_taz_quintiles.csv
-    vmt_per_capita_by_work_taz.csv
-    work_tours_tod_count.csv
-  world/
-    entity/  ...
-    link/  ...
-    measure/  ...
-    keys.json
   run.json
   steps.csv

@@ -298,15 +298,15 @@ def test_a_run_without_its_world_still_keeps_its_prices(tmp_path):
     base = choicegraph.open(proj, **{"outputs.saved_run": False})
     base.simulate()
     folder = base.save(tmp_path / "runs" / "base")
-    assert not (folder / "world").exists()
-    assert (folder / "shadow_prices" / "workplace_location.parquet").exists()
+    assert not (folder / "state" / "world").exists()
+    assert (folder / "state" / "shadow_prices" / "workplace_location.parquet").exists()
 
 
 def test_saved_prices_for_some_zones_and_segments(tmp_path):
     proj = make(tmp_path, WITH.format("ctramp", ", max_iterations_saved: 1"))
     _, base = counts(proj)
     folder = base.save(tmp_path / "runs" / "base")
-    path = folder / "shadow_prices" / "workplace_location.parquet"
+    path = folder / "state" / "shadow_prices" / "workplace_location.parquet"
     pl.read_parquet(path).filter((pl.col("segment") == "1") & (pl.col("zone") != 5)).write_parquet(path)
     cg = choicegraph.open(proj, shadow_prices=str(folder))
     cg.simulate()

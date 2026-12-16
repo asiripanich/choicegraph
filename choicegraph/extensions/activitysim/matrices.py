@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from choicegraph.core.layout import Layout
 from choicegraph.core.project import StepContext
 from choicegraph.data import DataError
 from choicegraph.skimstore import write_omx
@@ -78,7 +79,7 @@ def write_trip_matrices(step: StepContext) -> None:
 
     zones = np.asarray(od.zone_ids)
     n = len(zones)
-    folder = step.project.run_dir / "matrices"
+    folder = Layout(step.project.run_dir).matrices
     folder.mkdir(parents=True, exist_ok=True)
     mapping = str(opts.get("mapping", "zone_number"))
     for file, period, tables in jobs:

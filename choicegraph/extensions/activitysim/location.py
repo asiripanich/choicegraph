@@ -29,7 +29,7 @@ The three methods of ActivitySim:
 
 The adjustments go in the utilities of the model and of its sample model, and are
 explained as the term shadow_price. The step's result carries the prices and the fit by
-segment and zone (result.shadow), and a saved run keeps them in shadow_prices/.
+segment and zone (result.shadow), and a saved run keeps them in state/shadow_prices/.
 
 ctramp and daysim compare each zone's count with its target scaled to the segment's
 choosers (SCALE_SIZE_TABLE), so they fit a sample of households too; scale_targets: false
@@ -67,6 +67,7 @@ import polars as pl
 
 from choicegraph.core.choice import _WORKING_COPIES, ChoiceResult
 from choicegraph.core.extensions import Kind
+from choicegraph.core.layout import Layout
 from choicegraph.data import DataError
 from choicegraph.engine import BoundModel
 from choicegraph.shadow import ShadowPrices
@@ -148,9 +149,9 @@ def call_inputs(call, shadow):
     project, name = call.project, spec.name
     result = project.results.get(name)
     saved = getattr(result, "shadow", None)
-    folder = getattr(project, "_saved_from", None)
+    folder = getattr(project, "_saved_from", None)  # the shadow_prices folder of the run it was loaded from
     if saved is None and folder is not None:
-        path = Path(folder) / "shadow_prices" / f"{name}.parquet"
+        path = Path(folder) / f"{name}.parquet"
         saved = pl.read_parquet(path) if path.exists() else None
     if saved is None or not saved.height:
         call._note(
@@ -273,7 +274,7 @@ class _ShadowPricing:
             return before.shadow
         if not folder:
             return None
-        path = step.project.decl.root / Path(folder) / "shadow_prices" / f"{name}.parquet"
+        path = Layout.of(step.project.decl.root / Path(folder)).shadow / f"{name}.parquet"
         if not path.exists():
             raise DataError(f"{name}: the shadow_prices option names {folder}, which has no {path}")
         saved = pl.read_parquet(path)

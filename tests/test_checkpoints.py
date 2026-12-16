@@ -48,7 +48,7 @@ def assert_same(a, b):
 
 
 def folders(root):
-    return sorted(p for p in (root / "checkpoints").iterdir() if p.is_dir())
+    return sorted(p for p in (root / "state" / "checkpoints").iterdir() if p.is_dir())
 
 
 def meta(folder):
@@ -59,8 +59,8 @@ def test_a_run_with_checkpoints_equals_one_without(city, tmp_path):
     plain = choicegraph.open(city, households=40)
     plain.simulate()
     kept = choicegraph.open(city, households=40)
-    kept.log.stream_to(tmp_path / "run" / "log")
-    kept.checkpoint_to(tmp_path / "run" / "checkpoints", "all")
+    kept.log.stream_to(tmp_path / "run" / "state" / "log")
+    kept.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all")
     kept.simulate()
     assert_same(kept, plain)
     made = folders(tmp_path / "run")
@@ -71,8 +71,8 @@ def test_a_run_with_checkpoints_equals_one_without(city, tmp_path):
 def test_a_checkpoint_writes_only_the_tables_its_step_changed(tmp_path):
     two = copy_city(tmp_path / "two", "travel", "landuse")  # accessibility is not the last step of the run
     cg = choicegraph.open(two, households=40)
-    cg.log.stream_to(tmp_path / "run" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "checkpoints", ["make_tours", "tour_mode", "accessibility"])
+    cg.log.stream_to(tmp_path / "run" / "state" / "log")
+    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", ["make_tours", "tour_mode", "accessibility"])
     cg.run("travel")
     first, second, third = folders(tmp_path / "run")
     assert "entity/tours" in meta(first)["wrote"] and "entity/persons" in meta(first)["wrote"]
@@ -91,21 +91,23 @@ def test_resuming_from_any_checkpoint_equals_the_unbroken_run(city, tmp_path, st
     whole = choicegraph.open(city, households=40)
     whole.simulate()
     cg = choicegraph.open(city, households=40)
-    cg.log.stream_to(tmp_path / "run" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "checkpoints", "all")
+    cg.log.stream_to(tmp_path / "run" / "state" / "log")
+    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all")
     cg.simulate()
     ck = find(tmp_path / "run", step)
     resumed = choicegraph.resume(ck, into=tmp_path / "rest").finish()
     assert_same(resumed, whole)
-    assert (tmp_path / "run" / "checkpoints").exists() and len(folders(tmp_path / "run")) == 2  # all still there
+    assert (tmp_path / "run" / "state" / "checkpoints").exists() and len(
+        folders(tmp_path / "run")
+    ) == 2  # all still there
 
 
 def test_keeping_the_latest_leaves_one_folder_that_still_resumes(city, tmp_path):
     whole = choicegraph.open(city, households=40)
     whole.simulate()
     cg = choicegraph.open(city, households=40)
-    cg.log.stream_to(tmp_path / "run" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "checkpoints", "all", keep="latest")
+    cg.log.stream_to(tmp_path / "run" / "state" / "log")
+    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all", keep="latest")
     cg.simulate()
     (only,) = folders(tmp_path / "run")
     assert meta(only)["step"] == "tour_mode"
@@ -114,8 +116,8 @@ def test_keeping_the_latest_leaves_one_folder_that_still_resumes(city, tmp_path)
 
 def test_only_the_steps_named_are_checkpointed(city, tmp_path):
     cg = choicegraph.open(city, households=30)
-    cg.log.stream_to(tmp_path / "run" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "checkpoints", ["tour_mode", "accessibility"])
+    cg.log.stream_to(tmp_path / "run" / "state" / "log")
+    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", ["tour_mode", "accessibility"])
     cg.simulate()
     assert [meta(f)["step"] for f in folders(tmp_path / "run")] == [
         "tour_mode"
@@ -124,8 +126,8 @@ def test_only_the_steps_named_are_checkpointed(city, tmp_path):
 
 def test_no_checkpoint_once_a_loop_has_averaged_matrices(loop, tmp_path):
     cg = choicegraph.open(loop, households=40)
-    cg.log.stream_to(tmp_path / "run" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "checkpoints", "all")
+    cg.log.stream_to(tmp_path / "run" / "state" / "log")
+    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", "all")
     cg.simulate()
     assert [meta(f)["step"] for f in folders(tmp_path / "run")] == ["make_tours"]  # the loop ends the run
 
@@ -166,8 +168,8 @@ def test_project_yaml_sets_the_checkpoints_and_a_bad_one_is_refused(city, tmp_pa
 
 def test_a_run_folder_without_that_checkpoint_says_what_it_has(city, tmp_path):
     cg = choicegraph.open(city, households=20)
-    cg.log.stream_to(tmp_path / "run" / "log")
-    cg.checkpoint_to(tmp_path / "run" / "checkpoints", ["tour_mode"])
+    cg.log.stream_to(tmp_path / "run" / "state" / "log")
+    cg.checkpoint_to(tmp_path / "run" / "state" / "checkpoints", ["tour_mode"])
     cg.run("travel")
     with pytest.raises(SpecError, match=r"no checkpoint after 'accessibility'; it has tour_mode"):
         find(tmp_path / "run", "accessibility")

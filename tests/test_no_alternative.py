@@ -136,7 +136,7 @@ def test_skipped_households_leave_every_table_and_are_written_out(tmp_path):
     assert sorted(cg.view("persons")["person_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
     # the second step ran without them, and nobody's choice was made for them
     assert cg.log.choices("choose").height == 8 and cg.log.choices("after").height == 8
-    out = pl.read_parquet(cg.run_dir / "skipped_households.parquet").sort("household")
+    out = pl.read_parquet(cg.run_dir / "results" / "skipped_households.parquet").sort("household")
     assert out["household"].to_list() == [3, 7] and set(out["model"]) == {"choose"}
     assert out["chooser"].to_list() == [3, 7]
     assert "chooser.bad == 0" in out["diagnosis"][0]
