@@ -37,10 +37,12 @@ and compiles the kernels), 50,000 households, 4 passes:
 | peak memory | 6.4 GB (the run's own count); about 2 GB of it is private to the run |
 | skim store on disk | 3.0 GB, shared by every run on the machine |
 | assignment per pass | 54 to 60 iterations, gap under 1e-4, about 55 s |
-| car trips that moved | 10.1%, 5.7%, 4.1% after passes 2, 3 and 4 |
+| car trips that moved | 10.1%, 5.7%, 4.1% after passes 2, 3 and 4, measured before the loop left its first pass out of the average; with it left out, the data pack's 50,000 households move 20.8%, 6.6% and 4.0% |
 
 The loop stops when under 1% of the car trips move or at its pass limit. Four passes
-reach 4.1%, so they stop at the limit; the trips are still settling.
+don't get there, so they stop at the limit. Most of what still moves is the draws
+reshuffling choices: with `method: eet` (explicit error terms) in `project.yaml` the same
+households settle under 1% at the fourth pass.
 
 </details>
 

@@ -5,16 +5,16 @@ shape: (12, 4)
 │ ---              ┆ ---            ┆ ---    ┆ ---      │
 │ str              ┆ str            ┆ f64    ┆ f64      │
 ╞══════════════════╪════════════════╪════════╪══════════╡
-│ tour_mode_choice ┆ WALK           ┆ 4098.0 ┆ 0.430146 │
-│ tour_mode_choice ┆ WALK_LRF       ┆ 1501.0 ┆ 0.157552 │
-│ tour_mode_choice ┆ WALK_LOC       ┆ 1367.0 ┆ 0.143487 │
-│ tour_mode_choice ┆ TNC_SINGLE     ┆ 892.0  ┆ 0.093629 │
-│ tour_mode_choice ┆ SHARED3FREE    ┆ 358.0  ┆ 0.037577 │
-│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 352.0  ┆ 0.036948 │
-│ tour_mode_choice ┆ SHARED2FREE    ┆ 310.0  ┆ 0.032539 │
-│ tour_mode_choice ┆ BIKE           ┆ 298.0  ┆ 0.03128  │
-│ tour_mode_choice ┆ TAXI           ┆ 151.0  ┆ 0.01585  │
-│ tour_mode_choice ┆ WALK_HVY       ┆ 132.0  ┆ 0.013855 │
+│ tour_mode_choice ┆ WALK           ┆ 4102.0 ┆ 0.430611 │
+│ tour_mode_choice ┆ WALK_LRF       ┆ 1501.0 ┆ 0.157569 │
+│ tour_mode_choice ┆ WALK_LOC       ┆ 1368.0 ┆ 0.143607 │
+│ tour_mode_choice ┆ TNC_SINGLE     ┆ 887.0  ┆ 0.093114 │
+│ tour_mode_choice ┆ SHARED3FREE    ┆ 357.0  ┆ 0.037476 │
+│ tour_mode_choice ┆ DRIVEALONEFREE ┆ 352.0  ┆ 0.036952 │
+│ tour_mode_choice ┆ SHARED2FREE    ┆ 311.0  ┆ 0.032647 │
+│ tour_mode_choice ┆ BIKE           ┆ 298.0  ┆ 0.031283 │
+│ tour_mode_choice ┆ TAXI           ┆ 151.0  ┆ 0.015851 │
+│ tour_mode_choice ┆ WALK_HVY       ┆ 131.0  ┆ 0.013752 │
 │ tour_mode_choice ┆ TNC_SHARED     ┆ 65.0   ┆ 0.006823 │
 │ tour_mode_choice ┆ DRIVE_LOC      ┆ 3.0    ┆ 0.000315 │
 └──────────────────┴────────────────┴────────┴──────────┘

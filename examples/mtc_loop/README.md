@@ -13,8 +13,8 @@ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/net
 uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
 ```
 
-It takes about two minutes on 4 cores and peaks under 1 GB. The loop stops after eight
-passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
+It takes under a minute on 4 cores once its kernels are compiled, and peaks under 1 GB. The
+loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
 one changes (docs/quickstart.md has the counts).
