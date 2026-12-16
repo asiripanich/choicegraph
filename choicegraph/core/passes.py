@@ -38,6 +38,7 @@ from .decl import OD_MATRICES
 from .matrices import OdMatrices
 from .merge import merge_steps
 from .progress import logger, memory
+from .progress import PeakWatch
 from .team import Job, run_team
 
 if TYPE_CHECKING:
@@ -262,9 +263,10 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     stage1 = folder / "stage1"
     say("-> before the loop, together")
     t = time.perf_counter()
-    first = run_team(1, job, _stage1)[0]
+    with PeakWatch() as watch:
+        first = run_team(1, job, _stage1)[0]
     seconds["before the loop"] = round(time.perf_counter() - t, 1)
-    keep("part 1", first["peak"])
+    keep("part 1", watch.peak)
     say(f"before the loop done in {seconds['before the loop']} s ({first['steps']} steps)")
     _take(looped, [stage1])
     job.extra.update(skip_total=first["skip_total"])
@@ -289,15 +291,16 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             t = time.perf_counter()
             dest = pass_base / "part1"
             inner = {**here, "removed": sorted(looped.skipped_ids), "source": str(source), "dest": str(dest)}
-            got = run_team(
-                1,
-                replace(job, extra={**job.extra, "inside": {**inner, "stop": stop_in, "shadow": shadow}}),
-                _part1,
-            )[0]
+            with PeakWatch() as watch:
+                got = run_team(
+                    1,
+                    replace(job, extra={**job.extra, "inside": {**inner, "stop": stop_in, "shadow": shadow}}),
+                    _part1,
+                )[0]
             source = shadow = dest
-            record["part 1"] = (round(time.perf_counter() - t, 1), got["peak"])
+            record["part 1"] = (round(time.perf_counter() - t, 1), watch.peak)
             seconds["part 1"] += record["part 1"][0]
-            keep("part 1", got["peak"])
+            keep("part 1", watch.peak)
             say(f"pass {k}, part 1 done in {record['part 1'][0]} s")
             looped.skipped_ids |= set(got["skipped_ids"])
             rows_last += got["rows"]
@@ -315,17 +318,20 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                 "per_block": False,
                 "stop": min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
             }
-            results = run_blocks(
-                blocks,
-                at_once,
-                replace(
-                    job, folder=str(pass_base), extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block}
-                ),
-                say,
-                label=f"pass {k}, ",
-            )
+            with PeakWatch() as watch:
+                results = run_blocks(
+                    blocks,
+                    at_once,
+                    replace(
+                        job,
+                        folder=str(pass_base),
+                        extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
+                    ),
+                    say,
+                    label=f"pass {k}, ",
+                )
             parts = [block_folder(pass_base, r) / "save" for r in range(blocks)]
-            record["part 2"] = (round(time.perf_counter() - t, 1), max((r["peak"] or 0) for r in results) or None)
+            record["part 2"] = (round(time.perf_counter() - t, 1), watch.peak)
             seconds["part 2"] += record["part 2"][0]
             keep("part 2", record["part 2"][1])
             for r in results:
@@ -343,11 +349,12 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             "od": od_in,
             "once": [(s.package, s.index) for s in once],
         }
-        got = run_team(1, replace(job, extra={**job.extra, "inside": inner}), _once)[0]
+        with PeakWatch() as watch:
+            got = run_team(1, replace(job, extra={**job.extra, "inside": inner}), _once)[0]
         msa = got["msa"]
-        record["once a pass"] = (round(time.perf_counter() - t, 1), got["peak"])
+        record["once a pass"] = (round(time.perf_counter() - t, 1), watch.peak)
         seconds["once a pass"] += record["once a pass"][0]
-        keep("loop once-steps", got["peak"])
+        keep("loop once-steps", watch.peak)
         for gone in _versions_gone(looped.versions, got["versions"]):  # the catalog keeps the newest few
             shutil.rmtree(gone, ignore_errors=True)
         looped.versions = got["versions"]
@@ -383,19 +390,20 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             "after": True,
         }
         pass_results = results
-        results = run_blocks(
-            blocks,
-            at_once,
-            replace(
-                job,
-                folder=str(folder / "tail"),
-                extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
-            ),
-            say,
-            label="after the loop, ",
-        )
+        with PeakWatch() as watch:
+            results = run_blocks(
+                blocks,
+                at_once,
+                replace(
+                    job,
+                    folder=str(folder / "tail"),
+                    extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
+                ),
+                say,
+                label="after the loop, ",
+            )
         seconds["part 2"] += round(time.perf_counter() - t, 1)
-        keep("part 2", max((r["peak"] or 0) for r in results) or None)
+        keep("part 2", watch.peak)
         if inside:  # the tail blocks' logs carry on from the pass's blocks' logs: their rows are the tail's
             rows_last -= sum(r["rows"] for r in pass_results)
         parts = [block_folder(folder / "tail", r) / "save" for r in range(blocks)]
@@ -406,9 +414,10 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     # ---- part 3
     say("-> part 3 whole region")
     t = time.perf_counter()
-    got3 = finish(folder, job, plan, first, results, saving, before=before, parts=parts, looped=looped)
+    with PeakWatch() as watch:
+        finish(folder, job, plan, first, results, saving, before=before, parts=parts, looped=looped)
     seconds["part 3"] = round(time.perf_counter() - t, 1)
-    keep("part 3", got3["peak"])
+    keep("part 3", watch.peak)
     seconds = {k_: round(v, 1) for k_, v in seconds.items()}
     looped.passes.append({"seconds": seconds})
     return Outcome(
