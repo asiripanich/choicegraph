@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 from .choice import EntityChoice, load_model
 from .decl import OD_MATRICES, StepDecl, step_model
 from .extensions import find_kind
+from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .team import BlockTeam, Job, TeamError, threads_for
 
@@ -273,7 +274,9 @@ class Outcome:
     blocks: int
     at_once: int
     rows: int  # choice rows
-    stage_peaks_gb: dict  # part 1, part 2 (the busiest block), part 3: own memory of a process at its peak
+    stage_peaks_gb: (
+        dict  # part 1, part 2, part 3: own memory at its peak, summed over the processes alive together (hub included)
+    )
     skipped: dict  # households and share
     slowest: str
     folder: Path | None
@@ -330,23 +333,26 @@ def run(
         # ---- part 1
         from .team import run_team
 
-        first = run_team(1, job, _stage1)[0]
+        with PeakWatch() as watch:
+            first = run_team(1, job, _stage1)[0]
         seconds["part 1"] = round(time.perf_counter() - t0, 1)
-        peaks["part 1"] = first["peak"]
+        peaks["part 1"] = watch.peak  # the hub and the process that runs part 1
         say(f"part 1 done in {seconds['part 1']} s ({first['steps']} steps)")
         job.extra.update(skip_total=first["skip_total"], skipped=first["skipped"]["households"])
         # ---- part 2
         t1 = time.perf_counter()
-        results = run_blocks(blocks, at_once, job, say)
+        with PeakWatch() as watch:
+            results = run_blocks(blocks, at_once, job, say)
         seconds["part 2"] = round(time.perf_counter() - t1, 1)
-        peaks["part 2"] = max((r["peak"] for r in results if r["peak"] is not None), default=None)
+        peaks["part 2"] = watch.peak  # the hub and the blocks alive together, summed
         # ---- part 3
         t2 = time.perf_counter()
         from .stage3 import finish
 
-        done = finish(folder, job, plan, first, results, out is not None)
+        with PeakWatch() as watch:
+            finish(folder, job, plan, first, results, out is not None)
         seconds["part 3"] = round(time.perf_counter() - t2, 1)
-        peaks["part 3"] = done["peak"]
+        peaks["part 3"] = watch.peak
         skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
         share = skipped / first["skip_total"] if first["skip_total"] else 0.0
         return Outcome(

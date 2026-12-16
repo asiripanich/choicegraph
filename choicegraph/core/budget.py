@@ -3,9 +3,11 @@
     memory: 16          in project.yaml, or `choicegraph run --memory 16`: GB of own memory for the run (the
                         skims, which every process maps from the same files, are not counted)
 
-With no budget the run is given half of the machine's memory. `pick` prefers one piece when its estimate fits,
-then the fewest blocks that fit (each block pays a fixed cost to load its share and start its kernels), then
-raises how many run at once while that many blocks fit. It counts all three parts of a run in blocks, not only
+With no budget the run is given half of the machine's memory. `pick` prefers one piece when its estimate fits.
+When it does not, it runs as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
+100,000 households in each block (each block pays a fixed cost to load its share and start its kernels); with no
+such pick it runs one block at a time, in the fewest blocks that fit. The same rule holds for a budget asked for
+and for the default. It counts all three parts of a run in blocks, not only
 the blocks: a project whose part 1 alone is over the budget is told so, because more blocks cannot help it.
 `--blocks` and `--at-once` override what is picked.
 
@@ -29,32 +31,46 @@ if TYPE_CHECKING:
     from .project import ProjectDecl
 
 # ----------------------------------------------------------------------------------------- the figures
-# Own memory in GB is `fixed + households x kb / 1e6`. Measured on the MTC region at 50,000 and 100,000
-# households (cloud, 4 vCPU, memory summed over every live process, main after the step fixes;
-# benchmarks/memory/blocks.py, project files blocks/b1-results/).
+# Own memory in GB is `fixed + households x kb / 1e6` (a Figure). Fit to the full MTC region on a Mac (2.9 million
+# households: one piece, 2 blocks, 16 blocks 4 at once; memory summed over every live process, project files
+# blocks/brief.md) together with cloud runs at 25,000 to 100,000 households (benchmarks/memory/blocks.py).
 PROCESS_GB = 0.45  # a process that holds nothing yet: Python, Polars, Numba, the kernels of the project
 HUB_GB = 0.2  # the process that starts the blocks and waits (blocks run beside it)
-BLOCK_KB = 5.6  # one household in a block, at the step that rises most (stop_frequency, trip_scheduling)
 
 
 @dataclass(frozen=True)
 class Figure:
     fixed_gb: float
     kb_per_household: float
+    # a second line, when the figure is the lower of two: a household costs `kb_per_household` until a process's
+    # steps fill their chunks (near 180,000 households), then `after_kb` from a bigger fixed cost
+    after_fixed_gb: float | None = None
+    after_kb: float | None = None
 
     def gb(self, households: float) -> float:
-        return self.fixed_gb + households * self.kb_per_household / 1e6
+        first = self.fixed_gb + households * self.kb_per_household / 1e6
+        if self.after_fixed_gb is None or self.after_kb is None:
+            return first
+        return min(first, self.after_fixed_gb + households * self.after_kb / 1e6)
 
+
+# A block and a run in one piece (one block of everyone) share one figure. It errs high, never low.
+BLOCK_FIGURE = Figure(PROCESS_GB, 12.0, 1.7, 5.0)
 
 FIGURES = {
-    "one piece": Figure(0.65, 5.4),  # 0.92 GB at 50k, 1.18 GB at 100k; 16 GB estimated for the 2.9 million households
-    # part 1 up to a step where households meet (location choice with shadow prices): measured at the full region
-    # on a Mac, 5.6 GB; its price array is capped by the chunk, so most of it is fixed, not per household
-    "part 1 meeting": Figure(0.4, 1.8),
+    "one piece": BLOCK_FIGURE,  # 0.75 GB at 25k, 1.05 at 50k, 16.1 at the 2.9 million households (real 14.5 to 16.1)
+    # part 1 up to a step where households meet (location choice with shadow prices), hub included: 6.26 GB at the
+    # full region (real 5.67 and 6.20); its price array is capped by the chunk, so most of it is fixed
+    "part 1 meeting": Figure(0.8, 1.9),
     "part 1 inputs": Figure(0.55, 0.6),  # part 1 that only loads the inputs and the zones' steps
-    "block": Figure(PROCESS_GB, BLOCK_KB),  # a block: its process, and its households
-    "part 3": Figure(0.55, 1.5),  # the parts put together: the tables and columns the summaries read
+    "block": BLOCK_FIGURE,  # a block: its process, and its households (8.89 GB at 1.44 million, real 8.90)
+    "part 3": Figure(
+        0.5, 0.9
+    ),  # the parts put together: the tables and columns the summaries read (3.09; real 2.92, 3.05)
 }
+SPARE = 0.85  # blocks run at once keep 15% of the budget spare: their figure is fit across two machines
+MAX_AT_ONCE = 8
+MIN_AT_ONCE_HOUSEHOLDS = 100_000  # blocks run at once are not made smaller than this: each pays its fixed cost
 MIN_BLOCK_HOUSEHOLDS = 1_000  # no block is made smaller: the fixed cost of a block is not worth it
 
 
@@ -107,6 +123,7 @@ def count_households(decl: ProjectDecl, options: dict) -> int | None:
     from .inputs import fill, input_file
     from .store import parse_sample
 
+    options = {**decl.options, **options}  # project.yaml's options (through extends:), then --option on top
     entry = decl.inputs.get("households")
     if entry is None or entry.file is None or entry.python is not None:
         return None
@@ -222,17 +239,22 @@ def pick(
     part3 = FIGURES["part 3"].gb(households)
     if blocks is None and whole <= budget_gb:
         return out
+    user_blocks = blocks is not None
     if blocks is None:
-        most = max(1, households // MIN_BLOCK_HOUSEHOLDS)
-        blocks = next((b for b in range(1, most + 1) if stage2_gb(households, b, 1) <= budget_gb), most)
-        if max(part1, part3, stage2_gb(households, blocks, 1)) >= whole:
+        best = _several_at_once(households, budget_gb, min(cores, MAX_AT_ONCE), at_once)
+        if best is not None:
+            blocks, at_once = best
+        else:
+            most = max(1, households // MIN_BLOCK_HOUSEHOLDS)
+            blocks = next((b for b in range(1, most + 1) if stage2_gb(households, b, 1) <= budget_gb), most)
+        if max(part1, part3, stage2_gb(households, blocks, at_once or 1)) >= whole:
             out.notes.append(
                 "blocks would not lower the peak of this project (part 1 or part 3 is as large as one piece)"
             )
             return out
     blocks = max(1, blocks)
     k = max(1, min(at_once or 1, blocks))
-    if at_once is None and given:
+    if at_once is None and user_blocks and given:
         while k < min(cores, blocks) and stage2_gb(households, blocks, k + 1) <= budget_gb:
             k += 1
     out.blocks, out.at_once = blocks, k
@@ -244,6 +266,21 @@ def pick(
             "budget: more blocks cannot lower it"
         )
     return out
+
+
+def _several_at_once(households: float, budget_gb: float, cores: int, at_once: int | None) -> tuple[int, int] | None:
+    """(blocks, at once) for the most blocks at once, from `cores` (up to MAX_AT_ONCE) down to 2, that keep each
+    block at MIN_AT_ONCE_HOUSEHOLDS or more households and the hub and those blocks within SPARE of the budget:
+    the fewest blocks that fit for that many. None when no such pick exists (then one block at a time)."""
+    for k in [at_once] if at_once else range(cores, 1, -1):
+        if k < 2:
+            continue
+        blocks = k
+        while households / blocks >= MIN_AT_ONCE_HOUSEHOLDS:
+            if stage2_gb(households, blocks, k) <= SPARE * budget_gb:
+                return blocks, k
+            blocks += 1
+    return None
 
 
 def _part1(plan: Plan, households: float) -> float:
@@ -276,7 +313,7 @@ def report(
         if n:
             kb = (block_peaks_gb[worst] - PROCESS_GB) * 1e6 / n
             out.append(
-                f"  the busiest block took {block_peaks_gb[worst]:.2f} GB for {n:,} households: about {kb:.1f} KB "
-                f"per household beyond {PROCESS_GB} GB a process (the estimate uses {BLOCK_KB})"
+                f"  the busiest block took {block_peaks_gb[worst]:.2f} GB for {n:,} households (estimate "
+                f"{FIGURES['block'].gb(n):.2f}): about {kb:.1f} KB per household beyond {PROCESS_GB} GB a process"
             )
     return out

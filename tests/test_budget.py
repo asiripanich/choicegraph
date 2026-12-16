@@ -36,7 +36,7 @@ def test_one_piece_is_preferred_when_it_fits(tmp_path):
 
 def test_the_fewest_blocks_that_fit_are_picked_and_the_run_is_counted_in_all_three_parts(tmp_path):
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
-    pick = budget.pick(2_875_192, 16.0, plan=plan)
+    pick = budget.pick(2_875_192, 16.0, plan=plan, cores=1)  # one core: one block at a time
     assert pick.blocks is not None and pick.blocks > 1 and pick.at_once == 1
     assert pick.fits and set(pick.parts) == {"part 1", "part 2", "part 3"}
     # one block fewer would not have fit
@@ -45,13 +45,12 @@ def test_the_fewest_blocks_that_fit_are_picked_and_the_run_is_counted_in_all_thr
     assert pick.block_households == pytest.approx(2_875_192 / pick.blocks)
 
 
-def test_at_once_is_raised_while_that_many_blocks_fit_when_the_budget_was_asked_for(tmp_path):
+def test_at_once_is_the_cores_up_to_8_when_one_piece_does_not_fit(tmp_path):
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
-    default = budget.pick(2_875_192, 16.0, plan=plan, cores=8)
-    asked = budget.pick(2_875_192, 16.0, plan=plan, cores=8, given=True)
-    assert default.at_once == 1 and asked.at_once >= default.at_once
-    assert budget.stage2_gb(2_875_192, asked.blocks, asked.at_once) <= 16.0
-    # and no more than the cores
+    for given in (False, True):
+        pick = budget.pick(2_875_192, 16.0, plan=plan, cores=3, given=given)
+        assert pick.at_once == 3 and pick.block_households >= 100_000
+    # a blocks given by the user is used as it is; at once is raised to the cores while the budget holds (asked for)
     assert budget.pick(2_875_192, 64.0, plan=plan, cores=2, given=True, blocks=40).at_once <= 2
 
 
@@ -110,6 +109,32 @@ def test_a_sample_is_counted(tmp_path):
     assert budget.count_households(project_with(tmp_path, file + "    sample: 250"), {}) == 250
     assert budget.count_households(project_with(tmp_path, file + "    sample: 5000"), {}) == 1000
     assert budget.count_households(project_with(tmp_path, file + "    sample: '{n}'"), {"n": 40}) == 40
+
+
+def test_options_of_project_yaml_and_extends_count_before_option_flags(tmp_path):
+    pl.DataFrame({"hh_id": range(30)}).write_csv(tmp_path / "small.csv")
+    pl.DataFrame({"hh_id": range(60)}).write_csv(tmp_path / "big.csv")
+    (tmp_path / "project.yaml").write_text(
+        "name: p\npackages: [travel]\noptions:\n  hh: small.csv\ninputs:\n  households:\n    file: '{hh}'\n"
+    )
+    decl = ProjectDecl.load(tmp_path)
+    assert budget.count_households(decl, {}) == 30  # project.yaml's option, as the run has it
+    assert budget.count_households(decl, {"hh": "big.csv"}) == 60  # --option on top
+
+
+def test_one_piece_and_a_block_share_one_figure_and_the_full_region_pick_is_24_blocks_7_at_once(tmp_path):
+    f = budget.FIGURES["block"]
+    assert budget.FIGURES["one piece"] is f
+    assert 0.7 < f.gb(25_000) < 0.8 and 8.8 < f.gb(1_440_000) < 9.0 and 16.0 < f.gb(2_875_192) < 16.2
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    for given in (True, False):  # the same rule for an asked-for budget and the default
+        pick = budget.pick(2_875_192, 16.0, plan=plan, cores=16, given=given)
+        assert (pick.blocks, pick.at_once) == (24, 7)
+        assert pick.parts["part 2"] <= 0.85 * 16.0
+    one_at_a_time = budget.pick(2_875_192, 16.0, plan=plan, cores=4, given=True)  # 4 cores: blocks stay big
+    assert one_at_a_time.at_once == 4 and one_at_a_time.block_households >= 100_000
+    small = budget.pick(300_000, 1.0, plan=plan, cores=8, given=True)  # no K keeps 100,000 households a block
+    assert small.at_once == 1
 
 
 def test_households_are_not_counted_when_the_project_does_not_say(tmp_path):
