@@ -171,8 +171,8 @@ def legs(step) -> pl.DataFrame:
     each trip with the hours its tour allows (ActivitySim's set_tour_hour)."""
     decl = step.project.declarations
     tkey = decl.entities["tours"].key
-    tours = step.table("tours")
-    trips = step.table("trips")
+    tours = step.table("tours", small=True)  # as stored: the columns below are the ones the trips are given
+    trips = step.table("trips", small=True)
     if "school_escort" in trips.columns:  # escorting.trips gave these their hour
         trips = trips.filter(~pl.col("school_escort").fill_null(False))
     trips = trips.select(
@@ -234,26 +234,31 @@ def schedule(trips, P, rows, hours, max_iterations, streams, name) -> tuple[np.n
     return hour_out, prob_out
 
 
+def _neighbours(tour: np.ndarray, out: np.ndarray, num: np.ndarray) -> np.ndarray:
+    """The trip after (out) or before (back) each trip in its direction of the same tour, -1 for none:
+    the trips sorted by tour, direction and trip_num, the pairs next to each other with trip_num one apart."""
+    order = np.lexsort((num, out, tour))
+    tour, out, num = tour[order], out[order], num[order]
+    pair = (tour[1:] == tour[:-1]) & (out[1:] == out[:-1]) & (num[1:] == num[:-1] + 1)
+    first, second = order[:-1][pair], order[1:][pair]
+    nxt = np.full(len(order), -1, dtype=np.int64)
+    going = out[:-1][pair]  # a pair is out or back as both its trips are
+    nxt[first[going]] = second[going]
+    nxt[second[~going]] = first[~going]
+    return nxt
+
+
 def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
     """One pass of ActivitySim's run_trip_scheduling over these trips: each trip's hour
     (nan where it failed) and its probability."""
     t = {c: trips[c].to_numpy() for c in trips.columns}
     n = trips.height
-    ids, out, fixed = t["trip_id"].astype(np.int64), t["outbound"].astype(bool), t["fixed"].astype(bool)
-    num, count = t["trip_num"].astype(np.int64), t["trip_count"].astype(np.int64)
+    ids, out, fixed = t["trip_id"].astype(np.int64, copy=False), t["outbound"].astype(bool), t["fixed"].astype(bool)
+    num, count = t["trip_num"].astype(np.int64, copy=False), t["trip_count"].astype(np.int64, copy=False)
     earliest, latest = t["earliest"].astype(np.float64), t["latest"].astype(np.float64)
     hour, prob = np.full(n, np.nan), np.zeros(n)
     hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
-    # the trip after (out) or before (back) each trip in its direction, -1 for none
-    legs = pl.DataFrame({"tour": t["tour"], "out": out, "num": num, "i": np.arange(n)})
-    step = pl.when(pl.col("out")).then(pl.col("num") + 1).otherwise(pl.col("num") - 1)
-    nxt = (
-        legs.with_columns(step.alias("num"))
-        .join(legs.rename({"i": "j"}), on=["tour", "out", "num"], how="left")
-        .sort("i")["j"]
-        .fill_null(-1)
-        .to_numpy()
-    )
+    nxt = _neighbours(t["tour"].astype(np.int64, copy=False), out, num)
     prow = rows
 
     def draw(sel, first, adjust):
