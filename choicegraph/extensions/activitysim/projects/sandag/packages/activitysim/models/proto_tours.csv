@@ -1,0 +1,28 @@
+# disaggregate_accessibility.yaml's made-up tours: one shopping and one other discretionary tour by
+# person 2 of each household in proto_persons.csv, the adult who doesn't work (ABM3 drops the work
+# tour; workplace_location reads the persons)
+tour_id,person,tour_type,tour_category,is_external_tour
+1,2,shopping,non_mandatory,False
+2,2,othdiscr,non_mandatory,False
+3,4,shopping,non_mandatory,False
+4,4,othdiscr,non_mandatory,False
+5,6,shopping,non_mandatory,False
+6,6,othdiscr,non_mandatory,False
+7,8,shopping,non_mandatory,False
+8,8,othdiscr,non_mandatory,False
+9,10,shopping,non_mandatory,False
+10,10,othdiscr,non_mandatory,False
+11,12,shopping,non_mandatory,False
+12,12,othdiscr,non_mandatory,False
+13,14,shopping,non_mandatory,False
+14,14,othdiscr,non_mandatory,False
+15,16,shopping,non_mandatory,False
+16,16,othdiscr,non_mandatory,False
+17,18,shopping,non_mandatory,False
+18,18,othdiscr,non_mandatory,False
+19,20,shopping,non_mandatory,False
+20,20,othdiscr,non_mandatory,False
+21,22,shopping,non_mandatory,False
+22,22,othdiscr,non_mandatory,False
+23,24,shopping,non_mandatory,False
+24,24,othdiscr,non_mandatory,False
