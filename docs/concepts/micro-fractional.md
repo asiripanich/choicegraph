@@ -18,7 +18,7 @@ probability), take an expected value, or sum weight times probability by zone in
 matrices.
 
 ```console
-$ choicegraph run examples/urban --packages travel --mode fractional --option segment_size=50
+$ choicegraph run tests/data/city --packages travel --mode fractional --option segment_size=50
 ```
 
 The log then holds one row per chooser and option, and `shares()` gives the same

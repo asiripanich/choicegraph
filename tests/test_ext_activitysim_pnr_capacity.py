@@ -89,7 +89,7 @@ def make(tmp_path, pnr: str, spaces2: int = 1000, asc: float = -8.0):
     pkg = tmp_path / "packages" / "trips"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        "packages: [trips]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: {base: [trips]}\n"
+        "packages: [trips]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: [trips]\n"
     )
     (tmp_path / "data.py").write_text(DATA.format(spaces2=spaces2))
     (pkg / "entities.yaml").write_text(ENTITIES)

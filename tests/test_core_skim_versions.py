@@ -1,19 +1,18 @@
 """Skim versions: skims a step writes during a run, laid over the year's store."""
 
-import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.core.catalog import SkimCatalog, SkimSource
 from choicegraph.core.graph import describe
 from choicegraph.data import DataError, Skims
 from choicegraph.skimstore import SkimStack, SkimStore, SkimStoreWriter, store_digest
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 ZONES = [1, 2, 3]
 
 
@@ -82,7 +81,7 @@ def congest(step):
 
 def project(tmp_path, writes="[skims.car_time]", name="car_time"):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel"
     code = (pkg / "steps.py").read_text()
     code = code if "import numpy as np" in code else "import numpy as np\n" + code
@@ -92,7 +91,7 @@ def project(tmp_path, writes="[skims.car_time]", name="car_time"):
     (pkg / "package.yaml").write_text(
         text.replace("  - model: models/tour_mode.yaml", step + "  - model: models/tour_mode.yaml")
     )
-    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    y = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(y)
     return proj
 

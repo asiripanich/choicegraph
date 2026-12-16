@@ -1,17 +1,14 @@
 """m.with_coefficients(changes): other coefficients, computed again without reading the tables again."""
 
-import shutil
-from pathlib import Path
-
 import polars as pl
 import pytest
 
 import choicegraph
+from citydata import CITY, copy_city
 from choicegraph import coef_edit
 from choicegraph.engine import BoundModel, compile_model, load_coefficients
 from choicegraph.spec import SpecError, load_spec
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 CHANGES = {
     "asc[low/shared_ride]": 0.5,
     "b_cost": -0.3,
@@ -23,8 +20,8 @@ CHANGES = {
 
 def project(tmp_path):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
-    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    copy_city(proj)
+    y = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(y)
     return proj
 
@@ -110,7 +107,7 @@ def test_a_typo_names_the_closest_coefficient(tmp_path):
 
 
 def test_a_row_of_several_keys_is_split_so_one_key_changes(tmp_path):
-    compiled = compile_model(load_spec(URBAN / "packages" / "travel" / "models" / "tour_mode.yaml"))
+    compiled = compile_model(load_spec(CITY / "packages" / "travel" / "models" / "tour_mode.yaml"))
     table = compiled.coefficients.with_columns(
         pl.when((pl.col("name") == "asc") & (pl.col("index") == "low") & (pl.col("alt") == "bus"))
         .then(pl.lit("low|high"))
@@ -130,7 +127,7 @@ def test_a_row_of_several_keys_is_split_so_one_key_changes(tmp_path):
 
 
 def test_the_csv_layout_reads_back_to_the_same_table(tmp_path):
-    compiled = compile_model(load_spec(URBAN / "packages" / "travel" / "models" / "tour_mode.yaml"))
+    compiled = compile_model(load_spec(CITY / "packages" / "travel" / "models" / "tour_mode.yaml"))
     path = coef_edit.write_csv(compiled.coefficients, compiled.spec.alternative_names, tmp_path / "c.csv")
     assert (
         load_coefficients(path).sort("name", "index", "alt").equals(compiled.coefficients.sort("name", "index", "alt"))

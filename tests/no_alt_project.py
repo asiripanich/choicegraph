@@ -49,7 +49,7 @@ def make(tmp_path: Path, extra_project: str = "", loop: bool = False) -> Path:
     pkg = tmp_path / "packages" / "t"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        "packages: [t]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: {base: [t]}\n" + extra_project
+        "packages: [t]\nbase_year: 2025\nseed: 1\ndata: data.py:build\nrun: [t]\n" + extra_project
     )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)

@@ -11,12 +11,12 @@ from choicegraph.data import DataError
 
 from test_call_destination import DEST, project
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 @pytest.fixture(scope="module")
 def ran():
-    cg = choicegraph.open(URBAN, households=1500, packages=["travel"])
+    cg = choicegraph.open(CITY, households=1500, packages=["travel"])
     cg.run("travel", 2025)
     return cg
 
@@ -33,7 +33,7 @@ def test_a_micro_run_lies_within_chance_of_its_probabilities(ran):
 
 
 def test_a_fractional_run_is_its_probabilities_exactly():
-    cg = choicegraph.open(URBAN, households=150, packages=["travel"])
+    cg = choicegraph.open(CITY, households=150, packages=["travel"])
     cg.run("travel", 2025, mode="fractional")
     got = cg.model("tour_mode").check()
     assert np.allclose(got["analytic"], got["simulated"], rtol=0, atol=1e-12)
@@ -47,7 +47,7 @@ def test_other_coefficients_show_how_far_the_logged_choices_are(ran):
 
 
 def test_an_alternative_nobody_took_still_has_a_row():
-    cg = choicegraph.open(URBAN, households=12, packages=["travel"])
+    cg = choicegraph.open(CITY, households=12, packages=["travel"])
     cg.run("travel", 2025)
     got = cg.model("tour_mode").check()
     assert got.height == 7 and (got["simulated"] == 0).any()  # seven modes, a dozen households
@@ -62,7 +62,7 @@ def test_a_destination_model_streams_through_check(tmp_path):
 
 
 def test_without_the_runs_choices_it_says_so():
-    cg = choicegraph.open(URBAN, households=100, packages=["travel"])
+    cg = choicegraph.open(CITY, households=100, packages=["travel"])
     cg.run_until("tour_mode")
     with pytest.raises(DataError, match="this project has none"):
         cg.model("tour_mode").check()
@@ -74,11 +74,9 @@ def test_explain_shares_analytic(tmp_path, capsys):
     out = tmp_path / "run"
     args = [
         "run",
-        str(URBAN),
+        str(CITY),
         "--packages",
         "travel",
-        "--years",
-        "2025",
         "--option",
         "households=600",
         "--out",

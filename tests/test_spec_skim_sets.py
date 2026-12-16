@@ -12,7 +12,7 @@ from choicegraph.core.graph import describe
 from choicegraph.schema import problems
 from choicegraph.skimstore import SkimStoreWriter
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 def _raw(skim_sets, attributes=None, **extra):
@@ -88,13 +88,13 @@ def test_schema_takes_skim_sets():
 
 
 def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("__pycache__"))
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     with (root / "project.yaml").open("a") as f:
         f.write("skims: '{store}'\n")
     assert not describe(root, options={"store": "nowhere"}).problems  # no store to ask
     with SkimStoreWriter(root / "full", [1, 2]) as w:
-        for name in sorted({n for n in _urban_skims(root)}):
+        for name in sorted({n for n in _city_skims(root)}):
             w.add(name, "AM", np.zeros((2, 2)))
     assert not describe(root, options={"store": "full"}).problems
     with SkimStoreWriter(root / "short", [1, 2]) as w:
@@ -103,7 +103,7 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
     assert "reads skims that no store holds" in capsys.readouterr().out
 
 
-def _urban_skims(root):
+def _city_skims(root):
     from choicegraph.core.choice import load_model
     from choicegraph.spec import SKIM_NS
 

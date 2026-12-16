@@ -1,6 +1,5 @@
 """The loop: block and od_matrices: demand and supply repeated until demand settles."""
 
-import shutil
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +8,7 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
 from choicegraph.core.matrices import Cells, Msa, OdMatrices, sum_trips
@@ -16,7 +16,6 @@ from choicegraph.core.project import load
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 # ------------------------------------------------------------------ trips to matrices
 
@@ -125,7 +124,7 @@ def test_msa_and_scaled_match_dense_arithmetic_with_cells_on_one_side_only():
     assert frame["trips"].to_list() == [4.0, 1.0, 2.0] and frame["class"].to_list() == ["car"] * 3
 
 
-# ------------------------------------------------------------------ the urban loop
+# ------------------------------------------------------------------ the travel loop
 
 LOOP = """  - loop:
       name: demand_supply
@@ -165,7 +164,7 @@ def assign(step):
 
 def project(tmp_path, n=6, time="np.full((25, 25), 5 + cars / 4)", keep="", step=None):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel"
     code = (pkg / "steps.py").read_text()
     (pkg / "steps.py").write_text(code + ASSIGN.replace("{time}", time))
@@ -173,7 +172,7 @@ def project(tmp_path, n=6, time="np.full((25, 25), 5 + cars / 4)", keep="", step
     text = (pkg / "package.yaml").read_text()
     loop = step or LOOP.format(n=n, keep=keep)
     (pkg / "package.yaml").write_text(text.replace("  - model: models/tour_mode.yaml\n", loop))
-    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    y = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(y)
     return proj
 
@@ -424,7 +423,7 @@ def test_where_mode_column_and_weight_pick_and_multiply_rows():
 
 
 def test_the_travel_loop_example_settles(tmp_path):
-    proj = URBAN.parent / "travel_loop"
+    proj = Path(__file__).resolve().parents[1] / "examples" / "travel_loop"
     assert not describe(proj).problems
     cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
     cg.simulate()
@@ -494,7 +493,6 @@ def test_a_loop_that_makes_tours_makes_them_afresh_each_iteration(tmp_path):
     assert tours.height > 50 and thrice.view("tours", 2025).equals(tours)
     # the same choices; later iterations read the skims as float32, which moves a probability by 1e-7
     assert_frame_equal(thrice.log.frame, once.log.frame, abs_tol=1e-5)
-    assert thrice.view("tours", 2026).height == 0  # they still last one year
 
 
 def test_rows_an_earlier_iteration_made_are_gone(tmp_path):

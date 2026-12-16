@@ -1,17 +1,17 @@
 """The choicegraph command.
 
-choicegraph graph   examples/urban                  # Mermaid text to stdout
-choicegraph graph   examples/urban -o urban.html    # an interactive page, with lint and Mermaid
-choicegraph graph   examples/urban -o urban.svg     # also .dot, .json, .mmd, .md
-choicegraph lint    examples/urban
-choicegraph compile examples/urban                  # build the kernels the models need, before the runs
-choicegraph run     examples/urban --out runs/base  # the run order in project.yaml
-choicegraph run     examples/urban --packages travel --years 2025 --mode fractional --option segment_size=50
-choicegraph explain runs/base firm_location --year 2031 --where chosen_zone=412
-choicegraph explain runs/base tour_mode --year 2031 --shares
-choicegraph explain runs/base tour_mode --year 2031 --shares --analytic --by period   # against the model's probabilities
-choicegraph coefficients examples/urban/packages/travel/models/auto_ownership.yaml asc
-choicegraph schema  examples/urban --vscode         # JSON Schemas for editors, and VS Code's setting
+choicegraph graph   examples/travel_loop                  # Mermaid text to stdout
+choicegraph graph   examples/travel_loop -o travel_loop.html    # an interactive page, with lint and Mermaid
+choicegraph graph   examples/travel_loop -o travel_loop.svg     # also .dot, .json, .mmd, .md
+choicegraph lint    examples/travel_loop
+choicegraph compile examples/travel_loop                  # build the kernels the models need, before the runs
+choicegraph run     examples/travel_loop --out runs/base  # the run order in project.yaml
+choicegraph run     examples/travel_loop --mode fractional --option segment_size=50
+choicegraph explain runs/base tour_mode --where chosen_zone=412
+choicegraph explain runs/base tour_mode --shares
+choicegraph explain runs/base tour_mode --shares --analytic --by period   # against the model's probabilities
+choicegraph coefficients examples/travel_loop/packages/travel/models/tour_mode.yaml asc
+choicegraph schema  examples/travel_loop --vscode         # JSON Schemas for editors, and VS Code's setting
 """
 
 from __future__ import annotations
@@ -179,9 +179,7 @@ def cmd_run(args) -> int:
         given = [
             flag
             for flag, value in [
-                ("--years", args.years),
                 ("--packages", args.packages),
-                ("--no-base", args.no_base),
                 ("--option", args.option),
                 ("--mode", args.mode),
                 ("--until", args.until),
@@ -192,11 +190,11 @@ def cmd_run(args) -> int:
         if given:
             print(
                 f"stopped: {', '.join(given)} cannot go with --from: "
-                "the checkpoint holds the packages, years, options and mode it ran with"
+                "the checkpoint holds the packages, options and mode it ran with"
             )
             return 1
-    if args.until and (args.years or not args.out):
-        print("stopped: --until saves a checkpoint to --out, and runs the years of the project (not --years)")
+    if args.until and not args.out:
+        print("stopped: --until saves a checkpoint to --out")
         return 1
     if args.year and not (args.until or args.resume_after):
         print("stopped: --year says the year of the step --until stops before, or --resume-after was made in")
@@ -267,7 +265,7 @@ def cmd_run(args) -> int:
             elif args.resume_from:
                 project.finish()
             else:
-                project.simulate(years=args.years, mode=mode, base=not args.no_base)
+                project.simulate(mode=mode)
         peak = memory().peak
         held = "" if peak is None else f", {peak / 1e9:.2f} GB peak"
         print(f"done in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows{held}")
@@ -492,10 +490,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("run", help="run the project in its run order")
     r.add_argument("project", nargs="?", help="the project folder (left out with --from, which knows it)")
-    r.add_argument("--years", help="2026-2040 or 2031; default: run.years in project.yaml")
     r.add_argument("--packages")
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
-    r.add_argument("--no-base", action="store_true", help="skip the base-year packages")
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
     r.add_argument("--run-id", help="default run")
     r.add_argument("--out", help="folder to save the world and the choice log in")

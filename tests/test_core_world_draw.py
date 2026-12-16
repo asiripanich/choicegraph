@@ -17,7 +17,7 @@ def make(tmp_path, seed):
     pkg = tmp_path / "packages" / "base"
     pkg.mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        f"packages: [base]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: {{base: [base]}}\n"
+        f"packages: [base]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [base]\n"
     )
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text("entities:\n  persons: {key: person_id, attrs: [luck]}\n")

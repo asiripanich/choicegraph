@@ -46,8 +46,8 @@ assignment turns the trips into new skims, and the year runs again until trips s
 - **A fast skim store:** float32 matrices, memory-mapped and shared by every process
   on a machine, with only the matrices a model uses read from disk.
 - **A command line:** `lint`, `graph`, `compile`, `run` and `explain`.
-- **Land use and demography too:** they share one data model with travel, so a project
-  that needs them can [run over many years](quickstart.md#many-years).
+- **Land use and housing too:** they share one data model with travel, so a project
+  that needs them can run beside it in the same year.
 
 </details>
 
@@ -105,7 +105,6 @@ performance
 :caption: Extensions
 
 extensions/activitysim/index
-extensions/demography
 extensions/aequilibrae
 ```
 

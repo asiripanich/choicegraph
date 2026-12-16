@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from citydata import CITY
 import yaml
 
 from choicegraph.cli import main as cli
@@ -12,7 +13,6 @@ from choicegraph.core.graph import describe
 from choicegraph.schema import KINDS, check, problems, schema
 
 ROOT = Path(__file__).resolve().parents[1]
-URBAN = ROOT / "examples" / "urban"
 NAMED = {
     "project.yaml": "project",
     "package.yaml": "package",
@@ -63,7 +63,7 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
         ({"steps": [{"python": "s.f", "reads": 3}]}, "package", "steps[0].reads: a name, or a list of names"),
         ({"model": "m", "type": "activitysim.joint", "group": "g"}, "model", "needs member:"),
         ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
-        ({"run": {"years": 2030, "bad": 1}}, "project", "run.bad: unknown key 'bad'; run takes base, each_year, years"),
+        ({"run": {"years": 2030}}, "project", "run: expected a list, got a mapping"),
         ({"chunk_mb": 0}, "project", "chunk_mb: must be above 0"),
         ({"log": {"reasons": "lots"}}, "project", "log.reasons: all, none, or a percent such as 1%"),
         (
@@ -87,8 +87,8 @@ def test_every_form_of_step_takes_a_stage():
 
 
 def test_lint_reports_an_unknown_key_by_file_and_line(tmp_path, monkeypatch):
-    root = tmp_path / "urban"
-    shutil.copytree(URBAN, root, ignore=shutil.ignore_patterns("output*", "__pycache__"))
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("output*", "__pycache__"))
     monkeypatch.chdir(root)
     spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
     text = spec.read_text().replace("\nnests:", "\nnestz:")
