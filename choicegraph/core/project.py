@@ -488,6 +488,9 @@ class Project:
         self._run_steps(pkg, mode, 0, len(pkg.steps))
 
     def _begin(self, package: str, mode: str) -> PackageDecl:
+        from .._limits import raise_open_file_limit
+
+        raise_open_file_limit()  # run, simulate and run_until all start here
         if mode not in KINDS:
             raise ValueError(f"mode must be one of {KINDS}")
         pkg = self.declarations.packages.get(package)

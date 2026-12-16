@@ -42,6 +42,7 @@ from typing import Any
 
 import numpy as np
 
+from ._limits import ensure_open_files
 from .data import CodedMatrix, DataError, PeriodGroups, Skims
 
 FORMAT = "choicegraph-skims/2"
@@ -96,6 +97,8 @@ class SkimStore(IndexedSkims):
         self.manifest = json.loads(mf.read_text())
         if self.manifest.get("format") != FORMAT:
             raise DataError(f"{mf}: unknown skim store format {self.manifest.get('format')!r}")
+        # Each matrix (and a coded matrix's values) can keep a file handle for the whole run.
+        ensure_open_files(sum(len(_files(e)) for e in self.manifest["matrices"]), f"the skim store {self.folder}")
         self.access = access
         self._entries = {(e["name"], e["period"]): e for e in self.manifest["matrices"]}
         self._open: dict[tuple[str, str], Any] = {}

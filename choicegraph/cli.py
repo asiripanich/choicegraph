@@ -569,6 +569,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from ._limits import raise_open_file_limit
+
+    raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
     args = build_parser().parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if getattr(stream, "encoding", "utf-8").lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
