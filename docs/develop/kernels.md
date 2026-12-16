@@ -53,7 +53,7 @@ alone. A lock stops two processes compiling the same kernel at once.
 
 1. Teach the plan the new value, in `utility_plan.py` or `logsum_plan.py`.
 2. Write its source in `kernel_source.py`, so both kernels share it.
-3. Report which engine ran through `kernel_report.scored` or `refused`.
+3. Report which engine ran through `kernel_report.computed` or `refused`.
 4. Show that no choice changed: run the MTC project with the kernel off and on, and
    compare with `benchmarks/kernels/compare_runs.py`.
 

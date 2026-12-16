@@ -180,7 +180,7 @@ list reads the columns, and the time the step takes grows with the square of the
 zones when `destinations:` is a share. Uncomment it in package.yaml for a model that reads
 them, as SANDAG ABM3's specs do. Its made-up households take the middle draw of the
 value of time (`vot_draw` 0), where ActivitySim draws one each. With ActivitySim's
-draws put in, and utilities computed for every destination, the logsums of all 600 made-up households
+draws put in, and every destination scored, the logsums of all 600 made-up households
 matched ActivitySim 1.6.0's to 1e-7 for work, shopping and other discretionary tours,
 after taking prototype_mtc_extended's 10% off employment for external workers (the MTC
 project keeps prototype_mtc's full employment). Given the same made-up logsums, the

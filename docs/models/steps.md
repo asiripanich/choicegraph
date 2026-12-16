@@ -142,7 +142,7 @@ choicegraph tells the two forms apart by the first argument's name: a table unde
 `reads:` makes a table step, anything else (`step`) a step-object step.
 
 `step.project` (below) reaches past `reads:` and `writes:`; it is there for steps
-that compute utilities for made-up rows, not for reading or writing this world.
+that score made-up rows, not for reading or writing this world.
 
 ## Options
 
@@ -157,7 +157,7 @@ not in the Python:
       nearest: {skim: DIST, period: MD}
 ```
 
-Two more calls on the project serve steps that compute utilities for made-up rows:
+Two more calls on the project serve steps that score made-up rows:
 
 | on `step.project` | what it does |
 |---|---|

@@ -188,7 +188,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and `
 | `writes` | `(model, options)` to `{table: [names]}`: columns and links, or `"*"` for new rows |
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
-| `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute its utilities alone |
+| `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can score it alone |
 
 ```python
 from choicegraph.core.extensions import Kind

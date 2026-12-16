@@ -37,7 +37,7 @@ attributes, links named by `link:`, measures read and published, and Python step
 finds any. `--packages travel,landuse` checks a subset. It also prints a note for each
 model whose logsum another model reads and that has no
 [compiled kernel](models/spec.md) plan, with the reason, so you see
-before a run that NumPy will compute its utilities.
+before a run that NumPy will score it.
 
 Each problem starts with the file and line it points at, so an editor or terminal
 can jump there:
@@ -158,7 +158,7 @@ whose specs give one source share a kernel. The kernels are kept in the
 the first run of the MTC project takes as long as the second. Run it again after
 a spec edit, to see the compile cost of the edit once, up front; a kernel already in the
 cache is reported as such. A model whose logsum has no plan is listed with the reason, and
-a run computes its utilities in NumPy (`--list` says what there is and compiles nothing).
+a run scores it in NumPy (`--list` says what there is and compiles nothing).
 
 Without `compile`, a run says when a kernel compiles inside it, in one line with the
 model and the seconds, so a cold cache on a new machine is not taken for a slow model.
@@ -206,9 +206,9 @@ With `--out` the folder holds the world, the choice log and each package's
 ```
 
 Each step prints one row when it ends: the time of day, its number in the package, how long
-it took, the choice rows it logged, the memory held, and `engine`: what computed the
-utilities of the step's sub-models, `kernel` (compiled), `numpy` or `mixed`, and empty for a step that
-computes none. A step that is still going after
+it took, the choice rows it logged, the memory held, and `engine`: what scored the
+step's sub-models, `kernel` (compiled), `numpy` or `mixed`, and empty for a step that
+scores none. A step that is still going after
 10 seconds prints `running`. In a [loop](models/loops.md), each pass has a heading and ends
 with how far demand moved.
 
@@ -219,8 +219,8 @@ with how far demand moved.
 - Both are shown on macOS and Linux. On macOS, `memory` and `peak` can be several times too
   high, because the system keeps memory that the run has freed and still counts it. Start
   the run with `MallocLargeCache=0` in front to see what it really uses.
-- `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine computed (NumPy
-  takes steps under 4,096 pairs on purpose), and `kernel_note`, why a kernel was refused,
+- `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine scored (NumPy
+  scores steps under 4,096 pairs on purpose), and `kernel_note`, why a kernel was refused,
   as `model: reason`. `numpy` with a note means a model fell back; without a note, it was
   too small to need a kernel.
 
@@ -277,8 +277,8 @@ Shares instead of reasons:
 | `--analytic` | with `--shares`: the shares the model's probabilities give, next to the shares the run drew, and their `z` (see below) |
 | `--by column` | with `--analytic`: group by a chooser column, repeatable |
 
-Whether the draws agree with the probabilities is `--shares --analytic`, which computes the
-model's utilities again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
+Whether the draws agree with the probabilities is `--shares --analytic`, which scores the
+model again on the tables the run saved ([calling one model](models/call.md#checking-a-run))
 and compares, by group:
 
 ```{literalinclude} _generated/showcase/explain-analytic.txt
