@@ -1105,15 +1105,10 @@ class BoundModel:
                     f"{sampler.spec.name}: {int(stranded.sum())} choosers have no available "
                     f"alternative, e.g. ids {sb.ids[stranded][:5].tolist()}"
                 )
-            if BLANK_STOPS and np.isnan(
-                prob.sum()
-            ):  # a blank utility of the sample model: NumPy computes the first rows, and names the term
-                blank = np.isnan(prob).any(axis=1)
-                if blank.any():
-                    sampler.bind(
-                        self.ctx, self.choosers[rows[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit
-                    )
-                    raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
+            blank = navail < 0  # the kernel counts -1 for a chooser with a blank utility
+            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
+                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
+                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
             blocks.append((rows, at, counts, prob))
         computed(sampler.spec.name, len(first) * self.J, kernel=True)
         return blocks

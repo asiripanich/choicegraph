@@ -131,3 +131,46 @@ def test_a_run_stops_by_default_and_writes_every_blank_row(tmp_path):
     assert "choose: 2 choosers have blank utilities (NaN), e.g. ids [3, 7] (households 3, 7)" in text
     path = Path(text.split("every row and clause: ")[1].strip())
     assert path.parent.name == "blank_utilities" and pl.read_parquet(path)["tours"].to_list() == [3, 7]
+
+
+@pytest.mark.parametrize("fused", [False, True])
+def test_a_sample_model_with_blank_utilities_stops_the_sample(fused, monkeypatch):
+    """The model that draws a sample names the term whether NumPy or the compiled sample kernel computes it."""
+    from choicegraph import RandomStreams, engine
+    from choicegraph.engine import SAMPLE_KEY
+    from test_zone_sampling import OD, _dest
+    from toy_data import build_context
+
+    base = build_context(n_tours=200)
+    x = np.linspace(-1, 1, 200)
+    x[::25] = np.nan  # 8 tours
+    data = DataContext(
+        {**base.tables, "tours": base.table("tours").with_columns(x=pl.Series(x))},
+        base.ids,
+        base.relations,
+        base.skims,
+        base.zones,
+    )
+    sampler = compile_model(
+        parse_spec(
+            {
+                "model": "place_sample",
+                "unit": "tours",
+                "od": OD,
+                "alternatives_from": "zones",
+                "alternatives": ["zone"],
+                "utilities": ["log(dest.jobs)", "p.b_dist * chooser.x"],
+            }
+        ),
+        {"b_dist": -0.3},
+    )
+    model = compile_model(_dest(["log(dest.jobs)"], sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: sampler})
+    if fused:
+        from test_utility_kernel import _plain
+        from choicegraph import logsum_numba
+
+        monkeypatch.setattr(logsum_numba, "_load", _plain)
+        monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
+    with pytest.raises(DataError, match=r"place_sample: \d+ choosers have blank utilities \(NaN\)") as e:
+        model.bind(data, draws=RandomStreams(1).step("place.sample"))
+    assert "b_dist * chooser.x reads tours.x" in str(e.value)
