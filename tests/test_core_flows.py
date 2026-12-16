@@ -89,3 +89,14 @@ def test_a_run_of_the_first_flow_is_named_base_and_another_after_its_flow(tmp_pa
     assert runs.default_name(ProjectDecl.load(city)) == "base"
     assert runs.default_name(ProjectDecl.load(city, flow="full")) == "full"
     assert runs.default_name(ProjectDecl.load(copy_city(tmp_path / "plain", "travel"))) == "base"
+
+
+def test_lint_checks_every_flow_and_names_the_broken_one(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    city = with_flows(
+        copy_city(tmp_path / "city", "travel", "landuse", "housing"), "run:\n  peak: [travel]\n  full: [travel, travel]"
+    )
+    assert main(["lint", str(city)]) == 1
+    assert "flow full: run: travel is named twice" in capsys.readouterr().out
+    assert main(["lint", str(city), "--flow", "peak"]) == 0
