@@ -25,6 +25,30 @@ SHA256 = {
 }
 HOUSEHOLDS = {"household_id": "HHID", "hhsize": "PERSONS", "num_workers": "workers", "auto_ownership": "VEHICL"}
 
+
+def count_households(files: dict[str, Path]) -> int:
+    return pl.read_csv(files["households.csv"], columns=["household_id"]).height
+
+
+def sample(files: dict[str, Path], out: Path, households: int | None, seed: int = 0) -> tuple[int, int]:
+    """Write the sample's data folder to `out`; return its households and people.
+
+    `households` None keeps every household."""
+    out.mkdir(parents=True, exist_ok=True)
+    hh = pl.read_csv(files["households.csv"])
+    if households is not None and households < hh.height:
+        hh = hh.sample(households, seed=seed)
+    hh = hh.sort("household_id")
+    persons = pl.read_csv(files["persons.csv"]).filter(pl.col("household_id").is_in(hh["household_id"].implode()))
+    hh.rename(HOUSEHOLDS).write_parquet(out / "households.parquet")
+    persons.rename({"person_id": "PERID"}).write_parquet(out / "persons.parquet")
+    pl.read_csv(files["land_use.csv"]).write_parquet(out / "land_use.parquet")
+    skims = out / "skims.omx"
+    skims.unlink(missing_ok=True)
+    os.symlink(files["skims.omx"].resolve(), skims)
+    return hh.height, persons.height
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("cache", type=Path)
@@ -32,17 +56,6 @@ if __name__ == "__main__":
     cli.add_argument("--households", default="30000", help="a number, or `all` for every household")
     cli.add_argument("--seed", type=int, default=0)
     args = cli.parse_args()
-    files = fetch(args.cache, SOURCE, SHA256)
-    args.out.mkdir(parents=True, exist_ok=True)
-    hh = pl.read_csv(files["households.csv"])
-    if args.households != "all":
-        hh = hh.sample(int(args.households), seed=args.seed)
-    hh = hh.sort("household_id")
-    persons = pl.read_csv(files["persons.csv"]).filter(pl.col("household_id").is_in(hh["household_id"].implode()))
-    hh.rename(HOUSEHOLDS).write_parquet(args.out / "households.parquet")
-    persons.rename({"person_id": "PERID"}).write_parquet(args.out / "persons.parquet")
-    pl.read_csv(files["land_use.csv"]).write_parquet(args.out / "land_use.parquet")
-    skims = args.out / "skims.omx"
-    skims.unlink(missing_ok=True)
-    os.symlink(files["skims.omx"].resolve(), skims)
-    print(f"{hh.height:,} households with {persons.height:,} people")
+    households = None if args.households == "all" else int(args.households)
+    n_households, n_persons = sample(fetch(args.cache, SOURCE, SHA256), args.out, households, args.seed)
+    print(f"{n_households:,} households with {n_persons:,} people")

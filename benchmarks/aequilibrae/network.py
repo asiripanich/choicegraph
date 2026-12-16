@@ -37,15 +37,23 @@ EXPRESS_LANE = 31  # toll classes from here on are lanes a driver chooses to pay
 
 
 def fetch(cache: Path, source: str, sha256: dict[str, str]) -> dict[str, Path]:
-    """The files of `source` in `cache`, downloaded if they aren't there, each one checked."""
+    """The files of `source` in `cache`, downloaded if they aren't there, each one checked.
+
+    A download that stopped halfway (`NAME.part`) goes on from where it stopped.
+    """
     cache.mkdir(parents=True, exist_ok=True)
     out = {}
     for name, want in sha256.items():
         path = out[name] = cache / name
         if not path.exists():
             part = path.with_name(f"{name}.part")
-            with urllib.request.urlopen(f"{source}/{name}", timeout=120) as r, part.open("wb") as f:
-                shutil.copyfileobj(r, f)
+            have = part.stat().st_size if part.exists() else 0
+            request = urllib.request.Request(f"{source}/{name}", headers={"Range": f"bytes={have}-"} if have else {})
+            with urllib.request.urlopen(request, timeout=120) as r:
+                if have and r.status != 206:  # the server sent the whole file again
+                    have = 0
+                with part.open("ab" if have else "wb") as f:
+                    shutil.copyfileobj(r, f)
             part.rename(path)
         with path.open("rb") as f:
             got = hashlib.file_digest(f, "sha256").hexdigest()

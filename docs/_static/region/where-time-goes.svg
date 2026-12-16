@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" width="720" height="150" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444" role="img" aria-label="Where the 610 seconds went: 174 seconds of set-up, 217 seconds of models over four passes, 219 seconds of road assignment over four passes.">
+<rect width="720" height="150" rx="6" fill="#fff"/>
+<text x="16" y="26" font-weight="600">Where 10 minutes go: 50,000 households, 4 passes</text>
+<rect x="16" y="44" width="160" height="30" rx="3" fill="#9aa5b1"/>
+<rect x="176" y="44" width="199" height="30" fill="#257de0"/>
+<rect x="375" y="44" width="201" height="30" rx="3" fill="#f47230"/>
+<text x="96" y="64" text-anchor="middle" fill="#fff" font-weight="600">174 s</text>
+<text x="275" y="64" text-anchor="middle" fill="#fff" font-weight="600">217 s</text>
+<text x="475" y="64" text-anchor="middle" fill="#fff" font-weight="600">219 s</text>
+<text x="96" y="98" text-anchor="middle">set-up</text>
+<text x="96" y="115" text-anchor="middle" font-size="11">data, skims, home and</text>
+<text x="96" y="129" text-anchor="middle" font-size="11">work places, cars</text>
+<text x="275" y="98" text-anchor="middle">the models</text>
+<text x="275" y="115" text-anchor="middle" font-size="11">daily pattern to trip mode,</text>
+<text x="275" y="129" text-anchor="middle" font-size="11">54 s a pass</text>
+<text x="475" y="98" text-anchor="middle">road assignment</text>
+<text x="475" y="115" text-anchor="middle" font-size="11">AequilibraE, 5 periods,</text>
+<text x="475" y="129" text-anchor="middle" font-size="11">55 s a pass</text>
+</svg>
