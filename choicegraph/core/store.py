@@ -700,6 +700,10 @@ def relations_of(decl: Declarations, chooser: str) -> dict[str, tuple[str, str]]
     return out
 
 
+# Aggregates over the same related rows worked out together (bounds the transient copies).
+AGGREGATE_BATCH = 8
+
+
 @dataclass
 class Snapshot:
     world: World
@@ -852,7 +856,16 @@ class Snapshot:
 
     def _aggregates(self, name: str, df: pl.DataFrame, aggs: list) -> list[pl.Series]:
         """Aggregates over the same related rows (the same first argument), each aligned to
-        the rows of df: the related rows are joined and grouped once for all of them."""
+        the rows of df. They are worked out in batches of AGGREGATE_BATCH: a batch's value
+        columns, joined rows and groups are let go before the next, so a household with forty
+        counts of its members holds a few columns at a time, not forty."""
+        out: list[pl.Series] = []
+        for i in range(0, len(aggs), AGGREGATE_BATCH):
+            out += self._aggregate_batch(name, df, aggs[i : i + AGGREGATE_BATCH])
+        return out
+
+    def _aggregate_batch(self, name: str, df: pl.DataFrame, aggs: list) -> list[pl.Series]:
+        """One batch of aggregates: the related rows are joined and grouped once for all of them."""
         decl = self.world.decl
         link, related = decl.rows_of(name, aggs[0].args[0].id)
         key, rkey = decl.entities[name].key, decl.entities[related].key
