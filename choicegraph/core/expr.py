@@ -29,7 +29,7 @@ import numpy as np
 import polars as pl
 
 from ..expressions import apply_polars, function_names
-from ..narrow import is_narrow
+from ..narrow import wide_type
 from ..spec import SpecError
 
 _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
@@ -168,11 +168,12 @@ def _skim_lookup(skims, name: str, period: str):
 
 def to_polars(tree: ast.AST, skims=None, schema: Mapping[str, pl.DataType] | None = None) -> pl.Expr:
     """The expression as a Polars expression. schema: the dtype of each column of the frame it will run on;
-    a narrow integer column is read as Int64, so that nothing computes in a narrow type."""
+    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type."""
 
     def column(name: str) -> pl.Expr:
         c = pl.col(name)
-        return c.cast(pl.Int64) if schema is not None and name in schema and is_narrow(schema[name]) else c
+        wide = None if schema is None or name not in schema else wide_type(schema[name])
+        return c if wide is None else c.cast(wide)
 
     def go(n):
         if isinstance(n, ast.Call) and n.func.id == "skim":

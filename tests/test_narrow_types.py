@@ -9,7 +9,7 @@ import choicegraph
 from choicegraph.core.decl import Declarations, load_package
 from choicegraph.core.rounds import Chain
 from choicegraph.core.store import World
-from choicegraph.narrow import narrow, widen
+from choicegraph.narrow import label_type, narrow, wide_numpy, widen
 
 
 # ===================================================================== narrow
@@ -27,6 +27,19 @@ def test_widen_gives_int64_and_shares_the_other_columns():
     out = widen(df)
     assert out["a"].dtype == pl.Int64 and out["b"].dtype == pl.Float64
     assert widen(out) is out  # nothing narrow: nothing copied
+
+
+def test_a_text_column_with_few_labels_is_an_enum_and_widens_to_text():
+    s = narrow(pl.Series(["car", "bus", None, "car"]))
+    assert s.dtype == pl.Enum(["bus", "car"]) and s.to_list() == ["car", "bus", None, "car"]
+    assert narrow(pl.Series([str(i) for i in range(300)])).dtype == pl.String  # too many labels for so few rows
+    assert narrow(pl.Series([None, None], dtype=pl.String)).dtype == pl.String  # no labels yet
+    assert widen(pl.DataFrame({"m": s}))["m"].dtype == pl.String
+    assert wide_numpy(s).tolist() == ["car", "bus", None, "car"]
+    assert label_type(s.dtype, pl.Series(["car", "rail", "air"])) == pl.Enum(
+        ["bus", "car", "air", "rail"]
+    )  # old codes stay
+    assert label_type(pl.String, pl.Series(["car"])) is None  # neither is an Enum
 
 
 # ===================================================================== the world
@@ -64,6 +77,23 @@ def test_a_column_widens_when_a_later_update_needs_it_and_never_truncates(world)
     assert world._rows["things"]["n"].to_list() == [2, 50_000, 2**40]
 
 
+def test_a_label_column_is_an_enum_and_a_new_label_extends_it(world):
+    tag = world._rows["things"]["tag"]
+    assert tag.dtype == pl.Enum(["a", "b", "c"])
+    world.update("things", pl.DataFrame({"thing_id": [2], "tag": ["z"]}))  # a label the column does not list
+    assert world._rows["things"]["tag"].dtype == pl.Enum(["a", "b", "c", "z"])
+    assert world._rows["things"]["tag"].to_list() == ["a", "z", "c"]
+    world.add("things", pl.DataFrame({"thing_id": [9], "n": [9], "x": [0.0], "tag": ["q"]}))  # and so does a new row
+    assert world._rows["things"]["tag"].to_list() == ["a", "z", "c", "q"]
+    assert world._rows["things"]["tag"].dtype == pl.Enum(["a", "b", "c", "z", "q"])
+
+
+def test_a_derived_label_is_an_enum_too_and_labels_compare_as_text(world):
+    world.decl.entities["things"].derived["kind"] = "where(n > 1, 'many', 'one')"
+    kind = world.snapshot().table("things")["kind"]
+    assert kind.dtype == pl.Enum(["many", "one"]) and kind.to_list() == ["one", "many", "many"]
+
+
 def test_a_column_with_no_values_yet_takes_its_type_from_its_first_values(world):
     world.add("things", pl.DataFrame({"thing_id": [4, 5], "n": [None, None], "x": [1.0, 2.0], "tag": ["a", "b"]}))
     world.update("things", pl.DataFrame({"thing_id": [4], "n": [7]}))
@@ -84,6 +114,7 @@ def test_save_and_load_round_trip_the_stored_types(world, tmp_path):
     back = World.load(tmp_path / "w", world.decl)
     assert back._rows["things"].equals(world._rows["things"])
     assert back._rows["things"]["n"].dtype == pl.Int8
+    assert back._rows["things"]["tag"].dtype == pl.Enum(["a", "b", "c"])
 
 
 # ===================================================================== a chain
