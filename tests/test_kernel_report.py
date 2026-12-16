@@ -114,7 +114,7 @@ def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatc
 
 
 def _refuse(monkeypatch, why="a term nobody can read"):
-    def refuse(spec):
+    def refuse(spec, varies="dest"):
         raise logsum_plan.NotPlanned(why)
 
     monkeypatch.setattr(logsum_plan, "plan_logsums", refuse)
