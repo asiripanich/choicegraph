@@ -98,3 +98,65 @@ export_omx(skims, "for_emme.omx")  # back to standard OMX
 - The choice step demo is `scripts/run_stm_scale.py` (Linux only), with specs `stm_tour_mode.yaml` and `stm_work_destination.yaml` in `benchmarks/skims/specs`.
 - Scripts read and write their data under `$SKIM_DATA` (default `./data`).
 - Not kept: the 40 GB of synthetic skims. `python scripts/gen_skims.py skims.omx 5000` recreates the OMX in about 3 minutes.
+
+## Compact skims trial (PR 255, 2026-12-16)
+
+A skim with few distinct values is kept as 1-byte or 2-byte codes plus a table of its exact float32
+values (`choicegraph-skims/2`, `convert_omx(..., codes="exact")`; `"off"` keeps float32). Whole
+MTC region (1,454 zones, 826 matrices, 50,000 households, seed 0), one cloud machine (4 vCPU Xeon
+2.1 GHz, 15.6 GB, one session, nothing else running), `--option log.reasons=none`, page cache
+warmed for the store under test and emptied of the other. Raw files: `results/compact/`; scripts
+`bench_run.py`, `bench_lookup.py`, `digest_run.py` here and `benchmarks/kernels/compare_runs.py`.
+
+**Result against the pass bar: all three pass.**
+
+| Bar | Float32 store | Compact store | |
+| --- | --- | --- | --- |
+| Same choices | 3,035,470 choices | 0 differ; largest logsum and probability difference 0; order-free digest of households, persons, tours and trips equal | pass |
+| Run at most 5% slower (median of 3, warm-up first, taking turns) | 79.4 s | 77.3 s (2.7% faster) | pass |
+| Shared skim bytes at least 30% lower | 6.56 GB resident after a cold run (6.49 GB of matrices the specs read) | 2.89 GB resident (2.76 GB of matrices the specs read) | 56% lower, pass |
+
+Other numbers (same session):
+
+| | Float32 | Compact |
+| --- | --- | --- |
+| Store on disk, with transposed copies | 7.21 GB | 3.21 GB |
+| Runs, seconds from the harness (3 runs) | 96.3, 89.1, 87.1 | 90.1, 84.0, 88.3 |
+| Peak RSS of a run (counts mapped skim pages) | 6.96 GB (6.92 to 7.01) | 4.04 GB (4.02 to 4.05) |
+| Three scenarios at once, 10,000 households each, seeds 1 to 3, cold cache: machine memory growth including page cache | 9.5 GB | 5.4 GB (43% lower) |
+| the same, memory held by the processes (MemTotal - MemAvailable) | 2.30 GB | 2.37 GB |
+| the same, seconds for each scenario | 51.1, 50.0, 52.1 | 47.8, 47.8, 48.8 |
+| Cold page cache, whole run (one run each), steps 1 and 2 | 4.0 s, run 83.1 s | 3.3 s, run 78.8 s |
+| Kernel compile, first run on an empty cache (36 kernels) | 133 s | 150 s (+13%) |
+| `choicegraph compile`, 29 kernels on 4 processes; the tour mode kernel | 49.9 s; 28.9 s | 51.5 s; 42.7 s |
+| 12 measures x 12M lookups, parallel gather (uint8 matrices) | 1.73 s | 1.90 s (+10%) |
+| the same, uint16 matrices | 1.85 s | 2.10 s (+14%) |
+| the same, NumPy on one core, uint16 | 5.95 s | 6.57 s (+10%) |
+
+Steps more than 10% slower (medians of 3): `trip_destination` 7.90 s to 9.21 s (+17%, slower in
+all three pairs: it reads a skim for every trip and zone). `joint_tour_participation` (1.41 to
+1.56 s) and `school_escorting_outbound_cond` (0.49 to 0.54 s) are under two seconds and inside the
+spread. `school_location` (1.41 to 1.09 s) and `workplace_location` (2.43 to 1.44 s) are faster.
+
+The float32 path on this branch against main (3 runs each, taking turns, later in the session when the
+machine was slower): 86.5 s to 89.8 s (+3.9%), `trip_destination` 8.36 s to 9.54 s. The same step
+slows on a float32 store, so part of its cost is the skim read through a function (`cell`) in every kernel,
+not the decoding. Making that function inline (`inline="always"`) did not give a clear gain over the noise
+and was left out.
+
+Demand and supply loop (`examples/mtc_loop`, 5,000 households, 25 zones, three passes, float32 vs
+compact store): the same demand change (1.70%, 0.85%), 25 kernels compiled in pass 1 (102.5 s vs 154.5 s) and
+none after: the example's first step writes float32 versions of every car skim before any model reads one, so no leg
+changes type in the loop. Pass 2 and 3 took 21.5 s and 21.6 s on float32, 23.9 s and 23.6 s on the compact store (+11%).
+
+ActivitySim parity (`tests/test_activitysim_parity.py` on a compact store of prototype_mtc): passes, largest
+probability difference 1.75e-7.
+
+How a kernel reads a leg: the first design passed four fixed-type arrays for every leg (float matrix,
+uint8 codes, uint16 codes, values) and picked by array size, one compiled kernel for any mix. It made
+the mode choice kernel compile 102 s instead of 28 s and was dropped. Now a leg is a float32 matrix or a
+`(codes, values)` tuple and Numba compiles for the types. To keep one compile for every pair of periods,
+all periods of a skim share one width of codes, and a skim with any period over 65,536 values is float32 in
+every period (this costs 3% of the compact size: 2.85 GB instead of 2.76 GB of the matrices the specs read).
+`choicegraph compile` reads the store's manifest to build kernels for the coded legs; with no store built yet it
+builds them for float32 and says so.

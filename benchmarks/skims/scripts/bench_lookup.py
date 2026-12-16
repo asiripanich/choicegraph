@@ -1,11 +1,12 @@
 """Engine-style skim lookups: 12 measures for N tours over 3 periods, through
 SkimStore.lookup with periods grouped once (as BoundModel does).
 
-usage: python bench_lookup.py STORE_FOLDER [KIND] [N ...] [--runs R] [--json OUT]
+usage: python bench_lookup.py STORE_FOLDER [KIND] [N ...] [--runs R] [--json OUT] [--pick-from STORE]
 
 KIND picks the 12 measures (as many as the store has whose three periods are all of that kind):
 any (the first 12 names, the default), float (a float32 matrix), uint8 or uint16 (a coded one).
-N is the number of tours, 1,000,000 by default; give several to time each.
+--pick-from takes the measures from another store's manifest (the compact store's, to time the very
+same measures as float32 in the float store). N is the number of tours, 1,000,000 by default; give several to time each.
 Prints the median seconds of R runs (3) for numpy on one core and for the parallel gather."""
 
 import argparse
@@ -26,18 +27,20 @@ cli.add_argument("kind", nargs="?", default="any", choices=["any", "float", "uin
 cli.add_argument("n", nargs="*", type=int, default=[1_000_000])
 cli.add_argument("--runs", type=int, default=3)
 cli.add_argument("--json")
+cli.add_argument("--pick-from")
 args = cli.parse_args()
 
 store = SkimStore(args.store)
 labels = np.array([p for p in ("AM", "MD", "PM") if p in store.periods()] or ["AM", "IP", "PM"])
-kind_of = {(e["name"], e["period"]): e.get("codes", "float") for e in store.manifest["matrices"]}
+picker = SkimStore(args.pick_from) if args.pick_from else store
+kind_of = {(e["name"], e["period"]): e.get("codes", "float") for e in picker.manifest["matrices"]}
 
 
 def of_kind(name: str) -> bool:
     return args.kind == "any" or all(kind_of.get((name, p), kind_of.get((name, "ALL"))) == args.kind for p in labels)
 
 
-names = [n for n in sorted(store.names()) if of_kind(n)][:12]
+names = [n for n in sorted(picker.names()) if of_kind(n) and n in store.names()][:12]
 if len(names) < 12 and args.kind != "any":
     print(f"only {len(names)} measures of kind {args.kind}", file=sys.stderr)
 store.prefetch(names, set(labels))  # read up front, as binding does
