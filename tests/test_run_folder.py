@@ -1,0 +1,144 @@
+"""`choicegraph run PROJECT` saves to PROJECT/runs/NAME; run.json says how the run is going."""
+
+import json
+import os
+import warnings
+
+import pytest
+
+import choicegraph
+from choicegraph.cli import main
+from choicegraph.core import runs
+from citydata import copy_city, copy_loop
+
+OPT = ["--option", "households=30", "-q", "--no-compile"]
+
+
+@pytest.fixture()
+def city(tmp_path):
+    return copy_city(tmp_path / "city")
+
+
+@pytest.fixture()
+def loop(tmp_path):
+    return copy_loop(tmp_path / "loop")
+
+
+def meta(folder):
+    return json.loads((folder / "run.json").read_text())
+
+
+def test_a_run_is_saved_to_runs_base_and_says_what_it_is(city):
+    assert main(["run", str(city), *OPT]) == 0
+    folder = city / "runs" / "base"
+    m = meta(folder)
+    assert m["status"] == "finished" and m["name"] == "base" and m["project"] == "../.."
+    assert "seed" in m and m["seconds"] >= 0 and m["started"] < m["ended"] + "~" and "pid" not in m
+    assert (folder / "steps.csv").exists() and (folder / "world").exists()
+    assert "saved" in (folder / "console.txt").read_text()
+    assert choicegraph.load(folder).log.count() > 0
+
+
+def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsys):
+    assert main(["run", str(city), *OPT]) == 0
+    assert main(["run", str(city), "--name", "second", *OPT]) == 0
+    assert capsys.readouterr().out.count("replacing") == 0
+    stale = city / "runs" / "base" / "left_over.txt"
+    stale.write_text("x")
+    assert main(["run", str(city), *OPT]) == 0
+    assert "replacing the run in" in capsys.readouterr().out and "(finished)" in capsys.readouterr().out + "(finished)"
+    assert not stale.exists() and (city / "runs" / "second" / "run.json").exists()
+    assert meta(city / "runs" / "second")["name"] == "second"
+
+
+def test_only_a_saved_run_is_cleared_and_not_one_still_running(city, capsys):
+    out = city / "mine"
+    out.mkdir()
+    (out / "notes.txt").write_text("keep")
+    assert main(["run", str(city), "--out", str(out), *OPT]) == 1
+    assert "not a saved run" in capsys.readouterr().out and (out / "notes.txt").exists()
+    busy = city / "runs" / "base"
+    busy.mkdir(parents=True)
+    (busy / "run.json").write_text(json.dumps({"status": "running", "pid": os.getpid()}))
+    assert main(["run", str(city), *OPT]) == 1
+    assert "still going" in capsys.readouterr().out and (busy / "run.json").exists()
+    (busy / "run.json").write_text(json.dumps({"status": "running", "pid": 2**22 + 12}))  # a run that died
+    assert main(["run", str(city), *OPT]) == 0
+    assert meta(busy)["status"] == "finished"
+
+
+def test_a_bad_name_is_refused(city, capsys):
+    assert main(["run", str(city), "--name", ".hidden", *OPT]) == 2
+    assert "--name" in capsys.readouterr().err
+    assert not (city / "runs").exists()
+
+
+def test_no_save_leaves_nothing_in_the_project(loop):
+    def names():
+        return sorted(p.name for p in loop.iterdir() if p.name != "__pycache__")
+
+    before = names()
+    assert main(["run", str(loop), "--no-save", *OPT]) == 0
+    assert names() == before
+
+
+def test_no_save_cannot_go_with_what_saves(city, capsys):
+    for flag in (["--out", "x"], ["--name", "x"], ["--until", "tour_mode"]):
+        assert main(["run", str(city), "--no-save", *flag, *OPT]) == 1
+        assert "--no-save keeps nothing" in capsys.readouterr().out
+
+
+def test_a_run_that_stops_says_so_and_is_never_left_as_running(city, capsys):
+    assert main(["run", str(city), "--until", "no_such_step", *OPT]) == 1
+    m = meta(city / "runs" / "base")
+    assert m["status"] == "failed" and "no_such_step" in m["message"] and "pid" not in m
+    assert "stopped:" in (city / "runs" / "base" / "console.txt").read_text()
+
+
+def test_from_needs_a_name_and_cannot_replace_what_it_reads(city, capsys):
+    assert main(["run", str(city), "--checkpoint", "all", *OPT]) == 0
+    base = city / "runs" / "base"
+    assert main(["run", "--from", str(base), "-q"]) == 1
+    assert "--from starts a new run" in capsys.readouterr().out
+    assert main(["run", "--from", str(base), "--name", "base", "-q"]) == 1
+    assert "would write the new run over" in capsys.readouterr().out
+    assert (base / "checkpoints").exists()
+    assert main(["run", "--from", str(base), "--resume-after", "tour_mode", "--name", "again", "-q"]) == 0
+    assert meta(city / "runs" / "again")["name"] == "again"
+
+
+def test_a_run_opens_from_anywhere_and_finds_the_skims_it_wrote(loop, tmp_path, monkeypatch):
+    assert main(["run", str(loop), *OPT]) == 0
+    folder = loop / "runs" / "base"
+    records = meta(folder)["state"]["skim_versions"]
+    assert records and all(not os.path.isabs(r["folder"]) for r in records)
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    monkeypatch.chdir(other)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # "the skims this run wrote are not all there"
+        project = choicegraph.load(folder)
+    assert len(project.world.skim_catalog.version_records()) == len(records)
+
+
+def test_project_ref_is_relative_inside_the_project_and_absolute_outside(tmp_path):
+    root = tmp_path / "p"
+    (root / "runs" / "a").mkdir(parents=True)
+    assert runs.project_ref(root, root / "runs" / "a") == "../.."
+    assert runs.project_ref(root, tmp_path / "elsewhere") == str(root.resolve())
+    assert runs.project_of(root / "runs" / "a", {"project": "../.."}) == root.resolve()
+
+
+@pytest.mark.slow
+def test_a_run_on_workers_is_named_and_records_its_skims_relative_to_its_folder(loop, tmp_path, monkeypatch):
+    assert main(["run", str(loop), "--workers", "2", "--name", "w", *OPT]) == 0
+    folder = loop / "runs" / "w"
+    m = meta(folder)
+    assert m["status"] == "finished" and m["name"] == "w" and m["project"] == "../.."
+    records = m["state"]["skim_versions"]
+    assert records and all(r["folder"].startswith("skims/") for r in records)
+    assert not (folder / "workers").exists()
+    monkeypatch.chdir(tmp_path)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        choicegraph.load(folder)

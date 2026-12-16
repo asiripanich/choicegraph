@@ -125,7 +125,7 @@ class Job:
     mode: str
     options: dict
     folder: str  # workers/<rank>/ of each worker go here
-    run_dir: str | None  # worker 0's run folder (None: the project's runs/<run_id>)
+    run_dir: str  # worker 0's run folder: the run's own, or a scratch folder for a run that is not saved
     save: bool = True  # each worker saves its part into <folder>/<rank>/save
     quiet: bool = False
     extra: dict = field(default_factory=dict)

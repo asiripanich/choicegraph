@@ -141,8 +141,8 @@ def test_the_command_writes_checkpoints_and_resumes_after_a_step(city, tmp_path,
     resumed = choicegraph.load(tmp_path / "what_if")
     assert resumed.log.count() == whole.log.count() > 0
     assert main(["run", "--from", str(tmp_path / "run"), "--out", str(tmp_path / "latest"), "-q"]) == 0  # the latest
-    assert main(["run", str(city), "--checkpoint", "all", *opt]) == 1
-    assert "so --out is needed" in capsys.readouterr().out
+    assert main(["run", str(city), "--checkpoint", "all", "--no-save", *opt]) == 1
+    assert "--no-save keeps nothing, so it cannot go with --checkpoint" in capsys.readouterr().out
 
 
 def test_the_command_keeps_the_latest_checkpoint_only(city, tmp_path):

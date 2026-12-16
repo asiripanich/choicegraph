@@ -1,0 +1,236 @@
+"""Where a run is saved, and the record it keeps of itself in run.json.
+
+`choicegraph run PROJECT` saves to `PROJECT/runs/NAME`: NAME is `--name`, else `base`. A run's
+folder holds `run.json` first of all. It is written when the run starts (`status: running`, the
+process, the time) and again when it ends (`finished`, `failed` with the message, or `stopped`), so
+a reader knows what a folder is without opening anything else, and a second run is not started
+over one that is still writing. A rerun under the same name replaces the run: the folder is cleared
+first, and only a folder that holds a run.json is ever cleared.
+
+Paths inside a run folder are relative to it (a skim version, the project), so a run folder can be
+moved or zipped. The project is recorded relative to the run folder when the run is under it
+(`../..`), else as an absolute path.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+from ..spec import SpecError
+
+DEFAULT_NAME = "base"
+RUNS = "runs"
+_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+
+
+def check_name(name: str) -> str:
+    """A run's name: letters, digits, `-`, `_` and `.`, not starting with a dot."""
+    if not _NAME.fullmatch(name):
+        raise SpecError(
+            f"--name {name!r}: a run's name is letters, digits, '-', '_' and '.', and does not start with a dot"
+        )
+    return name
+
+
+def run_folder(root: str | Path, name: str | None) -> Path:
+    """`root/runs/NAME` for a project folder."""
+    return Path(root) / RUNS / check_name(name or DEFAULT_NAME)
+
+
+# --------------------------------------------------------------------------- project and paths
+def project_ref(root: str | Path, folder: str | Path) -> str:
+    """How run.json names the project: relative to the run folder when the run is inside the project,
+    else absolute."""
+    root, folder = Path(root).resolve(), Path(folder).resolve()
+    if folder == root or root in folder.parents:
+        return Path(os.path.relpath(root, folder)).as_posix()
+    return str(root)
+
+
+def project_of(folder: str | Path, meta: dict | None = None) -> Path:
+    """The project folder a saved run was made from (run.json's "project", from the run folder)."""
+    folder = Path(folder)
+    if meta is None:
+        meta = read(folder)
+    try:
+        where = Path(meta["project"])
+    except KeyError:
+        raise SpecError(f"{folder} is not a saved run (run.json names no project)") from None
+    return where if where.is_absolute() else (folder.resolve() / where).resolve()
+
+
+def relative_to(path: str | Path, folder: str | Path) -> str:
+    """`path` as it is written in a run folder: relative to the folder when it lies under the folder's
+    run (the caller decides that), else absolute."""
+    return Path(os.path.relpath(Path(path).resolve(), Path(folder).resolve())).as_posix()
+
+
+def absolute(path: str | Path, folder: str | Path) -> Path:
+    """A path read from a run folder's run.json: relative ones are relative to the folder."""
+    p = Path(path)
+    return p if p.is_absolute() else (Path(folder).resolve() / p).resolve()
+
+
+# --------------------------------------------------------------------------- run.json
+def read(folder: str | Path) -> dict:
+    try:
+        return json.loads((Path(folder) / "run.json").read_text())
+    except OSError:
+        raise SpecError(f"{folder} is not a saved run (it has no run.json)") from None
+
+
+def now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def git_state(root: str | Path) -> dict | None:
+    """The project's git commit and whether it has uncommitted changes; None outside a git checkout."""
+    try:
+        run = lambda *a: subprocess.run(  # noqa: E731 -- one short call used twice
+            ["git", "-C", str(root), *a], capture_output=True, text=True, timeout=10, check=True
+        ).stdout.strip()
+        return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain", "--", "."))}
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("choicegraph")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+def identity(root: str | Path, folder: Path, name: str, seed: object, started: str, git: bool = True) -> dict:
+    """The part of run.json that says what this run is, the same at the start and at the end."""
+    return {
+        "name": name,
+        "project": project_ref(root, folder),
+        "seed": seed,
+        "choicegraph": version(),
+        **({"git": git_state(root)} if git else {}),
+        "started": started,
+    }
+
+
+class Record:
+    """The run.json of a run being made: written as running, then finished, failed or stopped."""
+
+    def __init__(self, folder: Path, meta: dict):
+        self.folder = folder
+        self.meta = meta
+        self._t = time.perf_counter()
+
+    @classmethod
+    def start(cls, folder: Path, root: str | Path, name: str, seed: object) -> "Record":
+        folder.mkdir(parents=True, exist_ok=True)
+        meta = {**identity(root, folder, name, seed, now()), "status": "running", "pid": os.getpid()}
+        record = cls(folder, meta)
+        record._write()
+        return record
+
+    def _write(self) -> None:
+        (self.folder / "run.json").write_text(json.dumps(self.meta, indent=1, default=str))
+
+    def end(self, status: str, message: str | None = None, peak: float | None = None) -> None:
+        """Mark the run finished, failed (with the message) or stopped, keeping what run.json holds
+        (project.save has written the rest by now when the run finished)."""
+        try:
+            current = read(self.folder)
+        except SpecError:  # the folder was cleared under us; say nothing more
+            return
+        meta = {**current, "started": self.meta["started"]}
+        meta.update(status=status, ended=now(), seconds=round(time.perf_counter() - self._t, 1))
+        meta.pop("pid", None)
+        if message:
+            meta["message"] = message
+        if peak is not None:
+            meta["peak_gb"] = round(peak / 1e9, 3)
+        self.meta = meta
+        self._write()
+
+
+# --------------------------------------------------------------------------- replacing a run
+def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None:
+    """Make `folder` ready for a run to be written into it. A folder that does not exist, or is empty,
+    is left as it is. A folder that holds a run.json (or study.json) is a run: it is cleared, and
+    the message that says so (with the date it was made) comes back. A run still being written (its
+    process is alive) is refused, and so is any other folder that holds files. `protect` are folders
+    the new run reads from (a checkpoint it carries on from), which must not be inside the one cleared."""
+    folder = Path(folder)
+    if not folder.exists():
+        return None
+    if not folder.is_dir():
+        raise SpecError(f"{folder} is a file, not a folder: a run is saved to a folder")
+    if not any(folder.iterdir()):
+        return None
+    marker = next((m for m in ("run.json", "study.json") if (folder / m).exists()), None)
+    if marker is None:
+        raise SpecError(
+            f"{folder} already holds files that are not a saved run (no run.json), so it is not cleared: "
+            "give another --name or --out, or remove it"
+        )
+    try:
+        meta = json.loads((folder / marker).read_text())
+    except (OSError, ValueError):
+        meta = {}
+    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and _alive(meta["pid"]):
+        raise SpecError(
+            f"{folder} is being written by a run that is still going (process {meta['pid']}); "
+            "wait for it, or give this run another --name"
+        )
+    here = folder.resolve()
+    for p in protect:
+        if p.resolve() == here or here in p.resolve().parents:
+            raise SpecError(
+                f"{folder} holds {p}, which this run carries on from, so it cannot replace it: "
+                "give the new run another --name (or --out)"
+            )
+    shutil.rmtree(folder)
+    when = (meta.get("started") or "")[:16].replace("T", " ")
+    state = meta.get("status") or "unfinished"
+    return f"replacing the run in {folder}" + (f" from {when}" if when else "") + f" ({state})"
+
+
+class Tee:
+    """sys.stdout that also writes what is printed to a file: the run's console.txt."""
+
+    def __init__(self, path: Path):
+        self._file = open(path, "w", encoding="utf-8")  # noqa: SIM115 -- closed in close()
+        self._out = sys.stdout
+
+    def write(self, text: str) -> int:
+        self._file.write(text)
+        return self._out.write(text)
+
+    def flush(self) -> None:
+        self._file.flush()
+        self._out.flush()
+
+    def __getattr__(self, name: str):
+        return getattr(self._out, name)
+
+    def close(self) -> None:
+        self._file.close()

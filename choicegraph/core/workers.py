@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import runs
 from .team import Job, Team, run_team, threads_for, worker_folder
 
 
@@ -39,12 +40,13 @@ def run(
     workers: int,
     *,
     mode: str = "micro",
-    run_id: str = "run",
+    run_id: str = "base",
     out: str | Path | None = None,
+    name: str | None = None,
     options: dict | None = None,
     quiet: bool = False,
 ) -> Outcome:
-    """Run the project on `workers` processes. With out, the saved run goes there exactly as a run on
+    """Run the project on `workers` processes. With out, the saved run goes there (named `name`) exactly as a run on
     one process saves it (tables of households in one file each, the choice log in a file for each worker)."""
     scratch = None if out else tempfile.mkdtemp(prefix="choicegraph-workers-")
     folder = Path(out) if out else Path(scratch)  # type: ignore[arg-type]
@@ -55,14 +57,14 @@ def run(
         mode=mode,
         options=options or {},
         folder=str(folder),
-        run_dir=str(folder) if out else None,
+        run_dir=str(folder),
         save=out is not None,
         quiet=quiet,
     )
     try:
         results = run_team(workers, job, _work, env=threads_for(workers))
         if out:
-            _finish(Path(out), job, results)
+            _finish(Path(out), job, results, name or run_id)
         skipped = sum(r["skipped"]["households"] for r in results)
         share = sum(r["skipped"]["share"] for r in results)
         peaks = [r["peak"] for r in results if r["peak"] is not None]
@@ -89,7 +91,7 @@ def _work(rank: int, size: int, job: Job, team: Team) -> dict:
 
         numba.set_num_threads(max(1, min(numba.get_num_threads(), (os.cpu_count() or 1) // size)))
     where = worker_folder(job.folder, rank)
-    run_dir = Path(job.run_dir) if rank == 0 and job.run_dir else (where / "run" if rank else None)
+    run_dir = Path(job.run_dir) if rank == 0 else where / "run"
     handler = None
     if rank == 0 and not job.quiet:  # one worker says its steps: they are every worker's steps
         handler = logging.StreamHandler(sys.stdout)
@@ -120,7 +122,7 @@ def _work(rank: int, size: int, job: Job, team: Team) -> dict:
 
 
 # --------------------------------------------------------------------------- in the parent
-def _finish(out: Path, job: Job, results: list[dict]) -> None:
+def _finish(out: Path, job: Job, results: list[dict], name: str) -> None:
     """The parts the workers saved, put together in out; then the summaries and the tables, from the whole."""
     from .merge import merge, merge_skipped, merge_steps
     from .project import Project, ProjectDecl
@@ -137,6 +139,9 @@ def _finish(out: Path, job: Job, results: list[dict]) -> None:
         "households": sum(r["skipped"]["households"] for r in results),
         "share": sum(r["skipped"]["share"] for r in results),
     }
+    meta["project"] = runs.project_ref(decl.root, out)  # part 0's was written for its own folder
+    meta["name"] = name
+    meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
     meta["saved_run"] = True  # until the project is loaded to work out its summaries
     (out / "run.json").write_text(json.dumps(meta, indent=1, default=str))
     shutil.rmtree(out / "workers", ignore_errors=True)

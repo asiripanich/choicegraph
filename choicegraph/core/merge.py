@@ -25,6 +25,7 @@ import numpy as np
 import polars as pl
 
 from .decl import WEIGHT, Declarations
+from . import state as state_files
 from .log import TABLES
 from .store import _stack
 
@@ -39,6 +40,7 @@ def merge(parts: list[Path], out: Path, decl: Declarations, partitioned: frozens
     _log([p / "log" for p in parts], out / "log")
     meta = json.loads((parts[0] / "run.json").read_text())
     meta["state"] = _state(parts, out, meta["state"], partitioned)
+    meta["state"]["skim_versions"] = state_files.rebase(meta["state"]["skim_versions"], parts[0], out)
     _shadow(parts[0], out)
     return meta
 

@@ -12,7 +12,7 @@ summaries:
   cbd_inflow:           {python: summaries.cbd_inflow, reads: [tours]}
 ```
 
-A run saved with `choicegraph run --out FOLDER` or `project.save(folder)` writes each
+A run saved by `choicegraph run` or `project.save(folder)` writes each
 one to `FOLDER/summaries/<name>.csv`, and `project.summaries()` returns them as
 tables.
 

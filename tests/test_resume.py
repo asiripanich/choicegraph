@@ -187,20 +187,22 @@ def test_the_command_stops_before_a_step_and_carries_on_from_the_checkpoint(city
 
 
 def test_the_command_says_what_cannot_go_together(city, tmp_path, capsys):
-    assert run_cli(city, "--until", "tour_mode") == 1
-    assert "--until saves a checkpoint to --out" in capsys.readouterr().out
+    assert run_cli(city, "--until", "tour_mode", "--no-save") == 1
+    assert "--no-save keeps nothing, so it cannot go with --until" in capsys.readouterr().out
+    assert run_cli("--from", tmp_path / "nowhere") == 1
+    assert "--from starts a new run" in capsys.readouterr().out
     assert run_cli(city, "--from", tmp_path) == 1
     assert "not both" in capsys.readouterr().out
-    assert run_cli("--from", tmp_path / "nowhere") == 1
+    assert run_cli("--from", tmp_path / "nowhere", "--no-save") == 1
     assert "has no checkpoints" in capsys.readouterr().out
     choicegraph.open(city, households=30).run_until("tour_mode", save=tmp_path / "ck")
-    assert run_cli("--from", tmp_path / "ck", "--mode", "fractional") == 1
+    assert run_cli("--from", tmp_path / "ck", "--mode", "fractional", "--no-save") == 1
     out = capsys.readouterr().out
     assert "--mode cannot go with --from" in out
     coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
     choicegraph.open(city, households=30).run_until("accessibility", save=tmp_path / "ck2")
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
-    assert run_cli("--from", tmp_path / "ck2", "-q") == 1
+    assert run_cli("--from", tmp_path / "ck2", "-q", "--no-save") == 1
     assert "tour_mode.csv changed, read by travel.tour_mode" in capsys.readouterr().out
 
 
