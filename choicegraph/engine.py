@@ -561,6 +561,20 @@ class CompiledModel:
                 cache[kind, self.text_values] = str(exc)
         return cache[kind, self.text_values]
 
+    def row_kernel(self) -> tuple | str | None:
+        """(plan, kernel) of the utilities of this model with named alternatives, the reason it has
+        none (logsum_plan says why), or None when it is not worth one (`worth_a_row_kernel`); asked once."""
+        if not hasattr(self, "_row_kernel"):
+            try:
+                from .logsum_numba import row_kernel
+                from .logsum_plan import NotPlanned, plan_logsums, worth_a_row_kernel
+
+                plan = plan_logsums(self.spec)
+                self._row_kernel: tuple | str | None = (plan, row_kernel(plan)) if worth_a_row_kernel(plan) else None
+            except NotPlanned as exc:
+                self._row_kernel = str(exc)
+        return self._row_kernel
+
     def kernel_logsums(
         self,
         ctx: DataContext,
@@ -1458,7 +1472,8 @@ class BoundModel:
             linear, fixed, avail = from_kernel
         else:
             linear, fixed, avail = self._numpy_utilities()
-            if self.spec.alternatives_from:
+            # a model with a kernel that was too small to use it counts: a logsum sub-model's rows are counted where it is called
+            if self.spec.alternatives_from or (not self.terms and isinstance(self.compiled.row_kernel(), tuple)):
                 computed(self.spec.name, self.n * self.J, kernel=False)
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
             avail &= self.picks > 0
@@ -1518,12 +1533,15 @@ class BoundModel:
 
     def _kernel_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """(linear, fixed, available) from the compiled kernel of a model over an alternatives
-        table, or None for NumPy to compute: the bind may be asked for term values, it is too
-        small to pay, or the model or its data has no kernel (utility_plan says which; the
-        run is told, and kernels=require makes it an error)."""
+        table, or of a model with named alternatives, or None for NumPy to compute: the bind may be
+        asked for term values, it is too small to pay, or the model or its data has no kernel
+        (utility_plan and logsum_plan say which; the run is told, and kernels=require makes it
+        an error)."""
         cells = self.n * self.J
-        if self.terms or not self.spec.alternatives_from or cells < UTILITY_KERNEL_MIN_CELLS:
+        if self.terms or cells < UTILITY_KERNEL_MIN_CELLS:
             return None
+        if not self.spec.alternatives_from:
+            return self._named_utilities(cells)
         found = self._kernel_inputs(self.compiled.utility_kernel)
         if found is None:
             return None
@@ -1536,6 +1554,32 @@ class BoundModel:
         run(inputs, linear, fixed, avail)
         computed(self.spec.name, cells, kernel=True)
         return linear, fixed, avail
+
+    def _named_utilities(self, cells: int) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+        """`_kernel_utilities` of a model with named alternatives: the kernel of its logsum plan
+        (logsum_numba.row_kernel) scores each chooser at its own od.dest. It gives the arrays in
+        the layout NumPy does, `linear` and `fixed` by columns, which the sums over alternatives
+        that follow depend on for their rounding."""
+        from .logsum_plan import NotPlanned, own_inputs
+
+        found = self.compiled.row_kernel()
+        if found is None:  # a model too plain to be worth compiling: NumPy, which is not a refusal
+            return None
+        if isinstance(found, str):
+            refused(self.spec.name, found)
+            return None
+        plan, run = found
+        try:
+            parts = own_inputs(plan, self)
+        except NotPlanned as exc:
+            refused(self.spec.name, str(exc))
+            return None
+        linear, fixed = np.zeros((self.J, self.n)), np.zeros((self.J, self.n))
+        avail = np.zeros((self.n, self.J), dtype=bool)
+        for _, arrays in parts:
+            run(arrays, linear, fixed, avail)
+        computed(self.spec.name, cells, kernel=True)
+        return linear.T, fixed.T, avail
 
     def _needs_terms(self, what: str) -> None:
         if not self.terms:

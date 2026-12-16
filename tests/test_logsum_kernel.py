@@ -16,7 +16,7 @@ import pytest
 
 
 from choicegraph import RandomStreams, compile_model, load_spec, parse_spec
-from choicegraph import _cache, engine, kernel_report, logsum_numba
+from choicegraph import _cache, engine, kernel_report, logsum_numba, logsum_plan
 from choicegraph.data import DataContext, DataError, Skims
 from choicegraph.spec import Ref
 from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums, varies_for
@@ -30,7 +30,7 @@ OD = {
 }
 
 
-def _plain(text, function="logsums"):
+def _plain(text, function="compute"):
     """The kernel source as a Python function, with nothing compiled."""
     fake = types.ModuleType("numba")
     fake.njit = lambda **options: lambda function: function
@@ -503,3 +503,167 @@ def test_two_names_for_one_spec_share_one_source():
     assert one.model != two.model
     assert logsum_numba.source(one) == logsum_numba.source(two)
     assert "trip_mode" not in logsum_numba.source(one)
+
+
+# ---------------------------------------------------------------- utilities of named alternatives
+def _binds(model, ctx, choosers=None):
+    """(the NumPy bind, the kernel's) of a model on every chooser: terms are kept, or promised never to be asked."""
+    out = []
+    for terms in (True, False):
+        bound = engine.BoundModel(
+            model, ctx, ctx.table("tours") if choosers is None else choosers, build=False, terms=terms
+        )
+        bound._compute_utilities()
+        out.append(bound)
+    return out
+
+
+def _same(numpy_, kernel):
+    """The three arrays `_accumulate` makes, where an alternative is available, and what follows from them."""
+    assert (kernel.avail == numpy_.avail).all()
+    got, want = np.where(kernel.avail, kernel._linear, 0.0), np.where(numpy_.avail, numpy_._linear, 0.0)
+    np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12)
+    got, want = np.where(kernel.avail, kernel.fixed, 0.0), np.where(numpy_.avail, numpy_.fixed, 0.0)
+    np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12)
+    assert kernel.fixed.flags.f_contiguous == numpy_.fixed.flags.f_contiguous  # the sums that follow round alike
+    assert kernel._linear.flags.f_contiguous == numpy_._linear.flags.f_contiguous
+    with np.errstate(all="ignore"):
+        np.testing.assert_allclose(kernel.probabilities(), numpy_.probabilities(), rtol=1e-12, atol=1e-14)
+        np.testing.assert_allclose(kernel.logsums(), numpy_.logsums(), rtol=1e-12, atol=1e-12)
+
+
+@pytest.fixture
+def rows(monkeypatch):
+    """The utilities of named alternatives run as plain Python kernels, for any number of cells."""
+    monkeypatch.setattr(logsum_numba, "_load", _plain)
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)  # the toy models are far smaller than the rule asks
+
+
+def test_a_nested_mode_choice_gets_the_engines_utilities_from_the_kernel(ctx, rows):
+    """Coefficients by purpose and alternative, related tables, nests and unavailable alternatives."""
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    numpy_, kernel = _binds(mode, ctx)
+    assert (~numpy_.avail).any() and numpy_.avail.any()
+    with kernel_report.collecting() as report:
+        fresh = engine.BoundModel(mode, ctx, ctx.table("tours"), build=False, terms=False)
+        fresh._compute_utilities()
+    assert report.kernel == {"tour_mode": numpy_.n * numpy_.J} and not report.numpy
+    _same(numpy_, kernel)
+
+
+def test_a_model_with_only_an_origin_reads_no_skim_and_no_zone():
+    """Car ownership has an origin for a zone column, no destination: its plan has no leg and no zone value."""
+    plan = plan_logsums(load_spec(SPECS / "car_ownership.yaml"))
+    assert not plan.legs and not plan.zones and plan.rows
+
+
+def test_no_od_at_all_is_planned(ctx, rows):
+    m = compile_model(
+        parse_spec(
+            {
+                "model": "m",
+                "unit": "tours",
+                "alternatives": ["a", "z"],
+                "attributes": A_Z["attributes"],
+                "utilities": ["is_a * p.b * chooser.x", "is_z * p.b * 0.5"],
+            }
+        ),
+        {"b": 0.3},
+    )
+    plan = plan_logsums(m.spec)
+    assert not plan.legs and not plan.zones and plan.rows
+    _same(*_binds(m, ctx))
+
+
+def test_a_plain_model_is_not_worth_a_kernel(ctx, rows, monkeypatch):
+    """Few terms and no skims: NumPy computes it, which is not a refusal, even under kernels=require."""
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 20)
+    plain_model = _model(["is_a * p.b * chooser.x", "is_z * p.b * 0.5"], od={}, **A_Z)
+    heavy = compile_model(load_spec(SPECS / "tour_mode.yaml"))  # 40 terms and 12 skims
+    assert not logsum_plan.worth_a_row_kernel(plan_logsums(plain_model.spec))
+    assert logsum_plan.worth_a_row_kernel(plan_logsums(heavy.spec))
+    with kernel_report.collecting(require=True) as report:
+        engine.BoundModel(plain_model, ctx, ctx.table("tours"), build=False, terms=False)._compute_utilities()
+    assert not report.kernel and not report.numpy and not report.why  # said nothing: it never had a kernel
+
+
+def test_the_od_a_plan_reads_must_be_declared():
+    m = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["a", "z"],
+            "attributes": A_Z["attributes"],
+            "utilities": ["is_a * p.b * od.dist", "is_z * p.b"],
+        }
+    )
+    with pytest.raises(NotPlanned, match="od: has no orig and dest"):
+        plan_logsums(m)
+
+
+@pytest.mark.filterwarnings("ignore:divide by zero")  # the plain kernel's log of no alternatives
+def test_a_stranded_chooser_has_no_alternative_in_the_kernel_as_in_numpy(ctx, rows):
+    m = _model(
+        ["is_a * p.b * od.dist", "is_z * p.b * do.dist"],
+        availability={"a": "od.dist < 0", "z": "chooser.x > 0.5"},
+        **A_Z,
+    )
+    m.allow_stranded = True
+    numpy_, kernel = _binds(m, ctx)
+    assert (~numpy_.avail.any(axis=1)).any() and numpy_.avail.any()
+    _same(numpy_, kernel)
+
+
+def test_a_model_the_plan_refuses_is_scored_in_numpy_and_says_so(ctx, rows):
+    m = _model(["is_a * p.b * dp.dist", "is_z * p.b"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
+    with kernel_report.collecting() as report:
+        bound = engine.BoundModel(m, ctx, ctx.table("tours"), build=False, terms=False)
+        bound._compute_utilities()
+    assert "dp.dist" in report.why["m"] and not report.kernel
+    with pytest.raises(kernel_report.KernelRefused):
+        with kernel_report.collecting(require=True):
+            engine.BoundModel(m, ctx, ctx.table("tours"), build=False, terms=False)._compute_utilities()
+
+
+@pytest.mark.parametrize("method", ["monte_carlo", "eet"])
+def test_choices_do_not_change_when_a_mode_choice_scores_in_the_kernel(ctx, rows, monkeypatch, method):
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    streams = RandomStreams(3)
+    on = mode.simulate(ctx, streams, method=method)
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 10**12)  # NumPy everywhere
+    off = mode.simulate(ctx, streams, method=method)
+    assert on.equals(off)
+
+
+def test_a_kernel_bind_with_no_terms_still_cannot_be_recomputed(ctx, rows):
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    _, kernel = _binds(mode, ctx)
+    with pytest.raises(Exception, match="terms=False"):
+        kernel.recomputed(mode, set())
+
+
+def test_the_logsums_and_the_utilities_are_one_function():
+    """One compile serves a mode choice that is a model and a logsum sub-model."""
+    tree = ast.parse(logsum_numba.source(plan_logsums(load_spec(SPECS / "tour_mode.yaml"))))
+    names = [f.name for f in tree.body if isinstance(f, ast.FunctionDef)]
+    assert names[-1] == "compute" and len([n for n in names if n.startswith("alt")]) == 4 and len(names) == 5
+
+
+@pytest.mark.slow
+def test_compiled_utilities_match_the_engine(ctx, monkeypatch, tmp_path):
+    """The utilities loop through Numba on every thread, from the module the logsum loop is in: it
+    compiles the same functions once, and gives the arrays the NumPy engine does."""
+    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
+    (tmp_path / "kernels").mkdir()
+    monkeypatch.setattr(logsum_numba, "_SLICE", (16, 16))  # several slices, so the threads run
+    monkeypatch.setattr(logsum_numba, "_LOADED", {})
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)
+    mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
+    numpy_, kernel = _binds(mode, ctx)
+    assert (~kernel.avail).any()
+    _same(numpy_, kernel)
+    kernel_rows = engine.BoundModel(mode, ctx, ctx.table("tours"), build=False, terms=False)
+    kernel_rows._compute_utilities()  # a second bind: the compiled kernel is found, not compiled again
+    assert len(list((tmp_path / "kernels").glob("choicegraph_kernel_*.py"))) == 1
