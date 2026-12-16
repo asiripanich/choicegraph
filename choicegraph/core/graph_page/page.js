@@ -347,4 +347,10 @@
   }).observe($("net"));
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
   draw();
+  // page.html#trace=tours.tour_mode opens on that table (choicegraph trace prints the steps)
+  const traced = /^#trace=([\w.]+)/.exec(location.hash);
+  if (traced) {
+    $("find").value = traced[1].split(".")[0];
+    $("find").onchange();
+  }
 })();
