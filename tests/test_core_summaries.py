@@ -90,6 +90,18 @@ def test_python_summary_takes_the_tables_it_reads(tmp_path):
     assert out.to_dicts() == [{"miles": 8.0}]
 
 
+def test_a_python_summary_names_the_columns_it_reads(tmp_path):
+    (tmp_path / "package.yaml").write_text("package: p\n")
+    (tmp_path / "summaries.yaml").write_text(
+        "summaries:\n  total: {python: summaries.total, reads: [trips.miles, trips.am]}\n"
+    )
+    pkg = load_package(tmp_path)
+    s = pkg.summaries["total"]
+    assert s.tables() == ["trips"] and s.wanted("trips") == {"miles", "am"} and s.wanted("tours") == set()
+    plain = parse_summaries({"summaries": {"s": {"python": "m.f", "reads": ["trips", "trips.miles"]}}}, "s.yaml")["s"]
+    assert plain.wanted("trips") is None  # a table named alone has every column
+
+
 def test_a_run_writes_its_summaries(tmp_path):
     project = choicegraph.open(CITY, packages=["travel"])
     project.run("travel")
@@ -101,6 +113,16 @@ def test_a_run_writes_its_summaries(tmp_path):
     assert shares.group_by("purpose").agg(pl.col("share").sum())["share"].to_list() == pytest.approx(
         [1.0] * tours["purpose"].n_unique()
     )
+
+
+def test_lint_names_a_python_summarys_column_no_step_makes(tmp_path):
+    root = tmp_path / "city"
+    shutil.copytree(CITY, root)
+    (root / "packages" / "travel" / "summaries.yaml").write_text(
+        "summaries:\n  x: {python: summaries.x, reads: [tours.colour]}\n"
+    )
+    (root / "packages" / "travel" / "summaries.py").write_text("def x(tours):\n    return tours\n")
+    assert any("tours.colour" in p for p in describe(root, packages=["travel"]).problems)
 
 
 def test_lint_names_a_column_no_step_makes(tmp_path):

@@ -100,8 +100,16 @@ def rebase(records: list[dict], old: Path, new: Path) -> list[dict]:
     return out
 
 
-def read(project: Project, folder: Path, meta: dict) -> None:
-    """Put saved state back into a loaded project. Skim versions that are gone are a warning."""
+def read(
+    project: Project,
+    folder: Path,
+    meta: dict,
+    keep: dict[str, np.ndarray] | None = None,
+    only: dict[str, set[str] | None] | None = None,
+) -> None:
+    """Put saved state back into a loaded project. Skim versions that are gone are a warning.
+    keep: the keys of the rows a block of households holds, by table (core.share): the state of other
+    rows is left out."""
     state = folder / "state"
     saved = meta.get("state")
     if saved is None:  # a run saved before state was kept
@@ -109,15 +117,31 @@ def read(project: Project, folder: Path, meta: dict) -> None:
     upto = saved["upto"]
     project._upto = None if upto is None else (int(upto[0]), int(upto[1]), bool(upto[2]))
     project._ran = list(saved["ran"])
+    keep = keep or {}
     for entity in saved["extra"]:
-        project._extra[entity] = pl.read_parquet(state / "extra" / f"{entity}.parquet")
+        if only is not None and entity not in only:
+            continue
+        extra = pl.read_parquet(state / "extra" / f"{entity}.parquet")
+        if only is not None and only[entity] is not None:
+            key = project.declarations.entities[entity].key
+            extra = extra.select([c for c in extra.columns if c == key or c in only[entity]])  # type: ignore[operator]
+        if entity in keep:
+            extra = extra.filter(
+                pl.col(project.declarations.entities[entity].key).is_in(pl.Series(keep[entity]).implode())
+            )
+        project._extra[entity] = extra
     if saved["timetables"]:
         with np.load(state / "timetables.npz") as z:
             for n, key in enumerate(saved["timetables"]):
                 got = {name: z[f"arr_{n * len(_TIMETABLE_ARRAYS) + k}"] for k, name in enumerate(_TIMETABLE_ARRAYS)}
+                if key[0] in keep:  # the windows of this block's owners
+                    mine = np.isin(got["owners"], keep[key[0]])
+                    got["owners"], got["windows"] = got["owners"][mine], got["windows"][mine]
                 project._timetables[key[0], key[1]] = Timetable(**got)
     for n, key in enumerate(saved["chains"]):
         df = pl.read_parquet(state / "chains" / f"{n}.parquet")
+        if key[0] in keep:
+            df = df.filter(pl.col("key").is_in(pl.Series(keep[key[0]]).implode()))
         project._chains[key[0], key[1], key[2]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
     versions = [{**v, "folder": str(runs.absolute(v["folder"], folder))} for v in saved["skim_versions"]]
     problems = project.world.skim_catalog.reopen(versions)

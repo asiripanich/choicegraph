@@ -32,7 +32,9 @@ what later steps in the loop read.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -126,6 +128,23 @@ class OdMatrices:
                 trips[np.searchsorted(cell, c.cell)] += c.trips
             sparse[k] = Cells(cell.astype(held[0].cell.dtype, copy=False), trips)
         return OdMatrices(self.name, self.zone_ids, sparse)
+
+    def save(self, path: str | Path) -> None:
+        """The matrices as one .npz file: the zone ids, then each (class, period)'s cells and trips."""
+        keys = self.keys()
+        arrays: dict[str, np.ndarray] = {"zone_ids": np.asarray(self.zone_ids)}
+        for i, k in enumerate(keys):
+            arrays[f"cell_{i}"], arrays[f"trips_{i}"] = self.sparse[k]
+        arrays["keys"] = np.array(json.dumps({"name": self.name, "keys": keys}))
+        np.savez(path, **arrays)  # type: ignore[arg-type]  # numpy types the keyword names as flags
+
+    @classmethod
+    def load(cls, path: str | Path) -> "OdMatrices":
+        """Matrices saved by `save`."""
+        with np.load(path) as z:
+            head = json.loads(str(z["keys"]))
+            sparse = {(k[0], k[1]): Cells(z[f"cell_{i}"], z[f"trips_{i}"]) for i, k in enumerate(head["keys"])}
+            return cls(head["name"], z["zone_ids"], sparse)
 
     def frame(self) -> pl.DataFrame:
         """The cells that hold trips, one row each: class, period, origin, destination, trips."""

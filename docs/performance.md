@@ -69,6 +69,35 @@ worker. In a [demand and supply loop](models/loops.md) the matrices add up acros
 runs once on worker 0 (with its own cores, while the others wait), and the other workers lay the skim version it
 wrote over their skims. `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
 
+### Less memory: `--blocks`
+
+A run's peak memory grows with the number of households, because every step holds its tables. `choicegraph run
+--blocks B --at-once K` bounds the peak by the size of a block instead: the households are split into B blocks
+(the same keyed split as `--workers`), and only K blocks are alive at a time. Each block loads its share of a
+saved state, runs the rest of the steps and leaves.
+
+```text
+ stage 1  together             stage 2  in blocks, K at a time          stage 3  whole region
+ one process, all households   block 0   block 1   block 2   block 3    merge the parts, add up the
+ steps up to the last step     load their share of the stage 1 save,    trip matrices, run the steps
+ where households meet         run the remaining steps, save a part    that run once, compute the
+ (shadow prices, lot capacity)  and exit                                summaries
+ -> save                        -> parts                                -> one saved run, as from one process
+```
+
+The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
+off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). `choicegraph run --blocks 4 --at-once 1`
+prints the plan first: which steps run together, which in blocks and which once. A step where households meet
+(`with: shadow_pricing`, `with: pnr`, `capacity:`, `match:`) ends stage 1; if stage 1 makes tour or trip rows, the
+plan says that blocks will not bound the peak and which step does it. `choicegraph lint --blocks` prints the same
+plan without running anything.
+
+Each block has a fixed cost (loading its share, starting its kernels, about 15 s at 1,454 zones), so blocks pay
+off when the households, not the zones, set the peak. A python summary that reads a whole table keeps that
+table whole in stage 3: name the columns it needs (`reads: [trips.auto_distance]`) so that stage 3 loads only those.
+`--blocks` is not for a [demand and supply loop](models/loops.md) yet, nor with `--workers`, `--from`, `--until`
+or `--checkpoint`.
+
 ### Time by stage
 
 ```{image} _static/performance/time-by-stage.svg

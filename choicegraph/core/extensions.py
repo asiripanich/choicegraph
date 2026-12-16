@@ -129,7 +129,11 @@ class Kind:
     runs (shadow prices): it returns the extra keyword arguments `cg.model` binds the
     model with, `{"shadow": ShadowPrices}`, or {} for none. `shadow` is what the caller passed:
     "run" (the prices the run settled on), None (none) or the prices themselves. A kind with
-    a hook has its utilities computed alone like a plain one."""
+    a hook has its utilities computed alone like a plain one.
+
+    `meets(model, options)` says whether households meet inside the step, so that a run in blocks
+    (core.blocks) must run it on every household together: it returns the reason (a short text,
+    "shadow pricing") or None. Left out, the kind has households that never wait for one another."""
 
     run: Callable[..., Any]
     writes: Touches | None = None
@@ -137,6 +141,7 @@ class Kind:
     chooses: bool = True
     plain: bool = False
     call_inputs: Callable[..., dict[str, Any]] | None = None
+    meets: Callable[[Any, dict[str, Any]], str | None] | None = None
 
     def touches(self, side: str, model: Any, options: dict[str, Any]) -> dict[str, list[str]]:
         """What the kind says it `reads` or `writes` for this model and these options, or {}

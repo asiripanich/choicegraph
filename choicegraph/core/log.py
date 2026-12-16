@@ -441,6 +441,15 @@ class ChoiceLog:
         self._write_small(folder, Path(record) if record is not None else None)
 
     @classmethod
+    def begin_part(cls, whole: str | Path, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
+        """The log of a block that carries on from a saved run: the models and skims the saved log records,
+        none of its choices (they stay in `whole`), and what the block logs streamed to `folder`."""
+        log = cls.load(whole, record)
+        log.folder = None
+        log.stream_to(folder)
+        return log
+
+    @classmethod
     def load(cls, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
         """A saved log. It reads from folder as it is queried, so only the partitions a
         query needs are read. record: where loop.parquet and demand.parquet are (default: folder)."""

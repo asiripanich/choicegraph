@@ -18,11 +18,11 @@ summaries:
   non_motorized_trip_distance_bins:
     {from: trips, where: major_trip_mode == 'Non-Motorized', value: nonmotorized_distance, bins: {start: 0, width: 0.25}}
   total_vmt: {from: trips, value: auto_distance, stat: sum}
-  vmt_per_capita:             {python: summaries.vmt_per_capita, reads: [trips, persons]}
-  vmt_per_capita_by_home_taz: {python: summaries.vmt_per_capita_by_home_taz, reads: [trips, persons]}
-  vmt_per_capita_by_work_taz: {python: summaries.vmt_per_capita_by_work_taz, reads: [trips, persons]}
-  vmt_per_capita_by_home_taz_quintiles: {python: summaries.vmt_per_capita_by_home_taz_quintiles, reads: [trips, persons]}
-  tours_per_household_count: {python: summaries.tours_per_household, reads: [households, tours]}
-  trips_per_household_count: {python: summaries.trips_per_household, reads: [households, trips]}
-  taz_population_density_quintiles: {python: summaries.taz_population_density_quintiles, reads: [zones]}
-  low_income_share_by_taz_deciles:  {python: summaries.low_income_share_by_taz_deciles, reads: [persons]}
+  vmt_per_capita:             {python: summaries.vmt_per_capita, reads: [trips.auto_distance, persons.person_id]}
+  vmt_per_capita_by_home_taz: {python: summaries.vmt_per_capita_by_home_taz, reads: [trips.home_zone_id, trips.auto_distance, persons.home_zone_id]}
+  vmt_per_capita_by_work_taz: {python: summaries.vmt_per_capita_by_work_taz, reads: [trips.workplace_zone_id, trips.auto_distance, persons.workplace_zone_id]}
+  vmt_per_capita_by_home_taz_quintiles: {python: summaries.vmt_per_capita_by_home_taz_quintiles, reads: [trips.home_zone_id, trips.auto_distance, persons.home_zone_id]}
+  tours_per_household_count: {python: summaries.tours_per_household, reads: [households.household_id, tours.number_of_participants]}
+  trips_per_household_count: {python: summaries.trips_per_household, reads: [households.household_id, trips.number_of_participants]}
+  taz_population_density_quintiles: {python: summaries.taz_population_density_quintiles, reads: [zones.TOTPOP, zones.TOTACRE]}
+  low_income_share_by_taz_deciles:  {python: summaries.low_income_share_by_taz_deciles, reads: [persons.home_zone_id, persons.household_income]}

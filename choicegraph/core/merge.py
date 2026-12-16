@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from ..data import DataError
 from .decl import WEIGHT, Declarations
 from . import state as state_files
 from .layout import Layout
@@ -33,13 +34,17 @@ from .store import _stack
 SMALL = ("skims.parquet", "loop.parquet", "demand.parquet")
 
 
-def merge(parts: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> dict:
+def merge(
+    parts: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str], before: list[Path] | None = None
+) -> dict:
     """Write the saved run that `parts` (the folders the workers saved to, in worker order) make, into
-    out, and return the first part's run.json, which the caller completes and writes."""
+    out, and return the first part's run.json, which the caller completes and writes.
+    before: folders of choices made before the parts began (the log of stage 1 of a run in blocks, core.blocks),
+    which the parts do not repeat: their choices go in the merged log with the parts'."""
     out.mkdir(parents=True, exist_ok=True)
     where = Layout(out)
     _world([Layout(p, flat=True).world for p in parts], where.world, decl, partitioned)
-    _log([Layout(p, flat=True) for p in parts], where)
+    _log([Layout(p, flat=True) for p in [*(before or []), *parts]], where)
     meta = json.loads((parts[0] / "run.json").read_text())
     meta["state"] = _state(parts, out, meta["state"], partitioned)
     meta["state"]["skim_versions"] = state_files.rebase(meta["state"]["skim_versions"], parts[0], out)
@@ -62,6 +67,52 @@ def stack_frames(frames: list[pl.DataFrame]) -> pl.DataFrame:
             if labels is not None:
                 frames = [f.with_columns(f[c].cast(pl.Enum(labels))) if c in f.columns else f for f in frames]
     return _stack(frames)
+
+
+def stack_files(files: list[Path], target: Path) -> None:
+    """The parquet files one after another in target, as stack_frames would stack their tables, without holding a
+    table in memory: every column has one type, the weight is in every file or none, and the rows are written
+    as they are read."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if len(files) == 1:
+        shutil.copy2(files[0], target)
+        return
+    schemas = [pl.read_parquet_schema(f) for f in files]
+    names = list(dict.fromkeys(c for sc in schemas for c in sc))
+    weighted = WEIGHT in names
+    types: dict[str, pl.DataType] = {}
+    for c in names:
+        found = [(f, sc[c]) for f, sc in zip(files, schemas) if c in sc]
+        kinds = {t for _, t in found}
+        if len(kinds) == 1:
+            types[c] = found[0][1]
+        elif any(isinstance(t, pl.Enum) for _, t in found):
+            labels: list[str] = []
+            for f, t in found:
+                names_ = (
+                    t.categories.to_list()
+                    if isinstance(t, pl.Enum)
+                    else [
+                        x
+                        for x in pl.read_parquet(f, columns=[c])[c].unique(maintain_order=True).to_list()
+                        if x is not None
+                    ]
+                )
+                labels += [x for x in names_ if x not in labels]
+            types[c] = pl.Enum(labels)
+        else:  # the wider of two integer types, a float for an integer and a float: as stacking would give
+            empty = [pl.DataFrame(schema={c: t}) for _, t in found]
+            types[c] = pl.concat(empty, how="vertical_relaxed")[c].dtype
+    lazies = []
+    for f, sc in zip(files, schemas):
+        lazy = pl.scan_parquet(f)
+        if weighted and WEIGHT not in sc:
+            lazy = lazy.with_columns(pl.lit(1.0).alias(WEIGHT))
+        have = {*sc, *([WEIGHT] if weighted else [])}
+        if have != set(names) or any(c not in have for c in names):
+            raise DataError(f"{f}: its columns differ from the other parts' ({sorted(set(names) ^ have)})")
+        lazies.append(lazy.select([pl.col(c).cast(types[c]) for c in names]))
+    pl.concat(lazies, how="vertical").sink_parquet(target)
 
 
 def _all_labels(columns: list[pl.Series]) -> list[str] | None:
@@ -90,9 +141,7 @@ def _world(parts: list[Path], out: Path, decl: Declarations, partitioned: frozen
             else:
                 split = False
             if split:
-                stack_frames([pl.read_parquet(p / kind / path.name) for p in parts]).write_parquet(
-                    out / kind / path.name
-                )
+                stack_files([p / kind / path.name for p in parts], out / kind / path.name)
             else:
                 shutil.copy2(path, out / kind / path.name)
     keys: dict[str, int] = {}
@@ -122,6 +171,11 @@ def _log(parts: list[Layout], where: Layout) -> None:
     where.record.mkdir(parents=True, exist_ok=True)
     for name in SMALL:  # the same in every worker: the skims read, the loops' passes, the matrices
         shutil.copy2(parts[0].log / name, (out if name == "skims.parquet" else where.record) / name)
+    skims = [pl.read_parquet(p.log / "skims.parquet") for p in parts]  # what each part's models read
+    if len(skims) > 1:
+        pl.concat(skims).unique(subset=["run", "model"], keep="first", maintain_order=True).write_parquet(
+            out / "skims.parquet"
+        )
 
 
 # --------------------------------------------------------------------------- state
@@ -135,9 +189,8 @@ def _state(parts: list[Path], out: Path, saved: dict, partitioned: frozenset[str
     (state / "timetables.npz").unlink(missing_ok=True)
     for entity in saved["extra"]:
         (state / "extra").mkdir(parents=True, exist_ok=True)
-        frames = [pl.read_parquet(p / "state" / "extra" / f"{entity}.parquet") for p in parts]
-        merged = stack_frames(frames) if entity in partitioned else frames[0]
-        merged.write_parquet(state / "extra" / f"{entity}.parquet")
+        files = [p / "state" / "extra" / f"{entity}.parquet" for p in parts]
+        stack_files(files if entity in partitioned else files[:1], state / "extra" / f"{entity}.parquet")
     if saved["timetables"]:
         state.mkdir(parents=True, exist_ok=True)
         loaded = []

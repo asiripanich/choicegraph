@@ -169,7 +169,7 @@ def cmd_lint(args) -> int:
             f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
             f"(names and links checked; data is not loaded)"
         )
-        return 0
+        return _lint_blocks(args, g) if args.blocks else 0
     print(f"{g.name}: {len(g.problems)} problems")
     for p in g.problems:
         print(f"  - {p}")
@@ -191,6 +191,23 @@ def cmd_config(args) -> int:
     for key, text, source in rows:
         print(f"  {key:<{width}}  {text:<{value}}  {source}")
     return 0
+
+
+def _lint_blocks(args, g) -> int:
+    """`lint --blocks`: the stage of each step in a run in blocks (core.blocks), and what that run would refuse."""
+    from .core import blocks
+    from .core.project import Project, ProjectDecl
+
+    packages, options = _packages(args.packages), _pairs(args.option, "--option")
+    plan = blocks.make_plan(Project(ProjectDecl.load(args.project), packages, build=False, **options), g)
+    print("a run in blocks:")
+    for line in plan.lines():
+        print(f"  {line}")
+    for s in plan.steps:
+        print(f"    {blocks.STAGES[s.stage]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
+    for p in plan.problems:
+        print(f"  - {p}")
+    return 1 if plan.problems else 0
 
 
 def cmd_compile(args) -> int:
@@ -387,6 +404,28 @@ def cmd_run(args) -> int:
         return 1
     from .core.team import resolve
 
+    if args.blocks is not None or args.at_once is not None:
+        given = [
+            flag
+            for flag, value in [
+                ("--workers", args.workers not in (None, "1", 1) and args.workers),
+                ("--from", args.resume_from),
+                ("--until", args.until),
+                ("--checkpoint", args.checkpoint),
+                ("--checkpoint-keep", args.checkpoint_keep),
+            ]
+            if value
+        ]
+        if args.blocks is None:
+            print("stopped: --at-once is the number of blocks run at a time, so it needs --blocks")
+            return 1
+        if given:
+            print(f"stopped: {', '.join(given)} cannot go with --blocks: blocks run to the end and save their part")
+            return 1
+        if args.blocks < 1 or (args.at_once is not None and args.at_once < 1):
+            print("stopped: --blocks and --at-once are at least 1")
+            return 1
+        return _run_in_blocks(args)
     try:
         size = resolve(args.workers)
     except DataError as exc:
@@ -607,6 +646,97 @@ def _run_on_workers(args, size: int) -> int:
     return 0
 
 
+def _run_in_blocks(args) -> int:
+    """`run --blocks B --at-once K`: the project in three stages (core.blocks)."""
+    from .core import blocks, runs
+    from .core.graph import describe
+    from .core.layout import Layout
+    from .core.project import Project, ProjectDecl
+    from .data import DataError
+
+    packages, options = _packages(args.packages), _pairs(args.option, "--option")
+    graph = describe(args.project, packages, options)
+    if graph.problems:
+        print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
+        return 1
+    try:
+        plan = blocks.make_plan(Project(ProjectDecl.load(args.project), packages, build=False, **options), graph)
+    except (SpecError, DataError, KeyError, ValueError) as exc:
+        print(f"stopped: {exc}")
+        return 1
+    if plan.problems:
+        print("blocks cannot run this project, so nothing was run:", *plan.problems, sep="\n  - ")
+        return 1
+    for line in plan.lines():
+        print(line, flush=True)
+    if plan.split is None:  # every step meets: one piece, as without the flag
+        args.blocks = args.at_once = None
+        return cmd_run(args)
+    decl = ProjectDecl.load(args.project)
+    saved = _Saved(args, decl)
+    try:
+        saved.begin()
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    t = time.perf_counter()
+    at_once = min(args.at_once or 1, args.blocks)
+    background = None if args.no_compile else _compile_ahead(args)
+    try:
+        if background is not None:  # compiled before the blocks start, so that they do not all compile
+            said = background.wait()
+            if said:
+                print(f"kernels: {said}", flush=True)
+            background = None
+        mode = args.mode or "micro"
+        print(f"running {decl.name} ({mode}) in {args.blocks} blocks, {at_once} at once", flush=True)
+        if decl.checkpoint.on:
+            print("project.yaml asks for checkpoints, which a run in blocks does not make")
+        outcome = blocks.run(
+            args.project,
+            packages,
+            plan,
+            args.blocks,
+            at_once,
+            mode=mode,
+            run_id=args.name or runs.DEFAULT_NAME,
+            out=saved.folder,
+            name=saved.name,
+            options=options,
+            quiet=args.quiet,
+        )
+        print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
+        if outcome.skipped["households"]:
+            where = (
+                Layout(saved.folder).results / "skipped_households.parquet"
+                if saved.folder
+                else "--no-save keeps no list of them"
+            )
+            print(
+                f"skipped {outcome.skipped['households']:,} households ({outcome.skipped['share']:.4%}) with no "
+                f"available alternative: {where}"
+            )
+        if saved.folder:
+            print(f"saved the run to {saved.folder}")
+            peaks = [v for v in outcome.stage_peaks_gb.values() if v is not None]
+            saved.end("finished", peak=max(peaks) * 1e9 if peaks else None)
+    except (SpecError, DataError, KeyError, ValueError) as exc:
+        print(f"stopped: {exc}")
+        saved.end("failed", str(exc.args[0] if exc.args else exc))
+        return 1
+    except KeyboardInterrupt:
+        saved.end("stopped", "interrupted")
+        raise
+    except Exception as exc:
+        saved.end("failed", f"{type(exc).__name__}: {exc}")
+        raise
+    finally:
+        if background is not None:
+            background.wait()
+        saved.close()
+    return 0
+
+
 def _compile_ahead(args):
     """Start compiling the kernels the cache lacks, in the background, while `run` loads its data
     (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
@@ -806,6 +936,12 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("project")
     lint.add_argument("--packages")
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
+    lint.add_argument(
+        "--blocks",
+        action="store_true",
+        help="also show the stage each step would run in under `run --blocks`: where the blocks start, which steps "
+        "are put off, and what a run in blocks cannot do",
+    )
     lint.set_defaults(fn=cmd_lint)
 
     cfg = sub.add_parser(
@@ -891,6 +1027,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="run on N processes, each with its share of the households (a number, or auto: the cores, as many as "
         "fit in memory); default 1. The skims are shared, and the choices are the same as on one worker",
     )
+    r.add_argument(
+        "--blocks",
+        metavar="B",
+        type=int,
+        help="run in B blocks of households, each loading its share, running to the end, saving its part and "
+        "leaving, after the steps where households meet have run on all of them together; the peak memory is then "
+        "set by the size of a block. With --at-once K, K blocks run at a time (default 1)",
+    )
+    r.add_argument("--at-once", metavar="K", type=int, help="with --blocks: how many blocks run at the same time")
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(
         "--no-compile",

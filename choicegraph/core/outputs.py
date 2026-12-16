@@ -26,7 +26,9 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from ..narrow import wide_type
 from ..spec import SpecError
+from .decl import WEIGHT
 from .layout import Layout
 
 if TYPE_CHECKING:
@@ -72,18 +74,54 @@ def parse_saved_run(value: object, where: str) -> bool:
     return value
 
 
-def write_tables(project: Project, outputs: Outputs, folder: Path) -> None:
-    """results/tables/<name>.<format> (in the run's folder) for every table outputs names; an earlier run's are removed."""
+def write_tables(project: Project, outputs: Outputs, folder: Path, streamed: frozenset[str] = frozenset()) -> None:
+    """results/tables/<name>.<format> (in the run's folder) for every table outputs names; an earlier run's are removed.
+    streamed: tables the project did not load (core.stage3), written with all their columns straight from the
+    saved files, a chunk at a time."""
     folder = Layout(folder).tables
     if folder.exists():
         shutil.rmtree(folder)
     for name, columns in outputs.tables.items():
         if name not in project.declarations.entities or not project._ran:  # a run of some of the packages
             continue
-        df = _table(project, name, columns)
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{name}.{outputs.format}"
+        if name in streamed:
+            lazy = _stream_all(project, name, project._saved_run)
+            lazy.sink_csv(path) if outputs.format == "csv" else lazy.sink_parquet(path)
+            continue
+        df = _table(project, name, columns)
         df.write_csv(path) if outputs.format == "csv" else df.write_parquet(path)
+
+
+def _stream_all(project: Project, name: str, saved: Path | None) -> pl.LazyFrame:
+    """Every column of a table but the derived ones, as `_table` gives them (the columns a python step attached
+    after the stored ones, a weight, narrow integers as Int64 and labels as text), read lazily from the saved run."""
+    assert saved is not None
+    e = project.declarations.entities[name]
+    lazy = pl.scan_parquet(Layout.of(saved).world / "entity" / f"{name}.parquet")
+    extra = saved / "state" / "extra" / f"{name}.parquet"
+    if extra.exists():
+        made = pl.scan_parquet(extra)
+        names = [c for c in made.collect_schema().names() if c != e.key]
+        lazy = lazy.drop(names, strict=False).join(
+            made.select(e.key, *names), on=e.key, how="left", maintain_order="left"
+        )
+    schema = lazy.collect_schema()
+    for column, (_, label) in project._views.get(name, {}).items():
+        if label is not None and column in schema:  # a flag is False where the model chose nothing
+            lazy = lazy.with_columns(pl.col(column).fill_null(False))
+    if WEIGHT not in schema:
+        lazy = lazy.with_columns(pl.lit(1.0).alias(WEIGHT))
+    schema = lazy.collect_schema()
+    derived = set(e.derived)
+    return lazy.select(
+        [
+            (pl.col(c) if (w := wide_type(t)) is None else pl.col(c).cast(w))
+            for c, t in schema.items()
+            if c not in derived
+        ]
+    )
 
 
 def _table(project: Project, name: str, columns: tuple[str, ...] | None) -> pl.DataFrame:

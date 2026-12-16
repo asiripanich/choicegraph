@@ -242,6 +242,7 @@ class World:
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
         self.slice: tuple[int, int] | None = None  # (worker, workers): this world holds one share of the households
+        self.share: dict[str, np.ndarray] | None = None  # table -> keys of its rows in that share, when loaded as one
 
     # ---------------------------------------------------------------- skims
     def use_skims(self, skims: Skims, zones: str = "zones") -> None:
@@ -653,12 +654,44 @@ class World:
         (folder / "keys.json").write_text(json.dumps(self._max_key))
 
     @classmethod
-    def load(cls, folder: str | Path, decl: Declarations, skims: Skims | None = None) -> "World":
+    def load(
+        cls,
+        folder: str | Path,
+        decl: Declarations,
+        skims: Skims | None = None,
+        *,
+        slice: tuple[int, int] | None = None,
+        streams: RandomStreams | None = None,
+        only: dict[str, set[str] | None] | None = None,
+    ) -> "World":
+        """A saved world. slice=(rank, blocks): only that block's households and what belongs to them
+        (the world of a block that starts from a save: core.blocks); the other tables whole. only: the tables
+        to read, each with the columns wanted besides its key and links (None: every column); the other tables
+        are left out, as are the other columns of a table (what a step that writes a file reads)."""
         folder = Path(folder)
-        world = cls(decl, skims)
+        world = cls(decl, skims, streams=streams)
+        keep: dict[str, np.ndarray] = {}
+        if slice is not None:
+            from .share import share_keys
+
+            world.slice = slice
+            keep = world.share = share_keys(folder, decl, world.in_slice)
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
-                tables[path.stem] = pl.read_parquet(path)
+                name = path.stem
+                if only is not None and (kind != "entity" or name not in only):
+                    continue
+                lazy = pl.scan_parquet(path)
+                if kind == "entity" and name in keep:
+                    lazy = lazy.filter(pl.col(decl.entities[name].key).is_in(pl.Series(keep[name]).implode()))
+                elif kind == "link" and name in decl.links and decl.links[name].source in keep:
+                    lazy = lazy.filter(pl.col("source").is_in(pl.Series(keep[decl.links[name].source]).implode()))
+                if only is not None and only[name] is not None:
+                    have = lazy.collect_schema().names()
+                    wanted = {decl.entities[name].key, WEIGHT, *only[name]}  # type: ignore[misc]
+                    wanted |= {link.name for link in decl.one_links(name)}
+                    lazy = lazy.select([c for c in have if c in wanted])
+                tables[name] = lazy.collect()
         world._max_key = {k: int(v) for k, v in json.loads((folder / "keys.json").read_text()).items()}
         return world
 
