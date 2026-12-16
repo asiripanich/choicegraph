@@ -73,8 +73,9 @@ choicegraph/extensions/activitysim/projects/mwcog/   # starter project on protot
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
-examples/                                            # the example project: mtc_loop, the one the README, the docs and the quickstart lead with
+examples/                                            # the example projects: mtc_loop is the one the README, the docs and the quickstart lead with; mtc_region is its full-region twin
 examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop (needs data and a download; the docs quickstart runs it)
+examples/mtc_region/                                 # mtc_loop for all 1,454 zones: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/region.md)
 scripts/                                             # repository tooling, such as update_agents_md.py
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
 tests/data/city/                                     # the one-year test city: travel, land use and housing on synthetic data; tests copy it

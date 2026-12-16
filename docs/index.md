@@ -86,6 +86,7 @@ trips that moved):
 
 install
 quickstart
+region
 status
 ```
 

@@ -1,0 +1,87 @@
+"""examples/mtc_region: builds a copy of examples/mtc_loop for the whole region from data it is
+given. These tests make the data up; the real download is never part of a test."""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import polars as pl
+import pytest
+import yaml
+
+from choicegraph.core.graph import describe
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(path.parent))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(path.parent))
+    return module
+
+
+build = _load("mtc_region_build", ROOT / "examples" / "mtc_region" / "build.py")
+region = _load("mtc_region_sample", ROOT / "benchmarks" / "aequilibrae" / "region.py")
+
+
+def _project(tmp_path: Path, scale: float = 57.5) -> Path:
+    return build.make_project(
+        tmp_path / "project", tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims", scale
+    )
+
+
+def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
+    project = _project(tmp_path)
+    top = yaml.safe_load((project / "project.yaml").read_text())
+    assert top["name"] == "mtc_region" and top["chunk_mb"] == 256 and "log" not in top
+    assert top["options"]["data_dir"] == str(tmp_path / "data")
+    assert top["options"]["links"] == str(tmp_path / "links.parquet")
+    assert top["options"]["skim_store"] == str(tmp_path / "skims")
+    steps = yaml.safe_load((project / "packages" / "activitysim" / "package.yaml").read_text())["steps"]
+    assigned = [s for s in build._walk(steps) if s.get("python") == "supply.assign"]
+    assert [s["with"]["scale"] for s in assigned] == [57.5]
+
+
+def test_project_keeps_the_loops_models_and_leaves_its_data_out(tmp_path):
+    project = _project(tmp_path)
+    loop = ROOT / "examples" / "mtc_loop"
+    models = Path("packages", "activitysim", "models")
+    ours = sorted(p.name for p in (project / models).iterdir())
+    assert ours == sorted(p.name for p in (loop / models).iterdir())
+    assert not (project / "network").exists() and not (project / "skims").exists()
+
+
+@pytest.mark.slow  # reading 33 specs takes several seconds
+def test_project_lints_clean(tmp_path):
+    d = describe(_project(tmp_path))
+    assert not d.problems, d.problems
+
+
+def test_sample_draws_households_and_their_people(tmp_path):
+    files = {}
+    for name, df in {
+        "households.csv": pl.DataFrame(
+            {"household_id": range(1, 21), "hhsize": 2, "num_workers": 1, "auto_ownership": 1, "TAZ": 1}
+        ),
+        "persons.csv": pl.DataFrame({"person_id": range(1, 41), "household_id": [i // 2 + 1 for i in range(40)]}),
+        "land_use.csv": pl.DataFrame({"zone_id": [1], "TOTHH": [20]}),
+    }.items():
+        files[name] = tmp_path / name
+        df.write_csv(files[name])
+    files["skims.omx"] = tmp_path / "skims.omx"
+    files["skims.omx"].write_bytes(b"")
+    assert region.count_households(files) == 20
+    out = tmp_path / "data"
+    assert region.sample(files, out, 5, seed=1) == (5, 10)
+    hh = pl.read_csv(out / "households.csv")
+    persons = pl.read_csv(out / "persons.csv")
+    assert hh.columns[:4] == ["HHID", "PERSONS", "workers", "VEHICL"] and "PERID" in persons.columns
+    assert set(persons["household_id"]) == set(hh["HHID"])
+    assert (out / "skims.omx").is_symlink()
+    assert region.sample(files, out, 5, seed=1) == (5, 10)  # again, over the first
+    assert region.sample(files, out, None)[0] == 20  # everyone
