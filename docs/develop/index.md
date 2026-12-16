@@ -14,8 +14,8 @@ one box of the map below.
 2. It builds a dated snapshot of the tables the step reads from `core/store.py`.
 3. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
    code in an extension, which calls the same machinery.
-4. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel scores
-   them when one fits (see [Kernels](kernels.md)); NumPy scores the rest.
+4. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their
+   utilities when one fits (see [Kernels](kernels.md)); NumPy computes the rest.
 5. Draws come from `rng.py`: each is a function of the seed, the step, the chooser and
    the draw number, so a run repeats exactly.
 6. Choices go to the log (`core/log.py`) and the chosen values back to the store. The
@@ -48,7 +48,7 @@ A kind is library code in an extension, declared as a `Kind` object and named by
 (`kind: location`). The project still owns the spec, coefficients and run order. The
 ActivitySim extension's kinds are listed in
 [ActivitySim kinds](../extensions/activitysim/kinds.md). A new kind should reuse
-`core/choice.py` for scoring and draws, so kernels, reasons and `explain` work for it.
+`core/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
 
 </details>
 

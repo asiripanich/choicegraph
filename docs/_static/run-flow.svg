@@ -27,7 +27,7 @@
   <text class="cg-name" x="294" y="205">Model steps</text>
   <text class="cg-sub" x="294" y="225">in run order, each a kind:</text>
   <text class="cg-sub" x="294" y="241">plain, location, rounds ...</text>
-  <text class="cg-sub" x="294" y="257">scored by a Numba kernel</text>
+  <text class="cg-sub" x="294" y="257">utilities in a Numba kernel</text>
   <rect class="cg-box" x="520" y="180" width="200" height="88" rx="10"/>
   <text class="cg-name" x="534" y="205">Skim store</text>
   <text class="cg-sub" x="534" y="225">memory-mapped, read-only</text>
@@ -50,7 +50,7 @@
   <text class="cg-sub" x="534" y="393">writes a new skim version</text>
   <rect class="cg-box" x="40" y="476" width="200" height="72" rx="10"/>
   <text class="cg-mono" x="54" y="501">cg.model(name)</text>
-  <text class="cg-sub" x="54" y="521">score one model on a run</text>
+  <text class="cg-sub" x="54" y="521">one model's utilities</text>
   <text class="cg-sub" x="54" y="537">new coefficients, no re-run</text>
   <rect class="cg-box" x="280" y="476" width="200" height="72" rx="10"/>
   <text class="cg-name" x="294" y="501">Outputs</text>

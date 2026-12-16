@@ -97,7 +97,7 @@ reads a few origins at a time with `block()`.
 
 ## Sampling destinations
 
-Drawing a sample scores every alternative for every chooser. Among 25,000 small zones that
+Drawing a sample computes the utility of every alternative for every chooser. Among 25,000 small zones that
 is 25,000 numbers a chooser, most of them the same: zones in one large zone have the same
 large-zone skims.
 
@@ -121,28 +121,28 @@ which is exactly the probability the sample spec gives `j`, found from 5,000 num
 chooser in place of 25,000. One uniform number makes each draw: it picks the large zone, and
 what is left of it picks the small zone.
 
-The main model then scores only the zones drawn: 30 numbers a chooser and term, not 25,000.
+The main model then computes utilities only for the zones drawn: 30 numbers a chooser and term, not 25,000.
 
 A sample spec that doesn't split this way (a pair skim, or a term that multiplies a
-destination column by a skim) is scored in full, as with one zone level, and says so in a
+destination column by a skim) is computed in full, as with one zone level, and says so in a
 warning. At a region's size that is too slow, so the spec should be changed.
 
 Where each large zone's small zones are next to each other in the zones table, the draws are
-also the same ones, number for number, as scoring every small zone gives. Otherwise each zone
+also the same ones, number for number, as computing every small zone gives. Otherwise each zone
 is drawn as often, by other random numbers.
 
-Scoring the large zones for a block of choosers keeps within about 64 MB, plus one row of
+Computing the large zones for a block of choosers keeps within about 64 MB, plus one row of
 25,000 for each group in the block. A result by zone (`attractions()`, `branch()`) is spread
 back over every zone, so it holds one number for each chooser and zone.
 
 ## Not covered yet
 
-- Destination models without `sample:`, and fractional runs, still score every small zone.
+- Destination models without `sample:`, and fractional runs, still compute utilities for every small zone.
   The compiled kernel's output matrices are between small zones too.
 - A Poisson sample (`sample: {method: poisson}`, the default with explicit error terms)
-  draws each zone on its own, so it scores every small zone, and says so in a warning.
+  draws each zone on its own, so it computes every small zone, and says so in a warning.
 - The park and ride origin-destination kind (`activitysim.od`) draws its own sample and
-  scores every small zone.
+  computes every small zone.
 - Blending pair values with large-zone values by distance.
 - No region-sized model has been run. A trial of the sampling step alone, with 25,000 small
   zones in 5,000 large ones and one skim, drew 30 zones for 2,000 choosers in under 2

@@ -29,7 +29,7 @@ utilities:
 
 - Columns made in `prepare:` exist only while that model runs. They are never saved
   to the table, so no column can appear on `tours` from another model's preparation.
-  A logsum model that this model reads sees them too, since it scores the same choosers.
+  A logsum model that this model reads sees them too, since it computes utilities for the same choosers.
 - A formula reads the chooser's columns, link paths such as `household.cars`, and
   the block's other columns, in any order.
 - A formula can call `log`, `log1p`, `exp`, `abs`, `sqrt`, `sin`, `cos`, `min`, `max`,

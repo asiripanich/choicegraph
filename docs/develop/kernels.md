@@ -2,8 +2,8 @@
 
 A model's utilities are written once in YAML, then turned into Python source that Numba
 compiles. Coefficients are an input array, so a kernel compiles once per spec structure
-and is cached on disk. When a kernel cannot take a model, NumPy scores it with the same
-result.
+and is cached on disk. When a kernel cannot take a model, NumPy computes its utilities with
+the same result.
 
 ```text
  spec (YAML + CSV)
@@ -22,7 +22,7 @@ result.
                       reports which one ran (kernel_report.py)
 ```
 
-| Kernel | Scores | Used by |
+| Kernel | Computes | Used by |
 | --- | --- | --- |
 | logsum kernel | sub-model logsums over sampled pairs | destination and location models, trip destination's return legs |
 | utility kernel | utilities over an alternatives table | destinations, tour frequency, vehicle type, scheduling |
@@ -53,7 +53,7 @@ alone. A lock stops two processes compiling the same kernel at once.
 
 1. Teach the plan the new value, in `utility_plan.py` or `logsum_plan.py`.
 2. Write its source in `kernel_source.py`, so both kernels share it.
-3. Report through `kernel_report.scored` or `refused`.
+3. Report which engine ran through `kernel_report.scored` or `refused`.
 4. Show that no choice changed: run the MTC project with the kernel off and on, and
    compare with `benchmarks/kernels/compare_runs.py`.
 

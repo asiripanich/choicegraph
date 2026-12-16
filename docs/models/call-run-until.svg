@@ -10,6 +10,6 @@
   <path d="M120 62h30M280 62h30M440 62h30" stroke="#555" fill="none"/>
   <path d="M135 110V90" stroke="#4a6fa5" stroke-width="2"/>
   <text x="135" y="130" text-anchor="middle" fill="#4a6fa5">run_until("tour_mode") stops here</text>
-  <text x="215" y="25" text-anchor="middle" fill="#c0392b">cg.model("tour_mode") scores this</text>
+  <text x="215" y="25" text-anchor="middle" fill="#c0392b">cg.model("tour_mode") computes this</text>
   <text x="450" y="25" text-anchor="middle" fill="#777">not run</text>
 </svg>

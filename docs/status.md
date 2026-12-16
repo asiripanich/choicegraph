@@ -9,9 +9,9 @@ several scenarios side by side on one machine.
 | --- | --- | --- |
 | Specs and checks | works | YAML specs and CSV coefficients; `lint`, `graph` and `schema` read them without data |
 | ActivitySim models | works | every ActivitySim 1.6 step of prototype_mtc, [full parity](performance.md#parity-with-activitysim) on its 5,000 households |
-| Compiled kernels | works | every MTC model step scores in a Numba kernel; `choicegraph compile` builds them ahead of a run |
+| Compiled kernels | works | every MTC model step computes its utilities in a Numba kernel; `choicegraph compile` builds them ahead of a run |
 | Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](quickstart.md); roads only, no transit |
-| Call one model | works | [`cg.model(name)`](models/call.md) scores one model on a saved run and re-scores new coefficients |
+| Call one model | works | [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and again with new coefficients |
 | Checkpoints and resume | works | off by default; `--checkpoint`, `--from`, `--resume-after` |
 | Choosers with no alternative | works | the run stops and names the clause; opt-in `skip_failed_households` |
 | Skims shared across runs | works | the [skim store](skims.md) keeps one copy in RAM for every run on a machine |
@@ -44,7 +44,7 @@ growing back.
   of the tables, narrower stored types, then a one-year store layout.
 - **Trip destination:** a compiled zone sample, the step's largest cost
   (22 s to 15 s at 100,000 households).
-- **Next for kernels:** score models with named alternatives, such as mode choice and
+- **Next for kernels:** compute the utilities of models with named alternatives, such as mode choice and
   stop frequency, in the utility kernel too.
 
 </details>
