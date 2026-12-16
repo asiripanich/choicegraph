@@ -240,3 +240,51 @@ def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
         "packages/a/package.yaml",
         "project.yaml",
     ]
+
+
+def test_runs_lists_the_projects_runs_and_names_stand_for_their_folders(city, loop, capsys, monkeypatch):
+    assert main(["runs", str(city)]) == 0
+    assert "no runs yet" in capsys.readouterr().out
+    assert main(["run", str(city), *OPT]) == 0
+    assert main(["run", str(city), "--name", "second", *OPT]) == 0
+    (city / "runs" / "half").mkdir()
+    (city / "runs" / "half" / "run.json").write_text('{"status": "running", "pid": 999999999}')
+    capsys.readouterr()
+    monkeypatch.chdir(city / "packages")  # the project is found from any folder inside it
+    assert main(["runs"]) == 0
+    rows = [line.split() for line in capsys.readouterr().out.splitlines()]
+    assert rows[0][:2] == ["name", "status"]
+    assert {r[0]: r[1] for r in rows[1:]} == {"base": "finished", "half": "stopped", "second": "finished"}
+    # a name stands for runs/NAME; a path that exists wins; lint and status need no project argument
+    assert main(["status", "second"]) in (0, 1)
+    capsys.readouterr()
+    assert main(["lint"]) == 0
+    assert main(["explain", "nope", "m"]) == 2
+    err = capsys.readouterr().err
+    assert "no run named nope" in err and "base" in err and "second" in err
+    monkeypatch.chdir(city.parent)
+    assert main(["explain", "base", "m"]) == 2
+    assert "no project.yaml" in capsys.readouterr().err
+    assert runs.resolve_run("base", city) == city / "runs" / "base"
+
+
+def test_new_makes_a_project_that_extends_a_starter_or_copies_it(tmp_path, capsys):
+    mine = tmp_path / "mine"
+    assert main(["new", str(mine), "--from", "mtc"]) == 0
+    assert (mine / "project.yaml").read_text().count("extends: activitysim/mtc") == 1
+    assert (mine / "inputs" / "README.md").exists() and (mine / "runs").is_dir()
+    assert "inputs/" in (mine / ".gitignore").read_text().splitlines()
+    capsys.readouterr()
+    assert main(["config", str(mine)]) == 0  # reads the starter through extends:
+    assert "extends activitysim/mtc" in capsys.readouterr().out
+    assert main(["new", str(mine)]) == 2 and "not empty" in capsys.readouterr().err
+    own = tmp_path / "own"
+    assert main(["new", str(own), "--from", "mtc", "--copy"]) == 0
+    assert "extends" not in (own / "project.yaml").read_text() and "name: own" in (own / "project.yaml").read_text()
+    assert (own / "packages" / "activitysim" / "package.yaml").exists()
+    assert main(["new", str(tmp_path / "x"), "--from", "nope"]) == 2
+    assert "starters:" in capsys.readouterr().err and not (tmp_path / "x").exists()
+    # a project folder is a starter too, extended by path
+    kid = tmp_path / "kid"
+    assert main(["new", str(kid), "--from", str(own)]) == 0
+    assert "extends: ../own" in (kid / "project.yaml").read_text()
