@@ -36,15 +36,11 @@ steps:
   # prototype_mtc_extended's shadow_pricing.yaml
   - stage: Long-term choices
     use: activitysim.school_location
-    spec: models/school_location.yaml
     with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.workplace_location
-    spec: models/workplace_location.yaml
     with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.auto_ownership
-    spec: models/auto_ownership.yaml
   - use: activitysim.free_parking
-    spec: models/free_parking.yaml
   # from prototype_mtc_extended, which runs on the same data
   - stage: Vehicles
     python: vehicles.initialize_vehicles
@@ -52,14 +48,11 @@ steps:
     reads: [households.auto_ownership]
     writes: [vehicles]
   - use: activitysim.vehicle_type_choice
-    spec: models/vehicle_type_choice.yaml
   # prototype_mtc again
   - stage: Daily pattern and mandatory tours
     use: activitysim.cdap
-    spec: models/cdap.yaml
     with: {workers: [1, 2], children: [6, 7, 8]}   # cdap.yaml PERSON_TYPE_MAP
   - use: activitysim.mandatory_tour_frequency
-    spec: models/mandatory_tour_frequency.yaml
     with: {counts: mtf_alts}
   # ActivitySim's SPEC_SEGMENTS: work, then school (university students' school tours use
   # the school spec with the univ mode choice logsum)
@@ -74,11 +67,8 @@ steps:
     reads: [persons.is_student, persons.age, persons.cdap_activity, persons.ptype, persons.sex]
     writes: [households.child1, households.child2, households.child3, households.chauf1, households.chauf2]
   - use: activitysim.school_escorting_outbound
-    spec: models/school_escorting_outbound.yaml
   - use: activitysim.school_escorting_inbound
-    spec: models/school_escorting_inbound.yaml
   - use: activitysim.school_escorting_outbound_cond
-    spec: models/school_escorting_outbound_cond.yaml
   - python: escorting.tours
     description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
     reads:
@@ -102,19 +92,13 @@ steps:
   #     spec: models/joint_tour_frequency_composition.yaml
   - stage: Joint tours
     use: activitysim.joint_tour_frequency
-    spec: models/joint_tour_frequency.yaml
     with: {counts: jtf_alts}
   - use: activitysim.joint_tour_composition
-    spec: models/joint_tour_composition.yaml
   - use: activitysim.joint_tour_participation
-    spec: models/joint_tour_participation.yaml
   - use: activitysim.joint_tour_destination
-    spec: models/joint_tour_destination.yaml
   - use: activitysim.joint_tour_scheduling
-    spec: models/joint_tour_scheduling.yaml
   - stage: Non-mandatory tours
     use: activitysim.non_mandatory_tour_frequency
-    spec: models/non_mandatory_tour_frequency.yaml
     with:
       extend:
         probs: models/non_mandatory_tour_frequency_extension_probs.csv
@@ -124,32 +108,24 @@ steps:
     reads: [tours.tour_type]
     writes: [tours.tour_num, tours.tour_count, tours.tour_type_num, tours.tour_type_count]
   - use: activitysim.non_mandatory_tour_destination
-    spec: models/non_mandatory_tour_destination.yaml
   - use: activitysim.non_mandatory_tour_scheduling
-    spec: models/non_mandatory_tour_scheduling.yaml
   - stage: Tour mode
     use: activitysim.vehicle_allocation   # prototype_mtc_extended
-    spec: models/vehicle_allocation.yaml
     with: {levels: [1, 2, 3.5]}   # OCCUPANCY_LEVELS
   - use: activitysim.tour_mode_choice
-    spec: models/tour_mode_choice.yaml
   - python: escorting.tour_modes
     description: escorted children's school tours take their chauffeur's tour mode
     reads: [escort_bundles, tours.tour_mode]
     writes: [tours.tour_mode]
   - stage: At-work subtours
     use: activitysim.atwork_subtour_frequency
-    spec: models/atwork_subtour_frequency.yaml
     with: {counts: subtour_alts}
   - use: activitysim.atwork_subtour_destination
-    spec: models/atwork_subtour_destination.yaml
   - use: activitysim.atwork_subtour_scheduling
-    spec: models/atwork_subtour_scheduling.yaml
   - use: activitysim.atwork_subtour_mode_choice
     spec: models/tour_mode_choice.yaml
   - stage: Trips
     use: activitysim.stop_frequency
-    spec: models/stop_frequency.yaml
     with: {counts: stop_alts}
   - python: escorting.trips
     description: the school escort trips in place of the escorted half tours' trips
@@ -164,9 +140,7 @@ steps:
       - trips.school_escort
     writes: [trips, tours.stop_frequency]
   - use: activitysim.trip_purpose
-    spec: models/trip_purpose.yaml
   - use: activitysim.trip_destination
-    spec: models/trip_destination.yaml
   - python: trips.trip_purpose_and_destination
     description: another try for the legs whose stops found no zone; what still fails is dropped
     reads: [trips, log]
@@ -179,10 +153,8 @@ steps:
   #   - use: activitysim.trip_departure_choice
   #     spec: models/trip_departure_choice.yaml
   - use: activitysim.trip_scheduling
-    spec: models/trip_scheduling.yaml
     with: {first_hour: 5, max_iterations: 100}   # DEPART_ALT_BASE, MAX_ITERATIONS
   - use: activitysim.trip_mode_choice
-    spec: models/trip_mode_choice.yaml
   - python: escorting.trip_modes
     description: escorted children's school escort trips take their chauffeur's trip mode
     reads: [escort_bundles, trips.school_escort, trips.escort_participants, trips.trip_mode]

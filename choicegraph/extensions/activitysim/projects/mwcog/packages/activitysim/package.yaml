@@ -12,18 +12,11 @@ steps:
     spec: models/accessibility_offpeak.yaml
   - stage: Long-term choices
     use: activitysim.work_from_home
-    spec: models/work_from_home.yaml
   - use: activitysim.transit_pass_subsidy
-    spec: models/transit_pass_subsidy.yaml
   - use: activitysim.transit_pass_ownership
-    spec: models/transit_pass_ownership.yaml
   - use: activitysim.auto_ownership
-    spec: models/auto_ownership.yaml
   - use: activitysim.free_parking
-    spec: models/free_parking.yaml
   - stage: Telecommuting
     use: activitysim.telecommute_frequency
-    spec: models/telecommute_frequency.yaml
   # SANDAG ABM3's telecommute status, which ActivitySim runs right after telecommute frequency
   - use: activitysim.telecommute_status
-    spec: models/telecommute_status.yaml

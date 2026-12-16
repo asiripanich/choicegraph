@@ -314,6 +314,8 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
     links = {link.id: link for n, b in raw_entities.items() for link in _links(n, b, name)}
 
     def parse(s, where: str) -> StepDecl:
+        if isinstance(s, str):
+            s = {"use": s}  # the bare form of a use: step, `- activitysim.school_location`
         if not isinstance(s, dict) or len({"model", "python", "use", OD_MATRICES} & set(s)) != 1:
             raise SpecError(
                 f"{where}: each step needs exactly one of 'model', 'python', 'use', 'od_matrices' or 'loop'"
@@ -321,7 +323,7 @@ def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
         if OD_MATRICES in s:
             return _od_step(name, s, where, find)
         if "use" in s:
-            s = _use_step(s, where)
+            s = _use_step(s, where, find)
         kind = "model" if "model" in s else "python"
         target = s[kind]
         if kind == "model":
@@ -598,9 +600,10 @@ def step_model(options: dict) -> tuple[str | None, str | None]:
     return (f, str(options["use"]).partition(".")[2]) if f is not None else (None, None)
 
 
-def _use_step(s: dict, where: str) -> dict:
+def _use_step(s: dict, where: str, find) -> dict:
     """A step that uses an extension's model, as the model step it stands for: the
-    project's spec with the extension's choosers, as:, link:, kind: and with:."""
+    project's spec with the extension's choosers, as:, link:, kind: and with:. Without
+    spec:, the spec is models/<model>.yaml of the package."""
     from .extensions import extension_model  # here to avoid an import cycle
 
     unknown = set(s) - {"use", "spec", "description", "with", "chunk_mb"}
@@ -609,10 +612,15 @@ def _use_step(s: dict, where: str) -> dict:
             f"{where}: unknown keys {sorted(unknown)}; a use: step takes spec:, with:, "
             f"description: and chunk_mb:, and the extension's model says the rest"
         )
-    if "spec" not in s:
-        raise SpecError(f"{where}: use: {s['use']} needs spec:, the project's spec file for it")
+    spec = s.get("spec")
+    if spec is None:
+        spec = f"models/{str(s['use']).partition('.')[2]}.yaml"
+        if find(spec) is None:
+            raise SpecError(
+                f"{where}: use: {s['use']} has no spec: and no default {spec}; name the spec file with spec:"
+            )
     model = extension_model(s["use"])
-    step = {"model": s["spec"], "use": str(s["use"]), "choosers": model["choosers"]}
+    step = {"model": spec, "use": str(s["use"]), "choosers": model["choosers"]}
     step.update({k: model[k] for k in ("as", "link", "kind", "filter") if k in model})
     step["description"] = s.get("description") or model.get("description", "")
     if "chunk_mb" in s:

@@ -183,12 +183,15 @@ and spec format as your own packages, so the code a reviewer reads stays small.
 
 An extension defines its models in `models.yaml`: what each one is, who chooses,
 where the choice goes and which of the extension's kinds runs it. A project's step
-uses one by name and gives the spec, which the project owns with its coefficients:
+uses one by name. Its spec is `models/<model>.yaml` of the package, which the project owns
+with its coefficients; `spec:` names a file of another name, and the bare form
+`- activitysim.auto_ownership` is the same step with the default spec:
 
 ```yaml
 steps:
-  - use: activitysim.auto_ownership
-    spec: models/auto_ownership.yaml
+  - use: activitysim.auto_ownership       # models/auto_ownership.yaml
+  - use: activitysim.accessibility
+    spec: models/accessibility_peak.yaml  # the file is not named after the model
 ```
 
 The step runs as a model step with the extension's `as:`, `link:`, `kind:` and
