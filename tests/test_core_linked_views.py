@@ -1,12 +1,8 @@
 """Models see this year's view columns on linked tables, not only on the chooser."""
 
-import shutil
-from pathlib import Path
-
-
 import choicegraph
+from citydata import copy_city
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 STEP = '''
 
@@ -19,7 +15,7 @@ def no_cars(step):
 
 def test_a_household_column_attached_this_year_reaches_a_tour_model(tmp_path):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel"
     (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEP)
     y = (pkg / "package.yaml").read_text()
@@ -30,8 +26,6 @@ def test_a_household_column_attached_this_year_reaches_a_tour_model(tmp_path):
             "  - model: models/tour_mode.yaml",
         )
     )
-    p = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
-    (proj / "project.yaml").write_text(p)
     cg = choicegraph.open(proj, households=300)
     cg.run("travel", 2025)
     shares = cg.log.where(model="tour_mode").shares()

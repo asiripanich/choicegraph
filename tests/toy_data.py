@@ -14,8 +14,8 @@ import polars as pl
 from choicegraph import DataContext, Skims
 
 SPECS = Path(__file__).parent / "data" / "specs"  # tour_mode (4 modes), work_destination, car_ownership, user_draft
-# the seven-mode tour_mode of examples/urban: willingness-to-pay space, constants by income group
-MODE7 = Path(__file__).parents[1] / "examples" / "urban" / "packages" / "travel" / "models" / "tour_mode.yaml"
+# the seven-mode tour_mode of the city: willingness-to-pay space, constants by income group
+MODE7 = Path(__file__).parent / "data" / "city" / "packages" / "travel" / "models" / "tour_mode.yaml"
 
 # ---- derived variables: Polars expressions, applied in order (later ones may read earlier ones)
 derived = [

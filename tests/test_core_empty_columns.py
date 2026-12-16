@@ -37,9 +37,7 @@ MODELS = {
 def test_filters_compare_text_with_columns_that_have_no_values(tmp_path):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        "packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: {base: [travel]}\n"
-    )
+    (tmp_path / "project.yaml").write_text("packages: [travel]\nbase_year: 2025\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     # joint_tours writes its (no) choices back to the category column of the table never added to

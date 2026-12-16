@@ -392,7 +392,7 @@ def main() -> None:
 
     project._run_logged = run_logged  # type: ignore[method-assign]  # a measuring wrapper, for this run only
     record("(loaded)", None)
-    project.simulate(years=None, mode="micro", base=True)
+    project.simulate(mode="micro")
     record("(end)", None, last=True)
     time.sleep(15)
     pl.DataFrame({"a": np.arange(1_000_000)}).with_columns(pl.col("a") * 2)  # lets the allocator give back what it can

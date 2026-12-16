@@ -86,7 +86,7 @@ def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, 
     pkg = tmp_path / "packages" / "activitysim"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        f"packages: [activitysim]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: {{base: [activitysim]}}\n"
+        f"packages: [activitysim]\nbase_year: 2025\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n"
     )
     (tmp_path / "data.py").write_text(f"ZONES = {ZONES!r}\n" + DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)

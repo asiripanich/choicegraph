@@ -1,17 +1,14 @@
 """A model reads another model's logsum, with that model's spec named under logsums:."""
 
-import shutil
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
 import choicegraph
+from citydata import copy_city
 from choicegraph.core.graph import describe
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
 
 DEST = """
 model: tour_destination
@@ -28,7 +25,7 @@ coefficients: tour_destination.csv
 
 def project(tmp_path, spec=DEST):
     proj = tmp_path / "proj"
-    shutil.copytree(URBAN, proj, ignore=shutil.ignore_patterns("demography", "landuse", "__pycache__"))
+    copy_city(proj)
     pkg = proj / "packages" / "travel"
     (pkg / "models" / "tour_destination.yaml").write_text(spec)
     (pkg / "models" / "tour_destination.csv").write_text("name,index,value,note\nb_ls,*,1.0,\nb_cbd,*,0.0,\n")
@@ -39,7 +36,7 @@ def project(tmp_path, spec=DEST):
             "  - model: models/tour_destination.yaml\n  - model: models/tour_mode.yaml",
         )
     )
-    y = (proj / "project.yaml").read_text().replace("[demography, landuse, travel]", "[travel]")
+    y = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(y)
     return proj
 

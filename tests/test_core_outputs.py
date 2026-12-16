@@ -17,9 +17,8 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 def project(tmp_path, outputs=""):
-    for name in ("urban", "travel_loop"):  # the loop's people and zones are urban's
-        shutil.copytree(EXAMPLES / name, tmp_path / name, dirs_exist_ok=True)
     proj = tmp_path / "travel_loop"
+    shutil.copytree(EXAMPLES / "travel_loop", proj, dirs_exist_ok=True)
     path = proj / "project.yaml"
     path.write_text(path.read_text() + "\n" + outputs)
     return proj
@@ -78,18 +77,6 @@ def test_the_command_line_streams_choices_elsewhere_and_leaves_none(tmp_path, ca
     assert "saved 2 tables, with steps.csv, to" in capsys.readouterr().out
     assert not (out / "log" / "choices").exists() and not (out / "world").exists()
     assert pl.read_csv(out / "tables" / "tours.csv")["year"].unique().to_list() == [2025]
-
-
-def test_every_year_is_in_the_table(tmp_path):
-    proj = project(tmp_path).parent / "urban"
-    path = proj / "project.yaml"
-    path.write_text(path.read_text() + "\noutputs: {tables: {tours: [dest_zone]}}\n")
-    cg = choicegraph.open(proj, packages=["travel"], households=50)
-    cg.simulate(years="2026-2027")
-    cg.save(tmp_path / "out")
-    tours = pl.read_parquet(tmp_path / "out" / "tables" / "tours.parquet")
-    assert tours["year"].unique().sort().to_list() == [2025, 2026, 2027]
-    assert tours["dest_zone"].null_count() == 0
 
 
 def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):

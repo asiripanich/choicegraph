@@ -1,8 +1,0 @@
-model: survival
-unit: persons
-alternatives: [live, die]
-coefficients: demography.csv
-utilities:
-- p.asc_die[alt]
-- p.b_age_die[alt] * chooser.age
-- p.b_old_die[alt] * ((chooser.age >= 80) * (chooser.age - 80))

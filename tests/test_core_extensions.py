@@ -11,22 +11,21 @@ from choicegraph.core import extensions
 from choicegraph.core.graph import describe
 from choicegraph.spec import SpecError
 
-URBAN = Path(__file__).resolve().parents[1] / "examples" / "urban"
+CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 @pytest.fixture
 def ext_project(tmp_path, monkeypatch):
-    """The urban travel package installed as an extension, and a project that
+    """The city's travel package installed as an extension, and a project that
     uses it without a packages/ folder of its own."""
     ext = tmp_path / "site" / "travel"
-    shutil.copytree(URBAN / "packages" / "travel", ext)
+    shutil.copytree(CITY / "packages" / "travel", ext)
     monkeypatch.setattr(extensions, "_BUILTIN", tmp_path / "site")
     proj = tmp_path / "proj"
     proj.mkdir()
     for f in ("data.py",):
-        shutil.copy(URBAN / f, proj / f)
-    text = (URBAN / "project.yaml").read_text().replace("packages: [demography, landuse, travel]", "packages: [travel]")
-    text = text.replace("each_year: [demography, landuse, travel]", "each_year: [travel]")
+        shutil.copy(CITY / f, proj / f)
+    text = (CITY / "project.yaml").read_text().replace("[travel, landuse, housing]", "[travel]")
     (proj / "project.yaml").write_text(text)
     return proj, ext
 
