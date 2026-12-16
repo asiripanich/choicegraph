@@ -69,34 +69,68 @@ worker. In a [demand and supply loop](models/loops.md) the matrices add up acros
 runs once on worker 0 (with its own cores, while the others wait), and the other workers lay the skim version it
 wrote over their skims. `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
 
-### Less memory: `--blocks`
+### Less memory: say how much you have
 
-A run's peak memory grows with the number of households, because every step holds its tables. `choicegraph run
---blocks B --at-once K` bounds the peak by the size of a block instead: the households are split into B blocks
-(the same keyed split as `--workers`), and only K blocks are alive at a time. Each block loads its share of a
-saved state, runs the rest of the steps and leaves.
+A run's peak memory grows with the number of households, because every step holds its tables. Tell choicegraph how
+much memory the run may use and it works out how to stay under it:
 
-```text
- stage 1  together             stage 2  in blocks, K at a time          stage 3  whole region
- one process, all households   block 0   block 1   block 2   block 3    merge the parts, add up the
- steps up to the last step     load their share of the stage 1 save,    trip matrices, run the steps
- where households meet         run the remaining steps, save a part    that run once, compute the
- (shadow prices, lot capacity)  and exit                                summaries
- -> save                        -> parts                                -> one saved run, as from one process
+```yaml
+# project.yaml
+memory: 16          # GB of the run's own memory; the skims, which every process shares, are not counted
 ```
 
-The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
-off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). `choicegraph run --blocks 4 --at-once 1`
-prints the plan first: which steps run together, which in blocks and which once. A step where households meet
-(`with: shadow_pricing`, `with: pnr`, `capacity:`, `match:`) ends stage 1; if stage 1 makes tour or trip rows, the
-plan says that blocks will not bound the peak and which step does it. `choicegraph lint --blocks` prints the same
-plan without running anything.
+or `choicegraph run PROJECT --memory 16`. With neither, the run is given half of the machine's memory. If the whole
+run fits in one process it runs in one piece, as always. If it does not, the households are divided into blocks and
+only a few blocks are alive at a time, so the peak is set by the size of a block and not by the size of the region.
+A run has three parts:
 
-Each block has a fixed cost (loading its share, starting its kernels, about 15 s at 1,454 zones), so blocks pay
-off when the households, not the zones, set the peak. A python summary that reads a whole table keeps that
-table whole in stage 3: name the columns it needs (`reads: [trips.auto_distance]`) so that stage 3 loads only those.
-`--blocks` is not for a [demand and supply loop](models/loops.md) yet, nor with `--workers`, `--from`, `--until`
-or `--checkpoint`.
+```text
+ part 1  together             part 2  in blocks, K at a time           part 3  whole region
+ one process, all households   block 0   block 1   block 2   ...        put the parts together, add up the
+ steps up to the last step     load their share of the part 1 save,     trip matrices, run the steps that
+ where households meet         run the remaining steps, save their      run once, compute the summaries
+ (shadow prices, lot capacity)  share and exit                          -> one saved run, as from one process
+ -> save                        -> parts
+```
+
+The picker prefers one piece when its estimate fits, then the fewest blocks that fit (each block pays a fixed cost to
+load its share and start its kernels), then raises how many run at once while that many blocks fit and there are
+cores for them. It counts all three parts, not only the blocks. Take the MTC region's 2,875,192 households with
+shadow pricing on:
+
+| memory | what the run does | estimated peak by part |
+|---|---|---|
+| 32 GB | one piece | 16.2 GB |
+| 16 GB | 2 blocks of about 1.4 million households, one at a time | part 1 6.7, part 2 8.7, part 3 4.9 GB |
+| 8 GB | 3 blocks of about 1.0 million households, one at a time | part 1 6.7, part 2 6.0, part 3 4.9 GB |
+
+Below about 7 GB more blocks cannot help: part 1 holds every household while location choice with shadow prices
+runs, and the run prints that part 1 alone is over the budget instead of refusing to start. `choicegraph lint
+--blocks` prints the pick without running anything, and after a run in blocks `run` prints each part's real peak
+beside its estimate, which part set the peak, and the memory a household took in the busiest block, so that a
+budget can be set with the real figure.
+
+The estimates are straight lines through measured runs of the MTC region (`FIGURES` in `core/budget.py`: 0.45 GB for a
+process, 5.6 KB for each household in a block). They are meant to be a little high, and a project whose steps are
+bigger or smaller than MTC's will see the real figures differ.
+
+`--blocks B` and `--at-once K` override what is picked: `choicegraph run --blocks 4 --at-once 2` runs in four blocks,
+two at a time, whatever the budget. `choicegraph run --blocks 4` prints the plan first: which steps run together,
+which in blocks and which once. A step where households meet (`with: shadow_pricing`, `with: pnr`, `capacity:`,
+`match:`) ends part 1; if part 1 makes tour or trip rows, the plan says that blocks will not bound the peak and which
+step does it, and the picker keeps the run in one piece.
+
+The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
+off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
+zones, set the peak: at 100,000 households two blocks at once are no better than one piece. A python summary that
+reads a whole table keeps that table whole in part 3: name the columns it needs
+(`reads: [trips.auto_distance]`) so that part 3 loads only those. Blocks are not for a
+[demand and supply loop](models/loops.md) yet, nor with `--workers`, `--from`, `--until` or `--checkpoint`; a run
+that asks for the budget and has a loop stays in one piece and says why.
+
+The households are counted before the run from the file `inputs:` names for `households` and its `sample:`. A project
+whose households come from a python adapter or a `data:` function cannot be counted, so a budget picks nothing for
+it: give `--blocks`.
 
 ### Time by stage
 

@@ -1,5 +1,5 @@
-"""A run in blocks (core.blocks): stage 1 on every household together, stage 2 in blocks that load their share of
-the save and leave, stage 3 over the parts. The run is the run of one process, whatever the number of blocks."""
+"""A run in blocks (core.blocks): part 1 on every household together, part 2 in blocks that load their share of
+the save and leave, part 3 over the parts. The run is the run of one process, whatever the number of blocks."""
 
 import numpy as np
 import polars as pl
@@ -24,7 +24,7 @@ def test_a_project_with_no_meeting_step_loads_only_its_inputs_in_stage_1(tmp_pat
     assert plan.in_stage(blocks.TOGETHER) == []
     assert [str(s) for s in plan.in_stage(blocks.PUT_OFF)] == ["travel.note"]
     said = "\n".join(plan.lines())
-    assert "only the inputs are loaded and saved" in said and "stage 3 put off: travel.note" in said
+    assert "only the inputs are loaded and saved" in said and "part 3 put off: travel.note" in said
 
 
 def test_shadow_pricing_runs_in_stage_1_and_what_follows_in_blocks(tmp_path):
@@ -33,7 +33,7 @@ def test_shadow_pricing_runs_in_stage_1_and_what_follows_in_blocks(tmp_path):
     assert not plan.problems
     assert [s.stage for s in plan.steps] == [blocks.TOGETHER, blocks.BLOCKS, blocks.BLOCKS]
     assert plan.steps[0].why == "shadow pricing" and str(plan.split) == "work.make_tours"
-    assert plan.notes == []  # stage 1 makes no tours
+    assert plan.notes == []  # part 1 makes no tours
 
 
 def test_every_step_meeting_means_one_piece(tmp_path):
@@ -54,7 +54,7 @@ def test_a_step_that_reads_what_stage_3_adds_up_is_refused(tmp_path):
     assert "    writes: []\n" in text
     (travel / "package.yaml").write_text(text.replace("    writes: []\n", "    writes: [tours.period]\n"))
     plan = plan_of(project)
-    assert any("reads od_matrices.demand" in p and "stage 3" in p for p in plan.problems), plan.problems
+    assert any("reads od_matrices.demand" in p and "part 3" in p for p in plan.problems), plan.problems
 
 
 def test_stage_1_making_tours_is_said_plainly(tmp_path):
@@ -164,7 +164,7 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     many = load(tmp_path / "many")
     check_same_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert outcome.rows == one.log.count() > 1000
-    # the choices of each model, once: stage 1's from stage 1, the others' from the blocks
+    # the choices of each model, once: part 1's from part 1, the others' from the blocks
     for model in ("workplace_location", "commute_mode"):
         a, b = one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option")
         assert a.height == b.height and a.height > 0, model
@@ -194,7 +194,7 @@ def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
     )
     for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
         assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
-    # the step put off ran once, in stage 3, and saw every household's trips
+    # the step put off ran once, in part 3, and saw every household's trips
     first = (tmp_path / "one" / "note.txt").read_text().split()
     got = (tmp_path / "many" / "note.txt").read_text().split()
     assert len(got) == 1 and float(got[0]) == pytest.approx(float(first[0]))
@@ -208,7 +208,7 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     project = city_project(tmp_path)
     assert main(["run", str(project), "--blocks", "2", "--at-once", "2", "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
-    assert "stage 3 put off: travel.note" in said and "in 2 blocks, 2 at once" in said
+    assert "part 3 put off: travel.note" in said and "in 2 blocks, 2 at once" in said
     note = project / "runs" / "base" / "note.txt"
     assert note.exists() and len(note.read_text().split()) == 1
 
@@ -243,10 +243,10 @@ def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
     project = city_project(tmp_path)
     assert main(["lint", str(project), "--blocks"]) == 0
     said = capsys.readouterr().out
-    assert "a run in blocks:" in said and "stage 2 in blocks: from travel.make_tours on" in said
+    assert "a run in blocks:" in said and "part 2 in blocks: from travel.make_tours on" in said
     lines = said.splitlines()
-    assert any(l.strip().startswith("stage 3 put off") and "travel.note" in l for l in lines)
-    assert any(l.strip().startswith("stage 2 in blocks") and "travel.tour_mode" in l for l in lines)
+    assert any(l.strip().startswith("part 3 put off") and "travel.note" in l for l in lines)
+    assert any(l.strip().startswith("part 2 in blocks") and "travel.tour_mode" in l for l in lines)
     assert main(["lint", str(copy_loop(tmp_path / "loop")), "--blocks"]) == 1
     assert "demand_supply" in capsys.readouterr().out
 
@@ -298,13 +298,13 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
     team = BlockTeam(1, 3, tmp_path / "part", mp.get_context("spawn").Value("q", 5))
     assert not team.alone and team.rank == 1 and team.size == 3
     m = OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.array([0], dtype=np.int32), np.array([1.0]))})
-    assert team.sum("od_matrices demand", m) is m  # its own share, and the share is on disk for stage 3
+    assert team.sum("od_matrices demand", m) is m  # its own share, and the share is on disk for part 3
     assert OdMatrices.load(tmp_path / "part" / "sums" / "demand.npz").total() == 1.0
     assert team.once("step p.x", lambda: pytest.fail("a block runs nothing once")) is None
     assert team.add_skipped(2) == 7 and team.add_skipped(1) == 8
     with pytest.raises(TeamError, match="households meet in this step"):
         team.sum("shadow: modelled", 1)
-    with pytest.raises(TeamError, match="stage 1"):
+    with pytest.raises(TeamError, match="part 1"):
         team.gather("shadow targets", 1)
 
 

@@ -162,18 +162,26 @@ the same calls in the same order. A new kind or step that couples households and
 ## Blocks
 
 `choicegraph run --blocks B --at-once K` (`core/blocks.py`, `core/stage3.py`, `core/share.py`, `core/merge.py`) is a run in
-three stages: stage 1 runs every household together up to the last step where households meet inside the step
+three parts: part 1 runs every household together up to the last step where households meet inside the step
 (`Kind.meets`, or `capacity:`/`match:`) and the steps at the start that touch no household table, in a child process,
-and saves a checkpoint; stage 2 starts B blocks, K at a time, each `Project.resume(stage1, team=BlockTeam)`: it loads only its
+and saves a checkpoint; part 2 starts B blocks, K at a time, each `Project.resume(stage1, team=BlockTeam)`: it loads only its
 share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its part and exits;
-stage 3 stacks the parts file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
+part 3 stacks the parts file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
 `BlockTeam.sum` writes each block's share to `<part>/sums/`), runs the python steps put off (`team.once` does nothing in a
 block) and works out summaries and `outputs:` tables from only the tables and columns they read (`stage3.needed`);
 a table `outputs:` keeps with `all` is copied from the saved files. `blocks.make_plan` decides the stage of every
 step from the declarations and refuses, before anything runs, what a block cannot do (a step in a loop, a step that
-reads what stage 3 adds up or what stage 1 chose, a step that writes skims). A new kind that couples households must say
+reads what part 3 adds up or what part 1 chose, a step that writes skims). A new kind that couples households must say
 so with `Kind.meets`, or it is wrong in blocks. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
+
+The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default
+half of the machine's) is the budget, and `core/budget.py` picks (`cli._route`): one piece when its estimate fits, else the
+fewest blocks that fit, then K up while K blocks fit, counting part 1 and part 3 too. Its estimates are the numbers in
+`budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
+prints each part's real peak beside its estimate to show when they have drifted. `--blocks`/`--at-once` override. In
+everything a user reads, the three stages of a run in blocks are "parts" (`stage` is the name of a group of steps in
+project.yaml).
 
 ## Expressions
 
