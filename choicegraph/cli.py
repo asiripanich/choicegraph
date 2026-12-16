@@ -8,6 +8,7 @@ choicegraph config  examples/mtc_loop                  # what project.yaml resol
 choicegraph compile examples/mtc_loop                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_loop              # the run order in project.yaml; saved to examples/mtc_loop/runs/base
 choicegraph run     examples/mtc_loop --mode fractional --option segment_size=50
+choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: its files)
 choicegraph runs                                       # the saved runs of the project this folder is in
 choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
@@ -121,6 +122,17 @@ def cmd_runs(args) -> int:
         print(f"{root}: no runs yet (choicegraph run {root} saves one to {runs.run_folder(root, None)})")
         return 0
     print(runs.format_runs(rows))
+    return 0
+
+
+def cmd_new(args) -> int:
+    from .core import new
+
+    folder = new.make(args.name, args.source, args.copy)
+    print(f"made {folder}: {'a copy of' if args.copy else 'extends'} {args.source}")
+    print(
+        f"next: put the input files in {folder / 'inputs'} (see its README.md), then cd {folder} and run choicegraph lint"
+    )
     return 0
 
 
@@ -988,6 +1000,16 @@ def build_parser() -> argparse.ArgumentParser:
     rs = sub.add_parser("runs", help="list the project's saved runs: name, status, time, memory, households, disk")
     rs.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
     rs.set_defaults(fn=cmd_runs)
+
+    nw = sub.add_parser(
+        "new", help="make a project folder from a starter: it extends the starter, or copies it with --copy"
+    )
+    nw.add_argument("name", help="the new project's folder")
+    nw.add_argument(
+        "--from", dest="source", default="mtc", help="a starter (mtc, mwcog, sandag) or a project folder (default mtc)"
+    )
+    nw.add_argument("--copy", action="store_true", help="copy the starter's files instead of extending it")
+    nw.set_defaults(fn=cmd_new)
 
     tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace PROJECT tours.cars")
     tr.add_argument("project")
