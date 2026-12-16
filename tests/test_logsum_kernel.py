@@ -30,7 +30,7 @@ OD = {
 }
 
 
-def _plain(text):
+def _plain(text, function="logsums"):
     """The kernel source as a Python function, with nothing compiled."""
     fake = types.ModuleType("numba")
     fake.njit = lambda **options: lambda function: function
@@ -40,7 +40,7 @@ def _plain(text):
         exec(compile(text, "<kernel>", "exec"), scope)
     finally:
         sys.modules["numba"] = real
-    return scope["logsums"]
+    return scope[function]
 
 
 @pytest.fixture

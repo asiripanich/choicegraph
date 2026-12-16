@@ -177,7 +177,7 @@ These hold for the kernel that exists. Keep them in every step.
    must name first. Take every scalar form from it, keep no second list in
    `logsum_plan` or `logsum_numba`, and add a new function there with its case in
    `tests/test_expressions.py`. Text comparisons and `in` on text have no scalar form and
-   stay "given" values (step B3).
+   are "given" values (`plan.givens`).
 
 ## Steps
 
@@ -196,7 +196,6 @@ flowchart LR
     A4[A4 say which<br/>engine ran] --> A5[A5 compile before<br/>the scenarios]
     A2 --> B2[B2 kernel for models<br/>over a table]
     A4 --> B2
-    B2 --> B3[B3 values the<br/>kernel is given]
     B2 --> B1[B1 kernel for<br/>named alternatives]
     B2 --> A3[A3 reasons for a<br/>sample of choosers]
 ```
@@ -204,9 +203,8 @@ flowchart LR
 A1 and A4 touch different files and can start together. A2 follows A1. B2 is
 the first kernel: its plan (the first of its two pull requests) adds code and changes
 none, so it can be written while A1, A2 and A4 are in review, and its kernel lands after
-them. B1 and B3 follow B2 one at a time, because both change `_accumulate` and the
-source writer: B3 first if scheduling is the larger step left on the run that matters,
-B1 first if mode choice is. A3 can go at any point after what it needs.
+them. B1 follows B2 and changes `_accumulate` and the source writer. A3 can go at any point
+after what it needs.
 
 ### Phase A: reach and visibility, no new kernel
 
@@ -266,31 +264,18 @@ A sample model's bind inside `_draw_sample` is always `terms=False`.
   mode choice at least 1.5 times quicker (3.9 s; estimate 2.2 s, since table preparation
   stays), stop frequency and tour mode choice quicker. Memory per step within 5%.
 
-**B2. Template kernel: utilities of a model over an alternatives table.** Built
+**B2 and B3. Template kernel: utilities of a model over an alternatives table.** Built
 (`choicegraph/utility_plan.py`, `utility_numba.py`, `kernel_source.py`; `terms=False` on
-`bind`). The sample models, non-mandatory tour frequency, vehicle type choice and school
-escorting score in a kernel. What B3 inherits: a sub-expression the plan cannot read
-(`logsum.X`, a timetable feature, text compared across chooser and alternative) still
-raises `NotPlanned` and the whole model falls back to NumPy; a bind under
-`UTILITY_KERNEL_MIN_CELLS` (2^16) stays in NumPy because the kernel costs about 0.8 ms
-a call; and only a bind made with `terms=False` may use a kernel. Until B3, `kernels=require` fails on a
-project with destination models.
+`bind`). Every model over a table scores in a kernel: the sample models, tour frequency,
+vehicle type, school escorting, the destination models and the scheduling models. What the
+engine still works out for the kernel is a sub-model's `logsum.X`, a timetable feature
+(`tt.X`) and a comparison of text, each a "given" (`plan.givens`) the kernel reads as
+`G[k][i - base, c]`, a block of choosers at a time (`GIVEN_BLOCK_BYTES`, 64 MB). Steps.csv
+lists them in `kernel_note` and `choicegraph lint` as notes. A bind under
+`UTILITY_KERNEL_MIN_CELLS` (2^16) stays in NumPy because the kernel costs about 0.8 ms a call,
+and only a bind made with `terms=False` may use a kernel.
 
-**B3. Values the kernel is given.** Size M. After B2.
-
-- Instead of refusing, the plan lifts the smallest sub-expression it cannot read into a
-  "given" value: NumPy works it out as an array of choosers by alternatives
-  (`BoundModel._eval(tree, template=True)`) and the kernel reads `G[k][i, c]`. That
-  covers `logsum.X` (already an array, from the logsum kernel), timetable features
-  (`tt.fits`), and text compared across chooser and alternative.
-- No model over a table then falls back whole because of one term. The `kernel_note` of `steps.csv` lists the
-  given values, so a spec author sees which expressions run in NumPy.
-- Tests: a spec with one unreadable term equals NumPy and reports the term as given.
-- Acceptance: parity. Mandatory, joint, non-mandatory and at-work scheduling and the
-  destination models' own utilities read `kernel`. Sample area with 50,000 households:
-  the three scheduling steps together at least 1.5 times quicker than after A2 (9.5 s).
-
-The speed figures in B1 to B3 are estimates from profiles, unlike A1 and A2, which were
+The speed figures in B1 are estimates from profiles, unlike A1 and A2, which were
 run. If a step gets less than half its estimate, stop and report the profile rather than
 tuning: the estimate was wrong, and the order of the remaining steps may need to change.
 

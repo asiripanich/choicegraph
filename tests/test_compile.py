@@ -106,9 +106,8 @@ def test_models_that_share_a_spec_share_a_kernel_and_the_rest_are_listed():
         submodels={"tour_mode": mode, "again": named, "odd": odd, "@sample": _logsum("sample")},
     )
     kernels, refused = find([dest, object()])  # a model with no sub-models, such as a joint model's, is skipped
-    assert [k.models for k in kernels] == [["tour_mode", "again"]]
-    assert list(refused) == ["work_destination", "odd"] and "dp.dist" in refused["odd"]
-    assert "logsum" in refused["work_destination"]  # its own utilities read the logsum: NumPy until B3
+    assert [k.models for k in kernels] == [["work_destination"], ["tour_mode", "again"]]
+    assert list(refused) == ["odd"] and "dp.dist" in refused["odd"]  # the destination's own logsum.X is a given
 
 
 def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model():
@@ -121,10 +120,8 @@ def test_a_model_over_a_table_has_a_utility_kernel_and_so_has_its_sample_model()
     )
     own = compile_model(table, {"b": 0.1})
     kernels, refused = find([own, nested])
-    assert [k.models for k in kernels] == [["pick", "work_destination@sample"]] and kernels[
-        0
-    ].what == "utilities over a table"
-    assert list(refused) == ["work_destination"]
+    assert [k.models for k in kernels] == [["pick", "work_destination@sample"], ["work_destination"]]
+    assert kernels[0].what == "utilities over a table" and refused == {}  # its own logsum.X is a given, not a refusal
 
 
 @pytest.mark.slow
@@ -166,16 +163,16 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
     from choicegraph import compile_kernels
 
     def pretend(kernels, processes=None):
-        assert processes == 2 and len(kernels) == 13
+        assert processes == 2 and len(kernels) == 23
         for k in kernels:
             yield compile_kernels.Result(k, 1.5, True)
 
     monkeypatch.setattr(compile_kernels, "compile_all", pretend)
     assert cli(["compile", str(MTC), "--processes", "2"]) == 0
     out = capsys.readouterr().out
-    assert "13 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
+    assert "23 kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
     assert "vehicle_type_choice: compiled in 1.5 s" in out and "trip_destination@sample: compiled" in out
-    assert "13 of 13 kernels compiled" in out
+    assert "23 of 23 kernels compiled" in out
 
 
 def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():
@@ -199,4 +196,7 @@ def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():
         submodels={"tour_mode": mode, "back": back},
     )
     kernels, _ = find([parent])
-    assert {tuple(k.models): k.plan.varies for k in kernels} == {("tour_mode", "back"): "dest", ("back",): "orig"}
+    assert {tuple(k.models): k.plan.varies for k in kernels if hasattr(k.plan, "varies")} == {
+        ("tour_mode", "back"): "dest",
+        ("back",): "orig",
+    }
