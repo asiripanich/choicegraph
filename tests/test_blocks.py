@@ -70,24 +70,21 @@ def test_a_block_step_after_a_step_that_runs_once_is_refused(tmp_path):
     text = package.read_text()
     # a model after the road assignment would run in blocks, before the assignment it reads
     again_model(project)
-    package.write_text(text + "        - model: models/mode_again.yaml\n")
+    package.write_text(text + "  - model: models/mode_again.yaml\n")
     plan = plan_of(project)
     assert any("runs in blocks but comes after travel.assign" in p for p in plan.problems), plan.problems
 
 
-SECOND_LOOP = """  - loop:
-      name: second
-      max_iterations: 2
-      steps:
-        - model: models/mode_again.yaml
-        - od_matrices:
-            name: demand_again
-            from: tours
-            mode: mode_again
-            origin: home_zone
-            destination: dest_zone
-            period: period
-            classes: supply.yaml#classes
+SECOND_LOOP = """  - stage: second
+    model: models/mode_again.yaml
+  - od_matrices:
+      name: demand_again
+      from: tours
+      mode: mode_again
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
 """
 
 
@@ -96,6 +93,8 @@ def two_loops(project):
     again_model(project)
     package = project / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text() + SECOND_LOOP)
+    run = project / "project.yaml"
+    run.write_text(run.read_text() + "  - loop:\n      name: second\n      max_iterations: 2\n      steps: [travel.second]\n")
     return project
 
 
@@ -411,32 +410,29 @@ WORK_LOCATION_SAMPLE = (
 LOOP_WITH_PART_1 = """package: travel
 description: a work location with shadow prices, then the tours' modes, in a demand and supply loop
 steps:
-  - loop:
-      name: demand_supply
-      max_iterations: 12
-      until: {demand_change: 0.05}
-      steps:
-        - use: activitysim.workplace_location
-          spec: models/work_location.yaml
-          with: {shadow_pricing: {method: %(method)s, max_iterations: 8, target_threshold: 0}}
-        - python: steps.make_tours
-          description: one work tour per worker
-          reads: [persons]
-          writes: [tours]
-        - model: models/tour_mode.yaml
-          as: tour_mode
-        - od_matrices:
-            from: tours
-            mode: tour_mode
-            origin: home_zone
-            destination: dest_zone
-            period: period
-            classes: supply.yaml#classes
-        - python: steps.assign
-          description: car time to a zone rises with the cars arriving there
-          reads: [od_matrices.demand]
-          writes: [skims.car_time]
+  - stage: demand_supply
+    use: activitysim.workplace_location
+    spec: models/work_location.yaml
+    with: {shadow_pricing: {method: %(method)s, max_iterations: 8, target_threshold: 0}}
+  - python: steps.make_tours
+    description: one work tour per worker
+    reads: [persons]
+    writes: [tours]
+  - model: models/tour_mode.yaml
+    as: tour_mode
   - od_matrices:
+      from: tours
+      mode: tour_mode
+      origin: home_zone
+      destination: dest_zone
+      period: period
+      classes: supply.yaml#classes
+  - python: steps.assign
+    description: car time to a zone rises with the cars arriving there
+    reads: [od_matrices.demand]
+    writes: [skims.car_time]
+  - stage: outputs
+    od_matrices:
       name: all_trips
       from: tours
       mode: tour_mode
@@ -450,6 +446,15 @@ steps:
     writes: []
 """
 
+LOOP_RUN = """run:
+  - loop:
+      name: demand_supply
+      max_iterations: 12
+      until: {demand_change: 0.05}
+      steps: [travel.demand_supply]
+  - travel.outputs
+"""
+
 
 def loop_with_part_1(tmp_path, method="ctramp"):
     """The test city's loop with a shadow priced work location first in it, and trip matrices and a note after it."""
@@ -458,6 +463,9 @@ def loop_with_part_1(tmp_path, method="ctramp"):
     project = copy_loop(tmp_path / "city")
     travel = project / "packages" / "travel"
     (travel / "package.yaml").write_text(LOOP_WITH_PART_1 % {"method": method})
+    run = project / "project.yaml"
+    head = run.read_text().split("run:")[0]
+    run.write_text(head + LOOP_RUN)
     (travel / "models" / "work_location.yaml").write_text(WORK_LOCATION)
     (travel / "models" / "work_location_sample.yaml").write_text(WORK_LOCATION_SAMPLE)
     (travel / "models" / "work_location.csv").write_text("name,index,value\ncbd,,0.4\n")

@@ -813,19 +813,20 @@ class Project:
 
     def run_range(self, first: int, stop: int, mode: str | None = None) -> None:
         """The steps of the plan at positions first..stop-1, each once, loops not wrapped: a run in blocks runs the
-        loop pass by pass (core.passes) and calls this for the steps of one pass. A package is begun the first time
-        a step of it runs (or, if it has none, when the range reaches it)."""
+        loop pass by pass (core.passes) and calls this for the steps of one pass."""
         plan = self.plan
         mode = mode or self._mode
         self._mode = mode
-        for name, a, end in plan.groups():
-            lo, hi = max(a, first), min(end, stop)
-            if lo >= hi and not (a == end and first <= a <= stop):
-                continue
-            if name not in self._ran:
-                self._begin(name, mode)
-            for k in range(lo, hi):
-                self._run_logged(self.declarations.packages[name], plan.steps[k][1], mode)
+        for name in self.packages:  # packages of tables alone have no steps to run, and ran
+            if not self.declarations.packages[name].steps and name not in self._ran:
+                self._ran.append(name)
+        was, self._walking = self._walking, plan
+        try:
+            for k in range(first, stop):
+                pkg, i = self._step_at(plan, k, mode)
+                self._run_logged(pkg, i, mode)
+        finally:
+            self._walking = was
 
     def _label_at(self, position: int) -> str:
         name, i = self.plan.steps[position]

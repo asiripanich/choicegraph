@@ -159,7 +159,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
     for name, i in inside["once"]:
         pkg = packages[name]
         if name not in project._ran:
-            project._begin(name, job.mode)
+            project._enter(name, job.mode)
         with project.progress.step(pkg, i):
             project.run_once(pkg, pkg.steps[i], job.mode)
     change = state.change()
