@@ -52,6 +52,8 @@ CSV and its coefficients into a choicegraph spec and CSV (one term per row, one 
 column per alternative), and
 `benchmarks/activitysim/scripts/asim_reference.py` makes ActivitySim reference runs up
 to a given model (kept, so each seed runs once).
+To compare two refs on speed and memory, run `benchmarks/run_region.sh --old origin/main --new HEAD --households 5k` (5k, 50k or full; README: `benchmarks/README.md`) on a quiet machine,
+rather than writing a harness; it makes the worktrees, runs cold and interleaved warm runs on the data pack and writes the tables and charts.
 A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
 Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
