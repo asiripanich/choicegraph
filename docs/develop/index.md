@@ -58,7 +58,9 @@ columns, binds and chooses, so nothing the size of the whole table is prepared; 
 columns (`prepare:` ones too) handed back in `result.kept`. A kind that binds the model itself
 iterates `step.model_chunks(compiled, model, rows=None, keep=..., variants=...)`, which yields the model
 bound to one prepared chunk at a time (`bound.choosers` is the chunk without the rows the spec's
-`filter:` leaves out; `keep` names columns of the whole chunk, `prepare:` ones too, which come back as
+`filter:` leaves out, with integers as Int64 and labels as text; the tables of its data context, the ones the
+choosers reach through links, are in their stored narrow types, so read a value through
+`bound.ctx.related(...)`, which widens what it gathers, and not a whole column; `keep` names columns of the whole chunk, `prepare:` ones too, which come back as
 `bound.kept`; `variants` binds each chunk once for each mapping of column to value, so a chunk is
 prepared once for a kind that runs the model several ways on it, such as occupancy levels). A kind that
 calls the model more than once on the same

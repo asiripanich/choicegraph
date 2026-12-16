@@ -1347,10 +1347,18 @@ class Project:
                 new = have.select(e.key, *rest).update(new, on=e.key, how="full")
             self.attach(model.choosers, new)
 
-    def view(self, entity: str, derived: set[str] | None = None, columns: frozenset[str] | None = None) -> pl.DataFrame:
+    def view(
+        self,
+        entity: str,
+        derived: set[str] | None = None,
+        columns: frozenset[str] | None = None,
+        wide: bool = True,
+    ) -> pl.DataFrame:
         """The entity, with the columns that the run's choices made.
         derived: the derived columns to work out (None: all of them); others may be there.
-        columns: the only columns to give besides the key, the links and the weight (None: every column)."""
+        columns: the only columns to give besides the key, the links and the weight (None: every column).
+        wide: narrow integers as Int64 and labels as text, as a step is handed a table; False: as stored,
+        for core's own reads, which widen the rows they compute with (a chunk) and not the whole table."""
         e = self.declarations.entities[entity]
         snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
@@ -1367,7 +1375,7 @@ class Project:
         if columns is not None:
             keep = {e.key, WEIGHT, *(link.name for link in self.declarations.one_links(entity))} | columns
             df = df.select([c for c in df.columns if c in keep])
-        return handed(df)
+        return handed(df) if wide else weighted(df)
 
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         """Columns a python step works out for this run only (vacant floorspace):
@@ -1578,13 +1586,20 @@ class _Prepare:
 
     def __init__(self, project: "Project", model: ChoiceModel, ctx: "StepContext", snap, rows, table):
         self.project, self.model, self.snap = project, model, snap
-        self.rows = ctx.table(model.choosers) if rows is None else rows
-        # every chunk's context reads the same tables: each is cut and widened once for the step
-        # (ctx.table works its table out again at every call)
+        # the rows and the tables the chooser reaches through links stay in their stored (narrow) types for the
+        # whole step; a chunk is widened when it is cut (chunk()), and a value read through a link is widened
+        # when it is gathered (DataContext.related). The zones and the alternatives are read column by column
+        # by the engine, and are small: they are handed wide.
+        self.rows = ctx.table(model.choosers, small=True) if rows is None else rows
+        kept_narrow = {model.choosers, *(t for t, _ in snap.relations(model.choosers).values())} - {
+            snap.world.zones,
+            model.alternatives_from,
+        }
+        # every chunk's context reads the same tables: each is cut once for the step
         self._tables: dict[str, pl.DataFrame] = (
             {} if table is not None or rows is not None else {model.choosers: self.rows}
         )
-        self._table = table or ctx.table
+        self._table = table or (lambda name: ctx.table(name, small=name in kept_narrow))
         self.key = project.declarations.entities[model.choosers].key
         self.positions: dict = {}  # the data contexts' row positions, shared by every chunk
         self.indexes: dict = {}  # the key index of each table a link path crosses
@@ -1609,7 +1624,7 @@ class _Prepare:
 
     def _python(self, ctx: "StepContext", name: str, adds: tuple[str, ...]) -> pl.DataFrame:
         """The python function's key and adds for every row, kept in narrow types."""
-        out = ctx.package.function(name)(replace(ctx, whole=True), self.rows)
+        out = ctx.package.function(name)(replace(ctx, whole=True), widen(self.rows))  # a python function computes wide
         if not isinstance(out, pl.DataFrame) or set(out.columns) != {self.key, *adds}:
             got = list(out.columns) if isinstance(out, pl.DataFrame) else type(out).__name__
             raise SpecError(
@@ -1628,11 +1643,11 @@ class _Prepare:
         return self.snap.context(self.model.choosers, choosers=choosers, table=self.table, positions=self.positions)
 
     def chunk(self, rows: pl.DataFrame) -> pl.DataFrame:
-        """The rows with their prepare: columns."""
+        """The rows, widened (integers as Int64, labels as text) and with their prepare: columns."""
         model, p = self.model, self.model.prepare
+        df = rows = widen(rows)  # a no-op for rows a kind made wide
         if p is None:
             return rows
-        df = rows
         if self.adds is not None:
             added = rows.select(self.key).join(self.adds, on=self.key, how="left", maintain_order="left")
             df = df.hstack(widen(added.drop(self.key)))
@@ -1674,13 +1689,17 @@ class _Prepare:
         return df.join(found.select("_row", *lookup.columns), on="_row", how="left").sort("_row").drop("_row")
 
 
-def handed(df: pl.DataFrame) -> pl.DataFrame:
-    """A stored table as a step is given it: a weight of 1.0 on every row is not stored, so it is
-    made here, and narrow integers are Int64, because steps compute with what they are given
-    and a narrow column wraps around silently."""
+def weighted(df: pl.DataFrame) -> pl.DataFrame:
+    """A stored table with its weight: a weight of 1.0 on every row is not stored, so it is made here."""
     if WEIGHT not in df.columns:
         df = df.with_columns(pl.lit(1.0).alias(WEIGHT))
-    return widen(df)
+    return df
+
+
+def handed(df: pl.DataFrame) -> pl.DataFrame:
+    """A stored table as a step is given it: with its weight, and narrow integers are Int64 and labels
+    text, because steps compute with what they are given and a narrow column wraps around silently."""
+    return widen(weighted(df))
 
 
 class PreparedRows:
@@ -1815,31 +1834,43 @@ class StepContext:
     def snapshot(self):
         return self.world.snapshot()
 
-    def table(self, entity: str) -> pl.DataFrame:
+    def table(self, entity: str, *, small: bool = False) -> pl.DataFrame:
         """The entity's table. A python step or hook that reads the table gets every column; one that names
         columns (reads: [persons.age]) and a model step get the columns they read by name (describe lists
-        them), with the key, the links and the weight, and no others."""
+        them), with the key, the links and the weight, and no others. Integers are Int64 and labels text.
+        small=True (core's own reads, which widen the rows they compute with): as stored, narrow integers
+        and labels as Enum; a computation that reads it widens first (core.narrow)."""
         whole = self.whole
         if self.contract is not None:
             self.contract.read(entity)
             whole = self.contract.columns_read(entity) is None
-        # a step reads the same table many times: cut and widen it once, until the world, the choices
-        # made or the columns attached change
+        # a step reads the same table many times: it is cut once, until the world, the choices made,
+        # the columns attached or the skims change. Only the narrow table is kept (a few bytes a value):
+        # a wide one is made for the caller and is gone when the caller is.
         p = self.project
         stamp = (
             p.world.snapshot(),
             tuple(p._views.get(entity, {}).items()),
             p._extra.get(entity),
+            p.world.current_skims(),
         )
-        found = self._tables.get((entity, whole, self._cut(entity)))
-        if found is not None and found[0][0] is stamp[0] and found[0][1:] == stamp[1:2] and found[0][2] is stamp[2]:
-            return found[1]
-        named = None if whole else p.named_columns(self.package, self.step)
-        read = None if whole else p.named_reads(self.package, self.step)
-        columns = None if read is None else read.get(entity, frozenset())
-        table = p.view(entity, None if named is None else set(named.get(entity, ())), columns)
-        self._tables[entity, whole, self._cut(entity)] = (stamp, table)
-        return table
+        at = (entity, whole, self._cut(entity))
+        found = self._tables.get(at)
+        if (
+            found is not None
+            and found[0][0] is stamp[0]
+            and found[0][1] == stamp[1]
+            and found[0][2] is stamp[2]
+            and found[0][3] is stamp[3]
+        ):
+            table = found[1]
+        else:
+            named = None if whole else p.named_columns(self.package, self.step)
+            read = None if whole else p.named_reads(self.package, self.step)
+            columns = None if read is None else read.get(entity, frozenset())
+            table = p.view(entity, None if named is None else set(named.get(entity, ())), columns, wide=False)
+            self._tables[at] = (stamp, table)
+        return table if small else widen(table)
 
     def _cut(self, entity: str) -> frozenset[str] | None:
         """The columns a python step or hook that reads the table by column is given (None: not by column),
