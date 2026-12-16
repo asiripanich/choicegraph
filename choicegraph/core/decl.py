@@ -532,18 +532,43 @@ def step_model(options: dict) -> tuple[str | None, str | None]:
     return (f, str(options["use"]).partition(".")[2]) if f is not None else (None, None)
 
 
+def _extension_step(s: dict, where: str, find, ext_step) -> dict:
+    """A step an extension ships (`use: aequilibrae.assign`), as the python step it stands for: its
+    target is the name used, its reads: and writes: come from its settings, and a run calls the
+    extension's code, not a function of the package."""
+    unknown = set(s) - {"use", "description", "with"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; {s['use']} takes with: and description:")
+    extra = s.get("with") or {}
+    if not isinstance(extra, dict):
+        raise SpecError(f"{where}: with: must be a mapping of the step's settings")
+    options = ext_step.options(extra, find, where)
+    return {
+        "python": str(s["use"]),
+        "use": str(s["use"]),
+        "description": s.get("description") or ext_step.description,
+        "reads": ext_step.reads(options),
+        "writes": ext_step.writes(options),
+        "with": options,
+    }
+
+
 def _use_step(s: dict, where: str, find) -> dict:
     """A step that uses an extension's model, as the model step it stands for: the
     project's spec with the extension's choosers, as:, link:, kind: and with:. Without
     spec:, the spec is models/<model>.yaml of the package."""
-    from .extensions import extension_model  # here to avoid an import cycle
+    from .extensions import extension_model, find_step  # here to avoid an import cycle
 
+    ext_step = find_step(s["use"])
+    if ext_step is not None:
+        return _extension_step(s, where, find, ext_step)
     unknown = set(s) - {"use", "spec", "description", "with", "chunk_mb"}
     if unknown:
         raise SpecError(
             f"{where}: unknown keys {sorted(unknown)}; a use: step takes spec:, with:, "
             f"description: and chunk_mb:, and the extension's model says the rest"
         )
+    model = extension_model(s["use"])
     spec = s.get("spec")
     if spec is None:
         spec = f"models/{str(s['use']).partition('.')[2]}.yaml"
@@ -551,7 +576,6 @@ def _use_step(s: dict, where: str, find) -> dict:
             raise SpecError(
                 f"{where}: use: {s['use']} has no spec: and no default {spec}; name the spec file with spec:"
             )
-    model = extension_model(s["use"])
     step = {"model": spec, "use": str(s["use"]), "choosers": model["choosers"]}
     step.update({k: model[k] for k in ("as", "link", "kind", "filter") if k in model})
     step["description"] = s.get("description") or model.get("description", "")

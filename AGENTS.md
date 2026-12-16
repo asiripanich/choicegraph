@@ -66,6 +66,8 @@ Cloud threads: get the MTC region's data (skim store, households, network, Activ
 What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
+An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package lists one with
+`use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads and writes come from its settings.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in

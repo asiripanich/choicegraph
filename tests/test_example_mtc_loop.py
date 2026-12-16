@@ -36,8 +36,8 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     files = sorted(str(p.relative_to(EXAMPLE)) for p in (EXAMPLE / "packages").rglob("*") if p.is_file())
     assert files == [
         "packages/activitysim/package.yaml",
-        "packages/activitysim/road_trips.yaml",
-        "packages/activitysim/supply.py",
+        "packages/aequilibrae/classes.yaml",
+        "packages/aequilibrae/package.yaml",
         "packages/mtc/entities.yaml",
     ]
     decl = ProjectDecl.load(EXAMPLE)
@@ -48,20 +48,27 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     assert decl.origins["inputs.zones"] == "activitysim/mtc" and decl.origins["inputs.links"] == "project.yaml"
 
 
-def test_loop_holds_the_models_from_accessibility_to_trip_mode():
-    steps = _steps(EXAMPLE)
+def test_the_demand_package_is_the_starters_but_for_shadow_pricing():
+    """The assignment is in the aequilibrae package, so activitysim holds none of it: the starter's models,
+    stage for stage, without the shadow pricing that the example's samples are too small for."""
+    steps, starter = _steps(EXAMPLE), _steps(STARTER)
+    assert [_unstaged(s) for s in steps] == [_unstaged(s) for s in starter]
+    assert [s["stage"] for s in steps if "stage" in s] == [s["stage"] for s in starter if "stage" in s]
+
+
+@pytest.mark.slow  # reading 33 specs takes several seconds
+def test_the_loop_runs_the_demand_models_then_the_assignment():
     run = yaml.safe_load((EXAMPLE / "project.yaml").read_text())["run"]
     (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
-    assert loop["steps"] == ["activitysim"]  # every stage the run does not name
-    assert [e for e in run if isinstance(e, str)] == ["activitysim.empty_roads", "activitysim.outputs"]
-    stages = [s["stage"] for s in steps if "stage" in s]
-    first = next(i for i, s in enumerate(steps) if s.get("stage") == "accessibility")
-    end = next(i for i, s in enumerate(steps) if s.get("stage") == "assignment")
-    inside = steps[first:end]  # the road trips and the assignment close the loop; the long-term choices open it
-    starter = _steps(STARTER)
-    s_first = next(i for i, s in enumerate(starter) if s.get("use") == "activitysim.accessibility")
-    s_last = next(i for i, s in enumerate(starter) if s.get("od_matrices", {}).get("name") == "trip_matrices")
-    assert [_unstaged(s) for s in inside] == [_unstaged(s) for s in starter[s_first:s_last]]
-    assert steps[0]["python"] == "supply.free_flow"
-    assert steps[end + 1]["python"] == "supply.assign"
-    assert stages[0] == "empty_roads" and stages[-1] == "outputs" and stages.index("assignment") == len(stages) - 2
+    assert loop["steps"] == ["activitysim", "aequilibrae.assign"]  # every stage the run does not name, then roads
+    assert [e for e in run if isinstance(e, str)] == ["aequilibrae.free_flow", "activitysim.outputs"]
+    package = yaml.safe_load((EXAMPLE / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
+    assert [s.get("use") or "od_matrices" for s in package] == [
+        "aequilibrae.free_flow",
+        "od_matrices",
+        "aequilibrae.assign",
+    ]
+    assert [s.get("stage") for s in package] == ["free_flow", "assign", None]
+    graph = describe(EXAMPLE)
+    assert graph.order_text.startswith("aequilibrae.free_flow → loop demand_supply [activitysim: ")
+    assert graph.order_text.endswith("aequilibrae.assign] → activitysim.outputs")

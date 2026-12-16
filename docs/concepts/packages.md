@@ -11,8 +11,8 @@ seed: 0
 inputs:
   households: {file: inputs/households, rename: {HHID: household_id}}   # which file fills which table
 run:                                   # how the packages' steps fit together
-  - activitysim.empty_roads
-  - loop: {name: demand_supply, max_iterations: 10, until: {demand_change: 0.01}, steps: [activitysim]}
+  - aequilibrae.free_flow
+  - loop: {name: demand_supply, max_iterations: 10, until: {demand_change: 0.01}, steps: [activitysim, aequilibrae.assign]}
   - activitysim.outputs
 ```
 

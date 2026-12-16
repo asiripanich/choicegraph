@@ -164,29 +164,20 @@ RUN_ORDER = """run:
       name: demand_supply
       max_iterations: 8
       until: {demand_change: 0.05}
-      steps: [travel.demand_supply]
+      steps: [travel.demand_supply, aequilibrae.assign]
 """
-LOOP = f"""  - stage: demand_supply
-    model: models/tour_mode.yaml
-  - od_matrices:
+LOOP = f"""package: aequilibrae
+steps:
+  - stage: assign
+    od_matrices:
       from: tours
       mode: tour_mode
       origin: home_zone
       destination: dest_zone
       period: period
       classes: supply.yaml#classes
-  - python: supply.assign
-    reads: [links, od_matrices.demand]
-    writes: [skims.car_time]
+  - use: aequilibrae.assign
     with:{WITH}"""
-SUPPLY = '''"""The roads."""
-
-from choicegraph.extensions.aequilibrae import assign_roads
-
-
-def assign(step):
-    assign_roads(step)
-'''
 
 
 def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
@@ -194,10 +185,16 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
     proj = tmp_path / "proj"
     copy_city(proj)
     pkg = proj / "packages" / "travel"
-    (pkg / "supply.py").write_text(SUPPLY)
-    (pkg / "supply.yaml").write_text("classes:\n  car: {modes: [drive_alone]}\n")
     text = (pkg / "package.yaml").read_text()
-    (pkg / "package.yaml").write_text(text.replace("  - model: models/tour_mode.yaml\n", loop))
+    (pkg / "package.yaml").write_text(
+        text.replace(
+            "  - model: models/tour_mode.yaml\n", "  - stage: demand_supply\n    model: models/tour_mode.yaml\n"
+        )
+    )
+    aeq = proj / "packages" / "aequilibrae"
+    aeq.mkdir()
+    (aeq / "package.yaml").write_text(loop)
+    (aeq / "supply.yaml").write_text("classes:\n  car: {modes: [drive_alone]}\n")
     roads = proj / "packages" / "roads"
     roads.mkdir()
     (roads / "package.yaml").write_text("package: roads\nsteps: []\n")
@@ -205,7 +202,7 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
         "entities:\n  links:\n    key: link_id\n    attrs: [minutes, capacity, toll_AM, toll_IP]\n"
     )
     y = (proj / "project.yaml").read_text()
-    y = y.replace("packages: [travel]", "packages: [aequilibrae, roads, travel]")
+    y = y.replace("packages: [travel]", "packages: [travel, aequilibrae, roads]")
     (proj / "project.yaml").write_text(re.sub(r"^run: .*\n", RUN_ORDER, y, flags=re.M))
     zones = choicegraph.open(proj, households=1).world.skim_catalog.base().zone_ids
     n = len(zones)
@@ -246,7 +243,7 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
     proj = project(tmp_path, capacity=10.0)
     assert not describe(proj).problems
     cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
-    cg.run("travel")
+    cg.simulate()
     loops = cg.log.loops
     assert loops["converged"][-1] and loops.height > 2
     assert loops["gap"].max() <= 1e-5 and loops["vehicle_hours"].min() > 0
@@ -267,7 +264,7 @@ def test_a_class_the_matrices_do_not_have_is_refused(tmp_path):
     proj = project(tmp_path, capacity=15.0, loop=LOOP.replace("              car: {cost", "              cars: {cost"))
     cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
     with pytest.raises(DataError, match=r"od_matrices.demand has no classes \['cars'\]; it has \['car'\]"):
-        cg.run("travel")
+        cg.simulate()
 
 
 def test_a_links_file_without_a_declared_column_is_refused(tmp_path):
@@ -276,3 +273,54 @@ def test_a_links_file_without_a_declared_column_is_refused(tmp_path):
     links.write_csv(proj / "links.csv")
     with pytest.raises(DataError, match=r"the links file has no columns \['minutes'\]"):
         choicegraph.open(proj, households=1)
+
+
+# ------------------------------------------------------------------ the extension's steps
+
+CLASSES = """classes:
+  car: {modes: [drive_alone], cost: "toll_{period}", skims: {time: car_time, distance: car_dist}}
+  van: {modes: [van], skims: {time: van_time}}
+"""
+
+
+def aequilibrae_package(tmp_path: Path, steps: str):
+    from choicegraph.core.decl import load_package
+
+    pkg = tmp_path / "packages" / "aequilibrae"
+    pkg.mkdir(parents=True)
+    (pkg / "classes.yaml").write_text(CLASSES)
+    (pkg / "package.yaml").write_text("package: aequilibrae\nsteps:\n" + steps)
+    return load_package(pkg)
+
+
+def test_a_use_step_reads_and_writes_what_its_settings_say(tmp_path):
+    settings_ = settings(classes="classes.yaml#classes")
+    body = "".join(f"      {k}: {v!r}\n" for k, v in settings_.items())
+    package = aequilibrae_package(
+        tmp_path,
+        f"  - stage: free_flow\n    use: aequilibrae.free_flow\n    with:\n{body.replace('      matrices: ' + repr('demand') + chr(10), '')}"
+        f"  - use: aequilibrae.assign\n    with:\n{body}",
+    )
+    free, assign = package.steps
+    assert (free.kind, free.label, assign.label) == ("python", "free_flow", "assign")
+    assert free.options["reads"] == ["links"]
+    assert assign.options["reads"] == ["links", "od_matrices.demand"]
+    expected = ["skims.car_time", "skims.car_dist", "skims.van_time"]
+    assert free.options["writes"] == assign.options["writes"] == expected
+    assert assign.options["with"]["classes"]["car"]["modes"] == ["drive_alone"]  # the file, loaded
+
+
+def test_free_flow_assigns_no_trips_and_assign_needs_them(tmp_path):
+    body = "".join(f"      {k}: {v!r}\n" for k, v in settings(classes="classes.yaml#classes").items())
+    with pytest.raises(SpecError, match="free_flow assigns no trips, so it takes no matrices"):
+        aequilibrae_package(tmp_path, f"  - use: aequilibrae.free_flow\n    with:\n{body}")
+    without = "".join(line for line in body.splitlines(keepends=True) if "matrices" not in line)
+    with pytest.raises(SpecError, match="aequilibrae.assign needs matrices:"):
+        aequilibrae_package(tmp_path / "again", f"  - use: aequilibrae.assign\n    with:\n{without}")
+
+
+def test_a_name_the_extension_does_not_have_lists_its_steps(tmp_path):
+    with pytest.raises(SpecError, match=r"has no model or step 'route' .*steps: \['assign', 'free_flow'\]"):
+        aequilibrae_package(tmp_path, "  - use: aequilibrae.route\n")
+    with pytest.raises(SpecError, match="takes with: and description:"):
+        aequilibrae_package(tmp_path / "again", "  - use: aequilibrae.assign\n    spec: models/assign.yaml\n")

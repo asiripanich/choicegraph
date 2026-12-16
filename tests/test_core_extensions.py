@@ -123,7 +123,7 @@ def test_use_step_checks_the_choosers_and_the_projects_keys(ext_project):
 def test_use_step_names_a_model_the_extension_has(ext_project):
     proj, ext = ext_project
     (ext / "models.yaml").write_text("models:\n  tour_mode: {choosers: tours}\n")
-    with pytest.raises(SpecError, match="has no model 'mode_choice'"):
+    with pytest.raises(SpecError, match="has no model or step 'mode_choice'"):
         extensions.extension_model("travel.mode_choice")
     with pytest.raises(SpecError, match="write <extension>.<model>"):
         extensions.extension_model("tour_mode")

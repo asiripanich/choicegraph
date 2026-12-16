@@ -1,5 +1,7 @@
 """activitysim.generation: a frequency choice that makes tour rows."""
 
+import shutil
+
 import numpy as np
 import polars as pl
 import pytest
@@ -236,9 +238,9 @@ def build(world, **_):
     assert t.height and sorted(set(t["person"])) == sorted(10 * h for h, o in chosen.items() if o)
 
 
-def test_counts_from_an_alternatives_table_and_extend(tmp_path):
-    # counts come from the spec's alternatives table; extend: adds two more tours of a
-    # type at its most when the probabilities file says so (here always)
+def extend_project(tmp_path):
+    """counts come from the spec's alternatives table; extend: adds two more tours of a type at its most
+    when the probabilities file says so (here always)"""
     with_ = (
         "{makes: tours, link: person, types: [escort, shopping], "
         "columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, "
@@ -260,6 +262,11 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
         DATA
         + '    world.add("freq_alts", pl.DataFrame({"alt": [0, 1, 2], "escort": [0, 1, 0], "shopping": [0, 0, 1]}))\n'
     )
+    return root
+
+
+def test_counts_from_an_alternatives_table_and_extend(tmp_path):
+    root = extend_project(tmp_path)
     assert not describe(root).problems
     cg = choicegraph.open(root)
     cg.simulate()
@@ -267,6 +274,17 @@ def test_counts_from_an_alternatives_table_and_extend(tmp_path):
     assert t.group_by("person").len().sort("person").rows() == [(1, 3), (2, 3), (3, 3)]
     assert set(t["tour_type"]) == {"escort"} and (t["tour_type_count"] == 3).all()
     assert t.filter(pl.col("person") == 1)["tour_type_num"].to_list() == [1, 2, 3]
+
+
+def test_extend_finds_its_file_in_the_parent_project_when_the_child_overlays_only_package_yaml(tmp_path):
+    base = extend_project(tmp_path / "base")
+    child = tmp_path / "child"
+    (child / "packages" / "travel").mkdir(parents=True)
+    (child / "project.yaml").write_text("name: child\nextends: ../base\n")
+    shutil.copy(base / "packages" / "travel" / "package.yaml", child / "packages" / "travel" / "package.yaml")
+    cg = choicegraph.open(child)
+    cg.simulate()
+    assert cg.view("tours").height == 9  # three tours for each of the three persons
 
 
 def test_order_numbers_the_rows_by_the_projects_own_order_of_types(tmp_path):

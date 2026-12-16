@@ -27,10 +27,10 @@ one changes (docs/quickstart.md has the counts).
 | `project.yaml` | adds the `aequilibrae` package, the `links` input and option, and `chunk_mb`, keeps the reasons of household 72220 for `choicegraph explain`, and draws with explicit error terms (the default) where the starter sets `method: monte_carlo` to compare with ActivitySim |
 | `packages/mtc/entities.yaml` | adds the `links` table |
 | `adapters.py` | cuts the road network (one more entry under `inputs:`) to the zones a run has |
-| `packages/activitysim/package.yaml` | an `empty_roads` stage first, the models from accessibility to trip mode choice (the long-term choices included) in their stages, then an `assignment` stage (the road trips and the assignment) and `outputs` |
-| `project.yaml` | `run:`: the empty roads, then a `loop:` over every other stage up to the assignment, then the outputs |
-| `packages/activitysim/supply.py` | the two assignment steps (`free_flow` and `assign`) call the extension; their settings are in `package.yaml` |
-| `packages/activitysim/road_trips.yaml` | the classes that drive, summed inside the loop |
+| `packages/aequilibrae/package.yaml` | the road assignment, as the extension's two steps: `free_flow` (the skims of the empty roads), then the road trips (`od_matrices`, the drivers' trips summed inside the loop) and `assign`. Its settings (periods, delay function, algorithm, the scale) are here |
+| `packages/aequilibrae/classes.yaml` | the classes that drive: the modes each sums (for the road trips) and the costs, closed links and skims each is assigned with |
+| `packages/activitysim/package.yaml` | the starter's, without the shadow pricing of the two location models |
+| `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment, then the outputs |
 | the two location models | no shadow pricing: it needs more choosers per zone than a sample has |
 
 ## The traffic is scaled by 120
