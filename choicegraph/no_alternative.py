@@ -249,9 +249,14 @@ def _blank_terms(view: "BoundModel", blank: np.ndarray, ids: np.ndarray, templat
                     column = np.asarray(view._resolve(ref, template))
                 except Exception:  # noqa: BLE001 - a reference that cannot be read again is left out of the reasons
                     continue
-                if column.dtype.kind != "f":
+                column = np.broadcast_to(column, shape)
+                if column.dtype.kind == "f":
+                    gone = np.isnan(column)
+                elif column.dtype.kind == "O":  # a column with nulls that is not a number, such as true, false or null
+                    gone = np.equal(column, None) | (column != column)
+                else:
                     continue
-                gone = np.isnan(np.broadcast_to(column, shape)) & cells
+                gone = gone & cells
                 name = f"{unit}.{ref.name}" if ref.ns == "chooser" else str(ref)
                 flags.append((name, gone.any(axis=1) if template else gone))
             if beta_bad is not None and term.coef is not None:

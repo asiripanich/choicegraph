@@ -23,7 +23,10 @@ def tours(x, bad=None):
     """tours with a column x that may be blank, and a household each."""
     n = len(x)
     ids = np.arange(1, n + 1)
-    table = pl.DataFrame({"tour_id": ids, "x": pl.Series(x, dtype=pl.Float64), "ok": np.ones(n, dtype=bool)})
+    flag = pl.Series([None if v is None else v > 1 for v in x], dtype=pl.Boolean)  # true, false or null
+    table = pl.DataFrame(
+        {"tour_id": ids, "x": pl.Series(x, dtype=pl.Float64), "ok": np.ones(n, dtype=bool), "flag": flag}
+    )
     return DataContext({"tours": table}, {"tours": "tour_id"}, {})
 
 
@@ -43,6 +46,13 @@ def test_a_term_that_reads_a_blank_column_stops_the_bind_and_names_it():
     assert isinstance(e.value, NoAlternative) and isinstance(e.value, DataError)
     assert "k * chooser.x (a) reads tours.x, empty for 3" in str(e.value)
     assert e.value.rows["id"].to_list() == [2, 4, 5]
+
+
+def test_a_true_false_or_null_column_is_named_too():
+    data = tours([1.0, None, 2.0])
+    with pytest.raises(BlankUtilities) as e:
+        named(["p.k * chooser.flag"]).bind(data)
+    assert "k * chooser.flag (a) reads tours.flag, empty for 1" in str(e.value)
 
 
 def test_blank_in_an_unavailable_alternative_is_not_blank():
