@@ -119,7 +119,7 @@ def record(project: Project) -> dict:
 def _shown(project: Project, path: Path) -> str:
     """A file as the messages and the record name it: relative to the project folder when it is in it."""
     try:
-        return str(path.relative_to(project.decl.root.resolve()))
+        return str(path.relative_to(project.decl.config.resolve()))
     except ValueError:
         return str(path)
 
@@ -146,7 +146,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
     problems: dict[str, list[tuple[str, str]]] = {}
     for step_key, files in saved["reads"].items():
         for shown, digest in files.items():
-            path = Path(shown) if Path(shown).is_absolute() else project.decl.root.resolve() / shown
+            path = Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, "is gone"))
             elif _digest(path) != digest:

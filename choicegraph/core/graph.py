@@ -240,18 +240,22 @@ def _schema_problems(root: Path, decl: Declarations, names: list[str]) -> list[s
     return out
 
 
-def describe(root: str | Path, packages: list[str] | None = None, options: dict | None = None) -> SystemGraph:
+def describe(
+    root: str | Path, packages: list[str] | None = None, options: dict | None = None, config: str | Path | None = None
+) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
     project still draws."""
     with reuse_loaded_specs():
-        return _describe(root, packages, options)
+        return _describe(root, packages, options, config)
 
 
-def _describe(root: str | Path, packages: list[str] | None, options: dict | None) -> SystemGraph:
+def _describe(
+    root: str | Path, packages: list[str] | None, options: dict | None, config: str | Path | None = None
+) -> SystemGraph:
     from .project import ProjectDecl  # here to avoid an import cycle
 
-    pdecl = ProjectDecl.load(root)
+    pdecl = ProjectDecl.load(root, config)
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(
@@ -262,10 +266,10 @@ def _describe(root: str | Path, packages: list[str] | None, options: dict | None
     decl = Declarations()
     for name in names:
         try:
-            decl.add(load_package(package_roots(pdecl.root, name)))
+            decl.add(load_package(package_roots(pdecl.config, name)))
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
-    g.problems = _schema_problems(pdecl.root, decl, names) + g.problems + decl.check()
+    g.problems = _schema_problems(pdecl.config, decl, names) + g.problems + decl.check()
     g.descriptions = {n: p.description for n, p in decl.packages.items()}
 
     for e in decl.entities.values():

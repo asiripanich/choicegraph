@@ -151,7 +151,7 @@ def tree(folder, depth=1):
 def test_a_run_keeps_what_you_open_in_results_and_what_choicegraph_reads_in_state(loop):
     assert main(["run", str(loop), "--checkpoint", "make_tours", *OPT]) == 0
     folder = loop / "runs" / "base"
-    assert tree(folder) == ["console.txt", "graph.html", "results", "run.json", "state", "steps.csv"]
+    assert tree(folder) == ["config", "console.txt", "graph.html", "results", "run.json", "state", "steps.csv"]
     results, state = (sorted(p.name for p in (folder / d).iterdir()) for d in ("results", "state"))
     assert {"loop.parquet", "demand.parquet", "summaries"} <= set(results)
     assert {"world", "log", "skims", "checkpoints"} <= set(state)
@@ -179,3 +179,37 @@ def test_a_run_on_workers_has_the_folders_of_a_run_on_one_process(loop):
     assert tree(two) == tree(one)
     assert {p.name for p in (two / "state").iterdir()} == {p.name for p in (one / "state").iterdir()}
     assert (two / "results" / "loop.parquet").exists() and (two / "state" / "log" / "models.json").exists()
+
+
+def test_a_run_keeps_a_copy_of_what_it_was_made_from(city):
+    (city / "local.yaml").write_text("options: {}\n")
+    assert main(["run", str(city), *OPT]) == 0
+    config = city / "runs" / "base" / "config"
+    assert (config / "project.yaml").read_text() == (city / "project.yaml").read_text()
+    assert (config / "packages" / "travel" / "package.yaml").exists()
+    assert not (config / "local.yaml").exists() and not list(config.rglob("__pycache__"))
+    data = (city / "project.yaml").read_text().count("data:")
+    assert (config / "data.py").exists() == bool(data)
+
+
+def test_a_run_reads_its_own_specs_after_the_project_is_edited(city):
+    assert main(["run", str(city), *OPT]) == 0
+    folder = city / "runs" / "base"
+    before = choicegraph.load(folder).model("tour_mode").probabilities().sort("key", "alternative")
+    coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
+    coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.95"))
+    again = choicegraph.load(folder)
+    assert again.decl.config == folder / "config"
+    assert again.model("tour_mode").probabilities().sort("key", "alternative").equals(before)
+
+
+def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(city, tmp_path):
+    import shutil
+
+    assert main(["run", str(city), *OPT]) == 0
+    away = tmp_path / "elsewhere" / "base"
+    shutil.copytree(city / "runs" / "base", away)
+    project = choicegraph.load(away, project=city)  # the inputs come from the project named
+    assert project.log.count() > 0 and project.decl.root == city
+    assert project.model("tour_mode").probabilities().height > 0
+    assert choicegraph.load(away).log.count() > 0  # with no project at all, what is in the folder still opens

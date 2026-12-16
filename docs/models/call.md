@@ -177,6 +177,13 @@ m3 = m.with_coefficients({"sample.b_cbd": 2.0})  # the sample model's own coeffi
 the sample model; the rest is a key as above. Both the logsum and the destination utilities
 move, and the result is what a project on the edited CSVs gives.
 
+## Which specs a loaded run uses
+
+`choicegraph.load("runs/base")` reads the models' specs and coefficients from the run's own `config/`, not from
+the project folder, so a model called on an old run is the model that made it, even after the project's CSVs have
+been edited. The inputs (the skim store a call reads) come from the project folder `run.json` names, or from
+`choicegraph.load("runs/base", project="path/to/project")`.
+
 ## Checking a run
 
 `m.check(by=...)` puts the shares the probabilities give next to the shares the run
