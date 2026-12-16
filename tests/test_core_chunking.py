@@ -258,3 +258,31 @@ def test_capacity_balancing_binds_every_chooser_and_says_why(tmp_path):
     cg, _ = _housing(tmp_path / "city", 0.004)
     steps = cg.progress.frame().filter(pl.col("name") == "residential_location")
     assert steps["all_at_once"].to_list() == ["capacity balancing needs every chooser's utilities"]
+
+
+class _FakeBound:
+    """A bound model holding per-chooser term arrays, as NumPy-computed models do."""
+
+    J = 2
+
+    def __init__(self, n, terms):
+        import numpy as np
+
+        # a per-chooser term and a constant, both broadcast to n choosers like the engine does
+        self._cache = {f"t{i}": np.arange(n, dtype=float) for i in range(terms)}
+        self._cache["const"] = np.broadcast_to(np.float64(1.0), (n,))
+
+
+class _FakeCompiled:
+    def __init__(self, terms):
+        self.terms = terms
+
+    def bind(self, ctx, choosers, **_):
+        return _FakeBound(choosers.height, self.terms)
+
+
+def test_chunk_rows_counts_per_chooser_terms_and_falls_as_terms_are_added():
+    people = pl.DataFrame({"x": list(range(10))})
+    rows = [choice.chunk_rows(_FakeCompiled(t), None, people, 1.0) for t in (1, 10, 100)]
+    assert rows[0] > rows[1] > rows[2]
+    assert choice.chunk_rows(_FakeCompiled(10), None, people.head(1), 1.0) >= 1  # one chooser alone still works
