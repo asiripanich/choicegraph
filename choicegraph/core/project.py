@@ -48,6 +48,7 @@ import polars as pl
 
 from .._yaml import load_yaml
 from ..data import DataError
+from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, compile_model
@@ -94,7 +95,7 @@ from .log import LOOP_COLUMNS, ChoiceLog
 from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress
-from .reasons import NONE, Reasons, Scope, link_path, logging_reasons, parse_reasons
+from .reasons import NONE, Reasons, Scope, households_of, link_path, logging_reasons, parse_reasons
 from .store import World
 from .summaries import compute
 
@@ -613,7 +614,22 @@ class Project:
             choosing(self.decl.method),
             logging_reasons(self.reasons_scope(step, year)),
         ):
-            return self._run_model(ctx)
+            try:
+                return self._run_model(ctx)
+            except NoAlternative as exc:
+                raise self._explain_stop(exc, year) from None
+
+    def _explain_stop(self, exc: NoAlternative, year: int) -> NoAlternative:
+        """The error of a model that stops on choosers with no available alternative, with their
+        households, and every row and clause written to <run dir>/no_alternative/<model>.parquet."""
+        households = households_of(self.world, year, exc.unit, exc.ids)
+        path = self.run_dir / "no_alternative" / f"{exc.model}.parquet"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rows = exc.rows.rename({"id": exc.unit})
+        if households:
+            rows = rows.with_columns(pl.col(exc.unit).replace_strict(households, default=None).alias("household"))
+        rows.write_parquet(path)
+        return exc.with_households(households or {}, str(path))
 
     def _run_loop(
         self, pkg: PackageDecl, loop: LoopDecl, year: int, mode: str, hold: int | None = None, collect: bool = False

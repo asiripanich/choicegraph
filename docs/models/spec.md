@@ -89,6 +89,13 @@ a skim named by it, is written as an attribute.
 - `availability:` conditions, `derived:` names and `prepare:` formulas are single
   expressions, not lists.
 
+When a chooser has no available alternative, the run stops and says why: each clause of
+the availability (the conditions joined by `and`) is worked out on its own for the
+choosers that fail, and the error lists the clauses that matter most, for example
+`tt.fits leaves 0 of 190; the other clauses together leave 6`, with up to five chooser
+ids and their households. Every stranded chooser and clause is written to
+`<run folder>/no_alternative/<model>.parquet`.
+
 Each term is worked out once where it is the same for every alternative, then
 multiplied by each alternative's coefficient. Explain output names a term at each
 alternative as `term @ alternative`: the choice log's reasons, which
