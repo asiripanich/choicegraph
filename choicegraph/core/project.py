@@ -79,6 +79,7 @@ from . import resume as saved_resume
 from .checkpoints import Checkpoint, Writer
 from .checkpoints import parse as parse_checkpoint
 from . import local, runs
+from .budget import parse_memory
 from .layout import Layout
 from . import state as saved_state
 from .catalog import Entry, build_catalog, parse_catalog
@@ -158,6 +159,7 @@ class ProjectDecl:
     # each in turn. A saved run's config/ is one project with no parent.
     chain: list[Layer] = None  # type: ignore[assignment]  # set to [config] by __post_init__
     origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
+    memory_gb: float | None = None  # memory: the run's own memory in GB (core.budget), None: half of the machine's
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -227,6 +229,7 @@ class ProjectDecl:
                 config,
                 resolved.chain,
                 resolved.origins,
+                parse_memory(raw.get("memory"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:

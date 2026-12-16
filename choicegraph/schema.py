@@ -131,6 +131,11 @@ PROJECT = obj(
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
         "run": described({"type": "array", "items": STR}, "the packages a run runs, in order; default: all of them"),
         "chunk_mb": CHUNK_MB,
+        "memory": described(
+            {"type": "number", "exclusiveMinimum": 0},
+            "GB of memory the run may use (its own; the shared skims are not counted): choicegraph picks how many "
+            "blocks of households to run, and how many at once, to stay under it; default: half of the machine's",
+        ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},
             "go on without households whose choosers have no available alternative: none (stop, the default), "

@@ -222,8 +222,9 @@ def cmd_config(args) -> int:
 
 
 def _lint_blocks(args, g) -> int:
-    """`lint --blocks`: the stage of each step in a run in blocks (core.blocks), and what that run would refuse."""
-    from .core import blocks
+    """`lint --blocks`: the part each step runs in under blocks (core.blocks), what that run would refuse, and the blocks
+    the memory budget would pick."""
+    from .core import blocks, budget
     from .core.project import Project, ProjectDecl
 
     packages, options = _packages(args.packages), _pairs(args.option, "--option")
@@ -235,6 +236,14 @@ def _lint_blocks(args, g) -> int:
         print(f"    {blocks.STAGES[s.stage]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
     for p in plan.problems:
         print(f"  - {p}")
+    decl = ProjectDecl.load(args.project)
+    try:
+        budget_gb = decl.memory_gb or budget.default_budget_gb()
+        households = budget.count_households(decl, options)
+    except SpecError:
+        budget_gb = households = None
+    if budget_gb is not None and households is not None:
+        print("  " + "\n  ".join(budget.pick(households, budget_gb, plan=plan, given=bool(decl.memory_gb)).lines()))
     return 1 if plan.problems else 0
 
 
@@ -432,28 +441,9 @@ def cmd_run(args) -> int:
         return 1
     from .core.team import resolve
 
-    if args.blocks is not None or args.at_once is not None:
-        given = [
-            flag
-            for flag, value in [
-                ("--workers", args.workers not in (None, "1", 1) and args.workers),
-                ("--from", args.resume_from),
-                ("--until", args.until),
-                ("--checkpoint", args.checkpoint),
-                ("--checkpoint-keep", args.checkpoint_keep),
-            ]
-            if value
-        ]
-        if args.blocks is None:
-            print("stopped: --at-once is the number of blocks run at a time, so it needs --blocks")
-            return 1
-        if given:
-            print(f"stopped: {', '.join(given)} cannot go with --blocks: blocks run to the end and save their part")
-            return 1
-        if args.blocks < 1 or (args.at_once is not None and args.at_once < 1):
-            print("stopped: --blocks and --at-once are at least 1")
-            return 1
-        return _run_in_blocks(args)
+    routed = _route(args)
+    if routed is not None:
+        return routed
     try:
         size = resolve(args.workers)
     except DataError as exc:
@@ -674,9 +664,87 @@ def _run_on_workers(args, size: int) -> int:
     return 0
 
 
-def _run_in_blocks(args) -> int:
-    """`run --blocks B --at-once K`: the project in three stages (core.blocks)."""
-    from .core import blocks, runs
+def _route(args) -> int | None:
+    """Where a run goes by the memory it may use (core.budget): None to run in one piece (or on workers) as before,
+    else the exit code of the run in blocks. A run in one piece that fits the budget is not announced unless
+    the budget was asked for (`--memory`, `memory:`); `--blocks` and `--at-once` override what is picked."""
+    from .core import budget
+    from .core.project import ProjectDecl
+    from .data import DataError
+
+    flags = [
+        f
+        for f, value in [("--blocks", args.blocks), ("--at-once", args.at_once), ("--memory", args.memory)]
+        if value is not None
+    ]
+    try:
+        cli_memory = budget.parse_memory(args.memory, "--memory")
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    others = [
+        flag
+        for flag, value in [
+            ("--workers", args.workers not in (None, "1", 1) and args.workers),
+            ("--from", args.resume_from),
+            ("--until", args.until),
+            ("--checkpoint", args.checkpoint),
+            ("--checkpoint-keep", args.checkpoint_keep),
+        ]
+        if value
+    ]
+    if flags and others:
+        print(
+            f"stopped: {', '.join(others)} cannot go with {', '.join(flags)}: blocks run to the end and save their part"
+        )
+        return 1
+    if others or not args.project:
+        return None
+    if (args.blocks is not None and args.blocks < 1) or (args.at_once is not None and args.at_once < 1):
+        print("stopped: --blocks and --at-once are at least 1")
+        return 1
+    try:
+        decl = ProjectDecl.load(args.project)
+    except (SpecError, DataError, OSError, KeyError, ValueError) as exc:
+        if not flags:
+            return None  # the run reports it
+        print(f"stopped: {exc}")
+        return 1
+    asked = cli_memory if cli_memory is not None else decl.memory_gb
+    if args.at_once is not None and args.blocks is None and asked is None:
+        print(
+            "stopped: --at-once is the number of blocks run at a time, so it needs --blocks or a memory budget (--memory)"
+        )
+        return 1
+    budget_gb = asked if asked is not None else budget.default_budget_gb()
+    options = _pairs(args.option, "--option")
+    households = budget.count_households(decl, options)
+    if args.blocks is None:
+        if budget_gb is None:
+            return None
+        if households is None:
+            if asked is not None:
+                print(
+                    "memory: the households cannot be counted before the run (inputs: has no households file), so the "
+                    "run is in one piece; give --blocks B to run in blocks",
+                    flush=True,
+                )
+            return None
+        if budget.one_piece_gb(households) <= budget_gb and args.at_once is None:
+            if asked is not None:
+                print(
+                    f"memory: {budget_gb:.1f} GB asked for; {households:,} households fit in one piece "
+                    f"(about {budget.one_piece_gb(households):.1f} GB)",
+                    flush=True,
+                )
+            return None
+    return _run_in_blocks(args, budget_gb, asked is not None, households)
+
+
+def _run_in_blocks(args, budget_gb: float | None, asked: bool, households: int | None) -> int | None:
+    """`run --blocks B --at-once K`, or a run whose memory budget asks for blocks: the project in three parts
+    (core.blocks). None: the plan cannot split (or blocks would not help), so the run goes on in one piece."""
+    from .core import blocks, budget, runs
     from .core.graph import describe
     from .core.layout import Layout
     from .core.project import Project, ProjectDecl
@@ -692,14 +760,29 @@ def _run_in_blocks(args) -> int:
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
         return 1
-    if plan.problems:
+    auto = args.blocks is None  # the budget picks the blocks
+    if plan.problems and not auto:
         print("blocks cannot run this project, so nothing was run:", *plan.problems, sep="\n  - ")
         return 1
+    picked = None
+    if households is not None and budget_gb is not None:
+        picked = budget.pick(households, budget_gb, plan=plan, given=asked, blocks=args.blocks, at_once=args.at_once)
+        if auto:
+            for line in picked.lines():
+                print(line, flush=True)
+            if picked.blocks is None:
+                return None
+            args.blocks = picked.blocks
+    elif auto:
+        return None
     for line in plan.lines():
         print(line, flush=True)
     if plan.split is None:  # every step meets: one piece, as without the flag
-        args.blocks = args.at_once = None
-        return cmd_run(args)
+        return None
+    at_once = min(picked.at_once if picked else (args.at_once or 1), args.blocks)
+    if picked is not None and not auto:
+        for line in picked.lines():
+            print(line, flush=True)
     decl = ProjectDecl.load(args.project)
     saved = _Saved(args, decl)
     try:
@@ -708,7 +791,6 @@ def _run_in_blocks(args) -> int:
         print(f"stopped: {exc}")
         return 1
     t = time.perf_counter()
-    at_once = min(args.at_once or 1, args.blocks)
     background = None if args.no_compile else _compile_ahead(args)
     try:
         if background is not None:  # compiled before the blocks start, so that they do not all compile
@@ -734,6 +816,8 @@ def _run_in_blocks(args) -> int:
             quiet=args.quiet,
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
+        for line in budget.report(picked, outcome.stage_peaks_gb, outcome.block_peaks_gb, outcome.block_households):
+            print(line)
         if outcome.skipped["households"]:
             where = (
                 Layout(saved.folder).results / "skipped_households.parquet"
@@ -1095,11 +1179,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--blocks",
         metavar="B",
         type=int,
-        help="run in B blocks of households, each loading its share, running to the end, saving its part and "
+        help="run in B blocks of households, each loading its share, running to the end, saving its share and "
         "leaving, after the steps where households meet have run on all of them together; the peak memory is then "
-        "set by the size of a block. With --at-once K, K blocks run at a time (default 1)",
+        "set by the size of a block. With --at-once K, K blocks run at a time (default 1). Without it, --memory "
+        "picks B and K",
     )
     r.add_argument("--at-once", metavar="K", type=int, help="with --blocks: how many blocks run at the same time")
+    r.add_argument(
+        "--memory",
+        metavar="GB",
+        help="the memory the run may use, in GB of its own (the skims, which every process shares, are not "
+        "counted); choicegraph picks how many blocks of households to run, and how many at once, to stay "
+        "under it. Default: project.yaml's memory:, else half of the machine's memory. --blocks and --at-once override",
+    )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(
         "--no-compile",

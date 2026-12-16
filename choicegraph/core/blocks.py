@@ -1,4 +1,4 @@
-"""`choicegraph run --blocks B --at-once K`: one run in three stages, so that its peak memory is set by the
+"""`choicegraph run --blocks B --at-once K`: one run in three parts, so that its peak memory is set by the
 size of a block of households and not by the size of the region.
 
     1 together      one process, every household: every step up to and including the last step where
@@ -6,14 +6,14 @@ size of a block of households and not by the size of the region.
                     (what `run --until` makes), in a process that ends, so its memory is given back.
     2 in blocks     B blocks, K at a time. A block is a keyed share of the households with their persons,
                     tours and trips (the split `--workers` makes, so the choices do not depend on B). It
-                    loads its share of the stage 1 save, runs every step that is left, streams its log,
+                    loads its share of the part 1 save, runs every step that is left, streams its log,
                     saves its part and exits.
     3 whole region  the parts are put together (core.merge) by stacking files, what blocks left for the
                     whole (the trip matrices' sums, the steps that run once) is done, and the summaries and
                     tables are worked out from the columns they read, never from every table whole.
 
 A step that adds up households (od_matrices) is run in each block for its own households and the shares are
-added up in stage 3; a python step that changes nothing in the world (it writes a file) is put off to stage 3.
+added up in part 3; a python step that changes nothing in the world (it writes a file) is put off to part 3.
 Both are allowed only when no step that runs in a block reads what they make. `make_plan` works all this out
 from the declarations, before anything runs, and refuses what a block cannot do, naming the steps.
 """
@@ -43,7 +43,7 @@ if TYPE_CHECKING:
     from .project import Project
 
 TOGETHER, BLOCKS, PUT_OFF = 1, 2, 3
-STAGES = {TOGETHER: "stage 1 together", BLOCKS: "stage 2 in blocks", PUT_OFF: "stage 3 put off"}
+STAGES = {TOGETHER: "part 1 together", BLOCKS: "part 2 in blocks", PUT_OFF: "part 3 put off"}
 SAVED_RUN = "outputs.saved_run"  # the run option that makes a part keep its world and log (core.project)
 
 
@@ -68,6 +68,11 @@ class Plan:
     steps: list[Planned] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    made: dict[str, str] = field(default_factory=dict)  # tables whose rows part 1 adds, with the step that does
+
+    def meeting(self) -> list[str]:
+        """Why households meet in part 1: the steps that end it (shadow pricing, capacity), no steps that only run once."""
+        return sorted({s.why for s in self.in_stage(TOGETHER) if s.why and s.why != ZONES_ONLY})
 
     @property
     def split(self) -> Planned | None:
@@ -87,12 +92,12 @@ class Plan:
         else:
             reasons = sorted({s.why for s in stage1 if s.why})
             out.append(
-                f"stage 1 together: {len(stage1)} steps"
+                f"part 1 together: {len(stage1)} steps"
                 + (f" ({'; '.join(reasons)})" if reasons else " (only the inputs are loaded and saved)")
             )
-            out.append(f"stage 2 in blocks: from {split} on")
+            out.append(f"part 2 in blocks: from {split} on")
             for s in self.in_stage(PUT_OFF):
-                out.append(f"stage 3 put off: {s}" + (f" ({s.why})" if s.why else ""))
+                out.append(f"part 3 put off: {s}" + (f" ({s.why})" if s.why else ""))
         out += self.notes
         return out
 
@@ -140,7 +145,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
             continue
         if step.kind == OD_MATRICES:
             writes_od[step.target] = planned
-            planned.why = "its trips are added up over the blocks in stage 3"
+            planned.why = "its trips are added up over the blocks in part 3"
         elif step.kind == "python":
             c = project.contract(step)
             reads_split = sorted(t for t in c.reads if t in partitioned)
@@ -164,11 +169,11 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                     "households' answer"
                 )
     _check_reads(plan, order, touched, where, writes_od)
-    made = _rows_made(plan, order, touched, partitioned)
+    made = plan.made = _rows_made(plan, order, touched, partitioned)
     if made and last >= 0:
         last_step = plan.steps[last]
         plan.notes.append(
-            f"stage 1 makes {', '.join(sorted(made))} rows ({made[sorted(made)[0]]}) and {last_step} meets households "
+            f"part 1 makes {', '.join(sorted(made))} rows ({made[sorted(made)[0]]}) and {last_step} meets households "
             f"after them ({reasons[last]}), so blocks will not bound the peak for this project"
         )
     return plan
@@ -179,7 +184,7 @@ ZONES_ONLY = "no household table: runs once"
 
 def _leading(order, touched, partitioned: frozenset[str]) -> int:
     """How many steps at the start of the run touch no table that blocks divide (accessibility reads and writes
-    zones): they run once, in stage 1, instead of again in every block."""
+    zones): they run once, in part 1, instead of again in every block."""
     n = 0
     for pkg, i in order:
         t = touched.get(f"s:{pkg.name}:{i}")
@@ -211,8 +216,8 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
 
 
 def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned]) -> None:
-    """A step that runs after the split must not read what stage 1 made out of reach or what stage 3 makes:
-    the matrices of an od_matrices step (summed in stage 3), the matrices or choices of a step in stage 1."""
+    """A step that runs after the split must not read what part 1 made out of reach or what part 3 makes:
+    the matrices of an od_matrices step (summed in part 3), the matrices or choices of a step in part 1."""
     made_in_1: dict[tuple[str, str], Planned] = {}
     for (pkg, i), planned in zip(order, plan.steps):
         t = touched.get(f"s:{pkg.name}:{i}")
@@ -226,12 +231,12 @@ def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned
         for w in sorted(t.reads):
             if w[0] == "od_matrices" and w in made_in_1 and planned.stage != TOGETHER:
                 plan.problems.append(
-                    f"--blocks: {planned} reads od_matrices.{w[1]}, which {made_in_1[w]} makes in stage 1; its "
-                    "matrices are not kept for a block or for stage 3"
+                    f"--blocks: {planned} reads od_matrices.{w[1]}, which {made_in_1[w]} makes in part 1; its "
+                    "matrices are not kept for a block or for part 3"
                 )
             if w[0] == "log" and w in made_in_1:
                 plan.problems.append(
-                    f"--blocks: {planned} reads the choices of {w[1]}, which {made_in_1[w]} made in stage 1; a "
+                    f"--blocks: {planned} reads the choices of {w[1]}, which {made_in_1[w]} made in part 1; a "
                     "block's log holds only what the block chose"
                 )
             if (
@@ -242,12 +247,12 @@ def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned
             ):
                 plan.problems.append(
                     f"--blocks: {planned} reads od_matrices.{w[1]}, which {writes_od[w[1]]} adds up over the blocks "
-                    f"in stage 3, so {planned} would see one block's trips"
+                    f"in part 3, so {planned} would see one block's trips"
                 )
 
 
 def _rows_made(plan: Plan, order, touched, partitioned: frozenset[str]) -> dict[str, str]:
-    """The tables other than households and persons whose rows stage 1 adds, with the step that does."""
+    """The tables other than households and persons whose rows part 1 adds, with the step that does."""
     made: dict[str, str] = {}
     for (pkg, i), planned in zip(order, plan.steps):
         if planned.stage != TOGETHER:
@@ -267,11 +272,14 @@ class Outcome:
     blocks: int
     at_once: int
     rows: int  # choice rows
-    stage_peaks_gb: dict  # stage 1, the busiest block, stage 3: own memory at its peak
+    stage_peaks_gb: dict  # part 1, part 2 (the busiest block), part 3: own memory of a process at its peak
     skipped: dict  # households and share
     slowest: str
     folder: Path | None
-    seconds: dict = field(default_factory=dict)  # per stage
+    seconds: dict = field(default_factory=dict)  # per part
+    households: int = 0  # the run's households, as part 1 loaded them
+    block_peaks_gb: list = field(default_factory=list)  # each block's peak, by block
+    block_households: list = field(default_factory=list)  # each block's households, by block
 
 
 def run(
@@ -316,26 +324,26 @@ def run(
     seconds: dict = {}
     peaks: dict = {}
     try:
-        # ---- stage 1
+        # ---- part 1
         from .team import run_team
 
         first = run_team(1, job, _stage1)[0]
-        seconds["stage 1"] = round(time.perf_counter() - t0, 1)
-        peaks["stage 1"] = first["peak"]
-        say(f"stage 1 done in {seconds['stage 1']} s ({first['steps']} steps)")
+        seconds["part 1"] = round(time.perf_counter() - t0, 1)
+        peaks["part 1"] = first["peak"]
+        say(f"part 1 done in {seconds['part 1']} s ({first['steps']} steps)")
         job.extra.update(skip_total=first["skip_total"], skipped=first["skipped"]["households"])
-        # ---- stage 2
+        # ---- part 2
         t1 = time.perf_counter()
         results = run_blocks(blocks, at_once, job, say)
-        seconds["stage 2"] = round(time.perf_counter() - t1, 1)
-        peaks["blocks"] = max((r["peak"] for r in results if r["peak"] is not None), default=None)
-        # ---- stage 3
+        seconds["part 2"] = round(time.perf_counter() - t1, 1)
+        peaks["part 2"] = max((r["peak"] for r in results if r["peak"] is not None), default=None)
+        # ---- part 3
         t2 = time.perf_counter()
         from .stage3 import finish
 
         done = finish(folder, job, plan, first, results, out is not None)
-        seconds["stage 3"] = round(time.perf_counter() - t2, 1)
-        peaks["stage 3"] = done["peak"]
+        seconds["part 3"] = round(time.perf_counter() - t2, 1)
+        peaks["part 3"] = done["peak"]
         skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
         share = skipped / first["skip_total"] if first["skip_total"] else 0.0
         return Outcome(
@@ -347,6 +355,9 @@ def run(
             results[0]["slowest"],
             Path(out) if out else None,
             seconds,
+            first["households"],
+            [None if r["peak"] is None else r["peak"] / 1e9 for r in results],
+            [r["households"] for r in results],
         )
     finally:
         if scratch:
@@ -355,13 +366,15 @@ def run(
 
 def describe(outcome: Outcome) -> str:
     """The last line of a run: what `choicegraph run` prints."""
-    peaks = ", ".join(f"{k} {v:.2f} GB" for k, v in outcome.stage_peaks_gb.items() if v is not None)
-    return f"{outcome.rows:,} choice rows in {outcome.blocks} blocks, {outcome.at_once} at once" + (
-        f"; peak memory by stage: {peaks}" if peaks else ""
-    )
+    return f"{outcome.rows:,} choice rows in {outcome.blocks} blocks, {outcome.at_once} at once"
 
 
-# --------------------------------------------------------------------------- stage 1, in a child process
+def _households(project) -> int:
+    rows = project.world._rows.get("households")
+    return 0 if rows is None else rows.height
+
+
+# --------------------------------------------------------------------------- part 1, in a child process
 def _stage1(rank: int, size: int, job: Job, team) -> dict:
     from .progress import logger, memory
     from .project import Project, ProjectDecl
@@ -391,13 +404,14 @@ def _stage1(rank: int, size: int, job: Job, team) -> dict:
     return {
         "rows": project.log.count(),
         "peak": memory().peak,
+        "households": _households(project),
         "skipped": project.skip.summary(),
         "skip_total": skip_total,
         "steps": len(project.progress.rows),
     }
 
 
-# --------------------------------------------------------------------------- stage 2, a process for each block
+# --------------------------------------------------------------------------- part 2, a process for each block
 def run_blocks(blocks: int, at_once: int, job: Job, say) -> list[dict]:
     """The blocks, `at_once` alive at a time (a spawned process each, so its memory goes back when it ends).
     The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
@@ -517,6 +531,7 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     return {
         "rows": project.log.count(),
         "peak": memory().peak,
+        "households": _households(project),
         "skipped": project.skip.summary(),
         "slowest": project.progress.slowest(),
         "steps": len(project.progress.rows),

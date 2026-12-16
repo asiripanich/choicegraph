@@ -7,11 +7,11 @@ memory (resident minus shared pages: /proc/PID/statm, so the memory-mapped skims
 process it has started. Prints
 
   PEAK  <GB> at <seconds> s (<what was alive>)     the highest sum over all live processes, and when
-  STAGE <name> <GB>                                  the highest sum while that stage ran (stage 1, blocks, stage 3)
+  STAGE <name> <GB>                                  the highest sum while that stage ran (part 1, blocks, part 3)
   TIME  <seconds>                                    wall time of the whole command
   DIGEST {...}                                       height and row hash of households, persons, tours, trips
 
-The stage is read from the command's own lines ("stage 1 done", "block k of B done"). Without --blocks it is the run
+The stage is read from the command's own lines ("part 1 done", "block k of B done"). Without --blocks it is the run
 of one piece. Compare the DIGESTs of runs of the same project and households: they must be equal.
 Linux only. benchmarks/memory/README.md says how to get DATA and SKIMS.
 """
@@ -92,7 +92,7 @@ def main() -> None:
         cmd += ["--blocks", str(args.blocks)]
     if args.at_once:
         cmd += ["--at-once", str(args.at_once)]
-    state = {"peak": 0, "at": 0.0, "alive": 0, "stage": "stage 1" if args.blocks else "one piece", "stages": {}}
+    state = {"peak": 0, "at": 0.0, "alive": 0, "stage": "part 1" if args.blocks else "one piece", "stages": {}}
     stop = threading.Event()
     t0 = time.perf_counter()
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=REPO)
@@ -111,12 +111,12 @@ def main() -> None:
     threading.Thread(target=sample, daemon=True).start()
     for line in proc.stdout:  # type: ignore[union-attr]
         sys.stdout.write(line)
-        if line.startswith("stage 1 done"):
+        if line.startswith("part 1 done"):
             state["stage"] = "blocks"
         elif line.startswith("block ") and " of " in line and " done in " in line:
             k, n = line.split()[1], line.split()[3]
             if k == n:
-                state["stage"] = "stage 3"
+                state["stage"] = "part 3"
     proc.wait()
     stop.set()
     wall = time.perf_counter() - t0

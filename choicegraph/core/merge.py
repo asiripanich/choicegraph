@@ -39,7 +39,7 @@ def merge(
 ) -> dict:
     """Write the saved run that `parts` (the folders the workers saved to, in worker order) make, into
     out, and return the first part's run.json, which the caller completes and writes.
-    before: folders of choices made before the parts began (the log of stage 1 of a run in blocks, core.blocks),
+    before: folders of choices made before the parts began (the log of part 1 of a run in blocks, core.blocks),
     which the parts do not repeat: their choices go in the merged log with the parts'."""
     out.mkdir(parents=True, exist_ok=True)
     where = Layout(out)

@@ -1,4 +1,4 @@
-"""Stage 3 of a run in blocks (core.blocks): the whole region, from the parts the blocks saved.
+"""Part 3 of a run in blocks (core.blocks): the whole region, from the parts the blocks saved.
 
     merge         the tables, the log and the state of the parts stacked file by file (core.merge)
     sums          what each block added up for its own households: the trip matrices, added in block order
@@ -33,7 +33,7 @@ from .team import Job
 def needed(
     decl: Declarations, packages: list[str], outputs: Outputs
 ) -> tuple[dict[str, set[str] | None], frozenset[str]]:
-    """The tables and columns stage 3 reads, and the tables it only copies. A summary names the columns it
+    """The tables and columns part 3 reads, and the tables it only copies. A summary names the columns it
     reads (and, of a derived column, the columns that is worked out from); a python summary reads its tables
     whole; outputs: names columns, or all (copied from the saved files, so those are only the other readers')."""
     world = World(decl)
@@ -142,7 +142,7 @@ def finish(folder: Path, job: Job, plan: Plan, first: dict, results: list[dict],
 
 
 def _steps(stage1: Path, parts: list[Path], out: Path) -> None:
-    """steps.csv: the rows of stage 1, then a row for each step of the blocks as the slowest block took it."""
+    """steps.csv: the rows of part 1, then a row for each step of the blocks as the slowest block took it."""
     merge_steps(parts, out)
     first, rest = stage1 / "steps.csv", out / "steps.csv"
     if first.exists() and rest.exists():

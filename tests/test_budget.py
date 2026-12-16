@@ -1,0 +1,222 @@
+"""The memory budget (core.budget): how many blocks of households, and how many at once, fit the memory a run is given."""
+
+import polars as pl
+import pytest
+
+from choicegraph.core import blocks, budget
+from choicegraph.core.project import ProjectDecl
+from choicegraph.spec import SpecError
+from test_blocks import plan_of, shadow_with_tours
+from test_workers import city_project
+
+
+@pytest.mark.parametrize("value, want", [(None, None), (16, 16.0), ("12.5", 12.5), (0.5, 0.5)])
+def test_memory_is_gb_of_a_number(value, want):
+    assert budget.parse_memory(value, "project.yaml") == want
+
+
+@pytest.mark.parametrize("value", [0, -4, "lots", True, [16]])
+def test_memory_must_be_a_number_above_zero(value):
+    with pytest.raises(SpecError, match="memory: is GB of memory"):
+        budget.parse_memory(value, "project.yaml")
+
+
+def test_the_machine_has_memory_and_the_default_is_half_of_it():
+    total = budget.machine_gb()
+    assert total is not None and total > 0
+    assert budget.default_budget_gb() == pytest.approx(total / 2)
+
+
+# ------------------------------------------------------------------ the pick
+def test_one_piece_is_preferred_when_it_fits(tmp_path):
+    plan = plan_of(city_project(tmp_path))
+    pick = budget.pick(100_000, 4.0, plan=plan)
+    assert pick.blocks is None and pick.fits and "one piece" in pick.lines()[0]
+
+
+def test_the_fewest_blocks_that_fit_are_picked_and_the_run_is_counted_in_all_three_parts(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    pick = budget.pick(2_875_192, 16.0, plan=plan)
+    assert pick.blocks is not None and pick.blocks > 1 and pick.at_once == 1
+    assert pick.fits and set(pick.parts) == {"part 1", "part 2", "part 3"}
+    # one block fewer would not have fit
+    assert budget.stage2_gb(2_875_192, pick.blocks - 1, 1) > 16.0
+    assert pick.parts["part 2"] == pytest.approx(budget.stage2_gb(2_875_192, pick.blocks, 1))
+    assert pick.block_households == pytest.approx(2_875_192 / pick.blocks)
+
+
+def test_at_once_is_raised_while_that_many_blocks_fit_when_the_budget_was_asked_for(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    default = budget.pick(2_875_192, 16.0, plan=plan, cores=8)
+    asked = budget.pick(2_875_192, 16.0, plan=plan, cores=8, given=True)
+    assert default.at_once == 1 and asked.at_once >= default.at_once
+    assert budget.stage2_gb(2_875_192, asked.blocks, asked.at_once) <= 16.0
+    # and no more than the cores
+    assert budget.pick(2_875_192, 64.0, plan=plan, cores=2, given=True, blocks=40).at_once <= 2
+
+
+def test_blocks_and_at_once_given_are_used_as_they_are(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    pick = budget.pick(2_875_192, 16.0, plan=plan, blocks=2, at_once=2)
+    assert (pick.blocks, pick.at_once) == (2, 2)
+    assert not pick.fits and "over the budget" in pick.lines()[-1]  # said, not refused
+
+
+def test_part_1_that_does_not_fit_is_reported_because_blocks_cannot_lower_it(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    pick = budget.pick(2_875_192, 4.0, plan=plan)
+    assert pick.blocks is not None and not pick.fits and pick.setting == "part 1"
+    assert any("part 1 alone takes" in n and "shadow pricing" in n for n in pick.notes)
+
+
+def test_blocks_are_not_picked_when_part_1_makes_the_tours(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp", late=True))
+    assert plan.made
+    pick = budget.pick(2_875_192, 16.0, plan=plan)
+    assert pick.blocks is None and any("would not lower the peak" in n for n in pick.notes)
+
+
+def test_a_project_blocks_cannot_run_is_run_in_one_piece_with_the_reason(tmp_path):
+    from citydata import copy_loop
+
+    plan = plan_of(copy_loop(tmp_path / "city"))
+    pick = budget.pick(2_875_192, 16.0, plan=plan)
+    assert pick.blocks is None and any("demand_supply" in n for n in pick.notes)
+
+
+def test_no_block_is_smaller_than_the_least_worth_having(tmp_path):
+    plan = plan_of(city_project(tmp_path))
+    pick = budget.pick(3_000, 0.5, plan=plan)
+    assert pick.blocks is None or pick.blocks <= 3  # 3,000 households: three blocks at the most
+
+
+# ------------------------------------------------------------------ counting the households
+def project_with(tmp_path, inputs: str):
+    (tmp_path / "project.yaml").write_text(f"name: p\npackages: [travel]\ninputs:\n  households:\n{inputs}\n")
+    return ProjectDecl.load(tmp_path)
+
+
+def test_households_are_counted_from_the_file_without_loading_it(tmp_path):
+    pl.DataFrame({"hh_id": range(1000)}).write_csv(tmp_path / "households.csv")
+    assert budget.count_households(project_with(tmp_path, "    file: households.csv"), {}) == 1000
+    pl.DataFrame({"hh_id": range(500)}).write_parquet(tmp_path / "households.parquet")
+    assert budget.count_households(project_with(tmp_path, "    file: households"), {}) == 500
+
+
+def test_a_sample_is_counted(tmp_path):
+    pl.DataFrame({"hh_id": range(1000)}).write_csv(tmp_path / "households.csv")
+    file = "    file: households.csv\n"
+    assert budget.count_households(project_with(tmp_path, file + "    sample: 10%"), {}) == 100
+    assert budget.count_households(project_with(tmp_path, file + "    sample: 250"), {}) == 250
+    assert budget.count_households(project_with(tmp_path, file + "    sample: 5000"), {}) == 1000
+    assert budget.count_households(project_with(tmp_path, file + "    sample: '{n}'"), {"n": 40}) == 40
+
+
+def test_households_are_not_counted_when_the_project_does_not_say(tmp_path):
+    assert budget.count_households(ProjectDecl.load(city_project(tmp_path)), {}) is None  # data: makes them
+    assert budget.count_households(project_with(tmp_path, "    file: nowhere.csv"), {}) is None
+    assert budget.count_households(project_with(tmp_path, "    python: adapt.py:households"), {}) is None
+
+
+# ------------------------------------------------------------------ after the run
+def test_the_report_sets_each_part_against_its_estimate_and_names_the_figure_to_use(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    pick = budget.pick(100_000, 0.8, plan=plan)
+    assert pick.blocks is not None
+    lines = budget.report(pick, {"part 1": 0.9, "part 2": 0.7, "part 3": 0.6}, [0.5, 0.7], [20_000, 20_000])
+    said = "\n".join(lines)
+    assert "part 1 0.90 GB (" in said and "set by part 1" in said
+    assert "busiest block took 0.70 GB for 20,000 households" in said and "12.5 KB per household" in said
+    assert budget.report(None, {"part 1": None, "part 2": None}, [], []) == []
+
+
+# ------------------------------------------------------------------ the command
+def fake_blocks(monkeypatch):
+    """`blocks.run` stands in for the three parts: what it was asked for, and what a run says after."""
+    asked = []
+
+    def run(root, packages, plan, nblocks, at_once, **kw):
+        asked.append((nblocks, at_once))
+        return blocks.Outcome(
+            nblocks, at_once, 0, {"part 1": 0.5, "part 2": 0.6, "part 3": 0.4}, {"households": 0, "share": 0.0}, "x",
+            kw["out"], {}, 100_000, [0.6] * nblocks, [100_000 // nblocks] * nblocks,
+        )  # fmt: skip
+
+    monkeypatch.setattr(blocks, "run", run)
+    return asked
+
+
+def test_memory_picks_the_blocks_and_the_report_follows_the_run(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
+    asked = fake_blocks(monkeypatch)
+    assert main(["run", str(project), "--memory", "16", "--no-compile", "-q"]) == 0
+    said = capsys.readouterr().out
+    assert asked and asked[0][0] > 1
+    assert "memory: 16.0 GB (asked for)" in said and f"in {asked[0][0]} blocks" in said
+    assert "peak memory by part (real, estimated)" in said and "busiest block took" in said
+
+
+def test_blocks_given_override_the_pick_and_the_budget_is_default_half_the_machine(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
+    monkeypatch.setattr(budget, "default_budget_gb", lambda: 16.0)
+    asked = fake_blocks(monkeypatch)
+    assert main(["run", str(project), "--blocks", "3", "--at-once", "2", "--no-compile", "-q"]) == 0
+    assert asked == [(3, 2)]
+    assert main(["run", str(project), "--no-compile", "-q"]) == 0  # no flags: half the machine's memory
+    said = capsys.readouterr().out
+    assert len(asked) == 2 and asked[1][0] > 1 and "half of this machine's memory" in said
+
+
+def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_one_piece(
+    tmp_path, monkeypatch, capsys
+):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "memory: 8\n")
+    assert ProjectDecl.load(project).memory_gb == 8.0
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
+    asked = fake_blocks(monkeypatch)
+    assert main(["run", str(project), "--no-compile", "-q", "--no-save"]) == 0
+    said = capsys.readouterr().out
+    assert asked == [] and "memory: 8.0 GB asked for; 3,000 households fit in one piece" in said
+
+
+def test_a_budget_that_cannot_be_read_or_that_goes_with_workers_stops_the_command(tmp_path, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    assert main(["run", str(project), "--memory", "lots"]) == 1
+    assert "memory: is GB of memory" in capsys.readouterr().out
+    assert main(["run", str(project), "--memory", "8", "--workers", "2"]) == 1
+    assert "--workers cannot go with --memory" in capsys.readouterr().out
+
+
+def test_lint_blocks_says_what_the_budget_would_pick(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "memory: 16\n")
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
+    assert main(["lint", str(project), "--blocks"]) == 0
+    said = capsys.readouterr().out
+    assert "memory: 16.0 GB (asked for); 2,875,192 households" in said and "blocks of about" in said
+
+
+@pytest.mark.slow
+def test_a_budget_that_asks_for_blocks_runs_them_for_real_and_reports_the_peaks(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
+    assert main(["run", str(project), "--memory", "0.9", "--blocks", "2", "-q", "--no-compile"]) == 0
+    said = capsys.readouterr().out
+    assert "in 2 blocks, 1 at once" in said
+    assert "peak memory by part (real, estimated): part 1" in said and "the peak," in said
+    assert (project / "runs" / "base" / "note.txt").exists()
