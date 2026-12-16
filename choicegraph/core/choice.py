@@ -650,7 +650,7 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
         / k
     )
     per = 8 * (held + probe.J * _WORKING_COPIES)
-    return max(int(mb * 2**20) // per, 1)
+    return max(int(mb * 2**20 // per), 1)
 
 
 def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator[pl.DataFrame]:
