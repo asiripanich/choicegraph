@@ -406,17 +406,7 @@ def _describe(
         if pkg is not None:
             _check_summaries(g, decl, pkg, made)
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
-        for table, columns in pdecl.outputs.tables.items():
-            if table not in decl.entities:
-                g.problems.append(f"project.yaml: outputs.tables: {table!r} is not a declared table")
-                continue
-            known = _known(decl, table) | made.get(table, set()) | made.get("*", set())
-            for col in columns or ():
-                if col not in known:
-                    g.problems.append(
-                        f"project.yaml: outputs.tables.{table}: no column {col!r}; {table} does not declare it "
-                        f"and no step makes it"
-                    )
+        g.problems += _step_problems(decl, names, made)
     for m in decl.measures.values():
         if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
             g.problems.append(f"measure {m.qualified}: no step of {m.package} publishes it")
@@ -498,6 +488,25 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[str]:
 
 
 _LOCATED = re.compile(r"(\S+\.(ya?ml|csv|py)(:\d+)?): ")
+
+
+def _step_problems(decl, names: list[str], made: dict[str, set[str]]) -> list[str]:
+    """What the extension steps of the run say about the names in their settings (find_step(...).check)."""
+    from .extensions import find_step
+
+    found: list[str] = []
+    for n in names:
+        pkg = decl.packages.get(n)
+        for step in pkg.steps if pkg is not None else ():
+            ext = find_step(step.options["use"]) if step.kind == "python" and "use" in step.options else None
+            if ext is None or ext.check is None:
+                continue
+
+            def known(table: str) -> set[str]:
+                return _known(decl, table) | made.get(table, set()) | made.get("*", set())
+
+            found += [f"{step.package}.{step.label}: {p}" for p in ext.check(step.options["with"], decl, known, None)]
+    return found
 
 
 def _at_step(problem: str, decl: Declarations, names) -> str:

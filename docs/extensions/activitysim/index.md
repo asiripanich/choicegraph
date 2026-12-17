@@ -107,6 +107,7 @@ the tour frequency alternatives. Specs choose among a table with
 | [School escorting](school-escorting.md) | the three escorting choices and the tours and trips they make |
 | [Tours](tours.md) | mandatory tour scheduling, cross-border tours and joint tours |
 | [Stops and trips](stops-and-trips.md) | stop frequency, trip purpose, destination, scheduling and mode |
+| [Final tables](final-tables.md) | the step that writes ActivitySim's final_households, final_persons, final_tours and final_trips |
 | [Kinds](kinds.md) | the options of each kind the extension's models run on |
 
 ```{toctree}
@@ -118,5 +119,6 @@ vehicles
 school-escorting
 tours
 stops-and-trips
+final-tables
 kinds
 ```

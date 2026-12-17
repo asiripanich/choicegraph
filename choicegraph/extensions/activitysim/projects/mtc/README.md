@@ -26,6 +26,12 @@ Two steps are ActivitySim's write_trip_matrices: trips by mode and
 period in `matrices/trips_<period>.omx` under the run's folder (`choicegraph run
 ... --out runs/base` keeps it), with `trip_matrices.yaml` naming the matrices.
 
+The last step is ActivitySim's write_tables (`use: activitysim.write_tables`): `final_households`, `final_persons`,
+`final_tours`, `final_trips`, `final_joint_tour_participants`, `final_land_use` and `final_accessibility` in
+`results/tables/`, with ActivitySim's column names and order (`final_tables.yaml`; links are written `<link>_id`).
+Left out: `sample_rate`, `tdd`, `destination_logsum` and the tours' `origin`. The run writes them only because the step is
+in its `run:`: drop the step to write none. docs/extensions/activitysim/final-tables.md has the rest.
+
 `summaries.yaml` is ActivitySim's summarize: the same 24 outputs, under the same
 names, in `summaries/<name>.csv` under the run's folder. ActivitySim's own
 expressions, applied to one run's trips, give the same numbers.

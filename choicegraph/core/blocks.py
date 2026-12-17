@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from .choice import EntityChoice, load_model
 from .decl import OD_MATRICES, StepDecl, step_model
-from .extensions import find_kind
+from .extensions import find_kind, joins_parts
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .team import BlockTeam, Job, TeamError, threads_for
@@ -218,6 +218,11 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     writes_od: dict[str, Planned] = {}  # od_matrices NAME -> the step that sums it
     for k, ((pkg, i), planned) in enumerate(zip(order, plan.steps)):
         step = pkg.steps[i]
+        if (joins := joins_parts(step)) and planned.stage == TOGETHER:
+            plan.problems.append(
+                f"--blocks: {planned} writes each household's rows, but households meet in {plan.steps[last]} after it, "
+                "so it would run once on every household together and leave nothing for the blocks; put it last"
+            )
         if planned.stage == TOGETHER:
             continue
         loop = run.loop_of(k)
@@ -234,6 +239,8 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
             planned.why = f"{OD_WHY} in part 3"
             if loop is not None:
                 planned.why = f"{OD_WHY} once a pass"
+        elif joins:
+            planned.why = "each block writes its own households' files and part 3 puts them together"
         elif step.kind == "python":
             c = project.contract(step)
             reads_split = sorted(t for t in c.reads if t in partitioned)

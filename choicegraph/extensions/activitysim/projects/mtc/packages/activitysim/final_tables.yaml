@@ -1,0 +1,211 @@
+# ActivitySim's final_* tables, in its column names and order (output_tables in its settings.yaml).
+# A link is written as <link>_id; `rest: true` adds the columns choicegraph keeps that ActivitySim does not.
+households:
+  file: final_households
+  columns:
+    - income
+    - hhsize
+    - HHT
+    - auto_ownership
+    - num_workers
+    - income_in_thousands
+    - income_segment
+    - median_value_of_time
+    - hh_value_of_time
+    - num_non_workers
+    - num_drivers
+    - num_adults
+    - num_children
+    - num_young_children
+    - num_children_5_to_15
+    - num_children_16_to_17
+    - num_college_age
+    - num_young_adults
+    - non_family
+    - family
+    - home_is_urban
+    - home_is_rural
+    - hh_work_auto_savings_ratio
+    - num_under16_not_at_school
+    - num_travel_active
+    - num_travel_active_adults
+    - num_travel_active_preschoolers
+    - num_travel_active_children
+    - num_travel_active_non_preschoolers
+    - participates_in_jtf_model
+    - joint_tour_frequency
+    - num_hh_joint_tours
+    - household_id
+    - home_zone
+  rest: true
+persons:
+  file: final_persons
+  columns:
+    - household
+    - age
+    - PNUM
+    - sex
+    - pemploy
+    - pstudent
+    - ptype
+    - age_16_to_19
+    - age_16_p
+    - adult
+    - male
+    - female
+    - has_non_worker
+    - has_retiree
+    - has_preschool_kid
+    - has_driving_kid
+    - has_school_kid
+    - has_full_time
+    - has_part_time
+    - has_university
+    - student_is_employed
+    - nonstudent_to_school
+    - is_student
+    - is_gradeschool
+    - is_highschool
+    - is_university
+    - school_segment
+    - is_worker
+    - value_of_time
+    - {school_location_logsum: logsum(school_location)}
+    - distance_to_school
+    - roundtrip_auto_time_to_school
+    - {workplace_location_logsum: logsum(workplace_location)}
+    - distance_to_work
+    - workplace_in_cbd
+    - work_zone_area_type
+    - roundtrip_auto_time_to_work
+    - work_auto_savings
+    - work_auto_savings_ratio
+    - free_parking_at_work
+    - cdap_activity
+    - travel_active
+    - under16_not_at_school
+    - has_preschool_kid_at_home
+    - has_school_kid_at_home
+    - mandatory_tour_frequency
+    - work_and_school_and_worker
+    - work_and_school_and_student
+    - num_mand
+    - num_work_tours
+    - num_joint_tours
+    - non_mandatory_tour_frequency
+    - num_non_mand
+    - num_escort_tours
+    - num_eatout_tours
+    - num_shop_tours
+    - num_maint_tours
+    - num_discr_tours
+    - num_social_tours
+    - num_non_escort_tours
+    - person_id
+    - home_zone_id
+    - school_zone_id
+    - workplace_zone_id
+  rest: true
+tours:
+  file: final_tours
+  columns:
+    - person
+    - tour_type
+    - tour_type_count
+    - tour_type_num
+    - tour_num
+    - tour_count
+    - tour_category
+    - number_of_participants
+    - {household_id: person.household}
+    - start
+    - end
+    - duration
+    - composition
+    - tour_mode
+    - {mode_choice_logsum: "logsum(tour_mode_choice, atwork_subtour_mode_choice)"}
+    - atwork_subtour_frequency
+    - parent_tour
+    - stop_frequency
+    - primary_purpose
+    - tour_id
+    - {destination: destination}
+  rest: true
+trips:
+  file: final_trips
+  columns:
+    - person
+    - {household_id: person.household}
+    - primary_purpose
+    - trip_num
+    - outbound
+    - trip_count
+    - tour
+    - purpose
+    - depart
+    - trip_mode
+    - {mode_choice_logsum: logsum(trip_mode_choice)}
+    - trip_id
+    - {origin: origin}
+    - {destination: destination}
+  rest: true
+joint_tour_participants:
+  table: tour_participants
+  file: final_joint_tour_participants
+  columns:
+    - tour
+    - {household_id: person.household}
+    - person
+    - participant_num
+    - participant_id
+  rest: false
+land_use:
+  table: zones
+  file: final_land_use
+  columns:
+    - DISTRICT
+    - SD
+    - county_id
+    - TOTHH
+    - TOTPOP
+    - TOTACRE
+    - RESACRE
+    - CIACRE
+    - TOTEMP
+    - AGE0519
+    - RETEMPN
+    - FPSEMPN
+    - HEREMPN
+    - OTHEMPN
+    - AGREMPN
+    - MWTEMPN
+    - PRKCST
+    - OPRKCST
+    - area_type
+    - HSENROLL
+    - COLLFTE
+    - COLLPTE
+    - TOPOLOGY
+    - TERMINAL
+    - household_density
+    - employment_density
+    - density_index
+    - is_cbd
+    - zone_id
+  rest: false
+accessibility:
+  table: zones
+  file: final_accessibility
+  columns:
+    - auPkRetail
+    - auPkTotal
+    - auOpRetail
+    - auOpTotal
+    - trPkRetail
+    - trPkTotal
+    - trOpRetail
+    - trOpTotal
+    - nmRetail
+    - nmTotal
+    - zone_id
+  rest: false

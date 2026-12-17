@@ -74,7 +74,8 @@ and a package's step names one as ``<extension>.<step>`` with its settings under
 
 `options(with, find, where)` checks the settings and loads the files they name (`find` looks a
 file up in the package), `reads(options)` and `writes(options)` say what the step touches,
-as a python step's reads: and writes: do. The step then runs as a python step.
+as a python step's reads: and writes: do. The step then runs as a python step. A step that writes
+a file for each block's households gives `join` too (see ExtensionStep).
 
 Extension models
 ----------------
@@ -187,13 +188,27 @@ class ExtensionStep:
     """A step an extension ships: `run(step)` takes the step context. `options(with, find, where)`
     returns the step's checked settings, with the files they name loaded (`find(rel)` looks a
     file up in the package, None when it has none); `reads(options)` and `writes(options)` return
-    what a python step lists under reads: and writes:, from those settings."""
+    what a python step lists under reads: and writes:, from those settings.
+
+    A step that writes files for the households it runs on (the tables of a run) gives `join`: a run in blocks then
+    runs the step in every block, on that block's households, and part 3 calls
+    `join(options, parts, folder, partitioned)` with the blocks' save folders in block order, the run's
+    folder and the tables that blocks divide, so the blocks' files become the run's. `check(options, decl, known,
+    models)` returns what lint reports about the names in the settings (known(table): the columns the table has)."""
 
     run: Callable[[Any], None]
     options: Callable[[dict[str, Any], Callable[[str], Path | None], str], dict[str, Any]]
     reads: Callable[[dict[str, Any]], list[str]]
     writes: Callable[[dict[str, Any]], list[str]]
     description: str = ""
+    join: Callable[..., None] | None = None
+    check: Callable[..., list[str]] | None = None
+
+
+def joins_parts(step: Any) -> bool:
+    """Whether the step is an extension's that runs in every block and leaves files for part 3 to join."""
+    found = find_step(step.options["use"]) if step.kind == "python" and "use" in step.options else None
+    return found is not None and found.join is not None
 
 
 def installed() -> dict[str, Path]:
