@@ -249,6 +249,7 @@ models:
   trip_purpose:
     probabilities:
       file: PROBS_SPEC
+      default: trip_purpose_probs.csv
       match: [primary_purpose, outbound, person_type]
       between: {start: [depart_range_start, depart_range_end]}
   accessibility:
@@ -266,6 +267,7 @@ models:
   trip_scheduling:
     probabilities:
       file: PROBS_SPEC
+      default: trip_scheduling_probs.csv
       match: [primary_purpose, outbound, tour_hour, trip_num]
       prepare: {tour_hour: "where(outbound, tour.start, tour.end)"}   # ActivitySim: the tour's start going out, its end coming back
       with: {first_hour: DEPART_ALT_BASE, max_iterations: MAX_ITERATIONS}

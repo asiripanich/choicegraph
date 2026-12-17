@@ -28,6 +28,9 @@ class Tables:
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     agg_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> counts a model's preprocessor adds
     alt_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # alternatives table -> columns models need
+    open: set[str] = field(default_factory=set)  # input tables with no keep_columns in settings: any column may be read
+    aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
+    discovered: dict[str, list[str]] = field(default_factory=dict)  # table -> columns an expression read from those
 
     def table_of(self, column: str) -> str | None:
         return next((t for t, cols in self.columns.items() if column in cols), None)
@@ -77,8 +80,12 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         out.inputs[table] = decl
         key = rename.get(index, index) if index else KEYS.get(table)
         keep = [rename.get(str(c), str(c)) for c in entry.get("keep_columns") or []]
+        if not keep:  # no list of columns: the ones the settings rename are the ones they name
+            keep = [str(b) for b in rename.values() if b != index and b != rename.get(index)]
         out.columns[table] = [c for c in dict.fromkeys([key, *keep]) if c]
         out.input_columns[table] = set(out.columns[table])
+        if not entry.get("keep_columns"):
+            out.open.add(table)  # no keep_columns: every column of the file is there
         for column, how in (entry.get("recode_columns") or {}).items():
             report.notes.append(
                 f"{table}.{column}: recode_columns {how!r} is not applied; the ids are read as they are in the file"
