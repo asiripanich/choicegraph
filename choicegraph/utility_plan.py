@@ -73,7 +73,7 @@ from .logsum_plan import (
     coefficient_rows,
     period_sets,
 )
-from .spec import ALT, PARAM, VIA_NS, ChoiceModel, Ref
+from .spec import ALT, PARAM, VIA_NS, ChoiceModel, Ref, split_period
 
 ALT_KIND = "alt"  # the kind and the tag of a value per row of the alternatives table
 TABLE_KIND = "table"  # the tag of a value read from a table of (distinct row values) by (table rows)
@@ -264,7 +264,8 @@ class _UtilityPlanner(_Values):
         assert isinstance(node.value, ast.Name)
         template = self._leg_of(node.value.id)
         assert template is not None
-        leg = Leg(node.attr, template.frm, template.to, template.period, template.partial)
+        name, pinned = split_period(node.attr)
+        leg = Leg(name, template.frm, template.to, template.period, template.partial, pinned)
         if leg not in self._leg:
             self._leg[leg] = len(self.plan.legs)
             self.plan.legs.append(leg)
@@ -290,7 +291,10 @@ class _UtilityPlanner(_Values):
         if plan.available is not None:
             plan.available = _tabulate(plan.available, tables)
         plan.tables = list(tables)
-        if any(leg.period == "back_period" for leg in plan.legs) and spec.od.get("back_period") is None:
+        if (
+            any(leg.period == "back_period" and not leg.pinned for leg in plan.legs)
+            and spec.od.get("back_period") is None
+        ):
             raise NotPlanned("a return leg needs od.back_period")
         plan.index_refs = _index_refs(spec, plan.coefs)
         plan.param_slots = self._param_slots()

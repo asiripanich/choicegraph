@@ -635,7 +635,7 @@ def _add_step(
         measures = [m.measure for m in model.measures]
         t.read("measures", [m.measure for m in model.measures + list(model.match.measures if model.match else ())])
         refs = spec.requires()
-        t.read("skims", [r.name for r in refs if r.ns in SKIM_NS])
+        t.read("skims", [r.skim for r in refs if r.ns in SKIM_NS])
     else:
         spec = model
         chooser, alts = model.choosers, model.alternatives_from
@@ -1127,7 +1127,7 @@ def _check_named_refs(g, decl, t: Touched, where, model: ChoiceModel, refs, made
     for r in sorted(refs, key=lambda r: (r.ns, r.name)):
         entity = _ns_entity(model, r.ns, aliases, decl)
         if entity is None and r.ns in SKIM_NS:
-            t.read("skims", [r.name])
+            t.read("skims", [r.skim])
         if entity is None or entity not in decl.entities:
             continue
         t.read(entity, [r.name])

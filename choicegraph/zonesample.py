@@ -59,7 +59,7 @@ def split(spec: ChoiceModel, skims: TwoZoneSkims) -> Split | str:
     def side(expr: Expr) -> str | None:
         large = [r for r in expr.refs if r.ns in SKIM_NS]
         small = [r for r in expr.refs if r.ns in _PLACE]
-        pairs = [r for r in large if r.name in skims.small.pairs]
+        pairs = [r for r in large if r.skim in skims.small.pairs]
         if pairs:
             return f"{pairs[0]} is a skim between pairs of small zones"
         if large and small:
