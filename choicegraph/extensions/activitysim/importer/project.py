@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from . import annotate
+from . import annotate, location
 from . import spec as imp
 from .configs import Configs
 from .report import ModelLine, Report
@@ -145,9 +145,10 @@ def import_model(
             skipped += result.skipped
             step.rows += result.rows
             step.unconverted += len(result.skipped)
-    try:
-        got = imp.import_spec(
-            spec_csv,
+
+    def run(csv: Path) -> imp.Imported:
+        return imp.import_spec(
+            csv,
             coefs,
             model=model,
             unit=unit,
@@ -156,9 +157,60 @@ def import_model(
             nests=yml.get("NESTS"),
             template=template,
             segment=over.get("segment"),
-            header=f"from ActivitySim's {spec_csv.name}",
+            header=f"from ActivitySim's {csv.name}",
         )
+
+    try:
+        got = run(spec_csv)
+        sample = None
+        sample_csv = cfgs.path(yml.get("SAMPLE_SPEC"))
+        if over.get("destination") is not None and sample_csv is not None:
+            sample = run(sample_csv)
     except (imp.ImportError_, NotImplementedError, KeyError, ValueError, TypeError) as exc:
+        _stub(folder / f"{model}.yaml", model, unit, f"{exc}")
+        step.note = f"not imported: {exc}"
+        return step
+    try:
+        if over.get("destination") is not None:
+            selector = yml.get("SIZE_TERM_SELECTOR") or yml.get("MODEL_SELECTOR")
+            top = location.top_keys(yml, cfgs, unit=unit, model=model)
+            report.notes += location.destination(got, yml, cfgs, unit=unit, selector=selector, model=model)
+            got.yaml = _insert_after(got.yaml, "unit", top)
+            if unit in ("persons", "tours"):
+                ids = {str(k): str(v) for k, v in (yml.get("SEGMENT_IDS") or {}).items()}
+                spec = over["destination"]
+                owner = "household" if unit == "persons" else "person.household"
+                own = tables.columns.get("households", [])
+                extra = {
+                    c: f"{owner}.{c}_input" if f"{c}_input" in own else f"{owner}.{c}"
+                    for c in spec.get("household", [])
+                    if c in own or f"{c}_input" in own
+                }
+                if unit == "tours":
+                    extra.update(
+                        {c: f"person.{c}" for c in spec.get("person", []) if c in tables.columns.get("persons", [])}
+                    )
+                segment = yml.get("CHOOSER_SEGMENT_COLUMN_NAME")
+                block, inputs = location.chooser_block(
+                    yml, cfgs, spec.get("chooser") or {}, extra, segment, ids, unit=unit
+                )
+                prepare = {**block, **prepare}
+                if unit == "persons" and segment and segment not in tables.columns.get("persons", []):
+                    if segment in own:  # a column of the household, as persons_merged has it
+                        prepare = {segment: f"household.{segment}", **prepare}
+                if inputs:
+                    got.yaml = _insert_after(
+                        got.yaml, "logsums", {"logsum_inputs": {next(iter(top["logsums"])): inputs}}
+                    )
+            if sample is not None:
+                sample_top = {k: v for k, v in top.items() if k in ("alternatives_from", "od")}
+                report.notes += location.destination(sample, yml, cfgs, unit=unit, selector=selector, model=model)
+                sample.yaml = _insert_after(sample.yaml, "unit", sample_top)
+                sample.yaml["model"] = f"{model}_sample"
+                sample.yaml.pop("not_imported", None)
+                sample.yaml["coefficients"] = f"{model}.csv"
+                (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
+    except imp.ImportError_ as exc:
         _stub(folder / f"{model}.yaml", model, unit, f"{exc}")
         step.note = f"not imported: {exc}"
         return step
