@@ -548,6 +548,19 @@ class ModelCall:
         step's chunk_mb, or the model computes utilities for every zone in chunks, or reads other models,
         nothing is kept and the new call binds afresh."""
         new, table = coef_edit.edit(self.compiled, changes)
+        return self._again(new, coef_edit.changed_names(self.compiled.coefficients, table))
+
+    def with_constants(self, changes: dict) -> ModelCall:
+        """The same call with other values for some of the project's constants, `m.with_constants({"costPerMile":
+        25})`: a number, or a table (`{1: 5.5, 2: 9.5}`) for a constant that is one. A name the project does not
+        have is an error that names the closest one, and so is a number for a table. No kernel is compiled
+        again, and utilities are computed again as `with_coefficients` does: only what reads a changed constant."""
+        new = self.compiled.with_constants(changes)
+        return self._again(new, coef_edit.changed_names(self.compiled.constants, new.constants))
+
+    def _again(self, new: CompiledModel, changed: set[str]) -> ModelCall:
+        """This call with `new` in place of its compiled model, and what it computed kept where it does not
+        read a parameter in `changed`."""
         out = ModelCall(self.project, self.package, self.step, self.spec, new, self.entity, self.shadow)
         if self._streamed or self._replayed:  # bound in chunks or rounds: computed afresh, with nothing kept
             return out
@@ -556,7 +569,7 @@ class ModelCall:
         budget = self.project.step_chunk_mb(self.step)
         if shape(new) == shape(self.compiled) and not (budget and old.kept_mb > budget):
             try:
-                now = old.recomputed(new, coef_edit.changed_names(self.compiled.coefficients, table))
+                now = old.recomputed(new, changed)
             except SpecError:
                 now = None  # a destination model, a choice among entities or one with sub-models: bind again
         if now is not None:

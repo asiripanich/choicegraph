@@ -30,7 +30,7 @@ import polars as pl
 
 from ..expressions import apply_polars, function_names
 from ..narrow import wide_type
-from ..spec import SpecError
+from ..spec import CONSTANT, SpecError
 
 _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
@@ -73,6 +73,9 @@ def parse(source: str, where: str = "") -> ast.AST:
         elif isinstance(node, ast.Attribute):
             if not isinstance(node.value, (ast.Name, ast.Attribute)):
                 raise SpecError(f"{where}: {ast.unparse(node)!r} is not a column or link path")
+        elif isinstance(node, ast.Subscript):
+            if not _is_constant(node.value) or isinstance(node.slice, ast.Tuple):
+                raise SpecError(f"{where}: only a constant table can be indexed, c.name[column]: {text!r}")
         elif not isinstance(
             node,
             (
@@ -92,6 +95,73 @@ def parse(source: str, where: str = "") -> ast.AST:
         ):
             raise SpecError(f"{where}: '{type(node).__name__}' is not allowed: {text!r}")
     return tree
+
+
+def _is_constant(node: ast.AST) -> bool:
+    """c.name: a named constant of the project (constants.yaml), not a column or a link path."""
+    return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == CONSTANT
+
+
+@functools.lru_cache(maxsize=None)
+def _constants_read(tree: ast.AST) -> frozenset[str]:
+    return frozenset(n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and _is_constant(n))
+
+
+def constants_read(tree: ast.AST) -> set[str]:
+    """The names of the constants (c.name) an expression reads."""
+    return set(_constants_read(tree))
+
+
+# the constants c.name reads when an expression is turned into Polars: the project's, set by `use` when a project
+# opens (a plain module value, not a context variable: threads that evaluate chunks must see it too)
+_CONSTANTS = None
+
+
+def use(constants) -> None:
+    """The constants (`core.constants.Constants`) that expressions evaluated from now on read as c.name."""
+    global _CONSTANTS
+    _CONSTANTS = constants
+
+
+def _constant_expr(node: ast.AST, go) -> pl.Expr:
+    """c.name as a literal, or c.name[column] as a lookup of the column's code in the table."""
+    leaf = node.value if isinstance(node, ast.Subscript) else node
+    name = cast(ast.Attribute, leaf).attr
+    shown = ast.unparse(node)
+    constants = _CONSTANTS
+    if constants is None or name not in constants.values:
+        near = "" if constants is None else constants.near(name)
+        raise SpecError(f"{shown}: constants.yaml has no {name!r}{near}")
+    value = constants.values[name]
+    if isinstance(node, ast.Subscript):
+        if not isinstance(value, dict):
+            raise SpecError(f"{shown}: c.{name} is one number; read it as c.{name}")
+        return go(node.slice).map_batches(_lookup_table(f"c.{name}", value), return_dtype=_table_type(value))
+    if isinstance(value, dict):
+        raise SpecError(f"{shown}: c.{name} is a table by code; read one with c.{name}[column]")
+    return pl.lit(value)
+
+
+def _table_type(table: dict) -> pl.DataType:
+    return pl.Int64() if all(isinstance(v, int) for v in table.values()) else pl.Float64()
+
+
+def _lookup_table(shown: str, table: dict):
+    """A batch function: each key's value in `table`; a null key gives null, a key with no value is an error."""
+
+    def look(keys: pl.Series) -> pl.Series:
+        if keys.dtype.is_float():
+            whole = keys.drop_nulls()
+            if (whole == whole.round()).all():
+                keys = keys.cast(pl.Int64)
+        text = keys.cast(pl.String)
+        out = text.replace_strict(table, default=None, return_dtype=_table_type(table))
+        gone = text.filter(out.is_null() & text.is_not_null()).unique()
+        if gone.len():
+            raise SpecError(f"{shown}[{gone[0]}]: constants.yaml has no value for the key {gone[0]!r}; add it")
+        return out
+
+    return look
 
 
 # What an expression reads is asked of the same (shared, never changed) trees many times: for every chunk of every
@@ -156,7 +226,8 @@ def _paths(tree: ast.AST) -> frozenset[str]:
     inner = set(_inside_aggregates(tree))
     for n in ast.walk(tree):
         if isinstance(n, ast.Attribute) and id(n) not in inner:
-            out.add(ast.unparse(n))
+            if not _is_constant(n):  # c.name is a constant, not a link path
+                out.add(ast.unparse(n))
             inner |= {id(c) for c in ast.walk(n.value)}
     return frozenset(out)
 
@@ -229,6 +300,8 @@ def to_polars(tree: ast.AST, skims=None, schema: Mapping[str, pl.DataType] | Non
             return pl.lit(n.value)
         if isinstance(n, ast.Name):
             return column(n.id)
+        if _is_constant(n) or (isinstance(n, ast.Subscript) and _is_constant(n.value)):
+            return _constant_expr(n, go)
         if isinstance(n, ast.Attribute):
             return column(ast.unparse(n))  # link path, materialised by the store
         if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):

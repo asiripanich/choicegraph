@@ -95,7 +95,7 @@ extends activitysim/mtc: .../extensions/activitysim/projects/mtc
 
 Prints each key of project.yaml as it resolves over the projects it
 [extends](concepts/packages.md#extending-another-project), each option and each `inputs:` entry on its own
-row, and the file the value came from: the project's own project.yaml, a parent (named as
+row, each [constant](models/inputs.md#constants) as `constants.<name>`, and the file the value came from: the project's own project.yaml, a parent (named as
 `extends:` names it), `local.yaml`, `--option` (give them as for `run`), or `(default)`. It loads no
 data and runs nothing. A `--scenario` goes here once scenario files exist.
 
@@ -323,7 +323,7 @@ The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `console.txt` (what
 
 `outputs/` holds the files you open in other tools and is always kept: a folder for each package that writes some (`outputs/activitysim/` has the final tables, the trip matrices and `summaries/`; `outputs/aequilibrae/` has the road assignment), then the loop's record (`loop.parquet`) and the skipped households at its top. `state/` holds what choicegraph reads back (the world, the choice log, the loop's skim versions, shadow prices and checkpoints): `explain`, `Project.load`, `cg.model` and `--from` need it, and deleting it leaves every result.
 
-`config/` is a copy of what the run was made from: `project.yaml`, the input adapter and the project's own `packages/` (not `local.yaml`, whose options are in `run.json`, and not extensions that ship with choicegraph, whose version `run.json` records). `Project.load(run)`, `explain` and `cg.model` read the specs and coefficients from it, so editing the project later never changes what an old run says, and a run folder that is zipped and moved still opens: outputs and config always, `explain` when `state/` is included, `cg.model` when the skim store is reachable (`choicegraph.load(run, project=PATH)` names the project folder the inputs are read from when run.json's is not there). A checkpoint has no `config/`: it is read against the live project, which is how `--from` notices an edit.
+`config/` is a copy of what the run was made from: `project.yaml`, `constants.yaml` (the constants resolved over the projects it extends), the input adapter and the project's own `packages/` (not `local.yaml`, whose options are in `run.json`, and not extensions that ship with choicegraph, whose version `run.json` records). `Project.load(run)`, `explain` and `cg.model` read the specs and coefficients from it, so editing the project later never changes what an old run says, and a run folder that is zipped and moved still opens: outputs and config always, `explain` when `state/` is included, `cg.model` when the skim store is reachable (`choicegraph.load(run, project=PATH)` names the project folder the inputs are read from when run.json's is not there). A checkpoint has no `config/`: it is read against the live project, which is how `--from` notices an edit.
 
 `run.json` is written when the run starts (`status: running`, the process and the time) and again when it ends:
 `finished`, `failed` (with the message) or `stopped` (Ctrl-C), with the time it took, its peak memory, the seed,
@@ -496,13 +496,13 @@ that reads each first. Without `--out` the text goes to the terminal.
 
 ```console
 $ choicegraph schema examples/mtc_loop --vscode
-wrote 6 schemas to examples/mtc_loop/.choicegraph/schemas
+wrote 7 schemas to examples/mtc_loop/.choicegraph/schemas
 set yaml.schemas in examples/mtc_loop/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
 `--out FOLDER`): `project.yaml`, `package.yaml`, `entities.yaml`,
-`summaries.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
+`summaries.yaml`, `constants.yaml`, model specs, and an extension's `models.yaml`. With `--vscode` it also adds the files to VS Code's
 `yaml.schemas` setting (for the YAML extension), keeping the settings already there;
 without it, it prints the setting to paste. VS Code then flags unknown keys and wrong
 shapes as you type, completes key names, and shows each key's description on hover.

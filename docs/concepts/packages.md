@@ -100,7 +100,7 @@ options: {links: inputs/network/links.parquet}   # the starter's options stay; t
 ```
 
 A parent may extend another, a cycle is an error, and there is one parent, not a stack of
-folders named on the command line. Two things come from the parents:
+folders named on the command line. Three things come from the parents:
 
 - **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
   and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
@@ -113,12 +113,15 @@ folders named on the command line. Two things come from the parents:
   column two files declare must say the same in both. So a project adds its region's columns to the
   tables of the extension's `entities.yaml` (as the starters do in `packages/activitysim/entities.yaml`)
   without copying the extension's file. `lint` lists the columns a file adds.
+- **constants.yaml.** Every project's file in the chain is used, and a name the child writes
+  replaces the parent's value for that name (the nearest project wins, name by name). A child
+  changes `c.costPerMile` by writing that one line, and a scenario is a child that does so.
 
 Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
 the project replaces and the files it adds, and say when a file is the same as the one it
 replaces ("delete it"). `choicegraph config PROJECT` prints every resolved value with the
 project.yaml (or local.yaml, or `--option`) it came from, without running anything. A saved
-run's `config/` holds the resolved project.yaml (no `extends:`) and each package file as it
+run's `config/` holds the resolved project.yaml (no `extends:`), the resolved constants.yaml and each package file as it
 was used, and run.json lists the chain, so a run opens without its parents. Data and inputs are
 the child's own: `inputs/` and the options' paths are relative to the child.
 

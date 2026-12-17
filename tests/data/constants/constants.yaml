@@ -1,0 +1,8 @@
+# Named constants, read in specs and formulas as c.name (the tests in test_constants.py use this file).
+walk_limit: 3     # kilometres: a trip longer than this is not walked
+bike_limit: 12    # kilometres
+driving_age: 17   # years
+youth_age: 26     # years: under this age a transit pass is cheap
+senior_age: 65    # years: from this age too
+wait_by_area: {1: 5.5, 2: 9.5, 3: 13.3}   # minutes, by area type: c.wait_by_area[chooser.area]
+fare_factor: {train: 1.0, bus: 0.8}       # by alternative: c.fare_factor[alt]

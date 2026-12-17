@@ -1,7 +1,7 @@
 """JSON Schemas for choicegraph's YAML files, and the check that lint runs with them.
 
-Six kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
-``summaries.yaml``,
+Seven kinds of file have a schema: ``project.yaml``, ``package.yaml``, ``entities.yaml``,
+``summaries.yaml``, ``constants.yaml``,
 a model spec (any YAML a step names with ``model:`` or ``spec:``) and an extension's
 ``models.yaml``. Editors that read JSON Schema check and complete these files as you
 type; ``choicegraph schema PROJECT`` writes the schemas and points VS Code at them.
@@ -26,7 +26,7 @@ from ._yaml import load_yaml
 from .spec import SpecError
 
 DRAFT = "http://json-schema.org/draft-07/schema#"
-KINDS = ("project", "package", "entities", "model", "extension_models", "summaries")
+KINDS = ("project", "package", "entities", "model", "extension_models", "summaries", "constants")
 
 # ---------------------------------------------------------------- building blocks
 STR = {"type": "string"}
@@ -542,6 +542,13 @@ SUMMARY = obj(
 )
 SUMMARIES = obj({"summaries": {"type": "object", "additionalProperties": SUMMARY}})
 
+# constants.yaml: a name is a number, or a table of numbers keyed by code (core.constants)
+CONSTANTS = {
+    "type": "object",
+    "description": "named constants, read in specs and formulas as c.name: a number, or a table of numbers by code",
+    "additionalProperties": {"anyOf": [NUM, {"type": "object", "additionalProperties": NUM}]},
+}
+
 _BODIES = {
     "project": PROJECT,
     "package": PACKAGE,
@@ -549,6 +556,7 @@ _BODIES = {
     "model": _PLAIN_MODEL,
     "extension_models": EXTENSION_MODELS,
     "summaries": SUMMARIES,
+    "constants": CONSTANTS,
 }
 TITLES = {
     "project": "choicegraph project.yaml",
@@ -557,6 +565,7 @@ TITLES = {
     "model": "choicegraph model spec",
     "extension_models": "choicegraph extension models.yaml",
     "summaries": "choicegraph summaries.yaml",
+    "constants": "choicegraph constants.yaml",
 }
 
 
@@ -700,6 +709,7 @@ GLOBS = {
     "model": ["**/models/**/*.yaml", *(f"!**/models/**/{name}" for name in NOT_MODELS)],
     "extension_models": [],
     "summaries": ["**/models/summaries.yaml"],
+    "constants": ["**/constants.yaml"],
 }
 
 

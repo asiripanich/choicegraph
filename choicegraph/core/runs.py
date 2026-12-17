@@ -35,6 +35,7 @@ import yaml
 
 from .._yaml import load_yaml
 from ..spec import SpecError
+from . import constants as constants_file
 from . import entity_files, extends
 from .runplan import DEFAULT_FLOW
 
@@ -285,7 +286,7 @@ CONFIG = "config"
 
 
 def write_config(decl, folder: str | Path) -> Path:
-    """Copy what a run is made from into folder/config: project.yaml, the files of the input adapters
+    """Copy what a run is made from into folder/config: project.yaml, constants.yaml (the constants, resolved over the parents'), the files of the input adapters
     (`data: inputs.py:build`, and `python:` of an inputs: entry) and the package files the project and the
     projects it extends hold (`packages/<name>`). They are read from decl.config and its chain. A project that
     extends another gets its project.yaml resolved (the parents' keys merged in, no extends:) and each file
@@ -304,6 +305,8 @@ def write_config(decl, folder: str | Path) -> Path:
         (dest / "project.yaml").write_text(
             f"# the project's project.yaml resolved over its parents ({chain}); extends: is gone\n{text}"
         )
+    if decl.constants:  # one file: the constants of the project and its parents, resolved
+        (dest / constants_file.FILE).write_text(constants_file.dump(decl.constants))
     for ref in dict.fromkeys(a for a in adapters if a):
         file = ref.partition(":")[0]
         adapter = decl.find_config(file)

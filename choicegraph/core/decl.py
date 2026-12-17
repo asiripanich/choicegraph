@@ -612,6 +612,9 @@ class Declarations:
     entities: dict[str, EntityDecl] = field(default_factory=dict)
     links: dict[str, LinkDecl] = field(default_factory=dict)  # by id: persons.household
     measures: dict[str, MeasureDecl] = field(default_factory=dict)
+    constants_read: set[str] = field(
+        default_factory=set
+    )  # names of the constants (c.name) the formulas read, after `check`
 
     def add(self, pkg: PackageDecl) -> None:
         if pkg.name in self.packages:
@@ -659,9 +662,12 @@ class Declarations:
         for m in pkg.publishes.values():
             self.measures[m.qualified] = m
 
-    def check(self) -> list[str]:
-        """Problems that need no data: dangling links, name clashes, bad derived inputs."""
+    def check(self, constants=None) -> list[str]:
+        """Problems that need no data: dangling links, name clashes, bad derived inputs, and (given the project's
+        constants, core.constants.Constants) a formula that reads a constant it does not have. The names of
+        the constants the formulas read are left in `constants_read`."""
         problems = []
+        self.constants_read = set()
         backs: dict[tuple[str, str], str] = {}
         for link in self.links.values():
             if link.target not in self.entities:
@@ -690,6 +696,12 @@ class Declarations:
             formulas += [(f"checks[{i}]", c.that) for i, c in enumerate(e.checks)]
             for d, src in formulas:
                 tree = cexpr.parse(src)
+                for name in sorted(cexpr.constants_read(tree)):
+                    self.constants_read.add(name)
+                    if constants is not None and name not in constants:
+                        problems.append(
+                            f"{e.name}.{d}: reads c.{name}, which constants.yaml does not have{constants.near(name)}"
+                        )
                 problems += [f"{e.name}.{d}: {p}" for p in self.unknown_codes(e.name, tree)]
                 for agg in cexpr.aggregates(tree):
                     rows = agg.args[0]

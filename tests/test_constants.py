@@ -1,0 +1,401 @@
+"""constants.yaml and c.name: named numbers that specs and formulas read, kept out of the kernels."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import polars as pl
+import pytest
+import yaml
+
+import choicegraph
+from choicegraph import cli
+from choicegraph.core import constants as constants_file
+from choicegraph.core import expr as cexpr
+from choicegraph.core import extends
+from choicegraph.core.constants import Constants
+from choicegraph.core.graph import describe
+from choicegraph.core.project import ProjectDecl
+from choicegraph.core.status import status
+from choicegraph.engine import compile_model
+from choicegraph.schema import check
+from choicegraph.spec import SpecError, parse_spec
+from citydata import copy_city
+
+TESTS = Path(__file__).resolve().parent
+FILE = TESTS / "data" / "constants" / "constants.yaml"
+LITERALS = {"c.walk_limit": "3", "c.bike_limit": "12"}  # what the constants say, where the city's spec reads them
+FORMULAS = {  # the city's literals that become constants
+    "packages/travel/models/tour_mode.yaml": [
+        ("od.dist <= 3", "od.dist <= c.walk_limit"),
+        ("od.dist <= 12", "od.dist <= c.bike_limit"),
+    ],
+    "packages/travel/entities.yaml": [
+        ("age >= 17 and", "age >= c.driving_age and"),
+        ("age < 26 or age >= 65", "age < c.youth_age or age >= c.senior_age"),
+    ],
+}
+
+
+def named_city(dest: Path, *packages: str) -> Path:
+    """A copy of the test city whose spec and entities read constants (c.name) from its constants.yaml."""
+    proj = copy_city(dest, *packages)
+    for rel, edits in FORMULAS.items():
+        text = (proj / rel).read_text()
+        for was, now in edits:
+            assert was in text, was
+            text = text.replace(was, now)
+        (proj / rel).write_text(text)
+    shutil.copy(FILE, proj / "constants.yaml")
+    return proj
+
+
+def spec_path(proj: Path) -> Path:
+    return proj / "packages" / "travel" / "models" / "tour_mode.yaml"
+
+
+def with_literals(proj: Path) -> Path:
+    """The mode spec with its constants written out as numbers (the same model, no c.name)."""
+    text = spec_path(proj).read_text()
+    for name, number in LITERALS.items():
+        text = text.replace(name, number)
+    spec_path(proj).write_text(text)
+    return proj
+
+
+def stopped(folder: Path, **options):
+    cg = choicegraph.open(folder, households=120, **options)
+    cg.run_until("tour_mode")
+    return cg.model("tour_mode")
+
+
+def sort(df: pl.DataFrame) -> pl.DataFrame:
+    return df.sort("key", "alternative")
+
+
+# ------------------------------------------------------------------ the file
+def test_constants_are_numbers_and_tables_of_numbers(tmp_path):
+    (tmp_path / "constants.yaml").write_text("a: 1\nb: 2.5\nt: {1: 5.5, 2: 9.5}\nu: {WALK: 1.0}\n")
+    got = constants_file.read(tmp_path)
+    assert got == {"a": 1, "b": 2.5, "t": {"1": 5.5, "2": 9.5}, "u": {"WALK": 1.0}}
+    assert isinstance(got["a"], int)  # a whole number stays one
+
+
+@pytest.mark.parametrize(
+    "text, problem",
+    [
+        ("a: walk\n", "not 'walk'"),
+        ("a: [1, 2]\n", "not a list"),
+        ("a: true\n", "not True"),
+        ("a: {x: {y: 1}}\n", "not {'y': 1}"),
+        ("a: {}\n", "empty table"),
+        ("a: {b/c: 1}\n", "may not hold"),
+        ("c: 1\n", "not a valid constant name"),
+        ("p: 1\n", "not a valid constant name"),
+        ("od: 1\n", "not a valid constant name"),
+        ("- 1\n", "mapping of names"),
+    ],
+)
+def test_a_constant_that_is_not_a_number_or_a_table_of_numbers_is_refused(tmp_path, text, problem):
+    (tmp_path / "constants.yaml").write_text(text)
+    with pytest.raises(SpecError, match=problem):
+        constants_file.read(tmp_path)
+
+
+def test_a_child_project_overrides_one_name_of_its_parent_and_keeps_the_rest(tmp_path):
+    parent = named_city(tmp_path / "parent")
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text(yaml.safe_dump({"extends": str(parent), "name": "child"}))
+    (child / "constants.yaml").write_text("walk_limit: 2\n")
+    decl = ProjectDecl.load(child)
+    assert decl.constants.values["walk_limit"] == 2 and decl.constants.values["bike_limit"] == 12
+    assert decl.constants.origins["walk_limit"] == "project.yaml" and decl.constants.origins["bike_limit"] == str(
+        parent
+    )
+    rows = {key: (value, source) for key, value, source in extends.config_rows(decl)}
+    assert rows["constants.walk_limit"] == ("2", "project.yaml")  # `choicegraph config` names each source
+    assert rows["constants.bike_limit"] == ("12", str(parent))
+
+
+def test_a_child_that_holds_only_constants_is_a_scenario_of_its_parent(tmp_path):
+    parent = named_city(tmp_path / "parent")
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text(yaml.safe_dump({"extends": str(parent), "options": {"households": 200}}))
+    (child / "constants.yaml").write_text("walk_limit: 0.5\n")  # almost nobody walks
+    base = stopped(parent).probabilities().filter(pl.col("alternative") == "walk")["prob"].sum()
+    scenario = stopped(child).probabilities().filter(pl.col("alternative") == "walk")["prob"].sum()
+    assert base > 0 and scenario < base
+
+
+def test_the_schema_covers_constants_yaml(tmp_path):
+    f = tmp_path / "constants.yaml"
+    f.write_text("a: 1\nt: {1: 2.5}\n")
+    assert check(f, "constants") == []
+    f.write_text("a: walk\n")
+    assert check(f, "constants")
+
+
+# ------------------------------------------------------------------ in a spec
+def test_a_spec_reading_c_name_computes_the_utilities_of_the_same_spec_with_the_number(tmp_path):
+    named, written = named_city(tmp_path / "named"), with_literals(named_city(tmp_path / "written"))
+    a, b = stopped(named), stopped(written)
+    assert sort(a.utilities()).equals(sort(b.utilities()))  # bit for bit
+    assert sort(a.probabilities()).equals(sort(b.probabilities()))
+
+
+def test_a_run_makes_the_same_choices_with_a_constant_as_with_the_number(tmp_path):
+    frames = []
+    for proj in (named_city(tmp_path / "named"), with_literals(named_city(tmp_path / "written"))):
+        cg = choicegraph.open(proj, households=60, firms=40)
+        cg.simulate()
+        frames.append(cg.log.frame)
+    assert frames[0].equals(frames[1])
+
+
+def test_a_changed_constant_changes_the_utilities_and_with_constants_agrees_with_an_edited_file(tmp_path):
+    proj = named_city(tmp_path / "city")
+    m = stopped(proj)
+    before = sort(m.probabilities())
+    moved = m.with_constants({"walk_limit": 0.5})
+    assert not sort(moved.probabilities()).equals(before)
+    assert sort(m.probabilities()).equals(before)  # the call it came from is as it was
+    (proj / "constants.yaml").write_text(
+        (proj / "constants.yaml").read_text().replace("walk_limit: 3", "walk_limit: 0.5")
+    )
+    assert sort(moved.probabilities()).equals(sort(stopped(proj).probabilities()))  # as a project that has it
+    assert sort(moved.with_constants({"walk_limit": 3}).probabilities()).equals(before)
+
+
+def test_with_constants_names_the_closest_constant_and_keeps_a_number_a_number():
+    c = Constants({"walk_limit": 3, "fares": {"a": 1.0}})
+    with pytest.raises(SpecError, match="did you mean c.walk_limit"):
+        c.with_changes({"walk_limt": 2})
+    with pytest.raises(SpecError, match="one number"):
+        c.with_changes({"walk_limit": {"a": 1}})
+    with pytest.raises(SpecError, match="a table"):
+        c.with_changes({"fares": 2})
+
+
+def test_a_constant_the_project_lacks_is_an_error_naming_the_nearest(tmp_path):
+    proj = named_city(tmp_path / "city")
+    (proj / "constants.yaml").write_text(
+        "walk_limt: 3\nbike_limit: 12\ndriving_age: 17\nyouth_age: 26\nsenior_age: 65\n"
+    )
+    with pytest.raises(SpecError, match="c.walk_limit, which constants.yaml does not have; did you mean c.walk_limt"):
+        stopped(proj)
+
+
+def test_lint_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
+    proj = named_city(tmp_path / "city")
+    (proj / "constants.yaml").write_text((proj / "constants.yaml").read_text() + "spare: 1\n")
+    g = describe(proj)
+    assert g.problems == []
+    assert any("c.spare is read by nothing" in n for n in g.notes) and not any("walk_limit" in n for n in g.notes)
+    spec_path(proj).write_text(spec_path(proj).read_text().replace("c.bike_limit", "c.bike_limt"))
+    g = describe(proj)
+    assert any(
+        "reads c.bike_limt, which constants.yaml does not have; did you mean c.bike_limit" in p for p in g.problems
+    )
+    assert cli.main(["lint", str(proj)]) == 1
+
+
+def spec_with(utility: str, alternatives=("a", "z"), **extra):
+    return parse_spec(
+        {"model": "m", "unit": "tours", "alternatives": list(alternatives), "utilities": [utility], **extra}
+    )
+
+
+def compiled(spec, constants, coefficients=None):
+    object.__setattr__(spec, "constants", constants)
+    return compile_model(spec, coefficients if coefficients is not None else {"b": 0.1})
+
+
+def test_a_table_read_by_data_or_by_alternative_needs_its_keys():
+    area = spec_with("p.b * c.wait[chooser.area]", keys={})
+    with pytest.raises(SpecError, match="c.wait is a table of numbers by code"):
+        compiled(spec_with("p.b * c.wait"), Constants({"wait": {"1": 5.5}}))
+    with pytest.raises(SpecError, match="one number in constants.yaml"):
+        compiled(spec_with("p.b * c.fare[chooser.area]"), Constants({"fare": 2}))
+    ok = compiled(area, Constants({"wait": {"1": 5.5, "2": 9.5}}))
+    assert ok.parameter("c.wait", ("2",)) == 9.5
+    with pytest.raises(SpecError, match=r"constants.yaml has no value for c.wait\[7\]"):
+        ok.parameter("c.wait", ("7",))
+    by_alt = spec_with("p.b * c.factor[alt] * chooser.x")
+    assert (
+        compiled(by_alt, Constants({"factor": {"a": 1.0, "z": 2.0, "unused": 3.0}})).parameter("c.factor", ("z",))
+        == 2.0
+    )
+    with pytest.raises(SpecError, match=r"no value for c.factor\[z\]"):
+        compiled(spec_with("p.b * c.factor[alt] * chooser.x"), Constants({"factor": {"a": 1.0}}))
+
+
+def test_a_constant_read_with_and_without_alt_is_an_error():
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives": ["a", "z"],
+            "utilities": ["p.b * c.f[alt] * chooser.x", "c.f[chooser.area]"],
+        }
+    )
+    with pytest.raises(SpecError, match="both with"):
+        compiled(spec, Constants({"f": {"a": 1, "z": 2}}))
+
+
+def test_c_is_the_constants_namespace_and_names_nothing_else():
+    with pytest.raises(SpecError, match="not a valid attribute name"):
+        spec_with("p.b * c", attributes={"c": "chooser.x"})
+    with pytest.raises(SpecError, match="not a valid key name"):
+        spec_with("p.b * chooser.x", keys={"c": "chooser.area"})
+
+
+def test_a_constant_is_data_in_an_attribute_and_in_availability_and_shows_as_c_name():
+    spec = spec_with(
+        "p.b * scaled", attributes={"scaled": "min(chooser.x, c.scale)"}, availability={"a": "chooser.x < c.limit"}
+    )
+    model = compiled(spec, Constants({"scale": 2, "limit": 9}))
+    assert model.spec.parameter_names() >= {"c.scale", "c.limit"}
+    assert sorted(model.spec.effective) == ["b"]  # an attribute is data: its constant is not made a coefficient
+    assert model.parameter("c.scale") == 2.0 and model.parameter("c.limit") == 9.0
+    with pytest.raises(SpecError, match="data only"):
+        spec_with("p.b * scaled", attributes={"scaled": "chooser.x * p.b"})
+
+
+def test_a_constant_in_a_term_with_a_coefficient_is_one_effective_coefficient():
+    spec = spec_with("p.b * c.scale * chooser.x")
+    assert sorted(spec.effective) == ["b*c.scale"]
+    model = compiled(spec, Constants({"scale": 4}))
+    assert model.parameter("c.scale") == 4.0 and model.parameter("b") == 0.1
+    assert "c.scale" not in set(model.coefficients["name"])  # never a coefficient: calibration cannot move it
+
+
+# ------------------------------------------------------------------ in a formula of a table
+def test_a_derived_column_reads_a_constant_and_a_table_by_code():
+    constants = Constants({"adult": 18, "fare": {"1": 2.5, "2": 4.0}})
+    cexpr.use(constants)
+    df = pl.DataFrame({"age": [10, 30, 18], "zone": [1, 2, 1]})
+    out = df.select(
+        young=cexpr.to_polars(cexpr.parse("age < c.adult")),
+        fare=cexpr.to_polars(cexpr.parse("c.fare[zone] * 2")),
+    )
+    assert out["young"].to_list() == [True, False, False] and out["fare"].to_list() == [5.0, 8.0, 5.0]
+    assert cexpr.constants_read(cexpr.parse("c.fare[zone] + c.adult")) == {"fare", "adult"}
+    assert cexpr.paths(cexpr.parse("c.adult + household.size")) == {"household.size"}  # c. is no link path
+    with pytest.raises(SpecError, match="no value for the key '9'"):
+        df.with_columns(zone=pl.lit(9)).select(cexpr.to_polars(cexpr.parse("c.fare[zone]")))
+    with pytest.raises(SpecError, match="constants.yaml has no 'adlt'"):
+        cexpr.to_polars(cexpr.parse("age < c.adlt"))
+
+
+def test_a_derived_column_of_entities_yaml_reads_constants_and_lint_checks_the_names(tmp_path):
+    proj = named_city(tmp_path / "city")
+    cg = choicegraph.open(proj, households=60)
+    persons = cg.view("persons")
+    assert persons.filter(pl.col("licensed_adult") & (pl.col("age") < 17)).height == 0
+    assert persons.filter(pl.col("has_transit_pass") & (pl.col("age") >= 26) & (pl.col("age") < 65)).height == 0
+    (proj / "constants.yaml").write_text(
+        "walk_limit: 3\nbike_limit: 12\ndriving_age: 30\nyouth_age: 26\nsenior_age: 65\n"
+    )
+    older = choicegraph.open(proj, households=60).view("persons")
+    assert older.filter(pl.col("licensed_adult") & (pl.col("age") < 30)).height == 0
+    assert older["licensed_adult"].sum() < persons["licensed_adult"].sum()  # the young adults are not licensed now
+    (proj / "constants.yaml").write_text(
+        "walk_limit: 3\nbike_limit: 12\ndriving_ag: 30\nyouth_age: 26\nsenior_age: 65\n"
+    )
+    problems = describe(proj).problems
+    assert any(
+        "persons.licensed_adult: reads c.driving_age, which constants.yaml does not have; did you mean c.driving_ag"
+        in p
+        for p in problems
+    )
+
+
+# ------------------------------------------------------------------ a saved run
+@pytest.fixture()
+def saved(tmp_path):
+    proj = named_city(tmp_path / "city", "travel", "landuse", "housing")
+    cg = choicegraph.open(proj, households=40, firms=20)
+    cg.simulate()
+    cg.save(tmp_path / "run")
+    return proj, tmp_path / "run"
+
+
+def test_a_saved_run_keeps_the_resolved_constants_and_what_each_step_read(saved):
+    proj, run = saved
+    kept = yaml.safe_load((run / "config" / "constants.yaml").read_text())
+    assert kept == yaml.safe_load(FILE.read_text())
+    state = json.loads((run / "run.json").read_text())["state"]["constants"]
+    mode = state["steps"]["travel:tour_mode"]
+    assert sorted(mode) == ["bike_limit", "walk_limit"] and mode["walk_limit"] == Constants({"walk_limit": 3}).digest(
+        "walk_limit"
+    )
+    assert state["steps"]["travel:make_tours"] == {}
+    assert sorted(state["declared"]) == ["driving_age", "senior_age", "youth_age"]  # read by the formulas of tables
+
+
+def test_a_changed_constant_makes_stale_only_the_step_that_reads_it(saved):
+    proj, run = saved
+    assert status(run, proj).stale == []
+    base = (proj / "constants.yaml").read_text()
+    (proj / "constants.yaml").write_text(base.replace("walk_limit: 3", "walk_limit: 2"))
+    own = [s for s in status(run, proj).stale if s.own]
+    assert [(s.step, s.reason) for s in own] == [("tour_mode", "constant changed: c.walk_limit")]
+    # the steps that read what tour_mode makes are stale after it, as they are for an edited spec
+    assert {s.step for s in status(run, proj).stale if not s.own} >= {"accessibility"}
+    (proj / "constants.yaml").write_text(base + "new: 5\n")
+    assert status(run, proj).stale == []  # a constant nothing read changes nothing
+    (proj / "constants.yaml").write_text(base.replace("driving_age: 17", "driving_age: 18"))
+    every = status(run, proj).stale  # a table's formula reads it, so any step may
+    assert {s.step for s in every if s.own} == {"make_tours", "tour_mode", "accessibility"} | {
+        s.step for s in every if s.own
+    }
+    assert all(s.reason == "constant changed: c.driving_age" for s in every if s.own) and any(s.own for s in every)
+
+
+def test_a_resume_refuses_a_constant_a_step_already_run_read(tmp_path):
+    proj = named_city(tmp_path / "city")
+    cg = choicegraph.open(proj, households=40)
+    cg.run_until("accessibility", save=tmp_path / "ck")
+    (proj / "constants.yaml").write_text(
+        (proj / "constants.yaml").read_text().replace("walk_limit: 3", "walk_limit: 2")
+    )
+    with pytest.raises(SpecError, match=r"constants.yaml c.walk_limit changed, read by travel.tour_mode"):
+        choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest")
+
+
+# ------------------------------------------------------------------ no kernel is made for a new value
+@pytest.mark.slow
+def test_changing_a_constant_makes_no_new_kernel(tmp_path):
+    """A constant is read from the coefficients array, never written into the kernel's text: compile with
+    another value finds every kernel in the cache the first made, and makes none."""
+    proj = named_city(tmp_path / "city")
+    code = (
+        "import sys\n"
+        "from choicegraph import logsum_plan\n"
+        "from choicegraph.cli import main\n"
+        "logsum_plan.ROW_KERNEL_MIN_WORK = 0\n"  # the toy model is smaller than one worth a kernel
+        "sys.exit(main(['compile', sys.argv[1]]))\n"
+    )
+    root = tmp_path / "cache"
+    env = {**os.environ, "CHOICEGRAPH_CACHE": str(root)}
+    env.pop("NUMBA_CACHE_DIR", None)
+
+    def compile_all() -> tuple[set[str], str]:
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", code, str(proj)], env=env, capture_output=True, text=True, check=True
+        )
+        return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}, done.stdout
+
+    first, said = compile_all()
+    assert any(f.endswith((".nbi", ".nbc")) for f in first), said
+    text = (proj / "constants.yaml").read_text()
+    (proj / "constants.yaml").write_text(
+        text.replace("walk_limit: 3", "walk_limit: 2.25").replace("bike_limit: 12", "bike_limit: 9")
+    )
+    again, said = compile_all()
+    assert again == first
