@@ -97,3 +97,4 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 .cg-flow .cg-strong { font-weight: 600; fill: var(--color-foreground-primary); }
 .cg-flow .cg-bracket { stroke: var(--color-foreground-muted); stroke-width: 1.2; fill: none; }
 .cg-flow .cg-zoomline { stroke: var(--color-foreground-border); stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
+.cg-flow .cg-code { font-family: var(--font-stack--monospace); font-size: 11.5px; fill: var(--color-foreground-primary); }

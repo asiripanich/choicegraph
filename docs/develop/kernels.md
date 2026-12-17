@@ -5,21 +5,8 @@ compiles. Coefficients are an input array, so a kernel compiles once per spec st
 and is cached on disk. When a kernel cannot take a model, NumPy computes its utilities with
 the same result.
 
-```text
- spec (YAML + CSV)
-      |  utility_plan.py, logsum_plan.py      what to compute, value by value
-      v
- plan                                         constants, coefficient slots, row,
-      |  kernel_source.py                       zone and skim values, givens, tables
-      v
- Python source                                imports only numpy and numba
-      |  utility_numba.py, logsum_numba.py
-      v
- compiled kernel   -->  cache folder (_cache.py), named by the hash of its source
-      |
-      v
- engine.BoundModel    asks the kernel first, falls back to NumPy,
-                      reports which one ran (kernel_report.py)
+```{raw} html
+:file: ../_generated/showcase/kernel-pipeline.html
 ```
 
 | Kernel | Computes | Used by |

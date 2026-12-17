@@ -3,9 +3,8 @@
 Install choicegraph, make a project from the MTC starter, bring ActivitySim's example data
 and run it. About five minutes, and about a minute of that is the run.
 
-```text
-pip install choicegraph  ->  choicegraph new myregion --from mtc  ->  data into inputs/
-                         ->  choicegraph run .  ->  runs/base/outputs/
+```{raw} html
+:file: _generated/showcase/quickstart-steps.html
 ```
 
 You need Python 3.11 or 3.12 (see [Install](install.md)).

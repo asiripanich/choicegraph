@@ -108,17 +108,20 @@ zones whenever the size enters as anything but `log(size)`; SANDAG's is `log(1 +
 The sampling correction uses the probability it really drew with, so it remains valid.
 
 choicegraph draws from the sample spec itself. When every term reads either large-zone
-skims or columns of the destination, never both, the utility of small zone `j` in large
-zone `T` is `A(chooser, T) + B(group, j)`. `B` varies only with the few chooser values its
+skims or columns of the destination, never both, the utility of small zone $j$ in large
+zone $T$ is $A(\text{chooser}, T) + B(\text{group}, j)$. $B$ varies only with the few chooser values its
 terms read (a purpose, a shadow price segment). Then
 
-```text
-P(T)     is proportional to  exp(A(chooser, T)) x S(group, T),   S = sum over j in T of exp(B(group, j))
-P(j | T) = exp(B(group, j)) / S(group, T)
-P(j)     = P(T) x P(j | T)
-```
+$$
+\begin{aligned}
+P(T) &\propto e^{A(\text{chooser},\,T)}\, S(\text{group},\,T),
+  \qquad S(\text{group},\,T) = \sum_{j \in T} e^{B(\text{group},\,j)} \\
+P(j \mid T) &= \frac{e^{B(\text{group},\,j)}}{S(\text{group},\,T)} \\
+P(j) &= P(T)\, P(j \mid T)
+\end{aligned}
+$$
 
-which is exactly the probability the sample spec gives `j`, found from 5,000 numbers a
+which is exactly the probability the sample spec gives $j$, found from 5,000 numbers a
 chooser in place of 25,000. One uniform number makes each draw: it picks the large zone, and
 what is left of it picks the small zone.
 

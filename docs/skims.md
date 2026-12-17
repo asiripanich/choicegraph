@@ -6,23 +6,8 @@ float32 or exact integer codes, kept in one file that is memory-mapped and read 
 
 ## How skims flow
 
-```text
- Assignment (Emme / Cube / Visum)
-        |  OMX files, one set per scenario
-        v
- convert_omx              once per scenario
-        |
-        v
- Skim store               one skims.bin (float32, or codes) + manifest; read-only, never edited
-        |  copied once to each run machine's local disk, checked by digest
-        v
- SkimStore.open           memory-mapped; reads only the matrices each model declares
-        |
-        v
- od.X and do.X lookups    one copy in the operating system's file cache,
-                          shared by every process on the machine
-
- store --> export_omx --> OMX, when another tool needs the skims back
+```{raw} html
+:file: _generated/showcase/skims-flow.html
 ```
 
 OMX stays the exchange format with assignment tools. At run time, models read
@@ -161,14 +146,8 @@ def roads(step):
         w.add("CAR_TIME", "AM", congested_minutes)
 ```
 
-```text
- catalog store                  CAR_TIME, CAR_DIST, WALK_TIME, transit ...
-        ^
-        |  matrices the version doesn't hold come from here
- skim version (newest)           CAR_TIME, CAR_DIST
-        ^
-        |  od.CAR_TIME reads here
- models after the step
+```{raw} html
+:file: _generated/showcase/skim-versions.html
 ```
 
 - A version is an ordinary store holding only the matrices the step wrote, under
