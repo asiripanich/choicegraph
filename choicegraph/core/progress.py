@@ -242,7 +242,8 @@ class _Heartbeat:
     """Says `say()` every `every` seconds until cancelled."""
 
     def __init__(self, every: float, say) -> None:
-        self.every, self.say, self._stopped, self._timer = every, say, False, None
+        self.every, self.say, self._stopped = every, say, False
+        self._timer: threading.Timer | None = None
         self._arm()
 
     def _arm(self) -> None:
@@ -316,7 +317,7 @@ class Progress:
         name = pkg.steps[i].label
         where = f"{i + 1:>3}  {name:<{self._width(pkg)}}"
         row: dict = {"rows": None}
-        waiting = None
+        waiting: threading.Timer | _Heartbeat | None = None
         start = time.perf_counter()
         if self.compact is not None:
             if console.isEnabledFor(logging.INFO):
