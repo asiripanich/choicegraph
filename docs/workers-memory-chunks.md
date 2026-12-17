@@ -10,6 +10,7 @@ would set something else.
 :file: _generated/showcase/workers-blocks.html
 ```
 
+Only as many blocks as fit the memory budget are alive at once, so the peak follows the size of a block, not of the region.
 A run that fits the memory budget has one block and no shared or combine phase of its own: it is one process, one piece.
 The choices are the same whichever way a run is split.
 
