@@ -98,3 +98,6 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 .cg-flow .cg-bracket { stroke: var(--color-foreground-muted); stroke-width: 1.2; fill: none; }
 .cg-flow .cg-zoomline { stroke: var(--color-foreground-border); stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
 .cg-flow .cg-code { font-family: var(--font-stack--monospace); font-size: 11.5px; fill: var(--color-foreground-primary); }
+
+/* Long console output: a box of fixed height that scrolls, so the text after it stays close. */
+.cg-tall pre { max-height: 26em; overflow-y: auto; }

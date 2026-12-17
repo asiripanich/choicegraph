@@ -152,6 +152,7 @@ Each pass goes round four stops. A pass takes about 15 seconds, a third of it th
 
 ```{literalinclude} mtc_loop_output/run-short.txt
 :language: console
+:class: cg-tall
 ```
 
 Each step prints its time and memory as it ends (the middle pass is left out

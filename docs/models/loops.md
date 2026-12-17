@@ -23,6 +23,7 @@ car trips moved, after three passes:
 
 ```{literalinclude} ../mtc_loop_output/run-short.txt
 :language: console
+:class: cg-tall
 ```
 
 ```{literalinclude} ../mtc_loop_output/loops.txt

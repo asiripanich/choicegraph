@@ -264,6 +264,7 @@ and load it.
 
 ```{literalinclude} mtc_loop_output/run-short.txt
 :language: console
+:class: cg-tall
 ```
 
 | option | meaning |
@@ -291,6 +292,7 @@ The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `console.txt` (what
 
 ```{literalinclude} mtc_loop_output/run-folder.txt
 :language: text
+:class: cg-tall
 ```
 
 `outputs/` holds the files you open in other tools and is always kept: a folder for each package that writes some (`outputs/activitysim/` has the final tables, the trip matrices and `summaries/`; `outputs/aequilibrae/` has the road assignment), then the loop's record (`loop.parquet`) and the skipped households at its top. `state/` holds what choicegraph reads back (the world, the choice log, the loop's skim versions, shadow prices and checkpoints): `explain`, `Project.load`, `cg.model` and `--from` need it, and deleting it leaves every result.
