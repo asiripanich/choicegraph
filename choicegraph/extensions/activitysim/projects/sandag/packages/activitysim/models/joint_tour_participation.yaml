@@ -1,5 +1,4 @@
-# SANDAG ABM3's joint_tour_participation.csv: whether each candidate for a joint tour goes (a
-# member of the household whose age fits the party). Parties that do not fit draw again.
+# Parties that do not fit draw again.
 model: joint_tour_participation
 type: mnl
 unit: joint_tour_participants
@@ -19,10 +18,8 @@ prepare:
     num_workers: person.household.num_workers
     num_hh_joint_tours: person.household.num_hh_joint_tours
     others_of_age: min(where(adult, person.household.num_adults, person.household.num_children), 4) - 1
-    # the half hours this person and another member are both free: one of the same age group,
-    # or of the other for a mixed party
+    # the other member: one of the same age group, or of the other for a mixed party
     overlap: where(party == 'mixed', time_window_overlap_adult_child, where(adult, time_window_overlap_adult, time_window_overlap_child))
-    # members going out today who could take this person's role
     num_active_adults: person.household.num_travel_active_adults
     num_active_children: person.household.num_travel_active_children
     num_for_role: where(adult, num_active_adults, num_active_children)

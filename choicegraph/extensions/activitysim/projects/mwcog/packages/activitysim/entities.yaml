@@ -1,22 +1,19 @@
-# Columns read from ActivitySim's prototype_mwcog inputs, and ActivitySim's
-# annotate_*.csv steps as derived columns. Code numbers follow constants.yaml:
-# ptype 1 full-time, 2 part-time, 3 university, 4 non-worker, 5 retired,
-# 6 driving-age student, 7 school child, 8 preschool; pemploy 1 full, 2 part,
-# 3 not employed, 4 child; pstudent 1 grade or high school, 2 university, 3 not.
-# ESR, WKHP, WKW and SCHG are the census codes (-9 where not asked).
+# Codes: ptype 1 full-time, 2 part-time, 3 university, 4 non-worker, 5 retired, 6 driving-age student,
+# 7 school child, 8 preschool; pemploy 1 full, 2 part, 3 not employed, 4 child; pstudent 1 grade or high
+# school, 2 university, 3 not. ESR, WKHP, WKW and SCHG are the census codes (-9 where not asked).
 entities:
   zones:
     key: zone_id
     attrs: [HH, HHPOP, GQPOP, TOTPOP, TOTEMP, INDEMP, RETEMP, OFFEMP, OTHEMP, JURCODE, LANDAREA, HHINCIDX,
             ADISTTOX, K_8, G9_12, COLLEGE, Park_Acres, GC_Acres, PRKCST, OPRKCST, TERMINAL, AREATYPE]
-    derived:                                    # annotate_landuse.csv
+    derived:
       household_density: HH / (LANDAREA * 640)
       employment_density: where(TOTEMP == 0, 0, TOTEMP / (LANDAREA * 640))
       density_index: (household_density * employment_density) / clip(household_density + employment_density, 1, 1e30)
   households:
     key: household_id
     attrs: [income, hhsize, HHT, auto_ownership_input]
-    derived:                                    # annotate_households.csv
+    derived:
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 50, 1, where(income_in_thousands <= 100, 2, where(income_in_thousands <= 150, 3, 4)))
       num_workers: count(members, ESR == 1 or ESR == 2 or ESR == 4 or ESR == 5)
@@ -32,14 +29,13 @@ entities:
       num_young_adults: count(members, 25 <= age <= 34)
       non_family: (HHT >= 4) and (HHT <= 7)
       family: (HHT >= 1) and (HHT <= 3)
-      home_is_urban: home_zone_id.AREATYPE < 4      # setting urban_threshold
-      home_is_rural: home_zone_id.AREATYPE > 6      # setting rural_threshold
+      home_is_urban: home_zone_id.AREATYPE < 4
+      home_is_rural: home_zone_id.AREATYPE > 6
       num_predrive_child: count(members, ptype == 7)
       num_nonworker_adults: count(members, ptype == 4)
       num_fullTime_workers: count(members, is_fulltime_worker)
       num_partTime_workers: count(members, is_parttime_worker)
       retired_adults_only_hh: (hhsize > 0) and (hhsize == count(members, ptype == 5))
-      # members of each type, for persons' has_* columns
       n_retiree: count(members, ptype == 5)
       n_preschool: count(members, ptype == 8)
       n_driving_kid: count(members, ptype == 6)
@@ -47,11 +43,11 @@ entities:
       n_full_time: count(members, pemploy == 1)
       n_part_time: count(members, pemploy == 2)
       n_university: count(members, ptype == 3)
-      hh_work_auto_savings_ratio: sum(members, work_auto_savings_ratio)   # annotate_households_workplace.csv
+      hh_work_auto_savings_ratio: sum(members, work_auto_savings_ratio)
   persons:
     key: person_id
     attrs: [per_num, age, SEX, WKHP, WKW, ESR, SCHG, MIL, workplace_location_logsum]
-    derived:                                    # annotate_persons.csv
+    derived:
       age_0_to_5: 0 <= age <= 5
       age_6_to_12: 6 <= age <= 12
       age_16_to_19: 16 <= age <= 19
@@ -62,7 +58,7 @@ entities:
       male: SEX == 1
       female: SEX == 2
       pemploy: where(age < 16, 4, where((ESR == 3) or (ESR == 6), 3, where((WKHP >= 35) and (WKW >= 1) and (WKW <= 4), 1, 2)))
-      # ActivitySim's pstudent rules, the last one that applies winning
+      # the last rule that applies wins
       pstudent: >-
         where((pemploy != 1) and (SCHG >= 1) and (SCHG <= 14), where(age <= 19, 1, 2),
         where((pemploy != 1) and (SCHG >= 15), where(age < 16, 1, 2),
@@ -95,7 +91,7 @@ entities:
       income_segment: where(income_in_thousands <= 50, 1, where(income_in_thousands <= 100, 2, where(income_in_thousands <= 150, 3, 4)))
       is_fulltime_worker: age_16_p and (WKHP >= 35) and (WKW >= 1) and (WKW <= 4) and (ESR != 3) and (ESR != 6)
       is_parttime_worker: age_16_p and (ESR != 3) and (ESR != 6) and not is_fulltime_worker
-      # annotate_persons_after_hh.csv (value_of_time is left out: it is a random draw)
+      # value_of_time is left out: it is a random draw
       is_income_less25K: income < 25000
       is_income_25K_to_60K: (income >= 25000) and (income < 60000)
       is_income_60K_to_120K: (income >= 60000) and (income < 120000)
@@ -107,9 +103,9 @@ entities:
       has_young_children: household.num_young_children > 0
       has_children_6_to_12: household.num_children_6_to_12 > 0
       hh_child: household.num_children
-      # annotate_persons_workplace.csv: no transit scale factor in MWCOG, walk 3 mph, 999 with no walk path
+      # no transit scale factor in MWCOG; walking is 3 mph; 999 means no walk path
       distance_to_work: skim('DIST', 'MD', home_zone_id, workplace_zone_id)
-      workplace_in_cbd: where(workplace_zone_id.AREATYPE < 2, True, False)   # setting cbd_threshold; false with no work zone
+      workplace_in_cbd: where(workplace_zone_id.AREATYPE < 2, True, False)
       work_zone_area_type: workplace_zone_id.AREATYPE
       roundtrip_auto_time_to_work: where(workplace_zone_id >= 0, skim('SOV_TIME', 'MD', home_zone_id, workplace_zone_id) + skim('SOV_TIME', 'MD', workplace_zone_id, home_zone_id), 0)
       walk_time_to_work: 20 * (skim('DISTWALK', 'MD', home_zone_id, workplace_zone_id) + skim('DISTWALK', 'MD', workplace_zone_id, home_zone_id))

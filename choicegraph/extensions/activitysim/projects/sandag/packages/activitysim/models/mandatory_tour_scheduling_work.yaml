@@ -1,10 +1,7 @@
-# SANDAG ABM3's tour_scheduling_work.csv: the half hours (1 to 48) a work tour starts and ends
-# in. Most terms count the half hours before or after a usual day, 9 (7:00 to 7:30) to 29
-# (17:00 to 17:30). Terms whose coefficients are 0 are left out.
-#
-# Kept from ABM3 because its coefficients were calibrated with them: the length terms of people
-# with several tours look at when the tour ends, not at its length, to tell short from long;
-# and low incomes' late return counts only for tours that start after half hour 30.
+# Most terms count the half hours before or after a usual day, 9 (7:00 to 7:30) to 29 (17:00 to 17:30). Terms with
+# coefficients of 0 are left out. Kept from ABM3 because its coefficients were calibrated with them: the length
+# terms of people with several tours look at when the tour ends, not at its length, to tell short from long; and
+# low incomes' late return counts only for tours that start after half hour 30.
 model: mandatory_tour_scheduling_work
 type: mnl
 unit: tours
@@ -12,14 +9,13 @@ filter: chooser.tour_type == 'work'
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: mandatory_tour_scheduling_work.csv
 prepare:
   python: waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
   derived:
-    # what the tour mode logsum reads (tour_mode_choice.yaml); the periods and the duration
-    # come from each alternative (logsum_inputs), and no vehicle is allocated yet
+    # the periods and duration come from each alternative (logsum_inputs); no vehicle is allocated yet
     tour_purpose: "'work'"
     origin: person.home_zone_id
     is_joint: "False"

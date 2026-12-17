@@ -1,13 +1,8 @@
-# SANDAG ABM3's atwork_subtour_destination.csv: each at-work subtour chooses a zone, seen from the
-# workplace, among 30 zones drawn from the simpler sample model. Every term named calib_ comes
-# from ABM3's two rounds of calibration; where both corrected the same term, the CSV holds their
-# sum. The sample model has the estimated terms only, as in ABM3.
-#
-# Kept as ABM3 calibrated it: its spec has no correction for sampling, so distance and size count
-# twice, once in the draws and once in the choice (correction: false).
-# Not kept: in this logsum ABM3 takes the walk to a stop, the terminal time and the land use where
-# the trip starts from the home zone, though the subtour starts at work. The logsums differ by at
-# most 0.0003 for it.
+# Terms named calib_ come from ABM3's two rounds of calibration (summed in the CSV where both correct one term).
+# Kept as ABM3 calibrated it: no correction for sampling, so distance and size count twice, once in the draws and
+# once in the choice (correction: false).
+# Not kept: in this logsum ABM3 takes the walk to a stop, the terminal time and the land use where the trip starts
+# from the home zone, though the subtour starts at work. The logsums differ by at most 0.0003 for it.
 model: atwork_subtour_destination
 unit: tours
 filter: chooser.tour_category == 'atwork'
@@ -23,8 +18,8 @@ prepare:
   derived:            # what the tour mode logsum reads (ABM3's nontour_preprocessor)
     tour_purpose: "'atwork'"
     origin: person.workplace_zone_id
-    out_period: "'MD'"               # OUT_PERIOD 14, in half hours
-    in_period: "'MD'"                # IN_PERIOD 14
+    out_period: "'MD'"
+    in_period: "'MD'"
     ptype: person.ptype
     age: person.age
     female: person.female
@@ -37,7 +32,7 @@ prepare:
     owns_transponder: where(person.household.transponder_ownership == True, True, False)
     has_transit_pass: where(person.transit_pass_subsidy == True or person.transit_pass_ownership == True, True, False)
     free_parking_available: "False"
-    op_cost_1: 32.5                  # costPerMile, in cents: the mode, and so the car, is not chosen yet
+    op_cost_1: 32.5                  # in cents; the mode, and so the car, is not chosen yet
     op_cost_2: 32.5
     op_cost_3: 32.5
     time_factor: person.time_factor_work
@@ -69,4 +64,4 @@ utilities:
 availability:
   zone: dest.emp_bus_svcs + dest.emp_food + dest.emp_ret > 0
 logsum_inputs:
-  tour_mode_choice: {tour_type: work, duration: 0}   # ABM3's default type, IN_PERIOD - OUT_PERIOD
+  tour_mode_choice: {tour_type: work, duration: 0}   # ABM3's default type

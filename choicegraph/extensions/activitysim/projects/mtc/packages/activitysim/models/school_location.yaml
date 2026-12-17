@@ -1,8 +1,4 @@
-# ActivitySim's school location (prototype_mtc school_location.csv): each student
-# chooses a school zone. Coefficients and the zone's size (enrolment or school-age
-# population, destination_choice_size_terms.csv) depend on the school segment:
-# 1 grade school, 2 high school, 3 university. Each chooser picks among 30
-# zones drawn from the simpler sample model, as ActivitySim does.
+# School segments: 1 grade school, 2 high school, 3 university.
 model: school_location
 unit: persons
 filter: chooser.is_student
@@ -10,8 +6,8 @@ alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
 coefficients: school_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, spec: school_location_sample.yaml, cap_at_available: true}   # SAMPLE_SIZE
-shadow_price:         # prototype_mtc_extended's school_segmentation_targets
+sample: {size: 30, spec: school_location_sample.yaml, cap_at_available: true}
+shadow_price:
   segment: chooser.school_segment
   target: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
@@ -22,8 +18,8 @@ prepare:
     tour_purpose: where(school_segment == 3, 'univ', 'school')
     origin: home_zone_id
     destination: home_zone_id        # replaced by each zone in turn
-    out_period: "'AM'"               # OUT_PERIOD 8
-    in_period: "'PM'"                # IN_PERIOD 14
+    out_period: "'AM'"
+    in_period: "'PM'"
     duration: 6
     auto_ownership: household.auto_ownership_input
     hhsize: household.hhsize

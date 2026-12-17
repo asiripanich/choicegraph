@@ -1,5 +1,4 @@
-# SANDAG ABM3's transit_pass_ownership.csv and its preprocessor: a $100 monthly pass over 22
-# days of 2 trips, half price up to 18 and from 65.
+# A $100 monthly pass over 22 days of 2 trips, half price up to 18 and from 65.
 model: transit_pass_ownership
 unit: persons
 coefficients: transit_pass_ownership.csv

@@ -1,7 +1,6 @@
-# Columns read from SANDAG ABM3's inputs, and its annotate_*.csv steps as derived columns.
-# Code numbers follow constants.yaml: ptype 1 full-time, 2 part-time, 3 university,
-# 4 non-worker, 5 retired, 6 driving-age student, 7 school child, 8 preschool; pemploy
-# 1 full, 2 part; pstudent 1 grade or high school, 2 university, 3 not a student.
+# Codes: ptype 1 full-time, 2 part-time, 3 university, 4 non-worker, 5 retired, 6 driving-age student,
+# 7 school child, 8 preschool; pemploy 1 full, 2 part; pstudent 1 grade or high school, 2 university,
+# 3 not a student.
 entities:
   zones:                                        # SANDAG's small zones (MAZs, also called MGRAs)
     key: zone_id
@@ -17,7 +16,7 @@ entities:
             dist_to_external_zone]   # external.nearest_station
     links:
       closest_external_zone: {to: zones}       # external.nearest_station
-    derived:                                    # annotate_landuse.csv
+    derived:
       household_density: hh / clip(acres, 1, 1e30)
       population_density: pop / clip(acres, 1, 1e30)
       is_cbd: pseudomsa == 1
@@ -76,7 +75,7 @@ entities:
             workplace_location_accessibility_0, workplace_location_accessibility_1, workplace_location_accessibility_2,
             shopping_accessibility_0, shopping_accessibility_1, shopping_accessibility_2,
             othdiscr_accessibility_0, othdiscr_accessibility_1, othdiscr_accessibility_2]
-    derived:                                    # annotate_households.csv
+    derived:
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
       num_non_workers: hhsize - num_workers
@@ -103,15 +102,13 @@ entities:
       num_old_retirees: count(members, age >= 80)
       non_family: HHT >= 4
       family: (HHT >= 1) and (HHT <= 3)
-      home_is_urban: home_zone_id.pseudomsa <= 5     # urban_threshold
-      home_is_rural: home_zone_id.pseudomsa > 5      # rural_threshold
-      ebike_owner: ebike_draw < 0.008             # ebikeownership
-      # annotate_households_auto_ownership.csv: the logsum for the cars the household owns
+      home_is_urban: home_zone_id.pseudomsa <= 5
+      home_is_rural: home_zone_id.pseudomsa > 5
+      ebike_owner: ebike_draw < 0.008             # the share of households with an e-bike
       workplace_location_accessibility: where(auto_ownership == 0, workplace_location_accessibility_0, where(auto_ownership == 1, workplace_location_accessibility_1, workplace_location_accessibility_2))
       shopping_accessibility: where(auto_ownership == 0, shopping_accessibility_0, where(auto_ownership == 1, shopping_accessibility_1, shopping_accessibility_2))
       othdiscr_accessibility: where(auto_ownership == 0, othdiscr_accessibility_0, where(auto_ownership == 1, othdiscr_accessibility_1, othdiscr_accessibility_2))
-      # vehicle_type_choice's preprocessor: income in 2017 dollars, distance to work, and the
-      # household's vehicles chosen so far (the model chooses one vehicle number at a time)
+      # income in 2017 dollars; the counts see the vehicles chosen so far (one vehicle number at a time)
       home_household_density: home_zone_id.household_density
       income17: where(income < 0, income, income / 1.217)
       total_hh_dist_to_work: sum(members, distance_to_work)
@@ -127,11 +124,9 @@ entities:
       num_hh_BEV: count(vehicles, fuel_type == 'BEV')
       num_hh_PEV: count(vehicles, fuel_type == 'PEV')
       num_hh_EV: num_hh_BEV + num_hh_PEV
-      numAVowned: count(vehicles, is_av)          # annotate_households_vehicle_type.csv
-      # transponder_ownership_preprocessor.csv
+      numAVowned: count(vehicles, is_av)
       total_hh_toll_dist: sum(members, toll_dist_work)
-      has_new_vehicle: count(vehicles, vehicle_year >= 2029) > 0      # hhTR_Vehyear
-      # vehicle_allocation: each vehicle's body, fuel, age and range by its number
+      has_new_vehicle: count(vehicles, vehicle_year >= 2029) > 0
       body_type_1: sum(vehicles, where(vehicle_num == 1, body_code, 0))
       fuel_type_1: sum(vehicles, where(vehicle_num == 1, fuel_code, 0))
       age_1: sum(vehicles, where(vehicle_num == 1, age, 0))
@@ -148,10 +143,8 @@ entities:
       fuel_type_4: sum(vehicles, where(vehicle_num == 4, fuel_code, 0))
       age_4: sum(vehicles, where(vehicle_num == 4, age, 0))
       Range_4: sum(vehicles, where(vehicle_num == 4, Range, 0))
-      # members of each type, for persons' has_* columns
       n_preschool: count(members, ptype == 8)
       n_driving_kid: count(members, ptype == 6)
-      # annotate_households_cdap.csv
       n_preschool_at_home: count(members, ptype == 8 and cdap_activity == 'H')
       n_school_kid_at_home: count(members, ptype == 7 and cdap_activity == 'H')
       num_under16_not_at_school: count(members, under16_not_at_school)
@@ -161,7 +154,6 @@ entities:
       num_travel_active_children: num_travel_active - num_travel_active_adults
       num_travel_active_non_preschoolers: num_travel_active - num_travel_active_preschoolers
       participates_in_jtf_model: has_joint_tour == 1
-      # joint and non-mandatory tours: joint_tour_frequency_composition_annotate_households_preprocessor.csv
       point_person: sum(members, where(PNUM == 1, person_id, 0))   # joint tours belong to person 1
       num_travel_active_full_time_workers: count(members, ptype == 1 and travel_active)
       num_travel_active_part_time_workers: count(members, ptype == 2 and travel_active)
@@ -172,7 +164,6 @@ entities:
       num_travel_active_pre_driving_age_school_kids: count(members, ptype == 7 and travel_active)
       num_travel_active_pre_school_kids: count(members, ptype == 8 and travel_active)
       num_hh_joint_tours: sum(members, num_joint_tours_led)
-      # members with mandatory tours, for persons' has_*_with_mandatory
       n_preschool_with_mandatory: count(members, ptype == 8 and num_mand > 0)
       n_driving_kid_with_mandatory: count(members, ptype == 6 and num_mand > 0)
   persons:
@@ -180,7 +171,7 @@ entities:
     attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2, time_factor_work_draw, time_factor_nonwork_draw,
             work_from_home, is_external_worker, transit_pass_subsidy, transit_pass_ownership, free_parking_at_work, telecommute_frequency, is_telecommuting, cdap_activity, mandatory_tour_frequency,   # models' choices
             workplace_modechoice_logsum]   # workplace_location: the mode choice logsum to the work zone
-    derived:                                    # annotate_persons.csv
+    derived:
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16
       adult: age >= 18
@@ -196,7 +187,7 @@ entities:
       has_university: household.num_university_students - (ptype == 3) > 0
       student_is_employed: (ptype == 3 or ptype == 6) and (pemploy == 1 or pemploy == 2)
       nonstudent_to_school: (ptype == 1 or ptype == 2 or ptype == 4 or ptype == 5) and (pstudent_input == 1 or pstudent_input == 2)
-      # ABM3's corrections of pstudent, the last one first: everyone up to 5 can go to preschool
+      # ABM3's corrections, the last one first: everyone up to 5 can go to preschool
       pstudent: where(age <= 5, 1, where(ptype >= 6, 1, where(ptype == 1, 3, where(ptype == 3, 2, pstudent_input))))
       is_student: pstudent == 1 or pstudent == 2
       is_preschool: pstudent == 1 and age <= 5
@@ -212,9 +203,8 @@ entities:
       # 0.7 (work) or 0.6 (other travel), kept within 0.1 to 10
       time_factor_work: clip(exp(sqrt(log(1 + 0.7 * 0.7)) * time_factor_work_draw - log(1 + 0.7 * 0.7) / 2), 0.1, 10)
       time_factor_nonwork: clip(exp(sqrt(log(1 + 0.6 * 0.6)) * time_factor_nonwork_draw - log(1 + 0.6 * 0.6) / 2), 0.1, 10)
-      # constants.yaml's soc_occupation_xwalk, by two digit SOC code; '' for people not working
+      # by two digit SOC code; '' for people not working
       occupation: where(soc2 < 11 or soc2 > 55, '', where(soc2 <= 23 or soc2 == 27, 'mngt_busi_scic_arts', where(soc2 == 25 or 33 <= soc2 <= 39, 'services', where(soc2 <= 31, 'health', where(soc2 <= 43, 'sales_office', where(soc2 <= 49, 'constr_maint', where(soc2 <= 53, 'prod_trans_move', 'military')))))))
-      # annotate_persons_after_hh.csv
       is_income_less25K: household.income < 25000
       is_income_25K_to_60K: household.income >= 25000 and household.income < 60000
       is_income_60K_to_120K: household.income >= 60000 and household.income < 120000
@@ -223,15 +213,12 @@ entities:
       is_non_worker_in_HH: household.num_nonworker_adults > 0
       is_all_adults_full_time_workers: household.num_adults == household.num_fullTime_workers
       is_pre_drive_child_in_HH: household.num_predrive_child > 0
-      # after work_from_home and external_worker_identification
       is_out_of_home_worker: where(work_from_home == True, False, is_worker)
       is_internal_worker: where(is_external_worker == True, False, is_out_of_home_worker)
-      # annotate_persons_school.csv
       distance_to_school: skim('DIST', 'MD', home_zone_id, school_zone_id)
       roundtrip_auto_time_to_school: where(school_zone_id >= 0, skim('SOV_TR_M_TIME', 'MD', home_zone_id, school_zone_id) + skim('SOV_TR_M_TIME', 'MD', school_zone_id, home_zone_id), 0)
-      # annotate_persons_workplace.csv
       distance_to_work: skim('DIST', 'MD', home_zone_id, workplace_zone_id)
-      workplace_in_cbd: where(workplace_zone_id.pseudomsa < 2, True, False)         # cbd_threshold; false with no work zone
+      workplace_in_cbd: where(workplace_zone_id.pseudomsa < 2, True, False)
       work_zone_area_type: workplace_zone_id.pseudomsa
       auto_time_home_to_work: skim('SOV_TR_M_TIME', 'AM', home_zone_id, workplace_zone_id)
       roundtrip_auto_time_to_work: where(workplace_zone_id >= 0, auto_time_home_to_work + skim('SOV_TR_M_TIME', 'PM', workplace_zone_id, home_zone_id), 0)
@@ -240,19 +227,17 @@ entities:
       work_auto_savings: where(is_worker and local_bus_to_work_available, min(roundtrip_bus_time_to_work - roundtrip_auto_time_to_work, 0), 0)
       exp_daily_work: where(workplace_zone_id >= 0, workplace_zone_id.exp_daily, 0)
       toll_dist_work: where(workplace_zone_id >= 0, skim('SOV_TR_H_TOLLDIST', 'AM', home_zone_id, workplace_zone_id), 0)
-      # annotate_persons_cdap.csv; cdap counts driving-age students as adults
+      # cdap counts driving-age students as adults
       cdap_adult: ptype < 7
       travel_active: cdap_activity != 'H'
       under16_not_at_school: (ptype == 7 or ptype == 8) and (cdap_activity == 'N' or cdap_activity == 'H')
       has_preschool_kid_at_home: household.n_preschool_at_home - (ptype == 8 and cdap_activity == 'H') > 0
       has_school_kid_at_home: household.n_school_kid_at_home - (ptype == 7 and cdap_activity == 'H') > 0
-      # annotate_persons_mtf.csv
       work_and_school_and_worker: mandatory_tour_frequency == 'work_and_school' and is_worker
       work_and_school_and_student: mandatory_tour_frequency == 'work_and_school' and is_student
       num_mand: count(tours, tour_category == 'mandatory')
       num_work_tours: count(tours, tour_type == 'work')
-      # school escorting's preprocessors: the first school or mandatory tour's times, null with
-      # none, and the time from home to school that orders the children in a car (escorting.tours)
+      # time_home_to_school orders the children in a car (escorting.tours)
       time_home_to_school: where(school_zone_id >= 0, skim('HOV2_M_TIME', 'AM', home_zone_id, school_zone_id), 0)
       school_tour_start: where(count(tours, tour_type == 'school' and tour_num == 1) > 0, sum(tours, where(tour_type == 'school' and tour_num == 1, start, 0)), None)
       school_tour_end: where(count(tours, tour_type == 'school' and tour_num == 1) > 0, sum(tours, where(tour_type == 'school' and tour_num == 1, end, 0)), None)
@@ -261,20 +246,16 @@ entities:
       mandatory_tour2_end: where(count(tours, tour_category == 'mandatory' and tour_num == 2) > 0, sum(tours, where(tour_category == 'mandatory' and tour_num == 2, end, 0)), None)
       has_pre_school_child_with_mandatory: household.n_preschool_with_mandatory - (ptype == 8 and num_mand > 0) > 0
       has_driving_age_child_with_mandatory: household.n_driving_kid_with_mandatory - (ptype == 6 and num_mand > 0) > 0
-      # transit_pass_subsidy_preprocessor.csv
       transit_to_work_available: where(workplace_zone_id > 0, skim('WALK_LOC_TOTALIVTT', 'AM', home_zone_id, workplace_zone_id) + skim('WALK_PRM_TOTALIVTT', 'AM', home_zone_id, workplace_zone_id) + skim('WALK_MIX_TOTALIVTT', 'AM', home_zone_id, workplace_zone_id) + skim('PNROUT_LOC_TOTALIVTT', 'AM', home_zone_id, workplace_zone_id) + skim('PNROUT_PRM_TOTALIVTT', 'AM', home_zone_id, workplace_zone_id) + skim('PNROUT_MIX_TOTALIVTT', 'AM', home_zone_id, workplace_zone_id) > 0, False)
-      # joint and non-mandatory tours
       num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person: its point person, then participant 1
       num_joint_tours: count(joint_tours)                           # joint tours this person goes on
       has_mandatory_tour: num_mand > 0
       has_joint_tour: num_joint_tours > 0
-      # annotate_persons_nmtf.csv
       num_escort_tours: count(tours, tour_type == 'escort')
       num_non_escort_tours: count(tours, tour_category == 'non_mandatory' and tour_type != 'escort')
       num_add_shop_maint_tours: max(count(tours, tour_type == 'shopping' or tour_type == 'othmaint') - 1, 0)
       num_add_soc_discr_tours: max(count(tours, tour_type == 'social' or tour_type == 'othdiscr') - 1, 0)
-      # annotate_persons_mtf.csv and annotate_persons_nmtf.csv: the person's tours, a joint
-      # one counted for its first participant
+      # a joint tour counts for its first participant
       num_tours: count(tours, tour_num > 0)
       num_work_tours: count(tours, tour_type == 'work')
       num_non_mand: count(tours, tour_category == 'non_mandatory')
@@ -282,7 +263,6 @@ entities:
       num_shop_tours: count(tours, tour_type == 'shopping')
       num_maint_tours: count(tours, tour_type == 'othmaint')
       num_discr_tours: count(tours, tour_type == 'othdiscr')
-      # atwork_subtour_frequency_annotate_tours_preprocessor.csv: joint tours gone on, by purpose
       num_joint_discr: count(joint_tours, tour.tour_type == 'othdiscr')
       num_joint_maint_shop_eat: count(joint_tours, tour.tour_type == 'othmaint' or tour.tour_type == 'shopping' or tour.tour_type == 'eatout')
   vehicles:                                     # vehicle_type_choice keeps its choice here
@@ -292,23 +272,22 @@ entities:
       body_code: where(body_type == 'Car' or body_type == 'Car-AV', 1, where(body_type == 'Motorcycle', 2, where(body_type == 'Pickup' or body_type == 'Pickup-AV', 3, where(body_type == 'SUV' or body_type == 'SUV-AV', 4, where(body_type == 'Van' or body_type == 'Van-AV', 5, -1)))))
       fuel_code: where(fuel_type == 'BEV', 1, where(fuel_type == 'Diesel', 2, where(fuel_type == 'Gas', 3, where(fuel_type == 'Hybrid', 4, where(fuel_type == 'PEV', 5, -1)))))
       is_av: body_type == 'Car-AV' or body_type == 'Van-AV' or body_type == 'SUV-AV' or body_type == 'Pickup-AV'
-  vehicle_types:                                # vehicle_type_data.csv
+  vehicle_types:
     key: vehicle_type_id
     attrs: [body_type, fuel_type, vehicle_year, NumMakes, NumModels, MPG, Range, NewPrice, auto_operating_cost]
     derived:
-      age: 1 + 2022 - vehicle_year              # FLEET_YEAR 2022
+      age: 1 + 2022 - vehicle_year              # the fleet year
       is_av: body_type == 'Car-AV' or body_type == 'Van-AV' or body_type == 'SUV-AV' or body_type == 'Pickup-AV'
       body: where(body_type == 'Car-AV', 'Car', where(body_type == 'Van-AV', 'Van', where(body_type == 'SUV-AV', 'SUV', where(body_type == 'Pickup-AV', 'Pickup', body_type))))
-  tdd_alts:                                     # tour_departure_and_duration_alternatives.csv
+  tdd_alts:
     key: tdd
     attrs: [start, end]                         # half hours, 1 (from 3:00) to 48
     derived:
       duration: end - start
-      # skim periods of network_los.yaml, from half hours (1 to 48)
       out_period: where(start <= 6, 'EA', where(start <= 12, 'AM', where(start <= 25, 'MD', where(start <= 32, 'PM', 'EV'))))
       in_period: where(end <= 6, 'EA', where(end <= 12, 'AM', where(end <= 25, 'MD', where(end <= 32, 'PM', 'EV'))))
-      # the mode choice logsum's duration: from the out period's representative start to the in
-      # period's representative end (tour_departure_and_duration_segments.csv), the same for every purpose
+      # mode choice logsum duration: from the out period's representative start to the in period's representative end,
+      # the same for every purpose
       logsum_duration: |-
         where(in_period == 'EA', 6, where(in_period == 'AM', 10, where(in_period == 'MD', 24, where(in_period == 'PM', 27, 35))))
         - where(out_period == 'EA', 1, where(out_period == 'AM', 9, where(out_period == 'MD', 13, where(out_period == 'PM', 25, 33))))
@@ -332,12 +311,11 @@ entities:
       used_a_car: used_vehicle_1 or used_vehicle_2 or tour_mode == 'SHARED3'
       op_cost_of_trips: where(tour_category == 'atwork', parent_tour.vehicle_op_cost, vehicle_op_cost)
       parent_used_a_car: where(parent_tour.used_a_car == True, True, False)
-      # stop_frequency_annotate_tours_preprocessor.csv
       primary_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
       used_transit_by_car: tour_mode == 'PNR_LOC' or tour_mode == 'PNR_PRM' or tour_mode == 'PNR_MIX' or tour_mode == 'KNR_LOC' or tour_mode == 'KNR_PRM' or tour_mode == 'KNR_MIX' or tour_mode == 'TNC_LOC' or tour_mode == 'TNC_PRM' or tour_mode == 'TNC_MIX'
       escorts_out: where(school_esc_outbound == 'ride_share' or school_esc_outbound == 'pure_escort', True, False)
       escorts_back: where(school_esc_inbound == 'ride_share' or school_esc_inbound == 'pure_escort', True, False)
-      # trip mode choice: what parking at the main destination costs, in cents, by the day or the month
+      # in cents
       parking_by_day: 100 * min(destination.exp_daily, destination.exp_hourly * duration / 2)
       parking_by_month: 100 * min(destination.exp_monthly / 22, destination.exp_daily, destination.exp_hourly * duration / 2)
   trips:
@@ -345,7 +323,6 @@ entities:
     derived:
       inbound: not outbound
       primary_purpose: tour.primary_purpose
-      # where the half tour starts and ends: home (work, for an at-work subtour) and the tour's destination
       tour_origin: where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
       tour_leg_origin: where(outbound, tour_origin, tour.destination)
       tour_leg_dest: where(outbound, tour.destination, tour_origin)
@@ -353,7 +330,6 @@ entities:
       tour_mode: tour.tour_mode
       joint_tour: tour.tour_category == 'joint'
       num_participants: tour.number_of_participants
-      # trip mode choice: the tour's mode, which decides the modes open to its trips
       tour_by: >-
         where(tour_mode == 'DRIVEALONE', 'drive_alone', where(tour_mode == 'SHARED2', 'shared2', where(tour_mode == 'SHARED3', 'shared3',
         where(tour_mode == 'WALK', 'walk', where(tour_mode == 'BIKE', 'bike',
@@ -363,9 +339,8 @@ entities:
         where(tour_mode == 'TNC_LOC' or tour_mode == 'TNC_PRM' or tour_mode == 'TNC_MIX', 'tnc_transit',
         where(tour_mode == 'TAXI' or tour_mode == 'TNC_SINGLE' or tour_mode == 'TNC_SHARED', 'ride_hail',
         where(tour_mode == 'SCH_BUS', 'school_bus', where(tour_mode == 'EBIKE', 'ebike', 'escooter'))))))))))))
-      # the first trip out or the last trip back of a half tour with stops
       has_stops_at_end: trip_count > 1 and ((outbound and trip_num == 1) or (not outbound and trip_num == trip_count))
-      # 32.5 cents a mile (costPerMile) for a vehicle from outside the household
+      # 32.5 cents a mile for a vehicle from outside the household
       op_cost: where(tour.op_cost_of_trips > 0, tour.op_cost_of_trips, 32.5)
       # a tour that used no car, nor the work tour it started from: ABM3 prices its trips by car as
       # by self-driving car (trip_mode_choice.yaml)
@@ -388,8 +363,6 @@ entities:
       parking_per_tour: where(parks_free, 0, where(pays_by_month, tour.parking_by_month, tour.parking_by_day))
       at_tour_destination: (outbound and trip_num == trip_count) or (not outbound and trip_num == 1)
       parking: parking_per_tour / (trip_count + 4) * where(at_tour_destination, 2, 1)
-      # the trip's period, ABM3's time_periods (half hours 1 to 6, 7 to 12, 13 to 25, 26 to 32, 33 to 48): the skims'
-      # and write_trip_matrices'
       depart_period: where(depart <= 6, 'EA', where(depart <= 12, 'AM', where(depart <= 25, 'MD', where(depart <= 32, 'PM', 'EV'))))
       # the person's value of time in dollars an hour, and its bin of vot_threshold_low (8.81) and vot_threshold_med (18)
       # for a drive alone, shared 2 and shared 3 trip (a shared ride divides it by what the person pays of its cost). Trip
@@ -402,7 +375,6 @@ entities:
       vot_bin_da: where(value_of_time < 8.81, 1, where(value_of_time < 18, 2, 3))
       vot_bin_s2: where(value_of_time / 0.57 < 8.81, 1, where(value_of_time / 0.57 < 18, 2, 3))
       vot_bin_s3: where(value_of_time / 0.37 < 8.81, 1, where(value_of_time / 0.37 < 18, 2, 3))
-      # write_trip_matrices' auto classes (trip_matrices.yaml): a bin and a transponder or not, for each of the three modes
       da_low_notr: vot_bin_da == 1 and not owns_transponder
       da_low_tr: vot_bin_da == 1 and owns_transponder
       da_med_notr: vot_bin_da == 2 and not owns_transponder
@@ -421,7 +393,7 @@ entities:
       s3_med_tr: vot_bin_s3 == 2 and owns_transponder
       s3_high_notr: vot_bin_s3 == 3 and not owns_transponder
       s3_high_tr: vot_bin_s3 == 3 and owns_transponder
-  jtfc_alts:                                    # joint_tour_frequency_composition_alternatives.csv
+  jtfc_alts:
     key: alt
     attrs: []
     derived:                                    # up to two tours: each one's purpose, and its party

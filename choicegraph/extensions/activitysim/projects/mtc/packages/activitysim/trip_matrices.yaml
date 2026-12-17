@@ -1,5 +1,4 @@
-# ActivitySim's write_trip_matrices.yaml and its annotate preprocessor: one class a matrix,
-# counting people, or vehicles where occupancy is given (OCC_SHARED2 2, OCC_SHARED3 3.33).
+# One class a matrix, counting people, or vehicles where occupancy is given.
 # A drive to transit trip counts as <mode>_WALK on the way out and WALK_<mode> on the way back.
 classes:
   DRIVEALONEFREE: {modes: [DRIVEALONEFREE]}

@@ -1,6 +1,5 @@
-# ActivitySim's joint_tour_composition.csv: whether each joint tour's party is adults, children
-# or mixed. The spec's tour_type == 'eat' and 'disc' terms never match ActivitySim's purposes
-# (eatout, othdiscr); they are kept as written, as ActivitySim runs them.
+# The tour_type == 'eat' and 'disc' terms never match ActivitySim's purposes (eatout, othdiscr); kept as
+# written, as ActivitySim runs them.
 model: joint_tour_composition
 type: mnl
 unit: tours

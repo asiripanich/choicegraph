@@ -1,6 +1,4 @@
-# Off-peak accessibility: both ways in the midday period; walking too.
-# Each option is a zone column: log(1 + the sum over destination zones of its expression),
-# as in ActivitySim's compute_accessibility. Constants from accessibility.yaml are in accessibility.csv.
+# Each option is a zone column: log(1 + the sum over destination zones of its expression).
 model: accessibility_offpeak
 unit: zones
 od:

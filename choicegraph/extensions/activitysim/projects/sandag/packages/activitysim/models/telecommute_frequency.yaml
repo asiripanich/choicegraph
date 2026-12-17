@@ -1,4 +1,3 @@
-# SANDAG ABM3's telecommute_frequency.csv.
 # The constants for 2016, 2020, 2025, 2035 and 2050 are left out: they don't apply to 2022.
 model: telecommute_frequency
 unit: persons

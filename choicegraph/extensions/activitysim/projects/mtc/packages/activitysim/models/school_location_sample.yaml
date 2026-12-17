@@ -1,6 +1,4 @@
-# ActivitySim's school_location_sample.csv: the simpler model each chooser draws 30 zones from
-# for school_location. It is school_location without the tour mode logsum, with the
-# same coefficients file; it reads the columns school_location's prepare: makes.
+# Reads the columns school_location's prepare: makes.
 model: school_location_sample
 unit: persons
 alternatives_from: zones

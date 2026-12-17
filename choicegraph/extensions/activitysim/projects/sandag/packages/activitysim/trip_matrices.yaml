@@ -1,7 +1,6 @@
-# ABM3's write_trip_matrices.yaml and its annotate preprocessor: one class a matrix, counting people (the tour's
-# participants), or vehicles for a shared ride: they divide by OCC_SHARED2 (2.0) and OCC_SHARED3 (3.33).
-# Auto trips go by value-of-time bin (the trips' da_<bin>_<transponder> columns), taxi and ride-hail trips are
-# left out as in ABM3. A drive to transit trip counts as <mode>OUT on the way out and <mode>IN on the way back.
+# Counts people (the tour's participants), or vehicles for a shared ride (OCC_SHARED2 2.0, OCC_SHARED3 3.33).
+# Auto trips go by value-of-time bin (da_<bin>_<transponder>); taxi and ride-hail trips are left out, as in ABM3.
+# A drive to transit trip counts as <mode>OUT on the way out and <mode>IN on the way back.
 # The files' names and tables are in package.yaml.
 classes:
   SOVNOTRPDR_low: {modes: [DRIVEALONE], where: da_low_notr}

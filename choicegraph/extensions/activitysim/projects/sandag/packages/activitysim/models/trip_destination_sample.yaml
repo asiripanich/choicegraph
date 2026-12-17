@@ -1,5 +1,3 @@
-# SANDAG ABM3's trip_destination_sample.csv: the simpler model each stop draws 30 zones from,
-# by size and the miles to the zone and on to the half tour's end.
 model: trip_destination_sample
 unit: trips
 alternatives_from: zones
@@ -14,9 +12,7 @@ attributes:
   by_foot: chooser.tour_mode == 'WALK'
   by_bike: chooser.tour_mode == 'BIKE'
   reach: where(by_foot, 3, 12)                 # miles a leg by foot or bike can be
-  # a shared e-bike or scooter the zone has none of nearby
   no_micromobility: dest.MicroAccessTime > 100 and (chooser.tour_mode == 'ESCOOTER' or chooser.tour_mode == 'EBIKE' and not chooser.ebike_owner)
-  # zero where the zone has nothing for the stop's purpose: the columns with a size_ below
   attractions: >-
     where(chooser.purpose == 'work', dest.emp_total,
     where(chooser.purpose == 'escort', dest.hh + dest.emp_total,

@@ -1,10 +1,9 @@
-# ActivitySim's mandatory_tour_frequency.csv; persons with a mandatory pattern (cdap M) choose
 model: mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M'
 coefficients: mandatory_tour_frequency.csv
-files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}
 alternatives:
 - work1
 - work2

@@ -1,10 +1,7 @@
-# CDAP's joint tour option (ActivitySim's ADD_JOINT_TOUR_UTILITY), from SANDAG ABM3's
-# cdap_joint_tour_coefficients.csv. cdap.yaml's group_option adds this model's utility,
-# member by member, to the patterns that come with a J. The household terms (no
-# dependency in ActivitySim's file) sit on the first ranked member, the same on M, N
-# and H, so each household counts them once. Two terms are left out: shopping
-# accessibility (disaggregate accessibility, which package.yaml leaves off) and the work tour mode
-# choice logsum for members with M (the work location logsum is not kept).
+# cdap.yaml's group_option adds this model's utility, member by member, to the patterns with a J. The household
+# terms sit on the first ranked member, the same on M, N and H, so each household counts them once.
+# Left out: shopping accessibility (off in package.yaml) and the work tour mode choice logsum of members with M
+# (the work location logsum is not kept).
 model: cdap_joint_tour
 type: mnl
 unit: persons

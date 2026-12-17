@@ -1,5 +1,3 @@
-# ActivitySim's atwork_subtour_destination_sample.csv: the simpler model each at-work
-# subtour draws 30 zones from: the destination model without the tour mode logsum.
 model: atwork_subtour_destination_sample
 unit: tours
 alternatives_from: zones
@@ -14,7 +12,5 @@ utilities:
   - p.dist_5_15 * clip(od.DIST - 5, 0, 10)
   - p.dist_15_plus * max(od.DIST - 15, 0)
   - log(1 + 0.742 * dest.RETEMPN + 0.258 * dest.HEREMPN)
-# log(1 + size): the atwork size term, 0.742 RETEMPN + 0.258 HEREMPN; "No attractions"
-# (-999 where the size term is 0) is availability
 availability:
   zone: dest.RETEMPN + dest.HEREMPN > 0

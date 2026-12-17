@@ -1,7 +1,6 @@
-# SANDAG ABM3's cdap_fixed_relative_proportions.csv, for members beyond the first five: fixed
-# shares by person type, with their own shares for workers who work from home and for
-# preschool children with no school. The coefficients are the logs of the shares.
-# A 0 under M only fills the cell: availability rules M out there.
+# Fixed shares by person type for members beyond the first five (the coefficients are their logs), with their own
+# shares for workers who work from home and preschool children with no school. A 0 under M only fills the cell:
+# availability rules M out there.
 model: cdap_extra
 type: mnl
 unit: persons

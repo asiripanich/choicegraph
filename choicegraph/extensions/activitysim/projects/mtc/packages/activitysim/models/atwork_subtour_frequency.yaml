@@ -1,10 +1,8 @@
-# ActivitySim's atwork_subtour_frequency: how many at-work subtours (eat, business,
-# maint) each work tour has. The step's with: names the alternatives file (counts:).
 model: atwork_subtour_frequency
 type: mnl
 unit: tours
 coefficients: atwork_subtour_frequency.csv
-files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}
 filter: chooser.tour_type == 'work'
 prepare:
   derived:
@@ -23,7 +21,7 @@ prepare:
     num_joint_maint_shop_eat: person.num_joint_maint_shop_eat
     work_tour_is_SOV: tour_mode == 'DRIVEALONEFREE' or tour_mode == 'DRIVEALONEPAY'
     work_zone_area_type: person.work_zone_area_type
-    # persons_merged: the home zone's accessibility, though the coefficients say work zone
+    # the home zone's accessibility, though the coefficients say work zone
     auOpRetail: person.household.home_zone_id.auOpRetail
     nmRetail: person.household.home_zone_id.nmRetail
 alternatives:

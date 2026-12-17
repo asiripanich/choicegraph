@@ -1,9 +1,5 @@
-# SANDAG ABM3's trip destination (trip_destination.csv): the zone of each stop, one stop at a
-# time, among 30 zones drawn from a simpler model. What counts is the detour: the miles to the
-# stop and on to the end of the half tour, beyond the miles straight there.
-#
-# Coefficients are by the tour's purpose: mandatory (work, univ, school) and the others, which
-# share ABM3's two sets of equal numbers (maintenance and discretionary).
+# Coefficients are mandatory (work, univ, school) or the others, which share ABM3's two sets of equal numbers
+# (maintenance and discretionary).
 #
 # Kept from ABM3 because its coefficients were calibrated with them:
 # - Shopping and other maintenance tours have each other's coefficient (detour_tour).
@@ -19,8 +15,7 @@
 model: trip_destination
 unit: trips
 alternatives_from: zones
-# od.: the trip's origin to each zone; dp.: each zone to the half tour's end; vd.: the half
-# tour's start to each zone
+# od.: the trip's origin to each zone; dp.: each zone to the half tour's end; vd.: the half tour's start to each zone
 od: {orig: chooser.origin, primary: chooser.tour_leg_dest, via: chooser.tour_leg_origin, period: chooser.trip_period}
 coefficients: trip_destination.csv
 logsums: {trip_mode_out: trip_mode_choice.yaml, trip_mode_on: trip_mode_choice.yaml}
@@ -30,8 +25,7 @@ prepare:
   python: waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
   derived:
-    # the skim period of the tour's start on the way out, of its end on the way back: the trip
-    # has no time of its own yet
+    # the tour's start on the way out, its end on the way back: the trip has no time of its own yet
     tour_half_hour: where(outbound, tour.start, tour.end)
     trip_period: where(tour_half_hour <= 6, 'EA', where(tour_half_hour <= 12, 'AM', where(tour_half_hour <= 25, 'MD', where(tour_half_hour <= 32, 'PM', 'EV'))))
     direct_miles: skim('DIST', 'MD', origin, tour_leg_dest)
@@ -42,10 +36,8 @@ keys:
 attributes:
   detour: od.DIST + dp.DIST - chooser.direct_miles
   log_detour: where(detour > 0, log(max(detour, 1e-9)), 0)
-  # how near the half tour's end the stop is: 0 at its start, 1 at its end
   ratio: vd.DIST / (vd.DIST + dp.DIST)
   mandatory: chooser.primary_purpose in ['work', 'univ', 'school']
-  # zero where the zone has nothing for the stop's purpose: the columns with a size_ below
   attractions: >-
     where(chooser.purpose == 'work', dest.emp_total,
     where(chooser.purpose == 'escort', dest.hh + dest.emp_total,
@@ -80,7 +72,6 @@ utilities:
   - p.detour_later_stops[tour_purpose] * (chooser.trip_num > 2) * detour
   - p.detour_by_trips[tour_purpose] * min(detour, 7) * chooser.trip_count
   - p.detour_walk_bike[tour_purpose] * (chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * detour
-  # the stop's purpose
   - p.detour_for_work[tour_purpose] * (chooser.purpose == 'work') * detour
   - p.detour_for_univ[tour_purpose] * (chooser.purpose == 'univ') * min(detour, 5)
   - p.detour_for_othmaint[tour_purpose] * (chooser.purpose == 'othmaint') * detour
@@ -91,13 +82,11 @@ utilities:
   - p.log_detour_for_work[tour_purpose] * (chooser.purpose == 'work') * log_detour
   - p.log_detour_for_shopping[tour_purpose] * (chooser.purpose == 'shopping') * log_detour
   - p.log_detour_for_social[tour_purpose] * (chooser.purpose == 'social') * log_detour
-  # the tour and the person
   - p.detour_tour[tour_purpose] * detour
   - p.detour_low_income[tour_purpose] * (chooser.income < 60000) * min(detour, 13)
   - p.detour_female[tour_purpose] * (chooser.female and not chooser.joint_tour) * detour
   - p.detour_not_joint_35_54[tour_purpose] * (not (chooser.joint_tour and chooser.age >= 35 and chooser.age <= 54)) * detour
   - p.detour_over_54[tour_purpose] * (chooser.age > 54 and not chooser.joint_tour) * detour
-  # how far along the way the stop is
   - p.ratio[tour_purpose] * ratio
   - p.ratio_first_out[tour_purpose] * (chooser.outbound and chooser.trip_num == 1) * ratio
   - p.ratio_first_back[tour_purpose] * (not chooser.outbound and chooser.trip_num == 1) * ratio

@@ -1,7 +1,6 @@
-# ActivitySim's final_* tables, in its column names (output_tables in its settings.yaml). A link is written as <link>_id.
-# The id columns come first: the table's own key, then its parent keys nearest to farthest (trips: tour, person, household),
-# then any other id column (zone ids, parent_tour). Then ActivitySim's columns in its order, then the columns choicegraph keeps
-# that ActivitySim does not, stored then derived (`only: true` leaves them out).
+# ActivitySim's final_* tables, in its column names. A link is written as <link>_id.
+# Id columns come first (own key, parent keys nearest to farthest, then other ids), then ActivitySim's columns,
+# then those only choicegraph keeps (`only: true` leaves them out).
 households:
   file: final_households
   columns:
@@ -45,8 +44,8 @@ persons:
     - person_id
     - household
     - home_zone_id
-    - {school_zone_id: "fill(school_zone_id, -1)"}      # -1 for no school, as ActivitySim
-    - {workplace_zone_id: "fill(workplace_zone_id, -1)"}  # -1 for no workplace
+    - {school_zone_id: "fill(school_zone_id, -1)"}
+    - {workplace_zone_id: "fill(workplace_zone_id, -1)"}
     - age
     - PNUM
     - sex
@@ -206,7 +205,7 @@ accessibility:
     - nmRetail
     - nmTotal
   only: true
-# Not in ActivitySim's output_tables, but a run makes them and users read only outputs/: every column the world holds
+# not in ActivitySim's output_tables; written because a run makes them
 vehicles:
   file: final_vehicles
   columns:

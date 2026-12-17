@@ -1,24 +1,19 @@
-# ActivitySim's joint_tour_scheduling: imported from tour_scheduling_joint.csv. Rounds by
-# tour_num, the previous tour by household, and the windows of all the tour's participants.
-# ActivitySim computes no mode logsum here.
 model: joint_tour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'joint'
 sequence: {rounds: tour_num, previous_by: household, timetable: participants, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: joint_tour_scheduling.csv
 prepare:
   derived:
-    # tours merged with persons_merged of the point person, as ActivitySim's choosers are
     household: person.household
     ptype: person.ptype
     adult: person.adult
     num_children: person.household.num_children
     num_mand: person.num_mand
-    # joint_tour_scheduling_annotate_tours_preprocessor.csv
-    destination_in_cbd: destination.area_type < 2   # setting cbd_threshold
+    destination_in_cbd: destination.area_type < 2
     roundtrip_auto_time: skim('SOV_TIME', 'MD', person.home_zone_id, destination) + skim('SOV_TIME', 'MD', destination, person.home_zone_id)
     num_person_joint_tours: person.num_joint_tours
 alternatives:

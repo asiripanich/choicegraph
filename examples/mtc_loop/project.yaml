@@ -1,29 +1,21 @@
-# ActivitySim's prototype_mtc models with a road assignment loop: the MTC starter project, with
-# AequilibraE assigning the car trips to MTC's 2015 road network and the congested times going back
-# to the models until the trips settle. It holds only what differs from the starter (README.md says
-# what, and how to run it): `choicegraph lint` lists the files it replaces, `choicegraph config`
-# which file each setting comes from. options: and inputs: merge with the starter's, by key.
+# The MTC starter project with a road assignment loop (see README.md).
+# options: and inputs: merge with the starter's, by key.
 name: mtc_loop
 extends: activitysim/mtc
 packages: [aequilibrae, activitysim]
-method: eet                      # draws with explicit error terms; the starter sets monte_carlo to compare with ActivitySim
+method: eet                      # explicit error terms; the starter uses monte_carlo to compare with ActivitySim
 inputs:
-  links:      {file: "{links}", python: adapters.py:region_links}   # the road network, cut to this run's zones
+  links:      {file: "{links}", python: adapters.py:region_links}
 options:
-  links: inputs/network/links.parquet   # the road network: python benchmarks/aequilibrae/network.py CACHE inputs/network/links.parquet
+  links: inputs/network/links.parquet
 log:
-  reasons: {households: [72220]}   # keeps why this household chose what it did, for `choicegraph explain` (the docs' example)
-chunk_mb: 256                     # a model step takes its choosers in parts this large
-# The demand and supply loop. Every pass the models choose again on the latest skims, the long-term
-# choices first (accessibility, where people work and study, how many cars they own, and the
-# vehicles), then the day's trips; AequilibraE assigns the car trips to the roads, and the
-# congested times go back to the models until the car trips settle. Draws are keyed by model
-# and person, so a long-term choice changes only when the times it reads change.
+  reasons: {households: [72220]}   # for the docs' `choicegraph explain` example
+chunk_mb: 256
 run:
-  - aequilibrae.free_flow          # every model reads skims of one network, so the run starts on the empty roads
+  - aequilibrae.free_flow
   - loop:
       name: demand_supply
       max_iterations: 10
-      until: {demand_change: 0.01}   # stop when under 1% of the car trips moved since the round before
-      steps: [activitysim, aequilibrae.assign]   # every stage of activitysim the run does not name, then the assignment
-  - activitysim.outputs              # the trip matrices, once the loop has settled
+      until: {demand_change: 0.01}   # share of car trips moved since the last pass
+      steps: [activitysim, aequilibrae.assign]   # activitysim: every stage the run does not name
+  - activitysim.outputs
