@@ -1,4 +1,9 @@
-# choicegraph
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/logo/choicegraph-dark.svg">
+    <img src="docs/_static/logo/choicegraph-light.svg" alt="choicegraph" height="64">
+  </picture>
+</h1>
 
 Choice simulation for strategic transport models: demand models written as YAML specs and
 CSV coefficients, run one model year at a time, with a road assignment that repeats until
