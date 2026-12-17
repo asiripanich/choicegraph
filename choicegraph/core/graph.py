@@ -233,9 +233,9 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             ("entities.yaml", "entities"),
             ("summaries.yaml", "summaries"),
         ):
-            found = next((r / fname for r in roots if (r / fname).exists()), None)
-            if found is not None:
-                files.append((found, kind))
+            # entities.yaml of every folder (each adds to the one below); any other file, the first
+            found = [r / fname for r in roots if (r / fname).exists()]
+            files += [(f, kind) for f in (found if kind == "entities" else found[:1])]
     for pkg in decl.packages.values():
         files += [(Path(st.target), "model") for st in pkg.steps if st.kind == "model"]
     seen: set[Path] = set()

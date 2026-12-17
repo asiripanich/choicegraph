@@ -6,7 +6,7 @@ A project folder holds `project.yaml` and one folder per package:
 
 ```yaml
 name: mtc_loop
-packages: [mtc, aequilibrae, activitysim]
+packages: [aequilibrae, activitysim]
 seed: 0
 inputs:
   households: {file: inputs/households, rename: {HHID: household_id}}   # which file fills which table
@@ -95,7 +95,7 @@ those files:
 ```yaml
 name: mtc_loop
 extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base
-packages: [mtc, aequilibrae, activitysim]
+packages: [aequilibrae, activitysim]
 options: {links: inputs/network/links.parquet}   # the starter's options stay; this one is added
 ```
 
@@ -108,6 +108,11 @@ folders named on the command line. Two things come from the parents:
 - **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
   parent's, then in the installed extension, and the first match is used. A child that writes
   `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
+  The one exception is `entities.yaml`: every folder's file is used, and each **adds** to the ones
+  below it. The keys must agree, the columns, derived columns, links and checks are combined, and a
+  column two files declare must say the same in both. So a project adds its region's columns to the
+  tables of the extension's `entities.yaml` (as the starters do in `packages/activitysim/entities.yaml`)
+  without copying the extension's file. `lint` lists the columns a file adds.
 
 Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
 the project replaces and the files it adds, and say when a file is the same as the one it

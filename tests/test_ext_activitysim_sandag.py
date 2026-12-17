@@ -22,13 +22,13 @@ def test_project_lints_clean():
     ("file", "column"),
     [
         ("activitysim/models/tour_mode_choice", "tour_purpose"),
-        ("sandag/entities", "primary_purpose"),  # the trips' value of time, which trip mode choice reads
+        ("activitysim/entities", "primary_purpose"),  # the trips' value of time, which trip mode choice reads
     ],
 )
 def test_value_of_time_uses_the_coefficients_own_ratio(file, column):
     """The specs write coef_ivt / coef_income of each purpose as numbers: they must agree with the file."""
     models = SANDAG / "packages" / "activitysim" / "models"
-    model = "trip_mode_choice" if file.startswith("sandag") else "tour_mode_choice"
+    model = "trip_mode_choice" if file.endswith("entities") else "tour_mode_choice"
     rows = list(csv.DictReader((models / f"{model}.csv").open()))
     coefs = {
         (r["name"], purpose): float(r["value"])
@@ -43,7 +43,7 @@ def test_value_of_time_uses_the_coefficients_own_ratio(file, column):
 
     for purpose in {p for _, p in coefs}:
         names = {column: purpose, "where": where}
-        if file.startswith("activitysim"):  # a model attribute reads the chooser's columns
+        if "models" in file:  # a model attribute reads the chooser's columns
             names = {"chooser": type("Chooser", (), {column: purpose}), "where": where}
         ratio = eval(line, names)
         want = coefs["coef_ivt", purpose] / coefs.get(("coef_income", purpose), coefs.get(("coef_income", "*"), 0))
@@ -73,7 +73,7 @@ def test_trip_matrices_name_ABM3s_files_and_tables():
     written = [c for t in tables.values() for c in t.values()]
     assert sorted(written) == sorted(classes)  # each class once
 
-    trips = yaml.safe_load((packages / "sandag" / "entities.yaml").read_text())["entities"]["trips"]["derived"]
+    trips = yaml.safe_load((packages / "activitysim" / "entities.yaml").read_text())["entities"]["trips"]["derived"]
     trips = {**trips, "outbound": None}  # stored by the activitysim extension, not derived
     for name, c in classes.items():
         assert "where" not in c or c["where"] in trips, name

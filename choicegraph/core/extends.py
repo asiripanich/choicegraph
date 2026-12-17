@@ -10,9 +10,12 @@ cycle is an error. Two things are looked up through the chain, nothing else:
   `inputs:`, which merge by key (the child's entry wins; a new key comes after the parent's
   keys, which is the order tables load in). There is no other deep merge.
 - Package files. `package_roots` (core.extensions) looks a file up in the project's
-  `packages/<name>/`, then each parent's, then the installed extension, first match wins.
+  `packages/<name>/`, then each parent's, then the installed extension, first match wins. The
+  exception is `entities.yaml`: every folder's file is used and each adds to the ones below it
+  (core.entity_files), so a project adds columns to the extension's tables without repeating them.
 
-Nothing is replaced silently: `report` lists the files a project replaces and adds, and a file
+Nothing is replaced silently: `report` lists the files a project replaces and adds (and the columns its
+entities.yaml adds), and a file
 identical to the one it replaces is a note. A saved run's config/ holds the resolved
 project.yaml and every resolved package file (`core.runs.write_config`), so a run never needs
 the parent again.
@@ -26,7 +29,7 @@ from pathlib import Path
 
 from .._yaml import load_yaml
 from ..spec import SpecError
-from . import extensions
+from . import entity_files, extensions
 
 KEY = "extends"
 MERGED = ("options", "inputs")  # the project.yaml keys that merge by key; every other key replaces whole
@@ -173,23 +176,37 @@ def report(chain: list[Layer], packages: list[str]) -> list[str]:
             below.append((f"{name} extension", installed[name]))
         replaced: dict[str, list[str]] = {}
         added: list[str] = []
+        united: list[str] = []
         for rel in package_files(own):
             hit = next(((label, root) for label, root in below if (root / rel).is_file()), None)
             if hit is None:
                 added.append(str(rel))
                 continue
-            replaced.setdefault(hit[0], []).append(str(rel))
+            if str(rel) == "entities.yaml":  # not replaced: its tables and columns are added to the ones below
+                united.append(f"adds columns to {hit[0]}'s tables: {_columns_added(own / rel)}")
+            else:
+                replaced.setdefault(hit[0], []).append(str(rel))
             if (own / rel).read_bytes() == (hit[1] / rel).read_bytes():
                 notes.append(f"packages/{name}/{rel} is the same as {hit[0]}'s; delete it")
         parts = [
             f"replaces {len(files)} file{'s' if len(files) != 1 else ''} of {label}: {_shown(files)}"
             for label, files in replaced.items()
-        ]
+        ] + united
         if added and len(chain) > 1:
             parts.append(f"adds {len(added)} file{'s' if len(added) != 1 else ''}: {_shown(added)}")
         if parts:
             lines.append(f"packages/{name}: " + "; ".join(parts))
     return lines + [f"note: {n}" for n in notes]
+
+
+def _columns_added(path: Path, most: int = 4) -> str:
+    """What an entities.yaml adds, by table: `zones +37 (DISTRICT, SD, ... and 33 more), households +60 (...)`."""
+    entities = (load_yaml(path.read_text()) or {}).get("entities") or {}
+    return ", ".join(
+        f"{table} +{len(names)} ({_shown(names, most)})"
+        for table, names in entity_files.columns(entities).items()
+        if names
+    )
 
 
 def _shown(files: list[str], most: int = 6) -> str:
