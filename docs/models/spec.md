@@ -113,6 +113,11 @@ Only an alternative the chooser can have counts: a blank term of an unavailable 
 is not an error. Every blank chooser and term is written to
 `<run folder>/blank_utilities/<model>.parquet`.
 
+A model that should leave such a chooser without a choice, as ActivitySim's `allow_zero_probs` does
+(a trip with no parking zone within walking distance parks nowhere), says `allow_zero_probs: true` in its
+spec. Those choosers are left out of that model's choice: no link or column is set for them, and the
+rest choose as they would have. Blank utilities still stop the run.
+
 To go on without them, set `skip_failed_households:` in `project.yaml`, or
 `--option skip_failed_households=0.01%` for one run. It is `none` (stop, the default), a
 number of households (`10`) or a share of the households by weight (`0.01%`; on a small

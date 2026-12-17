@@ -68,6 +68,7 @@ from .extensions import find_spec_type
 from .capacity import Capacity, CapacityResult, balance
 from .match import Match, stable_match
 from .reasons import keep_mask
+from ..no_alternative import BlankUtilities
 from .skip import SKIPPER, skip_choosers
 
 _TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
@@ -668,7 +669,9 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
     ones, and a prepared row's own columns are counted too."""
     k = min(2, choosers.height)
     head = choosers.head(k)
-    probe = compiled.bind(ctx, head, **bind)
+    probe = compiled.bind(
+        ctx, head, **{**bind, "skip_stranded": True}
+    )  # a probe only measures: stranded rows are not its error
     held = (
         sum(v.size for v in probe._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (k,) and v.strides[0])
         / k
@@ -850,7 +853,8 @@ def run_named(
     # or out of a chooser's sample whatever happens to the other zones
     # a chunk none of whose choosers has reasons kept asks for no term values, so a model over an
     # alternatives table computes its utilities in a compiled kernel (keep_mask is None outside a project: all kept)
-    skips = SKIPPER.get() is not None and not compiled.allow_stranded  # skip_failed_households is on
+    zero = compiled.spec.allow_zero_probs  # stranded choosers make no choice and are left out
+    skips = zero or (SKIPPER.get() is not None and not compiled.allow_stranded)  # skip_failed_households is on
 
     def bind(rows: pl.DataFrame):
         keep = keep_mask(compiled.spec.choosers, rows[ctx.id_column(compiled.spec.choosers)].to_numpy())
@@ -866,7 +870,10 @@ def run_named(
 
     bound = bind(choosers)
     while bound.stranded_error is not None:  # their households are skipped: the rest choose as they would have
-        choosers = skip_choosers(choosers, ctx.id_column(compiled.spec.choosers), bound.stranded_error)
+        if zero and not isinstance(bound.stranded_error, BlankUtilities):
+            choosers = _without(choosers, ctx.id_column(compiled.spec.choosers), bound.stranded_error.ids)
+        else:
+            choosers = skip_choosers(choosers, ctx.id_column(compiled.spec.choosers), bound.stranded_error)
         bound = bind(choosers)  # again, for the other kind of stop (no alternative, blank utilities)
     if (tap := TAP.get()) is not None and tap.see is not None:
         tap.see(bound)
@@ -922,6 +929,11 @@ def run_named(
         stream=sname,
         errors=bound.pick_with_errors,
     )
+
+
+def _without(choosers: pl.DataFrame, id_column: str, ids) -> pl.DataFrame:
+    """The choosers except those (allow_zero_probs: they make no choice)."""
+    return choosers.filter(~pl.col(id_column).is_in(pl.Series(ids).implode()))
 
 
 # What a model step does to a chunk of its chooser rows before the model sees them: the rows with
