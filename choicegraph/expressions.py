@@ -163,6 +163,14 @@ FUNCTIONS: dict[str, Op] = {
         Op("sin", (1, 1), np.sin, lambda x: x.sin(), _t("np.sin({0})")),
         Op("cos", (1, 1), np.cos, lambda x: x.cos(), _t("np.cos({0})")),
         Op("log1p", (1, 1), np.log1p, lambda x: x.log1p(), _t("np.log1p({0})")),
+        # a missing number: a NaN in an array, a null in a column
+        Op(
+            "isnull",
+            (1, 1),
+            lambda x: np.isnan(np.asarray(x, dtype=float)),
+            lambda x: x.cast(pl.Float64).is_null() | x.cast(pl.Float64).is_nan(),
+            _t("np.float64({0} != {0})"),
+        ),
         # numpy's minimum and maximum: a NaN on either side gives NaN
         Op(
             "min",

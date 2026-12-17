@@ -849,6 +849,7 @@ def _run_in_blocks(
             options=options,
             quiet=args.quiet,
             flow=args.flow,
+            heartbeat=_heartbeat(args, decl),
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
         for line in budget.report(picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households):
@@ -1271,6 +1272,12 @@ def build_parser() -> argparse.ArgumentParser:
         "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
     )
     r.add_argument("--cores", metavar="N", help=CORES_HELP)
+    r.add_argument(
+        "--heartbeat",
+        metavar="SECONDS",
+        help="in a run in blocks, the seconds between the lines a block says while a step runs long (0: none). "
+        "Default: heartbeat: in project.yaml, else 120",
+    )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(
         "--no-compile",
@@ -1319,6 +1326,15 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--vscode", action="store_true", help="also set yaml.schemas in PROJECT/.vscode/settings.json")
     sc.set_defaults(fn=cmd_schema)
     return ap
+
+
+def _heartbeat(args, decl) -> float | None:
+    """`--heartbeat`, else `heartbeat:` in project.yaml (None: the default, 120 s). A wrong value raises SpecError."""
+    from .core.progress import parse_heartbeat
+
+    if getattr(args, "heartbeat", None) is not None:
+        return parse_heartbeat(args.heartbeat, "--heartbeat")
+    return decl.heartbeat
 
 
 def _wanted_cores(args) -> int | None:
