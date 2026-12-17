@@ -36,7 +36,10 @@ interleaved (old, new, old, new), one thread by default; and writes the report. 
 | `--households` | `5k` | `5k`, `50k` or `full`: the pack's `region-N`. 5k takes about 9 minutes in all with the setup done (measured on the 4 vCPU cloud machine; the cold runs are 3 minutes of it); 50k and `full` take longer, and `full` belongs on the 32 GB machine |
 | `--runs` | `3` | warm runs per side; the report shows medians |
 | `--no-cold` | cold run on | skip the cold run (kernels are compiled first, unmeasured) |
-| `--threads` | `1` | threads for Numba, NumPy and Polars in each run |
+| `--threads` | `1` | threads for Numba, NumPy and Polars in each run; `all` sets no thread variable, so choicegraph's own core rules (`--cores`, `--workers`) decide |
+| `--run-args "ARGS"` | none | extra arguments for every `choicegraph run`, both sides, for example `--run-args "--workers 4 --memory 16"` (split on spaces) |
+| `--max-gb GB` | off | the memory watchdog: stop a run whose process tree's resident memory passes GB (SIGTERM, then SIGKILL) and record it as failed. macOS has no hard memory cap, so this stands in for one |
+| `--max-cpu-ratio R` | off | fail a run whose CPU time / wall time is above R; a run meant for one core passes at `1.05` |
 | `--data` | `$CHOICEGRAPH_DATA_PACK`, else `/mnt/project-files/data-pack` | the data pack (`scripts/data_pack.sh`) |
 | `--work` | `~/choicegraph-bench` (`$CHOICEGRAPH_BENCH_WORK`) | worktrees, environments, kernel caches and the local data; reused by the next run, so a second run skips the setup. `git worktree remove` cleans up |
 | `--project` | the MTC starter | another project folder inside the worktree |
@@ -45,6 +48,8 @@ interleaved (old, new, old, new), one thread by default; and writes the report. 
 Reading the numbers:
 
 - **Peak** is the resident memory of the whole process tree, sampled every 0.1 s, so memory-mapped skim pages count while they are in memory. **Held** is choicegraph's own memory column after each step, which is what `benchmarks/memory/` explains.
+- **The watchdog counts resident memory**, which includes memory-mapped skim pages while they are in memory (about 3 GB on the full MTC region). choicegraph's own summed peak per phase (`steps.csv`, the run's log) leaves them out. Report both and say which the cap used. A run stopped by `--max-gb` or `--max-cpu-ratio` is listed as failed in `summary.md` with the reason (`run2 (over 16 GB)`), left out of the medians, and the script carries on; its raw log and memory samples stay in `raw/`.
+- `summary.md` also shows CPU time / wall time (user + system of the run and everything it started, over wall time): a one-core run should read at most 1.05.
 - Run on a quiet machine, and compare only within one report: a cloud machine can land on a different CPU from one day to the next. Two runs of the same ref differ by a few percent; trust a difference once it is larger than that and shows in every run (`summary.json` keeps each run's wall time).
 - A ref must read the pack's skim store and tables; a ref that cannot stops at once with the reader's message (pass `--skims-old` or `--skims-new` with a store it reads). For a ref that reads only CSV it makes CSV copies of the pack's Parquet tables.
 - Bring your own harness only for something this does not do (ActivitySim or sharrow side by side: `benchmarks/activitysim/`). Do not copy the per-step timing wrappers older threads used: `choicegraph run --out` already saves each step's time and memory as `steps.csv`.
