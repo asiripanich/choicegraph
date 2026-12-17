@@ -225,6 +225,9 @@ work out columns without choosing anything, such as zone accessibility: the step
 then logs nothing, and `graph` and `lint` show the columns it writes, so later
 steps can read them.
 
+[Writing an extension](../develop/extensions.md) covers the entry point and every field of a kind and a step;
+[Write your own step](../models/write-your-own-step.md) has a worked kind.
+
 An extension lists its kinds in its module's `KINDS`, each a `choicegraph.core.extensions.Kind`.
 `run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
 says tells `graph` and `lint` so, with functions of the step's parsed spec and `with:` options:

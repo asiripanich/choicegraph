@@ -1,0 +1,119 @@
+# Writing an extension
+
+An extension is a Python package that adds steps, model kinds or spec types to choicegraph without
+changing choicegraph. It ships what a project cannot say in YAML and one project's `steps.py` should not
+carry: road assignment, or a choice that must come out at a target share. A project of one person's own code
+needs no extension: see [Write your own step](../models/write-your-own-step.md), which starts with a
+`steps.py` in the project and has a worked extension to read.
+
+```text
+your pip package
+  pyproject.toml     entry point  av = "cg_av"   (group choicegraph.packages)
+  cg_av/__init__.py  KINDS = {...}   STEPS = {...}   SPEC_TYPES = {...}
+        │
+        ▼ found by name, wherever it is installed
+project step    kind: av.target_share       use: aequilibrae.assign
+```
+
+## Register it
+
+The package's `pyproject.toml` names it under the entry point group `choicegraph.packages`. The value is an
+importable module, and the name before the `=` is what a project writes before the dot:
+
+```{literalinclude} ../../examples/own_code/cg_av/pyproject.toml
+:caption: examples/own_code/cg_av/pyproject.toml
+```
+
+`kind: av.target_share` finds the installed extension `av`, imports `cg_av`, and takes `target_share` from its
+`KINDS`. `use: aequilibrae.assign` takes `assign` from `STEPS` the same way. choicegraph's own extensions
+(`activitysim`, `aequilibrae`) need no entry point: they are found in choicegraph's `extensions` folder.
+The search is `core/extensions.find_kind` and `find_step`: entry points first, then the built-ins.
+A name that nothing registers is an error that lists what is installed.
+
+A project does not list the extension under `packages:` to use a kind or a step of it. A package that an
+extension ships, with its own `package.yaml` and models, is named under `packages:` like any other.
+
+## A kind: `KINDS`
+
+A kind runs a model step whose spec and coefficients the project owns. It is a `Kind` (from
+`choicegraph.core.extensions`):
+
+| field | is |
+|---|---|
+| `run(step, model, compiled)` | runs the step and returns the `ChoiceResult` to log, or `None` for a kind that only writes columns |
+| `writes(model, options)` | `{table: [columns or links]}` the kind writes besides its choice (`"*"` for new rows); lint and the graph use it |
+| `reads(model, options)` | the same, for what the kind reads that the spec does not name |
+| `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
+| `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
+| `meets(model, step_options)` | the reason households meet inside the step (`"a target share of all households"`), or `None`. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
+| `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
+
+`writes` and `reads` get the step's `with:` settings; `meets` gets the whole step's options, with `with:` inside.
+A hook that raises, or returns the wrong shape, is an error naming the kind. The AV ownership kind:
+
+```{literalinclude} ../../examples/own_code/cg_av/cg_av/__init__.py
+:caption: examples/own_code/cg_av/cg_av/__init__.py
+:start-at: "KINDS = {"
+```
+
+`run` is where the work is, and the same rules as a core step bind it:
+
+- **Bind the choosers in chunks.** `step.run(model, compiled)` binds and chooses a chunk at a time within the
+  step's `chunk_mb`. A kind that needs the utilities, not a choice, iterates `step.model_chunks(compiled, model)`;
+  a kind that calls the model more than once makes `prepared = step.prepare(model)` once and calls
+  `prepared.run(...)`. `target_share` does the second: one pass over the chunks to compute the
+  utilities and keep a probability gap and a weight for every chooser, a bisection on that, then
+  `prepared.run(compiled.with_coefficients(...))` to choose once.
+- **Choose with the run's draws.** `prepared.run` draws with the run's own seed and the chooser's key, so the
+  same households choose the same way in one piece and in blocks.
+- **Say what meets.** A kind that adds up over all households (`team.sum`, a share, capacity) must give `meets`.
+- **Refuse a bad setting with `SpecError`**, naming the step. `target_share` checks `with:` and the spec in
+  `_options`, and lint calls it through `reads` and `writes`, so a mistake shows before a run.
+
+[Developer guide: kinds](index.md) has every call on `step` that binds a model.
+
+## A step: `STEPS`
+
+An `ExtensionStep` is a whole step with settings of its own and no spec, such as
+road assignment. It runs as a Python step:
+
+| field | is |
+|---|---|
+| `run(step)` | the step's function, with the step context |
+| `options(with, find, where)` | returns the checked settings from `with:`; `find(file)` looks a file up in the package (None if it has none); raise `SpecError` naming `where` |
+| `reads(options)` | what a Python step lists under `reads:`, from the settings |
+| `writes(options)` | what it lists under `writes:` |
+| `description` | one line for lint and the graph |
+| `join` | for a step that writes files for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
+| `check(options, decl, known, models)` | what lint reports about the names in the settings |
+
+```{literalinclude} ../../choicegraph/extensions/aequilibrae/steps.py
+:caption: choicegraph/extensions/aequilibrae/steps.py
+:start-at: "STEPS = {"
+```
+
+A project uses it as `- use: aequilibrae.assign` with its settings under `with:`. The step takes `with:` and
+`description:` and nothing else: what it reads and writes comes from `reads(options)` and `writes(options)`.
+
+## A spec type: `SPEC_TYPES`
+
+A model that a spec cannot list alternatives for, a household's whole day, is a class of
+`core.choice.ExtensionModel`. The module lists them in `SPEC_TYPES`, a spec names one with
+`type: <extension>.<type>`, and a kind runs it (so `kind:` is required). The class loads and compiles the
+spec and tells lint and the graph what it reads. The activitysim extension's `type: activitysim.joint` is the
+example, in `choicegraph/extensions/activitysim/joint.py`.
+
+## A package inside an extension
+
+An extension that ships models, as ActivitySim's does, has the folder of a package beside its `__init__.py`:
+`package.yaml`, `entities.yaml`, `models.yaml` (what each model is, who chooses and which kind runs it) and the
+default specs. A project that names the package uses them and overlays any file with one of the same
+name under its own `packages/<name>/`. [Packages](../concepts/packages.md) has the search order.
+
+## Test it
+
+Test the pieces without a run: a function that solves for a value, with synthetic arrays (`tests/test_example_own_code_av.py`
+does it for `solve_shift`), and `find_kind("av.target_share")` once the package is installed. An extension's own
+tests can call `choicegraph.testing.assert_chunking(project)` on a small project, which checks that the same
+choices come out in one chunk as in tiny ones. In this repository, `uv sync` installs `cg_av` as a
+development dependency (a path source in `pyproject.toml`) so the tests see a real entry point.
