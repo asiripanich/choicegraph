@@ -3,7 +3,7 @@
 | Folder | What it measures |
 |---|---|
 | `run_region.sh` (this page) | Two git refs of choicegraph on the MTC region: time per step, peak and held memory, cold and warm. The one to run for "is this change faster or smaller?" |
-| `activitysim/` | choicegraph against ActivitySim and sharrow, and parity of results |
+| `activitysim/` | choicegraph against ActivitySim and sharrow, and parity of results. The v0.1.0 results (Mac, 100k, SANDAG, whole region) are on the [Performance page](../docs/performance.md) |
 | `kernels/`, `skims/`, `memory/` | Numba kernels, skim reading and what a run holds in memory |
 | `aequilibrae/` | the road assignment loop on the whole region |
 

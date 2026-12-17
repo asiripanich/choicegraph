@@ -1,12 +1,71 @@
 # Performance and parity
 
 How choicegraph's [MTC starter project](extensions/activitysim/index.md) compares with
-ActivitySim 1.6.0: [how long a run takes and how much memory it uses](#run-time-and-memory),
+ActivitySim 1.6.0: [how long a run takes and how much memory it uses](#v0-1-0-benchmark),
 and [whether the two simulate the same thing](#parity-with-activitysim).
 
-## Run time and memory
+(v0-1-0-benchmark)=
+## The v0.1.0 benchmark
 
-Every model for all 5,000 households of prototype_mtc, on one thread of an idle Linux
+choicegraph is 2.5 to 6 times faster than ActivitySim 1.6.0 with sharrow, and its peak memory is a half to a sixth of ActivitySim's.
+
+| Test | choicegraph | ActivitySim | choicegraph is |
+| --- | --- | --- | --- |
+| MTC, 100,000 households, 1 core | 72 s, 4.9 GB | 437 s, 13.6 GB | 6 times faster |
+| MTC, 100,000 households, 4 cores | 42 s, 7.3 GB | 222 s, 14.3 GB | 5.3 times faster |
+| SANDAG ABM3, 50,000 households, 1 core | 151 s, 2.0 GB | 375 s, 11.8 GB | 2.5 times faster |
+| MTC whole region, 2.9 million households, 1 core | 33 min, 19.3 GB | not run | |
+| MTC whole region, 8 cores | 7 min, 24 GB | not run | |
+
+Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit.
+
+<details>
+<summary>Every run, and the memory without skim files</summary>
+
+| Test | Tool | Run 1 | Run 2 | Run 3 | Peak memory | Own memory, without files |
+| --- | --- | --- | --- | --- | --- | --- |
+| MTC 100,000, 1 core | choicegraph | 72 s | 72 s | 72 s | 4.9 GB | 1.3 to 1.4 GB |
+| MTC 100,000, 1 core | ActivitySim | 434 s | 443 s | 437 s | 13.6 GB | 11.0 to 11.6 GB |
+| MTC 100,000, 4 cores | choicegraph | 43 s | 42 s | 42 s | 7.3 GB | 3.5 to 3.6 GB |
+| MTC 100,000, 4 cores | ActivitySim | 225 s | 221 s | 222 s | 14.3 GB | 12.9 GB |
+| SANDAG 50,000, 1 core | choicegraph | 155 s | 151 s | 150 s | 2.0 GB | 1.2 GB |
+| SANDAG 50,000, 1 core | ActivitySim | 379 s | 368 s | 375 s | 11.8 GB | 10.2 to 10.7 GB |
+
+The whole region (all 2,875,192 households, shadow pricing on, so not comparable with the rows above, where it is off):
+
+| Cores | Run 1 | Run 2 | Run 3 | Own memory | Peak memory with files |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 33.6 min | 32.7 min | | 12.7 GB | 19.3 GB |
+| 8 | 7.0 min | 7.0 min | 7.0 min | 15.0 to 16.3 GB | 24.1 to 24.8 GB |
+
+All runs gave identical results. The "own memory" figures are measured slightly differently for the two tools, so compare the peak memory column.
+
+</details>
+
+<details>
+<summary>How the two tools compare in what they simulate, and what was found</summary>
+
+At 100,000 households the counts agree within 0.5%.
+
+- **ActivitySim's stop frequency step has a bug** that explains the 0.3 to 0.4% trip gap (choicegraph makes 949,399 trips against 953,082). It looks up a household's shopping and maintenance tour counts by person ID, so they are usually missing. The times above were measured with the bug in place. The benchmark fix is [PR 430](https://github.com/asiripanich/choicegraph/pull/430) (issue 429).
+- **Joint tour participants are 3.7% lower in choicegraph** (15,819 against 16,427). The stop frequency bug cannot cause this, because stop frequency runs after the joint tour models. Those models give the same choices as ActivitySim's on the same draws, so the gap is chance.
+- **SANDAG skipped 12 of 50,000 households (0.02%)** in the choicegraph run. A trip with no parking zone in walking distance stopped the whole run; ActivitySim only drops that trip's parking choice. Fixed since by [PR 427](https://github.com/asiripanich/choicegraph/pull/427), so the SANDAG times above are from the run before the fix.
+
+</details>
+
+<details>
+<summary>How it was measured</summary>
+
+- Apple M3 Pro with 36 GB. Everything ran in Docker with 8 cores and 31 GB, one run at a time, with nothing else running.
+- choicegraph at commit `6069dc1`. ActivitySim 1.6.0 with sharrow 2.16.2, run through [abench](https://github.com/ActivitySim/abench) with a small local change so both tools read and write data the same way. ActivitySim's chunking was off.
+- Both tools got the same households, the same list of models and the same number of cores, and took turns.
+- Compiling is done beforehand and is not in the times. Both tools started with the data files cleared from the cache.
+
+</details>
+
+## A small test: 5,000 households on a cloud machine
+
+An earlier, smaller test, from 15 December 2026 and on a different machine from the benchmark above. Every model for all 5,000 households of prototype_mtc, on one thread of an idle Linux
 cloud machine. choicegraph is the quickest of the three. It takes under a third of
 ActivitySim's time, and 0.39 of its time with sharrow. Its memory is close to
 ActivitySim's and below sharrow's.
@@ -101,7 +160,7 @@ The picker prefers one piece when its estimate fits. When it does not, it runs a
 (up to 8) and 85% of the budget allow, with at least 100,000 households in each block (each block pays a fixed cost
 to load its share and start its kernels); with no such pick it runs one block at a time, in the fewest blocks that
 fit. It counts all three phases, not only the blocks. Measured on the MTC region's 2,875,192 households with shadow
-pricing on (the MTC starter, no summaries, an 11-core Mac, memory summed over every live process):
+pricing on, in an earlier measurement before the v0.1.0 benchmark (the MTC starter, no summaries, an 11-core Mac, memory summed over every live process; the v0.1.0 whole-region runs are in the table at the top):
 
 | how it ran | peak memory | the shared, blocks and combine phases | time |
 |---|---|---|---|
