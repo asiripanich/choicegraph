@@ -51,6 +51,8 @@ models:
       files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}
     step: {with: {counts: mtf_alts}}
   joint_tour_frequency:
+    aggregates:   # the household's joint tours belong to its person 1
+      households: {point_person: "sum(members, where(PNUM == 1, person_id, 0))"}
     windows: {python: windows.household_overlaps, adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child], skip: [_HH_OVERLAPS, time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]}   # the time windows' overlaps: a python hook, not a spec column
     spec:
       filter: chooser.participates_in_jtf_model
@@ -68,6 +70,7 @@ models:
     spec: {filter: "chooser.tour_category == 'joint'"}
   atwork_subtour_frequency:
     spec:
+      od: {orig: person.home_zone_id}   # the accessibilities the spec reads are the person's home zone's
       filter: chooser.tour_type == 'work'
       files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}
     step: {with: {counts: subtour_alts}}
@@ -147,6 +150,7 @@ models:
         free_parking_available: "False"
   school_location: *location
   non_mandatory_tour_destination: &tour_destination
+    spec: {filter: "chooser.tour_category == 'non_mandatory'"}   # a destination model's choosers are one category of tours
     destination:
       person: [age, value_of_time]
       household: [auto_ownership, hhsize, num_workers]
@@ -158,13 +162,17 @@ models:
         is_atwork_subtour: "False"
         is_escort: "False"
         free_parking_available: "False"
-  atwork_subtour_destination: *tour_destination
-  joint_tour_destination: *tour_destination
+  atwork_subtour_destination:
+    <<: *tour_destination
+    spec: {filter: "chooser.tour_category == 'atwork'"}
+  joint_tour_destination:
+    <<: *tour_destination
+    spec: {filter: "chooser.tour_category == 'joint'"}
 
   # mode choices: the preprocessor's rows become attributes that read the origin and destination zones and the skims
   tour_mode_choice: &tour_mode
     segment: chooser.tour_purpose
-    names: {}
+    names: {age: chooser.age, value_of_time: chooser.value_of_time}   # a location choice's logsum reads this spec too
     mode:
       # the columns below are the chooser's own, which each caller gives (a tour from its tour and person,
       # a location choice's logsum from its own prepare:), so the spec's rows for them are skipped
@@ -214,6 +222,9 @@ models:
     promote:   # what ActivitySim's stop_frequency leaves on the tours and trips tables for the models after it
       tours: [primary_purpose]
       trips: {primary_purpose: tour.primary_purpose}
+    prepare:   # what the step reads: where each tour starts (a subtour: at its work tour's destination) and the purpose of its last trip back
+      origin: "where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id)"
+      return_purpose: "where(tour_category == 'atwork', 'work', 'home')"
     spec:
       files: {stop_alts: stop_frequency_alternatives.csv}
     step: {with: {counts: stop_alts}}
@@ -221,6 +232,7 @@ models:
     windows: {python: windows.person_windows, adds: [max_window], skip: [max_window]}   # the time windows' overlaps: a python hook, not a spec column
     segment_columns: true   # the spec's columns are the person types; the alternative is a row of the alternatives table
     alternative_columns: non_mandatory_tour_frequency_alternatives.csv
+    copy: [non_mandatory_tour_frequency_extension_probs.csv]   # read by the step's extend:, not named in the spec
     spec:
       filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
       alternatives_from: nmtf_alts
@@ -248,6 +260,7 @@ models:
     destination: {trips: true}
     prepare:   # what the trip mode choice's logsums read of the trip: its person and household, and a subtour's parent
       hhsize: person.household.hhsize
+      auto_ownership: person.household.auto_ownership
       is_atwork_subtour: tour.tour_category == 'atwork'
       parent_tour_mode: "where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')"
   trip_scheduling:

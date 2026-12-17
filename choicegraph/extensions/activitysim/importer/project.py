@@ -351,7 +351,8 @@ def import_model(
                 )
                 sample.yaml["model"] = f"{model}_sample"
                 sample.yaml.pop("not_imported", None)
-                sample.yaml["coefficients"] = f"{model}.csv"
+                sample.yaml["coefficients"] = f"{model}_sample.csv"  # its rows carry numbers, named by their labels
+                sample.coefficients.write_csv(folder / f"{model}_sample.csv")
                 (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
         elif over.get("destination") is not None:
             selector = yml.get("SIZE_TERM_SELECTOR") or yml.get("MODEL_SELECTOR")
@@ -411,6 +412,11 @@ def import_model(
             for column in columns:
                 if column in prepare:
                     tables.agg_derived.setdefault(table, {})[column] = prepare.pop(column)
+    for column in [
+        c for c, e in prepare.items() if re.search(r"\b(?:count|sum)\(\s*(?:members|tours|joint_tours)\b", str(e))
+    ]:
+        # a count over the chooser's children is a column of the table itself, as the starter writes it
+        tables.agg_derived.setdefault(unit, {})[column] = prepare.pop(column)
     for table, made in (over.get("aggregates") or {}).items():  # counts of the household's tours a later spec reads
         tables.agg_derived.setdefault(table, {}).update(made)
     prepare = {**_household_columns(got.yaml, prepare, unit, tables), **(over.get("prepare") or {}), **prepare}
@@ -495,11 +501,12 @@ def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> 
             if column not in own and re.search(rf"chooser\.{re.escape(column)}\b", text):
                 out[column] = f"person.{column}"
         own |= set(out)
-    for column in tables.columns.get("households", []):
-        if column not in own and re.search(rf"chooser\.{re.escape(column)}\b", text):
+    for column in [*tables.columns.get("households", []), *sorted(tables.done.get("households", set()))]:
+        if column not in own and column not in out and re.search(rf"chooser\.{re.escape(column)}\b", text):
+            ran = column in tables.done.get("households", set())  # a model has written it: the model's, not the input's
             out[column] = (
                 f"person.household.{column}_input"
-                if f"{column}_input" in tables.columns.get("households", [])
+                if f"{column}_input" in tables.columns.get("households", []) and not ran
                 else f"person.household.{column}"
             )
     return out
@@ -531,9 +538,18 @@ def column_names(unit: str, tables: Tables) -> dict[str, str]:
     itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH)."""
     names: dict[str, str] = {}
     entities = _data("entities.yaml")["entities"]
-    own = set(tables.columns.get(unit, [])) | set((entities.get(unit) or {}).get("attrs") or [])
-    parents = {
-        t: (link, set(tables.columns.get(t, [])) | set((entities.get(t) or {}).get("attrs") or []))
+    own = (
+        set(tables.columns.get(unit, []))
+        | set((entities.get(unit) or {}).get("attrs") or [])
+        | tables.done.get(unit, set())
+    )
+    parents = {  # a parent's columns include what the models before this one wrote to it
+        t: (
+            link,
+            set(tables.columns.get(t, []))
+            | set((entities.get(t) or {}).get("attrs") or [])
+            | tables.done.get(t, set()),
+        )
         for t, link in PARENTS.get(unit, {}).items()
     }
     for table, (link, columns) in parents.items():
@@ -576,6 +592,12 @@ def _wire(got: imp.Imported, over: dict, cfgs: Configs, folder: Path, report: Re
         got.coefficients = got.coefficients.rename({a: b for a, b in rename.items() if a in got.coefficients.columns})
         if "availability" in got.yaml:
             got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
+    for name in over.get("copy") or []:  # files a step reads that no spec names
+        src = cfgs.path(name)
+        if src is None:
+            report.notes.append(f"{asim}: {name} (wiring.yaml copy:) is not in the configs folders")
+        else:
+            (folder / name).write_bytes(src.read_bytes())
     spec = dict(over.get("spec") or {})
     if not spec:
         return
@@ -636,7 +658,11 @@ def _write_project(
     links = {t: set(e.get("links") or {}) for t, e in _data("entities.yaml")["entities"].items()}
     for table, columns in tables.columns.items():
         in_links = links.get(table, set()) | set((tables.inputs.get(table) or {}).get("links", {}).values())
-        declared = [c for c in columns if c not in _annotated(tables, table) and c not in in_links]
+        declared = [
+            c
+            for c in columns
+            if c not in _annotated(tables, table) and c not in in_links and c not in tables.attached.get(table, ())
+        ]
         key = declared[0] if declared else None
         attrs = [c for c in declared[1:]] + [c for c in written.get(table, []) if c not in declared]
         entities[table] = {"key": key, "attrs": attrs}
