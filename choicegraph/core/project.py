@@ -445,7 +445,7 @@ class Project:
 
     @property
     def plan(self) -> RunPlan:
-        """The steps a run runs, in order, with the loops over them (core.runplan): `run:` over the loaded packages."""
+        """The steps a run runs, in order, with the loops over them (core.runplan): ``run:`` over the loaded packages."""
         if self._plan_made is None:
             self._plan_made = make_run_plan(
                 self.declarations, self.decl.run, self.packages, packages=self.decl.packages
@@ -2097,8 +2097,8 @@ class StepContext:
         table=None,
         **options,
     ) -> ChoiceResult:
-        """Run the model on its choosers, one chunk at a time: prepare(model, rows, table=table).run(
-        compiled, **options). `keep` names chooser columns (prepare: columns too) to hand back in
+        """Run the model on its choosers, one chunk at a time: ``prepare(model, rows, table=table).run(
+        compiled, **options)``. `keep` names chooser columns (prepare: columns too) to hand back in
         `result.kept` with the key, for the rows chosen for. `together` names a column of `rows` whose runs
         of equal values stay in one chunk. `entity`, `redraw`, `shadow` and `stream` are run_named's."""
         return self.prepare(model, rows, table=table).run(compiled, **options)
