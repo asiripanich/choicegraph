@@ -1,3 +1,4 @@
-# written to summaries/car_sufficiency.csv by a run saved with --out (see docs/models/summaries.md)
+# written to summaries/car_sufficiency.csv and summaries/av_ownership.csv by a run saved with --out (see docs/models/summaries.md)
 summaries:
-  car_sufficiency: {python: steps.car_sufficiency, reads: [households]}
+  car_sufficiency: {python: steps.car_sufficiency, reads: [households.auto_ownership, households.cars_per_worker]}
+  av_ownership: {python: steps.av_ownership, reads: [households.av_ownership]}

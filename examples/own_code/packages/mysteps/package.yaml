@@ -1,7 +1,13 @@
 package: mysteps
-description: The project's own Python steps, run after ActivitySim's models and before its final tables.
+description: The project's own steps. av_ownership runs after the long-term models, cars_per_worker after all of ActivitySim's models.
 steps:
-  - python: steps.cars_per_worker
+  - stage: av
+    model: models/av_ownership.yaml
+    kind: av.target_share              # the kind of the cg_av extension (examples/own_code/cg_av)
+    as: {av_ownership: owns_av}
+    with: {target: 0.10, constant: coef_av_target_share, tolerance: 0.001}
+  - stage: cars
+    python: steps.cars_per_worker
     description: cars each household owns per worker, for the final households table
     reads: [households.auto_ownership, households.num_workers]
     writes: [households.cars_per_worker]

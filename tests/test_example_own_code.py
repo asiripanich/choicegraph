@@ -30,13 +30,15 @@ def _load_steps():
 steps = _load_steps()
 
 
-def test_holds_only_the_step_its_summary_and_the_run_order():
+def test_holds_only_the_steps_the_summaries_the_av_spec_and_the_run_order():
     files = sorted(
         str(p.relative_to(EXAMPLE))
         for p in (EXAMPLE / "packages").rglob("*")
         if p.is_file() and "__pycache__" not in p.parts
     )
     assert files == [
+        "packages/mysteps/models/av_ownership.csv",
+        "packages/mysteps/models/av_ownership.yaml",
         "packages/mysteps/models/summaries.yaml",
         "packages/mysteps/package.yaml",
         "packages/mysteps/steps.py",
@@ -46,7 +48,14 @@ def test_holds_only_the_step_its_summary_and_the_run_order():
         "name": "own_code",
         "extends": "activitysim/mtc",
         "packages": ["activitysim", "mysteps"],
-        "run": ["activitysim", "mysteps", "activitysim.outputs"],
+        "run": [
+            "activitysim.accessibility",
+            "mysteps.av",
+            "activitysim.long_term",
+            "activitysim",
+            "mysteps",
+            "activitysim.outputs",
+        ],
     }
 
 
@@ -64,18 +73,25 @@ def test_car_sufficiency_counts_the_three_groups():
     assert out.rows() == [("enough cars", 2), ("fewer cars than workers", 1), ("no car", 1)]
 
 
+def test_av_ownership_counts_the_owners_and_their_share():
+    hh = pl.DataFrame({"av_ownership": [True, False, False, False]})
+    out = steps.av_ownership(hh)
+    assert out.rows() == [(False, 3, 0.75), (True, 1, 0.25)]
+
+
 @pytest.mark.slow  # reads the starter's 33 specs
-def test_lints_clean_and_the_step_runs_after_auto_ownership():
+def test_lints_clean_and_the_steps_run_where_run_puts_them():
     d = describe(EXAMPLE)
     assert not d.problems, d.problems
-    assert d.order_text.endswith("→ mysteps → activitysim.outputs")
+    assert "activitysim.accessibility → mysteps.av → activitysim: long_term .. trips → mysteps.cars" in d.order_text
+    assert d.order_text.endswith("→ activitysim.outputs")
 
 
 @pytest.mark.slow
 @pytest.mark.benchmark
 def test_the_step_changes_no_choice_and_the_summary_counts_every_household(tmp_path):
-    """500 households of prototype_mtc, the example and the starter with the same seed: the step adds a
-    column and changes no choice, and the summary counts every household."""
+    """500 households of prototype_mtc, the example and the starter with the same seed: its steps add columns
+    and change no choice, and the summary counts every household."""
     data = Path(os.environ.get("ASIM_EXAMPLE", "")) / "data"
     if not (data / "skims.omx").exists():
         pytest.skip("set ASIM_EXAMPLE to ActivitySim's prototype_mtc folder")
@@ -94,8 +110,8 @@ def test_the_step_changes_no_choice_and_the_summary_counts_every_household(tmp_p
     for table in ("persons", "tours", "trips"):
         assert_frame_equal(own.view(table), starter.view(table))
     households = own.view("households")
-    assert "cars_per_worker" in households.columns
-    assert_frame_equal(households.drop("cars_per_worker"), starter.view("households"))
+    assert {"cars_per_worker", "av_ownership"} <= set(households.columns)
+    assert_frame_equal(households.drop("cars_per_worker", "av_ownership"), starter.view("households"))
 
     run = own.save(tmp_path / "run")
     summary = pl.read_csv(run / "outputs" / "mysteps" / "summaries" / "car_sufficiency.csv")

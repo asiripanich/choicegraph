@@ -21,3 +21,9 @@ def car_sufficiency(households: pl.DataFrame) -> pl.DataFrame:
         .otherwise(pl.lit("enough cars"))
     )
     return households.group_by(group.alias("group")).agg(households=pl.len()).sort("group")
+
+
+def av_ownership(households: pl.DataFrame) -> pl.DataFrame:
+    """How many households own an autonomous vehicle, and their share (the kind av.target_share aims for the step's target)."""
+    owns = households.group_by(pl.col("av_ownership").alias("owns_av")).agg(households=pl.len()).sort("owns_av")
+    return owns.with_columns(share=pl.col("households") / pl.col("households").sum())
