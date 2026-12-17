@@ -1,0 +1,61 @@
+# ActivitySim's final_* tables of the SANDAG example: its output_tables, in ActivitySim's names. The columns listed
+# come first (ids); then every stored column and every derived column follows, as the writer writes them. accessibility lists its exact columns (`only: true`).
+# A link is written as <link>_id.
+households:
+  file: final_households
+  columns:
+    - home_zone_id
+    - household_id
+persons:
+  file: final_persons
+  columns:
+    - {household_id: household}
+    - person_id
+tours:
+  file: final_tours
+  columns:
+    - {person_id: person}
+    - {destination: destination}
+    - {household_id: person.household}
+    - {parent_tour_id: parent_tour}
+    - tour_id
+trips:
+  file: final_trips
+  columns:
+    - {person_id: person}
+    - {household_id: person.household}
+    - {destination: destination}
+    - {tour_id: tour}
+    - trip_id
+joint_tour_participants:
+  file: final_joint_tour_participants
+  columns:
+    - {tour_id: tour}
+    - {household_id: person.household}
+    - {person_id: person}
+land_use:
+  table: zones
+  file: final_land_use
+  columns:
+    - zone_id
+accessibility:
+  table: zones
+  file: final_accessibility
+  columns:
+    - auPkRetail
+    - auPkTotal
+    - auOpRetail
+    - auOpTotal
+    - trPkRetail
+    - trPkTotal
+    - trPkHH
+    - trOpRetail
+    - trOpTotal
+    - nmRetail
+    - nmTotal
+    - zone_id
+  only: true
+vehicles:
+  file: final_vehicles
+  columns:
+    - {household_id: household}
