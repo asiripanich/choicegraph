@@ -15,21 +15,21 @@ tables:
 
     persons:
       file: final_persons        # results/tables/final_persons.parquet (default: the table's name)
-  table: persons             # which table, when the name above is another (a table can go to several files)
-      columns:                   # in this order: a column, or {written name: what it is}
+      table: persons            # which table, when the name above is another (a table can go to several files)
+      columns:                   # these first, in this order: a column, or {written name: what it is}
         - person_id
-        - household_id: household        # a link hop is person.household; logsum(model) is a model's logsum
+        - household_id: person.household    # a link hop; logsum(model) is a model's logsum
         - age_16_p                       # a derived column, by name
-      rest: false                # true (the default): then every other stored column; false: only the columns listed
-      derived: true              # with rest: also every derived column the list does not name (default false)
+      only: true                 # write just the columns listed (default false: every other column follows)
 
 A column may be an attribute, a link, a derived column or one that a step made. A link is written under its
 name with `_id` after it (a person's `household` as `household_id`), unless the name ends in `_id` already
 (`home_zone_id`) or the file says another name. `fill(column, -1)` is a column with its empty values replaced by
-the number, as ActivitySim writes -1 for a person with no workplace. A table
-that no columns: names, or one with rest: true (the default), has every column but the derived ones (unless derived: true
-asks for them after the stored ones, as ActivitySim writes every column it holds), which are formulas over the
-others and often outnumber them; name the ones to keep.
+the number, as ActivitySim writes -1 for a person with no workplace.
+
+A table writes every column it holds, as ActivitySim does: the stored ones (attributes, links, a weight, what a step made),
+then the derived ones, which are formulas over the others. `columns:` only says which come first, and `only: true`
+writes just those.
 
 The households of a table go through in chunks (`chunk_mb`), the derived columns and link hops worked out for one
 chunk of households at a time, and each chunk is appended to the file as it is made, so the widened table is never
@@ -93,7 +93,7 @@ def parse_saved_run(value: object, where: str) -> bool:
 # ===================================================================== the tables file
 def parse_tables(raw: object, where: str) -> dict[str, dict[str, Any]]:
     """A file of tables as plain data: {name: {"table": entity, "file": name, "columns": [[written, what], ...] | None,
-    "rest": bool}}. `written` is "" for a column written under its own name (a link then gets `_id`). A name is the
+    "only": bool}}. `written` is "" for a column written under its own name (a link then gets `_id`). A name is the
     table's own, unless table: names it, so one table can go to several files (zones: land use and accessibility)."""
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: tables: names each table to write, with its columns:")
@@ -102,9 +102,9 @@ def parse_tables(raw: object, where: str) -> dict[str, dict[str, Any]]:
         here = f"{where}: {table}"
         body = {} if body is None else body
         if body == "all":
-            body = {"rest": True}
-        if not isinstance(body, dict) or set(body) - {"table", "file", "columns", "rest", "derived"}:
-            raise SpecError(f"{here}: takes table:, file:, columns:, rest: and derived:")
+            body = {}
+        if not isinstance(body, dict) or set(body) - {"table", "file", "columns", "only"}:
+            raise SpecError(f"{here}: takes table:, file:, columns: and only:")
         entity = body.get("table", str(table))
         if not isinstance(entity, str):
             raise SpecError(f"{here}: table: is a table's name, not {entity!r}")
@@ -129,15 +129,12 @@ def parse_tables(raw: object, where: str) -> dict[str, dict[str, Any]]:
             if len(set(written)) != len(written):
                 dup = sorted({w for w in written if written.count(w) > 1})
                 raise SpecError(f"{here}: columns: {', '.join(dup)} is written twice")
-        rest = body.get("rest", True)
-        if not isinstance(rest, bool):
-            raise SpecError(f"{here}: rest: is true or false, not {rest!r}")
-        derived = body.get("derived", False)
-        if not isinstance(derived, bool):
-            raise SpecError(f"{here}: derived: is true or false, not {derived!r}")
-        if derived and not rest:
-            raise SpecError(f"{here}: derived: true goes with rest: true, which is what writes the columns not listed")
-        out[str(table)] = {"table": entity, "file": file, "columns": columns, "rest": rest, "derived": derived}
+        only = body.get("only", False)
+        if not isinstance(only, bool):
+            raise SpecError(f"{here}: only: is true or false, not {only!r}")
+        if only and columns is None:
+            raise SpecError(f"{here}: only: true writes just the columns listed, so it needs columns:")
+        out[str(table)] = {"table": entity, "file": file, "columns": columns, "only": only}
     files = [t["file"] for t in out.values()]
     if len(set(files)) != len(files):
         raise SpecError(f"{where}: two tables are written to the same file")
@@ -168,12 +165,12 @@ def column_of(what: str) -> str:
 
 
 def reads_of(tables: dict[str, dict[str, Any]]) -> list[str]:
-    """What the tables read, as a python step lists it: a table whole when it has rest: true, a link path or
+    """What the tables read, as a python step lists it: a table whole unless it has only: true, or when it has a link path or
     a logsum (the others it hops to are read as the tables they are), else its columns; log for a logsum."""
     reads: list[str] = []
     for t in tables.values():
         table, columns = t["table"], t["columns"]
-        if t["rest"] or columns is None or any(path_of(w) or logsum_of(w) for _, w in columns):
+        if not t["only"] or columns is None or any(path_of(w) or logsum_of(w) for _, w in columns):
             reads.append(table)
         else:
             reads += [f"{table}.{column_of(w)}" for _, w in columns]
@@ -328,12 +325,12 @@ def logsums(project: Project, models: tuple[str, ...]) -> pl.DataFrame:
 def chunk_frame(
     project: Project, table: str, spec: dict[str, Any], sums: dict[tuple[str, ...], pl.DataFrame] | None = None
 ) -> pl.DataFrame:
-    """One chunk of a table as it is written: the columns the spec names in its order, then the rest."""
+    """One chunk of a table as it is written: the columns the spec names in its order, then (unless only) every other column: stored, then derived."""
     e = project.declarations.entities[table]
     derived = set(e.derived)
     columns = spec["columns"] or []
     names = [column_of(w) for _, w in columns if path_of(w) is None and logsum_of(w) is None]
-    need = derived if spec["rest"] and spec.get("derived") else {w for w in names if w in derived}
+    need = {w for w in names if w in derived} if spec["only"] else derived
     df = project.view(table, derived=need, columns=None, wide=False)
     schema = df.schema
     wide = {c: (pl.col(c) if (t := wide_type(schema[c])) is None else pl.col(c).cast(t)) for c in df.columns}
@@ -361,11 +358,11 @@ def chunk_frame(
         used.add(column)
         values = wide[column].fill_null(filled[1]) if filled else wide[column]
         out.append(values.alias(written_name(project, table, out_name, column)))
-    if spec["rest"]:
+    if not spec["only"]:
         links = {link.name for link in project.declarations.one_links(table)}
         taken = {x for x in (_name(o) for o in out)}
         for c in [*(c for c in df.columns if c not in derived), *(c for c in df.columns if c in derived)]:
-            if c in used or (c in derived and not spec.get("derived")):
+            if c in used:
                 continue
             name = c + SUFFIX if c in links and not c.endswith(SUFFIX) else c
             if name in taken:
