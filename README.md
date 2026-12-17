@@ -23,28 +23,18 @@ cd ..
 choicegraph run . --option households=1000   # about a minute; the first run compiles its kernels
 ```
 
-The run is saved in `runs/base/`. The first run is slower because it compiles the models'
+The first run is slower because it compiles the models'
 kernels (Numba); they are cached on disk, so later runs start warm.
 
-<details>
-<summary>What you get</summary>
+The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip matrices, a
+graph of the steps and the time and memory of each step. [Quickstart](https://github.com/asiripanich/choicegraph/blob/main/docs/quickstart.md)
+says where to find them. To look around:
 
 ```
-runs/base/
-  results/tables/     final_households, final_persons, final_tours, final_trips ... (Parquet)
-  results/summaries/  ActivitySim's summaries, as CSV files for a spreadsheet
-  results/matrices/   trip matrices by mode and period (OMX)
-  graph.html          the run as an interactive graph of steps
-  steps.csv           time and memory of every step
-```
-
-```
-choicegraph runs                                       # list the project's saved runs
+choicegraph runs                                          # list the project's saved runs
 choicegraph explain runs/base tour_mode_choice --shares   # tour mode shares from the choice log
-choicegraph graph . -o model.html                      # draw the model system
+choicegraph graph . -o model.html                         # draw the model system
 ```
-
-</details>
 
 ## What next
 

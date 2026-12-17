@@ -49,15 +49,9 @@ to run all 5,000.
 
 ## 4. Read the results
 
-The run is saved in `runs/base/`:
-
-| Where | What |
-| --- | --- |
-| `results/tables/` | ActivitySim's `final_households`, `final_persons`, `final_tours`, `final_trips` and more, as Parquet |
-| `results/summaries/` | ActivitySim's summaries, one CSV file each |
-| `results/matrices/` | trip matrices by mode and period, as OMX |
-| `graph.html` | the run as an interactive graph of steps |
-| `steps.csv` | time and memory of each step |
+The run is saved in `runs/base/`: ActivitySim's final tables (`final_trips` and the rest, as Parquet),
+its summaries as CSV files, the trip matrices, a `graph.html` of the steps and the time and memory of each step.
+Look inside the folder for the file names.
 
 ```console
 $ choicegraph runs
@@ -67,7 +61,7 @@ $ choicegraph explain runs/base tour_mode_choice --shares
 ```python
 import polars as pl
 
-trips = pl.read_parquet("runs/base/results/tables/final_trips.parquet")
+trips = pl.read_parquet("runs/base/results/tables/final_trips.parquet"  # under runs/base; the folder layout may change)
 print(trips.group_by("trip_mode").len().sort("len", descending=True))
 ```
 
