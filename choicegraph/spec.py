@@ -53,6 +53,7 @@ from .expressions import function_names
 if TYPE_CHECKING:
     import polars as pl
 
+    from .core.constants import Constants
     from .core.reasons import Reasons
 
 NAMESPACES = {
@@ -86,6 +87,17 @@ VIA_NS = {
     "vo": ("via", "orig", "back_period"),
 }
 PARAM = "p"
+CONSTANT = (
+    "c"  # c.name reads a named constant of the project (constants.yaml); a model keeps it as the parameter "c.name"
+)
+CONSTANT_PREFIX = CONSTANT + "."
+
+
+def is_constant_name(parameter_name: str) -> bool:
+    """Whether a model's parameter is a constant (c.name) rather than a coefficient."""
+    return parameter_name.startswith(CONSTANT_PREFIX)
+
+
 SCALE = "mu"  # p.mu[<nest>] is a nest's scale
 ROOT = "root"  # under nests:, the alternatives and nests that are in no other
 ALT = "alt"  # in utilities, p.asc[alt]: the coefficients CSV has a column per alternative
@@ -410,6 +422,8 @@ class ChoiceModel:
     # attributes: as written out per alternative, {name: {alternative: expression}}; an
     # alternative with no entry reads the attribute as 0
     attributes: dict = field(default_factory=dict, compare=False)
+    # the project's constants (core.constants.Constants) c.name reads; set by the project, None for a spec on its own
+    constants: Constants | None = field(default=None, compare=False, repr=False)
 
     # ---- introspection used by the engine and by tooling -----------------
     # the utilities: items as written
@@ -437,8 +451,12 @@ class ChoiceModel:
         for a in self.alternatives:
             for t in a.terms:
                 names |= t.expr.params
+            if a.available is not None:
+                names |= a.available.params
         if self.shadow_price:
             names |= self.shadow_price.target.params
+        if self.filter:
+            names |= self.filter.params
         return names
 
     def requires(self) -> set[Ref]:
@@ -762,7 +780,7 @@ def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
     for name, body in raw.items():
         at = f"{where}.keys.{name}"
         name = str(name)
-        if not name.isidentifier() or name in (ALT, PARAM, *NAMESPACES):
+        if not name.isidentifier() or name in (ALT, PARAM, CONSTANT, *NAMESPACES):
             raise SpecError(f"{at}: not a valid key name")
         if name in attributes:
             raise SpecError(f"{at}: {name!r} is an attribute too; give the key or the attribute another name")
@@ -814,6 +832,8 @@ def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:
     ns, _, name = str(text).partition(".")
     if ns in OLD_NAMESPACES:
         raise _old_name_error(where, ns)
+    if ns == CONSTANT and name.isidentifier():
+        raise SpecError(f"{where}: {text!r} is a constant, which a formula reads; keys, od: and the like name data")
     if not ns.isidentifier() or not name.isidentifier() or ns == PARAM or (strict and ns not in NAMESPACES):
         raise SpecError(f"{where}: {text!r} is not a valid data reference")
     return Ref(ns, name)
@@ -876,8 +896,8 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         if alt in availability:
             a_src, a_var = availability[alt]
             a_tree = _parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None, used)
-            if _param_names(a_tree):
-                raise SpecError(f"{w}.available: availability conditions are data only")
+            if any(not is_constant_name(n) for n in _param_names(a_tree)):
+                raise SpecError(f"{w}.available: availability conditions are data only (constants, c.name, are data)")
             avail = Expr(_unparse(a_tree), a_tree)
         alternatives.append(_alternative(alt, tuple(items), avail, effective, by_name))
 
@@ -1035,7 +1055,7 @@ class _Attributes:
         if (
             not name.isidentifier()
             or name in FUNCTIONS
-            or name in (PARAM, ALT)
+            or name in (PARAM, ALT, CONSTANT)
             or name in NAMESPACES
             or name in OLD_NAMESPACES
         ):
@@ -1073,7 +1093,7 @@ class _Attributes:
         tree: ast.AST | None = _parse_expr(d.source, d.where, names, loop, reads)
         self.active.pop()
         assert tree is not None
-        if _param_names(tree):
+        if any(not is_constant_name(n) for n in _param_names(tree)):  # a constant is a number, so it is data
             raise SpecError(f"{d.where}: attributes are data only; put parameters in the utility")
         self.reads.setdefault(name, set()).update(reads)
         if names.dropped and _is_zero(tree):
@@ -1545,7 +1565,7 @@ class _Expand(ast.NodeTransformer):
     def visit_Attribute(self, node):
         v = node.value
         if isinstance(v, ast.Name):  # namespace.name: never substitute the namespace
-            return node
+            return _constant_leaf(node) if v.id == CONSTANT else node
         if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ALT_LEGS:
             v.slice = self.visit(v.slice)
             if not (isinstance(v.slice, ast.Constant) and isinstance(v.slice.value, str | int)):
@@ -1563,6 +1583,12 @@ class _Expand(ast.NodeTransformer):
         return node
 
     def visit_Subscript(self, node):
+        if (
+            isinstance(node.value, ast.Attribute)
+            and isinstance(node.value.value, ast.Name)
+            and node.value.value.id == CONSTANT
+        ):
+            node.value = _constant_leaf(node.value)  # c.name[...] is indexed as p.name[...] is
         idx = _index_nodes(node)
         if _is_param_leaf(node) and any(isinstance(i, ast.Name) and i.id in self.keys for i in idx):
             idx = [_key_ref(self.keys[i.id]) if isinstance(i, ast.Name) and i.id in self.keys else i for i in idx]
@@ -1587,6 +1613,13 @@ class _Expand(ast.NodeTransformer):
         """The alternative's name as a constant; alternatives [5, 6, 7] are numbers."""
         number = isinstance(value, str) and value.lstrip("-").isdigit()
         return ast.Constant(int(value) if number else value)
+
+
+def _constant_leaf(node: ast.Attribute) -> ast.Attribute:
+    """c.name as the parameter leaf a model reads it by: p.<c.name>. A constant is looked up on the
+    parameter path (the coefficients array of a compiled kernel), so a changed constant never
+    recompiles one; `_unparse` and the keys write it as c.name."""
+    return ast.copy_location(ast.Attribute(ast.Name(PARAM, ast.Load()), CONSTANT_PREFIX + node.attr, ast.Load()), node)
 
 
 def _key_ref(key: Key) -> ast.AST:
@@ -1652,6 +1685,9 @@ def _fix_locations(body: ast.AST) -> ast.AST:
     return body
 
 
+_SHOWN = re.compile(r"\bp\.c\.(?=[A-Za-z_])")  # a constant is the parameter p.c.name inside; it is written c.name
+
+
 def _unparse(body: ast.AST) -> str:
     """ast.unparse that prints a shared local by its name instead of expanding it."""
 
@@ -1671,7 +1707,7 @@ def _unparse(body: ast.AST) -> str:
     keep = sys.getrecursionlimit()
     sys.setrecursionlimit(max(keep, 8 * depth + 2000))
     try:
-        return ast.unparse(collapse(body) if shared else body)
+        return _SHOWN.sub("c.", ast.unparse(collapse(body) if shared else body))
     finally:
         sys.setrecursionlimit(keep)
 
@@ -1839,6 +1875,8 @@ def _linearise(node) -> list[tuple]:
     a non-linear data transform (boxcox, **, comparisons) stay in the data
     expression and are fixed when the model is bound.
     """
+    if getattr(node, "_local_key", None) is not None:  # an attribute is data (a constant in it is a number), not split
+        return [(None, node)]
     if not _param_names(node):
         return [(None, node)]
     if not _has_data_outside_params(node):

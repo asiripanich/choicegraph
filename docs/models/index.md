@@ -27,9 +27,8 @@ project.yaml and packages, `inputs/` and `runs/`. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}
-**Planned:** `constants.yaml` (named numbers, used as `c.name`), targets (observed values
-with their source) and `scenarios/` (only what differs from the base) are designed, not
-built; scenarios are in the backlog as
+**Planned:** targets (observed values with their source) and `scenarios/` (only what
+differs from the base) are designed, not built; scenarios are in the backlog as
 [issue 276](https://github.com/asiripanich/choicegraph/issues/276).
 :::
 

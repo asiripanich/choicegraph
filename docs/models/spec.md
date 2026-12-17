@@ -365,7 +365,7 @@ whatever the project's method, and refuses `method: poisson`.
 | `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
 | `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
 | `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
-| `c.name` | a named constant (planned, see [constants](inputs.md#constants)) |
+| `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](inputs.md#constants)) |
 
 Functions: `log`, `exp`, `log1p`, `isnull` (a missing number), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
 `clip`, `where` and `boxcox`; `min` and `max` take any number of values. The same functions work in entity
@@ -618,7 +618,7 @@ A model with `alternatives_from:` has one utility for every alternative, so its
 values per chooser and alternative.
 
 :::{note}
-**Planned for the grammar: named constants (`c.name`), `bands()` and `cut()`,
+**Planned for the grammar: `bands()` and `cut()`,
 aggregates over related rows such as `count(members, worker)`, and errors
 that name the alternative and line with a "did you mean" suggestion.
 :::

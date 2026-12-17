@@ -366,6 +366,20 @@ def _load_model(path: Path, filter: str | None, name: str | None):
     return load_spec(path, filter, name)
 
 
+def overlay_constants(model, constants) -> None:
+    """Every spec of a loaded model reads the project's constants (c.name): the project, or lint, calls this before
+    it compiles the model."""
+    if isinstance(model, ExtensionModel):
+        specs = model.specs()
+    elif isinstance(model, EntityChoice):
+        match = model.match.spec if model.match is not None and isinstance(model.match.spec, ChoiceModel) else None
+        specs = [model.spec, *([match] if match is not None else [])]
+    else:
+        specs = [model]
+    for spec in specs:
+        object.__setattr__(spec, "constants", constants)
+
+
 def compile_any(model, submodels: dict | None = None):
     if isinstance(model, ExtensionModel):
         return model.compile()

@@ -23,7 +23,7 @@ import itertools
 import copy
 from contextvars import ContextVar
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any
@@ -47,6 +47,7 @@ from .rng import (
 )
 from .shadow import ALL, ShadowPrices
 from .spec import (
+    CONSTANT_PREFIX,
     SAMPLE_METHODS,
     SCALE,
     ALT,
@@ -57,8 +58,8 @@ from .spec import (
     Ref,
     SpecError,
     _param_name,
+    is_constant_name,
     kept,
-    _walk_own,
     prune,
 )
 from .expressions import apply_numpy
@@ -108,6 +109,7 @@ ANY = "*"  # any value of one key; alone, any index
 
 
 ALT_COLUMN = "alt"  # in a loaded table, the column a value was written under
+_COEF_SCHEMA = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}
 _KEY_COLUMNS = ("name", "index", "value", "note")
 
 
@@ -303,13 +305,16 @@ class CompiledModel:
     warnings: list[str] = field(default_factory=list)
     allow_stranded: bool = False  # rows with no available alternative are kept
     declared: ChoiceModel | None = None  # the spec before blank [alt] cells took terms out
+    # the rows of the project's constants this spec reads (c.name), named c.name: they are looked up as
+    # parameters, but they are not coefficients, so calibration and `with_coefficients` never touch them
+    constants: pl.DataFrame = field(default_factory=lambda: pl.DataFrame(schema=_COEF_SCHEMA))
 
     def __post_init__(self):
         where = self.spec.coefficients or f"{self.spec.name} coefficients"
         self._patterns: dict[str, list] = {}
         self._rows: dict[str, list] = {}
         seen: dict[tuple, str] = {}
-        for n, idx, v, column in self.coefficients.iter_rows():
+        for n, idx, v, column in itertools.chain(self.coefficients.iter_rows(), self.constants.iter_rows()):
             for keys in index_patterns(idx, f"{where}: {n}"):
                 pattern = (*keys, column) if column else keys  # the alternative is the last key
                 if (n, pattern) in seen:
@@ -362,6 +367,11 @@ class CompiledModel:
         if best is None:
             shown = f"{name}[{', '.join(map(str, key))}]" if key else name
             row = f"{name},{KEY_SEP.join(map(str, key))}" if key else name
+            if is_constant_name(name):
+                raise SpecError(
+                    f"{self.spec.name}: constants.yaml has no value for {shown}; add {', '.join(map(str, key))}: "
+                    f"<value> to {name[len(CONSTANT_PREFIX) :]}"
+                )
             raise SpecError(
                 f"{self.spec.name}: no value for {shown} in the coefficients file; add a row {row},<value> "
                 f"(or a row with * to cover it, such as {name},*,0)"
@@ -407,6 +417,11 @@ class CompiledModel:
                 )
                 if not ok:
                     missing.append(f"{name}[{', '.join(f if f is not None else '?' for f in fixed)}]")
+        gone = sorted({m for m in missing if is_constant_name(m)})
+        if gone:
+            raise SpecError(
+                f"{self.spec.name}: constants.yaml has no value for {', '.join(gone)}; add the key to that table"
+            )
         if missing:
             raise SpecError(
                 f"{self.spec.name}: no row in the coefficients file for {', '.join(sorted(set(missing)))}; "
@@ -477,6 +492,17 @@ class CompiledModel:
                 **{a: pl.Float64 for a in self.spec.alternative_names},
             },
         )
+
+    def with_constants(self, changes: dict) -> "CompiledModel":
+        """The same model with other values for some of the project's constants ({name: number or table}), as
+        `Constants.with_changes` checks them. Its sub-models read the same constants. No kernel is compiled
+        again: a constant is read from the parameter path, with the coefficients."""
+        spec = self.declared or self.spec
+        if spec.constants is None:
+            raise SpecError(f"{self.spec.name}: has no constants to change; its project has no constants.yaml")
+        new = replace(spec, constants=spec.constants.with_changes(changes, self.spec.name))
+        subs = {name: sub.with_constants(changes) for name, sub in self.submodels.items()}
+        return compile_model(new, self.coefficients, subs)
 
     def with_coefficients(self, coefficients, submodels: dict[str, "CompiledModel"] | None = None) -> "CompiledModel":
         """Same spec, new coefficients (and, when given, new sub-models): used by calibration loops."""
@@ -676,14 +702,18 @@ class CompiledModel:
 def compile_model(
     spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
 ) -> CompiledModel:
-    """The spec with its coefficients. A spec read from a file is compiled once for each
-    content of its files; every call gets its own copy, with its own sub-models."""
+    """The spec with its coefficients (and the project's constants it reads, `spec.constants`). A spec read from a
+    file is compiled once for each content of its files and constants; every call gets its own copy, with its own
+    sub-models."""
     parsed = getattr(spec, "_parsed", None)
     if parsed is None or coefficients is not None or not spec.coefficients:
         return _compile_model(spec, coefficients, submodels)
     source, files = parsed
+    constants = getattr(spec.constants, "fingerprint", None)
     compiled = kept(
-        ("model", source, spec.coefficients), lambda: _compile_model(spec), lambda _: [*files, spec.coefficients]
+        ("model", source, spec.coefficients, constants),
+        lambda: _compile_model(spec),
+        lambda _: [*files, spec.coefficients],
     )
     model = copy.copy(compiled)
     model.submodels, model.warnings = dict(submodels or {}), list(model.warnings)
@@ -693,25 +723,74 @@ def compile_model(
 def _compile_model(
     spec: ChoiceModel, coefficients=None, submodels: dict[str, CompiledModel] | None = None
 ) -> CompiledModel:
-    if coefficients is None and not spec.coefficients and not spec.parameter_names():
+    names = spec.parameter_names()
+    needed = {n for n in names if not is_constant_name(n)}  # the coefficients file gives these
+    if coefficients is None and not spec.coefficients and not needed:
         coefficients = pl.DataFrame({"name": [], "value": []}, schema={"name": pl.String, "value": pl.Float64})
     if coefficients is None:
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
         coefficients = spec.coefficients
     table = _as_coef_table(coefficients)
-    needed, have = spec.parameter_names(), set(table["name"].to_list())
+    have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:
         raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
+    constants = _constant_table(spec, names - needed)
     declared = spec
     spec = prune(spec, _blank_cells(spec, table, needed))
     _check_key_values(spec, table)
     warnings = list(spec.notes)
     warnings += [f"{spec.name}: coefficient {c!r} is in the file but unused" for c in sorted(have - needed)]
-    model = CompiledModel(spec, table, dict(submodels or {}), warnings, declared=declared)
+    model = CompiledModel(spec, table, dict(submodels or {}), warnings, declared=declared, constants=constants)
     check_nest_scales(spec, {n.scale: np.array([model.parameter(SCALE, (n.name,))]) for n in spec.nests})
     return model
+
+
+def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
+    """The rows (name, index, value, alt) of the constants a spec reads, named c.<name>, from the project's
+    constants. Raises SpecError for a constant the project lacks (with the nearest name), a table read as one
+    number, a number indexed, or a constant read both by alternative and by data."""
+    if not wanted:
+        return pl.DataFrame(schema=_COEF_SCHEMA)
+    constants = spec.constants
+    shown = ", ".join(sorted(wanted))
+    if constants is None:
+        raise SpecError(
+            f"{spec.name}: reads {shown}, but there is no constants.yaml: the spec runs in a project that has one"
+        )
+    reads: dict[str, tuple[bool, set[int]]] = {}  # name -> (read by [alt], how many keys each read gives)
+    for node in _param_nodes(spec):
+        name = _param_name(node)
+        if name not in wanted:
+            continue
+        elts = []
+        if isinstance(node, ast.Subscript):
+            elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
+        by_alt = any(hasattr(e, "_alt") for e in elts)
+        seen_alt, lengths = reads.get(name, (by_alt, set()))
+        if seen_alt != by_alt:
+            raise SpecError(f"{spec.name}: {name} is read both with [alt] and without; use two names")
+        reads[name] = (by_alt, lengths | {len(elts)})
+    wanted_alt: dict[str, bool] = {}
+    for name, (by_alt, lengths) in sorted(reads.items()):
+        short = name[len(CONSTANT_PREFIX) :]
+        if short not in constants.values:
+            raise SpecError(f"{spec.name}: reads {name}, which constants.yaml does not have{constants.near(short)}")
+        table = isinstance(constants.values[short], dict)
+        if table and 0 in lengths:
+            raise SpecError(
+                f"{spec.name}: {name} is a table of numbers by code; read one with {name}[chooser.<column>] or {name}[alt]"
+            )
+        if table and lengths - {1}:
+            raise SpecError(f"{spec.name}: {name} is a table keyed by one code: {name}[key]")
+        if not table and lengths != {0}:
+            raise SpecError(
+                f"{spec.name}: {name} is one number in constants.yaml, so it is read as {name}, with no [...]"
+            )
+        wanted_alt[short] = by_alt
+    rows = constants.rows(wanted_alt, spec.name)
+    return pl.DataFrame(rows, schema=_COEF_SCHEMA, orient="row")
 
 
 def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> set[tuple[str, str]]:
@@ -817,15 +896,25 @@ def _span(values: np.ndarray) -> str:
 
 
 def _param_nodes_in(tree: ast.AST):
-    """Every p.name and p.name[...] in tree (attributes hold no parameters)."""
-    nodes = list(_walk_own(tree))
-    indexed = {id(n.value) for n in nodes if isinstance(n, ast.Subscript)}
-    for node in nodes:
+    """Every p.name and p.name[...] in tree, also inside the attributes it reads (a constant, c.name, can be
+    there; each shared attribute tree is searched once and its answer kept on it)."""
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        if node is not tree and getattr(node, "_local_key", None) is not None:
+            found = getattr(node, "_param_nodes", None)
+            if found is None:
+                found = tuple(_param_nodes_in(node))
+                node._param_nodes = found  # type: ignore[attr-defined]
+            yield from found
+            continue
         leaf = node.value if isinstance(node, ast.Subscript) else node
-        if id(node) not in indexed and (
-            isinstance(leaf, ast.Attribute) and isinstance(leaf.value, ast.Name) and leaf.value.id == "p"
-        ):
+        if isinstance(leaf, ast.Attribute) and isinstance(leaf.value, ast.Name) and leaf.value.id == "p":
             yield node
+            if isinstance(node, ast.Subscript):
+                stack.append(node.slice)
+            continue
+        stack.extend(ast.iter_child_nodes(node))
 
 
 def _param_nodes(spec: ChoiceModel):
@@ -833,6 +922,9 @@ def _param_nodes(spec: ChoiceModel):
     transforms (a Box-Cox lambda)."""
     trees = [e.tree for e in spec.effective.values()]
     trees += [t.expr.tree for a in spec.alternatives for t in a.terms]
+    trees += [a.available.tree for a in spec.alternatives if a.available is not None]
+    if spec.filter is not None:
+        trees.append(spec.filter.tree)
     seen = set()
     for tree in trees:
         for node in _param_nodes_in(tree):

@@ -224,7 +224,7 @@ def _value(value: object, width: int = 60) -> str:
 
 def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
     """(key, value, where it came from) for everything the project's project.yaml resolves to: each top-level key,
-    each option and each inputs: entry on its own row. An option's source is project.yaml, a project it extends,
+    each option and each inputs: entry on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
     local.yaml, or --option (`overrides`)."""
     resolved = resolve(decl.config)
     rows: list[tuple[str, str, str]] = []
@@ -245,6 +245,10 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             ]
         else:
             rows.append((key, _value(value), resolved.origins.get(key, OWN)))
+    rows += [  # constants.yaml of the project and the projects it extends: c.name
+        (f"constants.{name}", _value(value), decl.constants.origins.get(name, OWN))
+        for name, value in decl.constants.values.items()
+    ]
     for name, value in (overrides or {}).items():
         if name not in decl.options:
             rows.append((f"options.{name}", _value(value), "--option"))

@@ -27,10 +27,21 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ..spec import SKIM_NS, ChoiceModel, Ref, SpecError, load_sample_spec, load_spec, reuse_loaded_specs
+from ..spec import (
+    CONSTANT_PREFIX,
+    SKIM_NS,
+    ChoiceModel,
+    Ref,
+    SpecError,
+    is_constant_name,
+    load_sample_spec,
+    load_spec,
+    reuse_loaded_specs,
+)
 from ..yaml_lines import at_file
 from . import expr as cexpr
-from .choice import EntityChoice, ExtensionModel, compile_any, load_model
+from .constants import Constants
+from .choice import EntityChoice, ExtensionModel, compile_any, load_model, overlay_constants
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
 from .store import relations_of
@@ -82,6 +93,8 @@ class SystemGraph:
     needs: list[Need] = field(default_factory=list)  # what the inputs must fill, in the order steps first read it
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
+    constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
+    constants_read: set[str] = field(default_factory=set)  # names of the constants (c.name) something reads
 
     def add(self, node: Node) -> Node:
         self.nodes.setdefault(node.id, node)
@@ -145,6 +158,29 @@ def _kind(g: SystemGraph, where: str, step: StepDecl) -> dict[str, dict[str, lis
         except SpecError as exc:
             g.problems.append(f"{where}: kind {step.options['kind']}: {exc}")
     return says
+
+
+def _note_constants(g: SystemGraph, where: str, model, parts: list) -> None:
+    """What the model reads of constants.yaml: the names its specs and its formulas (prepare:, filters) read,
+    kept for the note about constants nothing reads, and a formula's unknown name is a problem here (a spec's
+    is raised when it compiles, with the nearest name)."""
+    formulas: list[str] = (
+        [f for f in (model.chooser_filter, model.alt_filter) if f] if isinstance(model, EntityChoice) else []
+    )
+    for part in parts:
+        if isinstance(part, ChoiceModel):
+            g.constants_read |= {n[len(CONSTANT_PREFIX) :] for n in part.parameter_names() if is_constant_name(n)}
+            if part.prepare is not None:
+                formulas += [str(src) for src in part.prepare.derived.values()]
+    for src in formulas:
+        if not src:
+            continue
+        for name in sorted(cexpr.constants_read(cexpr.parse(src, where))):
+            g.constants_read.add(name)
+            if name not in g.constants:
+                g.problems.append(
+                    f"{where}: {src!r} reads c.{name}, which constants.yaml does not have{g.constants.near(name)}"
+                )
 
 
 def _chooses(step: StepDecl) -> bool:
@@ -218,11 +254,12 @@ def _scan_function(pkg: PackageDecl, dotted: str) -> _Scan:
 
 # ===================================================================== describe
 def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) -> list[str]:
-    """Unknown keys and wrong shapes in project.yaml (and the project.yaml of each project it extends), each
+    """Unknown keys and wrong shapes in project.yaml and constants.yaml (and those of each project it extends), each
     package's package.yaml and entities.yaml, and the spec of every model step, by file and line."""
     from ..schema import check
 
     files: list[tuple[Path, str]] = [(Path(f) / "project.yaml", "project") for f in folders]
+    files += [(Path(f) / "constants.yaml", "constants") for f in folders]
     for name in names:
         try:
             roots = package_roots(folders, name)
@@ -292,13 +329,15 @@ def _describe(
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(title, [], list(names))
+    g.constants = pdecl.constants
     decl = Declarations()
     for name in names:
         try:
             decl.add(load_package(package_roots(pdecl.folders, name)))
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
-    g.problems = _schema_problems(pdecl.folders, decl, names) + g.problems + decl.check()
+    g.problems = _schema_problems(pdecl.folders, decl, names) + g.problems + decl.check(pdecl.constants)
+    g.constants_read |= decl.constants_read
     try:
         plan = make_run_plan(decl, pdecl.run, names, packages=pdecl.packages)
     except SpecError as exc:
@@ -413,6 +452,12 @@ def _describe(
     g.problems += _skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values())
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         g.problems += input_problems(pdecl.inputs, decl, pdecl.folders, {**pdecl.options, **(options or {})})
+    if set(names) == set(pdecl.packages):  # some of the packages may not read every constant
+        g.notes += [
+            f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"
+            for n in pdecl.constants
+            if n not in g.constants_read
+        ]
     g.problems = [_at_step(p, decl, names) for p in g.problems]
     in_order = [_sid(p, i) for p, i in plan.steps]  # the run's steps in the order they run, then the rest
     rest = [t.step for p in g.packages_in_order for t in touched.values() if t.package == p and t.step not in in_order]
@@ -577,6 +622,7 @@ def _add_step(
         g.problems.append(f"{where}: {exc}")
         return
     made.setdefault(MODELS, set()).add(getattr(model, "name", None) or model.spec.name)  # for od_matrices mode:
+    overlay_constants(model, g.constants)
     try:
         with at_file(step.target):
             compile_any(model)
@@ -585,6 +631,7 @@ def _add_step(
 
     parts = [model, getattr(model, "spec", None)]
     parts += model.parts() if isinstance(model, ExtensionModel) else []
+    _note_constants(g, where, model, parts)
     g.notes += [n for p in parts for n in getattr(p, "notes", ()) if n not in g.notes]
     for part in parts:
         if isinstance(part, ChoiceModel):

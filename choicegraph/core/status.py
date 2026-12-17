@@ -5,6 +5,7 @@ state.reads). Status hashes those files again, without loading any data, and mar
 
     - one of its own files changed, appeared or is gone (spec, coefficient CSV, Python module),
     - its package's entities.yaml changed,
+    - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value),
     - it is new, or
     - a step it depends on is stale (the columns that pass between steps, core.depends).
 
@@ -96,6 +97,8 @@ def status(run: str | Path, project: str | Path | None = None, flow: str | None 
     g = describe(root, packages, flow=flow)
 
     reads: dict[str, dict[str, str]] = saved["reads"]
+    kept = saved.get("constants") or {}  # the constants each step read, by value (a run from before this has none)
+    moved = resume.constants_changed(kept.get("declared") or {}, resume.declared_constants(light)) if kept else ""
     now: dict[str, tuple[str, int, str]] = {}  # "pkg:label" -> (package, index, label)
     own: dict[str, str] = {}  # node id -> reason
     for name in packages:
@@ -115,8 +118,14 @@ def status(run: str | Path, project: str | Path | None = None, flow: str | None 
             if changed_decl:
                 own[sid] = f"declarations changed: {_name(changed_decl[0])}"
                 continue
+            if moved:  # a formula of a table reads it, so any step may
+                own[sid] = f"constant changed: {moved}"
+                continue
             have = {resume._shown(light, p): resume._digest(p) for p in resume.reads_of(light, step) if p.exists()}
             diff = _diff(reads[key], have)
+            if not diff and key in kept.get("steps", {}):
+                moved_now = resume.constants_changed(kept["steps"][key], resume.constants_of(light, step))
+                diff = f"constant changed: {moved_now}" if moved_now else ""
             if diff:
                 own[sid] = diff
     gone = sorted(k.replace(":", ".") for k in reads if k not in now)

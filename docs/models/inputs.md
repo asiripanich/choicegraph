@@ -4,8 +4,8 @@ Inputs are the `inputs:` block of `project.yaml`. Constants and scenarios have t
 YAML file at the top of the project.
 
 :::{note}
-**Planned:** `constants.yaml` and `scenarios/` are designed and being built. Options are
-passed with `choicegraph run --option name=value`.
+**Planned:** `scenarios/` is designed, not built ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
+Options are passed with `choicegraph run --option name=value`; `constants.yaml` works.
 :::
 
 ## Input checks
@@ -147,22 +147,43 @@ not scaled up.
 
 ## Constants
 
-:::{note}
-**Planned, not built.** The shape below is the design. Today a number is written in the
-spec, and `c.name` does not exist yet.
-:::
-
-`constants.yaml` holds named numbers that aren't estimated:
+`constants.yaml`, at the project root beside `project.yaml`, holds named numbers that aren't estimated.
+A spec or a formula reads one as `c.name`:
 
 ```yaml
-cbd_parking: 20
-cost_per_km: 0.18
-fare_factor: {train: 1.0, bus: 1.0, ferry: 1.0}   # used as c.fare_factor[alt]
+costPerMile: 18.29                                                   # cents per mile
+Taxi_waitTime_mean: {1: 5.5, 2: 9.5, 3: 13.3, 4: 17.3, 5: 26.5}      # by area type
+fare_factor: {WALK_LOC: 1.0, WALK_HVY: 1.0}                          # by alternative
 ```
 
-Any expression can use `c.name`: specs, derived columns and availability rules.
-Constants are what scenarios change most often. The check reports a `c.name` that
-doesn't exist, with the nearest name, and constants nothing uses.
+A value is a number, or a table of numbers keyed by a code (a whole number or a word). There is no
+text, no list and no nesting; a note is a YAML comment, and a list of modes or a purpose name stays
+in the spec. A table is read with an index, as a parameter is:
+
+```yaml
+utilities:
+  - p.b_cost * od.DIST * c.costPerMile / 100       # one number
+  - p.b_wait * c.Taxi_waitTime_mean[chooser.area]  # a table, by the data
+  - p.b_fare * c.fare_factor[alt] * od.FARE        # a table, by the alternative
+```
+
+Where `c.name` can be read: spec utilities, attributes, availability, filters and `prepare:`
+formulas, and the derived columns and `checks:` of `entities.yaml`. A table needs a value for each key the
+data or the alternatives take; one with no value is an error that names the key.
+
+A constant is not an estimate. Calibration changes coefficients, never a constant, and `p.` is the
+name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
+model with a new value does not compile its kernels again.
+
+A project that [extends](../concepts/packages.md) another uses every `constants.yaml` of the chain, and for a name
+given twice the nearest project wins. A project that holds only `costPerMile: 25` is a variant of its parent.
+
+`choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
+`constants.yaml` in its `config/`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
+nearest name, and a constant nothing reads. `choicegraph status` marks stale only the steps that read
+a constant whose value changed; a constant a table's formula reads marks every step. In Python,
+`m.with_constants({"costPerMile": 25})` gives the same call with another value, and works out
+again only what reads it.
 
 ## Scenarios
 

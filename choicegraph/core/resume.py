@@ -12,8 +12,13 @@ sample:), and the Python modules it names (prepare: python, then:). For a python
 Recorded apart, in state.declared: each package's entities.yaml. Not recorded: the input data; changed
 skims are warned about when the state is read (core.state).
 
+Constants (constants.yaml, c.name) are recorded by value, not by file: for each step the constants its models read
+(a hash of each), and apart the constants the tables' formulas read (entities.yaml derived columns and checks),
+which every step may depend on. So an edit to a constant marks only the steps that read it.
+
     run.json state.reads    {"<package>:<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
     run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
+    run.json state.constants {"steps": {"<package>:<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
     run.json state.plan     the run plan: the step ids (package:label) in order, and each loop's first and last step
 """
 
@@ -23,7 +28,8 @@ import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..spec import SpecError
+from ..spec import CONSTANT_PREFIX, ChoiceModel, SpecError, is_constant_name
+from . import expr as cexpr
 from .choice import EntityChoice
 from . import runplan
 from .decl import StepDecl
@@ -72,6 +78,49 @@ def reads_of(project: Project, step: StepDecl) -> list[Path]:
     return list(files)
 
 
+def constants_of(project: Project, step: StepDecl) -> dict[str, str]:
+    """The constants a model step reads, {name: a hash of its value}: those of its specs and of the models it
+    reads (logsums:, sample:), and of its formulas (prepare:, filters)."""
+    if step.kind != "model":
+        return {}
+    model, compiled = project.compiled(step)
+    names: set[str] = set()
+    formulas: list[str] = (
+        [f for f in (model.chooser_filter, model.alt_filter) if f] if isinstance(model, EntityChoice) else []
+    )
+    specs = model.specs() if hasattr(model, "specs") else [model.spec if isinstance(model, EntityChoice) else model]
+    for spec in [*specs, *(c.spec for c in getattr(compiled, "submodels", {}).values())]:
+        if not isinstance(spec, ChoiceModel):  # an extension's own spec (a joint model's) holds its parts' specs
+            continue
+        names |= {n[len(CONSTANT_PREFIX) :] for n in spec.parameter_names() if is_constant_name(n)}
+        if spec.prepare is not None:
+            formulas += [str(src) for src in spec.prepare.derived.values()]
+    for src in formulas:
+        if src:
+            names |= cexpr.constants_read(cexpr.parse(src))
+    have = project.decl.constants
+    return {n: have.digest(n) for n in sorted(names) if n in have}
+
+
+def declared_constants(project: Project) -> dict[str, str]:
+    """The constants the tables' formulas read (entities.yaml derived columns and checks), {name: hash}."""
+    names: set[str] = set()
+    for entity in project.declarations.entities.values():
+        for src in [*entity.derived.values(), *(c.that for c in entity.checks)]:
+            names |= cexpr.constants_read(cexpr.parse(src))
+    have = project.decl.constants
+    return {n: have.digest(n) for n in sorted(names) if n in have}
+
+
+def constants_changed(saved: dict[str, str], now: dict[str, str]) -> str:
+    """`c.name` of the first constant whose value is not the one a step ran with, or a constant it read that the
+    project no longer has; empty when none."""
+    for name, digest in saved.items():
+        if now.get(name) != digest:
+            return f"{CONSTANT_PREFIX}{name}"
+    return ""
+
+
 def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
     """(package, step) for every step the project has run before its stop, each once.
     A project that is not stopped (a finished run) has run every step of the packages it ran."""
@@ -89,16 +138,22 @@ def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
 
 def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
-    reads = {}
+    reads, read_constants = {}, {}
     for name, step in _steps_run(project):
         reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()}
+        read_constants[f"{name}:{step.label}"] = constants_of(project, step)
     declared = {}
     for name in project.declarations.packages:
         for path in project.declarations.packages[name].entity_files():
             declared[_shown(project, Path(path).resolve())] = _digest(Path(path))
     if project._upto is None and not any(name in project._ran for name in project.plan.packages):
         return {}  # nothing has run
-    return {"reads": reads, "declared": declared, "plan": runplan.saved(project.declarations, project.plan)}
+    return {
+        "reads": reads,
+        "declared": declared,
+        "constants": {"steps": read_constants, "declared": declared_constants(project)},
+        "plan": runplan.saved(project.declarations, project.plan),
+    }
 
 
 def _shown(project: Project, path: Path) -> str:
@@ -129,6 +184,14 @@ def check(project: Project, saved: dict, folder: Path) -> None:
                 problems.setdefault(shown, []).append((step_key, "is gone"))
             elif _digest(path) != digest:
                 problems.setdefault(shown, []).append((step_key, "changed"))
+    for step_key, was in (saved.get("constants") or {}).get("steps", {}).items() if not problems else ():
+        # (only when the files are as they were: a changed file may no longer compile)
+        package, _, label = step_key.partition(":")
+        pkg = project.declarations.packages.get(package)
+        step = next((s for s in pkg.steps if s.label == label), None) if pkg is not None else None
+        changed = "" if step is None else constants_changed(was, constants_of(project, step))
+        if changed:
+            problems.setdefault(f"constants.yaml {changed}", []).append((step_key, "changed"))
     if problems:
         lines = []
         for shown, hits in problems.items():

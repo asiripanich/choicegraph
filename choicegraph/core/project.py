@@ -65,6 +65,7 @@ from .choice import (
     choosing,
     chunked,
     compile_any,
+    overlay_constants,
     gated,
     load_model,
     noting_all_at_once,
@@ -97,7 +98,9 @@ from .decl import (
     load_package,
     step_model,
 )
+from . import constants as constants_file
 from . import extends
+from .constants import Constants
 from .extends import Layer
 from .extensions import find_kind, find_step, joins_blocks, package_roots
 from ..twozone import TwoZoneSkims
@@ -167,6 +170,7 @@ class ProjectDecl:
         None  # heartbeat: seconds between the lines a block says while a step runs long (core.progress)
     )
     cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
+    constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -253,6 +257,7 @@ class ProjectDecl:
                 flows=flows,
                 cores=_cores.parse(raw.get("cores"), "project.yaml"),
                 heartbeat=parse_heartbeat(raw.get("heartbeat"), "project.yaml"),
+                constants=constants_file.load(resolved.chain),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -308,7 +313,7 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
             object.__setattr__(spec, "coefficients", str(found.resolve()))
 
 
-def _logsum_models(model, pkg: PackageDecl, seen: tuple[str, ...] = ()) -> dict:
+def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
     """The compiled models whose logsums a spec reads (logsums: name: file.yaml), each
     with its own logsum models and the project's coefficients overlay."""
     if isinstance(model, (EntityChoice, ExtensionModel)):
@@ -326,11 +331,13 @@ def _logsum_models(model, pkg: PackageDecl, seen: tuple[str, ...] = ()) -> dict:
             raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
         sub = load_spec(path, name=name)  # one spec may serve two logsums (to and from a stop)
         _overlay_coefficients(sub, pkg, path)
-        out[name] = compile_any(sub, _logsum_models(sub, pkg, (*seen, model.name)))
+        overlay_constants(sub, constants)
+        out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
     if model.sample:
         sub = load_sample_spec(model)
         _overlay_coefficients(sub, pkg, model.sample.spec)
-        out[SAMPLE_KEY] = compile_any(sub, _logsum_models(sub, pkg, (*seen, model.name)))
+        overlay_constants(sub, constants)
+        out[SAMPLE_KEY] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
     return out
 
 
@@ -384,6 +391,7 @@ class Project:
             str, dict[str, tuple]
         ] = {}  # entity -> {as: column: (model, label)}; its values are in _extra
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
+        cexpr.use(decl.constants)  # formulas read c.name from this project's constants (one project at a time)
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
         self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
@@ -602,7 +610,8 @@ class Project:
             with at_file(step.target):  # an error in the spec or its coefficients names the file
                 m = load_model(*key)
                 _overlay_coefficients(m, pkg, step.target)
-                self._models[key] = (m, compile_any(m, _logsum_models(m, pkg)))
+                overlay_constants(m, self.decl.constants)
+                self._models[key] = (m, compile_any(m, _logsum_models(m, pkg, self.decl.constants)))
         return self._models[key]
 
     def _specs(self):
@@ -643,7 +652,7 @@ class Project:
 
     def compile_variant(self, model: ChoiceModel, step: StepDecl):
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
-        return compile_any(model, _logsum_models(model, self.declarations.packages[step.package]))
+        return compile_any(model, _logsum_models(model, self.declarations.packages[step.package], self.decl.constants))
 
     def model(self, name: str, sample: int | str | None = None, shadow: Any = "run") -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
