@@ -86,3 +86,34 @@ models:
       files: *tdd_files
       sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end, duration]}
       availability: {tdd: tt.fits}
+
+  # destination choices: ActivitySim adds the size term, the mode choice logsum and the sample correction
+  # itself, from destination_choice_size_terms.csv and the model's yaml (importer/location.py)
+  workplace_location: &location
+    destination:
+      household: [auto_ownership, hhsize, num_workers]   # what the mode logsum reads from the household
+      chooser:                                          # and what ActivitySim sets on a location chooser
+        density_index: household.home_zone_id.density_index
+        number_of_participants: 1
+        parent_tour_mode: "''"
+        is_mandatory: "False"
+        is_joint: "False"
+        is_atwork_subtour: "False"
+        is_escort: "False"
+        escortees_in_car: 0
+        free_parking_available: "False"
+  school_location: *location
+  non_mandatory_tour_destination: &tour_destination
+    destination:
+      person: [age, value_of_time]
+      household: [auto_ownership, hhsize, num_workers]
+      chooser:   # ActivitySim's logsum choosers carry only the person's columns: no parent tour, not joint, not a subtour
+        density_index: person.household.home_zone_id.density_index
+        parent_tour_mode: "''"
+        is_mandatory: "False"
+        is_joint: "False"
+        is_atwork_subtour: "False"
+        is_escort: "False"
+        free_parking_available: "False"
+  atwork_subtour_destination: *tour_destination
+  joint_tour_destination: *tour_destination

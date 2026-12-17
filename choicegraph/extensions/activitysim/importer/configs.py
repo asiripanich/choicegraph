@@ -34,7 +34,11 @@ class Configs:
     def yaml(self, name: str) -> dict:
         """A model's yaml, `{}` when no folder has it."""
         found = self.path(name, (".yaml",))
-        return load_yaml_file(found) if found else {}
+        got = load_yaml_file(found) if found else {}
+        base = got.pop("include_settings", None)  # another model's yaml, which this one adds to
+        if base and Path(base).stem != name:
+            got = {**self.yaml(Path(base).stem), **got}
+        return got
 
     def settings(self) -> dict:
         merged: dict = {}
