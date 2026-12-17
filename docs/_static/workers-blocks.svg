@@ -1,0 +1,80 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" role="img" aria-label="A run in blocks, left to right in time. One shared process runs first. Then the households, split into eight blocks, run four blocks at a time, and inside a block each step works through its choosers a chunk at a time. Last, the combine phase puts the blocks together.">
+<defs><marker id="cg-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="cg-name" x="70" y="22" text-anchor="middle">1  Shared</text><text class="cg-sub" x="70" y="38" text-anchor="middle">one process</text>
+<text class="cg-name" x="445" y="22" text-anchor="middle">2  Blocks</text><text class="cg-sub" x="445" y="38" text-anchor="middle">households split into blocks; --workers N run at once</text>
+<text class="cg-name" x="820" y="22" text-anchor="middle">3  Combine</text><text class="cg-sub" x="820" y="38" text-anchor="middle">one process</text>
+<rect class="cg-box" x="10" y="60" width="120" height="170" rx="10"/>
+<text class="cg-sub" x="70" y="120" text-anchor="middle">every household,</text>
+<text class="cg-sub" x="70" y="136" text-anchor="middle">up to the last step</text>
+<text class="cg-sub" x="70" y="152" text-anchor="middle">where households</text>
+<text class="cg-sub" x="70" y="168" text-anchor="middle">meet (shadow</text>
+<text class="cg-sub" x="70" y="184" text-anchor="middle">prices, skims)</text>
+<rect class="cg-zone" x="160" y="52" width="570" height="186" rx="12"/>
+<rect class="cg-cmd" x="172" y="62" width="268" height="38" rx="8"/>
+<text class="cg-mono" x="184" y="86">block 0</text>
+<rect class="cg-box" x="272" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="304" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="336" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="368" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="400" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-cmd" x="172" y="106" width="268" height="38" rx="8"/>
+<text class="cg-mono" x="184" y="130">block 1</text>
+<rect class="cg-box" x="272" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="304" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="336" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="368" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="400" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-cmd" x="172" y="150" width="268" height="38" rx="8"/>
+<text class="cg-mono" x="184" y="174">block 2</text>
+<rect class="cg-box" x="272" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="304" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="336" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="368" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="400" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-cmd" x="172" y="194" width="268" height="38" rx="8"/>
+<text class="cg-mono" x="184" y="218">block 3</text>
+<rect class="cg-box" x="272" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="304" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="336" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="368" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="400" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-cmd" x="452" y="62" width="268" height="38" rx="8"/>
+<text class="cg-mono" x="464" y="86">block 4</text>
+<rect class="cg-box" x="552" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="584" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="616" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="648" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="680" y="71" width="26" height="20" rx="4"/>
+<rect class="cg-cmd" x="452" y="106" width="268" height="38" rx="8"/>
+<text class="cg-mono" x="464" y="130">block 5</text>
+<rect class="cg-box" x="552" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="584" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="616" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="648" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="680" y="115" width="26" height="20" rx="4"/>
+<rect class="cg-cmd" x="452" y="150" width="268" height="38" rx="8"/>
+<text class="cg-mono" x="464" y="174">block 6</text>
+<rect class="cg-box" x="552" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="584" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="616" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="648" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="680" y="159" width="26" height="20" rx="4"/>
+<rect class="cg-cmd" x="452" y="194" width="268" height="38" rx="8"/>
+<text class="cg-mono" x="464" y="218">block 7</text>
+<rect class="cg-box" x="552" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="584" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="616" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="648" y="203" width="26" height="20" rx="4"/>
+<rect class="cg-box" x="680" y="203" width="26" height="20" rx="4"/>
+<path class="cg-arrow" d="M300,252 L592,252" marker-end="url(#cg-arrowhead)"/>
+<text class="cg-sub" x="445" y="272" text-anchor="middle">4 blocks at a time here: blocks 0-3, then blocks 4-7. Small squares are a block's chunks (chunk_mb).</text>
+<rect class="cg-box" x="760" y="60" width="130" height="170" rx="10"/>
+<text class="cg-sub" x="825" y="120" text-anchor="middle">put the blocks'</text>
+<text class="cg-sub" x="825" y="136" text-anchor="middle">files together,</text>
+<text class="cg-sub" x="825" y="152" text-anchor="middle">add up the trip</text>
+<text class="cg-sub" x="825" y="168" text-anchor="middle">matrices, run the</text>
+<text class="cg-sub" x="825" y="184" text-anchor="middle">steps that run once</text>
+<path class="cg-arrow" d="M132,145 L158,145" marker-end="url(#cg-arrowhead)"/>
+<path class="cg-arrow" d="M732,145 L758,145" marker-end="url(#cg-arrowhead)"/>
+<text class="cg-sub" x="450" y="302" text-anchor="middle">A run that fits the memory budget is one block, with no shared or combine phase of its own.</text>
+</svg>
