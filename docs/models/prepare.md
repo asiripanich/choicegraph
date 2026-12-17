@@ -21,10 +21,11 @@ prepare:
     income_scale: clip(hh.income_k / 100, 0.3, 3.0)
   python: steps.tour_mode_prep      # optional, for logic a formula can't say
   adds: [worker_rank]               # the only columns the function may return
+alternatives: [drive_alone, shared_ride]
 utilities:
-  shared_ride:
-    # ...
-    - p.b_second_worker * (chooser.worker_rank > 1)
+  # ...
+  - p.b_income[alt] * chooser.income_scale
+  - p.b_second_worker[alt] * (chooser.worker_rank > 1)
 ```
 
 - Columns made in `prepare:` exist only while that model runs. They are never saved

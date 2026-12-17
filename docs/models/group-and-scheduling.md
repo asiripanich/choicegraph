@@ -76,10 +76,14 @@ Joint tours read the union of their members' windows and write to all of them.
 
 ```yaml
 model: work_tour_schedule
+unit: tours
 alternatives: [tdd]
 alternatives_from:
   grid: {start: 5..23, end: start..23}
   columns: {duration: end - start}
+utilities:
+  - p.duration * alt.duration
+  - p.adjacent * tt.adjacent_before
 availability:
   tdd: tt.fits
 sequence:

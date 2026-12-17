@@ -20,12 +20,12 @@ prepare:
     tour_purpose: "'work'"
     out_period: "'AM'"
     # ...
+alternatives: [zone]
 utilities:
-  zone:
-    - p.dist_0_1 * clip(od.DIST, 0, 1)
-    # ... the other distance terms
-    - log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RETEMPN + ...)
-    - p.mode_logsum * logsum.tour_mode_choice
+  - p.dist_0_1 * clip(od.DIST, 0, 1)
+  # ... the other distance terms
+  - log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RETEMPN)   # + the other size terms
+  - p.mode_logsum * logsum.tour_mode_choice
 ```
 
 The size term's weights by segment (ActivitySim's
@@ -67,10 +67,10 @@ prepare:                                # LANDUSE_COL_FOR_PNR_ELIGIBLE_DEST colu
 alternatives_from: zones
 od: {orig: chooser.origin, dest: chooser.destination, via: alt,
      period: chooser.out_period, back_period: chooser.in_period}
+alternatives: [zone]
 utilities:
-  zone:
-    - p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
-    - p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
+  - p.drive * (ov.DRIVE_TIME + vo.DRIVE_TIME)
+  - p.transit * (vd.TRANSIT_TIME + dv.TRANSIT_TIME)
 availability:
   zone: alt.pnr_spaces > 0              # LANDUSE_PNR_SPACES_COLUMN
 ```
@@ -119,11 +119,11 @@ prepare:
     parking_segment: >
       where(tour.tour_category == 'mandatory',
         where(person.free_parking_at_work, 'mandatory_free', 'mandatory_pay'), 'nonmandatory')
+alternatives: [zone]
 utilities:
-  zone:
-    - p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
-    - p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
-    - p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
+  - p.dist_to_park[chooser.parking_segment] * ov.SOV_FREE_DISTANCE
+  - p.dist_from_park[chooser.parking_segment] * vd.SOV_FREE_DISTANCE
+  - p.park_at_destination[chooser.parking_segment] * (alt.zone_id == chooser.destination)
 availability:
   zone: alt.PARKING_ZONE == 1               # ALTERNATIVE_FILTER_COLUMN_NAME
 ```

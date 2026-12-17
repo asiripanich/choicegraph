@@ -249,6 +249,10 @@ unit: persons
 alternatives_from: zones
 logsums: {tour_mode: tour_mode.yaml}
 sample: {size: 30, spec: work_location_sample.yaml}
+alternatives: [zone]
+utilities:
+  - p.dist * od.DIST
+  - p.mode_logsum * logsum.tour_mode
 ```
 
 The sample model chooses among the same alternatives for the same choosers, reads the

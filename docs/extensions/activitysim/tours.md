@@ -48,13 +48,13 @@ alternatives_from: zones
 od: {orig: chooser.origin, period: AM}
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: tour_od_choice_sample.yaml}   # SAMPLE_SIZE, SAMPLE_SPEC
+alternatives: [zone]
 utilities:
-  zone:
-    - log(1 + dest.size_term)
-    - orig.colonia_pop_accessibility
-    - p.otay_mesa[chooser.is_mandatory] * (orig.poe_id == 1)
-    # ...
-    - p.mode_logsum * logsum.tour_mode_choice
+  - log(1 + dest.size_term)
+  - orig.colonia_pop_accessibility
+  - p.otay_mesa[chooser.is_mandatory] * (orig.poe_id == 1)
+  # ...
+  - p.mode_logsum * logsum.tour_mode_choice
 ```
 
 ```yaml
