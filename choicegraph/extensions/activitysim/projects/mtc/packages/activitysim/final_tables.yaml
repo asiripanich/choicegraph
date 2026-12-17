@@ -129,7 +129,7 @@ tours:
     - atwork_subtour_frequency
     - stop_frequency
     - primary_purpose
-    - {destination: destination}
+    - {destination_id: destination}
 trips:
   file: final_trips
   columns:
@@ -145,8 +145,8 @@ trips:
     - depart
     - trip_mode
     - {mode_choice_logsum: logsum(trip_mode_choice)}
-    - {origin: origin}
-    - {destination: destination}
+    - {origin_id: origin}
+    - {destination_id: destination}
 joint_tour_participants:
   file: final_joint_tour_participants
   columns:
