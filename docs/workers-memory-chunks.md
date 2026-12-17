@@ -9,7 +9,8 @@ would set something else.
 ```text
  run                       one year, all households
   |
-  +-- part 1  together     one process, every household, up to the last step where households meet
+  +-- part 1  together     every household, up to the last step where households meet: N processes with --workers N,
+  |                      each a share of the households, adding up zone counts every shadow price round
   |
   +-- part 2  in blocks    households split into B blocks; each block is a process
   |            block 0  block 1  block 2  ...     N blocks at a time (N = --workers)
@@ -59,7 +60,10 @@ blocks, two at a time. Households go to a block by a keyed draw, so the split is
 What runs where:
 
 - **Part 1, together:** every step up to the last one where households meet: shadow prices, `capacity:`, `match:`,
-  `with: pnr`. These do not use the other cores.
+  `with: pnr`. With `--workers N` it runs on N processes, each with a share of the households, which add up the zone
+  counts of every shadow price round (the choices and prices are those of one process), when shadow prices are the only
+  place households meet; with `capacity:`, `match:` or `with: pnr` it stays one process and the plan says so. The
+  blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
 - **Part 2, in blocks:** each block loads its households, runs every step left, saves and leaves.
 - **Part 3, whole region:** merges the parts, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
