@@ -162,6 +162,21 @@ def test_add_gives_each_type_more_rows_than_its_count(tmp_path):
         assert (g["tour_type_count"] == g.height).all()
 
 
+def test_type_values_store_another_value_than_the_types_name(tmp_path):
+    # stop frequency's out and in are stored as trips.outbound, a boolean
+    named = choicegraph.open(make(tmp_path / "named"))
+    named.simulate()
+    coded = choicegraph.open(
+        make(tmp_path / "coded", WITH.replace("types:", "type_values: {work: true, school: false}, types:"))
+    )
+    coded.simulate()
+    was = named.view("tours").sort("tour_id")
+    got = coded.view("tours").sort("tour_id")
+    assert got["tour_type"].dtype == pl.Boolean
+    assert got["tour_type"].to_list() == (was["tour_type"] == "work").to_list()
+    assert got["tour_id"].to_list() == was["tour_id"].to_list()  # the keys come from the types, not the values
+
+
 def test_last_row_of_each_type_takes_a_chooser_column(tmp_path):
     # stop frequency: the last trip of each direction takes the tour's purpose
     cg = choicegraph.open(
@@ -198,6 +213,7 @@ def test_lints_clean(tmp_path):
         (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),
         (WITH[:-1] + ", nope: 1}", "unknown"),
         (WITH[:-1] + ", add: -1}", "add:"),
+        (WITH.replace("types:", "type_values: {work: 1}, types:"), "type_values:"),
         (WITH[:-1] + ", last: {nope: {work: worker}}}", "not a column of tours"),
         (WITH[:-1] + ", last: {label: {work: age}}}", "needs a type in types: and a column"),
     ],

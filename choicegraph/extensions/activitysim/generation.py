@@ -19,6 +19,8 @@ The step's `with:` names everything the rows get, so nothing is hidden:
                                       # alternatives_from: a table whose columns are the
                                       # counts (96 non-mandatory alternatives)
     types:   [work, school]           # count columns, in the order rows are numbered
+    type_values: {out: true, in: false}   # optional: the value each type stores in the type column,
+                                      # where the type's own name is not what the table holds
     order:   [school, work]           # optional: another order of the types, where the model fixes types:
     columns:                          # where the row's type and numbers go
       type: tour_type                 #   required
@@ -28,7 +30,7 @@ The step's `with:` names everything the rows get, so nothing is hidden:
       type_count: tour_type_count     #   how many of the type (optional)
     set: {tour_category: mandatory}   # fixed values (optional)
     links:                            # links of the new rows, by type, from the chooser's links (optional)
-      destination: {work: work_zone, school: school_zone}
+      destination: {work: workplace_zone, school: school_zone}
     add: 1                            # optional: each type gets this many rows more than its
                                       # count (a tour leg has one trip more than it has stops)
     last:                             # optional: columns the last row of each type takes from
@@ -70,6 +72,7 @@ _KEYS = {
     "link",
     "counts",
     "types",
+    "type_values",
     "slots",
     "columns",
     "set",
@@ -111,7 +114,7 @@ def generation(step, model, compiled):
     if rows.height:
         entity = step.project.declarations.entities[opts["makes"]]
         keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
-        new = rows.drop("_parent", "_last", "_ordinal").with_columns(pl.Series(entity.key, keys))
+        new = rows.drop("_parent", "_last", "_ordinal", "_type").with_columns(pl.Series(entity.key, keys))
         at = _rows_at(step, model, choosers, rows)
         new = new.with_columns(_last_values(step, model, opts, choosers, rows, at))
         new = new.with_columns(
@@ -196,7 +199,7 @@ def _chooser_values(model, choosers, at, column) -> pl.Series:
 def _set_links(step, model, opts, choosers, rows, keys, at) -> None:
     """links: each new row's link takes its chooser's value of the column its type names."""
     decl = step.project.declarations
-    types = rows[opts["columns"]["type"]]
+    types = rows["_type"]
     for name, by_type in (opts.get("links") or {}).items():
         link = decl.link(opts["makes"], name)
         if link is None or link.many:
@@ -219,7 +222,7 @@ def _set_links(step, model, opts, choosers, rows, keys, at) -> None:
 def _last_values(step, model, opts, choosers, rows, at) -> list[pl.Series]:
     """last: the last new row of each type takes its chooser's value of the column its type
     names; the other rows are left empty."""
-    types, last = rows[opts["columns"]["type"]], rows["_last"].to_numpy()
+    types, last = rows["_type"], rows["_last"].to_numpy()
     out = []
     for name, by_type in (opts.get("last") or {}).items():
         if name not in step.project.declarations.entities[opts["makes"]].attrs:
@@ -252,7 +255,9 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     out: dict = {"_parent": np.repeat(result.keys, n), "weight": np.repeat(result.weight, n)}
     # type_idx: each cell's type, as often as its count; type_num and num: 1.. within the cell and within the row
     type_idx = np.repeat(np.tile(np.arange(len(types), dtype=np.int16), len(per)), cells)
-    out[cols["type"]] = pl.Series(types, dtype=pl.String).gather(type_idx)
+    out["_type"] = pl.Series(types, dtype=pl.String).gather(type_idx)
+    shown = opts.get("type_values")
+    out[cols["type"]] = pl.Series([shown[t] for t in types]).gather(type_idx) if shown else out["_type"]
     type_num = _within(np.cumsum(cells) - cells, cells, total)
     if "num" in cols:
         out[cols["num"]] = _within(np.cumsum(n) - n, n, total)
@@ -288,7 +293,7 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
     n = filled.sum(axis=1)
     i, j = np.nonzero(filled)  # row-major: logged row, then slot order
     types = typ[i, j].astype(str)
-    out: dict = {"_parent": result.keys[i], "weight": result.weight[i], cols["type"]: types}
+    out: dict = {"_parent": result.keys[i], "weight": result.weight[i], cols["type"]: types, "_type": types}
     for name, v in slots.items():
         if name != cols["type"]:
             out[name] = v[i, j]
@@ -354,6 +359,12 @@ def _options(step, model) -> dict:
         raise SpecError(f"{where}: add: is a whole number of rows each type gets more than its count")
     if not opts["types"] or not all(isinstance(t, str) for t in opts["types"]):
         raise SpecError(f"{where}: types: lists the count columns, e.g. [work, school]")
+    if "type_values" in opts and (
+        "slots" in opts or not isinstance(opts["type_values"], dict) or set(opts["type_values"]) != set(opts["types"])
+    ):
+        raise SpecError(
+            f"{where}: type_values: gives a value for every one of types: {opts['types']}, and works with types:, not slots:"
+        )
     if "order" in opts:
         if "slots" in opts or sorted(map(str, _listed(opts["order"]))) != sorted(opts["types"]):
             raise SpecError(f"{where}: order: lists every one of types: once, {opts['types']}")

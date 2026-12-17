@@ -159,7 +159,7 @@ def reads(model, options) -> dict[str, list[str]]:
     """The tours' hours and the trips' order, for the graph."""
     return {
         "tours": ["start", "end", "tour_category", "parent_tour", "tour_num", "tour_count"],
-        "trips": ["tour", "direction", "trip_num", "trip_count", "school_escort"],
+        "trips": ["tour", "outbound", "trip_num", "trip_count", "school_escort"],
     }
 
 
@@ -178,7 +178,7 @@ def legs(step) -> pl.DataFrame:
     trips = trips.select(
         pl.col(decl.entities["trips"].key).cast(pl.Int64).alias("trip_id"),
         pl.col("tour").cast(pl.Int64),
-        (pl.col("direction") == "out").alias("outbound"),
+        "outbound",
         "trip_num",
         "trip_count",
     )

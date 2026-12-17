@@ -17,8 +17,8 @@ twice, since ActivitySim runs it for the outbound and outbound_cond stages):
 - skim_dict.lookup(o, d, ('SOV_TIME', 'AM')) is skim('SOV_TIME', 'AM', o, d); the fillna
   that gives the lookup a zone is dropped, since a missing zone already gives null and
   every lookup sits inside np.where(location > 0, ..., 0);
-- an earlier stage's choice is the households link escort_outbound / escort_inbound, so
-  df.chauf1_outbound is escort_outbound.chauf1;
+- an earlier stage's choice is the households link school_escorting_outbound / school_escorting_inbound, so
+  df.chauf1_outbound is school_escorting_outbound.chauf1;
 - child 1's school tour period times the minutes in it wraps around as an int8, as in
   ActivitySim (see _int8);
 - a target assigned more than once gets one column per assignment (name_1, name_2, ...,

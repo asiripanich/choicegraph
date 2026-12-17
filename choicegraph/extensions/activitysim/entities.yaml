@@ -15,15 +15,15 @@ entities:
       child3: {to: persons}
       chauf1: {to: persons}
       chauf2: {to: persons}
-      escort_outbound:      {to: escort_alts}
-      escort_inbound:       {to: escort_alts}
-      escort_outbound_cond: {to: escort_alts}
+      school_escorting_outbound:      {to: escort_alts}
+      school_escorting_inbound:       {to: escort_alts}
+      school_escorting_outbound_cond: {to: escort_alts}
   persons:
     key: person_id
     attrs: []
     links:
       household:   {to: households, back: members}
-      work_zone:   {to: zones}
+      workplace_zone:   {to: zones}
       school_zone: {to: zones}
   vehicles:                                   # one per car a household owns (initialize_vehicles)
     key: vehicle_id
@@ -77,12 +77,12 @@ entities:
       person: {to: persons, back: joint_tours}
   trips:                                      # each leg of a tour, one per stop and one more (stop_frequency)
     key: trip_id
-    # direction: out or in; failed: trip_destination found no zone; depart: hour;
+    # outbound: true on the way out, false on the way back; failed: trip_destination found no zone; depart: hour;
     # school_escort: made by escorting.trips, which gives its purpose, zones and hour;
     # escort_participants: the children in the car on it, by person id joined with _
     # ('' for none); num_escortees: how many; earliest, latest: the window a trip may leave
     # in, which activitysim.departures gives its choosers in relative mode (empty in the table)
-    attrs: [direction, trip_num, trip_count, purpose, failed, depart, trip_mode, school_escort, escort_participants, num_escortees, earliest, latest]
+    attrs: [outbound, trip_num, trip_count, purpose, failed, depart, trip_mode, school_escort, escort_participants, num_escortees, earliest, latest]
     links:
       tour:        {to: tours, back: trips}
       person:      {to: persons, back: trips}

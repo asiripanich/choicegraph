@@ -56,7 +56,7 @@ steps:
     as: {is_external_worker: work_external}
   - model: models/external_workplace_location.yaml
     kind: activitysim.location
-    link: work_zone
+    link: workplace_zone
     with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}   # cdap reads it
   - use: activitysim.school_location
     with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
@@ -106,8 +106,8 @@ steps:
     description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
     reads:
       - persons.time_home_to_school            # the order: option below
-      - households.escort_outbound_cond
-      - households.escort_inbound
+      - households.school_escorting_outbound_cond
+      - households.school_escorting_inbound
       - tours.tour_type
       - tours.tour_num
       - tours.tour_category
@@ -173,7 +173,7 @@ steps:
       - tours.school_escort_direction
       - tours.school_esc_outbound
       - tours.school_esc_inbound
-      - trips.direction
+      - trips.outbound
       - trips.school_escort
     writes: [trips, tours.stop_frequency]
   - use: activitysim.trip_purpose

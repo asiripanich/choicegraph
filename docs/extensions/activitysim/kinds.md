@@ -95,8 +95,8 @@ trip_scheduling:                     # the extension's models.yaml
   choosers: trips
   filter: >
     tour.tour_category != 'atwork'
-    and ((chooser.direction == 'out' and chooser.trip_num > 1)
-         or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
+    and ((chooser.outbound and chooser.trip_num > 1)
+         or (not chooser.outbound and chooser.trip_num < chooser.trip_count))
   kind: departures
   as: depart
 ```
@@ -131,7 +131,7 @@ work_and_school,1,1
     columns: {type: tour_type, num: tour_num, count: tour_count,
               type_num: tour_type_num, type_count: tour_type_count}
     set: {tour_category: mandatory}
-    links: {destination: {work: work_zone, school: school_zone}}   # optional
+    links: {destination: {work: workplace_zone, school: school_zone}}   # optional
     add: 1                       # optional: rows each type gets beyond its count
     last: {purpose: {out: primary_purpose, in: return_purpose}}   # optional
 ```
@@ -139,6 +139,11 @@ work_and_school,1,1
 `links:` gives each new row a link, by its type, from the chooser's links: a work
 tour's destination is the person's work zone, as ActivitySim sets it. Columns the new
 rows' table declares but the kind doesn't fill (a tour's start and end) start empty.
+`type_values:` gives the value the type column stores for each type, where the table
+does not hold the type's name: stop_frequency's types are `out` and `in` (the count
+columns of its alternatives file), and `type_values: {out: true, in: false}` makes
+the column `trips.outbound`, ActivitySim's, a boolean. `links:` and `last:` still name
+the types.
 `link: {person: point_person}` links the new rows to whatever the chooser's column
 names, so a household's joint tours belong to its point person. The kind runs the
 spec's `prepare:` block first, so that column can come from it.
@@ -336,5 +341,5 @@ trip_destination:                    # the extension's models.yaml
   filter: chooser.trip_num < chooser.trip_count
   kind: stops
   link: destination
-  with: {round: trip_num, leg: [tour, direction], next: origin}
+  with: {round: trip_num, leg: [tour, outbound], next: origin}
 ```

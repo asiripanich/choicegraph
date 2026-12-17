@@ -4,7 +4,7 @@
 
 A location model needs no kind of its own: it is a destination model in the
 project's spec, which the core already runs. The extension's definition says who
-chooses and which link the choice sets (`link: work_zone`); the project's spec gives
+chooses and which link the choice sets (`link: workplace_zone`); the project's spec gives
 the rest:
 
 ```yaml
