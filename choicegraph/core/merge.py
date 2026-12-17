@@ -131,8 +131,8 @@ def _all_labels(columns: list[pl.Series]) -> list[str] | None:
 
 def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> None:
     for kind in ("entity", "link", "measure"):
-        (out / kind).mkdir(parents=True, exist_ok=True)
         for path in sorted((saves[0] / kind).glob("*.parquet")):
+            (out / kind).mkdir(parents=True, exist_ok=True)  # a folder only when it holds a table
             name = path.stem
             if kind == "entity":
                 split = name in partitioned
@@ -168,9 +168,13 @@ def _log(saves: list[Layout], where: Layout) -> None:
             models.setdefault(name, info)
     out.mkdir(parents=True, exist_ok=True)
     (out / "models.json").write_text(json.dumps(models, indent=1))
-    where.record.mkdir(parents=True, exist_ok=True)
-    for name in SMALL:  # the same in every block: the skims read, the loops' passes, the matrices
-        shutil.copy2(saves[0].log / name, (out if name == "skims.parquet" else where.record) / name)
+    for (
+        name
+    ) in SMALL:  # the same in every block: the skims read, the loops' passes, the matrices (when there is a loop)
+        if (saves[0].log / name).exists():
+            target = where.record if name == "loop.parquet" else out
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(saves[0].log / name, target / name)
     skims = [pl.read_parquet(p.log / "skims.parquet") for p in saves]  # what each save's models read
     if len(skims) > 1:
         pl.concat(skims).unique(subset=["run", "model"], keep="first", maintain_order=True).write_parquet(
@@ -229,8 +233,8 @@ def merge_skipped(saves: list[Path], out: Path) -> None:
         pl.read_parquet(p / "skipped_households.parquet") for p in saves if (p / "skipped_households.parquet").exists()
     ]
     if frames:
-        Layout(out).results.mkdir(parents=True, exist_ok=True)
-        pl.concat(frames).write_parquet(Layout(out).results / "skipped_households.parquet")
+        Layout(out).outputs.mkdir(parents=True, exist_ok=True)
+        pl.concat(frames).write_parquet(Layout(out).outputs / "skipped_households.parquet")
 
 
 def merge_steps(saves: list[Path], out: Path) -> None:

@@ -103,8 +103,9 @@ class ChoiceLog:
         log/reasons/iteration=0/model=tour_mode/part.parquet
         log/models.json, log/skims.parquet
 
-    The loops' record (loop.parquet, demand.parquet) goes to `record_to`, a run's results folder;
-    where that is not set, it goes beside the choices.
+    The loops' iterations (loop.parquet) go to `record_to`, a run's outputs folder, where that is not set beside
+    the choices; their final matrices (demand.parquet) always go beside the choices. Each is written only when
+    the run has a loop.
 
     iteration is the skim version the step read (0: the skims from the catalog;
     1, 2, ...: versions a demand-supply loop wrote). A model step logged again
@@ -126,12 +127,12 @@ class ChoiceLog:
         self._demand: dict[tuple[str, str], pl.DataFrame] = {}  # (run, name) -> a loop's final matrices
         self.logged: set[str] = set()  # models recorded since a loop's iteration began
         self.folder: Path | None = None  # where choices are streamed to (None: in memory)
-        self.record_to: Path | None = None  # where loop.parquet and demand.parquet go (None: beside the choices)
+        self.record_to: Path | None = None  # where loop.parquet goes (None: beside the choices)
 
     def stream_to(self, folder: str | Path, record: str | Path | None = None) -> None:
         """Write choices and reasons to folder as they are logged, from now on (and
-        what is held so far), so they no longer stay in memory. record: where the loops' record goes
-        (a run's results folder; default beside the choices)."""
+        what is held so far), so they no longer stay in memory. record: where loop.parquet goes
+        (a run's outputs folder; default beside the choices)."""
         folder = Path(folder)
         self.record_to = Path(record) if record is not None else None
         for kind in TABLES:
@@ -273,12 +274,16 @@ class ChoiceLog:
 
     def _write_small(self, folder: Path, record: Path | None = None) -> None:
         """The tables that stay small (one row per model or loop iteration): the skims read beside the
-        choices, the loops' record in `record` (default: record_to, else beside the choices)."""
+        choices, loop.parquet in `record` (default: record_to, else beside the choices) and demand.parquet beside the
+        choices; the last two only when there is a loop."""
         self.skims.write_parquet(folder / "skims.parquet")
         record = record or self.record_to or folder
-        record.mkdir(parents=True, exist_ok=True)
-        self.loops.write_parquet(record / "loop.parquet")
-        self.demand.write_parquet(record / "demand.parquet")
+        for frame, where, name in ((self.loops, record, "loop.parquet"), (self.demand, folder, "demand.parquet")):
+            if frame.height:
+                where.mkdir(parents=True, exist_ok=True)
+                frame.write_parquet(where / name)
+            else:
+                (where / name).unlink(missing_ok=True)  # an earlier run's, which this one replaces
 
     def _write_all(self, folder: Path) -> None:
         """Write what is held in memory to folder, in the streamed layout."""
@@ -406,7 +411,7 @@ class ChoiceLog:
         already is there and only gets its small tables (models, skims, loops, demand) written.
         link: the partitions of a streamed log are hard links to its files, not copies (a
         checkpoint; the files are never rewritten once a step has logged them).
-        record: where the loops' record goes (a run's results folder); left out, beside the choices."""
+        record: where loop.parquet goes (a run's outputs folder); left out, beside the choices."""
         folder = Path(folder)
         record = Path(record) if record is not None else None
         if self.folder is not None and folder.resolve() == self.folder.resolve():
@@ -452,7 +457,7 @@ class ChoiceLog:
     @classmethod
     def load(cls, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
         """A saved log. It reads from folder as it is queried, so only the partitions a
-        query needs are read. record: where loop.parquet and demand.parquet are (default: folder)."""
+        query needs are read. record: where loop.parquet is (default: folder); demand.parquet is beside the choices."""
         folder = Path(folder)
         record = Path(record) if record is not None else folder
         log = cls(models={k: ModelInfo(**v) for k, v in json.loads((folder / "models.json").read_text()).items()})
@@ -460,12 +465,16 @@ class ChoiceLog:
         log.record_to = None if record == folder else record
         for row in pl.read_parquet(folder / "skims.parquet").iter_rows(named=True):
             log._skims[(row.pop("run"), row.pop("model"))] = row
-        for (run, loop), rows in pl.read_parquet(record / "loop.parquet").group_by("run", "loop", maintain_order=True):
-            log._loops[(str(run), str(loop))] = rows.to_dicts()
-        for (run, name), rows in pl.read_parquet(record / "demand.parquet").group_by(
-            "run", "name", maintain_order=True
-        ):
-            log._demand[(str(run), str(name))] = rows
+        if (record / "loop.parquet").exists():  # a run with no loop has neither file
+            for (run, loop), rows in pl.read_parquet(record / "loop.parquet").group_by(
+                "run", "loop", maintain_order=True
+            ):
+                log._loops[(str(run), str(loop))] = rows.to_dicts()
+        if (folder / "demand.parquet").exists():
+            for (run, name), rows in pl.read_parquet(folder / "demand.parquet").group_by(
+                "run", "name", maintain_order=True
+            ):
+                log._demand[(str(run), str(name))] = rows
         return log
 
 

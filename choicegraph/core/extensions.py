@@ -192,8 +192,8 @@ class ExtensionStep:
 
     A step that writes files for the households it runs on (the tables of a run) gives `join`: a run in blocks then
     runs the step in every block, on that block's households, and the combine phase calls
-    `join(options, saves, folder, partitioned)` with the blocks' save folders in block order, the run's
-    folder and the tables that blocks divide, so the blocks' files become the run's. `check(options, decl, known,
+    `join(options, saves, folder, partitioned, package)` with the blocks' save folders in block order, the run's
+    folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl, known,
     models)` returns what lint reports about the names in the settings (known(table): the columns the table has)."""
 
     run: Callable[[Any], None]

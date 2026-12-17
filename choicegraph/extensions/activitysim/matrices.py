@@ -1,5 +1,5 @@
 """ActivitySim's write_trip_matrices: the matrices an od_matrices step summed, as OMX
-files in the run folder's matrices/.
+files in the run folder's outputs/<package>/.
 
     - od_matrices: {name: trip_matrices, from: trips, ...}   # counts the trips
     - python: matrices.write_trip_matrices
@@ -79,7 +79,7 @@ def write_trip_matrices(step: StepContext) -> None:
 
     zones = np.asarray(od.zone_ids)
     n = len(zones)
-    folder = Layout(step.project.run_dir).matrices
+    folder = Layout(step.project.run_dir).of_package(step.package.name)
     folder.mkdir(parents=True, exist_ok=True)
     mapping = str(opts.get("mapping", "zone_number"))
     for file, period, tables in jobs:
