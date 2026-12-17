@@ -189,6 +189,18 @@ def memory() -> Memory:
     return Memory(own, total, peak)
 
 
+def console_handler(label: str = "") -> logging.Handler:
+    """A handler that prints the rows to the standard output, a line at a time, flushed as it goes (so a log file or a
+    pipe gets each line when the step ends). A process that runs next to others says who it is: `label` starts every
+    line, so lines of blocks that run at once stay apart."""
+    import sys
+
+    handler = logging.StreamHandler(sys.stdout)
+    if label:
+        handler.setFormatter(logging.Formatter(f"{label}  %(message)s"))
+    return handler
+
+
 def _gb(n: int | None) -> float | None:
     return None if n is None else round(n / 1e9, 3)
 

@@ -688,6 +688,7 @@ def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> lis
                 )
                 p.start()
                 theirs.close()
+                say(f"{label}block {rank + 1} of {blocks} started")
                 alive[rank] = (p, mine, time.perf_counter())
             ready = wait([c for _, c, _ in alive.values()] + [p.sentinel for p, _, _ in alive.values()])
             for rank in sorted(alive):
@@ -732,6 +733,11 @@ def _stop_blocks(alive: dict, failed: int) -> None:
     for rank, (p, _, _) in alive.items():
         if rank != failed and p.is_alive():
             p.terminate()
+
+
+def block_label(rank: int, blocks: int) -> str:
+    """What starts each console line of block `rank`: b1, b2, ... padded so the columns of all blocks line up."""
+    return f"b{rank + 1}".ljust(len(str(blocks)) + 1)
 
 
 def block_folder(base: str | Path, rank: int) -> Path:
@@ -784,7 +790,7 @@ def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped,
 
 
 def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
-    from .progress import logger, memory
+    from .progress import console_handler, logger, memory
     from .project import Project
 
     if _cores.share_numba_threads():  # the cores shared out among the blocks alive together
@@ -793,8 +799,8 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // at_once)))
     where = block_folder(job.folder, rank) / "save"
     handler = None
-    if rank == 0 and not job.quiet:  # block 0 says its steps: they are every block's steps
-        handler = logging.StreamHandler(sys.stdout)
+    if not job.quiet:  # every block says its steps, each line starting with the block (b1, b2, ...)
+        handler = console_handler(block_label(rank, blocks))
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
         logger.propagate = False

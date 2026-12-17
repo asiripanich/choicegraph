@@ -108,3 +108,29 @@ def test_mapped_files_are_not_own_memory(tmp_path):
     after = memory()
     assert after.total - before.total > 0.8 * size
     assert after.own - before.own < 0.2 * size
+
+
+def test_block_lines_start_with_the_block_and_are_flushed(capfd):
+    """Blocks that run at once share one output: each line says its block, and reaches the output as it is logged."""
+    from choicegraph.core.blocks import block_label
+
+    assert [block_label(r, 12) for r in (0, 1, 11)] == ["b1 ", "b2 ", "b12"]
+    assert block_label(0, 2) == "b1"
+    before = logger.level, logger.propagate
+    handlers = [progress.console_handler(block_label(r, 2)) for r in (0, 1)]
+    for h in handlers:
+        logger.addHandler(h)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    try:
+        logger.info("    09:50:49   45  write_tables   83.0")
+        out = capfd.readouterr().out  # nothing waits in a buffer: the line is out before the handler goes
+    finally:
+        for h in handlers:
+            logger.removeHandler(h)
+        logger.setLevel(before[0])
+        logger.propagate = before[1]
+    assert out.splitlines() == [
+        "b1      09:50:49   45  write_tables   83.0",
+        "b2      09:50:49   45  write_tables   83.0",
+    ]
