@@ -147,6 +147,11 @@ not scaled up.
 
 ## Constants
 
+:::{note}
+**Planned, not built.** The shape below is the design. Today a number is written in the
+spec, and `c.name` does not exist yet.
+:::
+
 `constants.yaml` holds named numbers that aren't estimated:
 
 ```yaml
@@ -160,6 +165,11 @@ Constants are what scenarios change most often. The check reports a `c.name` tha
 doesn't exist, with the nearest name, and constants nothing uses.
 
 ## Scenarios
+
+:::{note}
+**Planned, not built.** Scenario files are designed and tracked in
+[issue 276](https://github.com/asiripanich/choicegraph/issues/276).
+:::
 
 A scenario lists only what differs from the base:
 

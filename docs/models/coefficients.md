@@ -54,4 +54,5 @@ SPEC NAME` prints a parameter as a table of keys by alternatives, the values the
 model uses (see [the command line](../cli.md#coefficients)).
 
 The CSV holds estimated values only. Fixed numbers, such as a cost per kilometre,
-are [constants](inputs.md#constants). Calibration writes to the coefficients file.
+are written in the spec for now; named constants (`c.name`) are planned. Calibration
+writes to the coefficients file.
