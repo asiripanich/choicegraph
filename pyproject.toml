@@ -57,6 +57,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "aequilibrae>=2.0,<3; sys_platform == 'linux'",   # so that CI tests the extension; no macOS wheels
     "pytest-xdist>=3.9.0",
+    "pre-commit>=4.7.0",
 ]
 docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
 

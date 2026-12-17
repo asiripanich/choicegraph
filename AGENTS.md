@@ -53,6 +53,10 @@ rather than silencing it; a `# noqa` or `# type: ignore[code]` needs a reason af
 Type new functions' parameters and returns; narrow `X | None` with a check instead of
 ignoring it.
 
+Run `uv run pre-commit install` once per clone. Its hook runs `ruff check --fix` and
+`ruff format` on the files you stage (`.pre-commit-config.yaml`, the same ruff version as
+the dev group). It is a fast local check only; CI's `ruff check .` and `ruff format --check .` stay the gate.
+
 AequilibraE on a Mac compiles from source (under a minute): `brew install libomp`, then `uv sync --extra aequilibrae`.
 No llvm, `CC` or `CXX`. A sandboxed agent (error: `Unknown linker(s)`, or `~/.cache/uv` not writable) needs:
 
