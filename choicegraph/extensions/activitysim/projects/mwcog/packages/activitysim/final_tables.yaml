@@ -20,6 +20,7 @@ accessibility:
 households:
   file: final_households
   columns:
+    - home_zone_id
     - hhsize
     - auto_ownership
     - HHT
@@ -41,7 +42,6 @@ households:
     - family
     - home_is_urban
     - home_is_rural
-    - {TAZ: home_zone}
     - num_predrive_child
     - num_nonworker_adults
     - num_fullTime_workers
@@ -51,7 +51,6 @@ households:
     - household_id
   rest: false
 joint_tour_participants:
-  table: tour_participants
   file: final_joint_tour_participants
   columns:
     - {tour_id: tour}

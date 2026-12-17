@@ -353,7 +353,9 @@ def test_the_starters_final_tables_write_activitysim_columns_in_its_order(starte
         name = t["file"].removeprefix("final_")
         assert name in asim, name
         links = {link.name for link in decl.one_links(t["table"])}
-        written = [w or (what + "_id" if what in links else what) for w, what in t["columns"]]
+        written = [
+            w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]
+        ]
         columns = asim[name]
         assert all(c in columns for c in written), f"{name}: {[c for c in written if c not in columns]}"
         assert [c for c in columns if c in written] == written, f"{name}: order"

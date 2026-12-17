@@ -21,6 +21,7 @@ accessibility:
 households:
   file: final_households
   columns:
+    - home_zone_id
     - income
     - hhsize
     - HHT
@@ -75,13 +76,11 @@ households:
     - {school_escorting_outbound: school_escorting_outbound}
     - {school_escorting_inbound: school_escorting_inbound}
     - {school_escorting_outbound_cond: school_escorting_outbound_cond}
-    - {TAZ: home_zone}
     - joint_tour_frequency_composition
     - num_hh_joint_tours
     - household_id
   rest: false
 joint_tour_participants:
-  table: tour_participants
   file: final_joint_tour_participants
   columns:
     - {tour_id: tour}
