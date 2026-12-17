@@ -5,7 +5,7 @@ model: joint_tour_frequency
 type: mnl
 unit: households
 od:
-  orig: chooser.home_zone
+  orig: chooser.home_zone_id
 filter: chooser.participates_in_jtf_model
 coefficients: joint_tour_frequency.csv
 files: {jtf_alts: joint_tour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec

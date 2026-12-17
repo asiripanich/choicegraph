@@ -10,7 +10,7 @@ inputs:                          # which file fills which table
   zones: {file: "{data_dir}/LU_taz3722_rnd91a_2018_adj_enrollment.csv", rename: {TAZ: zone_id}}
   households:
     file: "{data_dir}/combined_synthetic_hh_2018.csv"
-    rename: {NP: hhsize, VEH: auto_ownership_input, TAZ: home_zone, hhincadj: income}
+    rename: {NP: hhsize, VEH: auto_ownership_input, TAZ: home_zone_id, hhincadj: income}
     sample: "{households}"
   persons:
     file: "{data_dir}/combined_synthetic_per_2018.csv"

@@ -11,7 +11,7 @@ keys:
   person_type: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
 attributes:
   works_from_home: (chooser.ptype == 1 or chooser.ptype == 2) and chooser.work_from_home == True
-  no_preschool: chooser.ptype == 8 and not (chooser.school_zone >= 0)
+  no_preschool: chooser.ptype == 8 and not (chooser.school_zone_id >= 0)
 utilities:
 - p.log_share[person_type, alt] * (not works_from_home and not no_preschool)
 - p.log_share_works_from_home[person_type, alt] * works_from_home
