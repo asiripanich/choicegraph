@@ -54,9 +54,11 @@ class Figure:
         return min(first, self.after_fixed_gb + households * self.after_kb / 1e6)
 
 
-# part 1 on several processes (`--workers N`): the hub and N processes, each at households / N. A process holds what the
-# one process of part 1 does less the hub, so with N = 1 this is "part 1 meeting". Not measured at the full region.
-PART1_PROCESS = Figure(0.6, 1.9)
+# part 1 on several processes (`--workers N`): the hub and N processes, each at households / N. Each process added
+# 0.70 GB (100,000 households, shadow pricing by simulation: part 1 summed over processes 0.91, 1.63 and 3.04 GB
+# for 1, 2 and 4 processes on 4 vCPU) and 0.40 to 0.43 GB at 50,000 households (ctramp); the per-household part is
+# the full region's fit. The full region on several processes is measured by the Mac run (see the PR).
+PART1_PROCESS = Figure(0.7, 1.9)
 
 # A block and a run in one piece (one block of everyone) share one figure. It errs high, never low.
 BLOCK_FIGURE = Figure(PROCESS_GB, 12.0, 1.7, 5.0)
