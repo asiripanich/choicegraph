@@ -39,7 +39,7 @@ Python runs in four places only, each named in a YAML file:
 
 | place | what it may do |
 |---|---|
-| [steps](steps.md) with `reads:` and `writes:` | make rows (tours from frequencies), add shared columns, publish measures |
+| [steps](steps.md) with `reads:` and `writes:` ([write your own](write-your-own-step.md)) | make rows (tours from frequencies), add shared columns, publish measures |
 | a model's [`prepare:` function](prepare.md) | add columns for that one model |
 | [input adapters](inputs.md) | turn an awkward source into a table that is checked against its schema |
 | [summary functions](summaries.md) | a summary that YAML can't say |
@@ -57,6 +57,7 @@ coefficients
 prepare
 inputs
 steps
+write-your-own-step
 loops
 summaries
 group-and-scheduling

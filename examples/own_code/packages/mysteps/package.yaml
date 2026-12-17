@@ -1,5 +1,5 @@
 package: mysteps
-description: The project's own steps. av_ownership runs after the long-term models, cars_per_worker after all of ActivitySim's models.
+description: The project's own steps. av_ownership runs before the long-term models, cars_per_worker after all of ActivitySim's models.
 steps:
   - stage: av
     model: models/av_ownership.yaml

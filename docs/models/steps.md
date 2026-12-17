@@ -2,7 +2,8 @@
 
 A step is Python that a package's `package.yaml` names, for work a model can't do:
 making tour rows from frequencies, numbering tours, publishing a measure. Steps
-use Polars.
+use Polars. [Write your own step](write-your-own-step.md) walks through a tested example,
+from the `.py` file to the run, and shows what a run in blocks allows.
 
 ```yaml
 steps:
