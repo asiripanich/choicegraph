@@ -103,8 +103,9 @@ def test_households_count_persons_while_persons_read_household_columns(tmp_path)
 
 
 def test_aggregates_over_the_same_rows_are_worked_out_together(tmp_path, monkeypatch):
-    """A household's four aggregates of its members join and group the persons once. One
-    that reads a person column not worked out yet (child) waits for its own turn."""
+    """A household's aggregates of its members join and group the persons once, the one that reads a person
+    column not worked out yet (child) with them when the table asks for every column; asked for one column
+    alone, no column is worked out early: the aggregate that reads child waits."""
     with_child = ENTITIES.replace(
         "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {child: age < 18}\n"
     )
@@ -119,8 +120,11 @@ def test_aggregates_over_the_same_rows_are_worked_out_together(tmp_path, monkeyp
         "_aggregates",
         lambda self, name, df, aggs: asked.append((name, len(aggs))) or real(self, name, df, aggs),
     )
+    snap.columns("households", {"n_people"})
+    assert asked == [("households", 4)] and "child" not in snap.columns("persons", set()).columns
+    asked.clear()
     hh = snap.table("households").sort("hh_id")
-    assert asked == [("households", 4), ("households", 1)]  # four at once, then n_children alone
+    assert asked == [("households", 1)]  # n_children, once child is worked out
     assert hh["n_children"].to_list() == [1, 0, 0] and hh["n_people"].to_list() == [3, 1, 0]
     assert hh["n_workers"].to_list() == [2, 0, 0] and hh["has_child"].to_list() == [True, False, False]
     assert hh["total_age"].to_list() == [87, 70, 0] and hh["workers_per_car"].to_list() == [1.0, 0.0, 0.0]
@@ -180,3 +184,44 @@ def test_batch_size_does_not_change_aggregates(tmp_path, monkeypatch):
         return snap.table("households").sort("hh_id")
 
     assert run(1).equals(run(8))
+
+
+ROUNDS = """
+entities:
+  households:
+    key: hh_id
+    attrs: [cars]
+    derived:
+      zebra: n_workers + 1
+      apple: cars * 2
+      n_workers: count(members, worker)
+      one: 1
+  persons:
+    key: person_id
+    attrs: [age, worker]
+    links: {household: {to: households, back: members}}
+    derived:
+      hh_cars: household.cars
+      hh_apple: household.apple
+      hh_zebra: household.zebra
+      older: age + hh_cars
+  tours:
+    key: tour_id
+    attrs: [purpose]
+    links: {participants: {to: persons, many: true}}
+"""
+
+
+def test_derived_columns_are_worked_out_in_rounds_and_keep_the_order_of_one_at_a_time(tmp_path):
+    """Columns that read no column still to work out are worked out together; a column after those it reads, the
+    ones asked for in turn (as a column at a time adds them); a constant has one value per row; paths that end
+    at one table take one join."""
+    snap = choicegraph.open(make(tmp_path, ROUNDS)).world.snapshot()
+    hh = snap.columns("households", {"zebra", "apple", "one"})
+    assert hh.columns[-4:] == ["apple", "one", "n_workers", "zebra"]  # asked in turn, a column after those it reads
+    assert hh.sort("hh_id")["zebra"].to_list() == [3, 1, 1] and hh["one"].to_list() == [1, 1, 1]
+    snap = choicegraph.open(tmp_path).world.snapshot()
+    p = snap.table("persons").sort("person_id")
+    assert p.columns[-4:] == ["hh_cars", "hh_apple", "hh_zebra", "older"]  # table(): as declared
+    assert p["hh_cars"].to_list() == [2, 2, 2, 0] and p["hh_apple"].to_list() == [4, 4, 4, 0]
+    assert p["hh_zebra"].to_list() == [3, 3, 3, 1] and p["older"].to_list() == [42, 40, 11, 70]
