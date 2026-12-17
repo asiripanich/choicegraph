@@ -325,7 +325,7 @@ def logsums(project: Project, models: tuple[str, ...]) -> pl.LazyFrame:
 
 
 def chunk_frame(
-    project: Project, table: str, spec: dict[str, Any], sums: dict[tuple[str, ...], pl.DataFrame] | None = None
+    project: Project, table: str, spec: dict[str, Any], sums: dict[tuple[str, ...], pl.LazyFrame] | None = None
 ) -> pl.DataFrame:
     """One chunk of a table as it is written: the columns the spec names in its order, then (unless only) every other column: stored, then derived."""
     e = project.declarations.entities[table]
