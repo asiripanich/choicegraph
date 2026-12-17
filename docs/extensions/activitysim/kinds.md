@@ -14,12 +14,12 @@ model: accessibility_peak
 unit: zones
 od: {orig: chooser.zone_id, period: AM, back_period: PM}
 coefficients: accessibility.csv          # the constants: dispersion_auto, ...
+attributes:
+  auPkRetail: {auto_jobs: dest.RETEMPN}
+  auPkTotal: {auto_jobs: dest.TOTEMP}
 alternatives: [auPkRetail, auPkTotal]
 utilities:
-  auPkRetail:
-    - dest.RETEMPN * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
-  auPkTotal:
-    - dest.TOTEMP * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
+  - auto_jobs * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
 ```
 
 ```yaml

@@ -249,6 +249,10 @@ unit: persons
 alternatives_from: zones
 logsums: {tour_mode: tour_mode.yaml}
 sample: {size: 30, spec: work_location_sample.yaml}
+alternatives: [zone]
+utilities:
+  - p.dist * od.DIST
+  - p.mode_logsum * logsum.tour_mode
 ```
 
 The sample model chooses among the same alternatives for the same choosers, reads the
@@ -449,8 +453,59 @@ reports, it never reads the old name.
 
 ## Choosing among entities
 
-When the alternatives are rows of an entity, name the chooser and the
-alternatives with their filters:
+When the alternatives are rows of a table, such as zones, the model names the table
+with `alternatives_from:` and has one utility for every row. ActivitySim's workplace
+location on MTC, with most of its terms left out and its availability shortened:
+
+```yaml
+model: workplace_location
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+coefficients: workplace_location.csv
+logsums: {tour_mode_choice: tour_mode_choice.yaml}
+sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
+shadow_price:
+  segment: chooser.income_segment
+  target: dest.TOTEMP * 0.9
+
+alternatives: [zone]
+utilities:
+  - p.dist_0_1 * clip(od.DIST, 0, 1)
+  - p.dist_5_15 * clip(od.DIST - 5, 0, 10)
+  - p.mode_logsum * logsum.tour_mode_choice
+availability:
+  zone: dest.TOTEMP > 0
+```
+
+- `dest.x` is a column of the zone being looked at, `od.x` a skim from the worker's
+  home to it, and `logsum.tour_mode_choice` the mode choice logsum to it.
+- `sample:` has each worker choose among 30 zones drawn from a simpler model
+  ([Sampling alternatives](#sampling-alternatives)).
+- `shadow_price:` balances the workers each zone gets against its jobs, by income
+  segment ([location models](../extensions/activitysim/location-models.md)).
+
+`coefficients:` names a CSV beside the spec, as for any other model. The model has one
+utility for every zone, so the CSV has one `value` column and no alternative columns:
+
+```{csv-table}
+:header-rows: 1
+
+name,index,value
+dist_0_1,,-0.8428
+dist_5_15,,-0.1285
+mode_logsum,,0.3
+```
+
+Values are never written in the spec itself (there is no `parameters:` key); a
+utility that uses `p.` names without a `coefficients:` file is an error.
+
+<details>
+<summary>Choosers and alternatives from any entity, with capacity</summary>
+
+A model can also name its chooser and its alternatives as entities with filters, and
+balance demand against a column of the alternatives:
 
 ```yaml
 model: residential_location
@@ -463,21 +518,6 @@ capacity: {supply: vacant_dwellings, balance: shadow}
 coefficients: residential_location.csv
 ```
 
-`coefficients:` names a CSV beside the spec, with one row per `p.` name, as for any
-other model. The model has one template alternative, so it has one `value` column and
-no alternative columns:
-
-```{csv-table}
-:header-rows: 1
-
-name,index,value
-access,,0.8
-size,,1.0
-```
-
-Values are never written in the spec itself (there is no `parameters:` key); a
-utility that uses `p.` names without a `coefficients:` file is an error.
-
 `capacity` balances demand against supply:
 
 - `balance: target` matches demand to supply shares (shadow pricing),
@@ -487,6 +527,8 @@ utility that uses `p.` names without a `coefficients:` file is an error.
 
 `available:` keeps only the alternatives a chooser can take, in the same words as
 the utility: `available: zone != chooser.home_zone`.
+
+</details>
 
 ### Matching
 
