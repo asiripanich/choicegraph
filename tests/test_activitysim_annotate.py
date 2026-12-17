@@ -161,3 +161,35 @@ def test_a_tour_reads_its_persons_and_households_columns_and_series_where(tmp_pa
     assert got.derived["rich"] == "person.household.income > 5"
     assert got.derived["purpose"].startswith("where(tour_category != 'atwork', where(")
     assert "person.pstudent" in got.derived["purpose"]
+
+
+def test_a_tour_reads_counts_of_its_household_and_person_and_the_period_of_an_hour(tmp_path):
+    csv = tmp_path / "a.csv"
+    csv.write_text(
+        "Description,Target,Expression\n"
+        ",_HH_PERSON_COUNT,\"lambda exp, persons: persons.query(exp).groupby('household_id').size()\"\n"
+        ",num_adult,\"reindex_i(_HH_PERSON_COUNT('age >= %s' % ADULT, persons), df.household_id)\"\n"
+        ",num_work_tours,\"reindex_i(df[df.tour_type == 'work'].groupby('person_id').size(), df.person_id)\"\n"
+        ",hh_work_tours,\"reindex_i(df[df.tour_type == 'work'].groupby('household_id').size(), df.person_id)\"\n"
+        ",_peak,\"network_los.skim_time_period_label(df.start) == 'AM'\"\n"
+        ",in_peak,_peak\n"
+        ",dist,od_skims['DIST']\n"
+        ",dist_md,\"od_skims[('SOV_TIME', 'MD')]\"\n"
+    )
+    columns = {"persons": {"age"}, "households": {"hhsize"}, "tours": {"tour_type", "start"}}
+    state = annotate.State(
+        constants={"ADULT": 16},
+        columns=columns,
+        periods=[(5, "EA"), (9, "AM"), (24, "PM")],
+        skim_ends=("person.home_zone_id", "destination"),
+    )
+    result = annotate.Annotated()
+    annotate.translate_file(str(csv), "tours", state, result)
+    assert result.skipped == []
+    assert result.derived["num_adult"].startswith("person.household.n_age_16")
+    assert result.derived["num_work_tours"].startswith("person.n_tour_type_work")
+    assert result.derived["hh_work_tours"].startswith("person.household.n_")
+    assert result.derived["in_peak"] == "where(start <= 5, 'EA', where(start <= 9, 'AM', 'PM')) == 'AM'"
+    assert result.derived["dist"] == "skim('DIST', 'MD', person.home_zone_id, destination)"
+    assert result.derived["dist_md"] == "skim('SOV_TIME', 'MD', person.home_zone_id, destination)"
+    assert result.aggregates["persons"].popitem()[1] == "count(tours, tour_type == 'work')"

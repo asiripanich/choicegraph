@@ -100,6 +100,7 @@ models:
       availability: {tdd: tt.fits}
   atwork_subtour_scheduling:
     yaml: tour_scheduling_atwork   # its configs are called tour_scheduling_atwork
+    skim_ends: {orig: parent_tour.destination, dest: destination}   # a subtour goes from its work zone to its own destination
     names: *tdd_names
     alternatives_rename: *tdd_alt
     spec:
@@ -187,6 +188,12 @@ models:
         parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
         trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
   stop_frequency:
+    skim_ends:   # ActivitySim's od_skims of a tour: from where the tour starts to its destination
+      orig: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
+      dest: destination
+    promote:   # what ActivitySim's stop_frequency leaves on the tours and trips tables for the models after it
+      tours: [primary_purpose]
+      trips: {primary_purpose: tour.primary_purpose}
     spec:
       files: {stop_alts: stop_frequency_alternatives.csv}
     step: {with: {counts: stop_alts}}
