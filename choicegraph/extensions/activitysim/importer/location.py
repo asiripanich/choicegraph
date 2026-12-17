@@ -18,7 +18,7 @@ import polars as pl
 from . import spec as imp
 from .configs import Configs
 
-SKIP = ("shadow_price_utility_adjustment", "pick_count")
+SKIP = ("shadow_price_utility_adjustment", "shadow_price_size_term_adjustment", "chooser.size_term", "pick_count")
 
 
 def size_terms(cfgs: Configs, selector: str) -> dict[str, dict[str, float]]:
@@ -116,6 +116,66 @@ def destination(
     if not got.skipped:
         got.yaml.pop("not_imported", None)
     return notes
+
+
+def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs, *, model: str, sample: bool) -> list[str]:
+    """Rewrite trip_destination.csv (or its sample spec) as a destination choice of trips: its spec columns are the
+    trip's primary purpose (a coefficient row per purpose), its size term is by the stop's own purpose, and the
+    mode logsums are the trip mode choice from the origin to the stop and from the stop to the half tour's end."""
+    notes: list[str] = []
+    sizes = size_terms(cfgs, "trip")
+    if not sizes:
+        notes.append(f"{model}: no size terms for 'trip' in destination_choice_size_terms.csv")
+    alts = list(got.yaml["alternatives"])
+    purposes = list(sizes)
+    keys = {
+        "primary_purpose": {"from": "chooser.primary_purpose", "values": alts},
+        "purpose": {"from": "chooser.purpose", "values": purposes},
+    }
+    got.coefficients = to_long(got.coefficients, {a: a for a in alts})  # a column per primary purpose -> rows by it
+    util = [u.replace("[alt]", "[primary_purpose]") for u in got.yaml["utilities"] if not any(s in u for s in SKIP)]
+    columns = sorted({c for s in sizes.values() for c in s})
+    if columns:  # in place of ActivitySim's util_size_term row
+        terms = [f"p.size_{c}[purpose] * dest.{c}" for c in columns]
+        at = next((i for i, u in enumerate(util) if "logsum." in u), len(util))
+        util.insert(at, "log(1 + " + " + ".join(terms) + ")")
+        rows = [{"name": f"size_{c}", "index": n, "value": w.get(c, 0.0)} for n, w in sizes.items() for c in columns]
+        got.coefficients = pl.concat(
+            [
+                got.coefficients.with_columns(pl.col("index").fill_null("")),
+                pl.DataFrame(rows, schema=got.coefficients.schema),
+            ]
+        )
+    # the one availability every purpose shares: a size term above zero, and what the rows say
+    rest = [v for v in dict.fromkeys((got.yaml.get("availability") or {}).values())]
+    attractions = _available(sizes, {n: n for n in purposes}, "purpose", True) if columns else None
+    parts = ([attractions] if attractions else []) + rest
+    if len(rest) > 1:
+        raise imp.ImportError_("trip destination's rows make different zones unavailable for different purposes")
+    got.yaml.pop("availability", None)
+    if parts:
+        got.yaml["availability"] = {"zone": " and ".join(parts)}
+    got.yaml["alternatives"] = ["zone"]
+    got.yaml["utilities"] = util
+    got.yaml["keys"] = keys
+    got.skipped = [s for s in got.skipped if not any(w in str(s[1]) for w in ("size_terms",))]
+    got.unavailable = []
+    if not got.skipped:
+        got.yaml.pop("not_imported", None)
+    return notes
+
+
+def trip_top_keys(yml: dict, model: str) -> dict:
+    """The spec keys a trip destination has beside its utilities: the zones, the od pair, the logsums and the sample."""
+    top: dict = {
+        "alternatives_from": "zones",
+        "od": {"orig": "chooser.origin", "primary": "chooser.tour_leg_dest", "period": "chooser.trip_period"},
+    }
+    stem = Path(str(yml.get("LOGSUM_SETTINGS", "trip_mode_choice.yaml"))).name
+    top["logsums"] = {"trip_mode_out": stem, "trip_mode_back": stem}
+    if yml.get("SAMPLE_SIZE"):
+        top["sample"] = {"size": int(yml["SAMPLE_SIZE"]), "spec": f"{model}_sample.yaml"}
+    return top
 
 
 def _number(value: str):

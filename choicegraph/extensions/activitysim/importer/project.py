@@ -193,7 +193,7 @@ def import_model(
                 columns={t: set(c) for t, c in tables.known.items()},
                 renames=tables.renames,
                 skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
-                skip=set((over.get("windows") or {}).get("skip", [])),
+                skip=set((over.get("windows") or {}).get("skip", [])) | set(over.get("skip") or []),
                 periods=_periods(cfgs),
                 accessibility=set(targets(str(cfgs.path("accessibility.csv"))))
                 if cfgs.path("accessibility.csv")
@@ -307,7 +307,23 @@ def import_model(
         step.note = f"not imported: {exc}"
         return step
     try:
-        if over.get("destination") is not None:
+        if (over.get("destination") or {}).get("trips"):  # a stop's destination: the trip's purposes and two logsums
+            report.notes += location.trip_destination(got, yml, cfgs, model=model, sample=False)
+            top = location.trip_top_keys(yml, model)
+            got.yaml = _insert_after(got.yaml, "unit", top)
+            got.yaml = _insert_after(
+                got.yaml, "logsums", {"logsum_inputs": {"trip_mode_back": {"origin": "alt.zone_id"}}}
+            )
+            if sample is not None:
+                report.notes += location.trip_destination(sample, yml, cfgs, model=model, sample=True)
+                sample.yaml = _insert_after(
+                    sample.yaml, "unit", {k: v for k, v in top.items() if k in ("alternatives_from", "od")}
+                )
+                sample.yaml["model"] = f"{model}_sample"
+                sample.yaml.pop("not_imported", None)
+                sample.yaml["coefficients"] = f"{model}.csv"
+                (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
+        elif over.get("destination") is not None:
             selector = yml.get("SIZE_TERM_SELECTOR") or yml.get("MODEL_SELECTOR")
             top = location.top_keys(yml, cfgs, unit=unit, model=model)
             report.notes += location.destination(got, yml, cfgs, unit=unit, selector=selector, model=model)

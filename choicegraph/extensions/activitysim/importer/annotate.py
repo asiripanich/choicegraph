@@ -251,6 +251,8 @@ class _Annot(imp._Translate):
         if not isinstance(src, ast.Attribute):
             raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
         table, col = self._table(src.value), src.attr
+        if table == "tours" and col == "origin" and self.table == "trips" and self.state.skim_ends:
+            return ast.parse(self.state.skim_ends[0], mode="eval").body  # where the tour starts: the wiring's origin
         if table is None or not isinstance(key, ast.Attribute):
             raise imp.ImportError_(f"reindex({ast.unparse(src)}, {ast.unparse(key)})")
         owner, link = self._table(key.value), key.attr

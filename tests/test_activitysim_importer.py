@@ -160,3 +160,16 @@ def test_other_skim_keys_are_refused(key):
 )
 def test_numpy_values_and_functions_of_a_column(asim, ours):
     assert _t("@" + asim) == ours
+
+
+def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translated(tmp_path):
+    """ActivitySim's specs keep commented-out rows as rows of blanks (trip_destination's CBD row reads a
+    namespace the importer does not know): they add nothing, so nothing is reported."""
+    (tmp_path / "s.csv").write_text(
+        "Label,Description,Expression,car,bus\n"
+        "util_ivt,time,time,coef_ivt,coef_ivt\n"
+        "util_blank,nothing,\"@reindex(land_use.area_type, df.dest_taz) < 2\",,\n"
+    )
+    got = imp.import_spec(tmp_path / "s.csv", COEFS, model="m", unit="tours")
+    assert got.skipped == []
+    assert got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]

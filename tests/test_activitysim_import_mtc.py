@@ -68,6 +68,7 @@ WIRED = [
     "mandatory_tour_scheduling_school",
     "trip_purpose",
     "trip_scheduling",
+    "trip_destination",
 ]
 SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destination", "atwork_subtour_destination"]
 
@@ -195,7 +196,7 @@ def test_tdd_alternatives_have_the_starter_columns(imported):
         assert " ".join(str(got[column]).split()) == " ".join(str(want[column]).split()), column
 
 
-LEFT = {"accessibility", "trip_destination"}  # the models whose rows are not all converted yet
+LEFT = {"accessibility"}  # the models whose rows are not all converted yet
 
 
 def test_only_the_models_not_yet_converted_have_rows_left(imported):
@@ -206,3 +207,15 @@ def test_only_the_models_not_yet_converted_have_rows_left(imported):
         if "not_imported" in yaml.safe_load((imported / f"packages/activitysim/models/{model}.yaml").read_text())
     }
     assert left == LEFT
+
+
+def test_lint_of_the_import_lists_only_the_models_left(imported, capsys):
+    """Everything else lints clean: no spec reads a column nobody makes (the size term and shadow price rows of
+    a location spec are the engine's, not chooser columns)."""
+    from choicegraph.cli import main as cli
+
+    cli(["lint", str(imported)])
+    out = capsys.readouterr().out
+    problems = [ln for ln in out.split("problems", 1)[-1].splitlines() if ln.startswith("  - ")]
+    assert len(problems) == len(LEFT), problems
+    assert all("not_imported" in ln or "could not convert" in ln for ln in problems), problems

@@ -564,6 +564,8 @@ def import_spec(
             continue
         rows += 1
         m = re.match(r"^(_\w+)\s*@(.*)$", expr, re.S)
+        if not m and not any(((r.get("Coefficient") if interaction else r.get(a)) or "").strip() for a in alts):
+            continue  # a row with no coefficient in any column is no term, whatever its expression reads
         try:
             if m:  # temporary variable
                 temps[m.group(1)] = translate(
