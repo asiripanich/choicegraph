@@ -8,7 +8,10 @@
 Choice simulation for strategic transport models: demand models written as YAML specs and
 CSV coefficients, run one model year at a time, with a road assignment that repeats until
 trips settle. It aims to beat ActivitySim on speed, on memory and on how easy a model is
-to read and check.
+to read and check. In the v0.1.0 benchmark it ran 100,000 MTC households 6 times faster than
+ActivitySim with sharrow (72 s against 437 s on one core) and the whole MTC region (2.9 million
+households) in 33 min on one core and 7 min on eight
+([details](https://cg.amarin.dev/performance.html#v0-1-0-benchmark)).
 
 > **Alpha.** Names and file formats still change, with no backward compatibility.
 > [What works today](https://cg.amarin.dev/status.html).

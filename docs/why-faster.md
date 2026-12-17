@@ -11,24 +11,30 @@ two things, time and memory, and a model system that wastes either one stops fit
 ordinary machine, let alone several scenarios on one. choicegraph is built around those
 two costs. The figures below are all from runs at that scale.
 
-| Run | choicegraph | ActivitySim |
-| --- | --- | --- |
-| MTC whole region, 2.9 million households, one piece, 11-core Mac | 15.6 GB, 1,212 s <!-- v0.1.0-benchmark: replace --> | not run |
-| The same, 16 blocks 4 at a time (choice 6) | 8.9 GB, 602 s <!-- v0.1.0-benchmark: replace --> | not run |
-| The same, `--memory 10` on a 4-core 16 GB cloud machine | 22.4 min, 9.64 GB peak <!-- v0.1.0-benchmark: replace --> | not run |
-| SANDAG, 50,000 households, head to head on a 4-core cloud machine | 263 to 277 s, 1.7 GB <!-- v0.1.0-benchmark: replace --> | 1,410 to 1,464 s, 11.4 GB |
+| Run (v0.1.0 benchmark) | choicegraph | ActivitySim | choicegraph is |
+| --- | --- | --- | --- |
+| MTC, 100,000 households, 1 core | 72 s, 4.9 GB | 437 s, 13.6 GB | 6 times faster |
+| MTC, 100,000 households, 4 cores | 42 s, 7.3 GB | 222 s, 14.3 GB | 5.3 times faster |
+| SANDAG ABM3, 50,000 households, 1 core | 151 s, 2.0 GB | 375 s, 11.8 GB | 2.5 times faster, 6 times less memory |
+| MTC whole region, 2.9 million households, 1 core | 33 min, 19.3 GB | not run | |
+| MTC whole region, 8 cores | 7 min, 24 GB | not run | |
 
-On the SANDAG model choicegraph took one fifth of the time and one sixth of the memory.
+Times are the middle of three runs and memory is the peak of the whole run, including the
+skim files. Everything ran on one Apple M3 Pro in Docker (8 cores, 31 GB, a 32 GB limit for
+every run), choicegraph at commit `6069dc1` and ActivitySim 1.6.0 with sharrow, one run at a
+time, and both tools got the same households, models and cores.
+
 choicegraph is not faster because it does less: against ActivitySim 1.6.0 on the same 5,000
 households, 336 of 377 summaries are within two standard errors of ActivitySim's
-([parity](performance.md#parity-with-activitysim)). The
-whole-region rows have no ActivitySim run beside them yet, so nothing is claimed for it
-there. The SANDAG run left ActivitySim's memory limit (its "chunking") off, so it could be
-made to use less. The cloud figure of 9.64 GB was set by the last step, which puts the blocks
-together, and it was measured before a change to how the final tables are written; it will be
-measured again. The runs are from 16 and 17 December 2026 and are described on
-[Performance](performance.md). Nothing here is an estimate, and where a number is missing the
-page says so.
+([parity](performance.md#parity-with-activitysim)), and at 100,000 households the counts
+agree within 0.5%. The whole-region rows have no ActivitySim run beside them, so nothing is
+claimed for it there. ActivitySim's memory limit (its "chunking") was off, so it could be
+made to use less. Two gaps are explained: a bug in ActivitySim's stop frequency step accounts
+for choicegraph's 0.4% fewer trips, and the 3.7% fewer joint tour participants are chance (the
+joint models give the same choices on the same draws). The SANDAG run skipped 12 of 50,000
+households because of a parking bug that is fixed since. Detail is on
+[Performance](performance.md#v0-1-0-benchmark). Nothing here is an estimate, and where a
+number is missing the page says so.
 
 ## The nine choices, in one picture
 
@@ -174,19 +180,20 @@ of the run needs. If the whole run fits, it runs in one piece. If it does not, i
 households into blocks, runs a few at a time, and puts the results together at the end. So
 the peak depends on the size of a block and not on the size of the region.
 
-**What it was worth.** On the whole MTC region (2,875,192 households, an 11-core Mac,
-memory summed over every process):
+**What it was worth.** On the whole MTC region (2,875,192 households), the same results came
+out on one core and on eight:
 
-| how it ran | peak memory | time |
+| how it ran | time | peak memory (with skim files) |
 | --- | --- | --- |
-| one piece | 15.6 GB | 1,212 s <!-- v0.1.0-benchmark: replace --> |
-| 16 blocks, 4 at once | 8.9 GB <!-- v0.1.0-benchmark: replace --> | 602 s |
+| 1 core | 33 min | 19.3 GB (12.7 GB of its own) |
+| 8 cores | 7 min | 24 GB (15 to 16.3 GB of its own) |
 
-On the 4-core 16 GB cloud machine, `--memory 10` chose 24 blocks, 4 at a time. The full
-region ran in 1,342 s (22.4 min) with a peak of 9.64 GB, under the 10 GB asked for. That peak
-came from the final step that puts the blocks together, which the memory estimate had put at
-3.1 GB. The estimate was too low and a later change raised it, which is why a run reports
-each phase's real peak beside its estimate.
+Both ran inside the 32 GB limit. The extra memory is the cost of the extra cores: every block
+alive at once holds its own households. An earlier measurement on an 11-core Mac (before the
+memory work, summed over every process) showed the same trade: one piece 15.6 GB and 1,212 s,
+16 blocks 4 at once 8.9 GB and 602 s. On a 4-core 16 GB cloud machine `--memory 10` chose 24
+blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the blocks
+together.
 
 Blocks do not help below about 6 GB: one stage has to hold every household at once. Details
 are on [Workers, memory and chunks](workers-memory-chunks.md).

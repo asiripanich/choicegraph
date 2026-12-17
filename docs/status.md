@@ -32,14 +32,12 @@ scenarios side by side on one machine.
 On prototype_mtc's 5,000 households, one thread: see [Performance](performance.md) for
 time and memory against ActivitySim and sharrow, and how they were measured.
 
-The whole MTC region (1,454 zones, 2,875,192 households, the MTC starter with shadow
-pricing, no summaries) on an 11-core Mac, memory summed over every process of the run:
-
-| how it ran | peak memory | time |
-| --- | --- | --- |
-| one piece | 15.6 GB | 20 min |
-| 16 blocks, 4 at once | 8.9 GB | 10 min |
-| `--memory 16` (it picked 24 blocks, 7 at once) | 11.7 GB | not comparable (on battery) |
+The v0.1.0 benchmark (an Apple M3 Pro in Docker, 8 cores, 32 GB limit): the whole MTC region
+(1,454 zones, 2,875,192 households, shadow pricing on) runs in 33 min on 1 core (19.3 GB peak with
+skim files) and 7 min on 8 cores (24 GB). On 100,000 households choicegraph is 6 times faster than
+ActivitySim with sharrow on 1 core (72 s against 437 s) and 5.3 times on 4 cores; on SANDAG's
+50,000 households it is 2.5 times faster. [Performance](performance.md#v0-1-0-benchmark) has the
+table and what was found.
 
 The choices are the same however the run is split. `benchmarks/memory/` measures what a
 run holds, table by table, and `tests/test_memory_held.py` keeps it from growing back.
