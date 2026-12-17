@@ -1,0 +1,20 @@
+choicegraph
+Copyright (c) 2026, the choicegraph authors
+
+This product is licensed under the BSD 3-Clause License (see LICENSE).
+
+Third-party material
+-------------------
+
+ActivitySim (https://github.com/ActivitySim/activitysim)
+  Copyright (c) ActivitySim developers. Licensed under the BSD 3-Clause License.
+  The starter projects in choicegraph/extensions/activitysim/projects/ (mtc, mwcog,
+  sandag) are ports of ActivitySim's example configurations: model specifications,
+  coefficient files, alternatives and annotation files. Each file is this project's
+  own copy, edited to run in choicegraph. Input data is not included; see each
+  project's README.md.
+
+vis-network (https://github.com/visjs/vis-network)
+  Copyright (c) 2011-2017 Almende B.V. Licensed under the MIT License. The graph
+  page in choicegraph/core/graph_page/ bundles vis-network.min.js; its licence text
+  is in choicegraph/core/graph_page/LICENSE-vis-network.

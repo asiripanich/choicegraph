@@ -1047,7 +1047,10 @@ def _find_what_was_left_out(args) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
+    from . import __version__
+
     ap = argparse.ArgumentParser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
 
     g = sub.add_parser("graph", help="draw the model system: entities, links, models, inputs and run order")

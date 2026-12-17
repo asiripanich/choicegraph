@@ -6,6 +6,8 @@ $ choicegraph --help
 
 `python -m choicegraph` works the same when the command isn't on your path.
 
+`choicegraph --version` prints the installed version.
+
 | command | reads | does |
 |---|---|---|
 | [`lint`](#lint) | YAML only | checks declarations, models, links and measures; loads no data |

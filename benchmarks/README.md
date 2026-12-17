@@ -24,7 +24,7 @@ One command, one folder of results (`~/choicegraph-bench/results/5k-<old>-<new>/
 | `steps.csv`, `summary.json` | every step, warm and cold, time and held memory; all numbers |
 | `raw/` | each run's log, memory samples and `steps.csv` |
 
-What it does, in order: makes a git worktree and an environment (`uv sync --frozen --no-dev --extra omx`) for each ref; copies the
+What it does, in order: makes a git worktree and an environment (`uv sync --frozen --no-dev`) for each ref; copies the
 data pack's region and skim store to local disk with `scripts/data_pack.sh use` (once; the skims are memory-mapped, so never read them from
 the network mount); runs each side cold (empty kernel cache, so it compiles) and then `--runs` times warm, always one run at a time and
 interleaved (old, new, old, new), one thread by default; and writes the report. It starts `choicegraph run` from inside each worktree, because

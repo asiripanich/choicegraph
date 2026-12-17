@@ -53,4 +53,5 @@ Sphinx.
 
 ## Licence
 
-See the repository for the licence and the third-party notices.
+choicegraph is released under the BSD 3-Clause License (see `LICENSE`). Third-party
+material, including the ActivitySim-derived starter projects, is listed in `NOTICE`.
