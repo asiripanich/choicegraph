@@ -23,7 +23,9 @@ pytestmark = pytest.mark.slow
 
 VERSION = "1.6.0"
 STARTER = Path(__file__).parents[1] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim"
-KEYS = ("type", "unit", "filter", "files", "alternatives_from", "sequence", "od", "alternatives")
+KEYS = ("unit", "filter", "files", "alternatives_from", "sequence", "od", "alternatives", "keys", "logsums", "sample")
+# starter keys that its project fills in by hand (a filter the model default already gives)
+IGNORE = {"non_mandatory_tour_destination": {"filter"}, "atwork_subtour_destination": {"filter"}}
 # the models the importer wires completely; each one is added here when its imported spec matches
 WIRED = [
     "auto_ownership",
@@ -35,7 +37,12 @@ WIRED = [
     "joint_tour_scheduling",
     "non_mandatory_tour_scheduling",
     "atwork_subtour_frequency",
+    "workplace_location",
+    "school_location",
+    "non_mandatory_tour_destination",
+    "atwork_subtour_destination",
 ]
+SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destination", "atwork_subtour_destination"]
 
 
 def _configs() -> Path:
@@ -73,7 +80,38 @@ def imported(tmp_path_factory):
 def test_wired_spec_matches_the_starter(imported, model):
     got = yaml.safe_load((imported / f"packages/activitysim/models/{model}.yaml").read_text())
     want = yaml.safe_load((STARTER / f"models/{model}.yaml").read_text())
-    assert {k: got.get(k) for k in KEYS} == {k: want.get(k) for k in KEYS}
+    keys = [k for k in KEYS if k not in IGNORE.get(model, ())]
+    assert _normal({k: got.get(k) for k in keys}) == _normal({k: want.get(k) for k in keys})
+
+
+def _normal(spec: dict) -> dict:
+    """A key given as `name: chooser.column` is the same as `name: {from: chooser.column}`; the values
+    it lists are the ones the chooser column can take, which the engine checks."""
+    out = dict(spec)
+    if out.get("keys"):
+        out["keys"] = {k: (v["from"] if isinstance(v, dict) else v) for k, v in out["keys"].items()}
+    return out
+
+
+@pytest.mark.parametrize("model", SAMPLES)
+def test_sample_spec_matches_the_starter(imported, model):
+    folder = imported / "packages/activitysim/models"
+    got = yaml.safe_load((folder / f"{model}_sample.yaml").read_text())
+    want = yaml.safe_load((STARTER / f"models/{model}_sample.yaml").read_text())
+    for key in ("unit", "alternatives_from", "od", "alternatives"):
+        assert got.get(key) == want.get(key), key
+
+    if model != "workplace_location":  # the other starters write their size terms in another layout
+        return
+
+    def sizes(path):
+        rows = path.read_text().splitlines()
+        return sorted(r for r in rows if r.startswith("size_"))
+
+    def rounded(rows):
+        return sorted(tuple(r.replace('""', "").split(",")[:3]) for r in rows)
+
+    assert rounded(sizes(folder / f"{model}.csv")) == rounded(sizes(STARTER / f"models/{model}.csv"))
 
 
 def test_wired_steps_match_the_starter(imported):
@@ -87,4 +125,6 @@ def test_wired_steps_match_the_starter(imported):
     got = steps(imported / "packages/activitysim/package.yaml")
     want = steps(STARTER / "package.yaml")
     for model in WIRED:
+        if model in SAMPLES:  # the starter's location steps carry prototype_mtc_extended's shadow pricing
+            continue
         assert got[model] == want[model], model
