@@ -30,6 +30,7 @@ IGNORE = {
     "atwork_subtour_destination": {"filter"},
     "tour_mode_choice": {"keys"},  # the spec is indexed by tour_purpose here, the starter calls it purpose
     "trip_mode_choice": {"keys"},
+    "non_mandatory_tour_frequency": {"od"},  # the starter leaves out the origin it does not read
 }
 # the models the importer wires completely; each one is added here when its imported spec matches
 WIRED = [
@@ -48,6 +49,9 @@ WIRED = [
     "atwork_subtour_destination",
     "tour_mode_choice",
     "trip_mode_choice",
+    "stop_frequency",
+    "non_mandatory_tour_frequency",
+    "atwork_subtour_scheduling",
 ]
 SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destination", "atwork_subtour_destination"]
 

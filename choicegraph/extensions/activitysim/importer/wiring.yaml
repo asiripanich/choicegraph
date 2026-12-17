@@ -75,6 +75,7 @@ models:
       sequence: {rounds: tour_num, previous_by: household, timetable: participants, carry: [start, end], keep: [start, end, duration]}
       availability: {tdd: tt.fits}
   atwork_subtour_scheduling:
+    yaml: tour_scheduling_atwork   # its configs are called tour_scheduling_atwork
     names: *tdd_names
     alternatives_rename: *tdd_alt
     spec:
@@ -146,3 +147,19 @@ models:
         is_atwork_subtour: tour.tour_category == 'atwork'
         parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
         trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
+  stop_frequency:
+    spec:
+      files: {stop_alts: stop_frequency_alternatives.csv}
+    step: {with: {counts: stop_alts}}
+  non_mandatory_tour_frequency:
+    segment_columns: true   # the spec's columns are the person types; the alternative is a row of the alternatives table
+    alternative_columns: non_mandatory_tour_frequency_alternatives.csv
+    spec:
+      filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
+      alternatives_from: nmtf_alts
+      files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}
+    step:
+      with:
+        extend:
+          probs: models/non_mandatory_tour_frequency_extension_probs.csv
+          by: [ptype, has_mandatory_tour, has_joint_tour]
