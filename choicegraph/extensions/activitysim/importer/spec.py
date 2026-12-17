@@ -387,12 +387,15 @@ def _skim_key(key: ast.AST) -> str | None:
     (ActivitySim's od_skims[('SOV_TIME', 'MD')]; the store names a matrix at a period NAME__PERIOD)."""
     if isinstance(key, ast.Constant) and isinstance(key.value, str):
         return key.value
-    if (
-        isinstance(key, ast.Tuple)
-        and len(key.elts) == 2
-        and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in key.elts)
-    ):
-        return f"{key.elts[0].value}__{key.elts[1].value}"
+    if isinstance(key, ast.Tuple) and len(key.elts) == 2:
+        name, period = key.elts
+        if (
+            isinstance(name, ast.Constant)
+            and isinstance(period, ast.Constant)
+            and isinstance(name.value, str)
+            and isinstance(period.value, str)
+        ):
+            return f"{name.value}__{period.value}"
     return None
 
 
