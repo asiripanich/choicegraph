@@ -74,3 +74,16 @@ def test_schema_wants_a_list():
     assert problems(spec, "model") == ["utilities: expected a list, got a string: " + DESCRIBED]
     assert problems({**spec, "utilities": []}, "model") == ["utilities: needs at least 1 item"]
     assert problems({**spec, "utilities": ["p.k", 0]}, "model") == []
+
+
+def test_a_utility_of_hundreds_of_terms_parses():
+    """A mode choice spec imported from ActivitySim has one term per row: the sum is as deep as it is long."""
+    spec = parse_spec(
+        {
+            "model": "many",
+            "unit": "persons",
+            "alternatives": ["a"],
+            "utilities": [f"p.b{i} * chooser.x" for i in range(900)],
+        }
+    )
+    assert len(spec.alternatives[0].terms) == 900

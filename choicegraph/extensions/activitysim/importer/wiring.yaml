@@ -80,7 +80,7 @@ models:
       school: {spec: {filter: "chooser.tour_type == 'school'"}}
     logsum:
       person: [age, value_of_time]
-      household: [auto_ownership]
+      household: [auto_ownership, hhsize, num_workers]
       chooser:
         density_index: person.household.home_zone_id.density_index
         parent_tour_mode: "''"
@@ -145,8 +145,18 @@ models:
     segment: chooser.tour_purpose
     names: {}
     mode:
-      skip: [_parent_tour_mode]
-      names: {_parent_tour_mode: chooser.parent_tour_mode}
+      # the columns below are the chooser's own, which each caller gives (a tour from its tour and person,
+      # a location choice's logsum from its own prepare:), so the spec's rows for them are skipped
+      skip: [_parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, _free_parking_available]
+      names:
+        _parent_tour_mode: chooser.parent_tour_mode
+        is_mandatory: chooser.is_mandatory
+        is_joint: chooser.is_joint
+        is_atwork_subtour: chooser.is_atwork_subtour
+        is_escort: chooser.is_escort
+        _free_parking_available: chooser.free_parking_available
+        age: chooser.age
+        value_of_time: chooser.value_of_time
       od: {orig: chooser.origin, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
       prepare:   # what ActivitySim's python and persons_merged give a tour mode choice chooser
         tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
@@ -160,6 +170,11 @@ models:
         num_workers: person.household.num_workers
         density_index: person.household.home_zone_id.density_index
         parent_tour_mode: where(tour_category == 'atwork', parent_tour.tour_mode, '')
+        is_mandatory: tour_category == 'mandatory'
+        is_joint: tour_category == 'joint'
+        is_atwork_subtour: tour_category == 'atwork'
+        is_escort: tour_type == 'escort'
+        free_parking_available: tour_type == 'work' and person.free_parking_at_work
   atwork_subtour_mode_choice: {same_as: tour_mode_choice}
   trip_mode_choice:
     segment: chooser.primary_purpose
@@ -188,3 +203,17 @@ models:
           probs: models/non_mandatory_tour_frequency_extension_probs.csv
           by: [ptype, has_mandatory_tour, has_joint_tour]
   cdap: {cdap: true}   # importer/cdap.py: four files, not one spec
+
+  # models that draw from a table of observed shares: the table is copied, the columns that pick its row
+  # are named here (no utilities, so no spec to translate)
+  trip_purpose:
+    probabilities:
+      file: PROBS_SPEC
+      match: [primary_purpose, outbound, person_type]
+      between: {start: [depart_range_start, depart_range_end]}
+  trip_scheduling:
+    probabilities:
+      file: PROBS_SPEC
+      match: [primary_purpose, outbound, tour_hour, trip_num]
+      prepare: {tour_hour: "where(outbound, tour.start, tour.end)"}   # ActivitySim: the tour's start going out, its end coming back
+      with: {first_hour: DEPART_ALT_BASE, max_iterations: MAX_ITERATIONS}

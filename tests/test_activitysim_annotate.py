@@ -143,3 +143,21 @@ def test_in_columns_is_settled_when_importing(tmp_path, has):
     columns = {**COLUMNS, "tours": {"tour_type"} | ({"parent_tour_id"} if has else set())}
     got = run(tmp_path, "tours", [",x,\"1 if 'parent_tour_id' in df.columns else 0\""], columns=columns)
     assert got.derived == {"x": "1" if has else "0"}
+
+
+def test_a_tour_reads_its_persons_and_households_columns_and_series_where(tmp_path):
+    """tours_merged holds the person's and household's columns as the tour's own; s.where(c, x) keeps s where c."""
+    got = run(
+        tmp_path,
+        "tours",
+        [
+            ",purpose,\"df.tour_type.where((df.tour_type != 'school') | ~df.pstudent, 'univ')\"",
+            ",purpose,\"purpose.where(df.tour_category != 'atwork', 'atwork')\"",
+            ",rich,df.income > 5",
+        ],
+        columns={**COLUMNS, "tours": {"tour_type", "tour_category"}},
+    )
+    assert got.skipped == []
+    assert got.derived["rich"] == "person.household.income > 5"
+    assert got.derived["purpose"].startswith("where(tour_category != 'atwork', where(")
+    assert "person.pstudent" in got.derived["purpose"]
