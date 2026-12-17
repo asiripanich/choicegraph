@@ -199,6 +199,12 @@ class Skims:
         return out
 
 
+def _has_period(skims: "Skims | None", period: str) -> bool:
+    """Whether skims answer for a fixed period: they have it, or have only matrices with no period."""
+    periods = [] if skims is None else skims.periods()
+    return period in periods or periods == ["ALL"]
+
+
 # ---------------------------------------------------------------- context
 @dataclass
 class DataContext:
@@ -297,8 +303,10 @@ class DataContext:
                         problems.append(f"{r}: no column {r.name!r} on {table}")
             elif r.ns in ("orig", "dest") and r.name not in zone_cols:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
-            elif r.ns in SKIM_NS and (self.skims is None or r.name not in self.skims.names()):
-                problems.append(f"{r}: no skim named {r.name!r}")
+            elif r.ns in SKIM_NS and (self.skims is None or r.skim not in self.skims.names()):
+                problems.append(f"{r}: no skim named {r.skim!r}")
+            elif r.ns in SKIM_NS and r.pinned and not _has_period(self.skims, r.pinned):
+                problems.append(f"{r}: the skims have no period {r.pinned!r} (they have {self.skims.periods()})")
             elif r.ns in self.timetables:  # timetable features
                 from .timetable import FEATURES
 

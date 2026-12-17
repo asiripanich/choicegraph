@@ -428,6 +428,12 @@ od: {orig: chooser.origin, dest: chooser.destination,
 | `dv.X` | dest | via | back_period |
 | `vo.X` | via | orig | back_period |
 
+**A fixed period.** A skim name that ends in `__PERIOD`, as in the OMX file, is that skim at that period
+whatever the model's own periods are: `od.SOV_TIME__MD` is the midday time from origin to destination
+for every chooser, and `do.SOV_TIME__AM` the morning time back. Use it for a lookup the model does not
+make at the tour's period (an accessibility, a distance that a period does not change). A model whose
+legs are all fixed needs no `period` in its `od` block, and lint reports a period the store lacks.
+
 `od_back` and `do_out` cover tolls charged in one direction only. `dp` computes utilities for the
 second leg of a detour in stop location choice. The four via legs go through a zone
 on the way, such as a park and ride lot: `via:` in the `od` block is a chooser column

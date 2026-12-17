@@ -257,6 +257,13 @@ def _has_zone(a: np.ndarray) -> np.ndarray:
     return np.vectorize(lambda z: z is not None and z == z, otypes=[bool])(a)
 
 
+def _pinned(ref: Ref, period: PeriodGroups, shape: tuple[int, ...]) -> PeriodGroups:
+    """The periods a skim reference reads: the model's own, or its one fixed period (`od.CAR_TIME__MD`)."""
+    if ref.pinned is None:
+        return period
+    return PeriodGroups([ref.pinned], np.zeros(shape, dtype=np.int64))
+
+
 def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
     """A skim between two ends, NaN where an end has no zone (a tour without a lot)."""
     ok = _has_zone(np.asarray(o)) & _has_zone(np.asarray(d))
@@ -1229,14 +1236,18 @@ class BoundModel:
         warm = getattr(self.ctx.skims, "warm", None)
         if warm is None:
             return
-        names = {r.name for r in self.spec.requires() if r.ns in SKIM_NS}
-        if not names:
+        refs = [r for r in self.spec.requires() if r.ns in SKIM_NS]
+        if not refs:
             return
+        names = {r.skim for r in refs if r.pinned is None}
         periods: set[str] = set()
         for key in ("period", "back_period"):
             if self.spec.od.get(key) is not None:
                 periods.update(str(label) for label in self._od(key).labels)
-        warm(names, periods or None)
+        if names:
+            warm(names, periods or None)
+        for period in {r.pinned for r in refs if r.pinned}:  # a skim fixed to one period reads only that one
+            warm({r.skim for r in refs if r.pinned == period}, {period})
 
     # ---- data resolution -------------------------------------------------
     def _skims(self, ref: Ref) -> Skims:
@@ -1288,13 +1299,13 @@ class BoundModel:
             if template:
                 shape = (self.n, self.J)
                 out = self._skims(ref).lookup(
-                    ref.name,
+                    ref.skim,
                     np.broadcast_to(orig[:, None], shape),
                     np.broadcast_to(self._per_row(self.alt_ids), shape),
-                    period.broadcast(shape),
+                    _pinned(ref, period.broadcast(shape), shape),
                 )
             else:
-                out = self._skims(ref).lookup(ref.name, orig, self._od("dest"), period)
+                out = self._skims(ref).lookup(ref.skim, orig, self._od("dest"), _pinned(ref, period, (self.n,)))
         elif ref.ns == "alt":  # a column of the alternatives table
             if not self.spec.alternatives_from:
                 raise SpecError(f"{ref} needs alternatives_from")
@@ -1312,22 +1323,22 @@ class BoundModel:
                     np.broadcast_to(self._per_row(self.alt_ids), shape),
                 )
                 o, d = (o, d) if outbound else (d, o)
-                out = self._skims(ref).lookup(ref.name, o, d, per.broadcast(shape))
+                out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per.broadcast(shape), shape))
             else:
                 o, d = (self._od("orig"), self._od("dest")) if outbound else (self._od("dest"), self._od("orig"))
-                out = self._skims(ref).lookup(ref.name, o, d, per)
+                out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per, (self.n,)))
         elif ref.ns == "dp":  # second leg of a detour: dest (or each alternative) -> primary at period
             primary, period = self._od("primary"), self._od("period")
             if template:
                 shape = (self.n, self.J)
                 out = self._skims(ref).lookup(
-                    ref.name,
+                    ref.skim,
                     np.broadcast_to(self._per_row(self.alt_ids), shape),
                     np.broadcast_to(primary[:, None], shape),
-                    period.broadcast(shape),
+                    _pinned(ref, period.broadcast(shape), shape),
                 )
             else:
-                out = self._skims(ref).lookup(ref.name, self._od("dest"), primary, period)
+                out = self._skims(ref).lookup(ref.skim, self._od("dest"), primary, _pinned(ref, period, (self.n,)))
         elif ref.ns in VIA_NS:  # a leg through od.via (a park and ride lot), or each alternative zone
             frm, to, per_key = VIA_NS[ref.ns]
             per = self._od(per_key)
@@ -1336,7 +1347,9 @@ class BoundModel:
                 np.broadcast_to(self._per_row(e) if is_alt else (e[:, None] if template else e), leg_shape)
                 for e, is_alt in (self._end(frm, template), self._end(to, template))
             )
-            out = _leg_lookup(self._skims(ref), ref.name, o, d, per.broadcast(leg_shape) if template else per)
+            out = _leg_lookup(
+                self._skims(ref), ref.skim, o, d, _pinned(ref, per.broadcast(leg_shape) if template else per, leg_shape)
+            )
         elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
             tt, owner = ctx.timetables[ref.ns]
             if not template:

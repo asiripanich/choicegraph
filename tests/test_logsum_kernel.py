@@ -202,6 +202,31 @@ def test_every_leg_and_zone_value_swaps_with_the_origin_varying(ctx, plain):
     assert np.array_equal(got, _from_numpy(m, ctx, tours, zone_ids, row, zone))
 
 
+def test_a_leg_fixed_to_a_period_reads_that_period_whatever_the_choosers_periods_are(ctx, plain):
+    """od.asym__IP: the skim at IP for every chooser, in the plan's legs and in the kernel's matrices."""
+    m = _model(
+        [
+            "is_a * p.b * (od.asym__IP + do.asym__AM - od_back.dist__AM)",
+            "is_z * p.b * (od.asym__IP + od.asym)",
+        ],
+        **A_Z,
+    )
+    plan = plan_logsums(m.spec)
+    assert {(leg.name, leg.pinned) for leg in plan.legs} == {
+        ("asym", "IP"),
+        ("asym", "AM"),
+        ("dist", "AM"),
+        ("asym", None),
+    }
+    tours = ctx.table("tours")
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    got = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+    assert np.array_equal(got, _by_numpy(m, ctx, tours, zone_ids, row, zone))
+    pinned_only = _model(["is_a * p.b * (od.asym__IP + do.asym__AM)", "is_z * p.b * od.dist__IP"], **A_Z)
+    got = pinned_only.kernel_logsums(ctx, tours, row, zone_ids, zone)
+    assert np.array_equal(got, _by_numpy(pinned_only, ctx, tours, zone_ids, row, zone))
+
+
 def test_a_logsum_from_each_zone_needs_the_origin_in_a_chooser_column():
     m = _model(["is_a * p.b * od.dist"], od={**OD, "orig": "hh.home_zone"}, **A_Z)
     with pytest.raises(NotPlanned, match="od.orig is not a chooser column"):

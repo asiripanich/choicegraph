@@ -45,7 +45,7 @@ import polars as pl
 
 from .data import CodedMatrix, DataContext, DataError
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
-from .spec import ChoiceModel, Ref, _index_nodes, _is_param_leaf
+from .spec import ChoiceModel, Ref, _index_nodes, _is_param_leaf, split_period
 
 # The skim legs a kernel reads: namespace -> (from, to, period). An end is "alt", the zone
 # being computed (a logsum's pair, a model's alternative), or the name of a chooser's zone
@@ -79,6 +79,7 @@ class Leg:
     to: str
     period: str  # the od: key that names its period: period or back_period
     partial: bool = False  # an end may have no zone (a tour with no park and ride lot): the value is NaN
+    pinned: str | None = None  # a period the skim is fixed to (od.CAR_TIME__MD), whatever the chooser's periods are
 
 
 @dataclass(frozen=True)
@@ -342,7 +343,8 @@ class _Planner(_Values):
         if self.varies == "orig":  # "orig" now names the chooser's fixed zone (its dest) and ALT the varying origin
             swap = {"orig": ALT_END, ALT_END: "orig"}
             frm, to = swap.get(frm, frm), swap.get(to, to)
-        leg = Leg(node.attr, frm, to, period)
+        name, pinned = split_period(node.attr)
+        leg = Leg(name, frm, to, period, pinned=pinned)
         if leg not in self._leg:
             self._leg[leg] = len(self.plan.legs)
             self.plan.legs.append(leg)
@@ -366,7 +368,10 @@ class _Planner(_Values):
         nested = {m for n in spec.nests for m in n.members}
         order = [a.name for a in spec.alternatives] + [n.name for n in spec.nests]
         plan.root = tuple(names[m] for m in order if m not in nested)
-        if any(leg.period == "back_period" for leg in plan.legs) and spec.od.get("back_period") is None:
+        if (
+            any(leg.period == "back_period" and not leg.pinned for leg in plan.legs)
+            and spec.od.get("back_period") is None
+        ):
             raise NotPlanned("a return leg needs od.back_period")
         plan.index_refs = _index_refs(spec, plan.coefs)
         return plan
@@ -593,22 +598,28 @@ def period_sets(
     outbound and return periods that the choosers have. A leg that `transposed` names is
     given as its transpose (`Skims.transposed`), for a kernel that reads it by its second
     zone first."""
-    out_period = bound._od("period") if legs else None
-    back_period = bound._od("back_period") if any(leg.period == "back_period" for leg in legs) else None
+    free = [
+        leg for leg in legs if not leg.pinned
+    ]  # a leg fixed to a period (od.X__MD) never changes with the choosers'
+    out_period = bound._od("period") if any(leg.period != "back_period" for leg in free) else None
+    back_period = bound._od("back_period") if any(leg.period == "back_period" for leg in free) else None
     combo = np.zeros(bound.n, dtype=np.int64)
     if out_period is not None:
         combo = out_period.codes.astype(np.int64)
     if back_period is not None:
         combo = combo * len(back_period.labels) + back_period.codes
+    n_back = 1 if back_period is None else len(back_period.labels)
 
     def matrices(c: int) -> tuple[np.ndarray, ...]:
-        assert skims is not None and out_period is not None
-        out = back = str(out_period.labels[c if back_period is None else c // len(back_period.labels)])
+        assert skims is not None
+        out = back = ""
+        if out_period is not None:
+            out = back = str(out_period.labels[c // n_back])
         if back_period is not None:
-            back = str(back_period.labels[c % len(back_period.labels)])
+            back = str(back_period.labels[c % n_back])
         read = lambda leg: (  # noqa: E731
             skims.transposed if transposed is not None and transposed(leg) else skims.matrix
-        )(leg.name, back if leg.period == "back_period" else out)
+        )(leg.name, leg.pinned or (back if leg.period == "back_period" else out))
         return tuple(leg_arrays(read(leg)) for leg in legs)
 
     return combo, matrices

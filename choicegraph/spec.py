@@ -167,6 +167,23 @@ class Ref:
     def __str__(self) -> str:
         return f"{self.ns}.{self.name}"
 
+    @property
+    def skim(self) -> str:
+        """The skim a skim reference reads, without a fixed period: `od.CAR_TIME__MD` reads CAR_TIME."""
+        return split_period(self.name)[0]
+
+    @property
+    def pinned(self) -> str | None:
+        """The period a skim reference is fixed to (`od.CAR_TIME__MD`: MD), or None for the model's own periods."""
+        return split_period(self.name)[1]
+
+
+def split_period(name: str) -> tuple[str, str | None]:
+    """A skim name and the period it names: `CAR_TIME__MD` is skim CAR_TIME at period MD, as in an OMX file.
+    A skim in a store never has `__` in its name (`convert_omx` splits there), so the suffix is a period."""
+    base, sep, period = name.rpartition("__")
+    return (base, period) if sep and base and period else (name, None)
+
 
 @dataclass(frozen=True)
 class Expr:
