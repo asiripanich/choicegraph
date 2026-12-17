@@ -8,12 +8,14 @@ a run writes its tables only when its `run:` includes the step, and nothing else
 steps:
   - stage: outputs
     use: activitysim.write_tables
-    with: {tables: final_tables.yaml, format: parquet}   # format: csv for CSV files
 ```
 
 The files go to `outputs/<package>/` in the run's folder (`outputs/activitysim/` when the step is in the `activitysim` package), flat beside the trip matrices, one file per table. A project that does not want them leaves the step out
-of its `run:` (or drops the `outputs` stage); one that wants other columns copies `final_tables.yaml` into its own package
-and edits it.
+of its `run:` (or drops the `outputs` stage); one that wants other columns edits its package's `models/write_tables.yaml`
+(a project that `extends:` a starter copies that file into its own package's `models/` first).
+
+The step needs no `with:`. It reads `models/write_tables.yaml` and writes Parquet; `with: {format: csv}` writes CSV,
+`tables:` names another file or holds the tables inline, and `chunk_mb:` sets how much it writes at a time.
 
 ## The file of tables
 

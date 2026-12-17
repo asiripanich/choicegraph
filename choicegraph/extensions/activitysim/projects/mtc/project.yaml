@@ -22,6 +22,6 @@ options:
   skim_store: inputs/skims/base  # float32 skim store, made from skims.omx on first run
   households: null               # null: all; or a random 1000 or 10%, or ids: [12, 15]
 run: [activitysim]
-# The final tables come from the activitysim.write_tables step (edit final_tables.yaml for other columns).
+# The final tables come from the activitysim.write_tables step (edit models/write_tables.yaml for other columns).
 # outputs:
 #   saved_run: false               # true keeps what `choicegraph explain` reads, at several times the disk

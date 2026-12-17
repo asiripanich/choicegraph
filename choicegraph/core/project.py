@@ -1468,7 +1468,7 @@ class Project:
         self._extra[entity] = narrow_frame(df, {key})
 
     def summaries(self) -> dict[str, pl.DataFrame]:
-        """Each package's summaries.yaml, over the packages that ran: name -> table."""
+        """Each package's models/summaries.yaml, over the packages that ran: name -> table."""
         parts: dict[str, list[pl.DataFrame]] = {}
         for tables in self.summaries_by_package().values():
             for name, df in tables.items():

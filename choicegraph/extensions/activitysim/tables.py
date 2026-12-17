@@ -1,11 +1,11 @@
 """ActivitySim's write_tables as a step: `use: activitysim.write_tables`, in the stage that ends a run.
 
     - use: activitysim.write_tables
-      with: {tables: final_tables.yaml, format: parquet, chunk_mb: 256}
 
 The run writes ActivitySim's final tables (final_households.parquet and the rest) to outputs/<package>, only when
-its `run:` includes this step. The file of tables says which tables and columns, in ActivitySim's names and order
-(core.outputs describes it); `tables:` may instead hold the same mapping inline. In a run in blocks each block
+its `run:` includes this step. The package's models/write_tables.yaml says which tables and columns, in ActivitySim's
+names and order (core.outputs describes it). `with:` is only for what differs: `tables:` another file or the same
+mapping inline, `format: csv` (default parquet) and `chunk_mb:`. In a run in blocks each block
 runs the step on its own households and the combine phase puts the blocks' files one after another.
 """
 
@@ -22,18 +22,23 @@ from choicegraph.core.layout import Layout
 from choicegraph.spec import SpecError
 
 
+TABLES = "models/write_tables.yaml"  # the step's file, as a model's spec is models/<model>.yaml
+
+
 def _options(given: dict, find: Callable[[str], Path | None], where: str) -> dict[str, Any]:
     unknown = sorted(set(given) - {"tables", "format", "chunk_mb"})
     if unknown:
         raise SpecError(f"{where}: write_tables takes tables:, format: and chunk_mb:, not {', '.join(unknown)}")
     raw = given.get("tables")
+    if raw is None:
+        raw = TABLES
+        if find(raw) is None:
+            raise SpecError(f"{where}: write_tables needs {TABLES} in the package, or tables: under with:")
     if isinstance(raw, str):
         path = find(raw)
         if path is None:
             raise SpecError(f"{where}: tables: {raw!r} is not a file of the package")
         raw = load_yaml(path.read_text())
-    if raw is None:
-        raise SpecError(f"{where}: write_tables needs tables:, a file of tables or the tables themselves")
     form = given.get("format", outputs.FORMATS[0])
     if form not in outputs.FORMATS:
         raise SpecError(f"{where}: format: is {' or '.join(outputs.FORMATS)}, not {form!r}")

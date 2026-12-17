@@ -252,6 +252,18 @@ def test_a_column_that_is_not_there_is_said_and_left_out(tmp_path):
     assert read(tmp_path / "out", "tours").columns == ["tour_id", "tour_mode"]
 
 
+def test_the_step_reads_its_own_file_and_writes_parquet_with_no_with(tmp_path):
+    proj = loop_project(tmp_path)
+    pkg = proj / "packages" / "travel" / "package.yaml"
+    pkg.write_text(pkg.read_text().replace("    with: {tables: tables.yaml}\n", ""))
+    assert any("models/write_tables.yaml" in p for p in describe(proj).problems)  # no such file yet
+    (proj / "packages" / "travel" / "tables.yaml").rename(proj / "packages" / "travel" / "models" / "write_tables.yaml")
+    assert describe(proj).problems == []
+    out = tmp_path / "out"
+    run(proj, out)
+    assert (out / "outputs" / "travel" / "final_households.parquet").is_file()
+
+
 def test_outputs_no_longer_takes_tables(tmp_path):
     with pytest.raises(SpecError, match="no longer takes tables"):
         parse_outputs({"tables": {"tours": "all"}}, "project.yaml")
@@ -336,7 +348,8 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
     start = Path(projects.__path__[0]) / "mtc"
     asim = json.loads((Path(__file__).parent / "data" / "asim_final_columns.json").read_text())
     tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        "write_tables.yaml",
     )
     decl = ProjectDecl.load(start).declarations(None)
     files = {t["file"]: t for t in tables.values()}
@@ -388,7 +401,8 @@ def test_the_starters_write_their_output_tables_as_a_step(starter, files):
 
     start = Path(projects.__path__[0]) / starter
     tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        "write_tables.yaml",
     )
     assert {t["file"] for t in tables.values()} == {f"final_{name}" for name in files}
     assert describe(start).problems == [], describe(start).problems
@@ -409,7 +423,8 @@ def test_the_starters_final_tables_write_activitysim_columns_ids_first(starter):
     start = Path(projects.__path__[0]) / starter
     asim = json.loads((Path(__file__).parent / "data" / f"asim_{starter}_final_columns.json").read_text())
     tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        "write_tables.yaml",
     )
     decl = ProjectDecl.load(start).declarations(None)
     for t in tables.values():
@@ -436,7 +451,8 @@ def test_the_starters_final_tables_write_every_link_with_its_id_suffix(starter):
 
     start = Path(projects.__path__[0]) / starter
     tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        "write_tables.yaml",
     )
     decl = ProjectDecl.load(start).declarations(None)
     for t in tables.values():

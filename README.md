@@ -15,7 +15,7 @@ San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
 
 ```
 pip install choicegraph
-choicegraph new myregion --from mtc          # a project that extends the MTC starter
+choicegraph new myregion --from mtc          # a copy of the MTC starter, yours to edit
 cd myregion/inputs
 B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx   # 4.7 MB

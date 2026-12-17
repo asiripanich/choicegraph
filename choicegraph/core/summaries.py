@@ -1,4 +1,4 @@
-"""summaries.yaml: the tables every run reports.
+"""models/summaries.yaml: the tables every run reports.
 
     summaries:
       mode_share:    {from: tours, share_of: tour_mode, within: [income_group]}

@@ -17,8 +17,9 @@ $ choicegraph new myregion --from mtc
 $ cd myregion
 ```
 
-`myregion` holds a `project.yaml` that extends the MTC starter, so it contains only what
-you change. The starter's 33 models, their specs and coefficients stay in the package.
+`myregion` is a copy of the MTC starter, yours to edit: its `project.yaml`, and the specs
+and coefficients of its 33 models in `packages/activitysim/models/`. To keep only what you
+change and take later fixes to the starter, add `--extends` ([new](cli.md#new)).
 
 ## 2. Bring the data
 

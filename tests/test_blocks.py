@@ -207,7 +207,7 @@ def shadow_with_tours(path, method, late=False):
     (pkg / "steps.py").write_text(STEPS)
     (pkg / "models" / "commute_mode.yaml").write_text(MODE)
     (pkg / "models" / "commute_mode.csv").write_text(MODE_CSV)
-    (pkg / "summaries.yaml").write_text(SUMMARY)
+    (pkg / "models" / "summaries.yaml").write_text(SUMMARY)
     shadow = (pkg / "package.yaml").read_text().split("steps:\n")[1]
     tours = "  - python: steps.make_tours\n    description: a tour for every worker\n    reads: [persons]\n    writes: [tours]\n"
     mode = "  - model: models/commute_mode.yaml\n    as: commute_mode\n"

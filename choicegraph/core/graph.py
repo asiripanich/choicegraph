@@ -231,7 +231,7 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
         for fname, kind in (
             ("package.yaml", "package"),
             ("entities.yaml", "entities"),
-            ("summaries.yaml", "summaries"),
+            ("models/summaries.yaml", "summaries"),
         ):
             # entities.yaml of every folder (each adds to the one below); any other file, the first
             found = [r / fname for r in roots if (r / fname).exists()]
@@ -804,10 +804,10 @@ def _add_od_step(
 
 
 def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made: dict[str, set[str]]) -> None:
-    """summaries.yaml: its tables are declared, its columns are there after the run
+    """models/summaries.yaml: its tables are declared, its columns are there after the run
     and its Python functions exist."""
     for s in pkg.summaries.values():
-        where = f"{pkg.name}/summaries.yaml: summaries.{s.name}"
+        where = f"{pkg.name}/models/summaries.yaml: summaries.{s.name}"
         for table in s.tables() if s.reads else [s.table]:
             if table not in decl.entities:
                 g.problems.append(f"{where}: {table!r} is not a declared table")

@@ -20,10 +20,14 @@ First release on PyPI. A run is one year: one state of every table, no history.
 - A general core: declared, weighted entities and links, a choice log that every model
   writes to, capacity balancing, and loops that repeat demand and supply until they agree.
 - ActivitySim extension and starter projects for prototype_mtc, prototype_mwcog and SANDAG
-  (`choicegraph new NAME --from mtc`), with ActivitySim's final tables written at the end of a run.
+  (`choicegraph new NAME --from mtc` copies one to edit; `--extends` keeps only your changes), with
+  ActivitySim's final tables written at the end of a run.
 - The `choicegraph` command: `new`, `lint`, `graph`, `run`, `runs`, `explain`, `config`,
   `trace`, `status`, `compile`, `tables`, `schema` and `coefficients`.
 - `choicegraph --version`.
+- A package's `models/` holds the specs and the other files its steps read, and its `summaries.yaml`.
+- `use: activitysim.write_tables` reads the package's `models/write_tables.yaml` and writes Parquet; `with:` is
+  only for what differs.
 - `choicegraph import activitysim CONFIGS_DIR OUT_DIR`: a project and `import_report.md` from an ActivitySim configs folder (in progress).
 
 ### Known limits

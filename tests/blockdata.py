@@ -124,6 +124,6 @@ def city_project(tmp_path):
     )
     with (travel / "steps.py").open("a") as f:
         f.write(NOTE)
-    with (travel / "summaries.yaml").open("a") as f:
+    with (travel / "models" / "summaries.yaml").open("a") as f:
         f.write("  mode_share: {from: tours, share_of: tour_mode}\n")
     return project

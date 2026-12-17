@@ -7,7 +7,7 @@ the congested times back as a skim version. A project's own aequilibrae package 
 with the periods, the classes, the delay function and the names of the skims:
 
     - use: aequilibrae.assign
-      with: {matrices: road_trips, periods: {AM: 4}, classes: classes.yaml#classes, ...}
+      with: {matrices: road_trips, periods: {AM: 4}, classes: models/classes.yaml#classes, ...}
 
 AequilibraE is an optional dependency: install choicegraph[aequilibrae]. It has
 wheels for Linux and Windows; on a Mac, run in a Linux container.

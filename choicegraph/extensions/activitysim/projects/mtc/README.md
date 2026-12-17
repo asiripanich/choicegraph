@@ -8,7 +8,7 @@ order, and every spec, coefficients file and constant in it is this project's ow
 | `project.yaml` | Packages, seed, where the input data is (`inputs:` says which of ActivitySim's land_use, households and persons files) and the skims |
 | `packages/activitysim/entities.yaml` | MTC's columns, and ActivitySim's annotate steps as derived columns; it adds to the extension's tables (keys and links) |
 | `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model, with the alternatives files they use, each named under `files:` in the specs that read it (as ActivitySim keeps them beside its configs) |
+| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model, with the alternatives files they use, each named under `files:` in the specs that read it (as ActivitySim keeps them beside its configs). Also the files of the output steps: the final tables, the trip matrices and the summaries |
 
 The tables and links (zones, households, persons, tours, `home_zone_id`, `workplace_zone_id` and
 so on) come from the activitysim extension itself.
@@ -30,15 +30,15 @@ The first run makes a float32 skim store from `skims.omx` in `inputs/skims/base/
 
 Two steps are ActivitySim's write_trip_matrices: trips by mode and
 period in `matrices/trips_<period>.omx` under the run's folder (`choicegraph run
-... --out runs/base` keeps it), with `trip_matrices.yaml` naming the matrices.
+... --out runs/base` keeps it), with `models/trip_matrices.yaml` naming the matrices.
 
 The last step is ActivitySim's write_tables (`use: activitysim.write_tables`): `final_households`, `final_persons`,
 `final_tours`, `final_trips`, `final_joint_tour_participants`, `final_land_use` and `final_accessibility` in
-`outputs/activitysim/`, with ActivitySim's column names and order (`final_tables.yaml`; links are written `<link>_id`).
+`outputs/activitysim/`, with ActivitySim's column names and order (`models/write_tables.yaml`; links are written `<link>_id`).
 Left out: `sample_rate`, `tdd`, `destination_logsum` and the tours' `origin`. The run writes them only because the step is
 in its `run:`: drop the step to write none. docs/extensions/activitysim/final-tables.md has the rest.
 
-`summaries.yaml` is ActivitySim's summarize: the same 24 outputs, under the same
+`models/summaries.yaml` is ActivitySim's summarize: the same 24 outputs, under the same
 names, in `summaries/<name>.csv` under the run's folder. ActivitySim's own
 expressions, applied to one run's trips, give the same numbers.
 

@@ -70,7 +70,7 @@ road assignment has. The module lists them in ``STEPS``, each an ``ExtensionStep
 and a package's step names one as ``<extension>.<step>`` with its settings under ``with:``::
 
     - use: aequilibrae.assign
-      with: {periods: {AM: 4}, links: {...}, classes: classes.yaml#classes}
+      with: {periods: {AM: 4}, links: {...}, classes: models/classes.yaml#classes}
 
 `options(with, find, where)` checks the settings and loads the files they name (`find` looks a
 file up in the package), `reads(options)` and `writes(options)` say what the step touches,

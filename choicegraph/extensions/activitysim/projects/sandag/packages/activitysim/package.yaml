@@ -200,7 +200,7 @@ steps:
       origin: origin
       destination: destination
       period: depart_period
-      classes: trip_matrices.yaml#classes
+      classes: models/trip_matrices.yaml#classes
   - python: matrices.write_trip_matrices
     description: the trip matrices as OMX files in the run folder's matrices/, grouped as ABM3's are
     reads: [od_matrices.trip_matrices]
@@ -257,4 +257,3 @@ steps:
           BIKE: BIKE
   - use: activitysim.write_tables
     description: ActivitySim's final tables for the SANDAG example's output_tables
-    with: {tables: final_tables.yaml, format: parquet}

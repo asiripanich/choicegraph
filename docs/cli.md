@@ -103,16 +103,18 @@ data and runs nothing. A `--scenario` goes here once scenario files exist.
 
 ```console
 $ choicegraph new my_city --from mtc
-$ choicegraph new my_city --from mtc --copy
+$ choicegraph new my_city --from mtc --extends
 ```
 
-Makes the folder `my_city`: a project.yaml holding only `name:` and `extends: activitysim/mtc`, so it keeps what
-you change and gets every fix to the starter ([extending](concepts/packages.md#extending-another-project)),
-plus `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a `.gitignore` for
-`inputs/`, `runs/`, `local.yaml`. `--from` is a starter (`mtc`, `mwcog`, `sandag`, or `extension/starter`) or a
-project folder, which is then extended by path. `--copy` writes the starter's files instead (project.yaml, adapters and
-the project's packages, resolved as a run's `config/` is), for a team that wants to own every file. The
-folder must not exist or be empty.
+Makes the folder `my_city` as a copy of the starter, yours to edit: `project.yaml`, its adapters and its
+packages, with every spec and coefficients file under `packages/<name>/models/`, resolved as a run's
+`config/` is. It also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
+`.gitignore` for `inputs/`, `runs/`, `local.yaml`. The folder must not exist or be empty. `--from` is a
+starter (`mtc`, `mwcog`, `sandag`, or `extension/starter`) or a project folder.
+
+With `--extends` the folder gets no copy: its project.yaml holds only `name:` and `extends: activitysim/mtc`
+(a project folder is extended by path), so it keeps what you change and gets every fix to the starter
+([extending](concepts/packages.md#extending-another-project)).
 
 ## import
 

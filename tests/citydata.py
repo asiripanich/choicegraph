@@ -73,6 +73,6 @@ def copy_loop(dest: Path) -> Path:
     assert "run: [travel]" in project.read_text()
     project.write_text(project.read_text().replace("run: [travel]", LOOP_RUN.rstrip("\n")))
     (travel / "supply.yaml").write_text(LOOP_CLASSES)  # not in the city itself: tests/data's YAML are checked as specs
-    with (travel / "summaries.yaml").open("a") as f:  # tour_mode is a column of tours only inside the loop
+    with (travel / "models" / "summaries.yaml").open("a") as f:  # tour_mode is a column of tours only inside the loop
         f.write(LOOP_SUMMARIES)
     return dest

@@ -36,8 +36,8 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     files = sorted(str(p.relative_to(EXAMPLE)) for p in (EXAMPLE / "packages").rglob("*") if p.is_file())
     assert files == [
         "packages/activitysim/package.yaml",
-        "packages/aequilibrae/classes.yaml",
         "packages/aequilibrae/entities.yaml",
+        "packages/aequilibrae/models/classes.yaml",
         "packages/aequilibrae/package.yaml",
     ]
     decl = ProjectDecl.load(EXAMPLE)

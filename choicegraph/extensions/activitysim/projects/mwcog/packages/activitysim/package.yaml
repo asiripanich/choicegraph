@@ -22,4 +22,3 @@ steps:
   - stage: outputs
     use: activitysim.write_tables
     description: ActivitySim's final tables for prototype_mwcog's output_tables
-    with: {tables: final_tables.yaml, format: parquet}

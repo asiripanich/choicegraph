@@ -1,9 +1,10 @@
 """`choicegraph new NAME`: make a project folder from a starter.
 
-By default the new project's project.yaml holds a name and `extends: <starter>`, so it keeps only what
-it changes and every fix to the starter reaches it (see `core.extends`). With `copy=True` it gets the
-starter's files instead, resolved the way a run's config/ is (a starter that extends another is
-flattened), for a team that wants to own every file. Either way the folder also gets `inputs/` (with a
+By default the new project gets the starter's files (project.yaml, adapters, and the specs and
+coefficients under packages/), to read and edit, resolved the way a run's config/ is (a starter that
+extends another is flattened). With `extends=True` its project.yaml instead holds a name and
+`extends: <starter>`, so it keeps only what it changes and every fix to the starter reaches it (see
+`core.extends`). Either way the folder also gets `inputs/` (with a
 note on which files go there), `runs/` and a `.gitignore`.
 """
 
@@ -81,7 +82,7 @@ def _inputs_note(root: Path) -> str:
     return "\n".join(lines)
 
 
-def make(name: str | Path, source: str = "mtc", copy: bool = False) -> Path:
+def make(name: str | Path, source: str = "mtc", extends_it: bool = False) -> Path:
     """Make the project folder `name` from the starter `source`; returns the folder."""
     folder = Path(name)
     if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
@@ -92,7 +93,15 @@ def make(name: str | Path, source: str = "mtc", copy: bool = False) -> Path:
     start, ref = find_starter(source)
     folder.mkdir(parents=True, exist_ok=True)
     try:
-        if copy:
+        if extends_it:
+            ref = ref or Path(os.path.relpath(start, folder.resolve())).as_posix()
+            text = yaml.safe_dump({"name": label, "extends": ref}, sort_keys=False)
+            (folder / "project.yaml").write_text(
+                f"# A project that extends {ref}: it holds only what it changes. `choicegraph config .` says where\n"
+                "# each setting comes from; `choicegraph lint .` lists the files it replaces.\n" + text
+            )
+            about = f"A choicegraph project (extends {ref})."
+        else:
             from .project import ProjectDecl
 
             with tempfile.TemporaryDirectory() as tmp:
@@ -100,21 +109,16 @@ def make(name: str | Path, source: str = "mtc", copy: bool = False) -> Path:
                 shutil.copytree(Path(tmp) / CONFIG, folder, dirs_exist_ok=True)
             path = folder / "project.yaml"
             path.write_text(re.sub(r"(?m)^name:.*$", f"name: {label}", path.read_text(), count=1))
-            parent = f"a copy of {ref or start}"
-        else:
-            ref = ref or Path(os.path.relpath(start, folder.resolve())).as_posix()
-            text = yaml.safe_dump({"name": label, "extends": ref}, sort_keys=False)
-            (folder / "project.yaml").write_text(
-                f"# A project that extends {ref}: it holds only what it changes. `choicegraph config .` says where\n"
-                "# each setting comes from; `choicegraph lint .` lists the files it replaces.\n" + text
+            about = (
+                f"A choicegraph project (a copy of {ref or start}).\n\n"
+                "The model specs and coefficients are in `packages/`: edit them there."
             )
-            parent = f"extends {ref}"
         (folder / "inputs").mkdir(exist_ok=True)
         (folder / "inputs" / "README.md").write_text(_inputs_note(folder))
         (folder / "runs").mkdir(exist_ok=True)
         (folder / ".gitignore").write_text(GITIGNORE)
         (folder / "README.md").write_text(
-            f"# {label}\n\nA choicegraph project ({parent}).\n\n"
+            f"# {label}\n\n{about}\n\n"
             "```\nchoicegraph lint\nchoicegraph run          # saves to runs/base\nchoicegraph runs         # lists the runs\n```\n\n"
             "Put the input files in `inputs/` (its README.md says which).\n"
         )
