@@ -87,6 +87,8 @@ class _Annot(imp._Translate):
             return ASIM_TABLE.get(node.id, node.id)
         if isinstance(node, ast.Name) and node.id == "df":  # the chooser table of a model's preprocessor
             return self.table
+        if isinstance(node, ast.Name) and node.id == "accessibility":
+            return "zones"
         return None
 
     def visit_Attribute(self, node):
@@ -128,6 +130,8 @@ class _Annot(imp._Translate):
     def _parent_column(self, name: str) -> ast.AST | None:
         """A column of a table this one links to (a tour's person, the person's household), as ActivitySim's
         merged choosers (tours_merged) hold it: person.age, person.household.auto_ownership."""
+        if name in self.state.accessibility and self.table in ("tours", "trips"):  # the person's home zone's
+            return ast.parse(f"person.household.home_zone_id.{name}", mode="eval").body
         for (child, parent), link in PARENTS.items():
             if child == self.table and parent != "zones" and name in self.state.columns.get(parent, set()):
                 owner: ast.expr = ast.Name(link.split(".")[0], ast.Load())
@@ -179,6 +183,8 @@ class _Annot(imp._Translate):
             return self.lognormal(node)
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "pd" and f.attr == "cut":
             return self.cut(node)
+        if isinstance(f, ast.Attribute) and f.attr == "skim_time_period_label":
+            return self.period_label(node)
         if isinstance(f, ast.Attribute) and f.attr == "map":
             return self.mapped(node)
         if isinstance(f, ast.Attribute) and f.attr == "where" and len(node.args) == 2:
@@ -205,6 +211,8 @@ class _Annot(imp._Translate):
 
     def reindex(self, node):
         src, key = node.args
+        if self.table in ("tours", "trips") and isinstance(src, ast.Call):
+            return self.counted_for_owner(src)
         if not isinstance(src, ast.Attribute):
             raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
         table, col = self._table(src.value), src.attr
@@ -216,12 +224,92 @@ class _Annot(imp._Translate):
         link = {"household_id": "household", "person_id": "person", "tour_id": "tour"}.get(
             link, link
         )  # the link a key column names
-        if col not in self.state.columns.get(table, set()):
+        if col not in self.state.columns.get(table, set()) and not (
+            isinstance(src.value, ast.Name) and src.value.id == "accessibility" and col in self.state.accessibility
+        ):
             raise imp.ImportError_(f"unknown column {table}.{col}")
         return ast.Attribute(ast.Name(link, ast.Load()), self.state.rename(table, col), ast.Load())
 
+    def visit_Subscript(self, node):
+        """od_skims['DIST'] and od_skims[('SOV_TIME', 'MD')] in a prepare column: the value from the zones that
+        wiring.yaml skim_ends names (a prepare column has no od pair of its own)."""
+        v, key = node.value, node.slice
+        if self.state.skim_ends and isinstance(v, ast.Name) and v.id in ("od_skims", "skims", "skim_od"):
+            if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                name, period = key.value, PERIOD
+            elif (
+                isinstance(key, ast.Tuple) and len(key.elts) == 2 and all(isinstance(e, ast.Constant) for e in key.elts)
+            ):
+                name, period = (e.value for e in key.elts)
+            else:
+                return super().visit_Subscript(node)
+            origin, destination = (ast.parse(e, mode="eval").body for e in self.state.skim_ends)
+            return imp._call("skim", ast.Constant(name), ast.Constant(period), origin, destination)
+        return super().visit_Subscript(node)
+
+    def _inline(self, tree: ast.AST) -> ast.AST:
+        """tree with the columns this file made written out, for an expression that lives on another table."""
+        defs = self.state.defs
+
+        class Replace(ast.NodeTransformer):
+            def visit_Name(self, node):
+                return Replace().visit(copy.deepcopy(defs[node.id])) if node.id in defs else node
+
+        return ast.fix_missing_locations(Replace().visit(copy.deepcopy(tree)))
+
+    def period_label(self, node):
+        """network_los.skim_time_period_label(hour): the period an hour ends in (3 < hour <= 5 is EA)."""
+        if not self.state.periods:
+            raise imp.ImportError_("network_los.yaml has no skim_time_periods")
+        hour = self.visit(node.args[0])
+        text = ast.unparse(hour)
+        pairs = [(hi, repr(label)) for hi, label in self.state.periods]
+        expr = pairs[-1][1]
+        for hi, label in reversed(pairs[:-1]):
+            expr = f"where({text} <= {hi}, {label}, {expr})"
+        return ast.parse(expr, mode="eval").body
+
+    def counted_for_owner(self, src):
+        """What a tour's merged row holds of its household or person: a count of the household's persons
+        (_HH_PERSON_COUNT(query, persons) by household_id) or of the person's tours (df[cond].groupby('person_id').size()),
+        as a column of that household or person that the tour reads through its links."""
+        f = src.func
+        if isinstance(f, ast.Name) and f.id in self.state.lambdas:
+            cond = self._in(self.state.lambdas[f.id]).visit(
+                ast.parse(_query_text(src.args[0], self.state), mode="eval").body
+            )
+            col = self.state.aggregate("households", "n", cond)
+            return ast.Attribute(
+                ast.Attribute(ast.Name("person", ast.Load()), "household", ast.Load()), col, ast.Load()
+            )
+        if (
+            self.table == "tours"
+            and isinstance(f, ast.Attribute)
+            and f.attr == "size"
+            and isinstance(f.value, ast.Call)
+            and isinstance(f.value.func, ast.Attribute)
+            and f.value.func.attr == "groupby"
+            and ast.unparse(f.value.args[0]) in ("'person_id'", "'household_id'")
+        ):
+            by_household = ast.unparse(f.value.args[0]) == "'household_id'"
+            source = f.value.func.value
+            if isinstance(source, ast.Subscript):  # the count is a column of the person: no preprocessor column in it
+                cond = self._inline(self.visit(source.slice))
+                col = self.state.aggregate("persons", "n", cond, over="tours")
+            elif isinstance(source, ast.Name) and source.id == "df":
+                col = self.state.aggregate("persons", "n", ast.Constant(True), over="tours")
+            else:
+                raise imp.ImportError_(f"size of {ast.unparse(source)}")
+            if by_household:  # a household's tours: the sum of its persons' counts
+                total = self.state.aggregate("households", "n", ast.Name(col, ast.Load()), fn="sum")
+                return ast.parse(f"person.household.{total}", mode="eval").body
+            return ast.Attribute(ast.Name("person", ast.Load()), col, ast.Load())
+        raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
+
     def counted(self, node, name: str):
         """_PERSON_COUNT('16 <= age', persons, households) and _PERSON_TOUR_COUNT(query, persons, tours)."""
+        if self.table in ("tours", "trips"):  # a household column, read through the person
+            return self.counted_for_owner(node)
         child_table = self.state.lambdas[name]
         query = node.args[0]
         text = _query_text(query, self.state)
@@ -329,6 +417,8 @@ def _query_text(node, state: "State") -> str:
         if isinstance(arg, ast.Call) and getattr(arg.func, "id", "") == "_Q" and isinstance(arg.args[0], ast.Constant):
             word = str(arg.args[0].value)
             return str(node.left.value) % f"'{word}'"
+        if isinstance(arg, ast.Name) and arg.id in state.constants:  # 'ptype == %s' % PEMPLOY_FULL
+            return str(node.left.value) % state.constants[arg.id]
     raise imp.ImportError_(f"query {ast.unparse(node)}")
 
 
@@ -340,6 +430,11 @@ class State:
     columns: dict[str, set[str]]  # table -> column names (own and made so far)
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> {input column: its _input name}
     temps: dict[str, ast.AST] = field(default_factory=dict)
+    defs: dict[str, ast.AST] = field(default_factory=dict)  # the columns this file made, to read inside a count
+    periods: list[tuple[int, str]] = field(default_factory=list)  # network_los skim periods: (last hour, label)
+    accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
+    skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
+    skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
     lambdas: dict[str, str] = field(default_factory=dict)  # lambda temp -> the child table it counts
     aggregates: dict[str, dict[str, str]] = field(default_factory=dict)
     draws: dict[str, str] = field(default_factory=dict)
@@ -353,14 +448,17 @@ class State:
             return self.renames[table][name]
         return name
 
-    def aggregate(self, table: str, prefix: str, test: ast.AST) -> str:
-        """A household column that counts its persons for whom `test` holds (made once)."""
-        text = f"count(members, {ast.unparse(test)})"
+    def aggregate(self, table: str, prefix: str, test: ast.AST, over: str = "members", fn: str = "count") -> str:
+        """A column of `table` that counts its children (`over`: a household's members, a person's tours)
+        for whom `test` holds (made once)."""
+        text = f"{fn}({over}, {ast.unparse(test)})"
         have = self.aggregates.setdefault(table, {})
         for col, expr in have.items():
             if expr == text:
                 return col
         col = f"{prefix}_{_slug(ast.unparse(test))}"
+        while col in have:  # the name is a shortened slug: another condition may share it
+            col += "_"
         have[col] = text
         return col
 
@@ -390,6 +488,8 @@ def translate_file(
         expr = (r.get("Expression") or "").strip()
         if desc.startswith("#") or not target or not expr:
             continue
+        if target in state.skip:  # the python hook of the step makes it
+            continue
         result.rows += 1
         try:
             state.target = target
@@ -400,6 +500,8 @@ def translate_file(
                     state.lambdas[target] = "persons"
                 elif "tours" in args:
                     state.lambdas[target] = "tours"
+                elif "persons" in args:  # lambda exp, persons: persons.query(exp).groupby('household_id').size()
+                    state.lambdas[target] = "persons"
                 continue
             again = target in result.derived and not target.startswith("_")
             if again:  # x = f(x): the earlier definition is what the row reads
@@ -417,6 +519,7 @@ def translate_file(
             state.temps[target] = tree
             continue
         text = ast.unparse(tree)
+        state.defs[target] = tree
         state.assigned.add((table, target))
         state.columns.setdefault(table, set()).add(target)
         result.derived[target] = text

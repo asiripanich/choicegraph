@@ -192,10 +192,22 @@ def import_model(
                 constants={**tables.constants, **(yml.get("CONSTANTS") or {})},
                 columns={t: set(c) for t, c in tables.known.items()},
                 renames=tables.renames,
+                skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
+                skip=set((over.get("windows") or {}).get("skip", [])),
+                periods=_periods(cfgs),
+                accessibility=set(targets(str(cfgs.path("accessibility.csv"))))
+                if cfgs.path("accessibility.csv")
+                else set(),
             )
             result = annotate.Annotated()
+            state.columns.setdefault(unit, set()).update((over.get("windows") or {}).get("adds", []))
             annotate.translate_file(str(pre_csv), unit, state, result)
             prepare = {**state.implied.get(unit, {}), **result.derived}
+            for (
+                parent,
+                aggs,
+            ) in result.aggregates.items():  # counts the preprocessor reads off the tour's person or household
+                tables.agg_derived.setdefault(parent, {}).update(aggs)
             report.add_rows(asim, pre_csv.name, result.skipped)
             skipped += result.skipped
             step.rows += result.rows
@@ -346,9 +358,21 @@ def import_model(
     step.unconverted += len(got.skipped)
     report.add_rows(asim, spec_csv.name, got.skipped)
     report.unavailable += [(asim, spec_csv.name, *u) for u in got.unavailable]
+    for table, columns in (over.get("promote") or {}).items():  # columns later models read off the table itself
+        if isinstance(columns, dict):  # a column of another table that is this one's (a trip's primary_purpose)
+            tables.agg_derived.setdefault(table, {}).update(columns)
+        else:
+            for column in columns:
+                if column in prepare:
+                    tables.agg_derived.setdefault(table, {})[column] = prepare.pop(column)
     prepare = {**_household_columns(got.yaml, prepare, unit, tables), **prepare}
-    if prepare:
-        got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": {"derived": prepare}})
+    if prepare or over.get("windows"):
+        pblock: dict = {}
+        if over.get("windows"):  # columns a python hook makes (the time windows' overlaps)
+            pblock = {"python": over["windows"]["python"], "adds": over["windows"]["adds"]}
+        if prepare:
+            pblock["derived"] = prepare
+        got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": pblock})
     _finish(got, entry, tables, wiring, over)
     _wire(got, over, cfgs, folder, report, asim)
     if (over.get("alternatives_rename") or {}).get("alt") == "tdd":  # tour scheduling reads alt.duration
@@ -426,6 +450,13 @@ def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> 
                 else f"person.household.{column}"
             )
     return out
+
+
+def _periods(cfgs: Configs) -> list[tuple[int, str]]:
+    try:
+        return scheduling.period_edges(cfgs)
+    except imp.ImportError_:
+        return []
 
 
 def _logsum_columns(spec: dict, tables: Tables, owner: str, unit: str) -> dict[str, str]:
@@ -558,6 +589,12 @@ def _write_project(
         entities[table] = {"key": key, "attrs": attrs}
         if derived.get(table):
             entities[table]["derived"] = derived[table]
+    for (
+        table,
+        aggs,
+    ) in tables.agg_derived.items():  # columns of a household or person that a model's preprocessor counts
+        base = (_data("entities.yaml")["entities"].get(table) or {}).get("key")
+        entities.setdefault(table, {"key": base}).setdefault("derived", {}).update(aggs)
     for table, made in tables.alt_derived.items():  # an alternatives table's columns that models read
         entities[table] = {"key": _data("entities.yaml")["entities"][table]["key"], "derived": made}
     (data / "entities.yaml").write_text(
