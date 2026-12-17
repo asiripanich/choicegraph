@@ -57,6 +57,7 @@ from typing import Any
 
 import numpy as np
 
+from . import _cores as _capped
 from ._limits import ensure_open_files
 from .data import CodedMatrix, DataError, PeriodGroups, Skims
 
@@ -876,9 +877,10 @@ _PARALLEL_CELLS = 1 << 27  # cells in a conversion (matrices x zones^2) that rep
 
 def _cores() -> int:
     try:
-        return len(os.sched_getaffinity(0))
+        n = len(os.sched_getaffinity(0))
     except AttributeError:  # macOS
-        return os.cpu_count() or 1
+        n = os.cpu_count() or 1
+    return min(n, _capped.available())  # --cores caps it
 
 
 def _convert_in_processes(tasks: list[tuple[list, dict]], workers: int) -> list[list[tuple[_Entry, dict]]]:

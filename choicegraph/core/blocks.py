@@ -37,6 +37,7 @@ from .decl import OD_MATRICES, StepDecl, step_model
 from .extensions import find_kind, joins_blocks
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
+from .. import _cores
 from .team import BlockTeam, Job, TeamError, threads_for
 
 if TYPE_CHECKING:
@@ -644,10 +645,10 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
 def cut_threads(size: int) -> None:
     """The cores shared out among `size` processes alive together (Numba's threads; Polars' and BLAS's are cut by the
     environment the processes start with, team.threads_for)."""
-    if size > 1 and "NUMBA_NUM_THREADS" not in os.environ:
+    if size > 1 and _cores.share_numba_threads():
         import numba
 
-        numba.set_num_threads(max(1, min(numba.get_num_threads(), (os.cpu_count() or 1) // size)))
+        numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // size)))
 
 
 def _together(firsts: list[dict]) -> dict:
@@ -786,10 +787,10 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     from .progress import logger, memory
     from .project import Project
 
-    if "NUMBA_NUM_THREADS" not in os.environ:  # the cores shared out among the blocks alive together
+    if _cores.share_numba_threads():  # the cores shared out among the blocks alive together
         import numba
 
-        numba.set_num_threads(max(1, min(numba.get_num_threads(), (os.cpu_count() or 1) // at_once)))
+        numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // at_once)))
     where = block_folder(job.folder, rank) / "save"
     handler = None
     if rank == 0 and not job.quiet:  # block 0 says its steps: they are every block's steps

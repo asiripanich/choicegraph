@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .. import _cores
 from ..data import DataError
 from ..spec import SpecError
 
@@ -306,7 +307,7 @@ def pick(
     plan: the plan of a run in blocks (core.blocks.make_plan); None, or a plan that cannot split, or one that
     refuses, means one piece. blocks / at_once: what the user fixed. A fixed `blocks` is used as it is and
     `at_once` is picked beside it (1 when no budget was asked for)."""
-    cores = cores or os.cpu_count() or 1
+    cores = cores or _cores.available()
     whole = one_piece_gb(households)
     out = Pick(households, budget_gb, given, None, 1, {}, whole)
     can_split = plan is not None and plan.split is not None and not plan.problems
@@ -374,7 +375,7 @@ def pick(
 
 def cores_at_once() -> int:
     """How many blocks `--workers auto` runs at once when one piece fits the budget: the cores, up to MAX_AT_ONCE."""
-    return max(1, min(os.cpu_count() or 1, MAX_AT_ONCE))
+    return max(1, min(_cores.available(), MAX_AT_ONCE))
 
 
 def for_workers(

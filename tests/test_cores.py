@@ -1,0 +1,156 @@
+"""--cores / cores: how many cores a run may use (choicegraph/_cores.py): threads, processes, --workers and blocks."""
+
+import os
+
+import pytest
+
+from choicegraph import _cores
+from choicegraph.core import budget
+from choicegraph.core.project import ProjectDecl
+from choicegraph.core.team import threads_for
+from choicegraph.spec import SpecError
+from blockdata import city_project
+from test_blocks import shadow_with_tours
+from test_budget import fake_blocks
+
+
+@pytest.fixture
+def capped(monkeypatch):
+    """The environment of a run started with --cores N, as the restarted command and every process it starts see it."""
+
+    def cap(n: int) -> None:
+        for name, value in _cores.pools(n).items():
+            monkeypatch.setenv(name, value)
+
+    return cap
+
+
+@pytest.fixture
+def uncapped(monkeypatch):
+    for name in (*_cores.POOLS, _cores.ENV):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.parametrize("value, want", [(None, None), (1, 1), ("4", 4), (" 2 ", 2)])
+def test_cores_is_a_whole_number_from_one(value, want):
+    assert _cores.parse(value, "--cores") == want
+
+
+@pytest.mark.parametrize("value", [0, -1, "0", "many", "1.5", 2.0, True, ""])
+def test_cores_that_are_not_a_whole_number_from_one_are_refused(value):
+    with pytest.raises(SpecError, match="cores is the number of cores"):
+        _cores.parse(value, "project.yaml")
+
+
+def test_a_cap_sizes_every_thread_pool_and_is_never_above_the_machine(capped, uncapped):
+    assert not _cores.capped() and _cores.available() == _cores.machine()
+    env = _cores.pools(3)
+    assert {"NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"} <= set(env)
+    assert {"VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "POLARS_MAX_THREADS", "RAYON_NUM_THREADS"} <= set(env)
+    assert set(env.values()) == {"3"}
+    capped(1)
+    assert _cores.capped() and _cores.available() == 1
+    capped(_cores.machine() + 5)
+    assert _cores.available() == _cores.machine()
+
+
+def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeypatch, uncapped):
+    if _cores.machine() < 2:
+        pytest.skip("one core: there is nothing to cap")
+    calls = []
+    monkeypatch.setattr(os, "environ", os.environ.copy())  # apply sets the variables; leave the test run's alone
+    monkeypatch.setattr(os, "execv", lambda exe, argv: calls.append(argv))
+    code, note = _cores.apply(1, ["run", "p", "--cores", "1"])
+    assert code == 1 and note is None and len(calls) == 1  # (the mock returns; the real execv does not)
+    assert calls[0][1:] == ["-m", "choicegraph", "run", "p", "--cores", "1"]
+    assert os.environ["NUMBA_NUM_THREADS"] == os.environ["POLARS_MAX_THREADS"] == os.environ[_cores.ENV] == "1"
+    calls.clear()
+    assert _cores.apply(1, ["run", "p"]) == (None, None) and calls == []  # the pools are sized already: no second start
+
+
+def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped):
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+    monkeypatch.setattr(os, "execv", lambda exe, argv: pytest.fail("restarted"))
+    assert _cores.apply(None, ["run", "p"]) == (None, None)
+    assert _cores.apply(_cores.machine(), ["run", "p"]) == (None, None)
+    assert _cores.ENV not in os.environ
+
+
+def test_more_cores_than_the_machine_has_use_the_machines_and_say_so(monkeypatch, uncapped):
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+    monkeypatch.setattr(os, "execv", lambda exe, argv: pytest.fail("restarted"))
+    code, note = _cores.apply(_cores.machine() + 7, ["run", "p"])
+    assert code is None and f"this machine has {_cores.machine()}" in note
+
+
+def test_the_blocks_share_the_cap_not_the_machine(capped, uncapped, monkeypatch):
+    capped(4)
+    assert budget.cores_at_once() == min(4, budget.MAX_AT_ONCE)
+    assert threads_for(2) == dict.fromkeys(("POLARS_MAX_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), "2")
+    assert threads_for(8)["POLARS_MAX_THREADS"] == "1"  # never below one
+    assert _cores.share_numba_threads()  # the cap sets NUMBA_NUM_THREADS; blocks cut it further
+    capped(1)
+    assert budget.cores_at_once() == 1
+
+
+def test_threads_the_user_set_themselves_are_left_alone_without_a_cap(uncapped, monkeypatch):
+    monkeypatch.setenv("NUMBA_NUM_THREADS", "2")
+    monkeypatch.setenv("MKL_NUM_THREADS", "3")
+    assert not _cores.share_numba_threads()
+    assert threads_for(2, cores=8) == {"POLARS_MAX_THREADS": "4", "OPENBLAS_NUM_THREADS": "4"}
+
+
+def test_one_core_picks_one_block_at_a_time_whatever_the_memory(capped, uncapped):
+    capped(1)
+    pick = budget.pick(2_875_192, 16.0, plan=None, given=True)
+    assert pick.at_once == 1
+    assert budget._several_at_once(2_875_192, 16.0, budget.cores_at_once(), None) is None
+
+
+def test_cores_in_project_yaml(tmp_path):
+    project = city_project(tmp_path)
+    assert ProjectDecl.load(project).cores is None
+    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "cores: 2\n")
+    assert ProjectDecl.load(project).cores == 2
+    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "cores: 0\n")
+    with pytest.raises(SpecError, match="cores is the number of cores"):
+        ProjectDecl.load(project)
+
+
+def test_the_command_line_wins_over_project_yaml(tmp_path):
+    from choicegraph.cli import _wanted_cores, build_parser
+
+    project = city_project(tmp_path)
+    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "cores: 2\n")
+    parse = build_parser().parse_args
+    assert _wanted_cores(parse(["run", str(project)])) == 2
+    assert _wanted_cores(parse(["run", str(project), "--cores", "1"])) == 1
+    assert _wanted_cores(parse(["compile", str(project), "--cores", "3"])) == 3
+
+
+def test_workers_above_the_cores_are_cut_to_them_and_said(tmp_path, monkeypatch, capsys, capped, uncapped):
+    from choicegraph.cli import main
+
+    capped(2)
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    asked = fake_blocks(monkeypatch)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
+    assert main(["run", str(project), "--cores", "2", "--workers", "8", "--no-compile", "-q"]) == 0
+    said = capsys.readouterr().out
+    assert asked == [(2, 2)] and "--workers 8: the run has 2 cores (--cores), so 2 at once" in said
+    assert main(["run", str(project), "--cores", "2", "--workers", "auto", "--no-compile", "-q"]) == 0
+    assert asked[1][1] == 2  # auto picks as many as the cores
+    assert main(["run", str(project), "--cores", "2", "--workers", "2", "--no-compile", "-q"]) == 0
+    assert asked[2] == (2, 2) and "so 2 at once" not in capsys.readouterr().out
+
+
+def test_one_core_is_one_process_whatever_workers_asks(tmp_path, monkeypatch, capsys, capped, uncapped):
+    from choicegraph.cli import main
+
+    capped(1)
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    asked = fake_blocks(monkeypatch)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
+    assert main(["run", str(project), "--cores", "1", "--workers", "4", "--no-compile", "-q", "--no-save"]) == 0
+    said = capsys.readouterr().out
+    assert asked == [] and "--workers 4: the run has 1 core (--cores), so 1 at once" in said
