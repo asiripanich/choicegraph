@@ -1,6 +1,6 @@
-"""Part 3 of a run in blocks (core.blocks): the whole region, from the parts the blocks saved.
+"""The combine phase of a run in blocks (core.blocks): the whole region, from the blocks' saves.
 
-    merge         the tables, the log and the state of the parts stacked file by file (core.merge)
+    merge         the tables, the log and the state of the blocks' saves stacked file by file (core.merge)
     sums          what each block added up for its own households: the trip matrices, added in block order
     once          the python steps that change nothing in the world, put off until now
     tables        the files the steps that write tables left in each block, one block after another
@@ -19,9 +19,9 @@ from pathlib import Path
 import polars as pl
 
 from . import runs
-from .blocks import BLOCKS, PUT_OFF, Plan, block_folder
+from .blocks import BLOCKS, COMBINE, Plan, block_folder
 from .decl import Declarations, OD_MATRICES
-from .extensions import find_step, joins_parts
+from .extensions import find_step, joins_blocks
 from .layout import Layout
 from .matrices import OdMatrices
 from .merge import merge, merge_skipped, merge_steps
@@ -31,7 +31,7 @@ from .team import Job
 
 
 def needed(decl: Declarations, packages: list[str]) -> dict[str, set[str] | None]:
-    """The tables and columns part 3 reads. A summary names the columns it reads (and, of a derived column, the
+    """The tables and columns the combine phase reads. A summary names the columns it reads (and, of a derived column, the
     columns that is worked out from); a python summary reads its tables whole."""
     world = World(decl)
     want: dict[str, set[str] | None] = {}
@@ -77,30 +77,30 @@ def finish(
     saving: bool,
     *,
     before: list[Path] | None = None,
-    parts: list[Path] | None = None,
+    saves: list[Path] | None = None,
     looped=None,
 ) -> dict:
-    """Put the parts together in `folder` (the saved run when --out gave one), then do what blocks left for
+    """Put the saves together in `folder` (the saved run when --out gave one), then do what blocks left for
     the whole. Returns the memory this process held at its peak.
-    before, parts: the saves whose choices were made before the parts began, and the parts (blocks) themselves; a run
-    in blocks has part 1's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes)."""
+    before, saves: the saves whose choices were made before the blocks began, and the blocks' own saves; a run
+    in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes)."""
     from .progress import memory
     from .project import Project, ProjectDecl
 
     decl = ProjectDecl.load(job.project, flow=job.flow)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
-    outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the parts ran
-    stage1 = folder / "stage1"
-    if parts is None:
-        parts = [block_folder(folder, r) / "save" for r in range(len(results))]
-    before = [stage1] if before is None else before
+    outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the blocks ran
+    shared = folder / "shared"
+    if saves is None:
+        saves = [block_folder(folder, r) / "save" for r in range(len(results))]
+    before = [shared] if before is None else before
     run_dir = folder if saving else None
     if saving:
-        meta = merge(parts, folder, declarations, partitioned_entities(declarations), before=before)
+        meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
         if looped is None:
-            merge_skipped([stage1, *parts], folder)
-            _steps(stage1, parts, folder)
+            merge_skipped([shared, *saves], folder)
+            _steps(shared, saves, folder)
             skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
         else:
             _looped_files(looped, meta, folder)
@@ -109,7 +109,7 @@ def finish(
             "households": skipped,
             "share": skipped / first["skip_total"] if first["skip_total"] else 0.0,
         }
-        meta["project"] = runs.project_ref(decl.root, folder)  # the first part's was written for its own folder
+        meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
         if not (folder / runs.CONFIG).exists():
             runs.write_config(decl, folder)
         meta["name"] = job.extra.get("name", job.run_id)
@@ -119,10 +119,10 @@ def finish(
         base = folder
         only = needed(declarations, job.packages or decl.packages)
     else:
-        base, only = stage1, {}
+        base, only = shared, {}
     project = Project.load(base, only=only, run_dir=run_dir)
     project.outputs = outputs
-    if not saving:  # the first stage's save was a checkpoint: it has run nothing of what is left
+    if not saving:  # the shared phase's save was a checkpoint: it has run nothing of what is left
         project._upto = None
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
     if looped is not None:
@@ -132,29 +132,29 @@ def finish(
             project.log.record_loop(run=project.run_id, loop=plan.loop.name, **row)
         for average in looped.averages.values():
             project.log.record_demand(project.run_id, average)
-    for planned in plan.in_stage(BLOCKS):
+    for planned in plan.in_phase(BLOCKS):
         if plan.loop is not None and plan.loop.holds(planned.position):
             continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
         step = loaded.packages[planned.package].steps[planned.index]
         if step.kind == OD_MATRICES:
-            shares = [OdMatrices.load(p / "sums" / f"{step.target}.npz") for p in parts]
+            shares = [OdMatrices.load(p / "sums" / f"{step.target}.npz") for p in saves]
             project.keep_matrices(step, shares[0].added(shares[1:]))
-    for planned in plan.in_stage(PUT_OFF):
+    for planned in plan.in_phase(COMBINE):
         pkg = loaded.packages[planned.package]
         project.run_once(pkg, pkg.steps[planned.index], job.mode)
     if saving:
-        for planned in plan.in_stage(BLOCKS):
+        for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]
-            joiner = find_step(step.options["use"]).join if joins_parts(step) else None  # type: ignore[union-attr]
+            joiner = find_step(step.options["use"]).join if joins_blocks(step) else None  # type: ignore[union-attr]
             if joiner is not None:
-                joiner(step.options["with"], parts, folder, partitioned_entities(declarations))
+                joiner(step.options["with"], saves, folder, partitioned_entities(declarations))
         project.write_results(folder)
         meta["saved_run"] = outputs.saved_run
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
     peak = memory().peak
     del project
     if saving:
-        for name in ("blocks", "stage1", "passes", "tail"):
+        for name in ("blocks", "shared", "passes", "tail"):
             shutil.rmtree(folder / name, ignore_errors=True)
         if not outputs.saved_run:  # as a run on one process leaves it: the small tables only
             here = Layout(folder)
@@ -173,7 +173,7 @@ def _looped_files(looped, meta: dict, folder: Path) -> None:
         pl.concat(looped.skipped).write_parquet(Layout(folder).results / "skipped_households.parquet")
     if looped.steps:
         pl.concat(looped.steps, how="diagonal_relaxed").write_csv(folder / "steps.csv")
-    meta["state"]["upto"] = None  # the parts stopped before the steps after the loop; the run did not
+    meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
     inside = folder.resolve()
     meta["state"]["skim_versions"] = [
         {
@@ -186,10 +186,10 @@ def _looped_files(looped, meta: dict, folder: Path) -> None:
     ]
 
 
-def _steps(stage1: Path, parts: list[Path], out: Path) -> None:
-    """steps.csv: the rows of part 1, then a row for each step of the blocks as the slowest block took it."""
-    merge_steps(parts, out)
-    first, rest = stage1 / "steps.csv", out / "steps.csv"
+def _steps(shared: Path, saves: list[Path], out: Path) -> None:
+    """steps.csv: the rows of the shared phase, then a row for each step of the blocks as the slowest block took it."""
+    merge_steps(saves, out)
+    first, rest = shared / "steps.csv", out / "steps.csv"
     if first.exists() and rest.exists():
         pl.concat(
             [pl.read_csv(first, try_parse_dates=True), pl.read_csv(rest, try_parse_dates=True)], how="diagonal_relaxed"

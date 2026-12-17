@@ -1,7 +1,7 @@
-"""The parts of a run in blocks, put together as the run of one process saves it.
+"""The blocks' saves of a run in blocks, put together as the run of one process saves it.
 
 Each block saves its own run (`Project.save`, without summaries and tables): the world and
-state of its households, and a choice log streamed beside them. The parts then become one
+state of its households, and a choice log streamed beside them. The saves then become one
 saved run in the folder `choicegraph run --out` names, by what each holds:
 
     tables of households (households, persons, tours, trips, ...)   stacked, block after block
@@ -12,7 +12,7 @@ saved run in the folder `choicegraph run --out` names, by what each holds:
     skipped households                            stacked
 
 Rows keep no order across blocks (households are dealt out by a keyed draw), so a reader sorts by
-key where it needs an order. A choice file keeps its block in its name: log/choices/iteration=0/model=M/part-2.parquet.
+key where it needs an order. A choice file keeps its block in its name: log/choices/iteration=0/model=M/block-2.parquet.
 """
 
 from __future__ import annotations
@@ -35,27 +35,27 @@ SMALL = ("skims.parquet", "loop.parquet", "demand.parquet")
 
 
 def merge(
-    parts: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str], before: list[Path] | None = None
+    saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str], before: list[Path] | None = None
 ) -> dict:
-    """Write the saved run that `parts` (the folders the blocks saved to, in block order) make, into
-    out, and return the first part's run.json, which the caller completes and writes.
-    before: folders of choices made before the parts began (the log of part 1 of a run in blocks, core.blocks),
-    which the parts do not repeat: their choices go in the merged log with the parts'."""
+    """Write the saved run that `saves` (the folders the blocks saved to, in block order) make, into
+    out, and return the first save's run.json, which the caller completes and writes.
+    before: folders of choices made before the blocks began (the log of the shared phase of a run in blocks, core.blocks),
+    which the blocks do not repeat: their choices go in the merged log with the blocks'."""
     out.mkdir(parents=True, exist_ok=True)
     where = Layout(out)
-    _world([Layout(p, flat=True).world for p in parts], where.world, decl, partitioned)
-    _log([Layout(p, flat=True) for p in [*(before or []), *parts]], where)
-    meta = json.loads((parts[0] / "run.json").read_text())
-    meta["state"] = _state(parts, out, meta["state"], partitioned)
-    meta["state"]["skim_versions"] = state_files.rebase(meta["state"]["skim_versions"], parts[0], out)
-    _shadow(Layout(parts[0], flat=True), where)
+    _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned)
+    _log([Layout(p, flat=True) for p in [*(before or []), *saves]], where)
+    meta = json.loads((saves[0] / "run.json").read_text())
+    meta["state"] = _state(saves, out, meta["state"], partitioned)
+    meta["state"]["skim_versions"] = state_files.rebase(meta["state"]["skim_versions"], saves[0], out)
+    _shadow(Layout(saves[0], flat=True), where)
     return meta
 
 
 # --------------------------------------------------------------------------- world
 def stack_frames(frames: list[pl.DataFrame]) -> pl.DataFrame:
     """Frames of one table, one after another: the weight column in all of them or none, and one type
-    for each column (an Enum with the labels of every part; the wider of two integer types)."""
+    for each column (an Enum with the labels of every save; the wider of two integer types)."""
     if len(frames) == 1:
         return frames[0]
     if any(WEIGHT in f.columns for f in frames):
@@ -110,7 +110,7 @@ def stack_files(files: list[Path], target: Path) -> None:
             lazy = lazy.with_columns(pl.lit(1.0).alias(WEIGHT))
         have = {*sc, *([WEIGHT] if weighted else [])}
         if have != set(names) or any(c not in have for c in names):
-            raise DataError(f"{f}: its columns differ from the other parts' ({sorted(set(names) ^ have)})")
+            raise DataError(f"{f}: its columns differ from the other blocks' ({sorted(set(names) ^ have)})")
         lazies.append(lazy.select([pl.col(c).cast(types[c]) for c in names]))
     pl.concat(lazies, how="vertical").sink_parquet(target)
 
@@ -129,10 +129,10 @@ def _all_labels(columns: list[pl.Series]) -> list[str] | None:
     return labels
 
 
-def _world(parts: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> None:
+def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> None:
     for kind in ("entity", "link", "measure"):
         (out / kind).mkdir(parents=True, exist_ok=True)
-        for path in sorted((parts[0] / kind).glob("*.parquet")):
+        for path in sorted((saves[0] / kind).glob("*.parquet")):
             name = path.stem
             if kind == "entity":
                 split = name in partitioned
@@ -141,37 +141,37 @@ def _world(parts: list[Path], out: Path, decl: Declarations, partitioned: frozen
             else:
                 split = False
             if split:
-                stack_files([p / kind / path.name for p in parts], out / kind / path.name)
+                stack_files([p / kind / path.name for p in saves], out / kind / path.name)
             else:
                 shutil.copy2(path, out / kind / path.name)
     keys: dict[str, int] = {}
-    for p in parts:
+    for p in saves:
         for name, k in json.loads((p / "keys.json").read_text()).items():
             keys[name] = max(keys.get(name, 0), int(k))
     (out / "keys.json").write_text(json.dumps(keys))
 
 
 # --------------------------------------------------------------------------- the choice log
-def _log(parts: list[Layout], where: Layout) -> None:
+def _log(saves: list[Layout], where: Layout) -> None:
     out = where.log
     for kind in TABLES:
         if (out / kind).exists():
             shutil.rmtree(out / kind)
-        for rank, part in enumerate(p.log for p in parts):
-            for path in sorted((part / kind).glob("iteration=*/model=*/*.parquet")):
-                target = out / kind / path.parent.parent.name / path.parent.name / f"part-{rank}.parquet"
+        for rank, save in enumerate(p.log for p in saves):
+            for path in sorted((save / kind).glob("iteration=*/model=*/*.parquet")):
+                target = out / kind / path.parent.parent.name / path.parent.name / f"block-{rank}.parquet"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(path), str(target))
     models: dict = {}
-    for p in parts:
+    for p in saves:
         for name, info in json.loads((p.log / "models.json").read_text()).items():
             models.setdefault(name, info)
     out.mkdir(parents=True, exist_ok=True)
     (out / "models.json").write_text(json.dumps(models, indent=1))
     where.record.mkdir(parents=True, exist_ok=True)
     for name in SMALL:  # the same in every block: the skims read, the loops' passes, the matrices
-        shutil.copy2(parts[0].log / name, (out if name == "skims.parquet" else where.record) / name)
-    skims = [pl.read_parquet(p.log / "skims.parquet") for p in parts]  # what each part's models read
+        shutil.copy2(saves[0].log / name, (out if name == "skims.parquet" else where.record) / name)
+    skims = [pl.read_parquet(p.log / "skims.parquet") for p in saves]  # what each save's models read
     if len(skims) > 1:
         pl.concat(skims).unique(subset=["run", "model"], keep="first", maintain_order=True).write_parquet(
             out / "skims.parquet"
@@ -182,19 +182,19 @@ def _log(parts: list[Layout], where: Layout) -> None:
 _TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows")
 
 
-def _state(parts: list[Path], out: Path, saved: dict, partitioned: frozenset[str]) -> dict:
+def _state(saves: list[Path], out: Path, saved: dict, partitioned: frozenset[str]) -> dict:
     state = out / "state"
     for old in ("extra", "chains"):  # an earlier save of this folder; state/world and state/log are the new run's
         shutil.rmtree(state / old, ignore_errors=True)
     (state / "timetables.npz").unlink(missing_ok=True)
     for entity in saved["extra"]:
         (state / "extra").mkdir(parents=True, exist_ok=True)
-        files = [p / "state" / "extra" / f"{entity}.parquet" for p in parts]
+        files = [p / "state" / "extra" / f"{entity}.parquet" for p in saves]
         stack_files(files if entity in partitioned else files[:1], state / "extra" / f"{entity}.parquet")
     if saved["timetables"]:
         state.mkdir(parents=True, exist_ok=True)
         loaded = []
-        for p in parts:
+        for p in saves:
             with np.load(p / "state" / "timetables.npz") as z:
                 loaded.append({k: z[k] for k in z.files})
         arrays: list[np.ndarray] = []
@@ -210,7 +210,7 @@ def _state(parts: list[Path], out: Path, saved: dict, partitioned: frozenset[str
         np.savez(state / "timetables.npz", *arrays)
     for c, key in enumerate(saved["chains"]):
         (state / "chains").mkdir(parents=True, exist_ok=True)
-        frames = [pl.read_parquet(p / "state" / "chains" / f"{c}.parquet") for p in parts]
+        frames = [pl.read_parquet(p / "state" / "chains" / f"{c}.parquet") for p in saves]
         merged = stack_frames(frames) if key[0] in partitioned else frames[0]
         merged.write_parquet(state / "chains" / f"{c}.parquet")
     return saved
@@ -223,20 +223,20 @@ def _shadow(first: Layout, where: Layout) -> None:
         shutil.copytree(first.shadow, where.shadow)
 
 
-def merge_skipped(parts: list[Path], out: Path) -> None:
+def merge_skipped(saves: list[Path], out: Path) -> None:
     """skipped_households.parquet: the households every block skipped."""
     frames = [
-        pl.read_parquet(p / "skipped_households.parquet") for p in parts if (p / "skipped_households.parquet").exists()
+        pl.read_parquet(p / "skipped_households.parquet") for p in saves if (p / "skipped_households.parquet").exists()
     ]
     if frames:
         Layout(out).results.mkdir(parents=True, exist_ok=True)
         pl.concat(frames).write_parquet(Layout(out).results / "skipped_households.parquet")
 
 
-def merge_steps(parts: list[Path], out: Path) -> None:
+def merge_steps(saves: list[Path], out: Path) -> None:
     """steps.csv: a row for each step, as the slowest block took it: the time is the longest, the rows
     and the memory add up (a block's memory is its own, plus the shared skims it maps)."""
-    frames = [pl.read_csv(p / "steps.csv", try_parse_dates=True) for p in parts if (p / "steps.csv").exists()]
+    frames = [pl.read_csv(p / "steps.csv", try_parse_dates=True) for p in saves if (p / "steps.csv").exists()]
     if not frames:
         return
     base = frames[0]

@@ -1,26 +1,26 @@
-"""A demand and supply loop in blocks (core.blocks): the loop runs pass by pass, each pass in parts.
+"""A demand and supply loop in blocks (core.blocks): the loop runs pass by pass, each pass in blocks.
 
     before the loop   one process, every household: the steps before the loop, once. Saved.
-    a pass            1 together   a process, every household: the loop's steps up to the last where households
+    a pass            shared       a process, every household: the loop's steps up to the last where households
                                    meet (shadow prices). It starts from what the steps before the loop left and
                                    from the prices of the pass before. Saved. (None: the loop has no such step.)
-                      2 in blocks  B blocks, K at a time, each with its share of what part 1 saved: the rest of
-                                   the loop's household steps. Each block saves its part and its share of the
+                      blocks       B blocks, K at a time, each with its share of what the shared phase saved: the rest of
+                                   the loop's household steps. Each block saves its own files and its share of the
                                    trips the loop adds up.
                       once a pass  a process with no household table: adds up the blocks' shares, averages them
                                    over the passes (MSA), and runs the steps that need the whole region (the road
                                    assignment), which writes a new skim version.
     the hub           reads the pass's row (how far the demand moved) and goes round again or not, as a loop on
                       one process does.
-    after the loop    blocks again, from the last pass's parts: the steps after the loop (a block cannot know
+    after the loop    blocks again, from the last pass's saves: the steps after the loop (a block cannot know
                       its pass is the last, and the steps after the loop read the skims the last assignment wrote),
-                      then part 3 as for a run without a loop (core.stage3).
+                      then the combine phase as for a run without a loop (core.combine).
 
 What a pass carries to the next is what `Project._run_loop` carries and nothing else: the skim versions (files, the
 hub keeps their list), the averaged matrices (the hub holds them between the once-steps processes), the prices of
-the models in part 1 (their save), and the households skipped so far. Draws are keyed by step and chooser, never by
+the models in the shared phase (their save), and the households skipped so far. Draws are keyed by step and chooser, never by
 pass, so the choices equal a loop on one process. Every pass starts from the tables as they stood before the loop:
-each pass's parts go to a new folder, and the pass before is deleted once the new one is whole.
+each pass's block saves go to a new folder, and the pass before is deleted once the new one is whole.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from .blocks import BLOCKS, OD_WHY, ONCE, TOGETHER, Outcome, Plan, _stage1, block_folder, run_blocks
+from .blocks import BLOCKS, OD_WHY, ONCE, SHARED, Outcome, Plan, _shared, block_folder, run_blocks
 from .decl import OD_MATRICES
 from .matrices import OdMatrices
 from .merge import merge_steps
@@ -47,9 +47,9 @@ if TYPE_CHECKING:
 
 # ===================================================================== what a pass saves
 def enter_pass(project: "Project", inside: dict, block: bool) -> int:
-    """Make a project that resumed a saved part ready to run one pass of the loop: the loop's state at this pass,
+    """Make a project that resumed a saved phase ready to run one pass of the loop: the loop's state at this pass,
     the skim versions as the passes before left them, the households skipped so far out of every table and, in
-    part 1, the prices of the models of the pass before. Returns the position to stop before."""
+    the shared phase, the prices of the models of the pass before. Returns the position to stop before."""
     import numpy as np
 
     from .choice import ChoiceSummary
@@ -67,7 +67,7 @@ def enter_pass(project: "Project", inside: dict, block: bool) -> int:
         project.progress._at = (lp.name, inside["k"])
     removed = np.asarray(sorted(inside["removed"]), np.int64)
     if len(removed):
-        if block:  # the part 1 save had them taken out, unless the blocks load what came before the loop
+        if block:  # the shared phase save had them taken out, unless the blocks load what came before the loop
             end_households(project.world, removed.tolist())
         else:
             project.skip._skipped = set(removed.tolist())
@@ -85,8 +85,8 @@ def _versions_gone(before: list[dict], after: list[dict]) -> list[Path]:
 
 
 # ===================================================================== the processes of a pass
-def _part1(rank: int, size: int, job: Job, team) -> dict:
-    """Part 1 of a pass: every household, the loop's steps up to the last where households meet."""
+def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
+    """The shared phase of a pass: every household, the loop's steps up to the last where households meet."""
     import logging
     import sys
 
@@ -100,7 +100,7 @@ def _part1(rank: int, size: int, job: Job, team) -> dict:
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
         logger.propagate = False
-    project = Project.resume(inside["source"], where, part=True, skims=inside["versions"])
+    project = Project.resume(inside["source"], where, shared=True, skims=inside["versions"])
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
     project.skip._total = float(job.extra["skip_total"])
@@ -155,7 +155,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
         step = packages[name].steps[i]
         if step.kind != OD_MATRICES or (name, i) not in inside["od"]:
             continue
-        shares = [OdMatrices.load(Path(p) / "sums" / f"{step.target}.npz") for p in inside["parts"]]
+        shares = [OdMatrices.load(Path(p) / "sums" / f"{step.target}.npz") for p in inside["saves"]]
         project.keep_matrices(step, shares[0].added(shares[1:]))
     for name, i in inside["once"]:
         pkg = packages[name]
@@ -192,8 +192,8 @@ def _households(project) -> int:
 # ===================================================================== the hub
 @dataclass
 class Looped:
-    """What the passes leave for part 3: the loop's record, its final averages, the skim versions, the steps' rows
-    and the households skipped, which no part holds whole once the passes before the last are deleted."""
+    """What the passes leave for the combine phase: the loop's record, its final averages, the skim versions, the steps' rows
+    and the households skipped, which no phase holds whole once the passes before the last are deleted."""
 
     rows: list[dict] = field(default_factory=list)  # a row of log.loops per pass
     averages: dict[str, OdMatrices] = field(default_factory=dict)
@@ -201,7 +201,7 @@ class Looped:
     steps: list[pl.DataFrame] = field(default_factory=list)
     skipped: list[pl.DataFrame] = field(default_factory=list)  # the records of the households skipped
     skipped_ids: set[int] = field(default_factory=set)
-    passes: list[dict] = field(default_factory=list)  # for the report: seconds and peak of each part of each pass
+    passes: list[dict] = field(default_factory=list)  # for the report: seconds and peak of each phase of each pass
 
 
 def _frame(rows: list[dict]) -> pl.DataFrame:
@@ -215,7 +215,7 @@ def _csv(path: Path) -> pl.DataFrame | None:
 
 
 def _take(looped: Looped, saves: list[Path], steps: Path | None = None) -> None:
-    """Keep what the saves of a pass hold that no later part has (they are deleted when the next pass is whole): the
+    """Keep what the saves of a pass hold that no later phase has (they are deleted when the next pass is whole): the
     records of the households skipped and the rows of the steps run in them. `steps` is a folder to put the rows of
     several blocks together in, as the slowest block took them."""
     for p in saves:
@@ -233,18 +233,18 @@ def _take(looped: Looped, saves: list[Path], steps: Path | None = None) -> None:
 
 
 def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, saving: bool, say) -> Outcome:
-    """Run the plan's loop pass by pass in parts, then what is left of the run (core.blocks.run calls this when the
+    """Run the plan's loop pass by pass, then what is left of the run (core.blocks.run calls this when the
     plan has a loop that runs in blocks)."""
-    from .stage3 import finish
+    from .combine import finish
 
     lp = plan.loop
     assert lp is not None
     folder = Path(folder).resolve()
-    part1 = plan.steps_in(TOGETHER, "in")
+    shared_steps = plan.steps_in(SHARED, "in")
     inside = plan.steps_in(BLOCKS, "in")
     once = plan.steps_in(ONCE, "in")
     tail = plan.steps_in(BLOCKS, "after")
-    stop_in = lp.first + len(part1)  # part 1 of a pass runs the loop's steps before this position
+    stop_in = lp.first + len(shared_steps)  # the shared phase of a pass runs the loop's steps before this position
     od_in = {(s.package, s.index) for s in inside if s.why.startswith(OD_WHY)}
     job = replace(
         job,
@@ -252,29 +252,29 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         run_dir=str(folder),  # skim versions go to the run's own folder, as a run on one process writes them
         extra={**job.extra, "loop_first": lp.first},
     )
-    seconds: dict = {"before the loop": 0.0, "part 1": 0.0, "part 2": 0.0, "once a pass": 0.0, "part 3": 0.0}
+    seconds: dict = {"before the loop": 0.0, "shared": 0.0, "blocks": 0.0, "once a pass": 0.0, "combine": 0.0}
     peaks: dict = {}
     looped = Looped()
 
-    def keep(part: str, peak) -> None:
+    def keep(phase: str, peak) -> None:
         if peak is not None:
-            peaks[part] = max(peaks.get(part, 0), peak)
+            peaks[phase] = max(peaks.get(phase, 0), peak)
 
-    stage1 = folder / "stage1"
+    shared = folder / "shared"
     say("-> before the loop, together")
     t = time.perf_counter()
     with PeakWatch() as watch:
-        first = run_alone(job, _stage1)
+        first = run_alone(job, _shared)
     seconds["before the loop"] = round(time.perf_counter() - t, 1)
-    keep("part 1", watch.peak)
+    keep("shared", watch.peak)
     say(f"before the loop done in {seconds['before the loop']} s ({first['steps']} steps)")
-    _take(looped, [stage1])
+    _take(looped, [shared])
     job.extra.update(skip_total=first["skip_total"])
     looped.versions = first["versions"]
     looped.skipped_ids = set(first["skipped_ids"])
     shadow: Path | None = None
     msa: dict = {}
-    parts: list[Path] = []
+    saves: list[Path] = []
     results: list[dict] = []
     rows_last = 0
     done, k = False, 0
@@ -284,35 +284,37 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         pass_base = folder / "passes" / str(k)
         here = {"k": k, "loop": lp.name, "versions": looped.versions}
         record: dict = {"pass": k}
-        source, rows_last = stage1, 0
-        # ---- part 1
-        if part1:
-            say(f"-> pass {k}, part 1 together")
+        source, rows_last = shared, 0
+        # ---- the shared phase
+        if shared_steps:
+            say(f"-> pass {k}, shared")
             t = time.perf_counter()
-            dest = pass_base / "part1"
+            dest = pass_base / "shared_steps"
             inner = {**here, "removed": sorted(looped.skipped_ids), "source": str(source), "dest": str(dest)}
             with PeakWatch() as watch:
                 got = run_alone(
                     replace(job, extra={**job.extra, "inside": {**inner, "stop": stop_in, "shadow": shadow}}),
-                    _part1,
+                    _shared_pass,
                 )
             source = shadow = dest
-            record["part 1"] = (round(time.perf_counter() - t, 1), watch.peak)
-            seconds["part 1"] += record["part 1"][0]
-            keep("part 1", watch.peak)
-            say(f"pass {k}, part 1 done in {record['part 1'][0]} s")
+            record["shared"] = (round(time.perf_counter() - t, 1), watch.peak)
+            seconds["shared"] += record["shared"][0]
+            keep("shared", watch.peak)
+            say(f"pass {k}, shared done in {record['shared'][0]} s")
             looped.skipped_ids |= set(got["skipped_ids"])
             rows_last += got["rows"]
             _take(looped, [dest])
-        # ---- part 2
-        parts = [source]
+        # ---- the blocks phase
+        saves = [source]
         results = []
         if inside:
-            say(f"-> pass {k}, part 2 in blocks")
+            say(f"-> pass {k}, blocks")
             t = time.perf_counter()
             block = {
                 **here,
-                "removed": [] if part1 else sorted(looped.skipped_ids),  # part 1 took them out of what it saved
+                "removed": []
+                if shared_steps
+                else sorted(looped.skipped_ids),  # the shared phase took them out of what it saved
                 "source": str(source),
                 "per_block": False,
                 "stop": min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
@@ -329,22 +331,22 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                     say,
                     label=f"pass {k}, ",
                 )
-            parts = [block_folder(pass_base, r) / "save" for r in range(blocks)]
-            record["part 2"] = (round(time.perf_counter() - t, 1), watch.peak)
-            seconds["part 2"] += record["part 2"][0]
-            keep("part 2", record["part 2"][1])
+            saves = [block_folder(pass_base, r) / "save" for r in range(blocks)]
+            record["blocks"] = (round(time.perf_counter() - t, 1), watch.peak)
+            seconds["blocks"] += record["blocks"][0]
+            keep("blocks", record["blocks"][1])
             for r in results:
                 looped.skipped_ids |= set(r["skipped_ids"])
                 rows_last += r["rows"]
-            _take(looped, parts, pass_base / "steps")
+            _take(looped, saves, pass_base / "steps")
         # ---- once a pass, for the whole region
         say(f"-> pass {k}, once")
         t = time.perf_counter()
         inner = {
             **here,
-            "base": str(stage1),
+            "base": str(shared),
             "msa": msa,
-            "parts": [str(p) for p in parts] if inside else [],
+            "saves": [str(p) for p in saves] if inside else [],
             "od": od_in,
             "once": [(s.package, s.index) for s in once],
         }
@@ -372,17 +374,17 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         )
     looped.averages = {n: m.average for n, m in msa.items() if m.average is not None}
     last = folder / "passes" / str(k)
-    before = [stage1] + ([last / "part1"] if part1 else [])
-    # ---- the steps after the loop, in blocks again, from the last pass's parts
+    before = [shared] + ([last / "shared_steps"] if shared_steps else [])
+    # ---- the steps after the loop, in blocks again, from the last pass's saves
     if tail:
-        say("-> after the last pass, part 2 in blocks")
+        say("-> after the last pass, blocks")
         t = time.perf_counter()
-        source = last if inside else (last / "part1" if part1 else stage1)
+        source = last if inside else (last / "shared_steps" if shared_steps else shared)
         block = {
             "k": k,
             "loop": lp.name,
             "versions": looped.versions,
-            "removed": [] if (inside or part1) else sorted(looped.skipped_ids),
+            "removed": [] if (inside or shared_steps) else sorted(looped.skipped_ids),
             "source": str(source),
             "per_block": bool(inside),
             "stop": len(plan.steps),
@@ -401,22 +403,22 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                 say,
                 label="after the loop, ",
             )
-        seconds["part 2"] += round(time.perf_counter() - t, 1)
-        keep("part 2", watch.peak)
+        seconds["blocks"] += round(time.perf_counter() - t, 1)
+        keep("blocks", watch.peak)
         if inside:  # the tail blocks' logs carry on from the pass's blocks' logs: their rows are the tail's
             rows_last -= sum(r["rows"] for r in pass_results)
-        parts = [block_folder(folder / "tail", r) / "save" for r in range(blocks)]
+        saves = [block_folder(folder / "tail", r) / "save" for r in range(blocks)]
         for r in results:
             looped.skipped_ids |= set(r["skipped_ids"])
             rows_last += r["rows"]
-        _take(looped, parts, folder / "tail" / "steps")
-    # ---- part 3
-    say("-> part 3 whole region")
+        _take(looped, saves, folder / "tail" / "steps")
+    # ---- the combine phase
+    say("-> combine")
     t = time.perf_counter()
     with PeakWatch() as watch:
-        finish(folder, job, plan, first, results, saving, before=before, parts=parts, looped=looped)
-    seconds["part 3"] = round(time.perf_counter() - t, 1)
-    keep("part 3", watch.peak)
+        finish(folder, job, plan, first, results, saving, before=before, saves=saves, looped=looped)
+    seconds["combine"] = round(time.perf_counter() - t, 1)
+    keep("combine", watch.peak)
     seconds = {k_: round(v, 1) for k_, v in seconds.items()}
     looped.passes.append({"seconds": seconds})
     return Outcome(

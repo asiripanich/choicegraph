@@ -1,5 +1,5 @@
-"""A run in blocks (core.blocks): part 1 on every household together, part 2 in blocks that load their share of
-the save and leave, part 3 over the parts. The run is the run of one process, whatever the number of blocks."""
+"""A run in blocks (core.blocks): the shared phase on every household together, blocks that load their share of
+the save and leave, the combine phase over the blocks' saves. The run is the run of one process, whatever the number of blocks."""
 
 import re
 
@@ -23,19 +23,19 @@ def plan_of(project, **options):
 def test_a_project_with_no_meeting_step_loads_only_its_inputs_in_stage_1(tmp_path):
     plan = plan_of(city_project(tmp_path))
     assert not plan.problems and plan.split is not None
-    assert plan.in_stage(blocks.TOGETHER) == []
-    assert [str(s) for s in plan.in_stage(blocks.PUT_OFF)] == ["travel.note"]
+    assert plan.in_phase(blocks.SHARED) == []
+    assert [str(s) for s in plan.in_phase(blocks.COMBINE)] == ["travel.note"]
     said = "\n".join(plan.lines())
-    assert "only the inputs are loaded and saved" in said and "part 3 put off: travel.note" in said
+    assert "only the inputs are loaded and saved" in said and "combine: travel.note" in said
 
 
 def test_shadow_pricing_runs_in_stage_1_and_what_follows_in_blocks(tmp_path):
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     plan = plan_of(project)
     assert not plan.problems
-    assert [s.stage for s in plan.steps] == [blocks.TOGETHER, blocks.BLOCKS, blocks.BLOCKS]
+    assert [s.phase for s in plan.steps] == [blocks.SHARED, blocks.BLOCKS, blocks.BLOCKS]
     assert plan.steps[0].why == "shadow pricing" and str(plan.split) == "work.make_tours"
-    assert plan.notes == []  # part 1 makes no tours
+    assert plan.notes == []  # the shared phase makes no tours
 
 
 def test_every_step_meeting_means_one_piece(tmp_path):
@@ -43,20 +43,20 @@ def test_every_step_meeting_means_one_piece(tmp_path):
     assert plan.split is None and "one piece" in plan.lines()[0]
 
 
-def test_a_loop_runs_in_passes_of_parts(tmp_path):
+def test_a_loop_runs_in_passes(tmp_path):
     plan = plan_of(copy_loop(tmp_path / "city"))
     assert not plan.problems, plan.problems
     assert plan.loop is not None and plan.loop.name == "demand_supply"
-    stages = {str(s): s.stage for s in plan.steps}
-    assert stages == {
-        "travel.make_tours": blocks.TOGETHER,  # before the loop: once, in one process
+    phases = {str(s): s.phase for s in plan.steps}
+    assert phases == {
+        "travel.make_tours": blocks.SHARED,  # before the loop: once, in one process
         "travel.tour_mode": blocks.BLOCKS,
         "travel.od_matrices.demand": blocks.BLOCKS,
         "travel.assign": blocks.ONCE,  # writes skims: needs every block's trips
     }
     said = "\n".join(plan.lines())
     assert "before the loop: 1 steps together, once" in said
-    assert "part 1 together: 0 steps" in said and "part 2 in blocks: from travel.tour_mode to" in said
+    assert "shared: 0 steps" in said and "blocks: from travel.tour_mode to" in said
     assert "once a pass, after the blocks: travel.assign" in said
 
 
@@ -123,13 +123,13 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     mtc = projects.__path__[0] + "/mtc"
     plan = plan_of(mtc)
     assert not plan.problems, plan.problems
-    together = [str(s) for s in plan.in_stage(blocks.TOGETHER)]
+    together = [str(s) for s in plan.in_phase(blocks.SHARED)]
     assert together == [
         f"activitysim.{n}"
         for n in ("accessibility_peak", "accessibility_offpeak", "school_location", "workplace_location")
     ]
     assert str(plan.split) == "activitysim.auto_ownership"
-    assert [str(s) for s in plan.in_stage(blocks.PUT_OFF)] == ["activitysim.write_trip_matrices"]
+    assert [str(s) for s in plan.in_phase(blocks.COMBINE)] == ["activitysim.write_trip_matrices"]
     assert plan.notes == []
     # without shadow pricing only the two accessibility steps, which read and write zones, are run once
     text = tmp_path / "mtc"
@@ -143,7 +143,7 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
         )
     )
     plan = plan_of(text)
-    assert [str(s) for s in plan.in_stage(blocks.TOGETHER)] == [
+    assert [str(s) for s in plan.in_phase(blocks.SHARED)] == [
         "activitysim.accessibility_peak",
         "activitysim.accessibility_offpeak",
     ]
@@ -216,7 +216,7 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     many = load(tmp_path / "many")
     check_same_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert outcome.rows == one.log.count() > 1000
-    # the choices of each model, once: part 1's from part 1, the others' from the blocks
+    # the choices of each model, once: the shared phase's from the shared phase, the others' from the blocks
     for model in ("workplace_location", "commute_mode"):
         a, b = one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option")
         assert a.height == b.height and a.height > 0, model
@@ -226,7 +226,7 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     assert_frame_equal(prices, got)
     for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
         assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
-    assert not (tmp_path / "many" / "blocks").exists() and not (tmp_path / "many" / "stage1").exists()
+    assert not (tmp_path / "many" / "blocks").exists() and not (tmp_path / "many" / "shared").exists()
 
 
 # ------------------------------------------------------------------ the test city: sums and a step run once
@@ -246,7 +246,7 @@ def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
     )
     for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
         assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
-    # the step put off ran once, in part 3, and saw every household's trips
+    # the step put off ran once, in the combine phase, and saw every household's trips
     first = (tmp_path / "one" / "note.txt").read_text().split()
     got = (tmp_path / "many" / "note.txt").read_text().split()
     assert len(got) == 1 and float(got[0]) == pytest.approx(float(first[0]))
@@ -260,7 +260,7 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     project = city_project(tmp_path)
     assert main(["run", str(project), "--workers", "2", "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
-    assert "part 3 put off: travel.note" in said and "in 2 blocks, 2 at once" in said
+    assert "combine: travel.note" in said and "in 2 blocks, 2 at once" in said
     note = project / "runs" / "base" / "note.txt"
     assert note.exists() and len(note.read_text().split()) == 1
 
@@ -343,7 +343,7 @@ def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(
     assert any("zones.n_households works out from households" in p and "each block would add up" in p for p in problems)
 
 
-def test_a_part_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
+def test_a_phase_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
     from choicegraph.core.team import ALONE, Job, run_alone
     from choicegraph.data import DataError
 
@@ -361,7 +361,7 @@ def _answer(rank, size, job, team):
 def _fails(rank, size, job, team):
     from choicegraph.data import DataError
 
-    raise DataError("no work for this part")
+    raise DataError("no work for this block")
 
 
 @pytest.mark.slow
@@ -371,7 +371,7 @@ def test_a_run_with_a_loop_in_blocks_says_its_passes(tmp_path, capsys):
     project = copy_loop(tmp_path / "city")
     assert main(["run", str(project), "--blocks", "2", "--no-compile"]) == 0
     said = capsys.readouterr().out
-    assert "-> pass 1, part 2 in blocks" in said and "pass 1 done in" in said and "the demand has settled" in said
+    assert "-> pass 1, blocks" in said and "pass 1 done in" in said and "the demand has settled" in said
     assert "pass 1, block 2 of 2 done" in said and "in 2 blocks, 2 at once" not in said
 
 
@@ -381,16 +381,16 @@ def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
     project = city_project(tmp_path)
     assert main(["lint", str(project), "--blocks"]) == 0
     said = capsys.readouterr().out
-    assert "a run in blocks:" in said and "part 2 in blocks: from travel.make_tours on" in said
+    assert "a run in blocks:" in said and "blocks: from travel.make_tours on" in said
     lines = said.splitlines()
-    assert any(l.strip().startswith("part 3 put off") and "travel.note" in l for l in lines)
-    assert any(l.strip().startswith("part 2 in blocks") and "travel.tour_mode" in l for l in lines)
+    assert any(l.strip().startswith("combine") and "travel.note" in l for l in lines)
+    assert any(l.strip().startswith("blocks") and "travel.tour_mode" in l for l in lines)
     assert main(["lint", str(copy_loop(tmp_path / "loop")), "--blocks"]) == 0
     said = capsys.readouterr().out
     assert "loop 'demand_supply'" in said and "once a pass" in said
 
 
-# ------------------------------------------------------------------ the parts
+# ------------------------------------------------------------------ the phases
 def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_path):
     from choicegraph.core.merge import stack_files
 
@@ -434,11 +434,11 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
     from choicegraph.core.matrices import Cells, OdMatrices
     from choicegraph.core.team import BlockTeam, TeamError
 
-    team = BlockTeam(1, 3, tmp_path / "part", mp.get_context("spawn").Value("q", 5))
+    team = BlockTeam(1, 3, tmp_path / "block", mp.get_context("spawn").Value("q", 5))
     assert not team.alone and team.rank == 1 and team.size == 3
     m = OdMatrices("demand", np.array([1, 2]), {("car", "AM"): Cells(np.array([0], dtype=np.int32), np.array([1.0]))})
-    assert team.sum("od_matrices demand", m) is m  # its own share, and the share is on disk for part 3
-    assert OdMatrices.load(tmp_path / "part" / "sums" / "demand.npz").total() == 1.0
+    assert team.sum("od_matrices demand", m) is m  # its own share, and the share is on disk for the combine phase
+    assert OdMatrices.load(tmp_path / "block" / "sums" / "demand.npz").total() == 1.0
     assert team.once("step p.x", lambda: pytest.fail("a block runs nothing once")) is None
     assert team.add_skipped(2) == 7 and team.add_skipped(1) == 8
     with pytest.raises(TeamError, match="households meet in this step"):
@@ -472,7 +472,7 @@ def test_a_block_loads_its_share_of_a_saved_world_and_the_shares_are_the_world(t
     assert all(w.snapshot().raw("zones").height == shares[0].snapshot().raw("zones").height for w in shares)
 
 
-# ------------------------------------------------------------------ a loop in blocks: passes of parts
+# ------------------------------------------------------------------ a loop in blocks: passes
 WORK_LOCATION = """model: work_location
 unit: persons
 alternatives_from: zones
@@ -542,7 +542,7 @@ LOOP_RUN = """run:
 """
 
 
-def loop_with_part_1(tmp_path, method="ctramp"):
+def loop_with_shared_phase(tmp_path, method="ctramp"):
     """The test city's loop with a shadow priced work location first in it, and trip matrices and a note after it."""
     from blockdata import NOTE
 
@@ -592,7 +592,7 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
     )
     for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
         assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
-    for gone in ("stage1", "passes", "tail", "blocks"):
+    for gone in ("shared", "passes", "tail", "blocks"):
         assert not (tmp_path / "many" / gone).exists()
     # one saved skim version per pass the catalog keeps, inside the run's own folder
     assert all((tmp_path / "many" / v["folder"]).is_dir() for v in many.world.skim_catalog.version_records())
@@ -603,10 +603,10 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
 @pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 2)])
 def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
-    project = loop_with_part_1(tmp_path, method)
+    project = loop_with_shared_phase(tmp_path, method)
     plan = plan_of(project)
     assert not plan.problems, plan.problems
-    assert [str(s) for s in plan.steps_in(blocks.TOGETHER, "in")] == ["travel.work_location"]
+    assert [str(s) for s in plan.steps_in(blocks.SHARED, "in")] == ["travel.work_location"]
     assert [str(s) for s in plan.steps_in(blocks.BLOCKS, "after")] == ["travel.od_matrices.all_trips"]
     one = whole_run(project, tmp_path / "one")
     outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
