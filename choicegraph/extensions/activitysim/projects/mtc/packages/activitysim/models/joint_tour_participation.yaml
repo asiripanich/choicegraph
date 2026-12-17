@@ -4,7 +4,7 @@
 # never match its purposes, and the "child, more automobiles than workers" terms read adult.
 model: joint_tour_participation
 type: mnl
-unit: tour_participants
+unit: joint_tour_participants
 coefficients: joint_tour_participation.csv
 prepare:
   python: windows.participant_overlaps

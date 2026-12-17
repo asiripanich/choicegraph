@@ -119,21 +119,19 @@ the child's own: `inputs/` and the options' paths are relative to the child.
 
 ### What a run keeps
 
-`outputs:` in `project.yaml` names the tables a run writes, and their columns:
+A run's results, such as the tables other tools open, are written by steps of the run, so a
+run writes only what its `run:` lists. `outputs:` in `project.yaml` decides one thing, whether a
+saved run keeps the world and the choice log:
 
 ```yaml
 outputs:
-  tables:
-    tours: [person, tour_type, tour_mode, destination]   # its key, and these columns
-    trips: all                                           # every column but the derived ones
-  format: csv            # default: parquet
   saved_run: false       # default: true
 ```
 
-Each table goes to `results/tables/<name>.parquet` in the run's folder. A
-column may be an attribute, a link, a derived column or one a step made. `all` leaves out
-derived columns, because they are formulas over the others; name the ones you want. Lint
-reports a table or column that doesn't exist before anything runs.
+The tables are the step `use: activitysim.write_tables`, which an ActivitySim starter lists in
+its `outputs` stage. Its settings name a file of tables, in ActivitySim's names and column order
+(see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
+writes none, and one that replaces the file writes its own.
 
 A run's folder has two parts. `results/` is what you open in other tools and is always kept: summaries, the tables above, trip matrices, the road assignment, the record of each loop and the skipped households. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every result stays.
 
@@ -233,7 +231,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and `
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
-| `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../performance.md#less-memory-blocks) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here |
+| `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here |
 
 ```python
 from choicegraph.core.extensions import Kind

@@ -17,7 +17,7 @@ entities:
     links: {parent_tour: {to: tours}}
   trips:
     key: trip_id
-    attrs: [direction, trip_num, trip_count, depart]
+    attrs: [outbound, trip_num, trip_count, depart]
     links: {tour: {to: tours}}
 """
 
@@ -27,8 +27,8 @@ model: trip_scheduling
 unit: trips
 filter: >
   tour.tour_category != 'atwork'
-  and ((chooser.direction == 'out' and chooser.trip_num > 1)
-       or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
+  and ((chooser.outbound and chooser.trip_num > 1)
+       or (not chooser.outbound and chooser.trip_num < chooser.trip_count))
 prepare:
   derived:
     kind: "'any'"
@@ -50,7 +50,7 @@ def build(world, **_):
     world.link("tours.parent_tour", [2], [1])
     ids = [11, 12, 13, 14, 15, 21, 22, 31, 32]
     world.add("trips", pl.DataFrame({"trip_id": ids,
-        "direction": ["out", "out", "in", "in", "in", "out", "in", "out", "in"],
+        "outbound": [True, True, False, False, False, True, False, True, False],
         "trip_num": [1, 2, 1, 2, 3, 1, 1, 1, 1], "trip_count": [2, 2, 3, 3, 3, 1, 1, 1, 1],
         "depart": [None] * 9}))
     world.link("trips.tour", ids, [1, 1, 1, 1, 1, 2, 2, 3, 3])
@@ -125,9 +125,9 @@ def test_with_takes_first_hour_and_max_iterations(tmp_path):
 # relative mode: an offset from the trip before; the row depends on the half hours left
 RELATIVE = SPEC.replace("    kind: \"'any'\"", "    left: min(latest - earliest, 2)").replace(
     "probabilities:\n  table: probs.csv\n  match: [kind]",
-    'alternatives: ["0", "1", "2"]\nprobabilities:\n  table: rel.csv\n  match: [direction, left]',
+    'alternatives: ["0", "1", "2"]\nprobabilities:\n  table: rel.csv\n  match: [outbound, left]',
 )
-REL = "direction,left,0,1,2\nout,0,1,0,0\nout,1,0,1,0\nout,2,0,1,0\nin,0,1,0,0\nin,1,0,1,0\nin,2,0,0,1\n"
+REL = "outbound,left,0,1,2\nTrue,0,1,0,0\nTrue,1,0,1,0\nTrue,2,0,1,0\nFalse,0,1,0,0\nFalse,1,0,1,0\nFalse,2,0,0,1\n"
 
 
 def test_relative_mode_draws_how_long_after_the_trip_before(tmp_path):

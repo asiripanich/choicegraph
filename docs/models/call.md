@@ -279,7 +279,7 @@ $ choicegraph run --from runs/ck --out runs/rest
   are not in the tables. Save the checkpoint before the loop instead: the loop then runs
   from its start.
 - `finish(mode=None)` runs in the mode the checkpoint ran in. A checkpoint holds no
-  summaries or `outputs: tables:`; they are written when the resumed run is saved.
+  summaries; they are written when the resumed run is saved. A step that writes tables writes them when it runs.
 
 ### Checkpoints as the run goes
 

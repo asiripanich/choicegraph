@@ -17,20 +17,20 @@ models:
   school_location:
     description: >
       Each student's school zone (ActivitySim's school_location), using the tour mode
-      choice logsum of each zone. Sets the school_zone link. The step's
+      choice logsum of each zone. Sets the school_zone_id link. The step's
       with: {shadow_pricing: {method: ctramp | daysim | simulation, ...}} runs ActivitySim's
       shadow pricing against the spec's shadow_price block (see location.py).
     choosers: persons
     kind: location
-    link: school_zone
+    link: school_zone_id
   workplace_location:
     description: >
       Each worker's work zone (ActivitySim's workplace_location), using the tour mode
-      choice logsum of each zone. Sets the work_zone link. Shadow pricing as for
+      choice logsum of each zone. Sets the workplace_zone_id link. Shadow pricing as for
       school_location.
     choosers: persons
     kind: location
-    link: work_zone
+    link: workplace_zone_id
   auto_ownership:
     description: Number of cars each household owns (ActivitySim's auto_ownership_simulate).
     choosers: households
@@ -67,7 +67,7 @@ models:
       types: [work, school]
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: mandatory, number_of_participants: 1}
-      links: {destination: {work: work_zone, school: school_zone}}   # ActivitySim's tour destination
+      links: {destination: {work: workplace_zone_id, school: school_zone_id}}   # ActivitySim's tour destination
   mandatory_tour_scheduling:
     description: >
       Each mandatory tour's start and end hour (ActivitySim's mandatory_tour_scheduling),
@@ -84,26 +84,26 @@ models:
       (pure escort). ActivitySim's school_escorting, outbound stage, from
       prototype_mtc_extended. Households with a child to escort (households.child1, set by
       the escorting.participants step) choose one of escort_alts and the choice is linked
-      as households.escort_outbound.
+      as households.school_escorting_outbound.
     choosers: households
     filter: chooser.child1 > 0
-    link: escort_outbound
+    link: school_escorting_outbound
   school_escorting_inbound:
     description: >
       School escorting's inbound stage: the same choice for the trips home from school,
-      knowing the outbound choice (households.escort_outbound). Linked as
-      households.escort_inbound.
+      knowing the outbound choice (households.school_escorting_outbound). Linked as
+      households.school_escorting_inbound.
     choosers: households
     filter: chooser.child1 > 0
-    link: escort_inbound
+    link: school_escorting_inbound
   school_escorting_outbound_cond:
     description: >
       School escorting's last stage: the outbound choice again, now knowing the inbound
-      one, as ActivitySim does. Linked as households.escort_outbound_cond, the outbound
+      one, as ActivitySim does. Linked as households.school_escorting_outbound_cond, the outbound
       choice that escort tours are made from.
     choosers: households
     filter: chooser.child1 > 0
-    link: escort_outbound_cond
+    link: school_escorting_outbound_cond
   joint_tour_frequency:
     description: >
       Each household's fully joint tours (ActivitySim's joint_tour_frequency): an alternative
@@ -162,11 +162,11 @@ models:
   joint_tour_participation:
     description: >
       Who goes on each joint tour (ActivitySim's joint_tour_participation). Each member of the
-      tour's household whom its composition allows is a candidate (a tour_participants row);
+      tour's household whom its composition allows is a candidate (a joint_tour_participants row);
       tours whose party does not fit the composition draw again. The participants stay as
-      tour_participants rows for the run, numbered by person; the tour's person becomes
+      joint_tour_participants rows for the run, numbered by person; the tour's person becomes
       participant 1 and tours.participants links the tour to them.
-    choosers: tour_participants
+    choosers: joint_tour_participants
     kind: participation
     with: {participate: participate, max_iterations: 5000}
   joint_tour_destination:
@@ -347,8 +347,9 @@ models:
       makes: trips
       link: tour
       types: [out, in]
+      type_values: {out: true, in: false}   # trips.outbound
       add: 1
-      columns: {type: direction, type_num: trip_num, type_count: trip_count}
+      columns: {type: outbound, type_num: trip_num, type_count: trip_count}
       links:
         person: {out: person, in: person}
         origin: {out: origin, in: destination}
@@ -378,7 +379,7 @@ models:
     filter: chooser.trip_num < chooser.trip_count and not chooser.school_escort
     kind: stops
     link: destination
-    with: {round: trip_num, leg: [tour, direction], next: origin}
+    with: {round: trip_num, leg: [tour, outbound], next: origin}
   trip_scheduling:
     description: >
       The hour each trip leaves (ActivitySim's trip_scheduling). The first trip out leaves
@@ -394,8 +395,8 @@ models:
     choosers: trips
     filter: >
       tour.tour_category != 'atwork' and not chooser.school_escort
-      and ((chooser.direction == 'out' and chooser.trip_num > 1)
-           or (chooser.direction == 'in' and chooser.trip_num < chooser.trip_count))
+      and ((chooser.outbound and chooser.trip_num > 1)
+           or (not chooser.outbound and chooser.trip_num < chooser.trip_count))
     kind: departures
     as: depart
   trip_scheduling_choice:

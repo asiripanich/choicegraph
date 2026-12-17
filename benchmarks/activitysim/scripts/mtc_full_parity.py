@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-ENTITIES = ("households", "persons", "tours", "trips", "vehicles", "tour_participants")
+ENTITIES = ("households", "persons", "tours", "trips", "vehicles", "joint_tour_participants")
 
 
 def run(seed: int, out: Path, data: str, skims: str, method: str | None = None) -> None:
@@ -67,19 +67,12 @@ def asim_tables(d: Path) -> dict[str, pl.DataFrame]:
     r["vehicles"] = v.with_columns(
         body_type=parts.list.get(0), age=parts.list.get(1).cast(pl.Int64), fuel_type=parts.list.get(2)
     )
-    r["tour_participants"] = pl.read_csv(d / "final_joint_tour_participants.csv")
+    r["joint_tour_participants"] = pl.read_csv(d / "final_joint_tour_participants.csv")
     return r
 
 
 def our_tables(d: Path) -> dict[str, pl.DataFrame]:
     r = {t: pl.read_parquet(d / f"{t}.parquet") for t in ENTITIES}
-    r["households"] = r["households"].rename(
-        {
-            "escort_outbound": "school_escorting_outbound",
-            "escort_inbound": "school_escorting_inbound",
-            "escort_outbound_cond": "school_escorting_outbound_cond",
-        }
-    )
     r["tours"] = r["tours"].rename({"person": "person_id", "parent_tour": "parent_tour_id"})
     r["trips"] = r["trips"].rename({"tour": "tour_id", "person": "person_id"})
     r["vehicles"] = r["vehicles"].rename({"household": "household_id"})
@@ -210,7 +203,7 @@ def _joint(t):
         **per_household(j, "tour_type", hh, "joint "),
         **shares(j, "composition"),
         **means(j, ["number_of_participants"]),
-        "joint tour participants per household": len(t["tour_participants"]) / hh,
+        "joint tour participants per household": len(t["joint_tour_participants"]) / hh,
     }
 
 

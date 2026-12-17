@@ -12,7 +12,7 @@ entities:
   zones: {key: zone_id, attrs: [open]}
   trips:
     key: trip_id
-    attrs: [tour, direction, trip_num, trip_count, purpose, failed]
+    attrs: [tour, outbound, trip_num, trip_count, purpose, failed]
     links: {origin: {to: zones}, destination: {to: zones}}
 """
 
@@ -47,15 +47,15 @@ import polars as pl
 def build(world, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3, 4], "open": [True, True, True, True]}))
     # 40 tours from zone 1 to zone 4 and back, with two stops out and one back
-    ids, tour, direction, num, count = [], [], [], [], []
+    ids, tour, outbound, num, count = [], [], [], [], []
     for t in range(1, 41):
-        for d, n, c in (("out", 1, 3), ("out", 2, 3), ("out", 3, 3), ("in", 1, 2), ("in", 2, 2)):
+        for d, n, c in ((True, 1, 3), (True, 2, 3), (True, 3, 3), (False, 1, 2), (False, 2, 2)):
             ids.append(t * 10 + len([i for i in ids if i // 10 == t]))
-            tour.append(t); direction.append(d); num.append(n); count.append(c)
-    world.add("trips", pl.DataFrame({"trip_id": ids, "tour": tour, "direction": direction, "trip_num": num,
+            tour.append(t); outbound.append(d); num.append(n); count.append(c)
+    world.add("trips", pl.DataFrame({"trip_id": ids, "tour": tour, "outbound": outbound, "trip_num": num,
         "trip_count": count, "purpose": [None] * len(ids), "failed": [False] * len(ids)}))
-    origin = [1 if (d == "out" and n == 1) else 4 if (d == "in" and n == 1) else 1 for d, n in zip(direction, num)]
-    dest = [4 if (d == "out" and n == c) else 1 if (d == "in" and n == c) else 1 for d, n, c in zip(direction, num, count)]
+    origin = [1 if (d and n == 1) else 4 if (not d and n == 1) else 1 for d, n in zip(outbound, num)]
+    dest = [4 if (d and n == c) else 1 for d, n, c in zip(outbound, num, count)]
     world.link("trips.origin", ids, origin)
     world.link("trips.destination", ids, dest)
 """
@@ -66,7 +66,7 @@ STEPS = """
   - model: models/dest.yaml
     kind: activitysim.stops
     link: destination
-    with: {{round: trip_num, leg: [tour, direction], next: origin}}
+    with: {{round: trip_num, leg: [tour, outbound], next: origin}}
   - python: trips.trip_purpose_and_destination
     reads: [trips, log]
     writes: [trips, log]
@@ -91,7 +91,7 @@ def make(tmp_path, tries=8, steps=STEPS, seed=1):
 def run(proj):
     cg = choicegraph.open(proj)
     cg.simulate()
-    trips = cg.view("trips").sort("tour", pl.col("direction") != "out", "trip_num")
+    trips = cg.view("trips").sort("tour", ~pl.col("outbound"), "trip_num")
     return cg, trips
 
 
@@ -107,16 +107,16 @@ def test_legs_with_a_failed_stop_try_again_until_their_stops_find_zones(tmp_path
 def test_what_still_fails_is_dropped_and_its_leg_numbered_again(tmp_path):
     _, trips = run(make(tmp_path, tries=1))
     assert not trips["failed"].any()
-    per_leg = trips.group_by("tour", "direction").agg(n=pl.len(), count=pl.col("trip_count").first())
+    per_leg = trips.group_by("tour", "outbound").agg(n=pl.len(), count=pl.col("trip_count").first())
     assert (per_leg["n"] == per_leg["count"]).all()
     assert trips.height < 200  # a try and a retry leave some stops with no zone
-    for (_, direction), leg in trips.group_by("tour", "direction"):
+    for _, leg in trips.group_by("tour", "outbound"):
         assert leg.sort("trip_num")["trip_num"].to_list() == list(range(1, leg.height + 1))
     # each trip but the first out starts where the trip before it in the tour ended
     t = trips.with_columns(prev=pl.col("destination").shift(1).over("tour"))
-    rest = t.filter(~((pl.col("direction") == "out") & (pl.col("trip_num") == 1)))
+    rest = t.filter(~(pl.col("outbound") & (pl.col("trip_num") == 1)))
     assert (rest["origin"] == rest["prev"]).all()
-    assert (trips.filter((pl.col("direction") == "out") & (pl.col("trip_num") == 1))["origin"] == 1).all()
+    assert (trips.filter(pl.col("outbound") & (pl.col("trip_num") == 1))["origin"] == 1).all()
 
 
 def test_with_names_the_two_steps(tmp_path):

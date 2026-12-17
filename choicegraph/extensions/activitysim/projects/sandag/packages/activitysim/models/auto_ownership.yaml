@@ -3,7 +3,7 @@
 model: auto_ownership
 unit: households
 od:
-  orig: chooser.home_zone
+  orig: chooser.home_zone_id
 coefficients: auto_ownership.csv
 alternatives: [0, 1, 2, 3, 4]
 utilities:

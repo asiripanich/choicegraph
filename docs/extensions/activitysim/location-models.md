@@ -4,7 +4,7 @@
 
 A location model needs no kind of its own: it is a destination model in the
 project's spec, which the core already runs. The extension's definition says who
-chooses and which link the choice sets (`link: work_zone`); the project's spec gives
+chooses and which link the choice sets (`link: workplace_zone_id`); the project's spec gives
 the rest:
 
 ```yaml
@@ -151,7 +151,7 @@ averages them onto the households. Its settings, ActivitySim's
         households: models/proto_households.csv
         persons: models/proto_persons.csv
         tours: models/proto_tours.csv
-      origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+      origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
       destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
       columns:                         # households column: the step whose logsums it averages
         workplace_location_accessibility: {step: workplace_location}

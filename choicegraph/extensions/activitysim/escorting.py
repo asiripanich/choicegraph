@@ -105,7 +105,7 @@ def participants(ctx) -> None:
 
 # ---- escort bundles, pure escort tours and the school tours' times (escorting.tours) ----
 
-STAGES = (("outbound", "escort_outbound_cond"), ("inbound", "escort_inbound"))
+STAGES = (("outbound", "school_escorting_outbound_cond"), ("inbound", "school_escorting_inbound"))
 ESCORT_TYPES = ("ride_share", "pure_escort")  # odd chauf codes ride share, even pure escort
 TDD = "tdd_alts"  # the start-end alternatives the persons' time windows are over
 
@@ -375,7 +375,7 @@ def trips(ctx) -> None:
     if not b.height:
         return
     tours_now = ctx.table("tours")
-    home = ctx.table("households").select(pl.col(hkey).alias("household"), pl.col("home_zone").alias("_home"))
+    home = ctx.table("households").select(pl.col(hkey).alias("household"), pl.col("home_zone_id").alias("_home"))
     chauf = tours_now.select(
         pl.col(tkey).alias("chauffeur_tour"),
         pl.col("destination").alias("_work"),
@@ -398,22 +398,22 @@ def trips(ctx) -> None:
         maintain_order="left",
     ).filter(
         pl.col("school_escort_direction").is_null()
-        | ((pl.col("school_escort_direction") == "outbound") == (pl.col("direction") == "out"))
+        | ((pl.col("school_escort_direction") == "outbound") == pl.col("outbound"))
     )
     new = new.with_columns(
-        trip_num=pl.int_range(1, pl.len() + 1).over("tour", "direction"),
-        trip_count=pl.len().over("tour", "direction"),
+        trip_num=pl.int_range(1, pl.len() + 1).over("tour", "outbound"),
+        trip_count=pl.len().over("tour", "outbound"),
     )
     escorted = tours_now.select(pl.col(tkey).alias("tour"), "school_esc_outbound", "school_esc_inbound").filter(
         pl.col("school_esc_outbound").is_not_null() | pl.col("school_esc_inbound").is_not_null()
     )  # a trip of any other tour is not replaced
-    old = ctx.table("trips", small=True).select(rkey, "tour", "direction", "school_escort")  # as stored, three columns
+    old = ctx.table("trips", small=True).select(rkey, "tour", "outbound", "school_escort")  # as stored, three columns
     old = old.join(escorted, on="tour", how="inner")
     gone = old.filter(
         ~pl.col("school_escort").fill_null(False)
         & (
-            ((pl.col("direction") == "out") & pl.col("school_esc_outbound").is_not_null())
-            | ((pl.col("direction") == "in") & pl.col("school_esc_inbound").is_not_null())
+            (pl.col("outbound") & pl.col("school_esc_outbound").is_not_null())
+            | (~pl.col("outbound") & pl.col("school_esc_inbound").is_not_null())
         )
     )
     if gone.height:
@@ -423,11 +423,11 @@ def trips(ctx) -> None:
     ids = ctx.new_keys(
         "trips",
         new["tour"].to_numpy(),
-        np.where(new["direction"].to_numpy() == "in", half, 0) + new["trip_num"].to_numpy(),
+        np.where(new["outbound"].to_numpy(), 0, half) + new["trip_num"].to_numpy(),
     )
     rows = new.select(
         pl.Series(rkey, ids),
-        "direction",
+        "outbound",
         pl.col("trip_num").cast(pl.Int64),
         pl.col("trip_count").cast(pl.Int64),
         "purpose",
@@ -449,7 +449,7 @@ TRIP_SCHEMA = {
     "tour": pl.Int64,
     "person": pl.Int64,
     "bundle": pl.Int64,
-    "direction": pl.String,
+    "outbound": pl.Boolean,
     "purpose": pl.String,
     "origin": pl.Int64,
     "destination": pl.Int64,
@@ -460,7 +460,7 @@ TRIP_SCHEMA = {
 
 
 def _bundle_trips(r: dict, bkey: str) -> list[tuple]:
-    """The bundle's trips in travel order: (tour, person, bundle, direction, purpose, origin,
+    """The bundle's trips in travel order: (tour, person, bundle, outbound, purpose, origin,
     destination, depart, escort_participants, num_escortees)."""
     kids, schools, n = r["escortees"], r["school_destinations"], len(r["escortees"])
     out, home, ride = r["direction"] == "outbound", r["_home"], r["escort_type"] == "ride_share"
@@ -468,29 +468,29 @@ def _bundle_trips(r: dict, bkey: str) -> list[tuple]:
     made: list[tuple] = []
 
     def leg(tour, person, steps, origin):
-        # steps: (direction, purpose, destination, children in the car)
-        for direction, purpose, dest, car in steps:
+        # steps: (outbound, purpose, destination, children in the car)
+        for outbound, purpose, dest, car in steps:
             made.append(
-                (tour, person, r[bkey], direction, purpose, origin, dest, depart, "_".join(map(str, car)), len(car))
+                (tour, person, r[bkey], outbound, purpose, origin, dest, depart, "_".join(map(str, car)), len(car))
             )
             origin = dest
 
     if out:  # drop-off: to each school in turn, then (ride share) on to the mandatory tour
-        steps = [("out", "escort", schools[i], kids[i:]) for i in range(n)]
+        steps = [(True, "escort", schools[i], kids[i:]) for i in range(n)]
         if ride:
-            steps.append(("out", r["_purpose"], r["_work"], []))
+            steps.append((True, r["_purpose"], r["_work"], []))
         leg(r["chauffeur_tour"], r["chauffeur"], steps, home)
         for k in range(n):
-            mine = [("out", "school" if i == k else "escort", schools[i], kids[i:]) for i in range(k + 1)]
+            mine = [(True, "school" if i == k else "escort", schools[i], kids[i:]) for i in range(k + 1)]
             leg(r["school_tour_ids"][k], kids[k], mine, home)
     else:  # pick-up: from the mandatory tour (or home) to each school, then home
-        first = "in" if ride else "out"  # a pure escort chauffeur's first trip is the way out
-        steps = [(first if i == 0 else "in", "escort", schools[i], kids[:i]) for i in range(n)]
-        steps.append(("in", "home", home, kids))
+        first = not ride  # a pure escort chauffeur's first trip is the way out
+        steps = [(first if i == 0 else False, "escort", schools[i], kids[:i]) for i in range(n)]
+        steps.append((False, "home", home, kids))
         leg(r["chauffeur_tour"], r["chauffeur"], steps, r["_work"] if ride else home)
         for k in range(n):
             mine = [
-                ("in", "home" if i == n - 1 else "escort", home if i == n - 1 else schools[i + 1], kids[: i + 1])
+                (False, "home" if i == n - 1 else "escort", home if i == n - 1 else schools[i + 1], kids[: i + 1])
                 for i in range(k, n)
             ]
             leg(r["school_tour_ids"][k], kids[k], mine, schools[k])
@@ -500,7 +500,7 @@ def _bundle_trips(r: dict, bkey: str) -> list[tuple]:
 def _stop_frequency(ctx, tkey: str, tours_changed: pl.Series) -> None:
     """The escorted tours' stop_frequency again, from the trips they now have."""
     t = ctx.table("trips").filter(pl.col("tour").is_in(tours_changed.implode()))
-    n = t.group_by("tour").agg(o=(pl.col("direction") == "out").sum() - 1, i=(pl.col("direction") == "in").sum() - 1)
+    n = t.group_by("tour").agg(o=pl.col("outbound").sum() - 1, i=(~pl.col("outbound")).sum() - 1)
     upd = n.select(
         pl.col("tour").alias(tkey),
         stop_frequency=pl.format("{}out_{}in", "o", "i"),

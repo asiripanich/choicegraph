@@ -67,6 +67,7 @@ def test_starter_project_runs_activitysim_models_in_order():
         "od_matrices.trip_matrices",
         "write_trip_matrices",
         "trip_distances",
+        "write_tables",
     ]
 
 
@@ -80,7 +81,7 @@ def test_use_step_takes_the_extensions_definition():
     assert step.options["use"] == "activitysim.auto_ownership"
     assert step.options["as"] == "auto_ownership" and step.options["choosers"] == "households"
     work = steps["workplace_location"]
-    assert work.options["link"] == "work_zone" and work.target.endswith("workplace_location.yaml")
+    assert work.options["link"] == "workplace_zone_id" and work.target.endswith("workplace_location.yaml")
 
 
 def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():

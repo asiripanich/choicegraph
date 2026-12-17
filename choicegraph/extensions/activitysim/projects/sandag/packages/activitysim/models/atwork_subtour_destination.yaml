@@ -33,7 +33,7 @@ prepare:
     num_adults: person.household.num_adults
     income: person.household.income
     ebike_owner: person.household.ebike_owner
-    district27: person.household.home_zone.district27
+    district27: person.household.home_zone_id.district27
     owns_transponder: where(person.household.transponder_ownership == True, True, False)
     has_transit_pass: where(person.transit_pass_subsidy == True or person.transit_pass_ownership == True, True, False)
     free_parking_available: "False"

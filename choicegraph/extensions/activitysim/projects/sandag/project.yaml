@@ -13,7 +13,7 @@ inputs:                           # which file fills which table; adapters.py ho
     args: {data_dir: "{data_dir}", skim_store: "{skim_store}", zone_skims: "{zone_skims}", ignore_skims: "{ignore_skims}", pair_skims: "{pair_skims}"}
   households:
     file: "{data_dir}/households.csv"
-    rename: {hhid: household_id, persons: hhsize, hworkers: num_workers, veh: auto_ownership_input, mgra: home_zone, hinc: income, hht: HHT}
+    rename: {hhid: household_id, persons: hhsize, hworkers: num_workers, veh: auto_ownership_input, mgra: home_zone_id, hinc: income, hht: HHT}
     draw: {ebike_draw: {uniform: ebike}}   # annotate_households.csv gives a household an e-bike with one uniform draw
     python: adapters.py:select_households
     args: {households: "{households}"}

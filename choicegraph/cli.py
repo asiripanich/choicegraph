@@ -576,7 +576,8 @@ def cmd_run(args) -> int:
                 print(f"carry on with: choicegraph run --from {folder_out} --name NAME")
             else:
                 kept = ["the world and the choice log"] if project.outputs.saved_run else []
-                kept += [f"{len(project.outputs.tables)} tables"] if project.outputs.tables else []
+                written = len(list(Layout(folder_out).tables.glob("*.*"))) if Layout(folder_out).tables.exists() else 0
+                kept += [f"{written} tables"] if written else []
                 print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {folder_out}")
             saved.end("checkpoint" if args.until else "finished", peak=peak)
     except (SpecError, DataError, KeyError, ValueError) as exc:
@@ -649,6 +650,8 @@ def _route(args) -> int | None:
             f"stopped: {', '.join(others)} cannot go with {', '.join(flags)}: blocks run to the end and save their part"
         )
         return 1
+    if others and args.project:  # these run in one piece; still say the memory the run has
+        _say_memory(args, cli_memory)
     if others or not args.project:
         return None
     if args.blocks is not None and args.blocks < 1:
@@ -677,14 +680,34 @@ def _route(args) -> int | None:
                 )
             return None
         if budget.one_piece_gb(households) <= budget_gb:
-            if asked is not None:
-                print(
-                    f"memory: {budget_gb:.1f} GB asked for; {households:,} households fit in one piece "
-                    f"(about {budget.one_piece_gb(households):.1f} GB)",
-                    flush=True,
-                )
+            how = "asked for" if asked is not None else budget._default_how
+            print(
+                f"memory: {budget_gb:.1f} GB ({how}); {households:,} households fit in one piece "
+                f"(about {budget.one_piece_gb(households):.1f} GB)",
+                flush=True,
+            )
             return None
     return _run_in_blocks(args, budget_gb, asked is not None, households, workers)
+
+
+def _say_memory(args, cli_memory: float | None) -> None:
+    """The memory line for a run that goes in one piece whatever the budget (--until, --from, --checkpoint)."""
+    from .core import budget
+    from .core.project import ProjectDecl
+    from .data import DataError
+
+    try:
+        decl = ProjectDecl.load(args.project, flow=args.flow)
+        asked = cli_memory if cli_memory is not None else decl.memory_gb
+        gb = asked if asked is not None else budget.default_budget_gb()
+        if gb is None:
+            return
+        how = "asked for" if asked is not None else budget._default_how
+        households = budget.count_households(decl, _pairs(args.option, "--option"))
+    except (SpecError, DataError, OSError, KeyError, ValueError):
+        return
+    count = f"; {households:,} households" if households is not None else ""
+    print(f"memory: {gb:.1f} GB ({how}){count}; this run goes in one piece", flush=True)
 
 
 def _run_in_blocks(
@@ -1167,24 +1190,23 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--workers",
         metavar="N",
-        help="run N blocks of households at the same time (a number, or auto: what the memory budget picks), in "
-        "blocks even when one piece would fit. A block loads its share of the households, runs to the end, saves its "
-        "share and leaves, after the steps where households meet have run on all of them together. The skims are "
-        "shared, and the choices are the same as in one piece. Default: the memory budget decides",
+        help="run N blocks of households at the same time, for speed (a number, or auto: what the memory budget "
+        "picks). Part 1 (steps where households meet) runs on everyone together first. The choices are the same as "
+        "in one piece. Default: the memory budget decides",
     )
     r.add_argument(
         "--blocks",
         metavar="B",
         type=int,
         help="the number of blocks of households, instead of the one --memory (or --workers) picks; the peak memory "
-        "is set by the size of a block",
+        "is set by the size of a block. Rarely needed",
     )
     r.add_argument(
         "--memory",
-        metavar="GB",
-        help="the memory the run may use, in GB of its own (the skims, which every process shares, are not "
-        "counted); choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: project.yaml's memory:, else half of the machine's memory. --workers and --blocks override",
+        metavar="GB|PERCENT",
+        help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%), of its own (the skims, which every process shares, are not "
+        "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
+        "under it. Default: project.yaml's memory:, else the memory available at start less 10% of the machine's. --workers and --blocks override",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(

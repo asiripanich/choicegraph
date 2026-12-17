@@ -4,12 +4,12 @@ A trip's destination model reads where the trip starts, and an intermediate trip
 starts where the stop before it ended. So the kind chooses in rounds, in ascending
 order of the round column (trip_num): each round prepares that round's trips, runs
 the project's spec on them, and sets the next trip of the same leg (the same tour and
-direction, round + 1) to start at the chosen zone. The rounds work on one frame of the
+outbound, round + 1) to start at the chosen zone. The rounds work on one frame of the
 trips, so the table is built once, and the derived columns that read the origin are worked
 out again for each round's trips; the links (destination, and the next trip's origin) are
 written once, after the last round. The step's with: names the columns:
 
-    with: {round: trip_num, leg: [tour, direction], next: origin}
+    with: {round: trip_num, leg: [tour, outbound], next: origin}
 
 A trip with no zone available (every zone fails the spec's availability, or the
 sample draws none) fails, as in ActivitySim: it keeps its destination, the next trip

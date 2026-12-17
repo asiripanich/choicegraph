@@ -1,9 +1,9 @@
 """The memory budget of a run: how many blocks of households, and how many at once, fit in the memory the user gave.
 
-    memory: 16          in project.yaml, or `choicegraph run --memory 16`: GB of own memory for the run (the
-                        skims, which every process maps from the same files, are not counted)
+    memory: 16          in project.yaml, or `choicegraph run --memory 16`: GB of own memory for the run (or 16GB, or
+                        80% of the machine's memory); the skims, which every process maps from the same files, are not counted
 
-With no budget the run is given half of the machine's memory. `pick` prefers one piece when its estimate fits.
+With no budget the run is given the memory available when it starts, less a margin of 10% of the machine's memory. `pick` prefers one piece when its estimate fits.
 When it does not, it runs as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
 100,000 households in each block (each block pays a fixed cost to load its share and start its kernels); with no
 such pick it runs one block at a time, in the fewest blocks that fit. The same rule holds for a budget asked for
@@ -19,6 +19,7 @@ figure to put in `FIGURES` for this project.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -100,26 +101,91 @@ def machine_gb() -> float | None:
     return total
 
 
+MARGIN = 0.10  # the default budget leaves this share of the machine's memory free for the rest of the system
+_default_how = ""  # how the last default budget was worked out, for the line the run prints
+
+
+def available_gb() -> float | None:
+    """The memory free for new work right now, GB, as the OS reports it as available (page cache that can be
+    dropped counts), and within the container's limit when there is one. None when it cannot be read."""
+    try:  # Linux
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                free = int(line.split()[1]) * 1024 / 1e9
+                break
+        else:
+            free = None
+    except (OSError, ValueError, IndexError):
+        free = None
+    if free is not None:
+        for limit, used in (
+            ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current"),
+            ("/sys/fs/cgroup/memory/memory.limit_in_bytes", "/sys/fs/cgroup/memory/memory.usage_in_bytes"),
+        ):
+            try:
+                cap = Path(limit).read_text().strip()
+                if cap.isdigit() and int(cap) < 1 << 60:
+                    free = min(free, (int(cap) - int(Path(used).read_text().strip())) / 1e9)
+            except (OSError, ValueError):
+                continue
+        return max(free, 0.0)
+    import subprocess
+
+    try:  # macOS: free, file-backed (the cache that can be dropped) and purgeable pages; "inactive" holds app memory
+        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5, check=True).stdout
+        found = re.search(r"page size of (\d+) bytes", out)
+        if found is None:
+            return None
+        size = int(found.group(1))
+        pages = 0
+        for name in ("Pages free", "File-backed pages", "Pages purgeable"):
+            m = re.search(rf"{name}:\s+(\d+)", out)
+            pages += int(m.group(1)) if m else 0
+        return pages * size / 1e9
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return None
+
+
 def default_budget_gb() -> float | None:
-    """Half of the machine's memory: the other half is for the skims, the page cache, the other scenarios running
-    on the machine and the rest of the system."""
-    total = machine_gb()
-    return None if total is None else total / 2
+    """With no `memory:` and no `--memory`: the memory available now, less 10% of the machine's memory (the margin
+    is for the skims' file cache, the system and anything started after). Sets `_default_how` to say how."""
+    global _default_how
+    total, free = machine_gb(), available_gb()
+    if total is None or free is None:
+        return None
+    margin = MARGIN * total
+    gb = max(free - margin, 0.5)
+    _default_how = f"{free:.1f} GB available at start, less a 10% margin of {margin:.1f} GB on {total:.1f} GB"
+    return gb
 
 
 def parse_memory(value, where: str) -> float | None:
-    """`memory:` of project.yaml, or `--memory`: GB of own memory (a number above 0), or None."""
+    """`memory:` of project.yaml, or `--memory`, as GB of own memory: a number above 0 (`16`), `16GB`, or a percent
+    of the machine's memory (`80%`). None when not given."""
     if value is None:
         return None
+    bad = SpecError(
+        f"{where}: memory: is GB of memory for the run (16 or 16GB) or a percent of the machine's memory (80%), "
+        f"a number above 0, not {value!r}"
+    )
+    percent = False
     if isinstance(value, str):
+        text = value.strip().lower().replace(" ", "")
+        if text.endswith("%"):
+            percent, text = True, text[:-1]
+        elif text.endswith("gb"):
+            text = text[:-2]
         try:
-            value = float(value)
+            value = float(text)
         except ValueError:
-            raise SpecError(
-                f"{where}: memory: is GB of memory for the run, a number such as 16, not {value!r}"
-            ) from None
+            raise bad from None
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
-        raise SpecError(f"{where}: memory: is GB of memory for the run, a number above 0 such as 16, not {value!r}")
+        raise bad
+    if percent:
+        total = machine_gb()
+        if total is None:
+            raise SpecError(f"{where}: memory: {value:g}% needs the machine's memory, which cannot be read; give GB")
+        return total * value / 100
     return float(value)
 
 
@@ -164,7 +230,7 @@ class Pick:
 
     households: int
     budget_gb: float
-    given: bool  # the budget was asked for (--memory, memory:), not the default half of the machine
+    given: bool  # the budget was asked for (--memory, memory:), not the default from the available memory
     blocks: int | None  # None: one piece
     at_once: int = 1
     parts: dict[str, float] = field(default_factory=dict)  # estimated own memory of each part at its peak, GB
@@ -189,7 +255,7 @@ class Pick:
 
     def lines(self) -> list[str]:
         """What `run` and `lint --blocks` print before anything runs."""
-        where = "asked for" if self.given else "half of this machine's memory"
+        where = "asked for" if self.given else (_default_how or "available memory less 10%")
         head = f"memory: {self.budget_gb:.1f} GB ({where}); {self.households:,} households"
         if self.blocks is None:
             out = [head + f"; one piece, about {self.one_piece_gb:.1f} GB"]

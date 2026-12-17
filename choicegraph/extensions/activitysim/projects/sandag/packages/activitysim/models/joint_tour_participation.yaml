@@ -2,7 +2,7 @@
 # member of the household whose age fits the party). Parties that do not fit draw again.
 model: joint_tour_participation
 type: mnl
-unit: tour_participants
+unit: joint_tour_participants
 coefficients: joint_tour_participation.csv
 prepare:
   python: windows.participant_overlaps

@@ -27,7 +27,7 @@ steps:
   #       households: models/proto_households.csv
   #       persons: models/proto_persons.csv
   #       tours: models/proto_tours.csv
-  #     origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+  #     origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
   #     destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
   #     columns:
   #       workplace_location_accessibility: {step: workplace_location}
@@ -74,8 +74,8 @@ steps:
     description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
     reads:
       - persons.time_home_to_school            # the order: option below
-      - households.escort_outbound_cond
-      - households.escort_inbound
+      - households.school_escorting_outbound_cond
+      - households.school_escorting_inbound
       - tours.tour_type
       - tours.tour_num
       - tours.tour_category
@@ -132,12 +132,12 @@ steps:
     description: the school escort trips in place of the escorted half tours' trips
     reads:
       - escort_bundles
-      - households.home_zone
+      - households.home_zone_id
       - tours.tour_type
       - tours.school_escort_direction
       - tours.school_esc_outbound
       - tours.school_esc_inbound
-      - trips.direction
+      - trips.outbound
       - trips.school_escort
     writes: [trips, tours.stop_frequency]
   - use: activitysim.trip_purpose
@@ -204,3 +204,8 @@ steps:
         nonmotorized_distance:
           WALK: DISTWALK
           BIKE: DISTBIKE
+  # ActivitySim's write_tables: final_households, final_persons, ... in results/tables, once the loop has settled
+  # (final_tables.yaml is the starter's: ActivitySim's column names and order)
+  - use: activitysim.write_tables
+    description: ActivitySim's final tables, in its column names and order
+    with: {tables: final_tables.yaml, format: parquet}

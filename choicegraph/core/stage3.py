@@ -3,11 +3,11 @@
     merge         the tables, the log and the state of the parts stacked file by file (core.merge)
     sums          what each block added up for its own households: the trip matrices, added in block order
     once          the python steps that change nothing in the world, put off until now
-    results       the summaries and the tables outputs: names, from the columns they read
+    tables        the files the steps that write tables left in each block, one block after another
+    results       the summaries, from the columns they read
 
 No household table is held whole: the saved run is read with only the tables and columns that the
-summaries, the tables and the steps put off name (`needed`), and a table that outputs: keeps with all its
-columns is copied from the saved files in chunks.
+summaries and the steps put off name (`needed`).
 """
 
 from __future__ import annotations
@@ -21,21 +21,18 @@ import polars as pl
 from . import runs
 from .blocks import BLOCKS, PUT_OFF, Plan, block_folder, part1_folders
 from .decl import Declarations, OD_MATRICES
+from .extensions import find_step, joins_parts
 from .layout import Layout
 from .matrices import OdMatrices
 from .merge import merge, merge_skipped, merge_steps
-from .outputs import Outputs
 from .reasons import partitioned_entities
 from .store import World
 from .team import Job
 
 
-def needed(
-    decl: Declarations, packages: list[str], outputs: Outputs
-) -> tuple[dict[str, set[str] | None], frozenset[str]]:
-    """The tables and columns part 3 reads, and the tables it only copies. A summary names the columns it
-    reads (and, of a derived column, the columns that is worked out from); a python summary reads its tables
-    whole; outputs: names columns, or all (copied from the saved files, so those are only the other readers')."""
+def needed(decl: Declarations, packages: list[str]) -> dict[str, set[str] | None]:
+    """The tables and columns part 3 reads. A summary names the columns it reads (and, of a derived column, the
+    columns that is worked out from); a python summary reads its tables whole."""
     world = World(decl)
     want: dict[str, set[str] | None] = {}
 
@@ -68,15 +65,7 @@ def needed(
                     add(t, s.wanted(t))
             elif s.table in decl.entities:
                 add(s.table, set(s.columns()))
-    copied = []
-    for name, columns in outputs.tables.items():
-        if name not in decl.entities:
-            continue
-        if columns is None:
-            copied.append(name)
-        else:
-            add(name, set(columns))
-    return want, frozenset(copied)
+    return want
 
 
 def finish(
@@ -129,9 +118,9 @@ def finish(
         meta["saved_run"] = True  # until the project is loaded to work out its summaries
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
         base = folder
-        only, copied = needed(declarations, job.packages or decl.packages, outputs)
+        only = needed(declarations, job.packages or decl.packages)
     else:
-        base, only, copied = stage1, {}, frozenset()
+        base, only = stage1, {}
     project = Project.load(base, only=only, run_dir=run_dir)
     project.outputs = outputs
     if not saving:  # the first stage's save was a checkpoint: it has run nothing of what is left
@@ -155,7 +144,12 @@ def finish(
         pkg = loaded.packages[planned.package]
         project.run_once(pkg, pkg.steps[planned.index], job.mode)
     if saving:
-        project.write_results(folder, copied)
+        for planned in plan.in_stage(BLOCKS):
+            step = loaded.packages[planned.package].steps[planned.index]
+            joiner = find_step(step.options["use"]).join if joins_parts(step) else None  # type: ignore[union-attr]
+            if joiner is not None:
+                joiner(step.options["with"], parts, folder, partitioned_entities(declarations))
+        project.write_results(folder)
         meta["saved_run"] = outputs.saved_run
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
     peak = memory().peak

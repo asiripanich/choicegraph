@@ -32,35 +32,35 @@ BASE = {
 
 def trips(**kw):
     row = BASE | kw
-    # (tour, direction, purpose, origin, destination, depart, escort_participants, num_escortees)
+    # (tour, outbound, purpose, origin, destination, depart, escort_participants, num_escortees)
     return [(t[0], t[3], t[4], t[5], t[6], t[7], t[8], t[9]) for t in _bundle_trips(row, "bundle_id")]
 
 
 def test_ride_share_drop_off_ends_at_work_and_each_child_rides_to_its_school():
     assert trips(direction="outbound", escort_type="ride_share") == [
-        (50, "out", "escort", 1, 10, 8, "7_8", 2),
-        (50, "out", "escort", 10, 20, 8, "8", 1),
-        (50, "out", "work", 20, 30, 8, "", 0),
-        (70, "out", "school", 1, 10, 8, "7_8", 2),
-        (80, "out", "escort", 1, 10, 8, "7_8", 2),
-        (80, "out", "school", 10, 20, 8, "8", 1),
+        (50, True, "escort", 1, 10, 8, "7_8", 2),
+        (50, True, "escort", 10, 20, 8, "8", 1),
+        (50, True, "work", 20, 30, 8, "", 0),
+        (70, True, "school", 1, 10, 8, "7_8", 2),
+        (80, True, "escort", 1, 10, 8, "7_8", 2),
+        (80, True, "school", 10, 20, 8, "8", 1),
     ]
 
 
 def test_pure_escort_pick_up_goes_out_to_the_first_school_and_children_ride_home():
     assert trips(direction="inbound", escort_type="pure_escort") == [
-        (50, "out", "escort", 1, 10, 16, "", 0),
-        (50, "in", "escort", 10, 20, 16, "7", 1),
-        (50, "in", "home", 20, 1, 16, "7_8", 2),
-        (70, "in", "escort", 10, 20, 16, "7", 1),
-        (70, "in", "home", 20, 1, 16, "7_8", 2),
-        (80, "in", "home", 20, 1, 16, "7_8", 2),
+        (50, True, "escort", 1, 10, 16, "", 0),
+        (50, False, "escort", 10, 20, 16, "7", 1),
+        (50, False, "home", 20, 1, 16, "7_8", 2),
+        (70, False, "escort", 10, 20, 16, "7", 1),
+        (70, False, "home", 20, 1, 16, "7_8", 2),
+        (80, False, "home", 20, 1, 16, "7_8", 2),
     ]
 
 
 def test_ride_share_pick_up_starts_at_work():
     made = trips(direction="inbound", escort_type="ride_share")
-    assert made[0] == (50, "in", "escort", 30, 10, 16, "", 0)
+    assert made[0] == (50, False, "escort", 30, 10, 16, "", 0)
 
 
 @pytest.mark.slow
@@ -84,12 +84,10 @@ def test_mtc_households_with_children_get_escort_tours_and_trips(tmp_path):
     esc = trips.filter(pl.col("school_escort"))
     assert esc["bundle"].n_unique() == bundles.height
     # every tour's trips are numbered 1..count on each half
-    n = trips.group_by("tour", "direction").agg(pl.len(), pl.col("trip_num").max(), pl.col("trip_count").max())
+    n = trips.group_by("tour", "outbound").agg(pl.len(), pl.col("trip_num").max(), pl.col("trip_count").max())
     assert (n["len"] == n["trip_num"]).all() and (n["len"] == n["trip_count"]).all()
     # stop_frequency agrees with the trips, and escorted children travel by their chauffeur's mode
-    sf = trips.group_by("tour").agg(
-        o=(pl.col("direction") == "out").sum() - 1, i=(pl.col("direction") == "in").sum() - 1
-    )
+    sf = trips.group_by("tour").agg(o=pl.col("outbound").sum() - 1, i=(~pl.col("outbound")).sum() - 1)
     t = tours.join(sf, left_on="tour_id", right_on="tour", how="inner")
     assert (t["stop_frequency"] == t.select(pl.format("{}out_{}in", "o", "i"))[:, 0]).all()
     pure = tours.filter(pl.col("school_escort_direction").is_not_null())

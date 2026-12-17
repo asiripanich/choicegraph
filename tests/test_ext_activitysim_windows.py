@@ -51,7 +51,7 @@ def test_person_windows_count_the_joint_tours_a_person_goes_on():
     persons = pl.DataFrame({"person_id": [1, 2, 3]})
     tours = pl.DataFrame({"tour_id": [1, 9], "person": [1, 1], "start": [8, 10], "end": [17, 14]})
     participants = pl.DataFrame({"tour_participant_id": [1, 2], "tour": [9, 9], "person": [1, 2]})
-    c = ctx(persons, tours, tour_participants=participants)
+    c = ctx(persons, tours, joint_tour_participants=participants)
     assert person_windows(c, persons).rows() == [(1, 7), (2, 10), (3, 19)]  # 2: 14..23
     # of hours 7 to 12, person 1 is free at 7 and 8, and person 2 until 10
     free = person_free_periods(c, np.array([1, 2, 3]), 7, 12)

@@ -174,7 +174,7 @@ PROJECT = obj(
         "memory": described(
             {"type": "number", "exclusiveMinimum": 0},
             "GB of memory the run may use (its own; the shared skims are not counted): choicegraph picks how many "
-            "blocks of households to run, and how many at once, to stay under it; default: half of the machine's",
+            "blocks of households to run, and how many at once, to stay under it; default: the memory available at start less 10% of the machine's",
         ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},

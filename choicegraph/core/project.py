@@ -97,14 +97,14 @@ from .decl import (
 )
 from . import extends
 from .extends import Layer
-from .extensions import find_kind, find_step, package_roots
+from .extensions import find_kind, find_step, joins_parts, package_roots
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
 from .inputs import InputDecl, load_inputs, parse_inputs
 from .model_files import model_files, read_model_files
 from .log import LOOP_COLUMNS, ChoiceLog, choice_column
-from .outputs import Outputs, parse_outputs, parse_saved_run, write_tables
+from .outputs import Outputs, parse_outputs, parse_saved_run
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress, memory
 from .runplan import DEFAULT_FLOW, LoopEntry, PlanLoop, Ref, RunEntry, RunPlan, make_run_plan, parse_flows
@@ -158,7 +158,7 @@ class ProjectDecl:
     # each in turn. A saved run's config/ is one project with no parent.
     chain: list[Layer] = None  # type: ignore[assignment]  # set to [config] by __post_init__
     origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
-    memory_gb: float | None = None  # memory: the run's own memory in GB (core.budget), None: half of the machine's
+    memory_gb: float | None = None  # memory: the run's own memory in GB (core.budget), None: available memory less 10%
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
 
@@ -1233,7 +1233,9 @@ class Project:
         put off until every block has finished; any other runs on the block's own households."""
         c = ctx.contract
         assert c is not None
-        if c.skims:
+        if joins_parts(ctx.step):
+            self._run_python(ctx)  # on this block's households; part 3 joins what it wrote
+        elif c.skims:
             self._skims_once(ctx)
         elif not (c.written() or c.measures or c.log):
             self.team.once(f"step {ctx.package.name}.{ctx.step.label}", lambda: self._run_python(ctx))
@@ -1496,12 +1498,12 @@ class Project:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as results/summaries/<name>.csv, each step's time and memory as steps.csv,
-        and the tables outputs: names. With outputs: saved_run: false, the world and
+        and graph.html. With outputs: saved_run: false, the world and
         the choices are left out. Shadow prices always go in
         state/shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
-        final: False leaves out the summaries and the tables outputs: names, which a run split across
+        final: False leaves out the summaries, which a run split across
         the blocks' parts put together (core.merge).
         folder: left out, the run's own folder (run_dir: runs/<name> of the project).
         A finished run has the layout of core.layout (results/ and state/); a checkpoint, and a part of a
@@ -1568,7 +1570,7 @@ class Project:
             if result.shadow is not None:
                 where.shadow.mkdir(parents=True, exist_ok=True)
                 result.shadow.write_parquet(where.shadow / f"{model}.parquet")
-        if self._upto is not None or not final:  # a checkpoint: summaries and tables: need a finished run
+        if self._upto is not None or not final:  # a checkpoint: summaries need a finished run
             return folder
         if self.config_kept is None or self.config_kept.resolve() != folder.resolve():
             runs.write_config(self.decl, folder)
@@ -1576,12 +1578,9 @@ class Project:
         self.write_results(folder)
         return folder
 
-    def write_results(self, folder: Path, streamed: frozenset[str] = frozenset()) -> None:
-        """The tables outputs: names and the summaries (in results/), and graph.html (the run's step graph,
-        at the top, to open beside what `choicegraph status` says), from the run as it stands.
-        streamed: tables that are not loaded and are written straight from the saved run they were read from
-        (core.stage3)."""
-        write_tables(self, self.outputs, folder, streamed)
+    def write_results(self, folder: Path) -> None:
+        """The summaries (in results/) and graph.html (the run's step graph, at the top, to open beside what
+        `choicegraph status` says), from the run as it stands. The tables are a step's (core.outputs)."""
         from .graph import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")

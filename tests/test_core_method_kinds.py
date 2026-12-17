@@ -132,7 +132,7 @@ def test_vehicle_allocation_draws_errors_at_each_level(tmp_path):
 
 def test_joint_tour_parties_fit_when_retries_draw_new_errors(tmp_path):
     cg = run(eet(participation.make(tmp_path / "a")))
-    parts = cg.view("tour_participants").sort("participant_id")
+    parts = cg.view("joint_tour_participants").sort("participant_id")
     tours = cg.view("tours").sort("tour_id")
     persons = cg.view("persons").select(pl.col("person_id").alias("person"), "adult")
     by = (
@@ -153,7 +153,7 @@ def test_joint_tour_parties_fit_when_retries_draw_new_errors(tmp_path):
     log = cg.log.frame.filter(pl.col("model") == "joint_tour_participation")
     assert log.height == 3 + 2 + 2 + 3 and log["margin"].null_count() == 0 and (log["margin"] > 0).all()
     again = run(eet(participation.make(tmp_path / "b")))
-    assert parts.equals(again.view("tour_participants").sort("participant_id"))
+    assert parts.equals(again.view("joint_tour_participants").sort("participant_id"))
 
 
 def test_a_tour_at_a_full_lot_keeps_its_errors_and_takes_the_next_lot(tmp_path):

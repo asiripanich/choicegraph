@@ -4,11 +4,11 @@
 model: free_parking
 type: mnl
 unit: persons
-filter: chooser.work_zone >= 0          # ActivitySim: persons with a workplace zone
+filter: chooser.workplace_zone_id >= 0          # ActivitySim: persons with a workplace zone
 coefficients: free_parking.csv
 prepare:
   derived:
-    workplace_county_id: work_zone.county_id
+    workplace_county_id: workplace_zone_id.county_id
 alternatives: [free, pay]
 utilities:
 - p.coef_asc_san_francisco[alt] * (chooser.workplace_county_id == 1)

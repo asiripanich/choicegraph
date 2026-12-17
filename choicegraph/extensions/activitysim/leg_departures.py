@@ -27,7 +27,7 @@ from choicegraph.rng import StepStream, alt_keys, pick_with_errors
 from choicegraph.spec import SpecError
 
 COLUMN = "stop_time_duration"
-_KEPT = ("tour", "direction", "trip_num", "trip_count", "leg_duration")
+_KEPT = ("tour", "outbound", "trip_num", "trip_count", "leg_duration")
 
 
 def leg_departures(step, model, compiled):
@@ -97,7 +97,7 @@ def _trips(step, kept) -> pl.DataFrame:
         kept.select(
             pl.col(key).cast(pl.Int64).alias("trip_id"),
             pl.col("tour").cast(pl.Int64),
-            (pl.col("direction") == "out").alias("outbound"),
+            pl.col("outbound"),
             pl.col("trip_num").cast(pl.Int64),
             pl.col("trip_count").cast(pl.Int64),
             pl.col("leg_duration").cast(pl.Int64),
@@ -200,7 +200,7 @@ def _departs(trips, stops) -> np.ndarray:
 
 def reads(model, options) -> dict[str, list[str]]:
     """The tours' hours and the trips' order, for the graph."""
-    return {"tours": ["start", "end"], "trips": ["tour", "direction", "trip_num", "trip_count"]}
+    return {"tours": ["start", "end"], "trips": ["tour", "outbound", "trip_num", "trip_count"]}
 
 
 KIND = Kind(run=leg_departures, reads=reads)

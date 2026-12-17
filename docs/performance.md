@@ -38,7 +38,10 @@ than of a full region.
 :width: 100%
 ```
 
+(many-cores-workers)=
 ### Many cores: `--workers`
+
+The options and how they fit together are on [Workers, memory and chunks](workers-memory-chunks.md).
 
 Threads help only the compiled kernels (1.85x on 4 cores on the MTC region, 50,000 households). The rest of
 a run is NumPy, Polars and Python that runs one call at a time, so threads stop near 1.6x however many cores
@@ -83,6 +86,7 @@ A project whose every step has households meet cannot be split, so `--workers` r
 world, such as the trip matrices file, runs once in part 3. In a [demand and supply loop](models/loops.md) each pass
 runs the three parts again (see below). `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
 
+(less-memory-say-how-much-you-have)=
 ### Less memory: say how much you have
 
 A run's peak memory grows with the number of households, because every step holds its tables. Tell choicegraph how
@@ -90,10 +94,10 @@ much memory the run may use and it works out how to stay under it:
 
 ```yaml
 # project.yaml
-memory: 16          # GB of the run's own memory; the skims, which every process shares, are not counted
+memory: 16          # GB of the run's own memory (16, 16GB, or a percent of the machine's: 80%); the skims, which every process shares, are not counted
 ```
 
-or `choicegraph run PROJECT --memory 16`. With neither, the run is given half of the machine's memory. If the whole
+or `choicegraph run PROJECT --memory 16` (also `16GB` or `80%`). With neither, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's memory; the run prints the figure and how it was worked out. If the whole
 run fits in one process it runs in one piece, as always. If it does not, the households are divided into blocks and
 only a few blocks are alive at a time, so the peak is set by the size of a block and not by the size of the region.
 A run has three parts:

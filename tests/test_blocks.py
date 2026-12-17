@@ -1,6 +1,8 @@
 """A run in blocks (core.blocks): part 1 on every household together, part 2 in blocks that load their share of
 the save and leave, part 3 over the parts. The run is the run of one process, whatever the number of blocks."""
 
+import re
+
 import numpy as np
 import polars as pl
 import pytest
@@ -177,7 +179,7 @@ import polars as pl
 
 
 def make_tours(step):
-    p = step.table("persons").filter(pl.col("work_zone").is_not_null())
+    p = step.table("persons").filter(pl.col("workplace_zone_id").is_not_null())
     keys = step.new_keys("tours", p["person_id"])
     am = step.draw("period", p["person_id"]) < 0.6
     step.world.add("tours", pl.DataFrame({"tour_id": keys, "period": np.where(am, "AM", "IP")}))
@@ -590,6 +592,12 @@ def loop_with_part_1(tmp_path, method="ctramp"):
 
     project = copy_loop(tmp_path / "city")
     travel = project / "packages" / "travel"
+    for f in [
+        project / "data.py",
+        *travel.glob("*.py"),
+        *travel.glob("*.yaml"),
+    ]:  # the extension's link is persons.workplace_zone_id
+        f.write_text(re.sub(r"\bwork_zone\b", "workplace_zone_id", f.read_text()))
     (travel / "package.yaml").write_text(LOOP_WITH_PART_1 % {"method": method})
     run = project / "project.yaml"
     head = run.read_text().split("run:")[0]

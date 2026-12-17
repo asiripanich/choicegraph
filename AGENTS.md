@@ -68,6 +68,7 @@ from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared onl
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package lists one with
 `use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads and writes come from its settings.
+Tables a run writes for other tools are one such step, `use: activitysim.write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and part 3 joins its files.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
@@ -146,7 +147,7 @@ These were decided by the project owner. Don't change them without being asked.
   `World._rows` or `Snapshot.table` into arithmetic. A model step is given only the columns
   describe lists for it, so a kind that reads a column by name declares it in its `reads`.
 - **Link names are nouns named after the target:** `person`, `household`,
-  `home_zone`, `work_zone`; plurals for many (`participants`).
+  `home_zone_id`, `workplace_zone_id` (the activitysim extension names a link as ActivitySim names the column, `_id` and all); plurals for many (`participants`).
 - **Extensions define their models; projects own specs, coefficients, preprocessors
   and the step list.** An extension's `models.yaml` says who chooses, where the
   choice goes and which kind runs it; a project's step `use:`s a model and gives
@@ -184,7 +185,7 @@ merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default
-half of the machine's) is the budget, and `core/budget.py` picks (`cli._route`): one piece when its estimate fits, else the
+the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`cli._route`): one piece when its estimate fits, else the
 fewest blocks that fit, then K up while K blocks fit, counting part 1 and part 3 too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each part's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In

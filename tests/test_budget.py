@@ -15,16 +15,32 @@ def test_memory_is_gb_of_a_number(value, want):
     assert budget.parse_memory(value, "project.yaml") == want
 
 
-@pytest.mark.parametrize("value", [0, -4, "lots", True, [16]])
+def test_memory_may_be_gb_with_a_unit_or_a_percent_of_the_machine():
+    total = budget.machine_gb()
+    assert budget.parse_memory("16GB", "x") == 16.0
+    assert budget.parse_memory("8 gb", "x") == 8.0
+    assert budget.parse_memory("80%", "x") == pytest.approx(total * 0.8)
+
+
+@pytest.mark.parametrize("value", [0, -4, "lots", True, [16], "0%", "-5%", "%"])
 def test_memory_must_be_a_number_above_zero(value):
     with pytest.raises(SpecError, match="memory: is GB of memory"):
         budget.parse_memory(value, "project.yaml")
 
 
-def test_the_machine_has_memory_and_the_default_is_half_of_it():
+def test_the_machine_has_memory_and_the_default_is_available_less_ten_percent(monkeypatch):
     total = budget.machine_gb()
     assert total is not None and total > 0
-    assert budget.default_budget_gb() == pytest.approx(total / 2)
+    monkeypatch.setattr(budget, "available_gb", lambda: total * 0.6)
+    assert budget.default_budget_gb() == pytest.approx(total * 0.5)
+    assert "10% margin" in budget._default_how
+    monkeypatch.setattr(budget, "available_gb", lambda: 0.0)
+    assert budget.default_budget_gb() == 0.5  # never below a floor
+
+
+def test_available_memory_is_read_from_the_os():
+    free = budget.available_gb()
+    assert free is None or 0 <= free <= budget.machine_gb() + 1e-6
 
 
 # ------------------------------------------------------------------ the pick
@@ -187,18 +203,21 @@ def test_memory_picks_the_blocks_and_the_report_follows_the_run(tmp_path, monkey
     assert "peak memory by part (real, estimated)" in said and "busiest block took" in said
 
 
-def test_blocks_given_override_the_pick_and_the_budget_is_default_half_the_machine(tmp_path, monkeypatch, capsys):
+def test_blocks_given_override_the_pick_and_the_budget_is_default_available_less_a_margin(
+    tmp_path, monkeypatch, capsys
+):
     from choicegraph.cli import main
 
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
     monkeypatch.setattr(budget, "default_budget_gb", lambda: 16.0)
+    monkeypatch.setattr(budget, "_default_how", "")
     asked = fake_blocks(monkeypatch)
     assert main(["run", str(project), "--blocks", "3", "--workers", "2", "--no-compile", "-q"]) == 0
     assert asked == [(3, 2)]
-    assert main(["run", str(project), "--no-compile", "-q"]) == 0  # no flags: half the machine's memory
+    assert main(["run", str(project), "--no-compile", "-q"]) == 0  # no flags: the default budget
     said = capsys.readouterr().out
-    assert len(asked) == 2 and asked[1][0] > 1 and "half of this machine's memory" in said
+    assert len(asked) == 2 and asked[1][0] > 1 and "available memory less 10%" in said
 
 
 def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_one_piece(
@@ -213,7 +232,7 @@ def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_
     asked = fake_blocks(monkeypatch)
     assert main(["run", str(project), "--no-compile", "-q", "--no-save"]) == 0
     said = capsys.readouterr().out
-    assert asked == [] and "memory: 8.0 GB asked for; 3,000 households fit in one piece" in said
+    assert asked == [] and "memory: 8.0 GB (asked for); 3,000 households fit in one piece" in said
 
 
 def test_a_budget_that_cannot_be_read_or_that_goes_with_a_checkpoint_stops_the_command(tmp_path, capsys):
@@ -318,3 +337,37 @@ def test_a_budget_that_asks_for_blocks_runs_them_for_real_and_reports_the_peaks(
     assert "in 2 blocks, 1 at once" in said
     assert "peak memory by part (real, estimated): part 1" in said and "the peak," in said
     assert (project / "runs" / "base" / "note.txt").exists()
+
+
+VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               100000.
+Pages active:                             500000.
+Pages inactive:                           800000.
+Pages speculative:                         10000.
+Pages purgeable:                           20000.
+File-backed pages:                        300000.
+"""
+
+
+def test_macos_available_is_free_file_backed_and_purgeable_not_inactive(monkeypatch):
+    import subprocess
+
+    real_read = budget.Path.read_text
+
+    def no_meminfo(self, *a, **k):
+        if str(self) == "/proc/meminfo":
+            raise OSError
+        return real_read(self, *a, **k)
+
+    monkeypatch.setattr(budget.Path, "read_text", no_meminfo)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=VM_STAT, stderr=""))
+    assert budget.available_gb() == pytest.approx((100000 + 300000 + 20000) * 16384 / 1e9)
+
+
+def test_a_run_that_stops_at_a_step_still_says_its_memory(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
+    main(["run", str(project), "--no-compile", "-q", "--until", "travel", "--out", str(tmp_path / "o")])
+    assert "memory: " in capsys.readouterr().out

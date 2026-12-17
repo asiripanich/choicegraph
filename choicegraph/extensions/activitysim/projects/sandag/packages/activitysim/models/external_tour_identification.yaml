@@ -10,8 +10,8 @@ prepare:
   derived:
     income: person.household.income
     auto_ownership: person.household.auto_ownership
-    dist_to_external_zone: person.household.home_zone.dist_to_external_zone
-    nearest_external_nonwork: person.household.home_zone.closest_external_zone.external_nonwork
+    dist_to_external_zone: person.household.home_zone_id.dist_to_external_zone
+    nearest_external_nonwork: person.household.home_zone_id.closest_external_zone.external_nonwork
 alternatives: [external, internal]
 keys:
   tour_type: {from: chooser.tour_type, values: [escort, shopping, othmaint, eatout, social, othdiscr]}

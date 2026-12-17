@@ -39,32 +39,32 @@ prepare:
     work_location_chauf2: chauf2.workplace_zone_id
     mandatory_location_chauf1: where(ptype_chauf1 == 3, school_location_chauf1, work_location_chauf1)
     mandatory_location_chauf2: where(ptype_chauf2 == 3, school_location_chauf1, work_location_chauf2)
-    time_home_to_school1: where(school_location_child1 > 0, skim('HOV2_M_TIME', 'AM', home_zone, school_location_child1),
+    time_home_to_school1: where(school_location_child1 > 0, skim('HOV2_M_TIME', 'AM', home_zone_id, school_location_child1),
       0)
-    time_home_to_school2: where(school_location_child2 > 0, skim('HOV2_M_TIME', 'AM', home_zone, school_location_child2),
+    time_home_to_school2: where(school_location_child2 > 0, skim('HOV2_M_TIME', 'AM', home_zone_id, school_location_child2),
       0)
-    time_home_to_school3: where(school_location_child3 > 0, skim('HOV2_M_TIME', 'AM', home_zone, school_location_child3),
+    time_home_to_school3: where(school_location_child3 > 0, skim('HOV2_M_TIME', 'AM', home_zone_id, school_location_child3),
       0)
-    time_school_to_home1: where(school_location_child1 > 0, skim('HOV2_M_TIME', 'AM', school_location_child1, home_zone),
+    time_school_to_home1: where(school_location_child1 > 0, skim('HOV2_M_TIME', 'AM', school_location_child1, home_zone_id),
       0)
-    time_school_to_home2: where(school_location_child2 > 0, skim('HOV2_M_TIME', 'AM', school_location_child2, home_zone),
+    time_school_to_home2: where(school_location_child2 > 0, skim('HOV2_M_TIME', 'AM', school_location_child2, home_zone_id),
       0)
-    time_school_to_home3: where(school_location_child3 > 0, skim('HOV2_M_TIME', 'AM', school_location_child3, home_zone),
+    time_school_to_home3: where(school_location_child3 > 0, skim('HOV2_M_TIME', 'AM', school_location_child3, home_zone_id),
       0)
-    dist_home_to_school1: where(school_location_child1 > 0, skim('HOV2_M_DIST', 'AM', home_zone, school_location_child1),
+    dist_home_to_school1: where(school_location_child1 > 0, skim('HOV2_M_DIST', 'AM', home_zone_id, school_location_child1),
       0)
-    dist_home_to_school2: where(school_location_child2 > 0, skim('HOV2_M_DIST', 'AM', home_zone, school_location_child2),
+    dist_home_to_school2: where(school_location_child2 > 0, skim('HOV2_M_DIST', 'AM', home_zone_id, school_location_child2),
       0)
-    dist_home_to_school3: where(school_location_child3 > 0, skim('HOV2_M_DIST', 'AM', home_zone, school_location_child3),
+    dist_home_to_school3: where(school_location_child3 > 0, skim('HOV2_M_DIST', 'AM', home_zone_id, school_location_child3),
       0)
     time_home_to_mand1: |-
-      where(mandatory_location_chauf1 > 0, skim('HOV2_M_TIME', 'AM', home_zone, mandatory_location_chauf1), 0)
+      where(mandatory_location_chauf1 > 0, skim('HOV2_M_TIME', 'AM', home_zone_id, mandatory_location_chauf1), 0)
     time_home_to_mand2: |-
-      where(mandatory_location_chauf2 > 0, skim('HOV2_M_TIME', 'AM', home_zone, mandatory_location_chauf2), 0)
+      where(mandatory_location_chauf2 > 0, skim('HOV2_M_TIME', 'AM', home_zone_id, mandatory_location_chauf2), 0)
     dist_home_to_mand1: |-
-      where(mandatory_location_chauf1 > 0, skim('HOV2_M_DIST', 'AM', home_zone, mandatory_location_chauf1), 0)
+      where(mandatory_location_chauf1 > 0, skim('HOV2_M_DIST', 'AM', home_zone_id, mandatory_location_chauf1), 0)
     dist_home_to_mand2: |-
-      where(mandatory_location_chauf2 > 0, skim('HOV2_M_DIST', 'AM', home_zone, mandatory_location_chauf2), 0)
+      where(mandatory_location_chauf2 > 0, skim('HOV2_M_DIST', 'AM', home_zone_id, mandatory_location_chauf2), 0)
     dist_school1_to_mand1: |-
       where(where(school_location_child1 > 0, True, False) and where(mandatory_location_chauf1 > 0, True, False), skim('HOV2_M_TIME', 'AM', school_location_child1, mandatory_location_chauf1), 0)
     dist_school1_to_mand2: |-
@@ -166,11 +166,11 @@ prepare:
     avail_child3_then_child2: where(return_min_taking_child3 < pref_depart_time_school2 * 30, True, False)
     avail_multiple_bundles: |-
       ((((avail_child1_then_child2 or avail_child2_then_child1) or avail_child1_then_child3) or avail_child3_then_child1) or avail_child2_then_child3) or avail_child3_then_child2
-    bundle1_inbound: escort_inbound.bundle1
-    bundle2_inbound: escort_inbound.bundle2
-    bundle3_inbound: escort_inbound.bundle3
-    nbund1_inbound: escort_inbound.nbund1
-    nbund2_inbound: escort_inbound.nbund2
+    bundle1_inbound: school_escorting_inbound.bundle1
+    bundle2_inbound: school_escorting_inbound.bundle2
+    bundle3_inbound: school_escorting_inbound.bundle3
+    nbund1_inbound: school_escorting_inbound.nbund1
+    nbund2_inbound: school_escorting_inbound.nbund2
 alternatives:
 - alt
 utilities:

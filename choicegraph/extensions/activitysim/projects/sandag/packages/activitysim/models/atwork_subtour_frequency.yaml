@@ -25,8 +25,8 @@ prepare:
     num_joint_maint_shop_eat: person.num_joint_maint_shop_eat
     work_zone_area_type: person.work_zone_area_type
     # the home zone's accessibility, though ABM3 names these terms after the work zone
-    auOpRetail: person.household.home_zone.auOpRetail
-    nmRetail: person.household.home_zone.nmRetail
+    auOpRetail: person.household.home_zone_id.auOpRetail
+    nmRetail: person.household.home_zone_id.nmRetail
 alternatives: [no_subtours, eat, business1, maint, business2, eat_business]
 utilities:
   - p.asc[alt]

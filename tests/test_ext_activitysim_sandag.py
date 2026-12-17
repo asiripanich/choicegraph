@@ -74,6 +74,7 @@ def test_trip_matrices_name_ABM3s_files_and_tables():
     assert sorted(written) == sorted(classes)  # each class once
 
     trips = yaml.safe_load((packages / "sandag" / "entities.yaml").read_text())["entities"]["trips"]["derived"]
+    trips = {**trips, "outbound": None}  # stored by the activitysim extension, not derived
     for name, c in classes.items():
         assert "where" not in c or c["where"] in trips, name
     for shared, occupancy in (("SHARED2", 2.0), ("SHARED3", 3.33)):  # ABM3's OCC_SHARED2 and OCC_SHARED3

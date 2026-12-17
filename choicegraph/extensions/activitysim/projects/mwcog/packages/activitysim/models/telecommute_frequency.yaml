@@ -2,7 +2,7 @@ model: telecommute_frequency
 type: mnl
 unit: persons
 # ActivitySim picks persons with a work zone, after work from home clears it for those who work at home.
-filter: chooser.work_zone >= 0 and not chooser.work_from_home
+filter: chooser.workplace_zone_id >= 0 and not chooser.work_from_home
 coefficients: telecommute_frequency.csv
 alternatives: [No_Telecommute, 1_day_week, 2_3_days_week, 4_days_week]
 utilities:

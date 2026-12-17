@@ -11,7 +11,7 @@ utilities:
 - p.coef_pt[alt] * (chooser.pemploy == 2)
 - p.coef_un[alt] * (chooser.ptype == 3)
 - p.coef_tr_hh_emp[alt] * orig.trPkTotal
-- p.coef_tr_emp_hh[alt] * work_zone.trPkHH
+- p.coef_tr_emp_hh[alt] * workplace_zone_id.trPkHH
 - p.coef_pkcost[alt] * chooser.exp_daily_work
 - p.coef_hhinc_less_15[alt] * (household.income < 15000)
 - p.coef_hhinc_100_200[alt] * (100000 <= household.income <= 199999)

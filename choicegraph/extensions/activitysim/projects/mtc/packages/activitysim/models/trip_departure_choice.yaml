@@ -15,7 +15,8 @@ coefficients: trip_departure_choice.csv
 prepare:
   derived:
     # the hours trip_scheduling_choice gave the trip's leg, which the kind reads
-    leg_duration: where(direction == 'out', tour.outbound_duration, tour.inbound_duration)
+    leg_duration: where(outbound, tour.outbound_duration, tour.inbound_duration)
+    direction: where(outbound, 'out', 'in')   # the index of ARC's coefficients
     outbound_duration: tour.outbound_duration
     tripFFT: skim('SOV_TIME', 'MD', origin, destination)
     is_work: purpose == 'work'
