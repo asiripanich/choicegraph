@@ -54,11 +54,11 @@ class Figure:
         return min(first, self.after_fixed_gb + households * self.after_kb / 1e6)
 
 
-# part 1 on several processes (`--workers N`): the hub and N processes, each at households / N. Each process added
-# 0.70 GB (100,000 households, shadow pricing by simulation: part 1 summed over processes 0.91, 1.63 and 3.04 GB
-# for 1, 2 and 4 processes on 4 vCPU) and 0.40 to 0.43 GB at 50,000 households (ctramp); the per-household part is
-# the full region's fit. The full region on several processes is measured by the Mac run (see the PR).
-PART1_PROCESS = Figure(0.7, 1.9)
+# part 1 on several processes (`--workers N`): the hub and N processes, each at households / N. Measured on 4 processes:
+# the full region on a Mac (2,875,192 households, 16 blocks) 9.21 GB summed, 2.25 GB a process; on 4 vCPU 100,000
+# households 0.91, 1.63 and 3.04 GB for 1, 2 and 4 processes (0.7 GB a process added) and 50,000 households 0.68,
+# 1.11 and 1.90 GB. A process costs more at the full region than a line through the small runs says, so this errs high there.
+PART1_PROCESS = Figure(1.0, 1.8)
 
 # A block and a run in one piece (one block of everyone) share one figure. It errs high, never low.
 BLOCK_FIGURE = Figure(PROCESS_GB, 12.0, 1.7, 5.0)
