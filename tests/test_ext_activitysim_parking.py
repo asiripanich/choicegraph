@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import numpy as np
+import pytest
 import polars as pl
 
 import choicegraph
@@ -32,6 +33,7 @@ entities:
 # zone 1, 1000 drive home and 1000 walk to zone 1
 DATA = """
 import numpy as np
+import pytest
 import polars as pl
 from choicegraph import Skims
 
@@ -88,3 +90,27 @@ def test_drive_trips_to_the_cbd_choose_a_parking_zone(tmp_path):
     assert np.allclose(log.filter(pl.col("option") == 1)["prob"].to_numpy(), p1)
     got = (eligible["parking_zone"] == 1).mean()
     assert abs(got - p1) < 3 * np.sqrt(p1 * (1 - p1) / 4000), (got, p1)
+
+
+def test_allow_zero_probs_leaves_a_trip_with_no_parking_zone_unparked(tmp_path):
+    """A trip with no parking zone available parks nowhere (ActivitySim's allow_zero_probs) instead of stopping the run."""
+    proj = make(tmp_path)
+    path = proj / "packages" / "trips" / "models" / "parking_location_choice.yaml"
+    text = path.read_text().replace(
+        "zone: alt.PARKING_ZONE == 1", "zone: alt.PARKING_ZONE == 1 and ov.SOV_FREE_DISTANCE < 1"
+    )
+    (proj / "data.py").write_text(
+        DATA.replace(
+            '[3] * n)\n    world.link("trips.destination"',
+            '[3] * 3000 + [1] * (n - 3000))\n    world.link("trips.destination"',
+        )
+    )
+    path.write_text(text)
+    with pytest.raises(Exception, match="no available alternative"):
+        choicegraph.open(proj).simulate()
+    path.write_text("allow_zero_probs: true\n" + text)
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    trips = cg.view("trips").sort("trip_id")
+    assert trips[:3000]["parking_zone"].null_count() == 3000
+    assert trips[3000:4000]["parking_zone"].null_count() == 0

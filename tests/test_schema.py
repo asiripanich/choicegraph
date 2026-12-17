@@ -55,7 +55,11 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
 @pytest.mark.parametrize(
     "data, kind, expected",
     [
-        ({"model": "m", "unit": "t", "nestz": {}}, "model", "nestz: unknown key 'nestz'; the file takes alternatives"),
+        (
+            {"model": "m", "unit": "t", "nestz": {}},
+            "model",
+            "nestz: unknown key 'nestz'; the file takes allow_zero_probs, alternatives",
+        ),
         ({"package": "p", "skims": ["x"]}, "package", "skims: unknown key 'skims'"),
         (
             {"steps": [{"model": "a.yaml", "skims": ["x"]}]},

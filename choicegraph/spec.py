@@ -398,6 +398,8 @@ class ChoiceModel:
     # registered under the name in alternatives_from, with one id column of that name
     alternatives_table: pl.DataFrame | None = field(default=None, compare=False, repr=False)
     sequence: Sequence | None = None  # round-by-round choice (scheduling)
+    # allow_zero_probs: a chooser with no available alternative makes no choice (ActivitySim's allow_zero_probs)
+    allow_zero_probs: bool = False
     logsums: dict = field(default_factory=dict)  # logsum.<name> -> spec file of that model
     prepare: Prepare | None = None  # columns this model makes on its choosers
     sample: Sample | None = None  # destination models: choose among a sample of zones
@@ -628,6 +630,14 @@ _NOT_WITH_PROBABILITIES = (
     "alternatives_from",
     "od",
 )
+
+
+def _parse_flag(raw: object, where: str) -> bool:
+    if raw is None:
+        return False
+    if not isinstance(raw, bool):
+        raise SpecError(f"{where}: must be true or false; got {raw!r}")
+    return raw
 
 
 def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
@@ -936,6 +946,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         written=tuple(str(t) for t in written),
         keys=keys,
         sample=_parse_sample(raw.get("sample"), f"{where}.sample"),
+        allow_zero_probs=_parse_flag(raw.get("allow_zero_probs"), f"{where}.allow_zero_probs"),
         reasons=_parse_model_reasons(raw.get("reasons"), where),
         files=_parse_files(raw.get("files"), f"{where}.files"),
     )

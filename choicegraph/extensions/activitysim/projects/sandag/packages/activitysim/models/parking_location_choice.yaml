@@ -2,6 +2,7 @@
 # rows read the trip's own cost_parking, the same for every zone, so they don't change the choice.
 model: parking_location_choice
 unit: trips
+allow_zero_probs: true  # a trip with no parking zone in walking distance parks nowhere (ActivitySim)
 filter: chooser.is_park_eligible
 alternatives_from: zones
 # vd.: from the parking zone on to the trip's destination (pd_skims), DISTWALK is a skim

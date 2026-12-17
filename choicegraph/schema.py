@@ -378,6 +378,10 @@ CHOICE_SPEC = obj(
         "unit": described(STR, "the table of choosers"),
         "type": {"enum": ["mnl", "nested_logit"]},
         "alternatives": {"type": "array", "items": {"type": ["string", "integer"]}},
+        "allow_zero_probs": described(
+            {"type": "boolean"},
+            "choosers with no available alternative make no choice (no link is set) instead of stopping the run",
+        ),
         "alternatives_from": {
             "anyOf": [
                 described(STR, "the table the alternatives are rows of"),
