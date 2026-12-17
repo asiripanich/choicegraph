@@ -1202,9 +1202,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--memory",
         metavar="GB|PERCENT",
-        help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%), of its own (the skims, which every process shares, are not "
+        help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: project.yaml's memory:, else the memory available at start less 10% of the machine's. --workers and --blocks override",
+        "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(
