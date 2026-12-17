@@ -3,9 +3,8 @@
 One feature is one pull request. Run only the quick tests that touch your change while
 you work; CI is the gate before merge.
 
-```text
- branch from main  -->  quick tests  -->  pull request  -->  CI on the self-hosted runner  -->  merged by the owner
-                        uv run pytest                        lint and tests (3.11)
+```{raw} html
+:file: ../_generated/showcase/dev-workflow.html
 ```
 
 | Command | When |

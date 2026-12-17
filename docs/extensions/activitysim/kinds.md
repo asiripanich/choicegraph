@@ -113,7 +113,9 @@ A frequency choice that makes new rows, such as tours. Each alternative stands f
 counts of row types, read from an alternatives table (see Alternatives tables) whose
 `alt` column holds the spec's alternative labels:
 
-```text
+```{csv-table}
+:header-rows: 1
+
 alt,work,school
 work1,1,0
 work_and_school,1,1

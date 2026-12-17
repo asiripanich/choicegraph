@@ -49,18 +49,8 @@ there are. `choicegraph run --workers N` runs N blocks of households at the same
 same thing as the blocks below: `--workers` says how many run at once, `--blocks` says how many blocks there are,
 and `--memory` bounds the run. `--workers auto` takes what the memory budget picks.
 
-```text
-                       choicegraph run --workers 4
-                                    |
-   SHARED    process 0    process 1    process 2    process 3       each holds a share of the households and
-             25%          25%          25%          25%             adds up the zone counts every shadow price
-                                    |                            round, up to the last step where households meet
-   BLOCKS    block 0       block 1       block 2       block 3       each loads its share,
-              25%           25%           25%           25%          runs every step left on it
-                                    |
-   COMBINE   put the blocks' files together, add up the trip matrices, run the steps that run once
-                                    |
-                       one saved run, as from one process
+```{raw} html
+:file: _generated/showcase/workers-run.html
 ```
 
 A household goes to a block by a keyed draw, so the split is the same in every run, and every draw in a run
@@ -103,13 +93,8 @@ only a few blocks are alive at a time, so the peak is set by the size of a block
 A run has three phases: **shared**, **blocks** and **combine**.
 
 
-```text
- SHARED                       BLOCKS, K at a time                      COMBINE
- one process, all households   block 0   block 1   block 2   ...        put the blocks' files together, add up the
- steps up to the last step     load their share of the shared save,     trip matrices, run the steps that
- where households meet         run the remaining steps, save their      run once, compute the summaries
- (shadow prices, lot capacity)  files and exit                          -> one saved run, as from one process
- -> save                        -> one folder per block
+```{raw} html
+:file: _generated/showcase/workers-blocks.html
 ```
 
 The picker prefers one piece when its estimate fits, then the fewest blocks that fit (each block pays a fixed cost to
@@ -155,11 +140,8 @@ it: give `--blocks`.
 A [loop](models/loops.md) runs in blocks pass by pass. Each pass repeats the shared and blocks phases, and only what the next pass needs
 is carried from one to the next:
 
-```text
- before the loop    pass 1                                     pass 2 ...                after the last pass
- (together, once)   the shared phase -> blocks -> once-steps   same, from the same        the blocks phase again for the steps
-                    together  K at a time         assign roads  tables as before the loop  after the loop, then the combine phase
-                                                  (own process)                           -> one saved run
+```{raw} html
+:file: _generated/showcase/loop-blocks.html
 ```
 
 The steps before the loop run once. In a pass, the shared phase runs the loop's steps up to the last step where households

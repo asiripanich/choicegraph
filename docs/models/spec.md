@@ -185,10 +185,17 @@ Scales are absolute, each relative to the root (the Daly form):
 - every scale is in (0, 1]; 1 makes the nest flat, the same as a multinomial logit;
 - a nest inside another nest has a scale no larger than its parent's.
 
-An alternative's probability within its nest is `exp((U - IV) / mu)`, and a nest's
-inclusive value is `IV = mu * log(sum(exp(child / mu)))` over its members, where a
-member's value is its utility or its own inclusive value. The logsum is the log of
-the sum at the root.
+An alternative's probability within its nest, and a nest's inclusive value over its
+members, are
+
+$$
+P(\text{alt} \mid \text{nest}) = e^{(U - IV)/\mu},
+\qquad
+IV = \mu \log \sum_{\text{child}} e^{\text{child}/\mu}
+$$
+
+where a member's value is its utility $U$ or its own inclusive value, and $\mu$ is the
+nest's scale (`mu`). The logsum is the log of the sum at the root.
 
 ActivitySim writes each nest's coefficient relative to its parent, so its scale here
 is the product of the coefficients down the path: `coef_nest_AUTO` 0.72 and
@@ -455,7 +462,9 @@ coefficients: firm_location.csv
 other model. The model has one template alternative, so it has one `value` column and
 no alternative columns:
 
-```
+```{csv-table}
+:header-rows: 1
+
 name,index,value
 access,,0.8
 rent,,-0.006

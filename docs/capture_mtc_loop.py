@@ -103,7 +103,9 @@ def main(data: Path, links: Path, cache: Path, out: Path) -> None:
             _figure(_bars(dict(zip(table["label"], table["share"])), "Tours by mode"))
         )
         loops = saved.log.loops
-        (out / "convergence.html").write_text(_figure(_convergence(dict(zip(loops["iteration"], loops["demand_change"])), UNTIL)))  # fmt: skip
+        changes = dict(zip(loops["iteration"], loops["demand_change"]))
+        skims = dict(zip(loops["iteration"], loops["skim_change"]))
+        (out / "convergence.html").write_text(_figure(_convergence(changes, skims, UNTIL)))
         summary = (
             Path(tmp) / "runs" / "mtc_loop" / "outputs" / "activitysim" / "summaries" / "trips_by_mode_count.csv"
         ).read_text()
@@ -290,45 +292,74 @@ def _bars(shares: dict[str, float], title: str) -> str:
     return _svg(width, height, f"{title}: {summary}", body)
 
 
-def _convergence(changes: dict[int, float | None], until: float) -> str:
-    """How far demand moved in each iteration of the loop, against the loop's until:."""
-    width, height, left, right, top, bottom = 640, 260, 44, 120, 34, 30
-    moved = {k: v for k, v in changes.items() if v is not None}  # the first iteration has nothing before it
+def _convergence(changes: dict[int, float | None], skims: dict[int, float], until: float) -> str:
+    """Two panels: the share of car trips that moved (the loop's until:) and the most a skim cell moved."""
+    width, height, top, bottom, gap = 640, 250, 52, 30, 56
     last = max(changes)
-    step = 0.01
-    y_max = step * (int(max(moved.values()) / step) + 1)
+    panel = (width - gap) / 2
 
-    def x(iteration: int) -> float:
-        return left + (width - left - right) * (iteration - 1) / max(last - 1, 1)
+    def panel_body(x0: float, title: str, values: dict[int, float | None], fmt, step: float, rule=None) -> list[str]:
+        left, right = x0 + 44, x0 + panel - 16
+        known = {k: v for k, v in values.items() if v is not None}
+        top_value = max([*known.values(), *([rule[0]] if rule else [])])
+        y_max = step * (int(top_value / step) + 1)
 
-    def y(change: float) -> float:
-        return top + (height - top - bottom) * (1 - change / y_max)
+        def x(iteration: int) -> float:
+            return left + (right - left) * (iteration - 1) / max(last - 1, 1)
 
-    body = ['<text class="cg-title" x="0" y="16">Share of car trips that moved, by iteration of the loop</text>']
-    for i in range(int(round(y_max / step)) + 1):
-        tick = i * step
-        body += [
-            f'<line class="cg-grid" x1="{left}" y1="{y(tick):.1f}" x2="{x(last):.1f}" y2="{y(tick):.1f}"/>',
-            f'<text class="cg-tick" x="{left - 8}" y="{y(tick) + 4:.1f}" text-anchor="end">{tick:.0%}</text>',
-        ]
-    for iteration in changes:
-        body.append(
-            f'<text class="cg-tick" x="{x(iteration):.1f}" y="{height - 8}" text-anchor="middle">{iteration}</text>'
-        )
-    body += [
-        f'<line class="cg-rule" x1="{left}" y1="{y(until):.1f}" x2="{x(last):.1f}" y2="{y(until):.1f}"/>',
-        f'<text class="cg-label" x="{x(last) + 10:.1f}" y="{y(until) + 4:.1f}">until: {until:.1%}</text>',
-    ]
-    points = [(x(k), y(v)) for k, v in moved.items()]
-    path = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f},{py:.1f}" for i, (px, py) in enumerate(points))
-    body.append(f'<path class="cg-line cg-s1" d="{path}"/>')
-    for (k, v), (px, py) in zip(moved.items(), points):
-        body.append(
-            f'<circle class="cg-point cg-s1" cx="{px:.1f}" cy="{py:.1f}" r="4">'
-            f"<title>iteration {k}: {v:.1%} of trips moved</title></circle>"
-        )
-    first, final = next(iter(moved.values())), moved[last]
-    label = f"Demand change fell from {first:.0%} in iteration 2 to {final:.1%} in iteration {last}; the loop stops under {until:.1%}"
+        def y(value: float) -> float:
+            return top + (height - top - bottom) * (1 - value / y_max)
+
+        out = [f'<text class="cg-label" x="{x0}" y="{top - 22}">{escape(title)}</text>']
+        for i in range(int(round(y_max / step)) + 1):
+            tick = i * step
+            out += [
+                f'<line class="cg-grid" x1="{left}" y1="{y(tick):.1f}" x2="{right:.1f}" y2="{y(tick):.1f}"/>',
+                f'<text class="cg-tick" x="{left - 8}" y="{y(tick) + 4:.1f}" text-anchor="end">{fmt(tick)}</text>',
+            ]
+        for iteration in values:
+            out.append(
+                f'<text class="cg-tick" x="{x(iteration):.1f}" y="{height - 8}" text-anchor="middle">{iteration}</text>'
+            )
+        if rule:
+            out += [
+                f'<line class="cg-rule" x1="{left}" y1="{y(rule[0]):.1f}" x2="{right:.1f}" y2="{y(rule[0]):.1f}"/>',
+                f'<text class="cg-tick" x="{right:.1f}" y="{y(rule[0]) - 6:.1f}" text-anchor="end">{escape(rule[1])}</text>',
+            ]
+        for k, v in values.items():
+            if v is None:
+                out.append(
+                    f'<text class="cg-tick" x="{x(k):.1f}" y="{y(0) - 8:.1f}" text-anchor="middle">no earlier pass</text>'
+                )
+        points = [(x(k), y(v)) for k, v in known.items()]
+        path = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f},{py:.1f}" for i, (px, py) in enumerate(points))
+        out.append(f'<path class="cg-line cg-s1" d="{path}"/>')
+        for (k, v), (px, py) in zip(known.items(), points):
+            out += [
+                f'<circle class="cg-point cg-s1" cx="{px:.1f}" cy="{py:.1f}" r="4"><title>iteration {k}: {fmt(v)}</title></circle>',
+                f'<text class="cg-value" x="{px + (-8 if k == last else 8):.1f}" y="{py + (18 if k == last else -8):.1f}"'
+                f' text-anchor="{"end" if k == last else "start"}">{fmt(v)}</text>',
+            ]
+        return out
+
+    body = ['<text class="cg-title" x="0" y="16">How the loop settles, by iteration</text>']
+    body += panel_body(
+        0,
+        "Share of car trips that moved",
+        changes,
+        lambda v: f"{v:.1%}" if v else "0%",
+        0.005,
+        (until, f"until: {until:.0%}"),
+    )
+    body += panel_body(panel + gap, "Most a skim cell moved (minutes)", skims, lambda v: f"{v:.2f}" if v else "0", 0.5)
+    moved = {k: v for k, v in changes.items() if v is not None}
+    label = (
+        "Two charts by iteration. Car trips that moved: none for iteration 1, which has no earlier pass, then "
+        + ", ".join(f"{v:.1%} in iteration {k}" for k, v in moved.items())
+        + f"; the loop stops under {until:.0%}. Most a skim cell moved: "
+        + ", ".join(f"{v:.2f} minutes in iteration {k}" for k, v in skims.items())
+        + "."
+    )
     return _svg(width, height, label, body)
 
 

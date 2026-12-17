@@ -23,6 +23,7 @@ car trips moved, after three passes:
 
 ```{literalinclude} ../mtc_loop_output/run-short.txt
 :language: console
+:class: cg-tall
 ```
 
 ```{literalinclude} ../mtc_loop_output/loops.txt
@@ -174,11 +175,16 @@ first iteration left out, it read 0.7% at the fourth and the loop stopped.
 
 ## When it stops
 
-The demand change of iteration *k* is the sum over all cells of |this iteration's
-trips − the previous average| divided by the previous average's total trips,
+The demand change of iteration $k$ is
+
+$$
+\Delta_k = \frac{\sum_{\text{cells}} \left| T_k - \bar{T}_{k-1} \right|}{\sum_{\text{cells}} \bar{T}_{k-1}}
+$$
+
+where $T_k$ is this iteration's trips and $\bar{T}_{k-1}$ the previous average, summed
 across every `od_matrices` step in the loop. It is measured against the trips the
 models made this iteration, not against the new average: the average moves by
-1/(*k* − 1) of that gap, so measuring the average would shrink with *k* alone and could
+$1/(k-1)$ of that gap, so measuring the average would shrink with *k* alone and could
 stop a loop whose demand still moves. So the change asks whether the demand the models
 make on the skims equals the demand that made them.
 
