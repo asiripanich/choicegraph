@@ -106,7 +106,7 @@ def test_a_run_writes_its_summaries(tmp_path):
     project = choicegraph.open(CITY, packages=["travel"])
     project.run("travel")
     project.save(tmp_path / "out")
-    shares = pl.read_csv(tmp_path / "out" / "results" / "summaries" / "tour_periods.csv")
+    shares = pl.read_csv(tmp_path / "out" / "outputs" / "travel" / "summaries" / "tour_periods.csv")
     assert shares.columns == ["purpose", "period", "count", "share"]
     tours = project.view("tours")
     assert shares["count"].sum() == tours.height

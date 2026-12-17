@@ -117,7 +117,7 @@ can hide car trips that still move.
 
 - `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)
   and `vehicle_hours` for each iteration of the loop.
-- The run's `results/assignment/links.parquet` holds the last assignment: each link's
+- The run's `outputs/aequilibrae/links.parquet` holds the last assignment: each link's
   time, volume and volume over capacity by period, and its volume by class.
 
 `benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads.

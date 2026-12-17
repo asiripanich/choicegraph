@@ -204,7 +204,7 @@ steps:
         nonmotorized_distance:
           WALK: DISTWALK
           BIKE: DISTBIKE
-  # ActivitySim's write_tables: final_households, final_persons, ... in results/tables, once the loop has settled
+  # ActivitySim's write_tables: final_households, final_persons, ... in outputs/activitysim, once the loop has settled
   # (final_tables.yaml is the starter's: ActivitySim's column names and order)
   - use: activitysim.write_tables
     description: ActivitySim's final tables, in its column names and order

@@ -28,7 +28,7 @@ cost:, closed:, pce: and scale: may be left out. Each period is assigned on its 
 its classes together. A class's skims follow the cheapest path at the final times. Within
 a zone, a skim is half the one to the nearest other zone.
 
-The run folder's assignment/links.parquet holds each link's final time and volumes.
+The run folder's outputs/<package>/links.parquet holds each link's final time and volumes.
 """
 
 from __future__ import annotations
@@ -280,7 +280,7 @@ def assign_roads(step: StepContext) -> None:
     if demand is None:
         return
     out = pl.concat(flows)
-    folder = Layout(step.project.run_dir).assignment
+    folder = Layout(step.project.run_dir).of_package(step.package.name)
     folder.mkdir(parents=True, exist_ok=True)
     out.write_parquet(folder / "links.parquet")
     if step.loop:

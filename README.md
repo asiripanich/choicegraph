@@ -6,7 +6,7 @@ trips settle. It aims to beat ActivitySim on speed, on memory and on how easy a 
 to read and check.
 
 > **Alpha.** Names and file formats still change, with no backward compatibility.
-> [What works today](https://github.com/asiripanich/choicegraph/blob/main/docs/status.md).
+> [What works today](https://cg.amarin.dev/status.html).
 
 ## Try it in five minutes
 
@@ -27,7 +27,7 @@ The first run is slower because it compiles the models'
 kernels (Numba); they are cached on disk, so later runs start warm.
 
 The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip matrices, a
-graph of the steps and the time and memory of each step. [Quickstart](https://github.com/asiripanich/choicegraph/blob/main/docs/quickstart.md)
+graph of the steps and the time and memory of each step. [Quickstart](https://cg.amarin.dev/quickstart.html)
 says where to find them. To look around:
 
 ```
@@ -40,16 +40,15 @@ choicegraph graph . -o model.html                         # draw the model syste
 
 | You want to | Start at |
 | --- | --- |
-| a slower, step-by-step first run | [Quickstart](https://github.com/asiripanich/choicegraph/blob/main/docs/quickstart.md) |
-| install, or get the road assignment (AequilibraE) | [Install](https://github.com/asiripanich/choicegraph/blob/main/docs/install.md) |
-| run a demand and supply loop | [Run the MTC loop example](https://github.com/asiripanich/choicegraph/blob/main/docs/mtc-loop.md) |
-| run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://github.com/asiripanich/choicegraph/blob/main/docs/workers-memory-chunks.md): `--memory 16`, `--workers 4` |
-| write or change a model | [Writing a model](https://github.com/asiripanich/choicegraph/blob/main/docs/models/index.md) |
-| change choicegraph's own code | [Developer guide](https://github.com/asiripanich/choicegraph/blob/main/docs/develop/index.md) |
+| a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/quickstart.html) |
+| install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/install.html) |
+| run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/mtc-loop.html) |
+| run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
+| write or change a model | [Writing a model](https://cg.amarin.dev/models/) |
+| change choicegraph's own code | [Developer guide](https://cg.amarin.dev/develop/) |
 
 Starters for ActivitySim's MTC, SANDAG and MWCOG examples ship with the package
-(`choicegraph new myregion --from sandag`). The documentation is built from `docs/` with
-Sphinx.
+(`choicegraph new myregion --from sandag`). The documentation is at <https://cg.amarin.dev>, built from `docs/` with Sphinx.
 
 ## Licence
 

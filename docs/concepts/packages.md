@@ -133,13 +133,13 @@ its `outputs` stage. Its settings name a file of tables, in ActivitySim's names 
 (see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
 writes none, and one that replaces the file writes its own.
 
-A run's folder has two parts. `results/` is what you open in other tools and is always kept: summaries, the tables above, trip matrices, the road assignment, the record of each loop and the skipped households. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every result stays.
+A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every output stays.
 
 By default a run also keeps the world and the choice log, which `choicegraph explain`
 reads and which take most of the disk. `saved_run: false` leaves them out, and that run
 can't be explained or loaded again. To decide for one run, use
 `--option outputs.saved_run=false`. A study can then keep its base run whole and only the
-tables of its scenarios. Everything in `results/` is always kept.
+tables of its scenarios. Everything in `outputs/` is always kept.
 
 ## Packages
 
