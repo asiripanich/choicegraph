@@ -52,6 +52,14 @@ rather than silencing it; a `# noqa` or `# type: ignore[code]` needs a reason af
 Type new functions' parameters and returns; narrow `X | None` with a check instead of
 ignoring it.
 
+AequilibraE on a Mac compiles from source (under a minute): `brew install libomp`, then `uv sync --extra aequilibrae`.
+No llvm, `CC` or `CXX`. A sandboxed agent (error: `Unknown linker(s)`, or `~/.cache/uv` not writable) needs:
+
+```
+export UV_CACHE_DIR="$TMPDIR/uv-cache"    # keep it set for later uv commands
+AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync --extra aequilibrae
+```
+
 Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and

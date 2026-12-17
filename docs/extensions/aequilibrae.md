@@ -11,10 +11,8 @@ pip install "choicegraph[aequilibrae]"
 ```
 
 The extension needs AequilibraE 2. AequilibraE publishes wheels for Linux and Windows. On
-a Mac, pip compiles it from source, which needs a compiler with OpenMP
-(`brew install llvm`, then `CC` and `CXX` set to its `clang` and `clang++`; see
-[AequilibraE's install guide](https://www.aequilibrae.com/latest/useful_links/installation.html)),
-or run in a Linux container.
+a Mac it is compiled from source, which needs Apple's command line tools and OpenMP:
+`brew install libomp`, then install as above.
 Its licence asks that work using it references AequilibraE, so cite it in reports made
 with this extension.
 
