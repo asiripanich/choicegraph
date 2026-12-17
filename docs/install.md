@@ -1,54 +1,74 @@
 # Install
 
-choicegraph needs Python 3.11 or newer. It depends on Polars, NumPy, Numba,
-PyArrow and PyYAML, and it doesn't use pandas.
+choicegraph needs Python 3.11 or 3.12. It depends on Polars, NumPy, Numba, PyArrow,
+PyYAML and h5py, and it doesn't use pandas.
 
-## From the repository
+```console
+$ pip install choicegraph
+$ choicegraph --help
+```
 
-choicegraph is installed from a clone of the repository during the alpha:
+Use a virtual environment (`python -m venv .venv`) or [uv](https://docs.astral.sh/uv/)
+(`uv pip install choicegraph`).
 
-[uv](https://docs.astral.sh/uv/) manages the environment, from the locked versions
-in `uv.lock`:
+## Road assignment
+
+The assignment steps of the [MTC loop example](mtc-loop.md) use AequilibraE, an extra:
+
+```console
+$ pip install "choicegraph[aequilibrae]"
+```
+
+AequilibraE has no macOS wheels, so the loop needs Linux or Windows. Everything else runs on
+macOS too.
+
+## Make a project
+
+```console
+$ choicegraph new myregion --from mtc        # or sandag, or mwcog
+```
+
+This makes a folder that extends the starter and holds only what you change; its
+`inputs/README.md` says which data files to bring. [Quickstart](quickstart.md)
+walks through the whole run.
+
+## Compiled kernels
+
+The first call of a Numba kernel compiles it, which takes a few seconds (about 40 s for
+the mode choice of a large region). The compiled code is cached on disk for later runs, in
+one folder for all of choicegraph's kernels: `~/.cache/choicegraph`, or the folder
+`CHOICEGRAPH_CACHE` names. Only you can use the folder: it is made with mode 0700, and
+choicegraph refuses one that belongs to another user.
+
+<details>
+<summary>More on the cache</summary>
+
+The cache holds the hand-written kernels and the ones choicegraph writes from a spec for a
+location model's logsums (choicegraph sets Numba's own `NUMBA_CACHE_DIR` to its `numba`
+folder). When the folder cannot be made it tries `choicegraph-<user id>` in the temporary
+folder. Every choicegraph version shares the folder: a kernel written from a spec is
+named by its own text, so an upgrade that does not change it does not compile it again, and
+one not loaded for 30 days is removed. Scenarios running at once on a machine share the
+compiled kernels the same way. `choicegraph compile PROJECT` builds a project's kernels
+ahead of its runs ([compile](cli.md#compile)), and `choicegraph run` does the same for the
+kernels the cache lacks before its steps start; scenarios that start together on a cold
+cache compile each kernel once, the others wait for it under a lock on a file beside the
+kernel's source.
+
+</details>
+
+## From a clone
+
+To change choicegraph itself, use a clone and [uv](https://docs.astral.sh/uv/), which
+installs the locked versions and the development tools. The
+[developer guide](develop/index.md) has the commands.
 
 ```console
 $ git clone https://github.com/asiripanich/choicegraph.git
 $ cd choicegraph
-$ uv sync
-```
-
-The environment has the `choicegraph` command; `uv run` runs it from there.
-
-```console
+$ uv sync                          # add --extra aequilibrae for the loop example
 $ uv run choicegraph --help
 ```
-
-## For development
-
-`uv sync` also installs the development tools (the `dev` group in `pyproject.toml`).
-
-```console
-$ uv run pytest                    # quick suite, a few seconds
-$ uv run pytest --runslow          # also the Numba kernel tests
-```
-
-Change dependencies with `uv add` and `uv remove`, or edit `pyproject.toml` and run
-`uv lock`, and commit `uv.lock` with the change.
-
-The first call of a Numba kernel compiles it, which takes a few seconds (about 40 s for
-the mode choice of a large region). The compiled code is cached on disk for later runs, in
-one folder for all of choicegraph's kernels, the hand-written ones and the ones it writes
-from a spec for a location model's logsums: `~/.cache/choicegraph`, or the folder
-`CHOICEGRAPH_CACHE` names (choicegraph sets Numba's own `NUMBA_CACHE_DIR` to its `numba`
-folder). Only you can use the folder: it is made with mode 0700, and choicegraph refuses
-one that belongs to another user, so nobody else can put code there for it to load; when
-the folder cannot be made it tries `choicegraph-<user id>` in the temporary folder.
-Every choicegraph version shares the folder: a kernel written from a spec is named by
-its own text, so an upgrade that does not change it does not compile it again, and one
-not loaded for 30 days is removed. Scenarios running at once on a machine share the
-compiled kernels the same way. `choicegraph compile PROJECT` builds a project's kernels
-ahead of its runs ([compile](cli.md#compile)), and `choicegraph run` does the same for the kernels the cache lacks before its steps start; scenarios that start together on a cold
-cache compile each kernel once, the others wait for it under a lock on a file beside the
-kernel's source.
 
 ## Building these docs
 

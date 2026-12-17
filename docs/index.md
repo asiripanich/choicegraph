@@ -33,7 +33,8 @@ which, and the columns between them). Every saved run holds this page as `graph.
 
 | You want to | Start at |
 | --- | --- |
-| run something now | [Run the MTC example](quickstart.md) |
+| run something now | [Quickstart](quickstart.md) |
+| see a demand and supply loop | [Run the MTC loop example](mtc-loop.md) |
 | know what works today | [Status](status.md) |
 | write or change a model | [Writing a model](models/index.md) |
 | understand the ideas | [Concepts](concepts/index.md) |
@@ -68,7 +69,7 @@ which, and the columns between them). Every saved run holds this page as `graph.
 ```
 
 `lint` and `graph` read only the YAML, so they answer at once. `explain` reads only the
-saved run. [Run an example](quickstart.md) shows each with its real output.
+saved run. [Run an example](mtc-loop.md) shows each with its real output.
 
 </details>
 
@@ -80,7 +81,7 @@ saved run. [Run an example](quickstart.md) shows each with its real output.
 ```
 
 Each iteration moves fewer trips than the one before, until the run stops. This is the
-[MTC example](quickstart.md), captured from a run (`demand_change` is the share of car
+[MTC example](mtc-loop.md), captured from a run (`demand_change` is the share of car
 trips that moved):
 
 ```{literalinclude} mtc_loop_output/loops.txt
@@ -95,6 +96,7 @@ trips that moved):
 
 install
 quickstart
+mtc-loop
 region
 status
 ```
