@@ -451,7 +451,8 @@ def test_the_starters_final_tables_write_every_link_with_its_id_suffix(starter):
 
     start = Path(projects.__path__[0]) / starter
     tables = parse_tables(
-        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        "write_tables.yaml",
     )
     decl = ProjectDecl.load(start).declarations(None)
     for t in tables.values():
