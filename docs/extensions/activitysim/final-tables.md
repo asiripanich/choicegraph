@@ -38,7 +38,7 @@ persons:
 - **Derived columns** are formulas over the others, and there are often many more of them than stored columns, so `rest`
   leaves them out. Name the ones to write.
 - **`logsum(model)`** is the logsum the choice log holds for the chooser of that model; the table must be the model's choosers.
-- **`rest`** is true unless the file says false: the stored columns the list does not name (a weight, columns a step made) are written after the named ones. `rest: false` writes only the list.
+- **`rest`** is true unless the file says false: the stored columns the list does not name (a weight, columns a step made) are written after the named ones. `rest: false` writes only the list. `derived: true` (with `rest`) also writes every derived column the list does not name, after the stored ones, as ActivitySim writes every column a table holds; they are worked out for one chunk of households at a time like the named ones.
 
 ## Memory
 

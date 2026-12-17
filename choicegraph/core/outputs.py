@@ -21,12 +21,14 @@ tables:
         - household_id: household        # a link hop is person.household; logsum(model) is a model's logsum
         - age_16_p                       # a derived column, by name
       rest: false                # true (the default): then every other stored column; false: only the columns listed
+      derived: true              # with rest: also every derived column the list does not name (default false)
 
 A column may be an attribute, a link, a derived column or one that a step made. A link is written under its
 name with `_id` after it (a person's `household` as `household_id`), unless the name ends in `_id` already
 (`home_zone_id`) or the file says another name. `fill(column, -1)` is a column with its empty values replaced by
 the number, as ActivitySim writes -1 for a person with no workplace. A table
-that no columns: names, or one with rest: true (the default), has every column but the derived ones, which are formulas over the
+that no columns: names, or one with rest: true (the default), has every column but the derived ones (unless derived: true
+asks for them after the stored ones, as ActivitySim writes every column it holds), which are formulas over the
 others and often outnumber them; name the ones to keep.
 
 The households of a table go through in chunks (`chunk_mb`), the derived columns and link hops worked out for one
@@ -101,8 +103,8 @@ def parse_tables(raw: object, where: str) -> dict[str, dict[str, Any]]:
         body = {} if body is None else body
         if body == "all":
             body = {"rest": True}
-        if not isinstance(body, dict) or set(body) - {"table", "file", "columns", "rest"}:
-            raise SpecError(f"{here}: takes table:, file:, columns: and rest:")
+        if not isinstance(body, dict) or set(body) - {"table", "file", "columns", "rest", "derived"}:
+            raise SpecError(f"{here}: takes table:, file:, columns:, rest: and derived:")
         entity = body.get("table", str(table))
         if not isinstance(entity, str):
             raise SpecError(f"{here}: table: is a table's name, not {entity!r}")
@@ -130,7 +132,12 @@ def parse_tables(raw: object, where: str) -> dict[str, dict[str, Any]]:
         rest = body.get("rest", True)
         if not isinstance(rest, bool):
             raise SpecError(f"{here}: rest: is true or false, not {rest!r}")
-        out[str(table)] = {"table": entity, "file": file, "columns": columns, "rest": rest}
+        derived = body.get("derived", False)
+        if not isinstance(derived, bool):
+            raise SpecError(f"{here}: derived: is true or false, not {derived!r}")
+        if derived and not rest:
+            raise SpecError(f"{here}: derived: true goes with rest: true, which is what writes the columns not listed")
+        out[str(table)] = {"table": entity, "file": file, "columns": columns, "rest": rest, "derived": derived}
     files = [t["file"] for t in out.values()]
     if len(set(files)) != len(files):
         raise SpecError(f"{where}: two tables are written to the same file")
@@ -326,7 +333,7 @@ def chunk_frame(
     derived = set(e.derived)
     columns = spec["columns"] or []
     names = [column_of(w) for _, w in columns if path_of(w) is None and logsum_of(w) is None]
-    need = {w for w in names if w in derived}
+    need = derived if spec["rest"] and spec.get("derived") else {w for w in names if w in derived}
     df = project.view(table, derived=need, columns=None, wide=False)
     schema = df.schema
     wide = {c: (pl.col(c) if (t := wide_type(schema[c])) is None else pl.col(c).cast(t)) for c in df.columns}
@@ -357,8 +364,8 @@ def chunk_frame(
     if spec["rest"]:
         links = {link.name for link in project.declarations.one_links(table)}
         taken = {x for x in (_name(o) for o in out)}
-        for c in df.columns:
-            if c in used or c in derived:
+        for c in [*(c for c in df.columns if c not in derived), *(c for c in df.columns if c in derived)]:
+            if c in used or (c in derived and not spec.get("derived")):
                 continue
             name = c + SUFFIX if c in links and not c.endswith(SUFFIX) else c
             if name in taken:
