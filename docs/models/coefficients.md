@@ -4,10 +4,12 @@ Estimated values live in a CSV beside each spec, named by the spec's
 `coefficients:` key. These are for a tour mode spec like the one on
 [the specs page](spec.md), where `drive_alone` is the base:
 
-```text
+```{csv-table}
+:header-rows: 1
+
 name,index,value,drive_alone,shared_ride,train,bus,walk,note
 asc,low,,,-1.5,0.2,0.2,0.9,
-asc,*,,,-1.9,-0.2,-0.1,0.9,mid and high income
+asc,``*``,,,-1.9,-0.2,-0.1,0.9,mid and high income
 b_cost,,-0.35,,,,,,per dollar of generalised cost
 wtp_ivt,,,,,0.20,0.16,,dollars per minute
 b_one_car,,,-0.4,,,,,

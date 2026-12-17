@@ -455,7 +455,9 @@ coefficients: firm_location.csv
 other model. The model has one template alternative, so it has one `value` column and
 no alternative columns:
 
-```
+```{csv-table}
+:header-rows: 1
+
 name,index,value
 access,,0.8
 rent,,-0.006
