@@ -1,7 +1,7 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/logo/choicegraph-dark.svg">
-    <img src="docs/_static/logo/choicegraph-light.svg" alt="choicegraph" height="64">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/logo/choicegraph-dark.svg">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/logo/choicegraph-light.svg" alt="choicegraph" height="64">
   </picture>
 </h1>
 
