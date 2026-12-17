@@ -134,6 +134,82 @@ def test_availability_and_every_kind_of_value_together(ctx, plain):
         _equal(numpy_, kernel)
 
 
+# ---------------------------------------------------------------- a long plain plan, a term at a time
+def _long(n=34):
+    """A model of many terms over the `kinds` table: household flags times alternative values, an "and" of
+    both, an alternative's value alone and a fixed term, so a chooser's zero flag makes most of them zero."""
+    terms = []
+    for k in range(n):
+        terms.append(
+            [
+                f"p.b * (chooser.flag * alt.price + {k})",
+                f"p.c * (chooser.flag and alt.weight > {k / 10})",
+                f"p.b * alt.weight * {k + 1}",
+                f"(chooser.x > {k / 20 - 0.5}) * alt.price",
+                f"p.c * (chooser.x > {k / 10 - 1} and alt.price > {k / 10 + 1})",
+            ][k % 5]
+        )
+    return terms
+
+
+def _with_kinds(ctx, **changes):
+    kinds = ctx.table("kinds").with_columns(**{k: pl.Series(v) for k, v in changes.items()})
+    return ctx.with_table("kinds", kinds)
+
+
+def _long_model(coefs=COEFS):
+    return compile_model(_spec(_long(), table="kinds", od={}), coefs)
+
+
+def test_a_plan_with_many_terms_and_nothing_else_is_written_a_term_at_a_time():
+    long = plan_utilities(_spec(_long(), table="kinds", od={}))
+    assert utility_numba.by_term(long)
+    text = source(long)
+    assert "X[0, c]" in text and "A[t, " not in text  # the alternatives' values are read along a row
+    assert text.count("for c in range(linear.shape[1]):") > len(long.terms)
+    few = plan_utilities(_spec(_long(5), table="kinds", od={}))
+    assert not utility_numba.by_term(few)
+    assert not utility_numba.by_term(
+        plan_utilities(_spec(_long(), table="kinds", od={}, availability="alt.weight > 0"))
+    )
+    assert not utility_numba.by_term(plan_utilities(_spec([*_long(), "p.b * od.dist"], table="zones")))
+
+
+@pytest.mark.parametrize("drawn", [None, "drawn"])
+def test_a_plan_written_a_term_at_a_time_gives_the_engines_utilities(ctx, plain, drawn):
+    rows = _drawn(40, 6, width=5) if drawn else None
+    _equal(*_both(_long_model(), ctx, rows))
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+@pytest.mark.parametrize("drawn", [None, "drawn"])
+@pytest.mark.parametrize(
+    "what", ["plain", "blank price", "infinite price", "blank coefficient", "infinite coefficient"]
+)
+def test_a_term_that_is_zero_adds_nothing_unless_the_other_factor_is_not_a_number(ctx, plain, monkeypatch, what, drawn):
+    """The kernel skips a term that is zero for the chooser; where the alternative's value or the
+    coefficient is NaN or infinite the engine's product is NaN, and so must the kernel's sum be.
+    Written a term at a time or a cell at a time, the sums are the same bits."""
+    data, coefs = ctx, COEFS
+    if what == "blank price":
+        data = _with_kinds(ctx, price=[np.nan, 3.0, 4.0, 5.0, 6.0, 7.0])
+    elif what == "infinite price":
+        data = _with_kinds(ctx, price=[1.0, 3.0, np.inf, 5.0, 6.0, 7.0])
+    elif what == "blank coefficient":
+        coefs = {**COEFS, "c": np.nan}
+    elif what == "infinite coefficient":
+        coefs = {**COEFS, "b": np.inf}
+    rows = _drawn(40, 6, width=5) if drawn else None
+    numpy_, kernel = _both(_long_model(coefs), data, rows)
+    by_term = (kernel._linear.tobytes(), kernel.fixed.tobytes())
+    if what != "plain":
+        assert not np.isfinite(numpy_._linear).all()
+    _equal(numpy_, kernel)
+    monkeypatch.setattr(utility_numba, "BY_TERM_MIN", 10_000)  # the cell at a time
+    _, by_cell = _both(_long_model(coefs), data, rows)
+    assert by_term == (by_cell._linear.tobytes(), by_cell.fixed.tobytes())
+
+
 def test_an_unavailable_alternative_whose_term_divides_by_zero_is_not_read(ctx, plain):
     # zone 101 has 30,000 jobs: its term divides by zero, and it is not available
     model = _model(["p.b * (chooser.x / (dest.jobs - 30000))", "p.c * vd.asym"], availability="dest.jobs < 30000")
@@ -306,6 +382,14 @@ def test_the_compiled_kernel_gives_the_engines_utilities(ctx, monkeypatch, name)
     model = _model(CASES[name], availability="dest.jobs > 1000")
     _equal(*_both(model, ctx))
     _equal(*_both(model, ctx, drawn=_drawn(40, 8)))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("drawn", [None, "drawn"])
+def test_the_compiled_kernel_written_a_term_at_a_time_gives_the_engines_utilities(ctx, monkeypatch, drawn):
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
+    rows = _drawn(40, 6, width=5) if drawn else None
+    _equal(*_both(_long_model(), ctx, rows))
 
 
 # ---------------------------------------------------------------- the compile command

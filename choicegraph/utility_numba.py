@@ -15,6 +15,14 @@ every scenario, coefficient file and model of that structure. Each term is added
 engine's sums do, so a cell has the engine's own rounding. A value only the available
 alternative reads is worked out only then, so an unavailable alternative reads no skim.
 
+A plan with no skim leg, no availability and many terms (`by_term`: the vehicle type model, 132
+terms over 500 vehicle types) is written the other way round. One chain of 132 dependent additions
+for a cell leaves the CPU waiting on each, so for each chooser it takes one term at a time and adds
+it to every column together (the same additions to a cell, in the same order, so the same sums).
+A term that is zero for the chooser (a household flag in a product or an "and") adds nothing
+to a cell and is not worked out, where adding the zero cannot change a sum: the other factor is
+finite (`finite` of the alternatives' columns) and so is the coefficient.
+
 Three things make a destination model's kernel fast on a big table of zones:
 
 * A sub-expression of row and alternative values only (the size term and "attractions" of a
@@ -36,6 +44,7 @@ Three things make a destination model's kernel fast on a big table of zones:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterator, Mapping
 
 import numba
@@ -55,6 +64,7 @@ from .utility_plan import (
     table_rows,
 )
 
+BY_TERM_MIN = 32  # terms from which a plan is written a term at a time (a shorter chain does not wait on itself)
 TABLE_BYTES = 64 << 20  # the tables of one block of choosers hold at most this much
 MIN_BLOCK = 256  # choosers a block is never split below: its tables are then small whatever they hold
 
@@ -70,6 +80,13 @@ def utilities(first, last, rows, R, A, alt_pos, ends, drawn, group, B, S, G, bas
     for q in range(first, last):
         i = rows[q]
         g = group[i]
+"""
+
+# the same signature as _UTILITIES, to the loop over the choosers
+_UTILITIES_HEAD = """
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def utilities(first, last, rows, R, A, alt_pos, ends, drawn, group, B, S, G, base, linear, fixed, avail, TB, tcode):
 """
 
 _TABLES = """
@@ -236,8 +253,10 @@ class _Writer(ValueWriter):
         TABLE_KIND: "TB[{}, tc, t]",
     }
 
-    def __init__(self, plan: UtilityPlan):
+    def __init__(self, plan: UtilityPlan, by_term: bool = False):
         self.plan = plan
+        if by_term:  # the alternatives' values are read along a row of their transpose: one column of all of them
+            self.atoms = {**_Writer.atoms, ALT_KIND: "X[{}, c]"}
         super().__init__(self._roots(plan))
 
     @staticmethod
@@ -277,6 +296,90 @@ class _Writer(ValueWriter):
             return lines + work
         return lines + [f"if {ok} != 0.0:", *("    " + w for w in work), "else:", *("    " + m for m in miss)]
 
+    def terms_by_column(self) -> tuple[list[str], list[str]]:
+        """The lines (at the level of a chooser) that work out every column of the chooser's sums one term
+        after another, and the lines that begin the kernel (which alternatives' columns must be finite)."""
+        plan = self.plan
+        texts = [self.code(value)[0] for _, value in plan.terms]
+        known = {name: line for line in self.top for name in [line.split(" = ", 1)[0]]}
+        lines = [
+            "if drawn.shape[0]:  # the alternatives this chooser drew, side by side",
+            "    for k in range(A.shape[0]):",
+            "        for c in range(linear.shape[1]):",
+            "            X[k, c] = A[k, drawn[i, c]]",
+            "for c in range(linear.shape[1]):",
+            "    linear[i, c] = 0.0",
+            "    fixed[i, c] = 0.0",
+            "    avail[i, c] = True",
+        ]
+        finite: set[int] = set()
+        scaled = False  # whether a term with a coefficient may be skipped
+        for k, ((coef, value), text) in enumerate(zip(plan.terms, texts, strict=True)):
+            guards = self._guards(value)
+            conds = []
+            for g, slots in guards:
+                finite |= slots
+                conds.append(" and ".join([f"{self.code(g)[0]} == 0.0", *(f"fin[{s}]" for s in sorted(slots))]))
+            before = self._names(" ".join([text, *conds]), known)
+            chooser = [line for line in before if not _reads_column(line)]
+            inner = [line for line in before if line not in chooser]
+            if coef is None:
+                inner += [f"fixed[i, c] = fixed[i, c] + {text}"]
+            else:
+                inner += [f"linear[i, c] = linear[i, c] + {text} * b"]
+            loop = ["for c in range(linear.shape[1]):", *("    " + line for line in inner)]
+            lines += chooser + ([] if coef is None else [f"b = B[g, {coef}]"])
+            guard = " or ".join(f"({c})" for c in dict.fromkeys(conds))
+            if guard and coef is not None:
+                guard, scaled = f"bok and ({guard})", True
+            lines += [f"if not ({guard}):", *("    " + line for line in loop)] if guard else loop
+        head = ["X = np.empty((A.shape[0], linear.shape[1])) if drawn.shape[0] else A"]
+        if scaled:
+            head += [
+                "bok = True  # no coefficient is NaN or infinite: a term that is zero adds zero",
+                "for gg in range(B.shape[0]):",
+                "    for kk in range(B.shape[1]):",
+                "        if not np.isfinite(B[gg, kk]):",
+                "            bok = False",
+            ]
+        if finite:
+            head += [
+                "fin = np.ones(A.shape[0], dtype=np.bool_)",
+                "for k in range(A.shape[0]):",
+                "    for t in range(A.shape[1]):",
+                "        if not np.isfinite(A[k, t]):",
+                "            fin[k] = False",
+            ]
+        return lines, head
+
+    @staticmethod
+    def _names(text: str, known: dict[str, str]) -> list[str]:
+        """The lines that make the names a text reads, and the names those read, in the order they were made."""
+        need: set[str] = set()
+        todo = [text]
+        while todo:
+            for name in re.findall(r"\bv\d+\b", todo.pop()):
+                if name not in need:
+                    need.add(name)
+                    todo.append(known[name])
+        return [line for name, line in known.items() if name in need]
+
+    def _guards(self, v: Value) -> list[tuple[Value, set[int]]]:
+        """Values that, when zero, make `v` zero (whatever the alternative), with the alternatives' columns
+        that must be finite for it: the chooser's own values only, so each is worked out once for the chooser."""
+        if _chooser_only(v):
+            return [] if v[0] == "const" else [(v, set())]
+        if v[0] == "and":
+            return [g for child in v[1:] for g in self._guards(child)]
+        if v[0] == "mul":
+            out = []
+            for x, y in ((v[1], v[2]), (v[2], v[1])):
+                need = _finite_columns(y)
+                if need is not None:
+                    out += [(g, slots | need) for g, slots in self._guards(x)]
+            return out
+        return []
+
     def prelude(self) -> list[str]:
         """What the loop over a chooser's columns reads at each end: the chooser's own ends once
         per chooser, the alternative's at each column."""
@@ -302,8 +405,40 @@ def _head(plan: UtilityPlan, helpers: str = "") -> str:
     return _HEADER + (CELL if plan.legs else "") + helpers + (_TableWriter(plan).function() if plan.tables else "")
 
 
+def _chooser_only(v: Value) -> bool:
+    """Whether a value reads nothing of the alternative: the same for every column of a chooser."""
+    if v[0] in ("const", "row", "coef"):
+        return True
+    return v[0] not in (ALT_KIND, TABLE_KIND, "given", "skim") and all(_chooser_only(c) for c in v[1:])
+
+
+def _finite_columns(v: Value) -> set[int] | None:
+    """The alternatives' columns that must be finite for `v` to be, or None when nothing can say it is."""
+    if v[0] == "const":
+        return set() if np.isfinite(v[1]) else None
+    if v[0] == ALT_KIND:
+        return {v[1]}
+    if v[0] in ("eq", "ne", "lt", "le", "gt", "ge", "and", "or", "not"):  # 0 or 1
+        return set()
+    if v[0] in ("neg", "pos"):
+        return _finite_columns(v[1])
+    return None
+
+
+def _reads_column(line: str) -> bool:
+    """Whether a line of source reads something that varies with the column."""
+    return bool(re.search(r"\bc\b", line))
+
+
+def by_term(plan: UtilityPlan) -> bool:
+    """Whether the plan's kernel is written a term at a time (see the text of the module)."""
+    return plan.available is None and not plan.legs and not plan.tables and len(plan.terms) >= BY_TERM_MIN
+
+
 def source(plan: UtilityPlan) -> str:
     """The Python source of the plan's kernel."""
+    if by_term(plan):
+        return _by_term_source(plan)
     writer = _Writer(plan)
     store = lambda lin, fix: [f"linear[i, c] = {lin}", f"fixed[i, c] = {fix}", "avail[i, c] = True"]  # noqa: E731
     miss = ["linear[i, c] = 0.0", "fixed[i, c] = 0.0", "avail[i, c] = False"]
@@ -315,6 +450,16 @@ def source(plan: UtilityPlan) -> str:
     lines += [" " * 8 + "for c in range(linear.shape[1]):"]
     lines += [" " * 12 + line for line in cell + body]
     return _head(plan) + _UTILITIES + "\n".join(lines) + "\n"
+
+
+def _by_term_source(plan: UtilityPlan) -> str:
+    writer = _Writer(plan, by_term=True)
+    lines, head = writer.terms_by_column()
+    prelude = writer.prelude()
+    out = [" " * 4 + line for line in head]
+    out += [" " * 4 + "for q in range(first, last):", " " * 8 + "i = rows[q]", " " * 8 + "g = group[i]"]
+    out += [" " * 8 + line for line in prelude + lines]
+    return _head(plan) + _UTILITIES_HEAD + "\n".join(out) + "\n"
 
 
 def sample_source(plan: UtilityPlan) -> str:
@@ -426,17 +571,19 @@ def _arguments(
     avail,
     tables: np.ndarray,
     tcode: np.ndarray,
+    transposed: bool = False,
 ) -> tuple:
     """The arguments after (first, last), each in the one layout and type the kernel is
     compiled for (a different layout would compile it again). `given` holds the givens of
-    the choosers from `base` on, float64 (see utility_plan.Givens)."""
+    the choosers from `base` on, float64 (see utility_plan.Givens). A kernel written a term at a time
+    reads the alternatives' values transposed (`transposed`): a column of them for all alternatives."""
     ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)  # noqa: E731
     floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)  # noqa: E731
     drawn = ints(data.drawn) if data.drawn is not None else np.empty((0, 0), dtype=np.int64)
     return (
         ints(rows),
         floats(data.row_values),
-        floats(data.alt_values),
+        floats(data.alt_values.T if transposed else data.alt_values),
         ints(data.alt_pos),
         ints(data.ends),
         drawn,
@@ -483,6 +630,7 @@ def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool
         np.zeros((1, 1), dtype=bool),
         np.zeros((1, 1, 1)),
         ints,
+        by_term(plan),
     )
     spent, made = _warm_tables(plan, text, check)
     seconds, fresh = logsum_numba._compile_once(
@@ -502,6 +650,7 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
     text = source(plan)
     compiled, name = logsum_numba._load(text, "utilities"), logsum_numba._name(text)
     tables = logsum_numba._load(text, "tables") if plan.tables else None
+    flipped = by_term(plan)
 
     def run(inputs: UtilityInputs, linear: np.ndarray, fixed: np.ndarray, avail: np.ndarray) -> None:
         data, coefs = inputs.data, inputs.coefs
@@ -522,7 +671,9 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
                     n = len(rows)
                     if not n:
                         continue
-                    args = _arguments(data, coefs, rows, part.skims, given, first, linear, fixed, avail, table, tcode)
+                    args = _arguments(
+                        data, coefs, rows, part.skims, given, first, linear, fixed, avail, table, tcode, flipped
+                    )
                     logsum_numba._compile_once(compiled, name, plan.model, args)
                     step = max(
                         -(-logsum_numba._SLICE[0] // width), n // (8 * threads)
