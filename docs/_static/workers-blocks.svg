@@ -1,80 +1,63 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" role="img" aria-label="A run in blocks, left to right in time. One shared process runs first. Then the households, split into eight blocks, run four blocks at a time, and inside a block each step works through its choosers a chunk at a time. Last, the combine phase puts the blocks together.">
-<defs><marker id="cg-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-<text class="cg-name" x="70" y="22" text-anchor="middle">1  Shared</text><text class="cg-sub" x="70" y="38" text-anchor="middle">one process</text>
-<text class="cg-name" x="445" y="22" text-anchor="middle">2  Blocks</text><text class="cg-sub" x="445" y="38" text-anchor="middle">households split into blocks; --workers N run at once</text>
-<text class="cg-name" x="820" y="22" text-anchor="middle">3  Combine</text><text class="cg-sub" x="820" y="38" text-anchor="middle">one process</text>
-<rect class="cg-box" x="10" y="60" width="120" height="170" rx="10"/>
-<text class="cg-sub" x="70" y="120" text-anchor="middle">every household,</text>
-<text class="cg-sub" x="70" y="136" text-anchor="middle">up to the last step</text>
-<text class="cg-sub" x="70" y="152" text-anchor="middle">where households</text>
-<text class="cg-sub" x="70" y="168" text-anchor="middle">meet (shadow</text>
-<text class="cg-sub" x="70" y="184" text-anchor="middle">prices, skims)</text>
-<rect class="cg-zone" x="160" y="52" width="570" height="186" rx="12"/>
-<rect class="cg-cmd" x="172" y="62" width="268" height="38" rx="8"/>
-<text class="cg-mono" x="184" y="86">block 0</text>
-<rect class="cg-box" x="272" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="304" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="336" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="368" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="400" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-cmd" x="172" y="106" width="268" height="38" rx="8"/>
-<text class="cg-mono" x="184" y="130">block 1</text>
-<rect class="cg-box" x="272" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="304" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="336" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="368" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="400" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-cmd" x="172" y="150" width="268" height="38" rx="8"/>
-<text class="cg-mono" x="184" y="174">block 2</text>
-<rect class="cg-box" x="272" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="304" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="336" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="368" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="400" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-cmd" x="172" y="194" width="268" height="38" rx="8"/>
-<text class="cg-mono" x="184" y="218">block 3</text>
-<rect class="cg-box" x="272" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="304" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="336" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="368" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="400" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-cmd" x="452" y="62" width="268" height="38" rx="8"/>
-<text class="cg-mono" x="464" y="86">block 4</text>
-<rect class="cg-box" x="552" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="584" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="616" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="648" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="680" y="71" width="26" height="20" rx="4"/>
-<rect class="cg-cmd" x="452" y="106" width="268" height="38" rx="8"/>
-<text class="cg-mono" x="464" y="130">block 5</text>
-<rect class="cg-box" x="552" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="584" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="616" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="648" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="680" y="115" width="26" height="20" rx="4"/>
-<rect class="cg-cmd" x="452" y="150" width="268" height="38" rx="8"/>
-<text class="cg-mono" x="464" y="174">block 6</text>
-<rect class="cg-box" x="552" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="584" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="616" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="648" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="680" y="159" width="26" height="20" rx="4"/>
-<rect class="cg-cmd" x="452" y="194" width="268" height="38" rx="8"/>
-<text class="cg-mono" x="464" y="218">block 7</text>
-<rect class="cg-box" x="552" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="584" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="616" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="648" y="203" width="26" height="20" rx="4"/>
-<rect class="cg-box" x="680" y="203" width="26" height="20" rx="4"/>
-<path class="cg-arrow" d="M300,252 L592,252" marker-end="url(#cg-arrowhead)"/>
-<text class="cg-sub" x="445" y="272" text-anchor="middle">4 blocks at a time here: blocks 0-3, then blocks 4-7. Small squares are a block's chunks (chunk_mb).</text>
-<rect class="cg-box" x="760" y="60" width="130" height="170" rx="10"/>
-<text class="cg-sub" x="825" y="120" text-anchor="middle">put the blocks'</text>
-<text class="cg-sub" x="825" y="136" text-anchor="middle">files together,</text>
-<text class="cg-sub" x="825" y="152" text-anchor="middle">add up the trip</text>
-<text class="cg-sub" x="825" y="168" text-anchor="middle">matrices, run the</text>
-<text class="cg-sub" x="825" y="184" text-anchor="middle">steps that run once</text>
-<path class="cg-arrow" d="M132,145 L158,145" marker-end="url(#cg-arrowhead)"/>
-<path class="cg-arrow" d="M732,145 L758,145" marker-end="url(#cg-arrowhead)"/>
-<text class="cg-sub" x="450" y="302" text-anchor="middle">A run that fits the memory budget is one block, with no shared or combine phase of its own.</text>
+<svg class="cg-picture" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" role="img" aria-label="A run in three phases: shared, then blocks of households run N at a time with chunks inside each step, then combine" style="width:100%;height:auto;font-family:var(--font-stack, sans-serif)">
+<style>
+.cg-picture .t{fill:var(--color-foreground-primary,#222);font-size:13px}
+.cg-picture .ts{fill:var(--color-foreground-secondary,#555);font-size:11.5px}
+.cg-picture .th{fill:var(--color-foreground-primary,#222);font-size:14px;font-weight:600}
+.cg-picture .ph{fill:var(--color-background-secondary,#f6f6f6);stroke:var(--color-background-border,#ccc);stroke-width:1}
+.cg-picture .on{fill:var(--color-brand-primary,#2962ff);fill-opacity:.85}
+.cg-picture .off{fill:none;stroke:var(--color-foreground-muted,#999);stroke-dasharray:3 3}
+.cg-picture .ck{fill:var(--color-background-primary,#fff);fill-opacity:.9}
+.cg-picture .ln{stroke:var(--color-foreground-muted,#999);fill:none;stroke-width:1.2}
+.cg-picture .ar{stroke:var(--color-foreground-secondary,#666);fill:none;stroke-width:1.6}
+.cg-picture .ah{fill:var(--color-foreground-secondary,#666)}
+.cg-picture .zm{fill:none;stroke:var(--color-brand-primary,#2962ff);stroke-width:1.2}
+</style>
+<text class="ts" x="380" y="18" text-anchor="middle">one run = one year, all households</text>
+<path class="ln" d="M12 30 V24 H748 V30"/>
+<!-- shared -->
+<rect class="ph" x="12" y="44" width="170" height="270" rx="8"/>
+<text class="th" x="26" y="70">1 Shared</text>
+<text class="t" x="26" y="92">one process,</text>
+<text class="t" x="26" y="108">every household</text>
+<rect class="on" x="26" y="146" width="142" height="44" rx="5"/>
+<text class="ts" x="26" y="212">runs up to the last step</text>
+<text class="ts" x="26" y="228">where households meet</text>
+<!-- arrow -->
+<path class="ar" d="M186 168 H204"/><path class="ah" d="M212 168 l-9 -5 v10 z"/>
+<!-- blocks -->
+<rect class="ph" x="216" y="44" width="340" height="270" rx="8"/>
+<text class="th" x="230" y="70">2 Blocks</text>
+<text class="t" x="230" y="92">households split into B blocks,</text>
+<text class="t" x="230" y="108">each block its own process</text>
+<text class="ts" x="304" y="130" text-anchor="middle">running now: N = --workers</text>
+<text class="ts" x="460" y="130" text-anchor="middle">waiting their turn</text>
+<path class="ln" d="M230 140 V136 H378 V140"/>
+<path class="ln" d="M386 140 V136 H534 V140"/>
+<rect class="on" x="230" y="146" width="44" height="44" rx="5"/>
+<rect class="on" x="282" y="146" width="44" height="44" rx="5"/>
+<rect class="on" x="334" y="146" width="44" height="44" rx="5"/>
+<rect class="off" x="386" y="146" width="44" height="44" rx="5"/>
+<rect class="off" x="438" y="146" width="44" height="44" rx="5"/>
+<rect class="off" x="490" y="146" width="44" height="44" rx="5"/>
+<path class="zm" d="M230 190 L240 214 M274 190 L392 214"/>
+<rect class="ph" x="240" y="214" width="152" height="86" rx="6"/>
+<text class="ts" x="250" y="232">inside one block, a step</text>
+<text class="ts" x="250" y="246">works a chunk at a time</text>
+<rect class="on" x="250" y="256" width="132" height="30" rx="4"/>
+<rect class="ck" x="254" y="260" width="28" height="22" rx="2"/>
+<rect class="ck" x="286" y="260" width="28" height="22" rx="2"/>
+<rect class="ck" x="318" y="260" width="28" height="22" rx="2"/>
+<rect class="ck" x="350" y="260" width="28" height="22" rx="2"/>
+<text class="t" x="404" y="266">chunk size</text>
+<text class="t" x="404" y="284">set by chunk_mb</text>
+<!-- arrow -->
+<path class="ar" d="M560 168 H578"/><path class="ah" d="M586 168 l-9 -5 v10 z"/>
+<!-- combine -->
+<rect class="ph" x="590" y="44" width="158" height="270" rx="8"/>
+<text class="th" x="604" y="70">3 Combine</text>
+<text class="t" x="604" y="92">one process</text>
+<text class="ts" x="604" y="160">joins the blocks' files</text>
+<text class="ts" x="604" y="180">adds up trip matrices</text>
+<text class="ts" x="604" y="200">runs the steps that</text>
+<text class="ts" x="604" y="216">run once</text>
 </svg>
