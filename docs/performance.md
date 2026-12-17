@@ -52,12 +52,12 @@ and `--memory` bounds the run. `--workers auto` takes what the memory budget pic
 ```text
                        choicegraph run --workers 4
                                     |
-   part 1   every household together, up to the last step where households meet
+   SHARED    every household together, up to the last step where households meet
                                     |
-   part 2   block 0       block 1       block 2       block 3       each loads its share,
-            25%           25%           25%           25%           runs every step left on it
+   BLOCKS    block 0       block 1       block 2       block 3       each loads its share,
+              25%           25%           25%           25%          runs every step left on it
                                     |
-   part 3   put the parts together, add up the trip matrices, run the steps that run once
+   COMBINE   put the blocks' files together, add up the trip matrices, run the steps that run once
                                     |
                        one saved run, as from one process
 ```
@@ -70,11 +70,11 @@ households. The blocks share the cores for their threads. With `--workers N` the
 would fit, because you asked for the cores; the number of blocks is the smallest one that is at least N and keeps the
 run inside the memory budget, and if N blocks at once do not fit the budget, fewer run at once and the run says so.
 
-Where households meet (shadow prices, `capacity:`, `match:`, `with: pnr`) the step runs in part 1, on every household, in
+Where households meet (shadow prices, `capacity:`, `match:`, `with: pnr`) the step runs in the shared phase, on every household, in
 one process: location choice with shadow pricing does not use the other cores. A project whose every step has
 households meet cannot be split, so `--workers` runs it in one piece and says so. A step that changes nothing in the
-world, such as the trip matrices file, runs once in part 3. In a [demand and supply loop](models/loops.md) each pass
-runs the three parts again (see below). `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
+world, such as the trip matrices file, runs once in the combine phase. In a [demand and supply loop](models/loops.md) each pass
+runs the three phases again (see below). `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
 
 (less-memory-say-how-much-you-have)=
 ### Less memory: say how much you have
@@ -90,32 +90,33 @@ memory: 16          # GB of the run's own memory (16, 16GB, or a percent of the 
 or `choicegraph run PROJECT --memory 16` (also `16GB` or `80%`). With neither, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's memory; the run prints the figure and how it was worked out. If the whole
 run fits in one process it runs in one piece, as always. If it does not, the households are divided into blocks and
 only a few blocks are alive at a time, so the peak is set by the size of a block and not by the size of the region.
-A run has three parts:
+A run has three phases: **shared**, **blocks** and **combine**.
+
 
 ```text
- part 1  together             part 2  in blocks, K at a time           part 3  whole region
- one process, all households   block 0   block 1   block 2   ...        put the parts together, add up the
- steps up to the last step     load their share of the part 1 save,     trip matrices, run the steps that
+ SHARED                       BLOCKS, K at a time                      COMBINE
+ one process, all households   block 0   block 1   block 2   ...        put the blocks' files together, add up the
+ steps up to the last step     load their share of the shared save,     trip matrices, run the steps that
  where households meet         run the remaining steps, save their      run once, compute the summaries
- (shadow prices, lot capacity)  share and exit                          -> one saved run, as from one process
- -> save                        -> parts
+ (shadow prices, lot capacity)  files and exit                          -> one saved run, as from one process
+ -> save                        -> one folder per block
 ```
 
 The picker prefers one piece when its estimate fits, then the fewest blocks that fit (each block pays a fixed cost to
 load its share and start its kernels), then raises how many run at once while that many blocks fit and there are
-cores for them. It counts all three parts, not only the blocks. Take the MTC region's 2,875,192 households with
+cores for them. It counts all three phases, not only the blocks. Take the MTC region's 2,875,192 households with
 shadow pricing on:
 
-| memory | what the run does | estimated peak by part |
+| memory | what the run does | estimated peak by phase |
 |---|---|---|
 | 32 GB | one piece | 16.2 GB |
-| 16 GB | 2 blocks of about 1.4 million households, one at a time | part 1 5.6, part 2 8.7, part 3 4.9 GB |
-| 8 GB | 3 blocks of about 1.0 million households, one at a time | part 1 5.6, part 2 6.0, part 3 4.9 GB |
+| 16 GB | 2 blocks of about 1.4 million households, one at a time | the shared phase 5.6, the blocks phase 8.7, the combine phase 4.9 GB |
+| 8 GB | 3 blocks of about 1.0 million households, one at a time | the shared phase 5.6, the blocks phase 6.0, the combine phase 4.9 GB |
 
-Below about 6 GB more blocks cannot help: part 1 holds every household while location choice with shadow prices
-runs, and the run prints that part 1 alone is over the budget instead of refusing to start. `choicegraph lint
---blocks` prints the pick without running anything, and after a run in blocks `run` prints each part's real peak
-beside its estimate, which part set the peak, and the memory a household took in the busiest block, so that a
+Below about 6 GB more blocks cannot help: the shared phase holds every household while location choice with shadow prices
+runs, and the run prints that the shared phase alone is over the budget instead of refusing to start. `choicegraph lint
+--blocks` prints the pick without running anything, and after a run in blocks `run` prints each phase's real peak
+beside its estimate, which phase set the peak, and the memory a household took in the busiest block, so that a
 budget can be set with the real figure.
 
 The estimates are straight lines through measured runs of the MTC region (`FIGURES` in `core/budget.py`: 0.45 GB for a
@@ -125,14 +126,14 @@ bigger or smaller than MTC's will see the real figures differ.
 `--workers N` sets how many blocks run at once and `--blocks B` sets how many there are, whatever the budget picks:
 `choicegraph run --blocks 4 --workers 2` runs in four blocks, two at a time. `choicegraph run --blocks 4` prints the plan first: which steps run together,
 which in blocks and which once. A step where households meet (`with: shadow_pricing`, `with: pnr`, `capacity:`,
-`match:`) ends part 1; if part 1 makes tour or trip rows, the plan says that blocks will not bound the peak and which
+`match:`) ends the shared phase; if the shared phase makes tour or trip rows, the plan says that blocks will not bound the peak and which
 step does it, and the picker keeps the run in one piece.
 
 The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
 off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
 zones, set the peak: at 100,000 households two blocks at once are no better than one piece. A python summary that
-reads a whole table keeps that table whole in part 3: name the columns it needs
-(`reads: [trips.auto_distance]`) so that part 3 loads only those. Blocks do not go with `--from`, `--until` or
+reads a whole table keeps that table whole in the combine phase: name the columns it needs
+(`reads: [trips.auto_distance]`) so that the combine phase loads only those. Blocks do not go with `--from`, `--until` or
 `--checkpoint`.
 
 The households are counted before the run from the file `inputs:` names for `households` and its `sample:`. A project
@@ -141,30 +142,30 @@ it: give `--blocks`.
 
 ### A demand and supply loop in blocks
 
-A [loop](models/loops.md) runs in blocks pass by pass. Each pass repeats the parts, and only what the next pass needs
+A [loop](models/loops.md) runs in blocks pass by pass. Each pass repeats the shared and blocks phases, and only what the next pass needs
 is carried from one to the next:
 
 ```text
  before the loop    pass 1                                     pass 2 ...                after the last pass
- (together, once)   part 1 -> part 2 in blocks -> once-steps   same, from the same        part 2 again for the steps
-                    together  K at a time         assign roads  tables as before the loop  after the loop, then part 3
+ (together, once)   the shared phase -> blocks -> once-steps   same, from the same        the blocks phase again for the steps
+                    together  K at a time         assign roads  tables as before the loop  after the loop, then the combine phase
                                                   (own process)                           -> one saved run
 ```
 
-The steps before the loop run once. In a pass, part 1 runs the loop's steps up to the last step where households
-meet, the blocks run the household steps (each loads its share of part 1's save and leaves, so a pass needs the memory
+The steps before the loop run once. In a pass, the shared phase runs the loop's steps up to the last step where households
+meet, the blocks run the household steps (each loads its share of the shared phase's save and leaves, so a pass needs the memory
 of a block, never of the region), and one more process adds up the trip matrices of the blocks, averages them with the
 earlier passes and runs the steps that run once a pass (the road assignment). It holds no household table. The run
-decides in the main process whether to go round again, and the parts of the last pass are put together once: the steps
+decides in the main process whether to go round again, and the blocks' saves of the last pass are put together once: the steps
 that come after the loop run in blocks from the last pass's save, so they see the roads of the last pass.
 
-What passes between the passes is only the skim versions, the averaged matrices, part 1's shadow prices and the
+What passes between the passes is only the skim versions, the averaged matrices, the shared phase's shadow prices and the
 households skipped so far. Every pass starts from the tables as they were before the loop, and the draws belong to the
 step and the household, so each pass's `demand_change` and the final tables are what one process makes (the sums of
-trips differ in the last digit, the order in which blocks are added). The saved parts of a pass are replaced by those of
-the next, so a run keeps the parts of one pass on disk at a time. A step that asks in a block for a result that only
-part 1 holds (`iteration_before`) is refused, and so is a loop whose household steps come after a step that runs
-once a pass, or a project with two loops that both run after part 1. `lint --blocks` says which.
+trips differ in the last digit, the order in which blocks are added). The saved blocks of a pass are replaced by those of
+the next, so a run keeps the blocks of one pass on disk at a time. A step that asks in a block for a result that only
+the shared phase holds (`iteration_before`) is refused, and so is a loop whose household steps come after a step that runs
+once a pass, or a project with two loops that both run after the shared phase. `lint --blocks` says which.
 
 ### Time by stage
 

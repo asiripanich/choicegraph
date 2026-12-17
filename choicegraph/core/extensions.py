@@ -191,8 +191,8 @@ class ExtensionStep:
     what a python step lists under reads: and writes:, from those settings.
 
     A step that writes files for the households it runs on (the tables of a run) gives `join`: a run in blocks then
-    runs the step in every block, on that block's households, and part 3 calls
-    `join(options, parts, folder, partitioned)` with the blocks' save folders in block order, the run's
+    runs the step in every block, on that block's households, and the combine phase calls
+    `join(options, saves, folder, partitioned)` with the blocks' save folders in block order, the run's
     folder and the tables that blocks divide, so the blocks' files become the run's. `check(options, decl, known,
     models)` returns what lint reports about the names in the settings (known(table): the columns the table has)."""
 
@@ -205,8 +205,8 @@ class ExtensionStep:
     check: Callable[..., list[str]] | None = None
 
 
-def joins_parts(step: Any) -> bool:
-    """Whether the step is an extension's that runs in every block and leaves files for part 3 to join."""
+def joins_blocks(step: Any) -> bool:
+    """Whether the step is an extension's that runs in every block and leaves files for the combine phase to join."""
     found = find_step(step.options["use"]) if step.kind == "python" and "use" in step.options else None
     return found is not None and found.join is not None
 

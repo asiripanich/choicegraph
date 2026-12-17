@@ -6,7 +6,7 @@
 The run writes ActivitySim's final tables (final_households.parquet and the rest) to results/tables, only when
 its `run:` includes this step. The file of tables says which tables and columns, in ActivitySim's names and order
 (core.outputs describes it); `tables:` may instead hold the same mapping inline. In a run in blocks each block
-runs the step on its own households and part 3 puts the blocks' files one after another.
+runs the step on its own households and the combine phase puts the blocks' files one after another.
 """
 
 from __future__ import annotations
@@ -44,9 +44,9 @@ def _options(given: dict, find: Callable[[str], Path | None], where: str) -> dic
 
 
 def _folder(project) -> Path:
-    """Where this process writes: the run's results/tables, or a block's own part of it."""
+    """Where this process writes: the run's results/tables, or a block's own save of it."""
     team = project.team
-    return Layout(project.run_dir).tables if team.alone else Path(team.part) / "tables"
+    return Layout(project.run_dir).tables if team.alone else Path(team.save_dir) / "tables"
 
 
 def _run(step) -> None:
@@ -62,8 +62,8 @@ def _run(step) -> None:
     )
 
 
-def _join(options: dict[str, Any], parts: list[Path], folder: Path, partitioned: frozenset[str]) -> None:
-    outputs.join_tables(options["tables"], parts, Layout(folder).tables, partitioned, options["format"])
+def _join(options: dict[str, Any], saves: list[Path], folder: Path, partitioned: frozenset[str]) -> None:
+    outputs.join_tables(options["tables"], saves, Layout(folder).tables, partitioned, options["format"])
 
 
 STEPS = {

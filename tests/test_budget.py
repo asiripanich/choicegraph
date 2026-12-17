@@ -54,10 +54,10 @@ def test_the_fewest_blocks_that_fit_are_picked_and_the_run_is_counted_in_all_thr
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     pick = budget.pick(2_875_192, 16.0, plan=plan, cores=1)  # one core: one block at a time
     assert pick.blocks is not None and pick.blocks > 1 and pick.at_once == 1
-    assert pick.fits and set(pick.parts) == {"part 1", "part 2", "part 3"}
+    assert pick.fits and set(pick.phases) == {"shared", "blocks", "combine"}
     # one block fewer would not have fit
-    assert budget.stage2_gb(2_875_192, pick.blocks - 1, 1) > 16.0
-    assert pick.parts["part 2"] == pytest.approx(budget.stage2_gb(2_875_192, pick.blocks, 1))
+    assert budget.blocks_gb(2_875_192, pick.blocks - 1, 1) > 16.0
+    assert pick.phases["blocks"] == pytest.approx(budget.blocks_gb(2_875_192, pick.blocks, 1))
     assert pick.block_households == pytest.approx(2_875_192 / pick.blocks)
 
 
@@ -80,8 +80,8 @@ def test_blocks_and_at_once_given_are_used_as_they_are(tmp_path):
 def test_part_1_that_does_not_fit_is_reported_because_blocks_cannot_lower_it(tmp_path):
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     pick = budget.pick(2_875_192, 4.0, plan=plan)
-    assert pick.blocks is not None and not pick.fits and pick.setting == "part 1"
-    assert any("part 1 alone takes" in n and "shadow pricing" in n for n in pick.notes)
+    assert pick.blocks is not None and not pick.fits and pick.setting == "shared"
+    assert any("the shared phase alone takes" in n and "shadow pricing" in n for n in pick.notes)
 
 
 def test_blocks_are_not_picked_when_part_1_makes_the_tours(tmp_path):
@@ -147,7 +147,7 @@ def test_one_piece_and_a_block_share_one_figure_and_the_full_region_pick_is_24_b
     for given in (True, False):  # the same rule for an asked-for budget and the default
         pick = budget.pick(2_875_192, 16.0, plan=plan, cores=16, given=given)
         assert (pick.blocks, pick.at_once) == (24, 7)
-        assert pick.parts["part 2"] <= 0.85 * 16.0
+        assert pick.phases["blocks"] <= 0.85 * 16.0
     one_at_a_time = budget.pick(2_875_192, 16.0, plan=plan, cores=4, given=True)  # 4 cores: blocks stay big
     assert one_at_a_time.at_once == 4 and one_at_a_time.block_households >= 100_000
     small = budget.pick(300_000, 1.0, plan=plan, cores=8, given=True)  # no K keeps 100,000 households a block
@@ -161,26 +161,26 @@ def test_households_are_not_counted_when_the_project_does_not_say(tmp_path):
 
 
 # ------------------------------------------------------------------ after the run
-def test_the_report_sets_each_part_against_its_estimate_and_names_the_figure_to_use(tmp_path):
+def test_the_report_sets_each_phase_against_its_estimate_and_names_the_figure_to_use(tmp_path):
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     pick = budget.pick(100_000, 0.8, plan=plan)
     assert pick.blocks is not None
-    lines = budget.report(pick, {"part 1": 0.9, "part 2": 0.7, "part 3": 0.6}, [0.5, 0.7], [20_000, 20_000])
+    lines = budget.report(pick, {"shared": 0.9, "blocks": 0.7, "combine": 0.6}, [0.5, 0.7], [20_000, 20_000])
     said = "\n".join(lines)
-    assert "part 1 0.90 GB (" in said and "set by part 1" in said
+    assert "shared 0.90 GB (" in said and "set by shared" in said
     assert "busiest block took 0.70 GB for 20,000 households" in said and "12.5 KB per household" in said
-    assert budget.report(None, {"part 1": None, "part 2": None}, [], []) == []
+    assert budget.report(None, {"shared": None, "blocks": None}, [], []) == []
 
 
 # ------------------------------------------------------------------ the command
 def fake_blocks(monkeypatch):
-    """`blocks.run` stands in for the three parts: what it was asked for, and what a run says after."""
+    """`blocks.run` stands in for the three phases: what it was asked for, and what a run says after."""
     asked = []
 
     def run(root, packages, plan, nblocks, at_once, **kw):
         asked.append((nblocks, at_once))
         return blocks.Outcome(
-            nblocks, at_once, 0, {"part 1": 0.5, "part 2": 0.6, "part 3": 0.4}, {"households": 0, "share": 0.0}, "x",
+            nblocks, at_once, 0, {"shared": 0.5, "blocks": 0.6, "combine": 0.4}, {"households": 0, "share": 0.0}, "x",
             kw["out"], {}, 100_000, [0.6] * nblocks, [100_000 // nblocks] * nblocks,
         )  # fmt: skip
 
@@ -198,7 +198,7 @@ def test_memory_picks_the_blocks_and_the_report_follows_the_run(tmp_path, monkey
     said = capsys.readouterr().out
     assert asked and asked[0][0] > 1
     assert "memory: 16.0 GB (asked for)" in said and f"in {asked[0][0]} blocks" in said
-    assert "peak memory by part (real, estimated)" in said and "busiest block took" in said
+    assert "peak memory by phase (real, estimated)" in said and "busiest block took" in said
 
 
 def test_blocks_given_override_the_pick_and_the_budget_is_default_available_less_a_margin(
@@ -268,10 +268,10 @@ def test_workers_that_do_not_fit_are_lowered_and_it_is_said():
     assert budget.for_workers(100_000, 8.0, 4, blocks=6) == (6, 4, [])
     blocks_n, at_once, notes = budget.for_workers(2_875_192, 16.0, 4)
     assert at_once == 4 and blocks_n > 4 and not notes
-    assert budget.stage2_gb(2_875_192, blocks_n, 4) <= 16.0
+    assert budget.blocks_gb(2_875_192, blocks_n, 4) <= 16.0
     blocks_n, at_once, notes = budget.for_workers(2_875_192, 3.0, 8)
     assert at_once < 8 and notes and "would not fit 3.0 GB" in notes[0]
-    assert budget.stage2_gb(2_875_192, blocks_n, at_once) <= 6.0
+    assert budget.blocks_gb(2_875_192, blocks_n, at_once) <= 6.0
 
 
 def test_workers_is_a_number_or_auto(tmp_path, capsys):
@@ -308,7 +308,7 @@ def test_a_budget_that_asks_for_blocks_runs_them_for_real_and_reports_the_peaks(
     assert main(["run", str(project), "--memory", "0.9", "--blocks", "2", "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
     assert "in 2 blocks, 1 at once" in said
-    assert "peak memory by part (real, estimated): part 1" in said and "the peak," in said
+    assert "peak memory by phase (real, estimated): shared" in said and "the peak," in said
     assert (project / "runs" / "base" / "note.txt").exists()
 
 

@@ -1,14 +1,14 @@
-"""What a run knows of the processes it runs in: the one process of a run in one piece and of parts 1 and 3, and a
+"""What a run knows of the processes it runs in: the one process of a run in one piece and of the shared and combine phases, and a
 block of a run in blocks (core.blocks, `--workers N` or `--blocks B`).
 
 A block never waits for another block; the project it holds calls its `Team`:
 
-    team.sum("od_matrices NAME", m)   # a block saves its share of the trip matrices and part 3 adds them up
-    team.once("step ...", fn)         # a step that runs once for the whole region is put off to part 3
+    team.sum("od_matrices NAME", m)   # a block saves its share of the trip matrices and the combine phase adds them up
+    team.once("step ...", fn)         # a step that runs once for the whole region is put off to the combine phase
     team.add_skipped(n)               # households skipped so far, over every block (one counter)
 
 `ALONE`, the team of a run in one piece, returns what its calls are given, so the code that calls a team needs no
-second path. A step where households meet (shadow prices, capacity, match) runs in part 1, which holds every household.
+second path. A step where households meet (shadow prices, capacity, match) runs in the shared phase, which holds every household.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from typing import Any, Callable
 
 
 class TeamError(RuntimeError):
-    """A part or block stopped for a reason other than an error the run would give in one piece."""
+    """A phase or block stopped for a reason other than an error the run would give in one piece."""
 
 
 class Team:
@@ -55,16 +55,16 @@ ALONE = Team()
 
 class BlockTeam(Team):
     """One block of a run in blocks (core.blocks): it never waits for another block. What the blocks add up
-    it leaves for part 3, and a step that runs once is put off to part 3 too.
+    it leaves for the combine phase, and a step that runs once is put off to the combine phase too.
 
-        team.sum("od_matrices NAME", m)   # this block's share goes to <part>/sums/NAME.npz; its own is returned
+        team.sum("od_matrices NAME", m)   # this block's share goes to <save>/sums/NAME.npz; its own is returned
         team.once("step ...", fn)         # not run here: the run puts it off until every block has finished
         team.add_skipped(n)               # households skipped so far, over every block (one counter)
 
-    Any other call is a step whose households meet; the plan puts such a step in part 1, so this is a TeamError."""
+    Any other call is a step whose households meet; the plan puts such a step in the shared phase, so this is a TeamError."""
 
-    def __init__(self, rank: int, size: int, part: Path, skipped) -> None:
-        self.rank, self.size, self.part, self._skipped = rank, size, Path(part), skipped
+    def __init__(self, rank: int, size: int, save_dir: Path, skipped) -> None:
+        self.rank, self.size, self.save_dir, self._skipped = rank, size, Path(save_dir), skipped
 
     @property
     def alone(self) -> bool:  # a run in one block is still a block: its sums and once-steps are put off too
@@ -72,13 +72,15 @@ class BlockTeam(Team):
 
     def sum(self, what: str, value: Any) -> Any:
         if not what.startswith(OD_SUM):
-            raise TeamError(f"{what!r}: households meet in this step, which a block cannot do; run it in part 1")
-        (self.part / "sums").mkdir(parents=True, exist_ok=True)
-        value.save(self.part / "sums" / f"{what[len(OD_SUM) :]}.npz")
+            raise TeamError(
+                f"{what!r}: households meet in this step, which a block cannot do; run it in the shared phase"
+            )
+        (self.save_dir / "sums").mkdir(parents=True, exist_ok=True)
+        value.save(self.save_dir / "sums" / f"{what[len(OD_SUM) :]}.npz")
         return value
 
     def once(self, what: str, fn: Callable[[], Any]) -> Any:
-        return None  # put off to part 3
+        return None  # put off to the combine phase
 
     def add_skipped(self, n: int) -> int:
         with self._skipped.get_lock():
@@ -91,16 +93,16 @@ OD_SUM = "od_matrices "
 
 @dataclass
 class Job:
-    """What every part and block is told: the arguments of `Project` and where to write."""
+    """What every phase and block is told: the arguments of `Project` and where to write."""
 
     project: str
     packages: list[str] | None
     run_id: str
     mode: str
     options: dict
-    folder: str  # the run's folder: part 1's save (stage1/) and every block's part go under it
-    run_dir: str  # where part 1 writes its files while it runs: the run's, or a scratch folder
-    save: bool = True  # each part saves into its folder
+    folder: str  # the run's folder: the shared phase's save (shared/) and every block's save go under it
+    run_dir: str  # where the shared phase writes its files while it runs: the run's, or a scratch folder
+    save: bool = True  # each phase saves into its folder
     quiet: bool = False
     flow: str | None = None  # the flow of run: the project runs (None: the first one written)
     extra: dict = field(default_factory=dict)
@@ -121,7 +123,7 @@ def threads_for(size: int, cores: int | None = None) -> dict[str, str]:
 
 def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[str, str] | None = None) -> Any:
     """Run `work(0, 1, job, ALONE)` in one new process (spawned, never forked: the Numba and Polars thread pools do
-    not survive a fork) and return what it returns, or raise its error. A part that holds every household runs this
+    not survive a fork) and return what it returns, or raise its error. A phase that holds every household runs this
     way, so that what it held is given back to the system when it ends.
     env: environment variables the process starts with (this process keeps its own)."""
     ctx = mp.get_context("spawn")
@@ -129,7 +131,7 @@ def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[st
     before = {k: os.environ.get(k) for k in env or {}}
     try:
         os.environ.update(env or {})  # a spawned process starts with this process's environment
-        proc = ctx.Process(target=_main, args=(theirs, job, work), name="part")
+        proc = ctx.Process(target=_main, args=(theirs, job, work), name="phase")
         proc.start()
     finally:
         for k, v in before.items():
