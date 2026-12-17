@@ -1,5 +1,5 @@
 """ActivitySim's write_trip_matrices: the matrices an od_matrices step summed, as OMX
-files in the run folder's matrices/.
+files in the run folder's outputs/<package>/.
 
     - od_matrices: {name: trip_matrices, from: trips, ...}   # counts the trips
     - python: matrices.write_trip_matrices
@@ -11,7 +11,7 @@ files in the run folder's matrices/.
         mapping: zone_number                          # the name of the files' zone lookup
 
 Each file holds one matrix a class, named <class>_<period>, all zeros where no trip
-was counted. Needs h5py (the omx extra).
+was counted. Needs h5py.
 
 A model that groups its matrices in files by more than the period (ABM3's autotrips_<period>_<bin>.omx)
 gives tables: in place of files:
@@ -75,11 +75,11 @@ def write_trip_matrices(step: StepContext) -> None:
     try:
         import h5py  # noqa: F401  (write_omx needs it)
     except ImportError as e:
-        raise DataError(f"{where}: writing OMX needs h5py (install choicegraph[omx])") from e
+        raise DataError(f"{where}: writing OMX needs h5py") from e
 
     zones = np.asarray(od.zone_ids)
     n = len(zones)
-    folder = Layout(step.project.run_dir).matrices
+    folder = Layout(step.project.run_dir).of_package(step.package.name)
     folder.mkdir(parents=True, exist_ok=True)
     mapping = str(opts.get("mapping", "zone_number"))
     for file, period, tables in jobs:

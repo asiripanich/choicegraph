@@ -9,7 +9,7 @@ are stale) and edit the rest by hand.
 
 <!-- BEGIN GENERATED: commands -->
 ```
-uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (omx, aequilibrae) or --group (docs)
+uv sync                                                            # setup: environment from uv.lock, Python >=3.11,<3.13; add --extra (aequilibrae) or --group (docs)
 uv run pytest                                                      # quick suite on every core; run this while developing (tiers in tests/conftest.py)
 uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
@@ -24,6 +24,7 @@ uv run choicegraph lint PROJECT                                    # check decla
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph new NAME                                        # make a project folder from a starter: it extends the starter, or copies it with --copy
+uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace PROJECT COLUMN                            # where a column comes from and which steps use it: trace PROJECT tours.cars
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
@@ -52,7 +53,16 @@ rather than silencing it; a `# noqa` or `# type: ignore[code]` needs a reason af
 Type new functions' parameters and returns; narrow `X | None` with a check instead of
 ignoring it.
 
-Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
+AequilibraE on a Mac compiles from source (under a minute): `brew install libomp`, then `uv sync --extra aequilibrae`.
+No llvm, `CC` or `CXX`. A sandboxed agent (error: `Unknown linker(s)`, or `~/.cache/uv` not writable) needs:
+
+```
+export UV_CACHE_DIR="$TMPDIR/uv-cache"    # keep it set for later uv commands
+AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync --extra aequilibrae
+```
+
+Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
+`wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and
 `benchmarks/activitysim/scripts/asim_reference.py` makes ActivitySim reference runs up
@@ -68,7 +78,7 @@ from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared onl
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package lists one with
 `use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads and writes come from its settings.
-Tables a run writes for other tools are one such step, `use: activitysim.write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
+Tables a run writes for other tools are one such step, `use: activitysim.write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
@@ -84,6 +94,7 @@ choicegraph/core/                                    # general core: declaration
 choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
+choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
@@ -204,3 +215,7 @@ through every evaluator; do not keep a function table anywhere else.
 `docs/models/` (spec, prepare, steps, summaries, coefficients), `docs/concepts/`
 (entities, choice log, micro vs fractional), `docs/extensions/activitysim/`.
 Point to these rather than copying them here.
+
+Before judging a shadow pricing result, read "Reading a simulation result" in
+`docs/extensions/activitysim/kinds.md`: `converged: false`, −999 everywhere and targets that
+don't add up to the choosers are all expected of the simulation method.

@@ -1,5 +1,5 @@
 # ActivitySim's prototype_mtc example on choicegraph: a starter project to copy.
-# Get ActivitySim's example data with `activitysim create -e prototype_mtc -d <folder>`
+# Get ActivitySim's example data (land_use, households, persons .csv and skims.omx) from its prototype_mtc/data folder
 # and point data_dir at its data folder.
 name: activitysim_mtc
 packages: [mtc, activitysim]

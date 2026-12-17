@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to choicegraph are listed here. The project is in alpha: interfaces
+can change between releases, and no compatibility shims are kept.
+
+## 0.1.0
+
+First release on PyPI. A run is one year: one state of every table, no history.
+
+### Added
+
+- YAML model specs compiled to one immutable model IR, with CSV coefficients, named
+  parameters, set templates, derived locals and Box-Cox transforms.
+- Polars tables and memory-mapped skim stores, built from OMX skim files.
+- NumPy reference engine (utilities, probabilities, logsums, simulation, explain) and
+  generated Numba kernels for sampled destination logsums.
+- Micro-simulation with keyed random streams, and fractional runs over weighted segments.
+- Shadow pricing for location choice.
+- A general core: declared, weighted entities and links, a choice log that every model
+  writes to, capacity balancing, and loops that repeat demand and supply until they agree.
+- ActivitySim extension and starter projects for prototype_mtc, prototype_mwcog and SANDAG
+  (`choicegraph new NAME --from mtc`), with ActivitySim's final tables written at the end of a run.
+- The `choicegraph` command: `new`, `lint`, `graph`, `run`, `runs`, `explain`, `config`,
+  `trace`, `status`, `compile`, `tables`, `schema` and `coefficients`.
+- `choicegraph --version`.
+- `choicegraph import activitysim CONFIGS_DIR OUT_DIR`: a project and `import_report.md` from an ActivitySim configs folder (in progress).
+
+### Known limits
+
+- Alpha: a design prototype, not a production model.
+- Road assignment needs AequilibraE, which has no macOS wheels; install it with the
+  `aequilibrae` extra on Linux or Windows.

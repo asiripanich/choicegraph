@@ -136,6 +136,22 @@ def cmd_new(args) -> int:
     return 0
 
 
+def cmd_import(args) -> int:
+    from .extensions.activitysim.importer.project import import_project
+
+    out = Path(args.out)
+    report = import_project([args.configs, *args.configs_dir], out, name=args.name)
+    bad = len(report.rows) + len(report.not_imported)
+    steps = sum(1 for m in report.models if m.step)
+    print(
+        f"made {out}: {steps} steps; {len(report.rows)} rows not converted, {len(report.not_imported)} models not imported; "
+        f"see {out / 'import_report.md'}"
+    )
+    if bad:
+        print("steps with rows left fail choicegraph lint until you write them (their spec has not_imported:)")
+    return 0
+
+
 def cmd_trace(args) -> int:
     from .core.graph import describe
     from .core.project import ProjectDecl
@@ -562,7 +578,7 @@ def cmd_run(args) -> int:
         if project.skip.skipped:
             n = project.skip.summary()
             where = (
-                f": {Layout(folder_out).results / 'skipped_households.parquet'}"
+                f": {Layout(folder_out).outputs / 'skipped_households.parquet'}"
                 if folder_out
                 else " (--no-save keeps no list of them)"
             )
@@ -576,7 +592,7 @@ def cmd_run(args) -> int:
                 print(f"carry on with: choicegraph run --from {folder_out} --name NAME")
             else:
                 kept = ["the world and the choice log"] if project.outputs.saved_run else []
-                written = len(list(Layout(folder_out).tables.glob("*.*"))) if Layout(folder_out).tables.exists() else 0
+                written = len(list(Layout(folder_out).tables()))
                 kept += [f"{written} tables"] if written else []
                 print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {folder_out}")
             saved.end("checkpoint" if args.until else "finished", peak=peak)
@@ -824,7 +840,7 @@ def _run_in_blocks(
             print(line)
         if outcome.skipped["households"]:
             where = (
-                Layout(saved.folder).results / "skipped_households.parquet"
+                Layout(saved.folder).outputs / "skipped_households.parquet"
                 if saved.folder
                 else "--no-save keeps no list of them"
             )
@@ -1049,7 +1065,10 @@ def _find_what_was_left_out(args) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
+    from . import __version__
+
     ap = argparse.ArgumentParser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
 
     g = sub.add_parser("graph", help="draw the model system: entities, links, models, inputs and run order")
@@ -1103,6 +1122,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     nw.add_argument("--copy", action="store_true", help="copy the starter's files instead of extending it")
     nw.set_defaults(fn=cmd_new)
+
+    im = sub.add_parser("import", help="turn another tool's configs into a project: import activitysim CONFIGS OUT")
+    im_sub = im.add_subparsers(dest="tool", required=True)
+    ia = im_sub.add_parser(
+        "activitysim", help="an ActivitySim configs folder into a project folder, and import_report.md of what is left"
+    )
+    ia.add_argument("configs", help="the configs folder (the first of activitysim run's -c flags)")
+    ia.add_argument("out", help="the new project folder")
+    ia.add_argument(
+        "--configs-dir",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="more configs folders, as activitysim run's later -c flags: a file is taken from the first folder that has it",
+    )
+    ia.add_argument("--name", help="the project's name (default: the configs folder's example)")
+    ia.set_defaults(fn=cmd_import)
 
     tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace PROJECT tours.cars")
     tr.add_argument("project")
@@ -1204,9 +1240,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--memory",
         metavar="GB|PERCENT",
-        help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%), of its own (the skims, which every process shares, are not "
+        help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: project.yaml's memory:, else the memory available at start less 10% of the machine's. --workers and --blocks override",
+        "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(

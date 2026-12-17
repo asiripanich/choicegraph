@@ -20,7 +20,7 @@ Whole-region data and project (the 100,000-household sample downloads 1 GB once;
 cloud machine, 4 vCPU and about 16 GB):
 
 ```bash
-uv sync --extra omx
+uv sync
 python benchmarks/aequilibrae/region.py /tmp/work/cache /tmp/work/region100k --households 100000
 python benchmarks/kernels/region_project.py /tmp/work/region_project
 uv run python benchmarks/memory/measure.py /tmp/work/region_project /tmp/work/region100k /tmp/work/skims 50000 /tmp/work/OUT \

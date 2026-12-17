@@ -1,5 +1,6 @@
 """The model system as a graph, and the choicegraph command."""
 
+import argparse
 import hashlib
 import html
 import json
@@ -11,6 +12,7 @@ import pytest
 from citydata import CITY
 
 import choicegraph
+from choicegraph.cli import build_parser
 from choicegraph.cli import main as cli
 from choicegraph.core import graph
 from choicegraph.core.graph import FORMATS, describe, to_dot, to_html, to_json, to_mermaid, to_svg
@@ -88,6 +90,21 @@ def test_lint_finds_problems(tmp_path):
 
 
 @pytest.mark.slow
+def parsers(parser):
+    """`parser` and the parser of every command under it."""
+    yield parser
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for sub in action.choices.values():
+                yield from parsers(sub)
+
+
+def test_every_commands_help_formats():
+    """argparse reads `%` in a help string as a format, so a bare one breaks --help (and, on 3.14, every command)."""
+    for parser in parsers(build_parser()):
+        assert parser.format_help().startswith("usage:")
+
+
 def test_cli(tmp_path, capsys):
     assert cli(["lint", str(CITY)]) == 0
     capsys.readouterr()

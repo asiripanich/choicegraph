@@ -29,7 +29,7 @@ car trips moved, after three passes:
 :language: pycon
 ```
 
-[Run an example](../quickstart.md) goes through it step by step.
+[Run an example](../mtc-loop.md) goes through it step by step.
 
 Every iteration starts from the tables as they stood before the loop. The tours,
 trips, links, columns and time windows that the loop's steps made are dropped, and the
@@ -208,7 +208,7 @@ in the roads, and the loop settled under 1% at the fourth pass where one draw wa
 - **log.demand:** the final averaged matrices of each `od_matrices` step in the
   loop, the demand the last assignment loaded, as rows of name, class, period,
   origin, destination and trips (cells with trips only), saved as
-  `results/demand.parquet` in the run folder (`loop.parquet` holds `log.loops`).
+  `state/log/demand.parquet` in the run folder (`loop.parquet` holds `log.loops`).
 - **Skim versions:** the newest `keep_versions`. The loop starts from the catalog's skims.
 
 Matrices summed outside a loop last the run and are not saved.

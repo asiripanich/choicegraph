@@ -1,0 +1,59 @@
+"""An ActivitySim configs folder, or several layered as ActivitySim's `-c` flags layer them.
+
+`activitysim run -c configs_mp -c configs` looks for each file in the folders in the order
+given and takes the first it finds, so the first folder has priority. settings.yaml is
+the one file that is merged: with `inherit_settings: true` the keys the first folder does
+not set come from the next one.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+
+class Configs:
+    def __init__(self, dirs: list[str | Path]):
+        self.dirs = [Path(d).expanduser().resolve() for d in dirs]
+        missing = [str(d) for d in self.dirs if not d.is_dir()]
+        if missing:
+            raise FileNotFoundError(f"no configs folder: {', '.join(missing)}")
+
+    def path(self, name: str | None, suffixes: tuple[str, ...] = ("", ".csv")) -> Path | None:
+        """The first folder's file called `name` (with or without its extension)."""
+        if not name:
+            return None
+        for d in self.dirs:
+            for suffix in suffixes:
+                candidate = d / f"{name}{suffix}"
+                if candidate.is_file():
+                    return candidate
+        return None
+
+    def yaml(self, name: str) -> dict:
+        """A model's yaml, `{}` when no folder has it."""
+        found = self.path(name, (".yaml",))
+        return load_yaml_file(found) if found else {}
+
+    def settings(self) -> dict:
+        merged: dict = {}
+        for d in self.dirs:
+            file = d / "settings.yaml"
+            if not file.is_file():
+                continue
+            here = load_yaml_file(file)
+            merged = {**here, **merged}  # what an earlier folder set wins
+            if not here.get("inherit_settings"):
+                break
+        return merged
+
+
+def load_yaml_file(path: Path) -> dict:
+    """A yaml file as a dict; ActivitySim's jinja-style `%` lines and tabs are not read."""
+    text = path.read_text()
+    try:
+        return yaml.safe_load(text) or {}
+    except yaml.YAMLError:
+        kept = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("%"))
+        return yaml.safe_load(kept.replace("\t", "    ")) or {}

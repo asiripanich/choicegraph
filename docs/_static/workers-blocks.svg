@@ -1,0 +1,63 @@
+<svg class="cg-picture" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" role="img" aria-label="A run in three phases: shared, then blocks of households run N at a time with chunks inside each step, then combine" style="width:100%;height:auto;font-family:var(--font-stack, sans-serif)">
+<style>
+.cg-picture .t{fill:var(--color-foreground-primary,#222);font-size:13px}
+.cg-picture .ts{fill:var(--color-foreground-secondary,#555);font-size:11.5px}
+.cg-picture .th{fill:var(--color-foreground-primary,#222);font-size:14px;font-weight:600}
+.cg-picture .ph{fill:var(--color-background-secondary,#f6f6f6);stroke:var(--color-background-border,#ccc);stroke-width:1}
+.cg-picture .on{fill:var(--color-brand-primary,#2962ff);fill-opacity:.85}
+.cg-picture .off{fill:none;stroke:var(--color-foreground-muted,#999);stroke-dasharray:3 3}
+.cg-picture .ck{fill:var(--color-background-primary,#fff);fill-opacity:.9}
+.cg-picture .ln{stroke:var(--color-foreground-muted,#999);fill:none;stroke-width:1.2}
+.cg-picture .ar{stroke:var(--color-foreground-secondary,#666);fill:none;stroke-width:1.6}
+.cg-picture .ah{fill:var(--color-foreground-secondary,#666)}
+.cg-picture .zm{fill:none;stroke:var(--color-brand-primary,#2962ff);stroke-width:1.2}
+</style>
+<text class="ts" x="380" y="18" text-anchor="middle">one run = one year, all households</text>
+<path class="ln" d="M12 30 V24 H748 V30"/>
+<!-- shared -->
+<rect class="ph" x="12" y="44" width="170" height="270" rx="8"/>
+<text class="th" x="26" y="70">1 Shared</text>
+<text class="t" x="26" y="92">one process,</text>
+<text class="t" x="26" y="108">every household</text>
+<rect class="on" x="26" y="146" width="142" height="44" rx="5"/>
+<text class="ts" x="26" y="212">runs up to the last step</text>
+<text class="ts" x="26" y="228">where households meet</text>
+<!-- arrow -->
+<path class="ar" d="M186 168 H204"/><path class="ah" d="M212 168 l-9 -5 v10 z"/>
+<!-- blocks -->
+<rect class="ph" x="216" y="44" width="340" height="270" rx="8"/>
+<text class="th" x="230" y="70">2 Blocks</text>
+<text class="t" x="230" y="92">households split into B blocks,</text>
+<text class="t" x="230" y="108">each block its own process</text>
+<text class="ts" x="304" y="130" text-anchor="middle">running now: N = --workers</text>
+<text class="ts" x="460" y="130" text-anchor="middle">waiting their turn</text>
+<path class="ln" d="M230 140 V136 H378 V140"/>
+<path class="ln" d="M386 140 V136 H534 V140"/>
+<rect class="on" x="230" y="146" width="44" height="44" rx="5"/>
+<rect class="on" x="282" y="146" width="44" height="44" rx="5"/>
+<rect class="on" x="334" y="146" width="44" height="44" rx="5"/>
+<rect class="off" x="386" y="146" width="44" height="44" rx="5"/>
+<rect class="off" x="438" y="146" width="44" height="44" rx="5"/>
+<rect class="off" x="490" y="146" width="44" height="44" rx="5"/>
+<path class="zm" d="M230 190 L240 214 M274 190 L392 214"/>
+<rect class="ph" x="240" y="214" width="152" height="86" rx="6"/>
+<text class="ts" x="250" y="232">inside one block, a step</text>
+<text class="ts" x="250" y="246">works a chunk at a time</text>
+<rect class="on" x="250" y="256" width="132" height="30" rx="4"/>
+<rect class="ck" x="254" y="260" width="28" height="22" rx="2"/>
+<rect class="ck" x="286" y="260" width="28" height="22" rx="2"/>
+<rect class="ck" x="318" y="260" width="28" height="22" rx="2"/>
+<rect class="ck" x="350" y="260" width="28" height="22" rx="2"/>
+<text class="t" x="404" y="266">chunk size</text>
+<text class="t" x="404" y="284">set by chunk_mb</text>
+<!-- arrow -->
+<path class="ar" d="M560 168 H578"/><path class="ah" d="M586 168 l-9 -5 v10 z"/>
+<!-- combine -->
+<rect class="ph" x="590" y="44" width="158" height="270" rx="8"/>
+<text class="th" x="604" y="70">3 Combine</text>
+<text class="t" x="604" y="92">one process</text>
+<text class="ts" x="604" y="160">joins the blocks' files</text>
+<text class="ts" x="604" y="180">adds up trip matrices</text>
+<text class="ts" x="604" y="200">runs the steps that</text>
+<text class="ts" x="604" y="216">run once</text>
+</svg>

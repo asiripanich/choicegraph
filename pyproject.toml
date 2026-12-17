@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,22 @@ name = "choicegraph"
 version = "0.1.0"
 description = "Prototype discrete choice simulation framework for strategic transport models"
 readme = "README.md"
-requires-python = ">=3.11"
+license = "BSD-3-Clause"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Amarin" }]
+keywords = ["travel demand", "discrete choice", "activitysim", "transport modelling", "simulation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+requires-python = ">=3.11,<3.13"
 # Every floor is the lowest version the whole suite passes on (uv pip install --resolution lowest-direct);
 # polars older than 1.34 fails it.
 dependencies = [
@@ -16,20 +31,26 @@ dependencies = [
     "numba>=0.60",
     "pyyaml>=6",
     "pyarrow>=14",
+    "h5py>=3.8",   # reads the OMX skims that the starter projects ship with
 ]
+
+[project.urls]
+Homepage = "https://github.com/asiripanich/choicegraph"
+Documentation = "https://cg.amarin.dev"
+Source = "https://github.com/asiripanich/choicegraph"
+Issues = "https://github.com/asiripanich/choicegraph/issues"
+Changelog = "https://github.com/asiripanich/choicegraph/blob/main/CHANGELOG.md"
 
 [project.scripts]
 choicegraph = "choicegraph.cli:main"
 
 [project.optional-dependencies]
-omx = ["h5py>=3.8"]
 aequilibrae = ["aequilibrae>=2.0,<3"]   # road assignment; no macOS wheels
 
 # Development tools, installed by `uv sync` (dev is uv's default group); not part of the package.
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "h5py>=3.8",
     "ruff==0.16.9",
     "mypy>=2.4.1",
     "types-pyyaml>=6.0.12.20261206",
@@ -48,6 +69,7 @@ include = ["choicegraph*"]
 # packages and the Python files of its inputs. Data a user downloads next to them (prototype_mtc/, skims/) stays out of the wheel.
 "choicegraph.extensions" = [
     "*/*.yaml",
+    "*/importer/*.yaml",
     "*/projects/*/project.yaml",
     "*/projects/*/README.md",
     "*/projects/*/*.py",

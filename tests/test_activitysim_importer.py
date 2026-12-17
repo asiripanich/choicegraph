@@ -1,4 +1,4 @@
-"""benchmarks/activitysim/scripts: an ActivitySim spec CSV becomes one list of terms and
+"""The ActivitySim importer: an ActivitySim spec CSV becomes one list of terms and
 a coefficient CSV with a column per alternative."""
 
 import sys
@@ -8,11 +8,11 @@ import polars as pl
 import pytest
 
 from choicegraph import compile_model, parse_spec
+from choicegraph.extensions.activitysim.importer import spec as imp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks" / "activitysim" / "scripts"))
 
-import asim_importer as imp
-import asim_segments
+import asim_segments  # noqa: E402  (needs the path above)
 
 SPEC = """Label,Description,Expression,car,bus,walk
 util_ivt,time,time,coef_ivt,coef_ivt,coef_ivt
@@ -96,3 +96,24 @@ def test_a_nest_scale_that_differs_by_segment_is_refused(tmp_path):
     template = {"coef_motor": {"work": 0.7, "school": 0.5}}
     with pytest.raises(NotImplementedError, match="differs by segment"):
         _import(tmp_path, nests=_nests("coef_motor"), template=template, segment="chooser.purpose")
+
+
+def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability(tmp_path):
+    (tmp_path / "s.csv").write_text(
+        "Label,Description,Expression,car,bus\nutil_x,x,age > 20,coef_x,0\nutil_ivt,t,time,coef_ivt,coef_ivt\n"
+    )
+    template = {"coef_x": {"work": -999.0, "school": -0.5}, "coef_ivt": {"work": "coef_ivt", "school": "coef_ivt"}}
+    got = imp.import_spec(
+        tmp_path / "s.csv", {"coef_ivt": -0.1}, model="m", unit="tours", template=template, segment="chooser.purpose"
+    )
+    assert got.yaml["availability"] == {"car": "not (chooser.age > 20 and chooser.purpose == 'work')"}
+    assert got.unavailable == [("util_x", "car", "coef_x", ("work",))]
+    assert any("coef_x" in t for t in got.yaml["utilities"])  # still a term for the other segment
+
+    everywhere = {"coef_x": {"work": -999.0, "school": -999.0}, "coef_ivt": template["coef_ivt"]}
+    got = imp.import_spec(
+        tmp_path / "s.csv", {"coef_ivt": -0.1}, model="m", unit="tours", template=everywhere, segment="chooser.purpose"
+    )
+    assert got.yaml["availability"] == {"car": "not (chooser.age > 20)"}
+    assert got.unavailable == [("util_x", "car", "coef_x", None)]
+    assert not any("coef_x" in t for t in got.yaml["utilities"])

@@ -6,21 +6,11 @@ would set something else.
 
 ## The picture
 
-```text
- run                       one year, all households
-  |
-  +-- SHARED    every household, up to the last step where households meet: N processes with --workers N,
-  |                      each a share of the households, adding up zone counts every shadow price round
-  |
-  +-- BLOCKS    households split into B blocks; each block is a process
-  |            block 0  block 1  block 2  ...     N blocks at a time (N = --workers)
-  |              |
-  |              +-- chunks   inside a block, each step works through its choosers a chunk at a time
-  |                           (chunk_mb)
-  |
-  +-- COMBINE   put the blocks' files together, add up the trip matrices, run the steps that run once
+```{raw} html
+:file: _generated/showcase/workers-blocks.html
 ```
 
+Only as many blocks as fit the memory budget are alive at once, so the peak follows the size of a block, not of the region.
 A run that fits the memory budget has one block and no shared or combine phase of its own: it is one process, one piece.
 The choices are the same whichever way a run is split.
 

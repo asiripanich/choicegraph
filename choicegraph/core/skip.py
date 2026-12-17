@@ -157,10 +157,10 @@ class Skipper:
             )
 
     def flush(self, folder: Path | None = None) -> Path | None:
-        """Write skipped_households.parquet to the run's results folder, or to folder (None when nothing was skipped)."""
+        """Write skipped_households.parquet to the run's outputs folder, or to folder (None when nothing was skipped)."""
         if not self.records:
             return None
-        path = (folder or Layout(self.project.run_dir).results) / FILE
+        path = (folder or Layout(self.project.run_dir).outputs) / FILE
         path.parent.mkdir(parents=True, exist_ok=True)
         pl.DataFrame(self.records, schema=COLUMNS).write_parquet(path)
         return path

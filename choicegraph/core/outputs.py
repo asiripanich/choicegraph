@@ -14,7 +14,7 @@ writes them only when its `run:` includes the step (`use: activitysim.write_tabl
 tables:
 
     persons:
-      file: final_persons        # results/tables/final_persons.parquet (default: the table's name)
+      file: final_persons        # outputs/<package>/final_persons.parquet (default: the table's name)
       table: persons            # which table, when the name above is another (a table can go to several files)
       columns:                   # these first, in this order: a column, or {written name: what it is}
         - person_id
@@ -42,7 +42,7 @@ import copy
 import re
 import shutil
 import warnings
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -426,14 +426,19 @@ def _stack(files: list[Path], target: Path) -> None:
 
 
 def join_tables(
-    tables: dict[str, dict[str, Any]], saves: list[Path], folder: Path, partitioned: frozenset[str], format: str
+    tables: dict[str, dict[str, Any]],
+    saves: list[Path],
+    folder: Path,
+    partitioned: frozenset[str],
+    format: str,
+    package: str,
 ) -> None:
     """The combine phase of a run in blocks: each table's file from the blocks' files, one block after another (a table
     every block holds whole, as block 0 wrote it)."""
     folder.mkdir(parents=True, exist_ok=True)
     for spec in tables.values():
         table = spec["table"]
-        files = [p / "tables" / f"{spec['file']}.parquet" for p in saves]
+        files = [Layout(p, flat=True).of_package(package) / f"{spec['file']}.parquet" for p in saves]
         files = [f for f in files if f.exists()]
         if not files:
             continue
@@ -442,7 +447,3 @@ def join_tables(
         if format == "csv":
             pl.scan_parquet(target).sink_csv(target.with_suffix(".csv"))
             target.unlink()
-
-
-def table_files(folder: Path) -> Iterator[Path]:
-    yield from sorted(Layout(folder).tables.glob("*.*")) if Layout(folder).tables.exists() else ()

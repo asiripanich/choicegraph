@@ -1,4 +1,4 @@
-"""Capture the output that docs/quickstart.md shows, from a real run of examples/mtc_loop.
+"""Capture the output that docs/mtc-loop.md shows, from a real run of examples/mtc_loop.
 
     python docs/capture_mtc_loop.py MTC_DATA LINKS CACHE_DIR OUT_DIR
 
@@ -104,8 +104,12 @@ def main(data: Path, links: Path, cache: Path, out: Path) -> None:
         )
         loops = saved.log.loops
         (out / "convergence.html").write_text(_figure(_convergence(dict(zip(loops["iteration"], loops["demand_change"])), UNTIL)))  # fmt: skip
-        summary = (Path(tmp) / "runs" / "mtc_loop" / "summaries" / "trips_by_mode_count.csv").read_text()
-        (out / "summary.txt").write_text("$ cat runs/mtc_loop/summaries/trips_by_mode_count.csv\n" + summary)
+        summary = (
+            Path(tmp) / "runs" / "mtc_loop" / "outputs" / "activitysim" / "summaries" / "trips_by_mode_count.csv"
+        ).read_text()
+        (out / "summary.txt").write_text(
+            "$ cat runs/mtc_loop/outputs/activitysim/summaries/trips_by_mode_count.csv\n" + summary
+        )
         passes = sorted((Path(tmp) / "passes").glob("*.parquet"))
         (out / "network.svg").write_text(draw_network(passes, links, cache))
 

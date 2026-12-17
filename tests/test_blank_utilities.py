@@ -116,7 +116,7 @@ def test_skip_failed_households_skips_the_households_of_blank_choosers(tmp_path)
     cg = choicegraph.open(make(tmp_path / "a", "skip_failed_households: 2\n", blank=True))
     cg.simulate()
     assert cg.skip.skipped == 2 and sorted(cg.view("tours")["tour_id"].to_list()) == [1, 2, 4, 5, 6, 8, 9, 10]
-    out = pl.read_parquet(cg.run_dir / "results" / "skipped_households.parquet").sort("household")
+    out = pl.read_parquet(cg.run_dir / "outputs" / "skipped_households.parquet").sort("household")
     assert out["household"].to_list() == [3, 7] and "reads tours.x" in out["diagnosis"][0]
     with pytest.raises(BlankUtilities, match=r"over skip_failed_households: 1 \(1\)"):
         choicegraph.open(make(tmp_path / "b", "skip_failed_households: 1\n", blank=True)).simulate()
