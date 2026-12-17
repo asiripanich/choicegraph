@@ -862,6 +862,8 @@ class Snapshot:
         while todo:
             have = set(self._partial[name].columns)
             todo = [d for d in todo if d not in have]
+            if not todo:  # a column the last round read, worked out meanwhile by a nested call, was the last
+                break
             ready = [d for d in todo if not (cexpr.reads(e.derived[d], name).names & set(e.derived)) - have]
             if not ready:
                 raise DataError(f"{name}: derived attribute {todo[0]!r} depends on itself in a loop")
