@@ -4,7 +4,7 @@ packages/mtc: replaces 1 file of activitysim/mtc: entities.yaml
 packages/aequilibrae: replaces 1 file of aequilibrae extension: package.yaml; adds 1 file: classes.yaml
 packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml
 mtc_loop: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
-mtc_loop: 14 notes
+mtc_loop: 12 notes
   - activitysim.steps[2] school_location: its kernel is given from NumPy: logsum.tour_mode_choice
   - activitysim.steps[3] workplace_location: its kernel is given from NumPy: logsum.tour_mode_choice
   - activitysim.steps[10] mandatory_tour_scheduling_work: its kernel is given from NumPy: logsum.tour_mode_choice, tt.ends_at_start, tt.begins_at_end, tt.adjacent_before, tt.adjacent_after, tt.remaining, tt.fits
@@ -13,10 +13,8 @@ mtc_loop: 14 notes
   - activitysim.steps[21] joint_tour_scheduling: its kernel is given from NumPy: tt.ends_at_start, tt.begins_at_end, tt.adjacent_before, tt.adjacent_after, tt.fits
   - activitysim.steps[24] non_mandatory_tour_destination: its kernel is given from NumPy: logsum.tour_mode_choice
   - activitysim.steps[25] non_mandatory_tour_scheduling: its kernel is given from NumPy: tt.ends_at_start, tt.begins_at_end, tt.adjacent_before, tt.adjacent_after, tt.remaining, tt.fits
-  - activitysim.steps[27] tour_mode_choice: coefficient ASC_auto_sufficient is at or below -999 in 5 rows of tour_mode_choice.csv; if it marks an alternative unavailable, write availability: for it instead (a calibrated value that low is fine)
   - activitysim.steps[30] atwork_subtour_destination: its kernel is given from NumPy: logsum.tour_mode_choice
   - activitysim.steps[31] atwork_subtour_scheduling: its kernel is given from NumPy: tt.fits
-  - activitysim.steps[32] atwork_subtour_mode_choice: coefficient ASC_auto_sufficient is at or below -999 in 5 rows of tour_mode_choice.csv; if it marks an alternative unavailable, write availability: for it instead (a calibrated value that low is fine)
   - activitysim.steps[36] trip_destination: its kernel is given from NumPy: logsum.trip_mode_out, logsum.trip_mode_back
   - inputs: 68 columns and links in 7 tables are read before any step writes them, so an input must fill them (zones, households, persons, vehicle_types, tdd_alts, escort_alts, nmtf_alts); `choicegraph tables` lists them
 mtc_loop: no problems in 3 packages and 33 models (names and links checked; data is not loaded)
