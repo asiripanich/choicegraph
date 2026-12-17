@@ -19,13 +19,13 @@ entities:
     attrs: [start, end, duration]
     links: {leg_schedule: {to: schedule_alts}}
     derived:
-      num_outbound_stops: count(trips, direction == 'out') - 1
-      num_inbound_stops: count(trips, direction == 'in') - 1
+      num_outbound_stops: count(trips, outbound) - 1
+      num_inbound_stops: count(trips, not outbound) - 1
       outbound_duration: max(leg_schedule.outbound_duration, 0)
       inbound_duration: max(leg_schedule.inbound_duration, 0)
   trips:
     key: trip_id
-    attrs: [direction, trip_num, trip_count, depart]
+    attrs: [outbound, trip_num, trip_count, depart]
     links: {tour: {to: tours, back: trips}}
 """
 
@@ -56,7 +56,7 @@ alternatives_from:
   grid: {stop_time_duration: 0..23}
 prepare:
   derived:
-    leg_duration: where(direction == 'out', tour.outbound_duration, tour.inbound_duration)
+    leg_duration: where(outbound, tour.outbound_duration, tour.inbound_duration)
 alternatives: [stop]
 availability:
   stop: alt.stop_time_duration <= chooser.leg_duration
@@ -75,7 +75,7 @@ def build(world, **_):
     world.add("tours", pl.DataFrame({"tour_id": [1, 2], "start": [8, 9], "end": [16, 12], "duration": [8, 3]}))
     ids = [11, 12, 13, 14, 15, 21, 22]
     world.add("trips", pl.DataFrame({"trip_id": ids,
-        "direction": ["out", "out", "out", "in", "in", "out", "in"],
+        "outbound": [True, True, True, False, False, True, False],
         "trip_num": [1, 2, 3, 1, 2, 1, 1], "trip_count": [3, 3, 3, 2, 2, 1, 1],
         "depart": [None] * 7}))
     world.link("trips.tour", ids, [1, 1, 1, 1, 1, 2, 2])

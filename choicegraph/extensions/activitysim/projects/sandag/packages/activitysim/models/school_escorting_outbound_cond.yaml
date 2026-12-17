@@ -166,11 +166,11 @@ prepare:
     avail_child3_then_child2: where(return_min_taking_child3 < pref_depart_time_school2 * 30, True, False)
     avail_multiple_bundles: |-
       ((((avail_child1_then_child2 or avail_child2_then_child1) or avail_child1_then_child3) or avail_child3_then_child1) or avail_child2_then_child3) or avail_child3_then_child2
-    bundle1_inbound: escort_inbound.bundle1
-    bundle2_inbound: escort_inbound.bundle2
-    bundle3_inbound: escort_inbound.bundle3
-    nbund1_inbound: escort_inbound.nbund1
-    nbund2_inbound: escort_inbound.nbund2
+    bundle1_inbound: school_escorting_inbound.bundle1
+    bundle2_inbound: school_escorting_inbound.bundle2
+    bundle3_inbound: school_escorting_inbound.bundle3
+    nbund1_inbound: school_escorting_inbound.nbund1
+    nbund2_inbound: school_escorting_inbound.nbund2
 alternatives:
 - alt
 utilities:

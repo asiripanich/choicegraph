@@ -2,7 +2,7 @@
 # The constants for 2016, 2020, 2025, 2035 and 2050 are left out: they don't apply to 2022.
 model: telecommute_frequency
 unit: persons
-filter: chooser.work_zone >= 0
+filter: chooser.workplace_zone >= 0
 coefficients: telecommute_frequency.csv
 alternatives: [No_Telecommute, 1_day_week, 2_days_week, 3_days_week, 4_days_week]
 utilities:

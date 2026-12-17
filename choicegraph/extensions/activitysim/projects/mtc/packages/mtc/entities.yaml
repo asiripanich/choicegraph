@@ -216,15 +216,15 @@ entities:
       distance_to_school: skim('DIST', 'MD', home_zone_id, school_zone)
       roundtrip_auto_time_to_school: where(school_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, school_zone) + skim('SOV_TIME', 'MD', school_zone, home_zone_id), 0)
       # annotate_persons_workplace.csv (TRANSIT_SCALE_FACTOR 100, walk 3 mph, 999 when no walk path)
-      distance_to_work: skim('DIST', 'MD', home_zone_id, work_zone)
-      workplace_in_cbd: where(work_zone.area_type < 2, True, False)   # setting cbd_threshold; false with no work zone
-      work_zone_area_type: work_zone.area_type
-      roundtrip_auto_time_to_work: where(work_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, work_zone) + skim('SOV_TIME', 'MD', work_zone, home_zone_id), 0)
-      walk_time_to_work: 20 * (skim('DISTWALK', 'MD', home_zone_id, work_zone) + skim('DISTWALK', 'MD', work_zone, home_zone_id))
-      work_walk_available: (skim('DISTWALK', 'MD', home_zone_id, work_zone) > 0) and (skim('DISTWALK', 'MD', work_zone, home_zone_id) > 0)
+      distance_to_work: skim('DIST', 'MD', home_zone_id, workplace_zone)
+      workplace_in_cbd: where(workplace_zone.area_type < 2, True, False)   # setting cbd_threshold; false with no work zone
+      work_zone_area_type: workplace_zone.area_type
+      roundtrip_auto_time_to_work: where(workplace_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, workplace_zone) + skim('SOV_TIME', 'MD', workplace_zone, home_zone_id), 0)
+      walk_time_to_work: 20 * (skim('DISTWALK', 'MD', home_zone_id, workplace_zone) + skim('DISTWALK', 'MD', workplace_zone, home_zone_id))
+      work_walk_available: (skim('DISTWALK', 'MD', home_zone_id, workplace_zone) > 0) and (skim('DISTWALK', 'MD', workplace_zone, home_zone_id) > 0)
       roundtrip_walk_time_to_work: where(work_walk_available, walk_time_to_work, 999)
-      work_transit_available: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, work_zone) > 0) and (skim('WLK_TRN_WLK_IVT', 'MD', work_zone, home_zone_id) > 0)
-      roundtrip_transit_time_to_work: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_IVT', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_IWAIT', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_IWAIT', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_XWAIT', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_XWAIT', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_WAUX', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_WAUX', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_WACC', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_WACC', 'MD', work_zone, home_zone_id) + skim('WLK_TRN_WLK_WEGR', 'MD', home_zone_id, work_zone) + skim('WLK_TRN_WLK_WEGR', 'MD', work_zone, home_zone_id)) / 100
+      work_transit_available: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, workplace_zone) > 0) and (skim('WLK_TRN_WLK_IVT', 'MD', workplace_zone, home_zone_id) > 0)
+      roundtrip_transit_time_to_work: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_IVT', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_IWAIT', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_XWAIT', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_WAUX', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_WAUX', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_WACC', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_WACC', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_WEGR', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_WEGR', 'MD', workplace_zone, home_zone_id)) / 100
       min_work_walk_transit: where(work_transit_available, min(roundtrip_transit_time_to_work, roundtrip_walk_time_to_work), roundtrip_walk_time_to_work)
       work_auto_savings: where(is_worker, min_work_walk_transit - roundtrip_auto_time_to_work, 0)
       work_auto_savings_ratio: clip(work_auto_savings / 120.0, -1.0, 1.0)
@@ -234,7 +234,7 @@ entities:
       has_preschool_kid_at_home: household.n_preschool_at_home - ((ptype == 8) and (cdap_activity == 'H')) > 0
       has_school_kid_at_home: household.n_school_kid_at_home - ((ptype == 7) and (cdap_activity == 'H')) > 0
       # ActivitySim's zone ids: -1 with no work or school place
-      workplace_zone_id: where(work_zone >= 0, work_zone, -1)
+      workplace_zone_id: where(workplace_zone >= 0, workplace_zone, -1)
       school_zone_id: where(school_zone >= 0, school_zone, -1)
       # school escorting's order of the children in a car (escorting.tours, with: order), as
       # school_escorting_preprocessor's time_home_to_school
@@ -298,26 +298,26 @@ entities:
       # trip_scheduling_choice (ARC's model, an alternative to trip_scheduling): the stops out
       # and back, by purpose, and the ends of the main leg, from the last stop out (or the
       # tour's origin) to the first stop back (or the tour's origin)
-      num_outbound_stops: count(trips, direction == 'out') - 1
-      num_inbound_stops: count(trips, direction == 'in') - 1
-      num_work_stops_ob: max(count(trips, direction == 'out' and purpose == 'work') - 1, 0)
-      num_school_stops_ob: max(count(trips, direction == 'out' and purpose == 'school') - 1, 0)
-      num_escort_stops_ob: max(count(trips, direction == 'out' and purpose == 'escort') - 1, 0)
-      num_shopping_stops_ob: max(count(trips, direction == 'out' and purpose == 'shopping') - 1, 0)
-      num_maint_stops_ob: max(count(trips, direction == 'out' and purpose == 'othmaint') - 1, 0)
-      num_eat_out_stops_ob: max(count(trips, direction == 'out' and purpose == 'eatout') - 1, 0)
-      num_social_visit_stops_ob: max(count(trips, direction == 'out' and purpose == 'social') - 1, 0)
-      num_discr_stops_ob: max(count(trips, direction == 'out' and purpose == 'othdiscr') - 1, 0)
-      num_work_stops_ib: max(count(trips, direction == 'in' and purpose == 'work') - 1, 0)
-      num_school_stops_ib: max(count(trips, direction == 'in' and purpose == 'school') - 1, 0)
-      num_escort_stops_ib: max(count(trips, direction == 'in' and purpose == 'escort') - 1, 0)
-      num_shopping_stops_ib: max(count(trips, direction == 'in' and purpose == 'shopping') - 1, 0)
-      num_maint_stops_ib: max(count(trips, direction == 'in' and purpose == 'othmaint') - 1, 0)
-      num_eat_out_stops_ib: max(count(trips, direction == 'in' and purpose == 'eatout') - 1, 0)
-      num_social_visit_stops_ib: max(count(trips, direction == 'in' and purpose == 'social') - 1, 0)
-      num_discr_stops_ib: max(count(trips, direction == 'in' and purpose == 'othdiscr') - 1, 0)
-      last_outbound_stop: sum(trips, where(direction == 'out' and trip_num == trip_count, origin, 0))
-      first_inbound_stop: sum(trips, where(direction == 'in' and trip_num == 1, destination, 0))
+      num_outbound_stops: count(trips, outbound) - 1
+      num_inbound_stops: count(trips, not outbound) - 1
+      num_work_stops_ob: max(count(trips, outbound and purpose == 'work') - 1, 0)
+      num_school_stops_ob: max(count(trips, outbound and purpose == 'school') - 1, 0)
+      num_escort_stops_ob: max(count(trips, outbound and purpose == 'escort') - 1, 0)
+      num_shopping_stops_ob: max(count(trips, outbound and purpose == 'shopping') - 1, 0)
+      num_maint_stops_ob: max(count(trips, outbound and purpose == 'othmaint') - 1, 0)
+      num_eat_out_stops_ob: max(count(trips, outbound and purpose == 'eatout') - 1, 0)
+      num_social_visit_stops_ob: max(count(trips, outbound and purpose == 'social') - 1, 0)
+      num_discr_stops_ob: max(count(trips, outbound and purpose == 'othdiscr') - 1, 0)
+      num_work_stops_ib: max(count(trips, not outbound and purpose == 'work') - 1, 0)
+      num_school_stops_ib: max(count(trips, not outbound and purpose == 'school') - 1, 0)
+      num_escort_stops_ib: max(count(trips, not outbound and purpose == 'escort') - 1, 0)
+      num_shopping_stops_ib: max(count(trips, not outbound and purpose == 'shopping') - 1, 0)
+      num_maint_stops_ib: max(count(trips, not outbound and purpose == 'othmaint') - 1, 0)
+      num_eat_out_stops_ib: max(count(trips, not outbound and purpose == 'eatout') - 1, 0)
+      num_social_visit_stops_ib: max(count(trips, not outbound and purpose == 'social') - 1, 0)
+      num_discr_stops_ib: max(count(trips, not outbound and purpose == 'othdiscr') - 1, 0)
+      last_outbound_stop: sum(trips, where(outbound and trip_num == trip_count, origin, 0))
+      first_inbound_stop: sum(trips, where(not outbound and trip_num == 1, destination, 0))
       # the hours out and back that trip_scheduling_choice chose (0 for a tour with no stops)
       outbound_duration: max(leg_schedule.outbound_duration, 0)
       inbound_duration: max(leg_schedule.inbound_duration, 0)
@@ -329,13 +329,12 @@ entities:
       is_inbound_pure_escort: where(school_escort_direction == 'inbound', True, False)
       is_pure_escort: is_outbound_pure_escort or is_inbound_pure_escort
       escortees_in_car: where(num_escortees > 0, num_escortees, 0)   # tour mode choice's school escort lines
-      first_depart: sum(trips, where(direction == 'out' and trip_num == 1, depart, 0))   # summaries.yaml
+      first_depart: sum(trips, where(outbound and trip_num == 1, depart, 0))   # summaries.yaml
   trips:
     key: trip_id
     attrs: []
     derived:
-      outbound: direction == 'out'
-      inbound: direction == 'in'
+      inbound: not outbound
       # write_trip_matrices' periods, the skim periods of network_los.yaml
       depart_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
       # the tour's columns ActivitySim merges into the trip models' choosers (tours_merged)

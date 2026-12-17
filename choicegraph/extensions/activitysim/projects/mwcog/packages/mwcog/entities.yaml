@@ -108,16 +108,16 @@ entities:
       has_children_6_to_12: household.num_children_6_to_12 > 0
       hh_child: household.num_children
       # annotate_persons_workplace.csv: no transit scale factor in MWCOG, walk 3 mph, 999 with no walk path
-      distance_to_work: skim('DIST', 'MD', home_zone_id, work_zone)
-      workplace_in_cbd: where(work_zone.AREATYPE < 2, True, False)   # setting cbd_threshold; false with no work zone
-      work_zone_area_type: work_zone.AREATYPE
-      roundtrip_auto_time_to_work: where(work_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, work_zone) + skim('SOV_TIME', 'MD', work_zone, home_zone_id), 0)
-      walk_time_to_work: 20 * (skim('DISTWALK', 'MD', home_zone_id, work_zone) + skim('DISTWALK', 'MD', work_zone, home_zone_id))
-      work_walk_available: (skim('DISTWALK', 'MD', home_zone_id, work_zone) > 0) and (skim('DISTWALK', 'MD', work_zone, home_zone_id) > 0)
+      distance_to_work: skim('DIST', 'MD', home_zone_id, workplace_zone)
+      workplace_in_cbd: where(workplace_zone.AREATYPE < 2, True, False)   # setting cbd_threshold; false with no work zone
+      work_zone_area_type: workplace_zone.AREATYPE
+      roundtrip_auto_time_to_work: where(workplace_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, workplace_zone) + skim('SOV_TIME', 'MD', workplace_zone, home_zone_id), 0)
+      walk_time_to_work: 20 * (skim('DISTWALK', 'MD', home_zone_id, workplace_zone) + skim('DISTWALK', 'MD', workplace_zone, home_zone_id))
+      work_walk_available: (skim('DISTWALK', 'MD', home_zone_id, workplace_zone) > 0) and (skim('DISTWALK', 'MD', workplace_zone, home_zone_id) > 0)
       roundtrip_walk_time_to_work: where(work_walk_available, walk_time_to_work, 999)
-      work_transit_available: (skim('WK_TRN_WK_TOTIVT', 'MD', home_zone_id, work_zone) > 0) and (skim('WK_TRN_WK_TOTIVT', 'MD', work_zone, home_zone_id) > 0)
+      work_transit_available: (skim('WK_TRN_WK_TOTIVT', 'MD', home_zone_id, workplace_zone) > 0) and (skim('WK_TRN_WK_TOTIVT', 'MD', workplace_zone, home_zone_id) > 0)
       # ActivitySim's MWCOG file adds the walk access and egress skim twice, as _transit_wacc and _transit_wegr
-      roundtrip_transit_time_to_work: skim('WK_TRN_WK_TOTIVT', 'MD', home_zone_id, work_zone) + skim('WK_TRN_WK_TOTIVT', 'MD', work_zone, home_zone_id) + skim('WK_TRN_WK_IWAIT', 'MD', home_zone_id, work_zone) + skim('WK_TRN_WK_IWAIT', 'MD', work_zone, home_zone_id) + skim('WK_TRN_WK_XWAIT', 'MD', home_zone_id, work_zone) + skim('WK_TRN_WK_XWAIT', 'MD', work_zone, home_zone_id) + skim('WK_TRN_WK_WAUX', 'MD', home_zone_id, work_zone) + skim('WK_TRN_WK_WAUX', 'MD', work_zone, home_zone_id) + 2 * (skim('WK_TRN_WK_WACC_EGR', 'MD', home_zone_id, work_zone) + skim('WK_TRN_WK_WACC_EGR', 'MD', work_zone, home_zone_id))
+      roundtrip_transit_time_to_work: skim('WK_TRN_WK_TOTIVT', 'MD', home_zone_id, workplace_zone) + skim('WK_TRN_WK_TOTIVT', 'MD', workplace_zone, home_zone_id) + skim('WK_TRN_WK_IWAIT', 'MD', home_zone_id, workplace_zone) + skim('WK_TRN_WK_IWAIT', 'MD', workplace_zone, home_zone_id) + skim('WK_TRN_WK_XWAIT', 'MD', home_zone_id, workplace_zone) + skim('WK_TRN_WK_XWAIT', 'MD', workplace_zone, home_zone_id) + skim('WK_TRN_WK_WAUX', 'MD', home_zone_id, workplace_zone) + skim('WK_TRN_WK_WAUX', 'MD', workplace_zone, home_zone_id) + 2 * (skim('WK_TRN_WK_WACC_EGR', 'MD', home_zone_id, workplace_zone) + skim('WK_TRN_WK_WACC_EGR', 'MD', workplace_zone, home_zone_id))
       min_work_walk_transit: where(work_transit_available, min(roundtrip_transit_time_to_work, roundtrip_walk_time_to_work), roundtrip_walk_time_to_work)
       work_auto_savings: where(is_worker, min_work_walk_transit - roundtrip_auto_time_to_work, 0)
       work_auto_savings_ratio: clip(work_auto_savings / 120.0, -1.0, 1.0)

@@ -135,7 +135,7 @@ for seed in SEEDS:
         v = v[v > 0]
         return np.array([(v == z).sum() for z in zones]) / max(len(v), 1)
 
-    rows["work_c"].append(by_zone("work_zone", per))
+    rows["work_c"].append(by_zone("workplace_zone", per))
     rows["work_a"].append(by_zone("workplace_zone_id", a))
     rows["school_c"].append(
         np.concatenate([by_zone("school_zone", per.filter(pl.col("school_segment") == s)) for s in (1, 2, 3)])

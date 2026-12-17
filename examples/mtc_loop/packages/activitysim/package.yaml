@@ -74,8 +74,8 @@ steps:
     description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
     reads:
       - persons.time_home_to_school            # the order: option below
-      - households.escort_outbound_cond
-      - households.escort_inbound
+      - households.school_escorting_outbound_cond
+      - households.school_escorting_inbound
       - tours.tour_type
       - tours.tour_num
       - tours.tour_category
@@ -137,7 +137,7 @@ steps:
       - tours.school_escort_direction
       - tours.school_esc_outbound
       - tours.school_esc_inbound
-      - trips.direction
+      - trips.outbound
       - trips.school_escort
     writes: [trips, tours.stop_frequency]
   - use: activitysim.trip_purpose

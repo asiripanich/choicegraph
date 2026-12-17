@@ -73,13 +73,6 @@ def asim_tables(d: Path) -> dict[str, pl.DataFrame]:
 
 def our_tables(d: Path) -> dict[str, pl.DataFrame]:
     r = {t: pl.read_parquet(d / f"{t}.parquet") for t in ENTITIES}
-    r["households"] = r["households"].rename(
-        {
-            "escort_outbound": "school_escorting_outbound",
-            "escort_inbound": "school_escorting_inbound",
-            "escort_outbound_cond": "school_escorting_outbound_cond",
-        }
-    )
     r["tours"] = r["tours"].rename({"person": "person_id", "parent_tour": "parent_tour_id"})
     r["trips"] = r["trips"].rename({"tour": "tour_id", "person": "person_id"})
     r["vehicles"] = r["vehicles"].rename({"household": "household_id"})

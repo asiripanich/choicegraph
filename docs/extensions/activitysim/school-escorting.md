@@ -11,8 +11,8 @@ adults who could take them (`chauf1`, `chauf2`), as ActivitySim's
 determine_escorting_participants ranks them. Each choice is an `escort_alts` row
 (ActivitySim's school_escorting_alts.csv: which bundle each child is in and which
 chauffeur takes each bundle, 1 or 2 for ride share, 3 or 4 for a pure escort tour),
-linked as `households.escort_outbound`, `escort_inbound` and `escort_outbound_cond`.
-Later stages read earlier choices through those links (`escort_outbound.chauf1`).
+linked as `households.school_escorting_outbound`, `school_escorting_inbound` and `school_escorting_outbound_cond`.
+Later stages read earlier choices through those links (`school_escorting_outbound.chauf1`).
 
 The MTC specs come from `benchmarks/activitysim/scripts/asim_school_escorting.py`, which
 turns ActivitySim's preprocessor into each spec's `prepare:` block. It reproduces two

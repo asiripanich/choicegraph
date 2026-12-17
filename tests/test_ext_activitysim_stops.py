@@ -11,7 +11,7 @@ entities:
   zones: {key: zone_id, attrs: [open]}
   trips:
     key: trip_id
-    attrs: [tour, direction, trip_num, trip_count, failed]
+    attrs: [tour, outbound, trip_num, trip_count, failed]
     links: {origin: {to: zones}, destination: {to: zones}}
 """
 
@@ -37,22 +37,22 @@ def build(world, **_):
                                      "open": [True, True, OPEN3, True, True, True]}))
     # tour 1 leaves zone 1 for zone 6 with two stops; tour 2 leaves zone 4 for zone 6 with one
     ids = [11, 12, 13, 21, 22]
-    world.add("trips", pl.DataFrame({"trip_id": ids, "tour": [1, 1, 1, 2, 2], "direction": ["out"] * 5,
+    world.add("trips", pl.DataFrame({"trip_id": ids, "tour": [1, 1, 1, 2, 2], "outbound": [True] * 5,
                                      "trip_num": [1, 2, 3, 1, 2], "trip_count": [3, 3, 3, 2, 2]FAILED}))
     world.link("trips.origin", ids, [1, 6, 6, 4, 6])
     world.link("trips.destination", ids, [6, 6, 6, 6, 6])
 """
 
-STEP = "{round: trip_num, leg: [tour, direction], next: origin}"
+STEP = "{round: trip_num, leg: [tour, outbound], next: origin}"
 
 
-def make(tmp_path, open3=True, with_=STEP, attrs="[tour, direction, trip_num, trip_count, failed]"):
+def make(tmp_path, open3=True, with_=STEP, attrs="[tour, outbound, trip_num, trip_count, failed]"):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 3\ndata: data.py:build\nrun: [travel]\n")
     failed = ', "failed": [False] * 5' if "failed" in attrs else ""
     (tmp_path / "data.py").write_text(DATA.replace("OPEN3", str(open3)).replace("FAILED", failed))
-    (pkg / "entities.yaml").write_text(ENTITIES.replace("[tour, direction, trip_num, trip_count, failed]", attrs))
+    (pkg / "entities.yaml").write_text(ENTITIES.replace("[tour, outbound, trip_num, trip_count, failed]", attrs))
     (pkg / "package.yaml").write_text(
         "package: travel\nsteps:\n  - model: models/td.yaml\n    kind: activitysim.stops\n"
         f"    link: destination\n    with: {with_}\n"
@@ -99,7 +99,7 @@ def test_no_stops_at_all(tmp_path):
 
 def test_failed_stops_need_a_failed_column(tmp_path):
     with pytest.raises(SpecError, match="declare trips.failed"):
-        choicegraph.open(make(tmp_path, open3=False, attrs="[tour, direction, trip_num, trip_count]")).simulate()
+        choicegraph.open(make(tmp_path, open3=False, attrs="[tour, outbound, trip_num, trip_count]")).simulate()
 
 
 def test_with_names_round_leg_and_next(tmp_path):
