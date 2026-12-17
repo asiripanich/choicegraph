@@ -190,7 +190,27 @@ def memory() -> Memory:
 
 
 console = logging.getLogger("choicegraph.console")  # what a block says to the console: one short line a step (Compact)
-HEARTBEAT = 120.0  # seconds between the lines a step that runs long says "still running"
+HEARTBEAT = (
+    120.0  # seconds between the lines a step that runs long says "still running" (heartbeat:, --heartbeat; 0: none)
+)
+
+
+def parse_heartbeat(value, where: str) -> float | None:
+    """`heartbeat:` of project.yaml, or `--heartbeat`: seconds between the lines a block says while a step runs long, a
+    number from 0 (no such lines). None when not given."""
+    from ..spec import SpecError
+
+    if value is None:
+        return None
+    try:
+        seconds = float(value) if not isinstance(value, bool) else float("nan")
+    except (TypeError, ValueError):
+        seconds = float("nan")
+    if not seconds >= 0 or seconds == float("inf"):  # also NaN
+        raise SpecError(
+            f"{where}: heartbeat: is the seconds between the lines a long step says it is running (0: none), not {value!r}"
+        )
+    return seconds
 
 
 def console_handler() -> logging.Handler:
@@ -210,11 +230,12 @@ def _span(seconds: float) -> str:
 class Compact:
     """How a block says its steps on the console: a line when a step ends, `b2  12/45  trip_destination  96.3 s  3.55 GB
     block 4m 12s`, and one every HEARTBEAT seconds while a step runs. The block's whole table (rows, peak, engine) is
-    kept by the logger "choicegraph.run" in the block's steps-b<n>.txt. `expected` is how long a block that has ended took:
+    kept by the logger "choicegraph.run" in the block's steps-b<n>.log. `expected` is how long a block that has ended took:
     it adds an estimate of the time left."""
 
-    def __init__(self, label: str, expected: float | None = None) -> None:
+    def __init__(self, label: str, expected: float | None = None, heartbeat: float | None = None) -> None:
         self.label, self.expected = label, expected
+        self.heartbeat = HEARTBEAT if heartbeat is None else heartbeat
         self.began = time.perf_counter()
 
     def _where(self, pkg: "PackageDecl", i: int) -> str:
@@ -320,9 +341,10 @@ class Progress:
         waiting: threading.Timer | _Heartbeat | None = None
         start = time.perf_counter()
         if self.compact is not None:
-            if console.isEnabledFor(logging.INFO):
+            if self.compact.heartbeat > 0 and console.isEnabledFor(logging.INFO):
                 waiting = _Heartbeat(
-                    HEARTBEAT, lambda: console.info(self.compact.running(pkg, i, time.perf_counter() - start))
+                    self.compact.heartbeat,
+                    lambda: console.info(self.compact.running(pkg, i, time.perf_counter() - start)),
                 )
         elif logger.isEnabledFor(logging.INFO):
             waiting = threading.Timer(WAIT, lambda: logger.info("    %s  %s  running", _clock(), where))

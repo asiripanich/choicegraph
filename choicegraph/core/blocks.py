@@ -491,6 +491,7 @@ def run(
     options: dict | None = None,
     quiet: bool = False,
     flow: str | None = None,
+    heartbeat: float | None = None,
 ) -> Outcome:
     """Run the project in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it."""
@@ -514,7 +515,8 @@ def run(
             "options": options or {},
             "graph": plan.graph,
             "name": name or run_id,
-            "log_kept": out is not None,  # the blocks' steps-b<n>.txt stay in `out`
+            "heartbeat": heartbeat,  # seconds between the lines a long step says it is running; None: progress.HEARTBEAT
+            "log_kept": out is not None,  # the blocks' steps-b<n>.log stay in `out`
         },
     )
     say = (lambda *_: None) if quiet else (lambda m: print(m, flush=True))
@@ -690,7 +692,7 @@ def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> lis
                 p.start()
                 theirs.close()
                 where = (
-                    f"   (full table: steps-{block_label(rank, blocks).strip()}.txt)"
+                    f"   (full table: steps-{block_label(rank, blocks).strip()}.log)"
                     if job.extra.get("log_kept")
                     else ""
                 )
@@ -808,10 +810,10 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // at_once)))
     where = block_folder(job.folder, rank) / "save"
     handlers: list[tuple[logging.Logger, logging.Handler]] = []
-    # the table of the steps (rows, peak, engine) goes to the block's steps-b<n>.txt; the console gets a short line a step
+    # the table of the steps (rows, peak, engine) goes to the block's steps-b<n>.log; the console gets a short line a step
     if not job.quiet:
         handlers.append(
-            (logger, logging.FileHandler(Path(job.folder) / f"steps-{block_label(rank, blocks).strip()}.txt"))
+            (logger, logging.FileHandler(Path(job.folder) / f"steps-{block_label(rank, blocks).strip()}.log"))
         )
         handlers.append((console, console_handler()))
     for log, handler in handlers:
@@ -835,7 +837,9 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         project.graph = job.extra["graph"]
     project.skip._total = float(job.extra["skip_total"])
     if not job.quiet:
-        project.progress.compact = Compact(block_label(rank, blocks), job.extra.get("block_seconds"))
+        project.progress.compact = Compact(
+            block_label(rank, blocks), job.extra.get("block_seconds"), job.extra.get("heartbeat")
+        )
     if inside is None:
         project.finish()
     else:

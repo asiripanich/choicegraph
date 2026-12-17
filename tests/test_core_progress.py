@@ -132,3 +132,22 @@ def test_a_block_says_a_short_line_a_step_and_a_heartbeat(caplog, monkeypatch):
     assert re.fullmatch(r"\d\d:\d\d:\d\d  b2  1/1  slow +\d+\.\d s  +(\d+\.\d\d GB)?  block +\d+s   eta ~10m", done)
     assert [r for r in caplog.records if r.name == "choicegraph.run"]  # the table row is still logged for steps.log
     assert progress.Compact("b1").expected is None and progress._span(252) == "4m 12s" and progress._span(41) == "41s"
+
+
+def test_the_heartbeat_is_seconds_from_zero():
+    from choicegraph.spec import SpecError
+
+    assert progress.parse_heartbeat(None, "x") is None
+    assert progress.parse_heartbeat("30", "--heartbeat") == 30.0 and progress.parse_heartbeat(0, "x") == 0.0
+    for bad in (-1, "soon", True, float("nan"), float("inf")):
+        with pytest.raises(SpecError, match="heartbeat"):
+            progress.parse_heartbeat(bad, "project.yaml")
+
+
+def test_a_heartbeat_of_zero_says_nothing_while_a_step_runs(caplog, monkeypatch):
+    monkeypatch.setattr(progress, "HEARTBEAT", 0.01)
+    p = Progress()
+    p.compact = progress.Compact("b1", heartbeat=0)
+    with caplog.at_level(logging.INFO, logger="choicegraph.console"), p.step(package(), 0):
+        time.sleep(0.1)
+    assert [r.getMessage() for r in caplog.records if "running" in r.getMessage()] == []

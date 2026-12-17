@@ -42,6 +42,13 @@ up to 8, when one piece fits). With `--workers` the run goes in blocks even when
 do not fit the budget, fewer run at once and the run says so. Each extra process costs about 0.5 GB.
 [Measured speed-up](performance.md#many-cores-workers).
 
+## What a run in blocks prints: `--heartbeat`
+
+Each block says one short line when a step ends (`10:32:41  b1  13/45  trip_mode_choice  214.0 s  3.61 GB  block 7m 46s`),
+and one every 120 seconds while a step runs long. `--heartbeat SECONDS` (or `heartbeat: SECONDS` in project.yaml; the
+command line wins) changes that gap; 0 turns the long-step lines off. The block's whole table, with rows, peak and
+engine, is in `steps-b1.log`, `steps-b2.log`, ... in the run's folder.
+
 ## Cores: `--cores`
 
 `--cores N` (or `cores: N` in project.yaml; the command line wins) is the most cores the whole run may use, threads and
