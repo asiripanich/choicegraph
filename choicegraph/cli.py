@@ -576,7 +576,8 @@ def cmd_run(args) -> int:
                 print(f"carry on with: choicegraph run --from {folder_out} --name NAME")
             else:
                 kept = ["the world and the choice log"] if project.outputs.saved_run else []
-                kept += [f"{len(project.outputs.tables)} tables"] if project.outputs.tables else []
+                written = len(list(Layout(folder_out).tables.glob("*.*"))) if Layout(folder_out).tables.exists() else 0
+                kept += [f"{written} tables"] if written else []
                 print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {folder_out}")
             saved.end("checkpoint" if args.until else "finished", peak=peak)
     except (SpecError, DataError, KeyError, ValueError) as exc:

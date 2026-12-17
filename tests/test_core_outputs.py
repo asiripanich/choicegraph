@@ -1,25 +1,63 @@
-"""outputs: in project.yaml: the tables and columns a run writes, and whether it keeps
-the world and the choice log."""
+"""outputs: in project.yaml (whether a run keeps the world and the choice log), and the tables a run writes, a step of
+the run (`use: activitysim.write_tables`): chunked, in ActivitySim's names, and joined from the blocks of a run in blocks."""
 
 from pathlib import Path
 
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
 import choicegraph
+from blockdata import city_project, whole_run
 from citydata import copy_loop
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
+from choicegraph.core import blocks
 from choicegraph.core.graph import describe
-from choicegraph.core.outputs import parse_outputs
+from choicegraph.core.outputs import parse_outputs, parse_tables
+from choicegraph.core.project import ProjectDecl
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
+STEP = """  - stage: outputs
+    use: activitysim.write_tables
+    with: {{tables: tables.yaml{more}}}
+"""
 
-def project(tmp_path, outputs=""):
+TABLES = """
+households:
+  file: final_households
+  columns: [hh_id, income, income_group, home_zone]
+tours:
+  columns:
+    - tour_id
+    - household_id: person.household
+    - person
+    - tour_mode
+    - mode_logsum: logsum(tour_mode)
+    - income_group
+  rest: true
+persons: all
+zones:
+  columns: [zone_id, parking_cost]
+"""
+
+
+def with_tables(proj, tables=TABLES, more=""):
+    """The project with the step that writes the tables, last in its package."""
+    pkg = proj / "packages" / "travel" / "package.yaml"
+    pkg.write_text(pkg.read_text().rstrip("\n") + "\n" + STEP.format(more=more))
+    (proj / "packages" / "travel" / "tables.yaml").write_text(tables)
+    return proj
+
+
+def loop_project(tmp_path, tables=TABLES, more=""):
     proj = copy_loop(tmp_path / "loop")
-    path = proj / "project.yaml"
-    path.write_text(path.read_text() + "\n" + outputs)
+    pkg = proj / "packages" / "travel" / "package.yaml"
+    pkg.write_text(pkg.read_text().rstrip("\n") + "\n" + STEP.format(more=more))
+    (proj / "packages" / "travel" / "tables.yaml").write_text(tables)
+    run = proj / "project.yaml"
+    run.write_text(run.read_text().rstrip("\n") + "\n  - travel.outputs\n")
     return proj
 
 
@@ -30,32 +68,104 @@ def run(proj, out, **options):
     return cg
 
 
-TABLES = """
-outputs:
-  tables:
-    tours: [tour_mode, person, income_group]
-    persons: all
-"""
+def read(out, name):
+    return pl.read_parquet(Path(out) / "results" / "tables" / f"{name}.parquet")
 
 
-def test_tables_hold_the_columns_asked_for(tmp_path):
+def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
     out = tmp_path / "out"
-    proj = project(tmp_path, TABLES)
+    proj = loop_project(tmp_path)
     assert describe(proj).problems == []
     cg = run(proj, out)
-    tours, seen = pl.read_parquet(out / "results" / "tables" / "tours.parquet"), cg.view("tours")
-    assert tours.columns == ["tour_id", "tour_mode", "person", "income_group"]
-    assert tours.equals(seen.select(tours.columns))
-    persons = pl.read_parquet(out / "results" / "tables" / "persons.parquet")
+    assert sorted(p.name for p in (out / "results" / "tables").iterdir()) == [
+        "final_households.parquet",
+        "persons.parquet",
+        "tours.parquet",
+        "zones.parquet",
+    ]
+    homes = read(out, "final_households")
+    assert homes.columns == ["hh_id", "income", "income_group", "home_zone_id"]  # a link is written <link>_id
+    tours, seen = read(out, "tours"), cg.view("tours")
+    assert tours.columns[:6] == ["tour_id", "household_id", "person_id", "tour_mode", "mode_logsum", "income_group"]
+    assert (
+        tours.sort("tour_id")
+        .select("tour_id", "tour_mode", "income_group")
+        .equals(seen.sort("tour_id").select("tour_id", "tour_mode", "income_group"))
+    )
+    assert {"purpose", "period", "weight"} <= set(tours.columns[6:])  # rest: the other stored columns
+    # household_id is the person's household (a link hop), and the logsum is the choice log's
+    persons = cg.view("persons").select(pl.col("person_id"), pl.col("household").alias("hh"))
+    assert tours.join(persons, left_on="person_id", right_on="person_id")["hh"].equals(tours["household_id"])
+    logged = cg.log.choices("tour_mode").select(pl.col("key").alias("tour_id"), "logsum")
+    got = tours.join(logged, on="tour_id")
+    assert (got["mode_logsum"] - got["logsum"].cast(pl.Float32)).abs().max() < 1e-6 and tours.height > 0
+    people = read(out, "persons")
     e = cg.declarations.entities["persons"]
-    assert {e.key, *e.attrs, "household"} <= set(persons.columns)
-    assert not set(e.derived) & set(persons.columns)
+    assert {e.key, *e.attrs, "household_id", "work_zone_id"} <= set(people.columns)
+    assert not set(e.derived) & set(people.columns)
+    assert read(out, "zones").columns == ["zone_id", "parking_cost"]
     assert choicegraph.load(out).view("tours").height == tours.height  # still a saved run
+
+
+def test_a_run_without_the_step_writes_no_tables(tmp_path):
+    proj = copy_loop(tmp_path / "loop")
+    run(proj, tmp_path / "out")
+    assert not (tmp_path / "out" / "results" / "tables").exists()
+
+
+@pytest.mark.parametrize("chunk_mb", [0.01, 0.1, 1000])
+def test_the_tables_are_the_same_in_any_number_of_chunks(tmp_path, chunk_mb):
+    one = tmp_path / "one"
+    run(loop_project(tmp_path / "a", more=", chunk_mb: 100000"), one)
+    many = tmp_path / "many"
+    run(loop_project(tmp_path / "b", more=f", chunk_mb: {chunk_mb}"), many)
+    for name in ("final_households", "tours", "persons", "zones"):
+        a, b = read(one, name), read(many, name)
+        key = a.columns[0]
+        assert_frame_equal(a.sort(key), b.sort(key))
+
+
+@pytest.mark.slow
+def test_a_run_in_blocks_writes_the_tables_a_run_of_one_process_writes(tmp_path):
+    from test_blocks import plan_of
+
+    proj = with_tables(city_project(tmp_path), TABLES)
+    one = whole_run(proj, tmp_path / "one")
+    plan = plan_of(proj)
+    assert not plan.problems, plan.problems
+    assert plan.steps[-1].stage == blocks.BLOCKS and "part 3 puts them together" in plan.steps[-1].why
+    blocks.run(proj, None, plan, 3, 2, out=tmp_path / "many", quiet=True)
+    assert not (tmp_path / "many" / "blocks").exists()
+    for name in ("final_households", "tours", "persons", "zones"):
+        a, b = read(tmp_path / "one", name), read(tmp_path / "many", name)
+        key = a.columns[0]
+        assert a.height > 0
+        assert_frame_equal(a.sort(key), b.sort(key))
+    assert read(tmp_path / "many", "zones").height == read(tmp_path / "one", "zones").height  # whole, not once a block
+    assert one.log.count() > 0
+
+
+@pytest.mark.slow
+def test_a_loop_run_in_blocks_writes_the_tables_after_the_loop(tmp_path):
+    proj = loop_project(tmp_path)
+    args = ["run", str(proj), "--option", "households=300", "-q", "--no-compile"]
+    assert cli([*args, "--out", str(tmp_path / "one")]) == 0
+    assert cli([*args, "--workers", "2", "--out", str(tmp_path / "two")]) == 0
+    for name in ("final_households", "tours", "persons", "zones"):
+        a, b = read(tmp_path / "one", name), read(tmp_path / "two", name)
+        assert_frame_equal(a.sort(a.columns[0]), b.sort(a.columns[0]))
+
+
+def test_csv_tables(tmp_path):
+    out = tmp_path / "out"
+    run(loop_project(tmp_path, more=", format: csv"), out)
+    assert pl.read_csv(out / "results" / "tables" / "tours.csv").columns[0] == "tour_id"
+    assert not (out / "results" / "tables" / "tours.parquet").exists()
 
 
 def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
     out = tmp_path / "out"
-    proj = project(tmp_path, TABLES)
+    proj = loop_project(tmp_path, TABLES.replace("    - mode_logsum: logsum(tour_mode)\n", ""))
     run(proj, out)  # a whole run, which the next one replaces
     assert (out / "state" / "world").exists() and (out / "state" / "log" / "choices").exists()
     run(proj, out, **{"outputs.saved_run": False})
@@ -64,46 +174,101 @@ def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
     assert (
         pl.read_parquet(out / "results" / "loop.parquet").height > 1 and (out / "results" / "demand.parquet").exists()
     )
-    assert (out / "results" / "tables" / "tours.parquet").exists() and (out / "results" / "summaries").exists()
+    assert read(out, "tours").height > 0 and (out / "results" / "summaries").exists()
     with pytest.raises(DataError, match="saved_run: false"):
         choicegraph.load(out)
     assert cli(["explain", str(out), "tour_mode"]) == 1
     assert "saved_run: false" in capsys.readouterr().err
 
 
-def test_the_command_line_streams_choices_elsewhere_and_leaves_none(tmp_path, capsys):
+def test_the_command_line_says_how_many_tables_it_saved(tmp_path, capsys):
     out = tmp_path / "out"
-    proj = project(tmp_path, TABLES.replace("outputs:", "outputs:\n  format: csv\n  saved_run: false"))
-    assert cli(["run", str(proj), "--option", "households=100", "--out", str(out), "-q"]) == 0
-    assert "saved 2 tables, with steps.csv, to" in capsys.readouterr().out
-    assert not (out / "log" / "choices").exists() and not (out / "state" / "world").exists()
-    assert pl.read_csv(out / "results" / "tables" / "tours.csv").columns[0] == "tour_id"
+    proj = loop_project(tmp_path, TABLES.replace("    - mode_logsum: logsum(tour_mode)\n", ""))
+    assert cli(["run", str(proj), "--option", "households=100", "--out", str(out), "-q", "--no-compile"]) == 0
+    assert "saved the world and the choice log and 4 tables, with steps.csv, to" in capsys.readouterr().out
 
 
 def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):
-    proj = project(tmp_path, "outputs: {tables: {tour: all, tours: [tour_mode, mod]}}\n")
+    bad = "tour: all\ntours:\n  columns: [tour_id, tour_mode, mod, person.nobody, person.household]\n"
+    proj = loop_project(tmp_path, bad)
     problems = describe(proj).problems
-    assert any("'tour' is not a declared table" in p for p in problems)
-    assert any("outputs.tables.tours: no column 'mod'" in p for p in problems) and len(problems) == 2
-    with pytest.warns(UserWarning, match="no column mod"):  # from Python, without lint
+    assert any("'tour' is not a declared table" in p for p in problems), problems
+    assert any("no column 'mod'" in p for p in problems)
+    assert any("person.nobody: persons has no link 'nobody'" in p for p in problems)
+
+
+def test_a_column_that_is_not_there_is_said_and_left_out(tmp_path):
+    proj = loop_project(tmp_path, "tours:\n  columns: [tour_id, tour_mode, mod]\n")
+    with pytest.warns(UserWarning, match="no column mod"):
         run(proj, tmp_path / "out")
-    assert pl.read_parquet(tmp_path / "out" / "results" / "tables" / "tours.parquet").columns == [
-        "tour_id",
-        "tour_mode",
-    ]
+    assert read(tmp_path / "out", "tours").columns == ["tour_id", "tour_mode"]
+
+
+def test_outputs_no_longer_takes_tables(tmp_path):
+    with pytest.raises(SpecError, match="no longer takes tables"):
+        parse_outputs({"tables": {"tours": "all"}}, "project.yaml")
 
 
 @pytest.mark.parametrize(
     "raw, says",
     [
-        ({"table": {}}, "takes tables:"),
-        ({"tables": ["tours"]}, "maps each table"),
-        ({"tables": {"tours": []}}, "is all, or a list of columns"),
-        ({"tables": {"tours": "some"}}, "is all, or a list of columns"),
-        ({"format": "hdf5"}, "parquet or csv"),
-        ({"saved_run": "no"}, "true or false"),
+        ({"outputs": {"takes": 1}}, "takes table:, file:, columns: and rest:"),
+        ({"tours": {"columns": []}}, "is a list of columns"),
+        ({"tours": {"columns": [{"a": "b", "c": "d"}]}}, "a name, or"),
+        ({"tours": {"columns": ["tour_id", "tour_id"]}}, "written twice"),
+        ({"tours": {"rest": "yes"}}, "true or false"),
+        ({"tours": {"file": "a/b"}}, "is a name"),
+        ({"tours": {"file": "x"}, "trips": {"file": "x"}}, "same file"),
     ],
 )
 def test_bad_settings_are_refused(raw, says):
     with pytest.raises(SpecError, match=says):
-        parse_outputs(raw, "project.yaml")
+        parse_tables(raw, "tables")
+
+
+def test_saved_run_must_be_true_or_false():
+    with pytest.raises(SpecError, match="true or false"):
+        parse_outputs({"saved_run": "no"}, "project.yaml")
+
+
+# ------------------------------------------------------------------ the MTC starter's final tables
+LEFT_OUT = {  # what ActivitySim's final tables hold that choicegraph's do not (docs/extensions/activitysim/final-tables.md)
+    "final_households": {"sample_rate"},
+    "final_tours": {"tdd", "destination_logsum", "origin"},
+    "final_trips": {
+        "destination_logsum",
+        "outbound",
+    },  # outbound: the trips' direction, until the model uses ActivitySim's name
+}
+ENTITY = {
+    "final_joint_tour_participants": "tour_participants",
+    "final_land_use": "zones",
+    "final_accessibility": "zones",
+}
+
+
+@pytest.mark.slow
+def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_path):
+    """tests/data/asim_final_columns.json: the columns of ActivitySim 1.6.0's final tables on prototype_mtc (200 households)."""
+    import json
+
+    from choicegraph._yaml import load_yaml
+    from choicegraph.extensions.activitysim import projects
+
+    start = Path(projects.__path__[0]) / "mtc"
+    asim = json.loads((Path(__file__).parent / "data" / "asim_final_columns.json").read_text())
+    tables = parse_tables(
+        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+    )
+    decl = ProjectDecl.load(start).declarations(None)
+    files = {t["file"]: t for t in tables.values()}
+    assert set(files) == set(asim) - {"final_checkpoints"}
+    for file, columns in asim.items():
+        t = files[file]
+        links = {link.name for link in decl.one_links(t["table"])}
+        assert t["table"] == ENTITY.get(file, file.removeprefix("final_"))
+        written = [w or (what + "_id" if what in links else what) for w, what in t["columns"]]
+        missing = [c for c in columns if c not in written and c not in LEFT_OUT.get(file, ())]
+        assert not missing, f"{file}: {missing}"
+        assert [c for c in written if c in columns] == [c for c in columns if c in written], f"{file}: order"
+    assert describe(start).problems == [], describe(start).problems
