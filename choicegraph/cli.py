@@ -636,6 +636,7 @@ def _route(args) -> int | None:
     code of the run in blocks. A run in one piece that fits the budget is not announced unless the budget was asked
     for (`--memory`, `memory:`). `--workers N` runs N blocks at once, in blocks even when one piece would fit;
     `--blocks` overrides the number of blocks."""
+    from . import _cores
     from .core import budget
     from .core.project import ProjectDecl
     from .data import DataError
@@ -646,6 +647,13 @@ def _route(args) -> int | None:
     except SpecError as exc:
         print(f"stopped: {exc}")
         return 1
+    if _cores.capped() and isinstance(workers, int) and workers > _cores.available():
+        cores = _cores.available()
+        print(
+            f"--workers {workers}: the run has {cores} core{'s' if cores > 1 else ''} (--cores), so {cores} at once",
+            flush=True,
+        )
+        workers = cores if cores > 1 else None  # one core: one process
     flags = [
         f
         for f, value in [("--workers", workers), ("--blocks", args.blocks), ("--memory", args.memory)]
@@ -1063,6 +1071,14 @@ def _find_what_was_left_out(args) -> None:
         args.resume_from = str(runs.resolve_run(args.resume_from))
 
 
+CORES_HELP = (
+    "the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP, Polars) and every process "
+    "(--workers, blocks at once, the shared phase, kernel compiling) is held to N; --cores 1 is one process on one "
+    "thread, on macOS too. --workers above N is cut to N, and each of W workers gets N//W threads. The command "
+    "starts itself again once with the pools sized, a second or two. Default: cores: in project.yaml, else every core"
+)
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     from . import __version__
@@ -1168,6 +1184,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
     )
     cp.add_argument("--list", action="store_true", help="say which kernels there are and compile none")
+    cp.add_argument("--cores", metavar="N", help=CORES_HELP)
     cp.set_defaults(fn=cmd_compile)
 
     r = sub.add_parser("run", help="run the project in its run order")
@@ -1244,6 +1261,7 @@ def build_parser() -> argparse.ArgumentParser:
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
         "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
     )
+    r.add_argument("--cores", metavar="N", help=CORES_HELP)
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(
         "--no-compile",
@@ -1294,7 +1312,24 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def _wanted_cores(args) -> int | None:
+    """The cores a run or compile may use: `--cores`, else `cores:` in project.yaml (None: not asked for)."""
+    from . import _cores
+    from .core.project import ProjectDecl
+    from .data import DataError
+
+    if getattr(args, "cores", None) is not None:
+        return _cores.parse(args.cores, "--cores")
+    if args.command in ("run", "compile") and args.project:
+        try:
+            return ProjectDecl.load(args.project, flow=args.flow).cores
+        except (SpecError, DataError, OSError, KeyError, ValueError):
+            return None  # the command reports it
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
+    from . import _cores
     from ._limits import raise_open_file_limit
 
     raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
@@ -1304,6 +1339,12 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8")
     try:
         _find_what_was_left_out(args)
+        if args.command in ("run", "compile"):
+            code, note = _cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
+            if code is not None:  # the command ran again, with every thread pool sized to --cores
+                return code
+            if note:
+                print(note, flush=True)
         return args.fn(args)
     except (SpecError, FileNotFoundError) as exc:
         print(f"choicegraph {args.command}: {exc}", file=sys.stderr)

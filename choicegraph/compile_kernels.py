@@ -13,13 +13,13 @@ A model whose logsum has no plan is listed with the reason; a run computes its u
 from __future__ import annotations
 
 import multiprocessing
-import os
 import threading
 import time
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
+from . import _cores
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from .skimstore import SkimStore
@@ -163,7 +163,9 @@ def compile_all(
     """Compile the kernels, giving each result as it is done. In `processes` separate
     processes (default: one for each, up to the cores and MAX_PROCESSES); one runs here.
     `coding` says which skims are coded (`store_coding`)."""
-    n = processes or min(len(kernels), os.cpu_count() or 1, MAX_PROCESSES)
+    n = processes or min(len(kernels), _cores.available(), MAX_PROCESSES)
+    if _cores.capped():  # --cores caps the processes too, whatever --processes asked for
+        n = min(n, _cores.available())
     if n <= 1 or len(kernels) <= 1:
         for kernel in kernels:
             yield _warm(kernel, coding)

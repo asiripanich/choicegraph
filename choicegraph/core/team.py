@@ -31,6 +31,8 @@ import traceback
 from dataclasses import dataclass, field
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
+
+from .. import _cores
 from typing import Any, Callable
 
 
@@ -176,11 +178,12 @@ THREAD_VARIABLES = ("POLARS_MAX_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREA
 
 def threads_for(size: int, cores: int | None = None) -> dict[str, str]:
     """The thread settings of each block: the cores shared out, so that blocks do not compete (a block
-    that is told nothing starts a thread for every core). A variable the user already set is left alone.
+    that is told nothing starts a thread for every core). A variable the user already set is left alone, except
+    under `--cores`, which set them all to the cap and which are cut to the share here.
     Numba's threads are cut in the block, not here (blocks.py), and OpenMP's are left at every core,
     because a step that runs in one process alone, such as the road assignment, should have them all."""
-    each = str(max(1, (cores or os.cpu_count() or 1) // size))
-    return {v: each for v in THREAD_VARIABLES if v not in os.environ}
+    each = str(max(1, (cores or _cores.available()) // size))
+    return {v: each for v in THREAD_VARIABLES if v not in os.environ or _cores.capped()}
 
 
 def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[str, str] | None = None) -> Any:

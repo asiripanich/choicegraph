@@ -20,6 +20,7 @@ The choices are the same whichever way a run is split.
 |---|---|---|
 | a run to stay inside some memory | `--memory GB` (or `memory:`) | choicegraph picks the blocks and how many run at once |
 | the run to use more cores | `--workers N` (or `auto`) | N blocks run at the same time |
+| the run to use fewer cores (a shared machine, many scenarios, a fair timing) | `--cores N` (or `cores:`) | every thread and process is held to N |
 | exactly B blocks | `--blocks B` | overrides the number the budget picks |
 | a step to use less working memory | `chunk_mb:` | smaller chunks inside a step |
 
@@ -40,6 +41,17 @@ use one core, so threads stop near 1.6x. `--workers auto` takes what the memory 
 up to 8, when one piece fits). With `--workers` the run goes in blocks even when one piece would fit, and if N blocks
 do not fit the budget, fewer run at once and the run says so. Each extra process costs about 0.5 GB.
 [Measured speed-up](performance.md#many-cores-workers).
+
+## Cores: `--cores`
+
+`--cores N` (or `cores: N` in project.yaml; the command line wins) is the most cores the whole run may use, threads and
+processes together; the default is every core. Every thread pool is sized to N (Numba, BLAS, OpenMP, Polars), and so is
+every count of processes: blocks at once, the shared phase, kernel compiling. It works on macOS, which cannot pin a process to cores.
+The command starts itself again once, with the pools sized, because a library fixes its pool when it loads.
+
+With `--workers W` the W processes share the N cores, N//W threads each, and a W above N is cut to N with a note.
+`--workers auto` and the memory budget never pick more blocks at once than N. `--cores 1` is one process on one thread:
+blocks run one at a time. Without `--cores`, `--workers` is taken as given.
 
 ## Blocks: `--blocks`
 

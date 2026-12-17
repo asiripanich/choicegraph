@@ -79,6 +79,7 @@ from . import resume as saved_resume
 from .checkpoints import Checkpoint, Writer, link_file
 from .checkpoints import parse as parse_checkpoint
 from . import local, runs
+from .. import _cores
 from .budget import parse_memory
 from .layout import Layout
 from . import state as saved_state
@@ -161,6 +162,7 @@ class ProjectDecl:
     memory_gb: float | None = None  # memory: the run's own memory in GB (core.budget), None: available memory less 10%
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
+    cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -245,6 +247,7 @@ class ProjectDecl:
                 parse_memory(raw.get("memory"), "project.yaml"),
                 flow=name,
                 flows=flows,
+                cores=_cores.parse(raw.get("cores"), "project.yaml"),
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:

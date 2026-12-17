@@ -176,6 +176,11 @@ PROJECT = obj(
             "GB of memory the run may use (its own; the shared skims are not counted): choicegraph picks how many "
             "blocks of households to run, and how many at once, to stay under it; default: the memory available at start less 10% of the machine's",
         ),
+        "cores": described(
+            {"type": "integer", "minimum": 1},
+            "the cores the run may use, in threads and in processes (blocks at once, --workers); default: every core. "
+            "`--cores` on the command line wins",
+        ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},
             "go on without households whose choosers have no available alternative: none (stop, the default), "
