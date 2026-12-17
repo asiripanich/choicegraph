@@ -405,6 +405,11 @@ CHOICE_SPEC = obj(
         },
         "coefficients": described(STR, "the coefficients CSV"),
         "filter": EXPR,
+        "not_imported": {
+            "type": "array",
+            "items": STR,
+            "description": "rows the ActivitySim importer could not convert (import_report.md); lint fails until you write them and delete this key",
+        },
         "nests": {
             "type": "object",
             "additionalProperties": {"anyOf": [STR, NAMES]},

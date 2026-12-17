@@ -23,6 +23,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
 - The `choicegraph` command: `new`, `lint`, `graph`, `run`, `runs`, `explain`, `config`,
   `trace`, `status`, `compile`, `tables`, `schema` and `coefficients`.
 - `choicegraph --version`.
+- `choicegraph import activitysim CONFIGS_DIR OUT_DIR`: a project and `import_report.md` from an ActivitySim configs folder (in progress).
 
 ### Known limits
 

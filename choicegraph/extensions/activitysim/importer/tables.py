@@ -1,0 +1,91 @@
+"""The input tables: settings.yaml's input_table_list as project.yaml's `inputs:`, and which
+columns each table has, so a spec's plain column names find their table."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import polars as pl
+
+from .configs import Configs
+from .report import Report
+
+TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
+KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id"}
+
+
+@dataclass
+class Tables:
+    inputs: dict = field(default_factory=dict)  # project.yaml's inputs: block
+    options: dict = field(default_factory=dict)
+    columns: dict[str, list[str]] = field(default_factory=dict)  # table -> its columns, the key first
+    annotate: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # table -> [(csv name, table it reads)]
+    zone_columns_from: list[str] = field(default_factory=list)  # extra zone columns: accessibility targets
+
+    def table_of(self, column: str) -> str | None:
+        return next((t for t, cols in self.columns.items() if column in cols), None)
+
+
+def targets(csv: str | None) -> list[str]:
+    """The columns an annotate or preprocessor CSV makes (its Target column; `_name` are temporaries)."""
+    if csv is None:
+        return []
+    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
+    df = df.rename({c: c.strip() for c in df.columns})
+    if "Target" not in df.columns:
+        return []
+    out: list[str] = []
+    for row in df.iter_rows(named=True):
+        target = (row.get("Target") or "").strip()
+        desc = (row.get("Description") or "").strip()
+        if target and not target.startswith("_") and not desc.startswith("#") and target not in out:
+            out.append(target)
+    return out
+
+
+def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
+    """inputs: from settings.yaml's input_table_list, with each table's columns."""
+    out = Tables()
+    sample = settings.get("households_sample_size")
+    out.options["data_dir"] = "inputs"
+    for entry in settings.get("input_table_list") or []:
+        asim = entry["tablename"]
+        table = TABLES.get(asim, asim)
+        rename = {str(a): str(b) for a, b in (entry.get("rename_columns") or {}).items()}
+        index = entry.get("index_col")
+        file = str(entry.get("filename") or f"{asim}.csv")
+        stem = file.rsplit(".", 1)[0]
+        decl: dict = {"file": "{data_dir}/" + stem}
+        if rename:
+            decl["rename"] = rename
+        if table == "persons":
+            decl["links"] = {"household": rename.get("household_id", "household_id")}
+        if table == "households" and isinstance(sample, int) and sample > 0:
+            decl["sample"] = "{households}"
+            out.options["households"] = None
+            report.notes.append(
+                f"households_sample_size is {sample}: the option `households` (null for all) takes its place; "
+                "`choicegraph run --option households=1000` draws a sample"
+            )
+        out.inputs[table] = decl
+        key = rename.get(index, index) if index else KEYS.get(table)
+        keep = [rename.get(str(c), str(c)) for c in entry.get("keep_columns") or []]
+        out.columns[table] = [c for c in dict.fromkeys([key, *keep]) if c]
+        for column, how in (entry.get("recode_columns") or {}).items():
+            report.notes.append(
+                f"{table}.{column}: recode_columns {how!r} is not applied; the ids are read as they are in the file"
+            )
+    for init in ("initialize_landuse", "initialize_households"):
+        for annotate in cfgs.yaml(init).get("annotate_tables") or []:
+            spec = annotate.get("annotate") or {}
+            table = TABLES.get(annotate.get("tablename"), annotate.get("tablename"))
+            csv = cfgs.path(spec.get("SPEC"))
+            if csv is not None:
+                out.annotate.setdefault(table, []).append((str(spec["SPEC"]), str(csv)))
+                have = out.columns.setdefault(table, [])
+                have += [t for t in targets(str(csv)) if t not in have]
+    acc = cfgs.path(cfgs.yaml("accessibility").get("SPEC", "accessibility"))
+    if acc is not None:
+        have = out.columns.setdefault("zones", [])
+        have += [t for t in targets(str(acc)) if t not in have]
+    return out

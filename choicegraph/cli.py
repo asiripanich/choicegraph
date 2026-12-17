@@ -136,6 +136,22 @@ def cmd_new(args) -> int:
     return 0
 
 
+def cmd_import(args) -> int:
+    from .extensions.activitysim.importer.project import import_project
+
+    out = Path(args.out)
+    report = import_project([args.configs, *args.configs_dir], out, name=args.name)
+    bad = len(report.rows) + len(report.not_imported)
+    steps = sum(1 for m in report.models if m.step)
+    print(
+        f"made {out}: {steps} steps; {len(report.rows)} rows not converted, {len(report.not_imported)} models not imported; "
+        f"see {out / 'import_report.md'}"
+    )
+    if bad:
+        print("steps with rows left fail choicegraph lint until you write them (their spec has not_imported:)")
+    return 0
+
+
 def cmd_trace(args) -> int:
     from .core.graph import describe
     from .core.project import ProjectDecl
@@ -1104,6 +1120,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     nw.add_argument("--copy", action="store_true", help="copy the starter's files instead of extending it")
     nw.set_defaults(fn=cmd_new)
+
+    im = sub.add_parser("import", help="turn another tool's configs into a project: import activitysim CONFIGS OUT")
+    im_sub = im.add_subparsers(dest="tool", required=True)
+    ia = im_sub.add_parser(
+        "activitysim", help="an ActivitySim configs folder into a project folder, and import_report.md of what is left"
+    )
+    ia.add_argument("configs", help="the configs folder (the first of activitysim run's -c flags)")
+    ia.add_argument("out", help="the new project folder")
+    ia.add_argument(
+        "--configs-dir",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="more configs folders, as activitysim run's later -c flags: a file is taken from the first folder that has it",
+    )
+    ia.add_argument("--name", help="the project's name (default: the configs folder's example)")
+    ia.set_defaults(fn=cmd_import)
 
     tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace PROJECT tours.cars")
     tr.add_argument("project")

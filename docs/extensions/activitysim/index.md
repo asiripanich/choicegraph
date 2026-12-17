@@ -30,11 +30,26 @@ frequency, and SANDAG ABM3's telecommute status). `projects/sandag` is SANDAG's 
 resident model on its small sample, being ported. They are demonstrations and parity checks, not the scope: the extension
 covers every model ActivitySim 1.6.0 registers.
 
+## Importing a configs folder
+
+```
+choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...]
+```
+
+makes a project folder from an ActivitySim configs folder (the first of `activitysim run`'s `-c`
+flags; `--configs-dir` adds the later ones, and a file comes from the first folder that has it, as in
+ActivitySim). `settings.yaml`'s `input_table_list` becomes `inputs:`, its `models:` list the run order, and each
+model with a step here (`models.yaml`) gets its spec and coefficients imported, as below. Rows the importer
+cannot convert are listed in `OUT_DIR/import_report.md` with the reason, and that step's spec carries
+`not_imported:`, so `choicegraph lint` fails until you write them. The import is being built up: the
+report also lists the models and annotate files it does not convert yet.
+
 ## Specs from ActivitySim's
 
 ActivitySim writes most choice models as a sheet: one row per variable, one column per
 alternative, and in each cell the name of that alternative's coefficient.
-`benchmarks/activitysim/scripts/asim_spec.py` turns such a sheet and its coefficients
+`choicegraph import activitysim` (or, for one spec,
+`benchmarks/activitysim/scripts/asim_spec.py`) turns such a sheet and its coefficients
 into a choicegraph spec and CSV. Each row of the sheet becomes one term, and its
 cells one row of the coefficients CSV:
 

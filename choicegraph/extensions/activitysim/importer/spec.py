@@ -398,7 +398,7 @@ def import_preprocessor(
     names: dict | None = None,
     flags: dict | None = None,
     default_ns="chooser",
-    skip: set = frozenset(),
+    skip: set | frozenset = frozenset(),
 ) -> tuple[dict, list]:
     """An ActivitySim annotate/preprocessor CSV (Description, Target, Expression) -> attributes: block.
 
@@ -494,7 +494,7 @@ def import_spec(
         else (alternatives or [c for c in cols if c not in (label_col, "Description", "Expression")])
     )
     cells: list[tuple[str, ast.AST, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
-    unavail = {a: [] for a in alts}
+    unavail: dict[str, list] = {a: [] for a in alts}
     temps: dict[str, ast.AST] = {}
     locals_ = set(derived or {})
     coef_values: dict = {}  # coefficient names used as numbers in expressions
@@ -605,7 +605,7 @@ def import_spec(
         # absolute (Daly form). The absolute scale of a nest is the product down its path.
         flat = {}
 
-        def value(coef, seg=None):
+        def nest_value(coef, seg=None):
             if not isinstance(coef, str):
                 return float(coef)
             if template is not None and coef in template and seg is not None:
@@ -629,7 +629,7 @@ def import_spec(
                 for sg in segs if templated else [None]:
                     v = 1.0
                     for c in here:
-                        v *= value(c, sg)
+                        v *= nest_value(c, sg)
                     by_segment.add(v)
                 if len(by_segment) > 1:
                     raise NotImplementedError(f"nest {name}: its scale differs by segment, and a nest has one p.mu row")
@@ -704,7 +704,7 @@ def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST],
     for label, tree, factor, those in groups:
         first = next(iter(those.values()))
         keyed = any(isinstance(c, str) and c in template for c in those.values())
-        keys = [ast.Name(key, ast.Load())] if keyed else []
+        keys: list[ast.expr] = [ast.Name(key, ast.Load())] if keyed else []
         if plain(those) and not isinstance(first, str) and len(set(those.values())) == 1:  # the same number
             term(ast.Constant(first), tree, factor)
             continue
@@ -713,7 +713,7 @@ def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST],
         else:
             name, columns = named(label, those), those
             keys.append(ast.Name("alt", ast.Load()))
-        par = ast.Attribute(ast.Name("p", ast.Load()), name, ast.Load())
+        par: ast.expr = ast.Attribute(ast.Name("p", ast.Load()), name, ast.Load())
         if keys:
             index = keys[0] if len(keys) == 1 else ast.Tuple(keys, ast.Load())
             par = ast.Subscript(par, index, ast.Load())
@@ -742,7 +742,7 @@ def read_template(path) -> dict:
     """coefficient template: name -> {segment -> target name or number}; blank cells mean 'same name'."""
     df = pl.read_csv(path, infer_schema=False, comment_prefix="#")
     segs = [c for c in df.columns if c != "coefficient_name"]
-    out = {}
+    out: dict = {}
     for r in df.iter_rows(named=True):
         name = (r["coefficient_name"] or "").strip()
         if not name:
