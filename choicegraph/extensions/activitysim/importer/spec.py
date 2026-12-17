@@ -57,6 +57,8 @@ SKIM_NS = {
     "skims": "od",
     "dot_skims": "do",
     "do_skims": "do",
+    "skim_od": "od",  # accessibility.csv: from the zone to each destination
+    "skim_do": "do",  # and back
     "odt_skim": "od",
     "dot_skim": "do",
     "odr_skims": "od_back",
