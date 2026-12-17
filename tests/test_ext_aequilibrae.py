@@ -247,7 +247,7 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
     loops = cg.log.loops
     assert loops["converged"][-1] and loops.height > 2
     assert loops["gap"].max() <= 1e-5 and loops["vehicle_hours"].min() > 0
-    links = pl.read_parquet(tmp_path / "run" / "results" / "assignment" / "links.parquet")
+    links = pl.read_parquet(tmp_path / "run" / "outputs" / "aequilibrae" / "links.parquet")
     assert 999_999 not in links["from_node"].to_list() + links["to_node"].to_list()
     free = cg.view("links").select("link_id", "minutes")
     worst = links.join(free, on="link_id").select((pl.col("time") / pl.col("minutes")).max()).item()

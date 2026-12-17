@@ -445,7 +445,7 @@ class Project:
 
     @property
     def plan(self) -> RunPlan:
-        """The steps a run runs, in order, with the loops over them (core.runplan): `run:` over the loaded packages."""
+        """The steps a run runs, in order, with the loops over them (core.runplan): ``run:`` over the loaded packages."""
         if self._plan_made is None:
             self._plan_made = make_run_plan(
                 self.declarations, self.decl.run, self.packages, packages=self.decl.packages
@@ -1452,12 +1452,20 @@ class Project:
     def summaries(self) -> dict[str, pl.DataFrame]:
         """Each package's summaries.yaml, over the packages that ran: name -> table."""
         parts: dict[str, list[pl.DataFrame]] = {}
+        for tables in self.summaries_by_package().values():
+            for name, df in tables.items():
+                parts.setdefault(name, []).append(df)
+        return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
+
+    def summaries_by_package(self) -> dict[str, dict[str, pl.DataFrame]]:
+        """The summaries of each package that ran, which have a package's outputs folder to go to:
+        package -> name -> table (a package with none is left out)."""
+        out: dict[str, dict[str, pl.DataFrame]] = {}
         for name in self._ran:
             pkg = self.declarations.packages[name]
             for s in pkg.summaries.values():
-                df = compute(s, pkg, self._summary_table(s), self.world.current_skims())
-                parts.setdefault(s.name, []).append(df)
-        return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
+                out.setdefault(name, {})[s.name] = compute(s, pkg, self._summary_table(s), self.world.current_skims())
+        return out
 
     def _summary_table(self, s: Summary):
         """The tables a summary is given: the columns it names, and of the derived ones only those. A python
@@ -1482,7 +1490,7 @@ class Project:
     def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
-        summaries as results/summaries/<name>.csv, each step's time and memory as steps.csv,
+        summaries as outputs/<package>/summaries/<name>.csv, each step's time and memory as steps.csv,
         and graph.html. With outputs: saved_run: false, the world and
         the choices are left out. Shadow prices always go in
         state/shadow_prices/<model>.parquet, for a later run to start from.
@@ -1491,7 +1499,7 @@ class Project:
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.merge).
         folder: left out, the run's own folder (run_dir: runs/<name> of the project).
-        A finished run has the layout of core.layout (results/ and state/); a checkpoint, and a part of a
+        A finished run has the layout of core.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
         folder = self.run_dir if folder is None else Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
@@ -1508,7 +1516,7 @@ class Project:
             for e, cols in self._views.items()
             for c, (m, label) in cols.items()
         ]
-        self.skip.flush(where.results)  # skipped_households.parquet
+        self.skip.flush(where.outputs)  # skipped_households.parquet
         (folder / "run.json").write_text(
             json.dumps(
                 {
@@ -1564,14 +1572,13 @@ class Project:
         return folder
 
     def write_results(self, folder: Path) -> None:
-        """The summaries (in results/) and graph.html (the run's step graph, at the top, to open beside what
+        """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
         `choicegraph status` says), from the run as it stands. The tables are a step's (core.outputs)."""
         from .graph import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
-        tables = self.summaries()
-        if tables:
-            summaries = Layout(folder).summaries
+        for package, tables in self.summaries_by_package().items():
+            summaries = Layout(folder).summaries(package)
             summaries.mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
                 df.write_csv(summaries / f"{name}.csv")
@@ -1712,9 +1719,9 @@ class Project:
                 shutil.rmtree(log_to)
             shutil.copytree(here.log, log_to, copy_function=link_file if keep_log else shutil.copy2)
             project.log = ChoiceLog.load(log_to, record)
-            for name in ("loop.parquet", "demand.parquet"):  # the record goes to results/ when this run is saved
+            for name in ("loop.parquet", "demand.parquet"):  # loop.parquet goes to outputs/ when this run is saved
                 (log_to / name).unlink(missing_ok=True)
-            project.log.record_to = Layout(run_dir).results if run_dir is not None else None
+            project.log.record_to = Layout(run_dir).outputs if run_dir is not None else None
         else:
             project.log = ChoiceLog.load(here.log, record)
         project.log.world = project.world
@@ -2090,8 +2097,8 @@ class StepContext:
         table=None,
         **options,
     ) -> ChoiceResult:
-        """Run the model on its choosers, one chunk at a time: prepare(model, rows, table=table).run(
-        compiled, **options). `keep` names chooser columns (prepare: columns too) to hand back in
+        """Run the model on its choosers, one chunk at a time: ``prepare(model, rows, table=table).run(
+        compiled, **options)``. `keep` names chooser columns (prepare: columns too) to hand back in
         `result.kept` with the key, for the rows chosen for. `together` names a column of `rows` whose runs
         of equal values stay in one chunk. `entity`, `redraw`, `shadow` and `stream` are run_named's."""
         return self.prepare(model, rows, table=table).run(compiled, **options)

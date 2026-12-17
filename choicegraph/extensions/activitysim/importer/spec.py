@@ -561,7 +561,9 @@ def import_spec(
                     continue
                 if low:  # unavailable in some segments: the row is a term for the others
                     seg_expr = ast.parse(segment, mode="eval").body
-                    unavail[a].append(ast.BoolOp(ast.And(), [tree, _isin(seg_expr, [ast.Constant(k) for k in low])]))
+                    assert isinstance(tree, ast.expr)
+                    both: list[ast.expr] = [tree, _isin(seg_expr, [ast.Constant(k) for k in low])]
+                    unavail[a].append(ast.BoolOp(ast.And(), both))
                     converted.append((label, a, coef, tuple(low)))
             if value is not None:
                 if value != 0:

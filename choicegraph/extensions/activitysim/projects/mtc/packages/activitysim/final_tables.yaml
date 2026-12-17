@@ -204,3 +204,8 @@ accessibility:
     - nmTotal
     - zone_id
   only: true
+# Not in ActivitySim's output_tables, but a run makes them and users read only outputs/: every column the world holds
+vehicles:
+  file: final_vehicles
+escort_bundles:
+  file: final_escort_bundles

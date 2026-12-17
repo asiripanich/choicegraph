@@ -148,14 +148,18 @@ def tree(folder, depth=1):
     return sorted(str(p.relative_to(folder)) for p in folder.glob("/".join(["*"] * depth)))
 
 
-def test_a_run_keeps_what_you_open_in_results_and_what_choicegraph_reads_in_state(loop):
+def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_state(loop):
     assert main(["run", str(loop), "--checkpoint", "make_tours", *OPT]) == 0
     folder = loop / "runs" / "base"
-    assert tree(folder) == ["config", "console.txt", "graph.html", "results", "run.json", "state", "steps.csv"]
-    results, state = (sorted(p.name for p in (folder / d).iterdir()) for d in ("results", "state"))
-    assert {"loop.parquet", "demand.parquet", "summaries"} <= set(results)
+    assert tree(folder) == ["config", "console.txt", "graph.html", "outputs", "run.json", "state", "steps.csv"]
+    outputs, state = (sorted(p.name for p in (folder / d).iterdir()) for d in ("outputs", "state"))
+    assert "loop.parquet" in outputs and "demand.parquet" not in outputs  # the loop's final matrices are state
+    assert (folder / "outputs" / "travel" / "summaries").is_dir()
     assert {"world", "log", "skims", "checkpoints"} <= set(state)
+    assert (folder / "state" / "log" / "demand.parquet").exists()
     assert not (folder / "state" / "log" / "loop.parquet").exists()
+    empty = [p for p in folder.rglob("*") if p.is_dir() and not any(p.iterdir())]
+    assert not empty, f"a run leaves no empty folder: {empty}"
     # a checkpoint is a small saved run with its own inner layout
     checkpoint = next((folder / "state" / "checkpoints").iterdir())
     assert {"world", "log", "run.json"} <= {p.name for p in checkpoint.iterdir()}
@@ -166,9 +170,9 @@ def test_every_result_stays_when_state_is_deleted(loop):
 
     assert main(["run", str(loop), *OPT]) == 0
     folder = loop / "runs" / "base"
-    before = tree(folder / "results", 2)
+    before = tree(folder / "outputs", 2)
     shutil.rmtree(folder / "state")
-    assert tree(folder / "results", 2) == before and before
+    assert tree(folder / "outputs", 2) == before and before
 
 
 @pytest.mark.slow
@@ -178,7 +182,7 @@ def test_a_run_on_workers_has_the_folders_of_a_run_on_one_process(loop):
     one, two = loop / "runs" / "one", loop / "runs" / "two"
     assert tree(two) == tree(one)
     assert {p.name for p in (two / "state").iterdir()} == {p.name for p in (one / "state").iterdir()}
-    assert (two / "results" / "loop.parquet").exists() and (two / "state" / "log" / "models.json").exists()
+    assert (two / "outputs" / "loop.parquet").exists() and (two / "state" / "log" / "models.json").exists()
 
 
 def test_a_run_keeps_a_copy_of_what_it_was_made_from(city):

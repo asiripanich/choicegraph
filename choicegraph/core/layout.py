@@ -3,24 +3,28 @@
 A run's folder holds `run.json`, `steps.csv`, `console.txt` and `graph.html` at the top, and two folders
 by who reads them:
 
-    results/    files you open in other tools, always kept:
-                summaries/*.csv, tables/*.parquet, matrices/*.omx, assignment/links.parquet,
-                loop.parquet, demand.parquet (the loops' record), skipped_households.parquet
+    outputs/    files you open in other tools, always kept, one folder for each package that writes some:
+                outputs/<package>/final_*.parquet, *.omx, summaries/*.csv (flat: no tables/ or matrices/),
+                and the run's own files at the top: loop.parquet (only when the run has a loop) and
+                skipped_households.parquet (only when households were skipped)
     state/      files only choicegraph reads back (explain, Project.load, cg.model, resume):
-                world/, log/, extra/, chains/, timetables.npz, skims/iter_NN/ (the loop's last road
-                times), shadow_prices/ (a later run starts from them), checkpoints/NNN_package_step/
+                world/, log/ (with demand.parquet, the loops' final matrices), extra/, chains/,
+                timetables.npz, skims/iter_NN/ (the loop's last road times), shadow_prices/ (a later run
+                starts from them), checkpoints/NNN_package_step/
 
-Deleting `state/` keeps every result. A checkpoint, and each part of a run in blocks, is a small saved
+Deleting `state/` keeps every output. A checkpoint, and each part of a run in blocks, is a small saved
 run with the inner layout it always had: world/, log/, state/ (extra, chains), shadow_prices/ at its own top
 (`flat`); a run holds its checkpoints in state/checkpoints.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
-RESULTS = "results"
+OUTPUTS = "outputs"
 STATE = "state"
+TABLE_SUFFIXES = (".parquet", ".csv")
 
 
 class Layout:
@@ -60,26 +64,25 @@ class Layout:
         return self.state / "checkpoints"
 
     @property
-    def results(self) -> Path:
-        return self.root if self.flat else self.root / RESULTS
+    def outputs(self) -> Path:
+        """The run's own outputs (skipped_households.parquet, loop.parquet); a checkpoint keeps them at its top."""
+        return self.root if self.flat else self.root / OUTPUTS
 
     @property
     def record(self) -> Path:
-        """Where the loops' record (loop.parquet, demand.parquet) goes: results, or a checkpoint's log."""
-        return self.log if self.flat else self.results
+        """Where loop.parquet goes: outputs, or a checkpoint's log."""
+        return self.log if self.flat else self.outputs
 
-    @property
-    def summaries(self) -> Path:
-        return self.results / "summaries"
+    def of_package(self, package: str) -> Path:
+        """Where a package's steps write what you open: final_*.parquet and *.omx flat, and summaries/."""
+        return self.root / OUTPUTS / package
 
-    @property
-    def tables(self) -> Path:
-        return self.results / "tables"
+    def summaries(self, package: str) -> Path:
+        return self.of_package(package) / "summaries"
 
-    @property
-    def matrices(self) -> Path:
-        return self.results / "matrices"
-
-    @property
-    def assignment(self) -> Path:
-        return self.results / "assignment"
+    def tables(self) -> Iterator[Path]:
+        """The tables the packages wrote (parquet or csv files), not their matrices or summaries."""
+        folder = self.root / OUTPUTS
+        for found in sorted(folder.glob("*/*.*")) if folder.exists() else ():
+            if found.suffix in TABLE_SUFFIXES:
+                yield found

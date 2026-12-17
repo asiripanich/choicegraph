@@ -224,8 +224,8 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     prices = pl.read_parquet(tmp_path / "one" / "state" / "shadow_prices" / "workplace_location.parquet")
     got = pl.read_parquet(tmp_path / "many" / "state" / "shadow_prices" / "workplace_location.parquet")
     assert_frame_equal(prices, got)
-    for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
-        assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
+    for f in sorted((tmp_path / "one" / "outputs" / "travel" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "outputs" / "travel" / "summaries" / f.name).read_text(), f.name
     assert not (tmp_path / "many" / "blocks").exists() and not (tmp_path / "many" / "shared").exists()
 
 
@@ -244,8 +244,8 @@ def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
     assert_frame_equal(
         one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
     )
-    for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
-        assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
+    for f in sorted((tmp_path / "one" / "outputs" / "travel" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "outputs" / "travel" / "summaries" / f.name).read_text(), f.name
     # the step put off ran once, in the combine phase, and saw every household's trips
     first = (tmp_path / "one" / "note.txt").read_text().split()
     got = (tmp_path / "many" / "note.txt").read_text().split()
@@ -590,8 +590,8 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
     assert_frame_equal(
         one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
     )
-    for f in sorted((tmp_path / "one" / "results" / "summaries").glob("*.csv")):
-        assert f.read_text() == (tmp_path / "many" / "results" / "summaries" / f.name).read_text(), f.name
+    for f in sorted((tmp_path / "one" / "outputs" / "travel" / "summaries").glob("*.csv")):
+        assert f.read_text() == (tmp_path / "many" / "outputs" / "travel" / "summaries" / f.name).read_text(), f.name
     for gone in ("shared", "passes", "tail", "blocks"):
         assert not (tmp_path / "many" / gone).exists()
     # one saved skim version per pass the catalog keeps, inside the run's own folder

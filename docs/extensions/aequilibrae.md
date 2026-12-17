@@ -11,10 +11,8 @@ pip install "choicegraph[aequilibrae]"
 ```
 
 The extension needs AequilibraE 2. AequilibraE publishes wheels for Linux and Windows. On
-a Mac, pip compiles it from source, which needs a compiler with OpenMP
-(`brew install llvm`, then `CC` and `CXX` set to its `clang` and `clang++`; see
-[AequilibraE's install guide](https://www.aequilibrae.com/latest/useful_links/installation.html)),
-or run in a Linux container.
+a Mac it is compiled from source, which needs Apple's command line tools and OpenMP:
+`brew install libomp`, then install as above.
 Its licence asks that work using it references AequilibraE, so cite it in reports made
 with this extension.
 
@@ -119,7 +117,7 @@ can hide car trips that still move.
 
 - `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)
   and `vehicle_hours` for each iteration of the loop.
-- The run's `results/assignment/links.parquet` holds the last assignment: each link's
+- The run's `outputs/aequilibrae/links.parquet` holds the last assignment: each link's
   time, volume and volume over capacity by period, and its volume by class.
 
 `benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads.

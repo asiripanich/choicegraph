@@ -36,6 +36,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/asiripanich/choicegraph"
+Documentation = "https://cg.amarin.dev"
 Source = "https://github.com/asiripanich/choicegraph"
 Issues = "https://github.com/asiripanich/choicegraph/issues"
 Changelog = "https://github.com/asiripanich/choicegraph/blob/main/CHANGELOG.md"

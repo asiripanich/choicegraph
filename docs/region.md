@@ -15,7 +15,7 @@ assignment settled. With the loop's current settings it settles by itself in fou
 <summary>How to run it</summary>
 
 ```console
-$ uv sync --extra aequilibrae                                          # Linux or Windows
+$ uv sync --extra aequilibrae                                          # on a Mac, first: brew install libomp
 $ uv run python examples/mtc_region/build.py WORK --households 50000   # downloads 1.0 GB once
 $ uv run choicegraph run WORK/project --out WORK/run
 ```
@@ -62,7 +62,7 @@ a limit of 10 passes:
   anything invented. Trucks, commercial vehicles and trips from outside the region are
   left out.
 - Memory grows with the households. Nothing above 50,000 was run; all 2.8 million need a
-  machine with much more than 16 GB, and AequilibraE has no macOS wheels.
+  machine with much more than 16 GB.
 - School and workplace location run without shadow pricing: on a sample the method
   closes most zones for good.
 

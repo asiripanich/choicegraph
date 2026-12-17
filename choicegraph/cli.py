@@ -578,7 +578,7 @@ def cmd_run(args) -> int:
         if project.skip.skipped:
             n = project.skip.summary()
             where = (
-                f": {Layout(folder_out).results / 'skipped_households.parquet'}"
+                f": {Layout(folder_out).outputs / 'skipped_households.parquet'}"
                 if folder_out
                 else " (--no-save keeps no list of them)"
             )
@@ -592,7 +592,7 @@ def cmd_run(args) -> int:
                 print(f"carry on with: choicegraph run --from {folder_out} --name NAME")
             else:
                 kept = ["the world and the choice log"] if project.outputs.saved_run else []
-                written = len(list(Layout(folder_out).tables.glob("*.*"))) if Layout(folder_out).tables.exists() else 0
+                written = len(list(Layout(folder_out).tables()))
                 kept += [f"{written} tables"] if written else []
                 print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {folder_out}")
             saved.end("checkpoint" if args.until else "finished", peak=peak)
@@ -838,7 +838,7 @@ def _run_in_blocks(
             print(line)
         if outcome.skipped["households"]:
             where = (
-                Layout(saved.folder).results / "skipped_households.parquet"
+                Layout(saved.folder).outputs / "skipped_households.parquet"
                 if saved.folder
                 else "--no-save keeps no list of them"
             )

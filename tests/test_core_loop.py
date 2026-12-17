@@ -440,13 +440,13 @@ def test_the_rest_of_a_package_runs_where_the_bare_name_stands(tmp_path):
 def test_a_streamed_loop_keeps_the_final_iteration_on_disk(tmp_path):
     proj = project(tmp_path, n=3)
     cg = choicegraph.open(proj, households=200, run_dir=tmp_path / "run")
-    cg.log.stream_to(tmp_path / "run" / "state" / "log", tmp_path / "run" / "results")
+    cg.log.stream_to(tmp_path / "run" / "state" / "log", tmp_path / "run" / "outputs")
     cg.run("travel")
     choices = tmp_path / "run" / "state" / "log" / "choices"
     # tour_mode ran in every iteration; only the final one (it read version 2) is kept
     assert sorted(p.parent.name for p in choices.glob("iteration=*/model=tour_mode")) == ["iteration=2"]
     assert cg.log.choices("tour_mode").height == cg.view("tours").height
-    assert pl.read_parquet(tmp_path / "run" / "results" / "loop.parquet").height == 3  # written as the loop goes
+    assert pl.read_parquet(tmp_path / "run" / "outputs" / "loop.parquet").height == 3  # written as the loop goes
     saved = load(cg.save(tmp_path / "run"))
     assert saved.log.demand.height == cg.log.demand.height > 0
 

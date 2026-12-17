@@ -70,7 +70,7 @@ def run(proj, out, **options):
 
 
 def read(out, name):
-    return pl.read_parquet(Path(out) / "results" / "tables" / f"{name}.parquet")
+    return pl.read_parquet(Path(out) / "outputs" / "travel" / f"{name}.parquet")
 
 
 def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
@@ -78,7 +78,7 @@ def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
     proj = loop_project(tmp_path)
     assert describe(proj).problems == []
     cg = run(proj, out)
-    assert sorted(p.name for p in (out / "results" / "tables").iterdir()) == [
+    assert sorted(p.name for p in (out / "outputs" / "travel").iterdir() if p.is_file()) == [
         "final_households.parquet",
         "persons.parquet",
         "tours.parquet",
@@ -157,7 +157,7 @@ def test_a_table_writes_every_column_stored_then_derived_and_columns_only_come_f
 def test_a_run_without_the_step_writes_no_tables(tmp_path):
     proj = copy_loop(tmp_path / "loop")
     run(proj, tmp_path / "out")
-    assert not (tmp_path / "out" / "results" / "tables").exists()
+    assert not list((tmp_path / "out" / "outputs").glob("*/*.parquet"))  # summaries only
 
 
 @pytest.mark.parametrize("chunk_mb", [0.01, 0.1, 1000])
@@ -206,8 +206,8 @@ def test_a_loop_run_in_blocks_writes_the_tables_after_the_loop(tmp_path):
 def test_csv_tables(tmp_path):
     out = tmp_path / "out"
     run(loop_project(tmp_path, more=", format: csv"), out)
-    assert pl.read_csv(out / "results" / "tables" / "tours.csv").columns[0] == "tour_id"
-    assert not (out / "results" / "tables" / "tours.parquet").exists()
+    assert pl.read_csv(out / "outputs" / "travel" / "tours.csv").columns[0] == "tour_id"
+    assert not (out / "outputs" / "travel" / "tours.parquet").exists()
 
 
 def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
@@ -217,11 +217,12 @@ def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
     assert (out / "state" / "world").exists() and (out / "state" / "log" / "choices").exists()
     run(proj, out, **{"outputs.saved_run": False})
     assert not (out / "state" / "world").exists()
-    assert {p.name for p in (out / "state" / "log").iterdir()} == {"skims.parquet"}
+    assert {p.name for p in (out / "state" / "log").iterdir()} == {"skims.parquet", "demand.parquet"}
     assert (
-        pl.read_parquet(out / "results" / "loop.parquet").height > 1 and (out / "results" / "demand.parquet").exists()
+        pl.read_parquet(out / "outputs" / "loop.parquet").height > 1
+        and (out / "state" / "log" / "demand.parquet").exists()
     )
-    assert read(out, "tours").height > 0 and (out / "results" / "summaries").exists()
+    assert read(out, "tours").height > 0 and (out / "outputs" / "travel" / "summaries").exists()
     with pytest.raises(DataError, match="saved_run: false"):
         choicegraph.load(out)
     assert cli(["explain", str(out), "tour_mode"]) == 1
@@ -307,7 +308,12 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
     )
     decl = ProjectDecl.load(start).declarations(None)
     files = {t["file"]: t for t in tables.values()}
-    assert set(files) == set(asim) - {"final_checkpoints"}
+    extra = {
+        "final_vehicles",
+        "final_escort_bundles",
+    }  # not ActivitySim's output_tables: every column, since users read only outputs/
+    assert set(files) - extra == set(asim) - {"final_checkpoints"} and extra <= set(files)
+    assert all(files[f]["columns"] is None for f in extra)
     for file, columns in asim.items():
         t = files[file]
         links = {link.name for link in decl.one_links(t["table"])}
