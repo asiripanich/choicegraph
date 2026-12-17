@@ -41,7 +41,15 @@ def _num(v: Any) -> Any:
 
 
 def _arith(op: Callable[..., Any]) -> Callable[[Any, Any], Any]:
-    return lambda a, b: op(_num(a), _num(b))
+    """Arithmetic on numbers (True and False as 1 and 0). A zero divisor is not an error: x / 0 is
+    inf, -inf or NaN as it is in pandas, so in ActivitySim's specs, and in the compiled kernels
+    (Numba's numpy error model), so numpy's warning about it is silenced."""
+
+    def apply(a: Any, b: Any) -> Any:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return op(_num(a), _num(b))
+
+    return apply
 
 
 def _equality(op: np.ufunc) -> Callable[[Any, Any], Any]:
