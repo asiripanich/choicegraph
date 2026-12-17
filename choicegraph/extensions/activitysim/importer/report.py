@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .constants import Summary
+
 
 @dataclass
 class Row:
@@ -31,6 +33,7 @@ class Report:
     rows: list[Row] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     unavailable: list[tuple] = field(default_factory=list)  # (model, file, label, alternative, coefficient, segments)
+    constants: Summary = field(default_factory=Summary)  # the named constants made, renamed and inlined
 
     @property
     def not_imported(self) -> list[str]:
@@ -61,6 +64,7 @@ class Report:
         ]
         for m in self.models:
             out.append(f"| {m.model} | {m.step or '-'} | {m.rows} | {m.unconverted} | {m.note} |")
+        out += self.constants.markdown()
         if self.notes:
             out += ["", "## Notes", ""] + [f"- {n}" for n in self.notes]
         if self.unavailable:

@@ -34,6 +34,8 @@ from pathlib import Path
 import polars as pl
 import yaml
 
+from .constants import Named, NamedTable, plain
+
 UNAVAILABLE = -999.0
 NP_FUNCS = {
     "where": "where",
@@ -123,6 +125,7 @@ class _Translate(ast.NodeTransformer):
         self.flags = flags or {}
         self.locals = set(locals_)
         self.coef_values, self.segment = {}, None
+        self._codes = False  # a named constant read as its plain number (it is being compared)
 
     def _data(self, name: str) -> ast.AST:
         if name in self.temps:
@@ -160,8 +163,33 @@ class _Translate(ast.NodeTransformer):
                 return ast.List([ast.Constant(x) for x in v], ast.Load())
             if isinstance(v, dict):
                 raise ImportError_(f"constant {name} is a mapping")
+            if isinstance(v, Named):
+                return self._named(v)
             return ast.Constant(v)
         return ast.Attribute(ast.Name(self.default_ns, ast.Load()), name, ast.Load())
+
+    def _named(self, v) -> ast.AST:
+        """A named constant as c.name, or as its number when it is only being compared."""
+        if self._codes:
+            v.book.inline(v)
+            return ast.Constant(plain(v))
+        return ast.Attribute(ast.Name("c", ast.Load()), v.book.use(v), ast.Load())
+
+    def _named_table(self, name: str) -> "NamedTable | None":
+        """The named table a bare name stands for (a data name of the same spec takes its place)."""
+        if name in self.temps or name in self.locals or name in self.names or name in self.coef_values:
+            return None
+        v = self.constants.get(name)
+        return v if isinstance(v, NamedTable) else None
+
+    def _lookup(self, table: "NamedTable", key: ast.AST) -> ast.AST | None:
+        """c.name[key]: the table read by the column the expression indexes by. A spec indexes a table only by a
+        column, so a key that is computed (a derived density class) gets None: the caller writes the values out."""
+        if not (isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)):
+            table.book.computed_key(table)
+            return None
+        name = ast.Attribute(ast.Name("c", ast.Load()), table.book.use(table), ast.Load())
+        return ast.Subscript(name, key, ast.Load())
 
     def visit_Name(self, node):
         if node.id in ("True", "False"):
@@ -192,6 +220,10 @@ class _Translate(ast.NodeTransformer):
         key = node.slice
         if isinstance(v, ast.Name) and v.id == "df" and isinstance(key, ast.Constant):
             return self._data(key.value)
+        if isinstance(v, ast.Name) and (table := self._named_table(v.id)) is not None:
+            if (found := self._lookup(table, self.visit(key))) is not None:
+                return found
+            raise ImportError_(f"constant {v.id} is a mapping read by a computed value")
         if isinstance(v, ast.Name) and v.id in SKIM_NS:
             name = _skim_key(key)
             if name is None:
@@ -235,8 +267,22 @@ class _Translate(ast.NodeTransformer):
             if key not in self.flags:
                 raise ImportError_(f"no flag for {ast.unparse(node)}")
             return ast.Constant(self.flags[key])
-        left = self.visit(node.left)
-        comps = [self.visit(c) for c in node.comparators]
+        exact = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)  # a constant that is compared like this is a code
+        operands = [node.left, *node.comparators]
+        seen = [
+            any(isinstance(op, exact) for op in node.ops[max(i - 1, 0) : i + 1]) and isinstance(o, ast.Name)
+            for i, o in enumerate(operands)
+        ]
+
+        def visit_operand(o, codes):
+            before, self._codes = self._codes, codes
+            try:
+                return self.visit(o)
+            finally:
+                self._codes = before
+
+        left = visit_operand(node.left, seen[0])
+        comps = [visit_operand(c, codes) for c, codes in zip(node.comparators, seen[1:], strict=True)]
         out = []
         for op, c in zip(node.ops, comps):
             if isinstance(op, (ast.In, ast.NotIn)):
@@ -298,6 +344,8 @@ class _Translate(ast.NodeTransformer):
                 it = node.args[0].generators[0].iter  # {k: v for k, v in CONST.items()}
                 mapping = self.constants[it.func.value.id]
             x = self.visit(f.value)
+            if isinstance(mapping, NamedTable) and (found := self._lookup(mapping, x)) is not None:
+                return found
             items = list(mapping.items())
             out = ast.Constant(items[-1][1])
             for k, v in reversed(items[:-1]):

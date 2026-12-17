@@ -126,6 +126,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
                 step["with"] = line.with_
             steps.append({**step, **(over.get("step") or {})})
     _write_project(out, name, tables, written, steps, cfgs, notes, report)
+    report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
     report.write(out)
     return report
 
@@ -192,7 +193,9 @@ def import_model(
             _stub(folder / f"{label}.yaml", label, unit, "accessibility.csv not found")
             step.note = "not imported: accessibility.csv not found"
             return step
-        spec, skipped_rows, step.rows = accessibility.import_accessibility(csv, constants, model=label)
+        spec, skipped_rows, step.rows = accessibility.import_accessibility(
+            csv, cfgs.constants.plain_for(constants, "accessibility"), model=label
+        )
         step.unconverted = len(skipped_rows)
         report.add_rows(asim, csv.name, skipped_rows)
         if skipped_rows:

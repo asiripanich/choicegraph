@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 import polars as pl
 
 from . import spec as imp
+from .constants import NamedTable, plain
 
 CHILDREN = {"households": ("persons", "members"), "persons": ("tours", "tours")}  # table -> (child table, name)
 PARENTS = {  # (table, parent table) -> the link that reaches the parent
@@ -79,6 +80,8 @@ class _Annot(imp._Translate):
                 return ast.List([ast.Constant(x) for x in v], ast.Load())
             if isinstance(v, dict):
                 raise imp.ImportError_(f"constant {name} is a mapping")
+            if isinstance(v, imp.Named):
+                return self._named(v)
             return ast.Constant(v)
         if self.state.has(self.table, name):
             return ast.Name(self.state.rename(self.table, name), ast.Load())
@@ -549,6 +552,8 @@ class _Annot(imp._Translate):
         if not isinstance(mapping, dict):
             raise imp.ImportError_(f"map over {ast.unparse(arg)}")
         x = self.visit(node.func.value)
+        if isinstance(mapping, NamedTable) and (found := self._lookup(mapping, x)) is not None:
+            return found
         items = list(mapping.items())
         out: ast.AST = ast.Constant(items[-1][1])
         for k, v in reversed(items[:-1]):
@@ -563,7 +568,7 @@ def source_name(node) -> str | None:
 def _value(node, state: "State"):
     """A literal (numbers, np.inf, constants by name) as a Python value."""
     if isinstance(node, ast.Name):
-        return state.constants[node.id]
+        return plain(state.constants[node.id])
     text = ast.unparse(node).replace("np.inf", "1e300")
     return ast.literal_eval(text)
 
@@ -665,7 +670,7 @@ class State:
             if isinstance(arg, ast.Constant):
                 values[param] = arg.value
             elif isinstance(arg, ast.Name) and arg.id in self.constants:
-                values[param] = self.constants[arg.id]
+                values[param] = plain(self.constants[arg.id])
             else:
                 values[param] = None
         left = template.left.value if isinstance(template.left, ast.Constant) else ""
