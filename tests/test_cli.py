@@ -70,8 +70,9 @@ def test_vis_network_is_the_file_its_note_names():
 
 @pytest.mark.slow
 @pytest.mark.parametrize("name", ["mtc", "mwcog", "sandag"])
-def test_starter_projects_draw_in_every_format(name):
+def test_starter_projects_lint_clean_and_draw_in_every_format(name):
     g = describe(EXTENSION / "projects" / name)
+    assert not g.problems, g.problems
     for draw in FORMATS.values():
         assert draw(g)
 

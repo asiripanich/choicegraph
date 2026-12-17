@@ -1,9 +1,8 @@
-"""The activitysim extension's starter MWCOG project: it lints clean without its data."""
+"""The activitysim extension's starter MWCOG project."""
 
 from pathlib import Path
 
 import choicegraph
-from choicegraph.core.graph import describe
 from choicegraph.core.project import ProjectDecl
 
 MWCOG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mwcog"
@@ -21,11 +20,6 @@ MODELS = [
 def _steps():
     decl = ProjectDecl.load(MWCOG)
     return decl.declarations(decl.packages).packages["activitysim"].steps
-
-
-def test_starter_project_lints_clean():
-    d = describe(MWCOG)
-    assert not d.problems, d.problems
 
 
 def test_starter_project_runs_activitysim_models_in_order():
