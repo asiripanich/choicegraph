@@ -43,7 +43,8 @@ napoleon_numpy_docstring = True
 
 html_theme = "furo"
 html_title = "choicegraph"
-html_extra_path = ["_generated"]  # the graph pages drawn below, served at /graphs/...
+html_extra_path = ["_generated", "_extra"]  # the graph pages drawn below, served at /graphs/...; _extra holds CNAME
+html_baseurl = "https://cg.amarin.dev/"  # the site's own address, for canonical links
 html_static_path = ["_static"]
 html_css_files = ["showcase.css"]  # inks for the charts and diagrams drawn into the pages
 html_theme_options = {
