@@ -97,7 +97,7 @@ from .decl import (
 )
 from . import extends
 from .extends import Layer
-from .extensions import find_kind, find_step, joins_parts, package_roots
+from .extensions import find_kind, find_step, joins_blocks, package_roots
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
@@ -1218,8 +1218,8 @@ class Project:
         put off until every block has finished; any other runs on the block's own households."""
         c = ctx.contract
         assert c is not None
-        if joins_parts(ctx.step):
-            self._run_python(ctx)  # on this block's households; part 3 joins what it wrote
+        if joins_blocks(ctx.step):
+            self._run_python(ctx)  # on this block's households; the combine phase joins what it wrote
         elif c.skims:
             self._skims_once(ctx)
         elif not (c.written() or c.measures or c.log):
@@ -1489,7 +1489,7 @@ class Project:
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
         change are linked to its files and not written again.
         final: False leaves out the summaries, which a run split across
-        the blocks' parts put together (core.merge).
+        the blocks' saves put together (core.merge).
         folder: left out, the run's own folder (run_dir: runs/<name> of the project).
         A finished run has the layout of core.layout (results/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
@@ -1593,7 +1593,7 @@ class Project:
         run.json names, or `project` when another is given. To carry on from a checkpoint use resume.
 
         only: the tables to read and the columns of each besides its key and links (None: every column); the
-        other tables are left out (what the summaries and tables of a run in blocks read, core.stage3).
+        other tables are left out (what the summaries and tables of a run in blocks read, core.combine).
         run_dir: where the project writes files; the project's runs/<run id> by default.
         skims: the skim versions to lay over the skims instead of the run's own (a run in blocks, core.passes)."""
         return cls._open(
@@ -1607,7 +1607,7 @@ class Project:
         into: str | Path | None = None,
         *,
         team: Team = ALONE,
-        part: bool = False,
+        shared: bool = False,
         keep_log: bool = False,
         skims: list[dict] | None = None,
     ) -> "Project":
@@ -1624,7 +1624,7 @@ class Project:
         households only, its log starts empty (the choices before the checkpoint stay in the checkpoint's log),
         and what it saves has the world and the log, whatever outputs: saved_run says.
 
-        part: the same for a project that holds every household (part 1 of a pass, core.passes): its log starts empty.
+        shared: the same for a project that holds every household (the shared phase of a pass, core.passes): its log starts empty.
         keep_log: a block whose log carries on from the checkpoint's (hard links to its files), for a step that reads
         the choices of a step the block ran before the checkpoint (the steps after a loop in blocks).
         skims: the skim versions to lay over the skims instead of the checkpoint's own."""
@@ -1635,7 +1635,7 @@ class Project:
             raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
         try:
             project, meta = cls._open(
-                folder, into, Layout(into).log, team=team, part=part, keep_log=keep_log, skims=skims
+                folder, into, Layout(into).log, team=team, shared=shared, keep_log=keep_log, skims=skims
             )
             if project._upto is None:
                 raise SpecError(
@@ -1667,7 +1667,7 @@ class Project:
         inputs: str | Path | None = None,
         team: Team = ALONE,
         only: dict[str, set[str] | None] | None = None,
-        part: bool = False,
+        shared: bool = False,
         keep_log: bool = False,
         skims: list[dict] | None = None,
     ) -> "tuple[Project, dict]":
@@ -1687,7 +1687,7 @@ class Project:
             run_dir=run_dir,
             **meta["options"],
             **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
-            **({} if team.alone and not part else {SAVED_RUN_OPTION: True}),  # a part is merged from its files
+            **({} if team.alone and not shared else {SAVED_RUN_OPTION: True}),  # a block is merged from its files
             team=team,
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
@@ -1704,9 +1704,9 @@ class Project:
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
         project.world.sample_rates = meta["sample_rates"]
         record = here.record if here.record != here.log else None
-        if (not team.alone or part) and not keep_log:
-            assert log_to is not None, "a part's log has a folder to stream to"
-            project.log = ChoiceLog.begin_part(here.log, log_to, record)
+        if (not team.alone or shared) and not keep_log:
+            assert log_to is not None, "a phase's log has a folder to stream to"
+            project.log = ChoiceLog.begin_stream(here.log, log_to, record)
         elif log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
             if log_to.exists():
                 shutil.rmtree(log_to)
@@ -2176,7 +2176,7 @@ class StepContext:
         if state is not None and state.block:
             raise SpecError(
                 f"{self.package.name}.{self.step.label}: asks for the result {model!r} had in the pass before, which "
-                f"a block of households does not hold; a step that does runs in part 1 of a pass"
+                f"a block of households does not hold; a step that does runs in the shared phase of a pass"
             )
         if state is None or state.iteration < 2:
             return None

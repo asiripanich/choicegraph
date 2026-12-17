@@ -68,7 +68,7 @@ from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared onl
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package lists one with
 `use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads and writes come from its settings.
-Tables a run writes for other tools are one such step, `use: activitysim.write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and part 3 joins its files.
+Tables a run writes for other tools are one such step, `use: activitysim.write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
@@ -157,37 +157,37 @@ These were decided by the project owner. Don't change them without being asked.
 
 ## Blocks
 
-`choicegraph run --workers N` / `--blocks B` (N blocks at once; `core/blocks.py`, `core/stage3.py`, `core/share.py`, `core/merge.py`) is a run in
-three parts (a household goes to a block by a keyed draw, `World.in_slice`: an `inputs:` entry takes its share with `sample:`, an adapter by
-calling `world.sample("households", ...)`; a household and everything linked to it, `partitioned_entities`, is in one block and other tables are whole in every block): part 1 runs every household together up to the last step where households meet inside the step
+`choicegraph run --workers N` / `--blocks B` (N blocks at once; `core/blocks.py`, `core/combine.py`, `core/share.py`, `core/merge.py`) is a run in
+three phases: **shared**, **blocks** and **combine** (a household goes to a block by a keyed draw, `World.in_slice`: an `inputs:` entry takes its share with `sample:`, an adapter by
+calling `world.sample("households", ...)`; a household and everything linked to it, `partitioned_entities`, is in one block and other tables are whole in every block): the shared phase runs every household together up to the last step where households meet inside the step
 (`Kind.meets`, or `capacity:`/`match:`) and the steps at the start that touch no household table, in a child process,
-and saves a checkpoint; part 2 starts B blocks, K at a time, each `Project.resume(stage1, team=BlockTeam)`: it loads only its
-share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its part and exits;
-part 3 stacks the parts file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
-`BlockTeam.sum` writes each block's share to `<part>/sums/`), runs the python steps put off (`team.once` does nothing in a
-block) and works out summaries and `outputs:` tables from only the tables and columns they read (`stage3.needed`);
-a table `outputs:` keeps with `all` is copied from the saved files. `blocks.make_plan` decides the stage of every
-step from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what part 3
-adds up or what part 1 chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after part 1). A new kind that couples households must say
+and saves a checkpoint; the blocks phase starts B blocks, K at a time, each `Project.resume(shared, team=BlockTeam)`: it loads only its
+share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its own files and exits;
+the combine phase stacks the blocks' saves file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
+`BlockTeam.sum` writes each block's share to `<save>/sums/`), runs the python steps put off (`team.once` does nothing in a
+block) and works out summaries and `outputs:` tables from only the tables and columns they read (`combine.needed`);
+a table `outputs:` keeps with `all` is copied from the saved files. `blocks.make_plan` decides the phase of every
+step from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what the combine phase
+adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared phase). A new kind that couples households must say
 so with `Kind.meets`, or it is wrong in blocks.
 
-A loop that reaches past part 1 runs in passes (`core/passes.py`, the hub: `run_passes`): steps before the loop in one child
-(`_stage1` with `loop_first`); each pass is part 1 in a child (`passes._part1`, loop steps up to the last meeting step, saved to
-`passes/k/part1`), the blocks (`blocks._block` with `job.extra["block"]`, `Project.run_range`) to the first once-step, and a
+A loop that reaches past the shared phase runs in passes (`core/passes.py`, the hub: `run_passes`): steps before the loop in one child
+(`_shared` with `loop_first`); each pass is the shared phase in a child (`passes._shared_pass`, loop steps up to the last meeting step, saved to
+`passes/k/shared`), the blocks (`blocks._block` with `job.extra["block"]`, `Project.run_range`) to the first once-step, and a
 child for the once-steps (`passes._once`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
 version records); the hub decides `done`. Carried between passes: skim versions (`SkimCatalog.set_versions`, children never
-delete them), averaged matrices, part 1's shadow prices (`iteration_before` raises in a block), skipped households. After the
-last pass the steps after the loop run in blocks again (`tail`) and `stage3.finish(looped=)` writes `log.loops`, demand, the
+delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a block), skipped households. After the
+last pass the steps after the loop run in blocks again (`tail`) and `combine.finish(looped=)` writes `log.loops`, demand, the
 merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default
 the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`cli._route`): one piece when its estimate fits, else the
-fewest blocks that fit, then K up while K blocks fit, counting part 1 and part 3 too. Its estimates are the numbers in
+fewest blocks that fit, then K up while K blocks fit, counting the shared phase and the combine phase too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
-prints each part's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In
-everything a user reads, the three stages of a run in blocks are "parts" (`stage` is the name of a group of steps in
-project.yaml).
+prints each phase's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In
+everything a user reads, the three phases of a run in blocks are "shared", "blocks" and "combine" (`stage` is the name of a group of steps in
+project.yaml; never call a phase a stage or a part).
 
 ## Expressions
 

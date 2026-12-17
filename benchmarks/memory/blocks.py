@@ -7,13 +7,13 @@ memory (resident minus shared pages: /proc/PID/statm, so the memory-mapped skims
 process it has started. Prints
 
   PEAK  <GB> at <seconds> s (<what was alive>)     the highest sum over all live processes, and when
-  STAGE <name> <GB>                                  the highest sum while that part ran: part 1, part 2 in blocks, part 3,
-                                                     and for a loop each pass's parts ("pass 2, part 1 together",
+  PHASE <name> <GB>                                  the highest sum while that phase ran: shared, blocks, combine,
+                                                     and for a loop each pass's phases ("pass 2, shared",
                                                      "pass 2, once": the process that assigns the roads)
   TIME  <seconds>                                    wall time of the whole command
   DIGEST {...}                                       height and row hash of households, persons, tours, trips
 
-The part is read from the command's own lines that start with "-> ", which say which part begins. Without --blocks or --workers it
+The phase is read from the command's own lines that start with "-> ", which say which phase begins. Without --blocks or --workers it
 is the run of one piece. Compare the DIGESTs of runs of the same project and households: they must be equal.
 Linux only. benchmarks/memory/README.md says how to get DATA and SKIMS.
 """
@@ -98,8 +98,8 @@ def main() -> None:
         "peak": 0,
         "at": 0.0,
         "alive": 0,
-        "stage": "start" if args.blocks or args.workers else "one piece",
-        "stages": {},
+        "phase": "start" if args.blocks or args.workers else "one piece",
+        "phases": {},
     }
     stop = threading.Event()
     t0 = time.perf_counter()
@@ -112,23 +112,23 @@ def main() -> None:
             state["alive"] = len(pids) - 1
             if total > state["peak"]:
                 state["peak"], state["at"], state["alive_at"] = total, time.perf_counter() - t0, len(pids) - 1
-            s = state["stage"]
-            state["stages"][s] = max(state["stages"].get(s, 0), total)
+            s = state["phase"]
+            state["phases"][s] = max(state["phases"].get(s, 0), total)
             time.sleep(args.interval)
 
     threading.Thread(target=sample, daemon=True).start()
     for line in proc.stdout:  # type: ignore[union-attr]
         sys.stdout.write(line)
         if line.startswith("-> "):
-            state["stage"] = line[3:].strip()
+            state["phase"] = line[3:].strip()
     proc.wait()
     stop.set()
     wall = time.perf_counter() - t0
     print(
         f"PEAK  {state['peak'] / 1e9:.2f} GB at {state['at']:.0f} s ({state.get('alive_at', 0)} child processes alive)"
     )
-    for k, v in state["stages"].items():
-        print(f"STAGE {k:10s} {v / 1e9:.2f} GB")
+    for k, v in state["phases"].items():
+        print(f"PHASE {k:10s} {v / 1e9:.2f} GB")
     print(f"TIME  {wall:.0f} s")
     if proc.returncode:
         raise SystemExit(f"the run stopped with code {proc.returncode}")

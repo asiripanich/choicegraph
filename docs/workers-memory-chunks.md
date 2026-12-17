@@ -9,18 +9,18 @@ would set something else.
 ```text
  run                       one year, all households
   |
-  +-- part 1  together     one process, every household, up to the last step where households meet
+  +-- SHARED    one process, every household, up to the last step where households meet
   |
-  +-- part 2  in blocks    households split into B blocks; each block is a process
+  +-- BLOCKS    households split into B blocks; each block is a process
   |            block 0  block 1  block 2  ...     N blocks at a time (N = --workers)
   |              |
   |              +-- chunks   inside a block, each step works through its choosers a chunk at a time
   |                           (chunk_mb)
   |
-  +-- part 3  whole region put the parts together, add up the trip matrices, run the steps that run once
+  +-- COMBINE   put the blocks' files together, add up the trip matrices, run the steps that run once
 ```
 
-A run that fits the memory budget has one block and no part 1 or part 3 of its own: it is one process, one piece.
+A run that fits the memory budget has one block and no shared or combine phase of its own: it is one process, one piece.
 The choices are the same whichever way a run is split.
 
 ## Which option when
@@ -39,12 +39,12 @@ With nothing set, the run is given the memory available when it starts (as the O
 The run's own memory, in GB (`16` or `16GB`) or as a percent of the machine's RAM (`80%`). The skims, which every process maps from the same files, are not counted. If the whole run
 fits, it runs in one piece. If not, the households are divided into blocks, and only as many blocks as fit are alive at
 a time, so the peak depends on the size of a block and not of the region. `choicegraph lint PROJECT --blocks` prints
-the pick without running, and a run in blocks prints each part's real peak beside its estimate.
+the pick without running, and a run in blocks prints each phase's real peak beside its estimate.
 [Figures for the MTC region](performance.md#less-memory-say-how-much-you-have).
 
 ## Workers: `--workers`
 
-`--workers N` runs N blocks at the same time. It is for speed: a run in one process is held back by the parts that
+`--workers N` runs N blocks at the same time. It is for speed: a run in one process is held back by the steps that
 use one core, so threads stop near 1.6x. `--workers auto` takes what the memory budget picks (or the number of cores,
 up to 8, when one piece fits). With `--workers` the run goes in blocks even when one piece would fit, and if N blocks
 do not fit the budget, fewer run at once and the run says so. Each extra process costs about 0.5 GB.
@@ -58,13 +58,13 @@ blocks, two at a time. Households go to a block by a keyed draw, so the split is
 
 What runs where:
 
-- **Part 1, together:** every step up to the last one where households meet: shadow prices, `capacity:`, `match:`,
+- **Shared:** every step up to the last one where households meet: shadow prices, `capacity:`, `match:`,
   `with: pnr`. These do not use the other cores.
-- **Part 2, in blocks:** each block loads its households, runs every step left, saves and leaves.
-- **Part 3, whole region:** merges the parts, adds up trip matrices, runs the steps that run once, such as the matrices
+- **Blocks:** each block loads its households, runs every step left, saves and leaves.
+- **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
 
-A [demand and supply loop](models/loops.md) repeats the parts in every pass. Blocks do not go with `--from`,
+A [demand and supply loop](models/loops.md) repeats the shared and blocks phases in every pass. Blocks do not go with `--from`,
 `--until` or `--checkpoint`.
 
 ## Chunks: `chunk_mb`

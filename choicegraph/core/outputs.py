@@ -33,7 +33,7 @@ writes just those.
 
 The households of a table go through in chunks (`chunk_mb`), the derived columns and link hops worked out for one
 chunk of households at a time, and each chunk is appended to the file as it is made, so the widened table is never
-held whole. In a run in blocks, each block writes its own households' file and part 3 puts them one after another.
+held whole. In a run in blocks, each block writes its own households' file and the combine phase puts them one after another.
 """
 
 from __future__ import annotations
@@ -304,7 +304,7 @@ def written_name(project: Project, table: str, out_name: str, what: str) -> str:
 def logsums(project: Project, models: tuple[str, ...]) -> pl.DataFrame:
     """key, logsum of the choosers of these models (the rows of one table that several models choose for, such as
     tour mode choice and at-work subtour mode choice): from this run's log, and from the log of the save a block
-    carried on from (the choices part 1 made, which the block's own log does not hold)."""
+    carried on from (the choices the shared phase made, which the block's own log does not hold)."""
     found: list[pl.DataFrame] = []
     logs = [project.log]
     saved = getattr(project, "_saved_run", None)
@@ -386,7 +386,7 @@ def write_tables(
     joined: bool = True,
 ) -> None:
     """Write each table of `tables` to folder/<file>.<format>, a chunk of households at a time.
-    joined False leaves the files as parquet parts for join_tables to put together (a block of a run in blocks)."""
+    joined False leaves the files as parquet files for join_tables to put together (a block of a run in blocks)."""
     from .call import DEFAULT_CHUNK_MB
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -426,14 +426,14 @@ def _stack(files: list[Path], target: Path) -> None:
 
 
 def join_tables(
-    tables: dict[str, dict[str, Any]], parts: list[Path], folder: Path, partitioned: frozenset[str], format: str
+    tables: dict[str, dict[str, Any]], saves: list[Path], folder: Path, partitioned: frozenset[str], format: str
 ) -> None:
-    """Part 3 of a run in blocks: each table's file from the blocks' files, one block after another (a table
+    """The combine phase of a run in blocks: each table's file from the blocks' files, one block after another (a table
     every block holds whole, as block 0 wrote it)."""
     folder.mkdir(parents=True, exist_ok=True)
     for spec in tables.values():
         table = spec["table"]
-        files = [p / "tables" / f"{spec['file']}.parquet" for p in parts]
+        files = [p / "tables" / f"{spec['file']}.parquet" for p in saves]
         files = [f for f in files if f.exists()]
         if not files:
             continue

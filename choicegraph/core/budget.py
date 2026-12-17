@@ -7,12 +7,12 @@ With no budget the run is given the memory available when it starts, less a marg
 When it does not, it runs as many blocks at once as the cores (up to 8) and 85% of the budget allow, with at least
 100,000 households in each block (each block pays a fixed cost to load its share and start its kernels); with no
 such pick it runs one block at a time, in the fewest blocks that fit. The same rule holds for a budget asked for
-and for the default. It counts all three parts of a run in blocks, not only
-the blocks: a project whose part 1 alone is over the budget is told so, because more blocks cannot help it.
+and for the default. It counts all three phases of a run in blocks, not only
+the blocks: a project whose shared phase alone is over the budget is told so, because more blocks cannot help it.
 `--workers N` runs N blocks at once (`for_workers` picks the blocks for them) and `--blocks` overrides the count.
 
 The estimates are straight lines through measured runs of the MTC region (`FIGURES`, the only place the
-numbers live). After a run, `report` sets what each part really took against its estimate and says the
+numbers live). After a run, `report` sets what each phase really took against its estimate and says the
 figure to put in `FIGURES` for this project.
 """
 
@@ -60,14 +60,12 @@ BLOCK_FIGURE = Figure(PROCESS_GB, 12.0, 1.7, 5.0)
 
 FIGURES = {
     "one piece": BLOCK_FIGURE,  # 0.75 GB at 25k, 1.05 at 50k, 16.1 at the 2.9 million households (real 14.5 to 16.1)
-    # part 1 up to a step where households meet (location choice with shadow prices), hub included: 6.26 GB at the
+    # the shared phase up to a step where households meet (location choice with shadow prices), hub included: 6.26 GB at the
     # full region (real 5.67 and 6.20); its price array is capped by the chunk, so most of it is fixed
-    "part 1 meeting": Figure(0.8, 1.9),
-    "part 1 inputs": Figure(0.55, 0.6),  # part 1 that only loads the inputs and the zones' steps
+    "shared meeting": Figure(0.8, 1.9),
+    "shared inputs": Figure(0.55, 0.6),  # the shared phase that only loads the inputs and the zones' steps
     "block": BLOCK_FIGURE,  # a block: its process, and its households (8.89 GB at 1.44 million, real 8.90)
-    "part 3": Figure(
-        0.5, 0.9
-    ),  # the parts put together: the tables and columns the summaries read (3.09; real 2.92, 3.05)
+    "combine": Figure(0.5, 0.9),  # the combine phase: the tables and columns the summaries read (3.09; real 2.92, 3.05)
     # a loop's once-steps (the road assignment): a process that holds the zones' matrices, the network and the skims
     # it writes, and the tables its steps read, for no household table; set by the network, not the households
     "loop once-steps": Figure(1.4, 1.0),  # 1.41 GB at 5k, 1.48 GB at 50k; not measured at the full region
@@ -227,21 +225,21 @@ class Pick:
     given: bool  # the budget was asked for (--memory, memory:), not the default from the available memory
     blocks: int | None  # None: one piece
     at_once: int = 1
-    parts: dict[str, float] = field(default_factory=dict)  # estimated own memory of each part at its peak, GB
+    phases: dict[str, float] = field(default_factory=dict)  # estimated own memory of each phase at its peak, GB
     one_piece_gb: float = 0.0
     block_households: float = 0.0
     notes: list[str] = field(default_factory=list)
 
     @property
     def peak_gb(self) -> float:
-        return self.one_piece_gb if self.blocks is None else max(self.parts.values())
+        return self.one_piece_gb if self.blocks is None else max(self.phases.values())
 
     @property
     def setting(self) -> str:
-        """The part that sets the estimated peak."""
+        """The phase that sets the estimated peak."""
         if self.blocks is None:
             return "the run in one piece"
-        return max(self.parts, key=lambda k: self.parts[k])
+        return max(self.phases, key=lambda k: self.phases[k])
 
     @property
     def fits(self) -> bool:
@@ -260,7 +258,7 @@ class Pick:
                 + (", so the run" if self.one_piece_gb > self.budget_gb else "; the run")
                 + f" is in {self.blocks} blocks of about {self.block_households:,.0f} households, "
                 f"{self.at_once} at once",
-                "  estimated peak by part: " + ", ".join(f"{k} {v:.1f} GB" for k, v in self.parts.items()),
+                "  estimated peak by phase: " + ", ".join(f"{k} {v:.1f} GB" for k, v in self.phases.items()),
             ]
         out += [f"  {n}" for n in self.notes]
         if not self.fits:
@@ -276,8 +274,8 @@ def block_gb(households: float, blocks: int) -> float:
     return FIGURES["block"].gb(households / blocks)
 
 
-def stage2_gb(households: float, blocks: int, at_once: int) -> float:
-    """Part 2: the hub and `at_once` blocks alive together."""
+def blocks_gb(households: float, blocks: int, at_once: int) -> float:
+    """The blocks phase: the hub and `at_once` blocks alive together."""
     return HUB_GB + at_once * block_gb(households, blocks)
 
 
@@ -307,8 +305,8 @@ def pick(
             )
         return out
     assert plan is not None
-    part1 = _part1(plan, households)
-    part3 = FIGURES["part 3"].gb(households)
+    shared_gb = _shared_gb(plan, households)
+    combine_gb = FIGURES["combine"].gb(households)
     once = FIGURES["loop once-steps"].gb(households) if plan.loop is not None else None
     if blocks is None and whole <= budget_gb:
         return out
@@ -319,26 +317,26 @@ def pick(
             blocks, at_once = best
         else:
             most = max(1, households // MIN_BLOCK_HOUSEHOLDS)
-            blocks = next((b for b in range(1, most + 1) if stage2_gb(households, b, 1) <= budget_gb), most)
-        if max(part1, part3, once or 0.0, stage2_gb(households, blocks, at_once or 1)) >= whole:
+            blocks = next((b for b in range(1, most + 1) if blocks_gb(households, b, 1) <= budget_gb), most)
+        if max(shared_gb, combine_gb, once or 0.0, blocks_gb(households, blocks, at_once or 1)) >= whole:
             out.notes.append(
-                "blocks would not lower the peak of this project (part 1 or part 3 is as large as one piece)"
+                "blocks would not lower the peak of this project (the shared phase or the combine phase is as large as one piece)"
             )
             return out
     blocks = max(1, blocks)
     k = max(1, min(at_once or 1, blocks))
     if at_once is None and user_blocks and given:
-        while k < min(cores, blocks) and stage2_gb(households, blocks, k + 1) <= budget_gb:
+        while k < min(cores, blocks) and blocks_gb(households, blocks, k + 1) <= budget_gb:
             k += 1
     out.blocks, out.at_once = blocks, k
     out.block_households = households / blocks
-    out.parts = {"part 1": part1, "part 2": stage2_gb(households, blocks, k)}
-    if once is not None:  # a loop: the process that runs its once-steps each pass, beside part 2 in time
-        out.parts["loop once-steps"] = once
-    out.parts["part 3"] = part3
-    if part1 > budget_gb:
+    out.phases = {"shared": shared_gb, "blocks": blocks_gb(households, blocks, k)}
+    if once is not None:  # a loop: the process that runs its once-steps each pass, beside the blocks phase in time
+        out.phases["loop once-steps"] = once
+    out.phases["combine"] = combine_gb
+    if shared_gb > budget_gb:
         out.notes.append(
-            f"part 1 alone takes about {part1:.1f} GB ({'; '.join(plan.meeting()) or 'only the inputs'}), over the "
+            f"the shared phase alone takes about {shared_gb:.1f} GB ({'; '.join(plan.meeting()) or 'only the inputs'}), over the "
             "budget: more blocks cannot lower it"
         )
     return out
@@ -364,7 +362,7 @@ def for_workers(
         return workers, workers, notes
     most = max(1, int(households // MIN_BLOCK_HOUSEHOLDS))
     for n in range(workers, 0, -1):
-        b = next((b for b in range(n, max(n, most) + 1) if stage2_gb(households, b, n) <= budget_gb), None)
+        b = next((b for b in range(n, max(n, most) + 1) if blocks_gb(households, b, n) <= budget_gb), None)
         if b is not None:
             if n < workers:
                 notes.append(
@@ -387,31 +385,31 @@ def _several_at_once(households: float, budget_gb: float, cores: int, at_once: i
             continue
         blocks = k
         while households / blocks >= MIN_AT_ONCE_HOUSEHOLDS:
-            if stage2_gb(households, blocks, k) <= SPARE * budget_gb:
+            if blocks_gb(households, blocks, k) <= SPARE * budget_gb:
                 return blocks, k
             blocks += 1
     return None
 
 
-def _part1(plan: Plan, households: float) -> float:
-    """Part 1's estimate: as large as one piece when it makes tours or trips, else by what it does."""
+def _shared_gb(plan: Plan, households: float) -> float:
+    """The shared phase's estimate: as large as one piece when it makes tours or trips, else by what it does."""
     if plan.made:
         return one_piece_gb(households)
-    return FIGURES["part 1 meeting" if plan.meeting() else "part 1 inputs"].gb(households)
+    return FIGURES["shared meeting" if plan.meeting() else "shared inputs"].gb(households)
 
 
 # ----------------------------------------------------------------------------------------- after the run
 def report(
     picked: Pick | None, peaks_gb: dict[str, float | None], block_peaks_gb: list, block_households: list
 ) -> list[str]:
-    """After a run in blocks: each part's real peak against its estimate, which part set the peak, and the
+    """After a run in blocks: each phase's real peak against its estimate, which phase set the peak, and the
     figure for a block of this project (what to put in `FIGURES`, or to give a bigger or smaller budget)."""
-    est = picked.parts if picked else {}
+    est = picked.phases if picked else {}
     real = {k: v for k, v in peaks_gb.items() if v is not None}
     if not real:
         return []
     out = [
-        "peak memory by part (real, estimated): "
+        "peak memory by phase (real, estimated): "
         + ", ".join(f"{k} {v:.2f} GB ({est[k]:.2f})" if k in est else f"{k} {v:.2f} GB" for k, v in real.items())
     ]
     top = max(real, key=lambda k: real[k])
