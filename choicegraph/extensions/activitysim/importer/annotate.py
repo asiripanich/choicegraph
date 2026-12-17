@@ -82,6 +82,10 @@ class _Annot(imp._Translate):
             return ast.Constant(v)
         if self.state.has(self.table, name):
             return ast.Name(self.state.rename(self.table, name), ast.Load())
+        if (reach := self._parent_column(name)) is not None:  # persons_merged: the household's columns
+            return reach
+        if self.state.discover(self.table, name):
+            return ast.Name(self.state.rename(self.table, name), ast.Load())
         raise imp.ImportError_(f"unknown name {name}")
 
     def visit_Name(self, node):
@@ -132,14 +136,15 @@ class _Annot(imp._Translate):
                     reach := self._parent_column(name)
                 ) is not None:  # tours_merged: the person's and household's columns
                     return reach
-                raise imp.ImportError_(f"unknown column {table}.{name}")
+                if not self.state.discover(table, name):
+                    raise imp.ImportError_(f"unknown column {table}.{name}")
             if table == "tours" and name == "composition":  # empty on tours that are not joint, as ActivitySim has it
                 return ast.parse("where(tour_category == 'joint', composition, '')", mode="eval").body
             return ast.Name(self.state.rename(table, name), ast.Load())
         link = PARENTS.get((self.table, table))
         if link is None:
             raise imp.ImportError_(f"{table}.{name} from {self.table}")
-        if not self.state.has(table, name):
+        if not self.state.discover(table, name):
             raise imp.ImportError_(f"unknown column {table}.{name}")
         owner: ast.expr = ast.Name(link.split(".")[0], ast.Load())
         for part in link.split(".")[1:]:  # a link of a link: person.household
@@ -302,7 +307,7 @@ class _Annot(imp._Translate):
         link = {"household_id": "household", "person_id": "person", "tour_id": "tour"}.get(
             link, link
         )  # the link a key column names
-        if not self.state.has(table, col) and not (
+        if not self.state.discover(table, col) and not (
             isinstance(src.value, ast.Name) and src.value.id == "accessibility" and col in self.state.accessibility
         ):
             raise imp.ImportError_(f"unknown column {table}.{col}")
@@ -628,9 +633,13 @@ class State:
     discovered: dict[str, list[str]] = field(default_factory=dict)  # the columns read from those: table -> names
 
     def has(self, table: str, name: str) -> bool:
-        """Is `name` a column of the table; an input table the settings do not list columns for takes any
-        column an expression reads (the data's own, which the run checks against the file)."""
-        if name in self.columns.get(table, set()):
+        """Is `name` a column of the table."""
+        return name in self.columns.get(table, set())
+
+    def discover(self, table: str, name: str) -> bool:
+        """An input table the settings do not list columns for takes any column an expression reads (the data's
+        own, which the run checks against the file)."""
+        if self.has(table, name):
             return True
         if table in self.open and name.isidentifier() and not name.startswith("_"):
             self.columns.setdefault(table, set()).add(name)

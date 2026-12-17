@@ -271,10 +271,7 @@ def chooser_block(
         block["out_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in out_h.items()})
         block["in_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in in_h.items()})
         durations = {k: str(int(in_h[k]) - int(out_h[k])) for k in out_h if k in in_h}
-        if unit == "persons":
-            block["duration"] = _where_segment(col, durations)
-        else:
-            inputs = {"duration": _where_segment(col, durations)}
+        block["duration"] = _where_segment(col, durations)  # logsum_inputs: holds constants only
     elif out_hour is not None and in_hour is not None:
         block["out_period"] = f"'{period_label(cfgs, out_hour)}'"
         block["in_period"] = f"'{period_label(cfgs, in_hour)}'"

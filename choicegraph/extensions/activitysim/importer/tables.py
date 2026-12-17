@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import re
+
 import polars as pl
 
 from .configs import Configs
@@ -30,6 +32,7 @@ class Tables:
     alt_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # alternatives table -> columns models need
     open: set[str] = field(default_factory=set)  # input tables with no keep_columns in settings: any column may be read
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
+    dest_logsum: dict[str, str] = field(default_factory=dict)  # location model -> DEST_CHOICE_LOGSUM_COLUMN_NAME
     discovered: dict[str, list[str]] = field(default_factory=dict)  # table -> columns an expression read from those
 
     def table_of(self, column: str) -> str | None:
@@ -50,6 +53,30 @@ def targets(csv: str | None) -> list[str]:
         desc = (row.get("Description") or "").strip()
         if target and not target.startswith("_") and not desc.startswith("#") and target not in out:
             out.append(target)
+    return out
+
+
+def self_reads(csv: str | None, table: str = "") -> list[str]:
+    """Targets of an annotate CSV whose expression reads the column before the file assigns it (GC_Acres =
+    where(LANDAREA == 0, 0, land_use.GC_Acres)): input columns, on a table whose settings list none. `table`
+    is the table's ActivitySim name: another table's column of the same name is not a read of this one's."""
+    if csv is None:
+        return []
+    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
+    df = df.rename({c: c.strip() for c in df.columns})
+    if "Target" not in df.columns or "Expression" not in df.columns:
+        return []
+    seen: set[str] = set()
+    out: list[str] = []
+    for row in df.iter_rows(named=True):
+        target = (row.get("Target") or "").strip()
+        expr = row.get("Expression") or ""
+        identity = re.fullmatch(rf"\s*\w+\.{re.escape(target)}\s*", expr)  # x = households.x changes nothing
+        if target and not target.startswith("_") and target not in seen and not identity:
+            own = rf"(?:{re.escape(table)}\.)?" if table else r"(?:\w+\.)?"  # another table's column is not it
+            if re.search(rf"(?<![\w.]){own}{re.escape(target)}\b", expr):
+                out.append(target)
+        seen.add(target)
     return out
 
 
@@ -86,6 +113,11 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         out.input_columns[table] = set(out.columns[table])
         if not entry.get("keep_columns"):
             out.open.add(table)  # no keep_columns: every column of the file is there
+            if rename:
+                report.notes.append(
+                    f"{table}: ActivitySim skips a rename_columns entry whose column the file lacks; choicegraph's "
+                    f"run stops on it, so delete the line under inputs.{table}.rename if the file has the new name already"
+                )
         for column, how in (entry.get("recode_columns") or {}).items():
             report.notes.append(
                 f"{table}.{column}: recode_columns {how!r} is not applied; the ids are read as they are in the file"

@@ -312,3 +312,19 @@ def test_a_table_without_listed_columns_takes_the_columns_that_are_read(tmp_path
     annotate.translate_file(str(csv), "persons", state, result)
     assert result.skipped == []
     assert state.discovered == {"persons": ["age"]}
+
+
+def test_self_reads_are_the_columns_an_expression_reads_before_it_assigns_them(tmp_path):
+    """GC_Acres = where(LANDAREA == 0, 0, land_use.GC_Acres) reads the file's column; another table's column of the
+    same name, and x = table.x (which changes nothing), do not."""
+    from choicegraph.extensions.activitysim.importer.tables import self_reads
+
+    csv = tmp_path / "annotate.csv"
+    csv.write_text(
+        "Description,Target,Expression\n"
+        ',GC_Acres,"where(LANDAREA == 0, 0, land_use.GC_Acres)"\n'
+        ',home_zone_id,"reindex(households.home_zone_id, persons.household_id)"\n'
+        ",auto_ownership,persons.auto_ownership\n"
+    )
+    assert self_reads(str(csv), "land_use") == ["GC_Acres"]
+    assert self_reads(str(csv), "persons") == []

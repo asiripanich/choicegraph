@@ -45,6 +45,12 @@ models:
   # copied beside it; `step:` keys go on the run-order step.
   free_parking:
     spec: {filter: chooser.workplace_zone_id >= 0}
+    exclude: {work_from_home: not chooser.work_from_home}   # ActivitySim's code leaves home workers out, when the model ran
+  telecommute_frequency:
+    spec: {filter: chooser.workplace_zone_id >= 0}
+    exclude: {work_from_home: not chooser.work_from_home}
+  work_from_home:
+    spec: {filter: chooser.is_worker}   # ActivitySim's default CHOOSER_FILTER_COLUMN_NAME
   mandatory_tour_frequency:
     spec:
       filter: chooser.cdap_activity == 'M'

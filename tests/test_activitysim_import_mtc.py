@@ -77,8 +77,13 @@ SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destinat
 def _configs(example: str = "prototype_mtc") -> Path:
     if example == "prototype_mtc" and os.environ.get("ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"):
         return Path(os.environ["ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"])
+    return _example_folder(example, "configs")
+
+
+def _example_folder(example: str, sub: str) -> Path:
+    """`sub` (configs or data) of an example in the ActivitySim sdist, downloaded once into the temp folder."""
     folder = Path(tempfile.gettempdir()) / f"choicegraph-activitysim-{VERSION}"
-    configs = folder / f"activitysim/examples/{example}/configs"
+    configs = folder / f"activitysim/examples/{example}/{sub}"
     if configs.exists():
         return configs
     try:
@@ -89,7 +94,7 @@ def _configs(example: str = "prototype_mtc") -> Path:
     except Exception as exc:  # no network, or PyPI changed
         pytest.skip(f"ActivitySim {VERSION} source not reachable: {exc}")
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        prefix = f"activitysim-{VERSION}/activitysim/examples/{example}/configs/"
+        prefix = f"activitysim-{VERSION}/activitysim/examples/{example}/{sub}/"
         members = [m for m in tar.getmembers() if m.name.startswith(prefix) and m.isfile()]
         for m in members:
             target = configs / m.name[len(prefix) :]
@@ -267,3 +272,27 @@ def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
     assert not [m for m in report.models if m.note.startswith("not imported")]
     cli(["lint", str(tmp_path / "mwcog")])
     assert "no problems" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+def test_mwcog_runs_every_step_on_the_examples_data(tmp_path):
+    """The imported MWCOG project runs end to end on the example's 53-zone data (a sample of households): its
+    tables are open, so the columns the specs read are the file's; a destination choice's own logsum is stored
+    for the models after it; the skim periods are the configs' own."""
+    import shutil
+
+    from choicegraph.cli import main as cli
+
+    project = tmp_path / "mwcog"
+    data = _example_folder("prototype_mwcog", "data")  # beside the configs: the import globs the skims file there
+    import_project([_configs("prototype_mwcog")], project)
+    (project / "inputs").mkdir()
+    for f in [*data.glob("*.csv"), data / "skims.omx"]:
+        shutil.copy(f, project / "inputs" / f.name)
+    text = (project / "project.yaml").read_text()
+    (project / "project.yaml").write_text(text.replace("      hh_id: household_id\n", ""))  # the file has the new name
+    assert cli(["run", str(project), "--option", "households=150", "--no-compile"]) in (0, None)
+    steps = (project / "runs/base/steps.csv").read_text().splitlines()
+    assert len(steps) - 1 == 37
+    package = (project / "packages/activitysim/package.yaml").read_text()
+    assert "logsum_as: workplace_location_logsum" in package
