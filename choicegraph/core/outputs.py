@@ -350,9 +350,11 @@ def chunk_frame(
         if (named := logsum_of(what)) is not None:
             scan = (sums or {})[named] if sums and named in sums else logsums(project, named)
             keys = df[e.key].cast(pl.Int64)
-            keyed = scan.filter(pl.col("key").is_in(keys.implode())).unique(
-                subset="key", keep="last", maintain_order=True
-            )
+            # between first: the log keeps its rows nearly in key order, so a chunk's rows are in a few row groups
+            # and the scan reads those (by their min and max), not the whole log
+            keyed = scan.filter(
+                pl.col("key").is_between(keys.min(), keys.max()) & pl.col("key").is_in(keys.implode())
+            ).unique(subset="key", keep="last", maintain_order=True)
             joined = df.select(keys).join(
                 keyed.collect(), left_on=e.key, right_on="key", how="left", maintain_order="left"
             )
@@ -378,7 +380,9 @@ def chunk_frame(
                 continue
             out.append(wide[c].alias(name))
     frame = df.select([pl.col(e.key)]).head(0) if not out else df.select(out)
-    return frame.sort(frame.columns[0]) if frame.width and frame.height else frame
+    if not (frame.width and frame.height) or frame[frame.columns[0]].is_sorted():  # keys of a table: no two alike
+        return frame
+    return frame.sort(frame.columns[0])
 
 
 def _name(expr: pl.Expr) -> str:
