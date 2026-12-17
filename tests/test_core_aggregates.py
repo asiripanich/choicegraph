@@ -225,3 +225,42 @@ def test_derived_columns_are_worked_out_in_rounds_and_keep_the_order_of_one_at_a
     assert p.columns[-4:] == ["hh_cars", "hh_apple", "hh_zebra", "older"]  # table(): as declared
     assert p["hh_cars"].to_list() == [2, 2, 2, 0] and p["hh_apple"].to_list() == [4, 4, 4, 0]
     assert p["hh_zebra"].to_list() == [3, 3, 3, 1] and p["older"].to_list() == [42, 40, 11, 70]
+
+
+NESTED = """
+entities:
+  households:
+    key: hh_id
+    attrs: [cars]
+    derived:
+      x: sum(members, c)
+  persons:
+    key: person_id
+    attrs: [age, worker]
+    links: {household: {to: households, back: members}}
+    derived:
+      a: household.x
+      b: age + 1
+      c: b * 2
+  tours:
+    key: tour_id
+    attrs: [purpose]
+    links: {participants: {to: persons, many: true}}
+"""
+
+
+def test_columns_that_a_nested_call_worked_out_are_not_worked_out_again(tmp_path):
+    """a reads a household column that sums c, which reads b: working out a works out b and c on the way, so the
+    round that follows has nothing left to do."""
+    p = choicegraph.open(make(tmp_path, NESTED)).world.snapshot().table("persons").sort("person_id")
+    assert p["b"].to_list() == [41, 39, 10, 71] and p["c"].to_list() == [82, 78, 20, 142]
+    assert p["a"].to_list() == [180, 180, 180, 142]
+
+
+def test_two_columns_of_one_table_that_read_each_other_are_a_loop(tmp_path):
+    loop = ENTITIES.replace(
+        "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {p: q + 1, q: p + 1}\n"
+    )
+    snap = choicegraph.open(make(tmp_path, loop)).world.snapshot()
+    with pytest.raises(choicegraph.DataError, match="[pq]: derived attribute.*loop|derived attribute 'p'.*loop"):
+        snap.table("persons")
