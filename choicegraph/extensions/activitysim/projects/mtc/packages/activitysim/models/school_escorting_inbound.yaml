@@ -47,36 +47,36 @@ prepare:
     work_location_chauf2: chauf2.workplace_zone_id
     mandatory_location_chauf1: where(ptype_chauf1 == 3, school_location_chauf1, work_location_chauf1)
     mandatory_location_chauf2: where(ptype_chauf2 == 3, school_location_chauf1, work_location_chauf2)
-    time_home_to_school1: where(school_location_child1 > 0, skim('SOV_TIME', 'PM', home_zone, school_location_child1),
+    time_home_to_school1: where(school_location_child1 > 0, skim('SOV_TIME', 'PM', home_zone_id, school_location_child1),
       0)
-    time_home_to_school2: where(school_location_child2 > 0, skim('SOV_TIME', 'PM', home_zone, school_location_child2),
+    time_home_to_school2: where(school_location_child2 > 0, skim('SOV_TIME', 'PM', home_zone_id, school_location_child2),
       0)
-    time_home_to_school3: where(school_location_child3 > 0, skim('SOV_TIME', 'PM', home_zone, school_location_child3),
+    time_home_to_school3: where(school_location_child3 > 0, skim('SOV_TIME', 'PM', home_zone_id, school_location_child3),
       0)
-    time_school_to_home1: where(school_location_child1 > 0, skim('SOV_TIME', 'PM', school_location_child1, home_zone),
+    time_school_to_home1: where(school_location_child1 > 0, skim('SOV_TIME', 'PM', school_location_child1, home_zone_id),
       0)
-    time_school_to_home2: where(school_location_child2 > 0, skim('SOV_TIME', 'PM', school_location_child2, home_zone),
+    time_school_to_home2: where(school_location_child2 > 0, skim('SOV_TIME', 'PM', school_location_child2, home_zone_id),
       0)
-    time_school_to_home3: where(school_location_child3 > 0, skim('SOV_TIME', 'PM', school_location_child3, home_zone),
+    time_school_to_home3: where(school_location_child3 > 0, skim('SOV_TIME', 'PM', school_location_child3, home_zone_id),
       0)
-    dist_school_to_home1: where(school_location_child1 > 0, skim('SOV_DIST', 'PM', school_location_child1, home_zone),
+    dist_school_to_home1: where(school_location_child1 > 0, skim('SOV_DIST', 'PM', school_location_child1, home_zone_id),
       0)
-    dist_school_to_home2: where(school_location_child2 > 0, skim('SOV_DIST', 'PM', school_location_child2, home_zone),
+    dist_school_to_home2: where(school_location_child2 > 0, skim('SOV_DIST', 'PM', school_location_child2, home_zone_id),
       0)
-    dist_school_to_home3: where(school_location_child3 > 0, skim('SOV_DIST', 'PM', school_location_child3, home_zone),
+    dist_school_to_home3: where(school_location_child3 > 0, skim('SOV_DIST', 'PM', school_location_child3, home_zone_id),
       0)
     time_mand_to_home1: |-
-      where(mandatory_location_chauf1 > 0, skim('SOV_TIME', 'PM', mandatory_location_chauf1, home_zone), 0)
+      where(mandatory_location_chauf1 > 0, skim('SOV_TIME', 'PM', mandatory_location_chauf1, home_zone_id), 0)
     time_mand_to_home2: |-
-      where(mandatory_location_chauf2 > 0, skim('SOV_TIME', 'PM', mandatory_location_chauf2, home_zone), 0)
+      where(mandatory_location_chauf2 > 0, skim('SOV_TIME', 'PM', mandatory_location_chauf2, home_zone_id), 0)
     dist_home_to_mand1: |-
-      where(mandatory_location_chauf1 > 0, skim('SOV_DIST', 'PM', home_zone, mandatory_location_chauf1), 0)
+      where(mandatory_location_chauf1 > 0, skim('SOV_DIST', 'PM', home_zone_id, mandatory_location_chauf1), 0)
     dist_home_to_mand2: |-
-      where(mandatory_location_chauf2 > 0, skim('SOV_DIST', 'PM', home_zone, mandatory_location_chauf2), 0)
+      where(mandatory_location_chauf2 > 0, skim('SOV_DIST', 'PM', home_zone_id, mandatory_location_chauf2), 0)
     dist_mand1_to_home: |-
-      where(mandatory_location_chauf1 > 0, skim('SOV_DIST', 'PM', mandatory_location_chauf1, home_zone), 0)
+      where(mandatory_location_chauf1 > 0, skim('SOV_DIST', 'PM', mandatory_location_chauf1, home_zone_id), 0)
     dist_mand2_to_home: |-
-      where(mandatory_location_chauf2 > 0, skim('SOV_DIST', 'PM', mandatory_location_chauf2, home_zone), 0)
+      where(mandatory_location_chauf2 > 0, skim('SOV_DIST', 'PM', mandatory_location_chauf2, home_zone_id), 0)
     time_mand1_to_school1: |-
       where(where(school_location_child1 > 0, True, False) and where(mandatory_location_chauf1 > 0, True, False), skim('SOV_TIME', 'PM', school_location_child1, mandatory_location_chauf1), 0)
     time_mand1_to_school2: |-

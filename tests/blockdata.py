@@ -14,7 +14,7 @@ entities:
     attrs: [seg]
     links:
       household: {to: households}
-      workplace_zone: {to: zones}
+      workplace_zone_id: {to: zones}
 """
 
 DATA = """

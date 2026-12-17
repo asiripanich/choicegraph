@@ -23,7 +23,9 @@ tables:
       rest: false                # true (the default): then every other stored column; false: only the columns listed
 
 A column may be an attribute, a link, a derived column or one that a step made. A link is written under its
-name with `_id` after it (a person's `household` as `household_id`) unless the file says another name. A table
+name with `_id` after it (a person's `household` as `household_id`), unless the name ends in `_id` already
+(`home_zone_id`) or the file says another name. `fill(column, -1)` is a column with its empty values replaced by
+the number, as ActivitySim writes -1 for a person with no workplace. A table
 that no columns: names, or one with rest: true (the default), has every column but the derived ones, which are formulas over the
 others and often outnumber them; name the ones to keep.
 
@@ -57,6 +59,7 @@ if TYPE_CHECKING:
 KEYS = ("saved_run",)
 FORMATS = ("parquet", "csv")
 LOGSUM = re.compile(r"^logsum\(\s*(\w+(?:\s*,\s*\w+)*)\s*\)$")
+FILL = re.compile(r"^fill\(\s*(\w+)\s*,\s*(-?\d+)\s*\)$")
 WORK = 8  # a chunk's working memory in bytes for every byte it holds as stored: derived columns, joins, widening
 SUFFIX = "_id"
 
@@ -146,6 +149,17 @@ def logsum_of(what: str) -> tuple[str, ...] | None:
     return tuple(m.strip() for m in found.group(1).split(",")) if found else None
 
 
+def fill_of(what: str) -> tuple[str, int] | None:
+    """The column and the whole number of `fill(column, -1)`, a column with its empty values replaced, else None."""
+    found = FILL.match(what)
+    return (found.group(1), int(found.group(2))) if found else None
+
+
+def column_of(what: str) -> str:
+    """The stored or derived column that `what` is, or is made of: `fill(c, -1)` is column c."""
+    return filled[0] if (filled := fill_of(what)) else what
+
+
 def reads_of(tables: dict[str, dict[str, Any]]) -> list[str]:
     """What the tables read, as a python step lists it: a table whole when it has rest: true, a link path or
     a logsum (the others it hops to are read as the tables they are), else its columns; log for a logsum."""
@@ -155,7 +169,7 @@ def reads_of(tables: dict[str, dict[str, Any]]) -> list[str]:
         if t["rest"] or columns is None or any(path_of(w) or logsum_of(w) for _, w in columns):
             reads.append(table)
         else:
-            reads += [f"{table}.{w}" for _, w in columns]
+            reads += [f"{table}.{column_of(w)}" for _, w in columns]
         if columns and any(logsum_of(w) for _, w in columns) and "log" not in reads:
             reads.append("log")
     return reads
@@ -188,7 +202,7 @@ def problems_of(
                         found.append(f"tables.{table}: {what}: {here} has no link {hop!r}")
                         break
                     here = link.target
-            elif what not in have:
+            elif column_of(what) not in have:
                 found.append(f"tables.{table}: no column {what!r}; {table} does not declare it and no step makes it")
     return found
 
@@ -280,7 +294,7 @@ def written_name(project: Project, table: str, out_name: str, what: str) -> str:
     if out_name:
         return out_name
     links = {link.name for link in project.declarations.one_links(table)}
-    return what + SUFFIX if what in links else what
+    return what + SUFFIX if what in links and not what.endswith(SUFFIX) else what
 
 
 def logsums(project: Project, models: tuple[str, ...]) -> pl.DataFrame:
@@ -311,7 +325,7 @@ def chunk_frame(
     e = project.declarations.entities[table]
     derived = set(e.derived)
     columns = spec["columns"] or []
-    names = [w for _, w in columns if path_of(w) is None and logsum_of(w) is None]
+    names = [column_of(w) for _, w in columns if path_of(w) is None and logsum_of(w) is None]
     need = {w for w in names if w in derived}
     df = project.view(table, derived=need, columns=None, wide=False)
     schema = df.schema
@@ -332,18 +346,21 @@ def chunk_frame(
             joined = df.select(e.key).join(keyed, left_on=e.key, right_on="key", how="left", maintain_order="left")
             out.append(pl.lit(joined["logsum"]).alias(out_name or what))
             continue
-        if what not in wide:
-            warnings.warn(f"tables.{table}: no column {what}", stacklevel=2)
+        filled = fill_of(what)
+        column = filled[0] if filled else what
+        if column not in wide:
+            warnings.warn(f"tables.{table}: no column {column}", stacklevel=2)
             continue
-        used.add(what)
-        out.append(wide[what].alias(written_name(project, table, out_name, what)))
+        used.add(column)
+        values = wide[column].fill_null(filled[1]) if filled else wide[column]
+        out.append(values.alias(written_name(project, table, out_name, column)))
     if spec["rest"]:
         links = {link.name for link in project.declarations.one_links(table)}
         taken = {x for x in (_name(o) for o in out)}
         for c in df.columns:
             if c in used or c in derived:
                 continue
-            name = c + SUFFIX if c in links else c
+            name = c + SUFFIX if c in links and not c.endswith(SUFFIX) else c
             if name in taken:
                 continue
             out.append(wide[c].alias(name))

@@ -113,6 +113,31 @@ def test_rest_is_true_unless_the_file_says_false():
     assert kept["tours"]["rest"] is True and kept["persons"]["rest"] is False
 
 
+def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(tmp_path):
+    from types import SimpleNamespace
+
+    from choicegraph.core.outputs import column_of, fill_of, written_name
+
+    assert fill_of("fill(work_zone, -1)") == ("work_zone", -1) and fill_of("work_zone") is None
+    assert column_of("fill(work_zone, -1)") == "work_zone" and column_of("age") == "age"
+    stub = SimpleNamespace(
+        declarations=SimpleNamespace(one_links=lambda t: [SimpleNamespace(name=n) for n in ("home_zone_id", "person")])
+    )
+    assert written_name(stub, "tours", "", "home_zone_id") == "home_zone_id"  # already ActivitySim's name
+    assert written_name(stub, "tours", "", "person") == "person_id"
+    out = tmp_path / "out"
+    tables = "persons:\n  columns: [person_id, {work_zone_id: 'fill(work_zone, -1)'}]\n  rest: false\n"
+    proj = loop_project(tmp_path, tables)
+    assert describe(proj).problems == []
+    cg = run(proj, out)
+    got = read(out, "persons").sort("person_id")
+    was = cg.view("persons").sort("person_id")
+    assert got.columns == ["person_id", "work_zone_id"]
+    assert (
+        got["work_zone_id"].to_list() == was["work_zone"].fill_null(-1).to_list() and (got["work_zone_id"] == -1).any()
+    )
+
+
 def test_a_run_without_the_step_writes_no_tables(tmp_path):
     proj = copy_loop(tmp_path / "loop")
     run(proj, tmp_path / "out")
@@ -241,13 +266,10 @@ def test_saved_run_must_be_true_or_false():
 LEFT_OUT = {  # what ActivitySim's final tables hold that choicegraph's do not (docs/extensions/activitysim/final-tables.md)
     "final_households": {"sample_rate"},
     "final_tours": {"tdd", "destination_logsum", "origin"},
-    "final_trips": {
-        "destination_logsum",
-        "outbound",
-    },  # outbound: the trips' direction, until the model uses ActivitySim's name
+    "final_trips": {"destination_logsum"},
 }
 ENTITY = {
-    "final_joint_tour_participants": "tour_participants",
+    "final_joint_tour_participants": "joint_tour_participants",
     "final_land_use": "zones",
     "final_accessibility": "zones",
 }
@@ -273,7 +295,9 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
         t = files[file]
         links = {link.name for link in decl.one_links(t["table"])}
         assert t["table"] == ENTITY.get(file, file.removeprefix("final_"))
-        written = [w or (what + "_id" if what in links else what) for w, what in t["columns"]]
+        written = [
+            w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]
+        ]
         missing = [c for c in columns if c not in written and c not in LEFT_OUT.get(file, ())]
         assert not missing, f"{file}: {missing}"
         assert [c for c in written if c in columns] == [c for c in columns if c in written], f"{file}: order"

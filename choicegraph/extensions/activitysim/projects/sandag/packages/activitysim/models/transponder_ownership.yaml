@@ -6,7 +6,7 @@ unit: households
 coefficients: transponder_ownership.csv
 alternatives: [No Pass, Pass]
 utilities:
-- p.coef_distance_to_ML[alt] * home_zone.ML_DIST
+- p.coef_distance_to_ML[alt] * home_zone_id.ML_DIST
 - p.coef_Constant[alt]
 - p.coef_total_hh_toll_dist[alt] * chooser.total_hh_toll_dist
 - p.coef_income_vlow[alt] * (chooser.income < 15000)

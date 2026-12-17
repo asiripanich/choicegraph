@@ -24,7 +24,7 @@ entities:
   persons:
     key: person_id
     attrs: [works]
-    links: {household: {to: households, back: members}, workplace_zone: {to: zones}}
+    links: {household: {to: households, back: members}, workplace_zone_id: {to: zones}}
     derived: {home: household.home_zone, income: household.income}
   tours:
     key: tour_id
@@ -111,7 +111,7 @@ STEP = """
       merge_on: [cars]
       nearest: {{skim: DIST, period: MD}}
   - model: models/work_place.yaml
-    link: workplace_zone
+    link: workplace_zone_id
   - model: models/shop_place.yaml
 """
 

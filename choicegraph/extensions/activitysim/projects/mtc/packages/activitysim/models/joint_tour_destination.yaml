@@ -24,7 +24,7 @@ prepare:
     auto_ownership: person.household.auto_ownership
     hhsize: person.household.hhsize
     num_workers: person.household.num_workers
-    density_index: person.household.home_zone.density_index
+    density_index: person.household.home_zone_id.density_index
     parent_tour_mode: "''"
     is_mandatory: "False"
     is_joint: "False"

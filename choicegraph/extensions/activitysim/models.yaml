@@ -17,20 +17,20 @@ models:
   school_location:
     description: >
       Each student's school zone (ActivitySim's school_location), using the tour mode
-      choice logsum of each zone. Sets the school_zone link. The step's
+      choice logsum of each zone. Sets the school_zone_id link. The step's
       with: {shadow_pricing: {method: ctramp | daysim | simulation, ...}} runs ActivitySim's
       shadow pricing against the spec's shadow_price block (see location.py).
     choosers: persons
     kind: location
-    link: school_zone
+    link: school_zone_id
   workplace_location:
     description: >
       Each worker's work zone (ActivitySim's workplace_location), using the tour mode
-      choice logsum of each zone. Sets the workplace_zone link. Shadow pricing as for
+      choice logsum of each zone. Sets the workplace_zone_id link. Shadow pricing as for
       school_location.
     choosers: persons
     kind: location
-    link: workplace_zone
+    link: workplace_zone_id
   auto_ownership:
     description: Number of cars each household owns (ActivitySim's auto_ownership_simulate).
     choosers: households
@@ -67,7 +67,7 @@ models:
       types: [work, school]
       columns: {type: tour_type, num: tour_num, count: tour_count, type_num: tour_type_num, type_count: tour_type_count}
       set: {tour_category: mandatory, number_of_participants: 1}
-      links: {destination: {work: workplace_zone, school: school_zone}}   # ActivitySim's tour destination
+      links: {destination: {work: workplace_zone_id, school: school_zone_id}}   # ActivitySim's tour destination
   mandatory_tour_scheduling:
     description: >
       Each mandatory tour's start and end hour (ActivitySim's mandatory_tour_scheduling),
@@ -162,11 +162,11 @@ models:
   joint_tour_participation:
     description: >
       Who goes on each joint tour (ActivitySim's joint_tour_participation). Each member of the
-      tour's household whom its composition allows is a candidate (a tour_participants row);
+      tour's household whom its composition allows is a candidate (a joint_tour_participants row);
       tours whose party does not fit the composition draw again. The participants stay as
-      tour_participants rows for the run, numbered by person; the tour's person becomes
+      joint_tour_participants rows for the run, numbered by person; the tour's person becomes
       participant 1 and tours.participants links the tour to them.
-    choosers: tour_participants
+    choosers: joint_tour_participants
     kind: participation
     with: {participate: participate, max_iterations: 5000}
   joint_tour_destination:

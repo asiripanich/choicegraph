@@ -12,7 +12,7 @@ under with: (ActivitySim's disaggregate_accessibility.yaml):
           households: models/proto_households.csv
           persons: models/proto_persons.csv
           tours: models/proto_tours.csv
-        origins: {link: households.home_zone, size: 5000, weight: TOTPOP}
+        origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}
         destinations: 0.5               # DESTINATION_SAMPLE_SIZE
         columns:                        # households column: whose logsums it averages
           workplace_location_accessibility: {step: workplace_location}
@@ -67,7 +67,7 @@ def accessibility(ctx) -> None:
     decl = ctx.project.declarations
     link = decl.links.get(str(opts["origins"].get("link")))
     if link is None:
-        raise SpecError(f"{where}: origins: link: names a link such as households.home_zone")
+        raise SpecError(f"{where}: origins: link: names a link such as households.home_zone_id")
     hh_entity, zone_entity = link.source, link.target
     if hh_entity not in opts["templates"]:
         raise SpecError(f"{where}: origins: link {link.id} starts from {hh_entity}, which has no template")

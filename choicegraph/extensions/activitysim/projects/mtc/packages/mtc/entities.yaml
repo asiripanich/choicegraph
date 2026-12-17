@@ -53,8 +53,8 @@ entities:
       num_young_adults: count(members, 25 <= age <= 34)
       non_family: HHT >= 4
       family: (HHT >= 1) and (HHT <= 3)
-      home_is_urban: home_zone.area_type < 4      # setting urban_threshold
-      home_is_rural: home_zone.area_type > 6      # setting rural_threshold
+      home_is_urban: home_zone_id.area_type < 4      # setting urban_threshold
+      home_is_rural: home_zone_id.area_type > 6      # setting rural_threshold
       # members of each type, for persons' has_* columns
       n_nonworker: count(members, ptype == 4)
       n_retiree: count(members, ptype == 5)
@@ -133,7 +133,7 @@ entities:
       n_dist_to_work: count(members, distance_to_work >= 0)
       total_hh_dist_to_work_cap: where(total_hh_dist_to_work > 100 * num_workers, 100 * num_workers, total_hh_dist_to_work)
       avg_hh_dist_to_work: where(n_dist_to_work > 0, total_hh_dist_to_work / n_dist_to_work, 0)
-      hh_per_mi: home_zone.TOTHH / home_zone.TOTACRE * 640
+      hh_per_mi: home_zone_id.TOTHH / home_zone_id.TOTACRE * 640
       num_hh_veh_owned: count(vehicles, fuel_type != '')
       num_hh_Van: count(vehicles, body_type == 'Van')
       num_hh_SUV: count(vehicles, body_type == 'SUV')
@@ -210,21 +210,21 @@ entities:
       is_university: pstudent == 2
       school_segment: where(is_university, 3, where(is_highschool, 2, where(is_gradeschool, 1, 0)))
       is_worker: (pemploy == 1) or (pemploy == 2)
-      home_zone_id: household.home_zone
+      home_zone_id: household.home_zone_id
       value_of_time: where(age >= 18, household.hh_value_of_time, household.hh_value_of_time * 0.667)   # annotate_persons_after_hh.csv
       # annotate_persons_school.csv
-      distance_to_school: skim('DIST', 'MD', home_zone_id, school_zone)
-      roundtrip_auto_time_to_school: where(school_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, school_zone) + skim('SOV_TIME', 'MD', school_zone, home_zone_id), 0)
+      distance_to_school: skim('DIST', 'MD', home_zone_id, school_zone_id)
+      roundtrip_auto_time_to_school: where(school_zone_id >= 0, skim('SOV_TIME', 'MD', home_zone_id, school_zone_id) + skim('SOV_TIME', 'MD', school_zone_id, home_zone_id), 0)
       # annotate_persons_workplace.csv (TRANSIT_SCALE_FACTOR 100, walk 3 mph, 999 when no walk path)
-      distance_to_work: skim('DIST', 'MD', home_zone_id, workplace_zone)
-      workplace_in_cbd: where(workplace_zone.area_type < 2, True, False)   # setting cbd_threshold; false with no work zone
-      work_zone_area_type: workplace_zone.area_type
-      roundtrip_auto_time_to_work: where(workplace_zone >= 0, skim('SOV_TIME', 'MD', home_zone_id, workplace_zone) + skim('SOV_TIME', 'MD', workplace_zone, home_zone_id), 0)
-      walk_time_to_work: 20 * (skim('DISTWALK', 'MD', home_zone_id, workplace_zone) + skim('DISTWALK', 'MD', workplace_zone, home_zone_id))
-      work_walk_available: (skim('DISTWALK', 'MD', home_zone_id, workplace_zone) > 0) and (skim('DISTWALK', 'MD', workplace_zone, home_zone_id) > 0)
+      distance_to_work: skim('DIST', 'MD', home_zone_id, workplace_zone_id)
+      workplace_in_cbd: where(workplace_zone_id.area_type < 2, True, False)   # setting cbd_threshold; false with no work zone
+      work_zone_area_type: workplace_zone_id.area_type
+      roundtrip_auto_time_to_work: where(workplace_zone_id >= 0, skim('SOV_TIME', 'MD', home_zone_id, workplace_zone_id) + skim('SOV_TIME', 'MD', workplace_zone_id, home_zone_id), 0)
+      walk_time_to_work: 20 * (skim('DISTWALK', 'MD', home_zone_id, workplace_zone_id) + skim('DISTWALK', 'MD', workplace_zone_id, home_zone_id))
+      work_walk_available: (skim('DISTWALK', 'MD', home_zone_id, workplace_zone_id) > 0) and (skim('DISTWALK', 'MD', workplace_zone_id, home_zone_id) > 0)
       roundtrip_walk_time_to_work: where(work_walk_available, walk_time_to_work, 999)
-      work_transit_available: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, workplace_zone) > 0) and (skim('WLK_TRN_WLK_IVT', 'MD', workplace_zone, home_zone_id) > 0)
-      roundtrip_transit_time_to_work: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_IVT', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_IWAIT', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_XWAIT', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_WAUX', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_WAUX', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_WACC', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_WACC', 'MD', workplace_zone, home_zone_id) + skim('WLK_TRN_WLK_WEGR', 'MD', home_zone_id, workplace_zone) + skim('WLK_TRN_WLK_WEGR', 'MD', workplace_zone, home_zone_id)) / 100
+      work_transit_available: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) > 0) and (skim('WLK_TRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) > 0)
+      roundtrip_transit_time_to_work: (skim('WLK_TRN_WLK_IVT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_TRN_WLK_IVT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_TRN_WLK_IWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_TRN_WLK_IWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_TRN_WLK_XWAIT', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_TRN_WLK_XWAIT', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_TRN_WLK_WAUX', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_TRN_WLK_WAUX', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_TRN_WLK_WACC', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_TRN_WLK_WACC', 'MD', workplace_zone_id, home_zone_id) + skim('WLK_TRN_WLK_WEGR', 'MD', home_zone_id, workplace_zone_id) + skim('WLK_TRN_WLK_WEGR', 'MD', workplace_zone_id, home_zone_id)) / 100
       min_work_walk_transit: where(work_transit_available, min(roundtrip_transit_time_to_work, roundtrip_walk_time_to_work), roundtrip_walk_time_to_work)
       work_auto_savings: where(is_worker, min_work_walk_transit - roundtrip_auto_time_to_work, 0)
       work_auto_savings_ratio: clip(work_auto_savings / 120.0, -1.0, 1.0)
@@ -233,12 +233,9 @@ entities:
       under16_not_at_school: ((ptype == 7) or (ptype == 8)) and ((cdap_activity == 'N') or (cdap_activity == 'H'))
       has_preschool_kid_at_home: household.n_preschool_at_home - ((ptype == 8) and (cdap_activity == 'H')) > 0
       has_school_kid_at_home: household.n_school_kid_at_home - ((ptype == 7) and (cdap_activity == 'H')) > 0
-      # ActivitySim's zone ids: -1 with no work or school place
-      workplace_zone_id: where(workplace_zone >= 0, workplace_zone, -1)
-      school_zone_id: where(school_zone >= 0, school_zone, -1)
       # school escorting's order of the children in a car (escorting.tours, with: order), as
       # school_escorting_preprocessor's time_home_to_school
-      time_home_to_school: where(school_zone >= 0, skim('SOV_TIME', 'AM', home_zone_id, school_zone), 0)
+      time_home_to_school: where(school_zone_id >= 0, skim('SOV_TIME', 'AM', home_zone_id, school_zone_id), 0)
       # annotate_persons_mtf.csv
       work_and_school_and_worker: (mandatory_tour_frequency == 'work_and_school') and is_worker
       work_and_school_and_student: (mandatory_tour_frequency == 'work_and_school') and is_student
@@ -251,7 +248,7 @@ entities:
       mandatory_tour2_end: where(count(tours, tour_category == 'mandatory' and tour_num == 2) > 0, sum(tours, where(tour_category == 'mandatory' and tour_num == 2, end, 0)), None)
       num_work_tours: count(tours, tour_type == 'work')
       num_joint_tours_led: count(tours, tour_category == 'joint')   # a joint tour's person: its point person, then participant 1
-      num_joint_tours: count(joint_tours)   # joint tours this person goes on (tour_participants rows)
+      num_joint_tours: count(joint_tours)   # joint tours this person goes on (joint_tour_participants rows)
       # atwork_subtour_frequency_annotate_tours_preprocessor.csv: joint tours gone on, by purpose
       num_joint_discr: count(joint_tours, tour.tour_type == 'othdiscr')
       num_joint_maint_shop_eat: count(joint_tours, tour.tour_type == 'othmaint' or tour.tour_type == 'shopping' or tour.tour_type == 'eatout')
@@ -355,7 +352,7 @@ entities:
       tour_origin: where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
       # summaries.yaml: the home, work and income of the trip's person, and the coarse modes
       home_zone_id: person.home_zone_id
-      workplace_zone_id: person.workplace_zone_id
+      workplace_zone_id: where(person.workplace_zone_id >= 0, person.workplace_zone_id, -1)   # -1 for none, as ActivitySim
       income_category: where(person.household.income <= 25000, 'Very Low Income ($0-$25k)', where(person.household.income <= 50000, 'Low Income ($25k-$50k)', where(person.household.income <= 75000, 'Medium Income ($50k-$75k)', where(person.household.income <= 100000, 'High Income ($75k-$100k)', 'Very High Income (>$100k)'))))
       major_trip_mode: where(trip_mode == 'DRIVEALONEFREE' or trip_mode == 'DRIVEALONEPAY', 'SOV', where(trip_mode == 'SHARED2FREE' or trip_mode == 'SHARED2PAY' or trip_mode == 'SHARED3FREE' or trip_mode == 'SHARED3PAY', 'HOV', where(trip_mode == 'WALK' or trip_mode == 'BIKE', 'Non-Motorized', where(trip_mode == 'TAXI' or trip_mode == 'TNC_SINGLE' or trip_mode == 'TNC_SHARED', 'Ride Hail', 'Transit'))))
       # the end of the trip's half tour: the tour's destination on the way out, its origin back

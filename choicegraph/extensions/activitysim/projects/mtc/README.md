@@ -10,7 +10,7 @@ order, and every spec, coefficients file and constant in it is this project's ow
 | `packages/activitysim/package.yaml` | The models to run, in order |
 | `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model, with the alternatives files they use, each named under `files:` in the specs that read it (as ActivitySim keeps them beside its configs) |
 
-The tables and links (zones, households, persons, tours, `home_zone`, `workplace_zone` and
+The tables and links (zones, households, persons, tours, `home_zone_id`, `workplace_zone_id` and
 so on) come from the activitysim extension itself.
 
 ## Run it

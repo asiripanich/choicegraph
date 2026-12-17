@@ -9,7 +9,7 @@
 model: vehicle_allocation
 unit: tours
 od:
-  orig: chooser.home_zone
+  orig: chooser.home_zone_id
   dest: chooser.destination
   period: chooser.out_period
   back_period: chooser.in_period
@@ -17,7 +17,7 @@ coefficients: vehicle_allocation.csv
 prepare:
   derived:
     occup: 1   # the allocation kind sets each occupancy level of the step's with: levels
-    home_zone: person.household.home_zone
+    home_zone_id: person.household.home_zone_id
     out_period: where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))
     in_period: where(end <= 5, 'EA', where(end <= 9, 'AM', where(end <= 14, 'MD', where(end <= 18, 'PM', 'EV'))))
     auto_ownership: person.household.auto_ownership

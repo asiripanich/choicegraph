@@ -60,7 +60,7 @@ utilities:
 ```yaml
 - use: activitysim.tour_od_choice          # the project's step list
   spec: models/tour_od_choice.yaml
-  with: {origins: is_port_of_entry, home: home_zone}
+  with: {origins: is_port_of_entry, home: home_zone_id}
 ```
 
 Neither has run against ActivitySim's own cross-border example, which needs SANDAG's
@@ -116,8 +116,8 @@ choices matched ActivitySim's create_joint_tours row for row.
 
 `activitysim.joint_tour_participation` decides who goes, with the `participation` kind.
 Each member of the household of the tour's person is a candidate (adults only or children
-only rule the others out), as a `tour_participants` row keyed `tour_id * 100 + PNUM`,
-linked to its tour and person. The project's spec has unit `tour_participants` and names
+only rule the others out), as a `joint_tour_participants` row keyed `tour_id * 100 + PNUM`,
+linked to its tour and person. The project's spec has unit `joint_tour_participants` and names
 `windows.participant_overlaps`, each candidate's longest overlap with the rest of their
 household by kind. A tour's draw stands once its party fits: two or more people, and for
 a mixed tour at least one adult and one child. The other tours draw again, from the same

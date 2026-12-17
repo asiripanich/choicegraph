@@ -7,7 +7,7 @@ entities:
     key: household_id
     attrs: []
     links:
-      home_zone: {to: zones}
+      home_zone_id: {to: zones}
       # school escorting: the children to escort and the adults who could take them
       # (escorting.participants), then each stage's choice of escort_alts
       child1: {to: persons}
@@ -23,8 +23,8 @@ entities:
     attrs: []
     links:
       household:   {to: households, back: members}
-      workplace_zone:   {to: zones}
-      school_zone: {to: zones}
+      workplace_zone_id:   {to: zones}
+      school_zone_id: {to: zones}
   vehicles:                                   # one per car a household owns (initialize_vehicles)
     key: vehicle_id
     attrs: [vehicle_num]
@@ -69,7 +69,7 @@ entities:
       destination:  {to: zones}
       pnr_zone:     {to: zones}                # park_and_ride_lot_choice: the tour's lot
       leg_schedule: {to: schedule_alts}  # trip_scheduling_choice: the hours out and back with stops
-  tour_participants:                          # who goes on each joint tour (joint_tour_participation)
+  joint_tour_participants:                          # who goes on each joint tour (joint_tour_participation)
     key: participant_id
     attrs: [participant_num]
     links:

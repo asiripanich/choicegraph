@@ -375,7 +375,7 @@ def trips(ctx) -> None:
     if not b.height:
         return
     tours_now = ctx.table("tours")
-    home = ctx.table("households").select(pl.col(hkey).alias("household"), pl.col("home_zone").alias("_home"))
+    home = ctx.table("households").select(pl.col(hkey).alias("household"), pl.col("home_zone_id").alias("_home"))
     chauf = tours_now.select(
         pl.col(tkey).alias("chauffeur_tour"),
         pl.col("destination").alias("_work"),

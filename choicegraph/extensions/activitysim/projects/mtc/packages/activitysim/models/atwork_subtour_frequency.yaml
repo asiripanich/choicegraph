@@ -24,8 +24,8 @@ prepare:
     work_tour_is_SOV: tour_mode == 'DRIVEALONEFREE' or tour_mode == 'DRIVEALONEPAY'
     work_zone_area_type: person.work_zone_area_type
     # persons_merged: the home zone's accessibility, though the coefficients say work zone
-    auOpRetail: person.household.home_zone.auOpRetail
-    nmRetail: person.household.home_zone.nmRetail
+    auOpRetail: person.household.home_zone_id.auOpRetail
+    nmRetail: person.household.home_zone_id.nmRetail
 alternatives:
 - no_subtours
 - eat
