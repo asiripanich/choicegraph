@@ -111,3 +111,52 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20)"}
     assert got.unavailable == [("util_x", "car", "coef_x", None)]
     assert not any("coef_x" in t for t in got.yaml["utilities"])
+
+
+# ---------------------------------------------------------------- fixed-period skims and numpy values
+def _t(text, **flags):
+    import ast
+
+    return ast.unparse(imp.translate(text, {}, {}, {}, "chooser", flags or None))
+
+
+@pytest.mark.parametrize(
+    "asim, ours",
+    [
+        ("od_skims[('SOV_TIME', 'MD')]", "od.SOV_TIME__MD"),
+        ("od_skims['SOV_TIME','MD']", "od.SOV_TIME__MD"),  # no brackets round the pair
+        ("od_skims['SOV_TIME']", "od.SOV_TIME"),  # the model's own period
+        ("skims[('SOV_TIME', 'AM')] + dot_skims[('SOV_TIME', 'PM')]", "od.SOV_TIME__AM + do.SOV_TIME__PM"),
+        ("dp_skims[('DIST', 'MD')]", "dp.DIST__MD"),
+        ("dpt_skims['DIST']", "dp.DIST"),
+        ("op_skims[('DIST', 'MD')]", "ov.DIST__MD"),
+        ("pd_skims[('DIST', 'MD')]", "vd.DIST__MD"),
+        ("od_skims.reverse(('SOV_TIME', 'MD'))", "do.SOV_TIME__MD"),
+        ("od_skims.max(('SOV_TIME', 'MD'))", "max(od.SOV_TIME__MD, do.SOV_TIME__MD)"),
+        ("od_skims.reverse('SOV_TIME')", "do.SOV_TIME"),
+    ],
+)
+def test_a_skim_lookup_with_a_period_pair_is_the_skim_fixed_to_that_period(asim, ours):
+    assert _t("@" + asim) == ours
+
+
+@pytest.mark.parametrize("key", ["('A', 'MD', 'X')", "(1, 'MD')", "df.col", "('A', col)"])
+def test_other_skim_keys_are_refused(key):
+    with pytest.raises(imp.ImportError_, match="not a name or a"):
+        _t(f"od_skims[{key}]")
+
+
+@pytest.mark.parametrize(
+    "asim, ours",
+    [
+        ("df['size_term'].apply(np.log1p)", "log(1 + chooser.size_term)"),
+        ("df.x.apply(np.sqrt)", "sqrt(chooser.x)"),
+        ("2 * np.pi * (df.start / 48)", "2 * 3.141592653589793 * (chooser.start / 48)"),
+        ("np.sin(2 * np.pi * df.start)", "sin(2 * 3.141592653589793 * chooser.start)"),
+        ("np.absolute(df.x - 4.5)", "abs(chooser.x - 4.5)"),
+        ("np.log10(df.x)", "log(chooser.x) / 2.302585092994046"),
+        ("(df.a + df.b).astype(np.float32) ** 2", "(chooser.a + chooser.b) ** 2"),
+    ],
+)
+def test_numpy_values_and_functions_of_a_column(asim, ours):
+    assert _t("@" + asim) == ours
