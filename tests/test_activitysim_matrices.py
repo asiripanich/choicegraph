@@ -22,15 +22,20 @@ def step(tmp_path: Path, files: dict | None = None, **more) -> SimpleNamespace:
         declarations=SimpleNamespace(packages={"p": SimpleNamespace(steps=[od_step])}),
     )
     options = {"with": {"matrices": "trips", **({"files": files} if files is not None else {}), **more}}
-    return SimpleNamespace(step=SimpleNamespace(options=options), project=project, matrices=lambda name: od)
+    return SimpleNamespace(
+        step=SimpleNamespace(options=options),
+        project=project,
+        package=SimpleNamespace(name="p"),
+        matrices=lambda name: od,
+    )
 
 
 def test_each_period_gets_a_file_holding_every_class(tmp_path):
     write_trip_matrices(step(tmp_path, {"AM": "am.omx", "PM": "pm.omx"}))
-    with h5py.File(tmp_path / "results" / "matrices" / "am.omx") as f:
+    with h5py.File(tmp_path / "outputs" / "p" / "am.omx") as f:
         assert list(f["lookup/zone_number"]) == [10, 20]
         assert f["data/car_AM"][0, 1] == 2 and f["data/walk_AM"][:].sum() == 0
-    with h5py.File(tmp_path / "results" / "matrices" / "pm.omx") as f:
+    with h5py.File(tmp_path / "outputs" / "p" / "pm.omx") as f:
         assert sorted(f["data"]) == ["car_PM", "walk_PM"]
 
 
@@ -47,11 +52,11 @@ def test_tables_group_matrices_by_file_and_name_them_apart_from_their_class(tmp_
             tables={"cars_{period}_low.omx": {"SOV": "car"}, "walk_{period}.omx": {"WALK": "walk", "FOOT": "walk"}},
         )
     )
-    with h5py.File(tmp_path / "results" / "matrices" / "cars_AM_low.omx") as f:
+    with h5py.File(tmp_path / "outputs" / "p" / "cars_AM_low.omx") as f:
         assert list(f["data"]) == ["SOV_AM"] and f["data/SOV_AM"][0, 1] == 2
-    with h5py.File(tmp_path / "results" / "matrices" / "cars_PM_low.omx") as f:
+    with h5py.File(tmp_path / "outputs" / "p" / "cars_PM_low.omx") as f:
         assert f["data/SOV_PM"][:].sum() == 0  # no trips in the period: zeros
-    with h5py.File(tmp_path / "results" / "matrices" / "walk_PM.omx") as f:
+    with h5py.File(tmp_path / "outputs" / "p" / "walk_PM.omx") as f:
         assert sorted(f["data"]) == ["FOOT_PM", "WALK_PM"]
 
 

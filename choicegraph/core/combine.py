@@ -147,7 +147,7 @@ def finish(
             step = loaded.packages[planned.package].steps[planned.index]
             joiner = find_step(step.options["use"]).join if joins_blocks(step) else None  # type: ignore[union-attr]
             if joiner is not None:
-                joiner(step.options["with"], saves, folder, partitioned_entities(declarations))
+                joiner(step.options["with"], saves, folder, partitioned_entities(declarations), planned.package)
         project.write_results(folder)
         meta["saved_run"] = outputs.saved_run
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
@@ -169,8 +169,8 @@ def _looped_files(looped, meta: dict, folder: Path) -> None:
     """What the passes of a loop kept for the saved run: the households skipped, the rows of every step, and the skim
     versions the last pass left (in the run's own folder, named from it)."""
     if looped.skipped:
-        Layout(folder).results.mkdir(parents=True, exist_ok=True)
-        pl.concat(looped.skipped).write_parquet(Layout(folder).results / "skipped_households.parquet")
+        Layout(folder).outputs.mkdir(parents=True, exist_ok=True)
+        pl.concat(looped.skipped).write_parquet(Layout(folder).outputs / "skipped_households.parquet")
     if looped.steps:
         pl.concat(looped.steps, how="diagonal_relaxed").write_csv(folder / "steps.csv")
     meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not

@@ -11,7 +11,7 @@ steps:
     with: {tables: final_tables.yaml, format: parquet}   # format: csv for CSV files
 ```
 
-The files go to `results/tables/` in the run's folder, one per table. A project that does not want them leaves the step out
+The files go to `outputs/<package>/` in the run's folder (`outputs/activitysim/` when the step is in the `activitysim` package), flat beside the trip matrices, one file per table. A project that does not want them leaves the step out
 of its `run:` (or drops the `outputs` stage); one that wants other columns copies `final_tables.yaml` into its own package
 and edits it.
 
@@ -19,7 +19,7 @@ and edits it.
 
 ```yaml
 persons:
-  file: final_persons          # results/tables/final_persons.parquet (default: the table's name)
+  file: final_persons          # outputs/activitysim/final_persons.parquet (default: the table's name)
   columns:                     # written in this order
     - person_id                # a column: stored, derived, or made by a step
     - household                # a link: written as household_id

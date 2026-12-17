@@ -34,7 +34,7 @@ period in `matrices/trips_<period>.omx` under the run's folder (`choicegraph run
 
 The last step is ActivitySim's write_tables (`use: activitysim.write_tables`): `final_households`, `final_persons`,
 `final_tours`, `final_trips`, `final_joint_tour_participants`, `final_land_use` and `final_accessibility` in
-`results/tables/`, with ActivitySim's column names and order (`final_tables.yaml`; links are written `<link>_id`).
+`outputs/activitysim/`, with ActivitySim's column names and order (`final_tables.yaml`; links are written `<link>_id`).
 Left out: `sample_rate`, `tdd`, `destination_logsum` and the tours' `origin`. The run writes them only because the step is
 in its `run:`: drop the step to write none. docs/extensions/activitysim/final-tables.md has the rest.
 

@@ -3,7 +3,7 @@
     - use: activitysim.write_tables
       with: {tables: final_tables.yaml, format: parquet, chunk_mb: 256}
 
-The run writes ActivitySim's final tables (final_households.parquet and the rest) to results/tables, only when
+The run writes ActivitySim's final tables (final_households.parquet and the rest) to outputs/<package>, only when
 its `run:` includes this step. The file of tables says which tables and columns, in ActivitySim's names and order
 (core.outputs describes it); `tables:` may instead hold the same mapping inline. In a run in blocks each block
 runs the step on its own households and the combine phase puts the blocks' files one after another.
@@ -43,10 +43,11 @@ def _options(given: dict, find: Callable[[str], Path | None], where: str) -> dic
     return {"tables": outputs.parse_tables(raw, where), "format": form, "chunk_mb": chunk}
 
 
-def _folder(project) -> Path:
-    """Where this process writes: the run's results/tables, or a block's own save of it."""
+def _folder(project, package: str) -> Path:
+    """Where this process writes: the package's folder in the run's outputs, or a block's own save of it."""
     team = project.team
-    return Layout(project.run_dir).tables if team.alone else Path(team.save_dir) / "tables"
+    where = Layout(project.run_dir) if team.alone else Layout(team.save_dir, flat=True)
+    return where.of_package(package)
 
 
 def _run(step) -> None:
@@ -55,15 +56,17 @@ def _run(step) -> None:
     outputs.write_tables(
         project,
         options["tables"],
-        _folder(project),
+        _folder(project, step.package.name),
         format=options["format"],
         chunk_mb=options["chunk_mb"],
         joined=project.team.alone,
     )
 
 
-def _join(options: dict[str, Any], saves: list[Path], folder: Path, partitioned: frozenset[str]) -> None:
-    outputs.join_tables(options["tables"], saves, Layout(folder).tables, partitioned, options["format"])
+def _join(options: dict[str, Any], saves: list[Path], folder: Path, partitioned: frozenset[str], package: str) -> None:
+    outputs.join_tables(
+        options["tables"], saves, Layout(folder).of_package(package), partitioned, options["format"], package
+    )
 
 
 STEPS = {
@@ -72,7 +75,7 @@ STEPS = {
         _options,
         lambda options: outputs.reads_of(options["tables"]),
         lambda options: [],
-        "write ActivitySim's final tables (households, persons, tours, trips, ...) to the run's results/tables",
+        "write ActivitySim's final tables (households, persons, tours, trips, ...) to the package's folder in the run's outputs",
         join=_join,
         check=lambda options, decl, known, models: outputs.problems_of(options["tables"], decl, known, models),
     )

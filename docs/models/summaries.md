@@ -13,7 +13,7 @@ summaries:
 ```
 
 A run saved by `choicegraph run` or `project.save(folder)` writes each
-one to `FOLDER/results/summaries/<name>.csv`, and `project.summaries()` returns them as
+one to `FOLDER/outputs/<package>/summaries/<name>.csv`, in the folder of the package whose `summaries.yaml` declares it, and `project.summaries()` returns them as
 tables.
 
 ## The four kinds

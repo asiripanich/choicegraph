@@ -112,7 +112,7 @@ To go on without them, set `skip_failed_households:` in `project.yaml`, or
 number of households (`10`) or a share of the households by weight (`0.01%`; on a small
 test a share rounds to 0, so use a count). A household with a chooser that has no
 available alternative or blank utilities is then left out of that step, and out of every table from then on
-(its persons, tours, trips and the rest). Each is written to `<run folder>/results/skipped_households.parquet`:
+(its persons, tours, trips and the rest). Each is written to `<run folder>/outputs/skipped_households.parquet`:
 the household, the model and chooser, the clauses that left nothing, and a command that
 runs the household alone. A run that would skip more than the limit stops with the error
 above, checked after every chunk. Nothing is scaled up for the missing households: the

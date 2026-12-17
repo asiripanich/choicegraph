@@ -645,7 +645,8 @@ class World:
         before saved and a step did not replace is linked to its file, not written again."""
         folder = Path(folder)
         for kind, tables in (("entity", self._rows), ("link", self._links), ("measure", self._measures)):
-            (folder / kind).mkdir(parents=True, exist_ok=True)
+            if tables:  # a folder only when it holds a table
+                (folder / kind).mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
                 if reuse is None:
                     df.write_parquet(folder / kind / f"{name}.parquet")

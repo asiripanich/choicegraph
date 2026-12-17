@@ -5,7 +5,7 @@ and run it. About five minutes, and about a minute of that is the run.
 
 ```text
 pip install choicegraph  ->  choicegraph new myregion --from mtc  ->  data into inputs/
-                         ->  choicegraph run .  ->  runs/base/results/
+                         ->  choicegraph run .  ->  runs/base/outputs/
 ```
 
 You need Python 3.11 or 3.12 (see [Install](install.md)).
@@ -49,9 +49,10 @@ to run all 5,000.
 
 ## 4. Read the results
 
-The run is saved in `runs/base/`: ActivitySim's final tables (`final_trips` and the rest, as Parquet),
-its summaries as CSV files, the trip matrices, a `graph.html` of the steps and the time and memory of each step.
-Look inside the folder for the file names.
+The run is saved in `runs/base/`. What you open is in `runs/base/outputs/`, one folder for each package that
+writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet) and the trip matrices in
+`outputs/activitysim/`, its summaries as CSV files in `outputs/activitysim/summaries/`. Beside `outputs/` are a
+`graph.html` of the steps and the time and memory of each step. Look inside the folder for the file names.
 
 ```console
 $ choicegraph runs
@@ -61,7 +62,7 @@ $ choicegraph explain runs/base tour_mode_choice --shares
 ```python
 import polars as pl
 
-trips = pl.read_parquet("runs/base/results/tables/final_trips.parquet"  # under runs/base; the folder layout may change)
+trips = pl.read_parquet("runs/base/outputs/activitysim/final_trips.parquet")
 print(trips.group_by("trip_mode").len().sort("len", descending=True))
 ```
 
