@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 520" role="img" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="14">
+<title>A run goes in three parts. Part 1 runs all households together. Part 2 splits them into blocks, each a process, N at a time. Inside a block each step works through chunks. Part 3 puts the parts together.</title>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker></defs>
+<style>.t{fill:#0f172a}.s{fill:#475569;font-size:12.5px}.o{fill:#1d4ed8;font-weight:600;font-size:13px;font-family:ui-monospace,Menlo,monospace}.h{font-weight:700;font-size:15px;fill:#0f172a}</style>
+<rect x="10" y="10" width="900" height="500" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+<text x="28" y="36" class="h">one run: one year, all households</text>
+<rect x="28" y="52" width="230" height="372" rx="10" fill="#dbeafe" stroke="#60a5fa"/>
+<text x="42" y="78" class="h">Part 1  together</text>
+<rect x="278" y="52" width="380" height="372" rx="10" fill="#dcfce7" stroke="#4ade80"/>
+<text x="292" y="78" class="h">Part 2  in blocks</text>
+<rect x="678" y="52" width="214" height="372" rx="10" fill="#fef3c7" stroke="#fbbf24"/>
+<text x="692" y="78" class="h">Part 3  whole region</text>
+<line x1="258" y1="238" x2="278" y2="238" stroke="#64748b" stroke-width="2" marker-end="url(#ar)"/>
+<line x1="658" y1="238" x2="678" y2="238" stroke="#64748b" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="44" y="96" width="198" height="150" rx="8" fill="#fff" stroke="#60a5fa"/>
+<text x="56" y="120" class="t">every household,</text>
+<text x="56" y="140" class="t">one process,</text>
+<text x="56" y="160" class="s">steps up to the last one</text>
+<text x="56" y="180" class="s">where households meet</text>
+<text x="56" y="200" class="s">(shadow prices, capacity,</text>
+<text x="56" y="220" class="s">match, pnr)</text>
+<text x="44" y="276" class="s">runs on one core:</text><text x="44" y="294" class="s">workers do not speed it up</text>
+<text x="44" y="320" class="s">then saves its tables</text>
+<rect x="292" y="96" width="166" height="150" rx="8" fill="#fff" stroke="#4ade80" />
+<text x="304" y="118" class="t" font-weight="600">block 0  (a process)</text>
+<text x="304" y="136" class="s">its share of households</text>
+<text x="304" y="165" class="s">step A</text>
+<rect x="354" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="374" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="394" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="414" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="434" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<text x="304" y="209" class="s">step B</text>
+<rect x="354" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="374" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="394" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="414" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="434" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<text x="304" y="238" class="s">chunks, in turn</text>
+<rect x="472" y="96" width="166" height="150" rx="8" fill="#fff" stroke="#4ade80" />
+<text x="484" y="118" class="t" font-weight="600">block 1  (a process)</text>
+<text x="484" y="136" class="s">its share of households</text>
+<text x="484" y="165" class="s">step A</text>
+<rect x="534" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="554" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="574" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="594" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="614" y="154" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<text x="484" y="209" class="s">step B</text>
+<rect x="534" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="554" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="574" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="594" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="614" y="198" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<text x="484" y="238" class="s">chunks, in turn</text>
+<rect x="292" y="258" width="166" height="150" rx="8" fill="#fff" stroke="#4ade80" stroke-dasharray="5 4"/>
+<text x="304" y="280" class="t" font-weight="600">block 2  (a process)</text>
+<text x="304" y="298" class="s">its share of households</text>
+<text x="304" y="327" class="s">step A</text>
+<rect x="354" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="374" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="394" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="414" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="434" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<text x="304" y="371" class="s">step B</text>
+<rect x="354" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="374" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="394" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="414" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="434" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<text x="304" y="400" class="s">waits, or runs at once</text>
+<rect x="472" y="258" width="166" height="150" rx="8" fill="#fff" stroke="#4ade80" stroke-dasharray="5 4"/>
+<text x="484" y="280" class="t" font-weight="600">block 3  (a process)</text>
+<text x="484" y="298" class="s">its share of households</text>
+<text x="484" y="327" class="s">step A</text>
+<rect x="534" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="554" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="574" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="594" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="614" y="316" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<text x="484" y="371" class="s">step B</text>
+<rect x="534" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="554" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="574" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="594" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<rect x="614" y="360" width="16" height="14" rx="2" fill="#86efac" stroke="#16a34a"/>
+<text x="484" y="400" class="s">waits, or runs at once</text>
+<text x="292" y="436" class="s">each block loads its households, runs every step left, saves, leaves</text>
+<text x="292" y="454" class="s">only N blocks are alive at a time; the skims are shared by all</text>
+<rect x="694" y="96" width="182" height="150" rx="8" fill="#fff" stroke="#fbbf24"/>
+<text x="706" y="120" class="t">put the parts together</text>
+<text x="706" y="142" class="t">add up trip matrices</text>
+<text x="706" y="164" class="t">run steps that run once</text>
+<text x="706" y="186" class="s">(matrices file, assignment)</text>
+<text x="706" y="208" class="t">summaries</text>
+<text x="694" y="276" class="s">one saved run, as if from</text><text x="694" y="294" class="s">one process</text>
+<line x1="28" y1="436" x2="882" y2="436" stroke="none"/>
+<rect x="28" y="466" width="864" height="34" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+<text x="44" y="488" class="o">--memory GB</text><text x="140" y="488" class="s">how much the run may use</text>
+<text x="318" y="488" class="o">--workers N</text><text x="414" y="488" class="s">blocks at once</text>
+<text x="528" y="488" class="o">--blocks B</text><text x="616" y="488" class="s">number of blocks</text>
+<text x="742" y="488" class="o">chunk_mb</text><text x="818" y="488" class="s">chunk size</text>
+</svg>

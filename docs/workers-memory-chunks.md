@@ -6,18 +6,9 @@ would set something else.
 
 ## The picture
 
-```text
- run                       one year, all households
-  |
-  +-- part 1  together     one process, every household, up to the last step where households meet
-  |
-  +-- part 2  in blocks    households split into B blocks; each block is a process
-  |            block 0  block 1  block 2  ...     N blocks at a time (N = --workers)
-  |              |
-  |              +-- chunks   inside a block, each step works through its choosers a chunk at a time
-  |                           (chunk_mb)
-  |
-  +-- part 3  whole region put the parts together, add up the trip matrices, run the steps that run once
+```{image} _static/workers-memory-chunks.svg
+:alt: A run in three parts. Part 1 runs all households together. Part 2 splits them into blocks, each a process, N at a time, and inside a block each step works through chunks. Part 3 puts the parts together.
+:width: 100%
 ```
 
 A run that fits the memory budget has one block and no part 1 or part 3 of its own: it is one process, one piece.
