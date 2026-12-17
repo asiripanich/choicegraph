@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from . import annotate, cdap, location, segments
+from . import annotate, cdap, location, scheduling, segments
 from . import spec as imp
 from .configs import Configs
 from .report import ModelLine, Report
@@ -97,25 +97,44 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             report.models.append(ModelLine(asim, model, 0, 0, f"uses the spec of {same}"))
             steps.append({"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"})
             continue
-        line = import_model(asim, model, ext[model], cfgs, tables, wiring, models_dir, report)
-        report.models.append(line)
-        step: dict = {"use": f"activitysim.{model}", "spec": f"models/{model}.yaml"}
-        if line.with_:
-            step["with"] = line.with_
-        steps.append({**step, **((wiring.get("models") or {}).get(model, {}).get("step") or {})})
+        over = (wiring.get("models") or {}).get(model, {})
+        for part in over.get("parts") or [None]:  # a model ActivitySim segments into specs: one step each
+            line = import_model(asim, model, ext[model], cfgs, tables, wiring, models_dir, report, part=part)
+            report.models.append(line)
+            tables.done.setdefault(ext[model]["choosers"], set()).update(outputs(ext[model]))
+            label = f"{model}_{part}" if part else model
+            step: dict = {"use": f"activitysim.{model}", "spec": f"models/{label}.yaml"}
+            if line.with_:
+                step["with"] = line.with_
+            steps.append({**step, **(over.get("step") or {})})
     _write_project(out, name, tables, written, steps, cfgs, notes, report)
     report.write(out)
     return report
 
 
 def import_model(
-    asim: str, model: str, entry: dict, cfgs: Configs, tables: Tables, wiring: dict, folder: Path, report: Report
+    asim: str,
+    model: str,
+    entry: dict,
+    cfgs: Configs,
+    tables: Tables,
+    wiring: dict,
+    folder: Path,
+    report: Report,
+    part: str | None = None,
 ) -> ModelLine:
-    """One model's spec and coefficients into folder/<model>.yaml and .csv."""
+    """One model's spec and coefficients into folder/<model>.yaml and .csv. A model whose yaml lists a
+    spec per tour type (SPEC_SEGMENTS: work, school) is imported once per `part`, as <model>_<part>."""
     unit = entry["choosers"]
     over = (wiring.get("models") or {}).get(model, {})
     yml = cfgs.yaml(over.get("yaml") or asim) or cfgs.yaml(asim) or cfgs.yaml(model)
-    step = ModelLine(asim, model, 0, 0)
+    label = model
+    if part:
+        label = f"{model}_{part}"
+        mine = (over.get("parts") or {})[part] or {}
+        over = {**over, "spec": {**(over.get("spec") or {}), **(mine.get("spec") or {})}}
+        yml = {**yml, **(yml.get("SPEC_SEGMENTS") or {}).get(part, {})}  # this part's SPEC and COEFFICIENTS
+    step = ModelLine(asim, label, 0, 0)
     why = None
     spec_csv = cfgs.path(yml.get("SPEC")) if yml.get("SPEC") else None
     if over.get("cdap"):
@@ -125,7 +144,7 @@ def import_model(
                 yml, cfgs, constants=constants, names=column_names(unit, tables), folder=folder
             )
         except (imp.ImportError_, KeyError, ValueError, TypeError) as exc:
-            _stub(folder / f"{model}.yaml", model, unit, f"{exc}")
+            _stub(folder / f"{label}.yaml", label, unit, f"{exc}")
             step.note = f"not imported: {exc}"
             return step
         step.rows, step.unconverted = indiv.rows, len(indiv.skipped)
@@ -146,7 +165,7 @@ def import_model(
     elif yml.get("COEFFICIENT_TEMPLATE") and not over.get("segment"):
         why = "a coefficient template needs the column that segments it (wiring.yaml segment:)"
     if why:
-        _stub(folder / f"{model}.yaml", model, unit, why)
+        _stub(folder / f"{label}.yaml", label, unit, why)
         step.note = f"not imported: {why}"
         return step
     assert spec_csv is not None
@@ -250,7 +269,7 @@ def import_model(
             csv,
             coefficients if coefficients is not None else coefs,
             alternatives=alts,
-            model=model,
+            model=label,
             unit=unit,
             constants=constants,
             names=names,
@@ -270,7 +289,7 @@ def import_model(
         if over.get("destination") is not None and sample_csv is not None:
             sample = run(sample_csv)
     except (imp.ImportError_, NotImplementedError, KeyError, ValueError, TypeError) as exc:
-        _stub(folder / f"{model}.yaml", model, unit, f"{exc}")
+        _stub(folder / f"{label}.yaml", label, unit, f"{exc}")
         step.note = f"not imported: {exc}"
         return step
     try:
@@ -284,15 +303,7 @@ def import_model(
                 spec = over["destination"]
                 owner = "household" if unit == "persons" else "person.household"
                 own = tables.columns.get("households", [])
-                extra = {
-                    c: f"{owner}.{c}_input" if f"{c}_input" in own else f"{owner}.{c}"
-                    for c in spec.get("household", [])
-                    if c in own or f"{c}_input" in own
-                }
-                if unit == "tours":
-                    extra.update(
-                        {c: f"person.{c}" for c in spec.get("person", []) if c in tables.columns.get("persons", [])}
-                    )
+                extra = _logsum_columns(spec, tables, owner, unit)
                 segment = yml.get("CHOOSER_SEGMENT_COLUMN_NAME")
                 block, inputs = location.chooser_block(
                     yml, cfgs, spec.get("chooser") or {}, extra, segment, ids, unit=unit
@@ -313,8 +324,20 @@ def import_model(
                 sample.yaml.pop("not_imported", None)
                 sample.yaml["coefficients"] = f"{model}.csv"
                 (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
+        if over.get("logsum") is not None and part:  # a mandatory tour's logsum, computed for each tdd
+            tables.alt_derived.setdefault("tdd_alts", {}).update(scheduling.tdd_columns(cfgs, list(over["parts"])))
+            if scheduling.logsum(got, yml, part):
+                spec = over["logsum"]
+                extra = _logsum_columns(spec, tables, "person.household", unit)
+                block, _ = location.chooser_block(yml, cfgs, spec.get("chooser") or {}, extra, None, {}, unit=unit)
+                if (tours := yml.get("TOUR_SPEC_SEGMENTS")) and any(k != v for k, v in tours.items()):
+                    univ = next(k for k, v in tours.items() if k != v)  # university students use the school spec
+                    block["tour_purpose"] = (
+                        f"where(tour_type == '{tours[univ]}' and person.is_university, '{univ}', tour_type)"
+                    )
+                prepare = {**block, **prepare}
     except imp.ImportError_ as exc:
-        _stub(folder / f"{model}.yaml", model, unit, f"{exc}")
+        _stub(folder / f"{label}.yaml", label, unit, f"{exc}")
         step.note = f"not imported: {exc}"
         return step
     step.rows += got.rows
@@ -325,10 +348,26 @@ def import_model(
         got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": {"derived": prepare}})
     _finish(got, entry, tables, wiring, over)
     _wire(got, over, cfgs, folder, report, asim)
+    if (over.get("alternatives_rename") or {}).get("alt") == "tdd":  # tour scheduling reads alt.duration
+        tables.alt_derived.setdefault("tdd_alts", {}).setdefault("duration", "end - start")
     if got.skipped or skipped:
         got.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in [*skipped, *got.skipped]]
-    _write(got, folder, model)
+    _write(got, folder, label)
     return step
+
+
+def _logsum_columns(spec: dict, tables: Tables, owner: str, unit: str) -> dict[str, str]:
+    """The household and person columns a tour mode logsum reads, as the chooser's own columns."""
+    own = tables.columns.get("households", [])
+    ran = tables.done.get("households", set())  # a column that a model has written is that model's, not the input's
+    extra = {
+        c: f"{owner}.{c}_input" if f"{c}_input" in own and c not in ran else f"{owner}.{c}"
+        for c in spec.get("household", [])
+        if c in own or f"{c}_input" in own
+    }
+    if unit == "tours":
+        extra.update({c: f"person.{c}" for c in spec.get("person", []) if c in tables.columns.get("persons", [])})
+    return extra
 
 
 def column_names(unit: str, tables: Tables) -> dict[str, str]:
@@ -447,6 +486,9 @@ def _write_project(
         entities[table] = {"key": key, "attrs": attrs}
         if derived.get(table):
             entities[table]["derived"] = derived[table]
+    for table, made in tables.alt_derived.items():  # an alternatives table's columns that models read
+        base = _data("entities.yaml")["entities"][table]
+        entities[table] = {"key": base["key"], "attrs": base["attrs"], "derived": made}
     (data / "package.yaml").write_text(
         f"package: {name}\ndescription: the tables of the imported ActivitySim configs\nsteps: []\n"
     )

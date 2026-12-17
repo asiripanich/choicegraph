@@ -143,11 +143,12 @@ def _available(sizes: dict, index_of: dict, segment_col: str | None, segmented: 
 
 
 def period_label(cfgs: Configs, hour: int) -> str:
-    """The skim period (network_los.yaml skim_time_periods) that an hour of the day falls in."""
+    """The skim period (network_los.yaml skim_time_periods) that an hour of the day falls in: ActivitySim puts
+    an hour in the period it ends, so hour 5 is in (3, 5]."""
     spec = cfgs.yaml("network_los").get("skim_time_periods") or {}
     edges, labels = spec.get("periods") or [], spec.get("labels") or []
     for label, lo, hi in zip(labels, edges, edges[1:]):
-        if lo <= hour < hi:
+        if lo < hour <= hi or (hour == lo == edges[0]):
             return str(label)
     raise imp.ImportError_(f"hour {hour} is in no skim period of network_los.yaml")
 

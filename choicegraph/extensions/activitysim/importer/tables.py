@@ -24,6 +24,8 @@ class Tables:
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name, for expressions
     known: dict[str, set[str]] = field(default_factory=dict)  # every table's columns, with the extension's and models'
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
+    done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
+    alt_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # alternatives table -> columns models need
 
     def table_of(self, column: str) -> str | None:
         return next((t for t, cols in self.columns.items() if column in cols), None)
