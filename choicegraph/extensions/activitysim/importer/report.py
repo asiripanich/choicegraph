@@ -22,6 +22,7 @@ class ModelLine:
     rows: int
     unconverted: int
     note: str = ""
+    with_: dict = field(default_factory=dict)  # keys the run-order step gets from the configs (not in the report)
 
 
 @dataclass

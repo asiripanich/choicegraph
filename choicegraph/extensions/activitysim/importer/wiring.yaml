@@ -163,3 +163,4 @@ models:
         extend:
           probs: models/non_mandatory_tour_frequency_extension_probs.csv
           by: [ptype, has_mandatory_tour, has_joint_tour]
+  cdap: {cdap: true}   # importer/cdap.py: four files, not one spec
