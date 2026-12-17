@@ -39,7 +39,7 @@ from .matrices import OdMatrices
 from .merge import merge_steps
 from .progress import logger, memory
 from .progress import PeakWatch
-from .team import Job, run_team
+from .team import Job, run_alone
 
 if TYPE_CHECKING:
     from .project import Project
@@ -264,7 +264,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     say("-> before the loop, together")
     t = time.perf_counter()
     with PeakWatch() as watch:
-        first = run_team(1, job, _stage1)[0]
+        first = run_alone(job, _stage1)
     seconds["before the loop"] = round(time.perf_counter() - t, 1)
     keep("part 1", watch.peak)
     say(f"before the loop done in {seconds['before the loop']} s ({first['steps']} steps)")
@@ -292,11 +292,10 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             dest = pass_base / "part1"
             inner = {**here, "removed": sorted(looped.skipped_ids), "source": str(source), "dest": str(dest)}
             with PeakWatch() as watch:
-                got = run_team(
-                    1,
+                got = run_alone(
                     replace(job, extra={**job.extra, "inside": {**inner, "stop": stop_in, "shadow": shadow}}),
                     _part1,
-                )[0]
+                )
             source = shadow = dest
             record["part 1"] = (round(time.perf_counter() - t, 1), watch.peak)
             seconds["part 1"] += record["part 1"][0]
@@ -350,7 +349,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             "once": [(s.package, s.index) for s in once],
         }
         with PeakWatch() as watch:
-            got = run_team(1, replace(job, extra={**job.extra, "inside": inner}), _once)[0]
+            got = run_alone(replace(job, extra={**job.extra, "inside": inner}), _once)
         msa = got["msa"]
         record["once a pass"] = (round(time.perf_counter() - t, 1), watch.peak)
         seconds["once a pass"] += record["once a pass"][0]

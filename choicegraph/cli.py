@@ -464,31 +464,9 @@ def cmd_run(args) -> int:
     if args.until and (args.checkpoint or args.checkpoint_keep):
         print("stopped: --until saves one checkpoint; --checkpoint saves them as a whole run goes")
         return 1
-    from .core.team import resolve
-
     routed = _route(args)
     if routed is not None:
         return routed
-    try:
-        size = resolve(args.workers)
-    except DataError as exc:
-        print(f"stopped: {exc}")
-        return 1
-    if size > 1:
-        given = [
-            flag
-            for flag, value in [
-                ("--from", args.resume_from),
-                ("--until", args.until),
-                ("--checkpoint", args.checkpoint),
-                ("--checkpoint-keep", args.checkpoint_keep),
-            ]
-            if value
-        ]
-        if given:
-            print(f"stopped: {', '.join(given)} cannot go with --workers: checkpoints are of a run on one process")
-            return 1
-        return _run_on_workers(args, size)
     checkpoint = None
     flow = args.flow  # a checkpoint carries on with the flow its run ran
     if args.resume_from:
@@ -620,104 +598,45 @@ def cmd_run(args) -> int:
     return 0
 
 
-def _run_on_workers(args, size: int) -> int:
-    """`run --workers N`: the project on N processes (core.workers)."""
-    from .core import runs, workers
-    from .core.layout import Layout
-    from .core.graph import describe
-    from .core.project import ProjectDecl
-    from .data import DataError
-
-    graph = describe(args.project, _packages(args.packages), flow=args.flow)
-    if graph.problems:
-        print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
-        return 1
-    decl = ProjectDecl.load(args.project, flow=args.flow)
-    saved = _Saved(args, decl)
+def _workers(value) -> int | str | None:
+    """`--workers`: None (not given, or 1: one process), a number above 1, or "auto". A wrong value raises SpecError."""
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if text == "auto":
+        return "auto"
     try:
-        saved.begin()
-    except SpecError as exc:
-        print(f"stopped: {exc}")
-        return 1
-    t = time.perf_counter()
-    background = None if args.no_compile else _compile_ahead(args)
-    try:
-        if background is not None:  # compiled before the workers start, so that they do not all compile
-            said = background.wait()
-            if said:
-                print(f"kernels: {said}", flush=True)
-            background = None
-        mode = args.mode or "micro"
-        print(f"running {decl.name} ({mode}) on {size} workers", flush=True)
-        if decl.checkpoint.on:
-            print("project.yaml asks for checkpoints, which a run on workers does not make")
-        outcome = workers.run(
-            args.project,
-            _packages(args.packages),
-            size,
-            mode=mode,
-            run_id=args.name or runs.default_name(decl),
-            out=saved.folder,
-            name=saved.name,
-            options=_pairs(args.option, "--option"),
-            quiet=args.quiet,
-            flow=args.flow,
-        )
-        print(f"done in {time.perf_counter() - t:.1f} s: {workers.describe(outcome)}")
-        if outcome.skipped["households"]:
-            where = (
-                Layout(saved.folder).results / "skipped_households.parquet"
-                if saved.folder
-                else "--no-save keeps no list of them"
-            )
-            print(
-                f"skipped {outcome.skipped['households']:,} households ({outcome.skipped['share']:.4%}) with no "
-                f"available alternative: {where}"
-            )
-        if not args.quiet:
-            print(f"slowest: {outcome.slowest}")
-        if saved.folder:
-            print(f"saved the run to {saved.folder}")
-            saved.end("finished", peak=None if outcome.peak_gb is None else outcome.peak_gb * 1e9)
-    except (SpecError, DataError, KeyError, ValueError) as exc:
-        print(f"stopped: {exc}")
-        saved.end("failed", str(exc.args[0] if exc.args else exc))
-        return 1
-    except KeyboardInterrupt:
-        saved.end("stopped", "interrupted")
-        raise
-    except Exception as exc:
-        saved.end("failed", f"{type(exc).__name__}: {exc}")
-        raise
-    finally:
-        if background is not None:
-            background.wait()
-        saved.close()
-    return 0
+        n = int(text)
+    except ValueError:
+        raise SpecError(f"--workers is a number or auto, not {value!r}") from None
+    if n < 1:
+        raise SpecError(f"--workers is at least 1, not {n}")
+    return n if n > 1 else None
 
 
 def _route(args) -> int | None:
-    """Where a run goes by the memory it may use (core.budget): None to run in one piece (or on workers) as before,
-    else the exit code of the run in blocks. A run in one piece that fits the budget is not announced unless
-    the budget was asked for (`--memory`, `memory:`); `--blocks` and `--at-once` override what is picked."""
+    """Where a run goes by the memory it may use (core.budget): None to run in one piece as before, else the exit
+    code of the run in blocks. A run in one piece that fits the budget is not announced unless the budget was asked
+    for (`--memory`, `memory:`). `--workers N` runs N blocks at once, in blocks even when one piece would fit;
+    `--blocks` overrides the number of blocks."""
     from .core import budget
     from .core.project import ProjectDecl
     from .data import DataError
 
-    flags = [
-        f
-        for f, value in [("--blocks", args.blocks), ("--at-once", args.at_once), ("--memory", args.memory)]
-        if value is not None
-    ]
     try:
         cli_memory = budget.parse_memory(args.memory, "--memory")
+        workers = _workers(args.workers)
     except SpecError as exc:
         print(f"stopped: {exc}")
         return 1
+    flags = [
+        f
+        for f, value in [("--workers", workers), ("--blocks", args.blocks), ("--memory", args.memory)]
+        if value is not None
+    ]
     others = [
         flag
         for flag, value in [
-            ("--workers", args.workers not in (None, "1", 1) and args.workers),
             ("--from", args.resume_from),
             ("--until", args.until),
             ("--checkpoint", args.checkpoint),
@@ -732,8 +651,8 @@ def _route(args) -> int | None:
         return 1
     if others or not args.project:
         return None
-    if (args.blocks is not None and args.blocks < 1) or (args.at_once is not None and args.at_once < 1):
-        print("stopped: --blocks and --at-once are at least 1")
+    if args.blocks is not None and args.blocks < 1:
+        print("stopped: --blocks is at least 1")
         return 1
     try:
         decl = ProjectDecl.load(args.project, flow=args.flow)
@@ -743,15 +662,10 @@ def _route(args) -> int | None:
         print(f"stopped: {exc}")
         return 1
     asked = cli_memory if cli_memory is not None else decl.memory_gb
-    if args.at_once is not None and args.blocks is None and asked is None:
-        print(
-            "stopped: --at-once is the number of blocks run at a time, so it needs --blocks or a memory budget (--memory)"
-        )
-        return 1
     budget_gb = asked if asked is not None else budget.default_budget_gb()
     options = _pairs(args.option, "--option")
     households = budget.count_households(decl, options)
-    if args.blocks is None:
+    if args.blocks is None and workers is None:
         if budget_gb is None:
             return None
         if households is None:
@@ -762,7 +676,7 @@ def _route(args) -> int | None:
                     flush=True,
                 )
             return None
-        if budget.one_piece_gb(households) <= budget_gb and args.at_once is None:
+        if budget.one_piece_gb(households) <= budget_gb:
             if asked is not None:
                 print(
                     f"memory: {budget_gb:.1f} GB asked for; {households:,} households fit in one piece "
@@ -770,11 +684,13 @@ def _route(args) -> int | None:
                     flush=True,
                 )
             return None
-    return _run_in_blocks(args, budget_gb, asked is not None, households)
+    return _run_in_blocks(args, budget_gb, asked is not None, households, workers)
 
 
-def _run_in_blocks(args, budget_gb: float | None, asked: bool, households: int | None) -> int | None:
-    """`run --blocks B --at-once K`, or a run whose memory budget asks for blocks: the project in three parts
+def _run_in_blocks(
+    args, budget_gb: float | None, asked: bool, households: int | None, workers: int | str | None = None
+) -> int | None:
+    """`run --blocks B`, `run --workers N`, or a run whose memory budget asks for blocks: the project in three parts
     (core.blocks). None: the plan cannot split (or blocks would not help), so the run goes on in one piece."""
     from .core import blocks, budget, runs
     from .core.graph import describe
@@ -794,13 +710,41 @@ def _run_in_blocks(args, budget_gb: float | None, asked: bool, households: int |
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
         return 1
-    auto = args.blocks is None  # the budget picks the blocks
+    auto = args.blocks is None and workers is None  # the budget picks the blocks
     if plan.problems and not auto:
         print("blocks cannot run this project, so nothing was run:", *plan.problems, sep="\n  - ")
         return 1
     picked = None
-    if households is not None and budget_gb is not None:
-        picked = budget.pick(households, budget_gb, plan=plan, given=asked, blocks=args.blocks, at_once=args.at_once)
+    at_once = None  # how many blocks run at once: --workers, else what the budget picks, else 1
+    if workers is not None:
+        if plan.split is None:
+            for line in plan.lines():
+                print(line, flush=True)
+            print(
+                f"--workers {workers}: every step of this project has households meet, so blocks cannot split it; "
+                "the run goes in one piece",
+                flush=True,
+            )
+            return None
+        by_budget = None  # --workers auto: what the budget picks, when one piece does not fit
+        if workers == "auto" and households and budget_gb:
+            by_budget = budget.pick(households, budget_gb, plan=plan, given=asked)
+        notes: list[str] = []
+        if by_budget is not None and by_budget.blocks is not None:
+            args.blocks, at_once = by_budget.blocks, by_budget.at_once
+        else:  # a number of workers, or auto with one piece that fits: as many as the cores
+            want = workers if isinstance(workers, int) else budget.cores_at_once()
+            args.blocks, at_once, notes = budget.for_workers(households, budget_gb, want, args.blocks)
+        if households is not None and budget_gb is not None:
+            picked = budget.pick(households, budget_gb, plan=plan, given=asked, blocks=args.blocks, at_once=at_once)
+            picked.notes += notes
+            for line in picked.lines():
+                print(line, flush=True)
+        else:
+            for line in notes:
+                print(line, flush=True)
+    elif households is not None and budget_gb is not None:
+        picked = budget.pick(households, budget_gb, plan=plan, given=asked, blocks=args.blocks)
         if auto:
             for line in picked.lines():
                 print(line, flush=True)
@@ -813,8 +757,8 @@ def _run_in_blocks(args, budget_gb: float | None, asked: bool, households: int |
         print(line, flush=True)
     if plan.split is None:  # every step meets: one piece, as without the flag
         return None
-    at_once = min(picked.at_once if picked else (args.at_once or 1), args.blocks)
-    if picked is not None and not auto:
+    at_once = min(at_once or (picked.at_once if picked else 1), args.blocks)
+    if picked is not None and not auto and workers is None:
         for line in picked.lines():
             print(line, flush=True)
     decl = ProjectDecl.load(args.project, flow=args.flow)
@@ -1221,26 +1165,24 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--workers",
         metavar="N",
-        default="1",
-        help="run on N processes, each with its share of the households (a number, or auto: the cores, as many as "
-        "fit in memory); default 1. The skims are shared, and the choices are the same as on one worker",
+        help="run N blocks of households at the same time (a number, or auto: what the memory budget picks), in "
+        "blocks even when one piece would fit. A block loads its share of the households, runs to the end, saves its "
+        "share and leaves, after the steps where households meet have run on all of them together. The skims are "
+        "shared, and the choices are the same as in one piece. Default: the memory budget decides",
     )
     r.add_argument(
         "--blocks",
         metavar="B",
         type=int,
-        help="run in B blocks of households, each loading its share, running to the end, saving its share and "
-        "leaving, after the steps where households meet have run on all of them together; the peak memory is then "
-        "set by the size of a block. With --at-once K, K blocks run at a time (default 1). Without it, --memory "
-        "picks B and K",
+        help="the number of blocks of households, instead of the one --memory (or --workers) picks; the peak memory "
+        "is set by the size of a block",
     )
-    r.add_argument("--at-once", metavar="K", type=int, help="with --blocks: how many blocks run at the same time")
     r.add_argument(
         "--memory",
         metavar="GB",
         help="the memory the run may use, in GB of its own (the skims, which every process shares, are not "
         "counted); choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: project.yaml's memory:, else half of the machine's memory. --blocks and --at-once override",
+        "under it. Default: project.yaml's memory:, else half of the machine's memory. --workers and --blocks override",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(

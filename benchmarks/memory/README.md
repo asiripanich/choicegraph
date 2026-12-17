@@ -11,7 +11,7 @@ Two tools and a test:
 | `measure.py` | Runs a project as `choicegraph run` does and, after each step, records the process's own memory and an inventory of every Polars column and NumPy array the project holds. `held(project)` is the inventory in bytes by holder. |
 | `analyze.py` | Prints one step's inventory by holder, by table and by dtype. |
 | `peak.py` | Peak own memory inside each step (what `measure.py` misses between steps) and a trail of where it rose. See Peak inside steps below. |
-| `blocks.py` | Runs `choicegraph run` in one piece or in `--blocks B --at-once K` and adds up the own memory of the command and every process it starts, every 20 ms: the peak over all live processes, the peak of each part (for a loop, of each pass's parts), wall time and the DIGEST. |
+| `blocks.py` | Runs `choicegraph run` in one piece or in `--blocks B` or with `--workers N` and adds up the own memory of the command and every process it starts, every 20 ms: the peak over all live processes, the peak of each part (for a loop, of each pass's parts), wall time and the DIGEST. |
 | `tests/test_memory_held.py` | Runs the MTC starter on its 5,000 households and fails when held bytes per household, or the trip matrices, pass a ceiling. |
 
 ## Run it

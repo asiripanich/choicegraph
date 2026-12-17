@@ -90,8 +90,8 @@ def _versions_in(project: Project, folder: Path) -> list[dict]:
 
 
 def rebase(records: list[dict], old: Path, new: Path) -> list[dict]:
-    """Skim version records written for run folder `old`, written again for `new` (the parts of a run on
-    workers become one run in another folder)."""
+    """Skim version records written for run folder `old`, written again for `new` (the parts of a run in
+    blocks become one run in another folder)."""
     out = []
     for v in records:
         where = runs.absolute(v["folder"], old)

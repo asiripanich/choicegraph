@@ -115,8 +115,8 @@ class OdMatrices:
         )
 
     def added(self, others: "list[OdMatrices]") -> "OdMatrices":
-        """These matrices and the others' added up, cell by cell (the trips of every worker of a run
-        split across workers): a cell has the sum of the trips it holds in each."""
+        """These matrices and the others' added up, cell by cell (the trips of every block of a run
+        in blocks): a cell has the sum of the trips it holds in each."""
         sets = [self, *others]
         keys = sorted({k for m in sets for k in m.sparse})
         sparse: dict[tuple[str, str], Cells] = {}

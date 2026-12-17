@@ -1,11 +1,11 @@
-"""`choicegraph run --blocks B --at-once K`: one run in three parts, so that its peak memory is set by the
+"""`choicegraph run --workers N` or `--blocks B`: one run in three parts, so that its peak memory is set by the
 size of a block of households and not by the size of the region.
 
     1 together      one process, every household: every step up to and including the last step where
                     households meet inside the step (shadow prices, lot capacity). Saved as a checkpoint
                     (what `run --until` makes), in a process that ends, so its memory is given back.
     2 in blocks     B blocks, K at a time. A block is a keyed share of the households with their persons,
-                    tours and trips (the split `--workers` makes, so the choices do not depend on B). It
+                    tours and trips (a keyed split, so the choices do not depend on B). It
                     loads its share of the part 1 save, runs every step that is left, streams its log,
                     saves its part and exits.
     3 whole region  the parts are put together (core.merge) by stacking files, what blocks left for the
@@ -171,6 +171,17 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     if "households" not in decl.entities:
         plan.problems.append("--blocks: the project has no households table to divide into blocks")
         return plan
+    for name, e in decl.entities.items():  # a column of a whole table that adds up households
+        if name in partitioned:
+            continue
+        for d in e.derived:
+            split = sorted(r.partition(":")[2] for r in project.world.derived_reads(name, d) if r.startswith("rows:"))
+            split = [t for t in split if t in partitioned]
+            if split:
+                plan.problems.append(
+                    f"--blocks: {name}.{d} works out from {', '.join(split)}, which blocks divide between them, so "
+                    "each block would add up only its own households"
+                )
     reasons: dict[int, str] = {}
     for k, (pkg, i) in enumerate(order):
         step = pkg.steps[i]
@@ -454,11 +465,11 @@ def run(
 
             return run_passes(folder, job, plan, blocks, at_once, out is not None, say)
         # ---- part 1
-        from .team import run_team
+        from .team import run_alone
 
         say("-> part 1 together")
         with PeakWatch() as watch:
-            first = run_team(1, job, _stage1)[0]
+            first = run_alone(job, _stage1)
         seconds["part 1"] = round(time.perf_counter() - t0, 1)
         peaks["part 1"] = watch.peak  # the hub and the process that runs part 1
         say(f"part 1 done in {seconds['part 1']} s ({first['steps']} steps)")

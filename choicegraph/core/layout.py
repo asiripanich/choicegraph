@@ -10,7 +10,7 @@ by who reads them:
                 world/, log/, extra/, chains/, timetables.npz, skims/iter_NN/ (the loop's last road
                 times), shadow_prices/ (a later run starts from them), checkpoints/NNN_package_step/
 
-Deleting `state/` keeps every result. A checkpoint, and each part of a run on workers, is a small saved
+Deleting `state/` keeps every result. A checkpoint, and each part of a run in blocks, is a small saved
 run with the inner layout it always had: world/, log/, state/ (extra, chains), shadow_prices/ at its own top
 (`flat`); a run holds its checkpoints in state/checkpoints.
 """
