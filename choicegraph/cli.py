@@ -677,12 +677,12 @@ def _route(args) -> int | None:
                 )
             return None
         if budget.one_piece_gb(households) <= budget_gb:
-            if asked is not None:
-                print(
-                    f"memory: {budget_gb:.1f} GB asked for; {households:,} households fit in one piece "
-                    f"(about {budget.one_piece_gb(households):.1f} GB)",
-                    flush=True,
-                )
+            how = "asked for" if asked is not None else budget._default_how
+            print(
+                f"memory: {budget_gb:.1f} GB ({how}); {households:,} households fit in one piece "
+                f"(about {budget.one_piece_gb(households):.1f} GB)",
+                flush=True,
+            )
             return None
     return _run_in_blocks(args, budget_gb, asked is not None, households, workers)
 
@@ -1178,10 +1178,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     r.add_argument(
         "--memory",
-        metavar="GB",
-        help="the memory the run may use, in GB of its own (the skims, which every process shares, are not "
+        metavar="GB|PERCENT",
+        help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%), of its own (the skims, which every process shares, are not "
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: project.yaml's memory:, else half of the machine's memory. --workers and --blocks override",
+        "under it. Default: project.yaml's memory:, else the memory available at start less 10% of the machine's. --workers and --blocks override",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(

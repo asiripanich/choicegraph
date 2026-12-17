@@ -157,7 +157,7 @@ class ProjectDecl:
     # each in turn. A saved run's config/ is one project with no parent.
     chain: list[Layer] = None  # type: ignore[assignment]  # set to [config] by __post_init__
     origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
-    memory_gb: float | None = None  # memory: the run's own memory in GB (core.budget), None: half of the machine's
+    memory_gb: float | None = None  # memory: the run's own memory in GB (core.budget), None: available memory less 10%
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
 

@@ -84,10 +84,10 @@ much memory the run may use and it works out how to stay under it:
 
 ```yaml
 # project.yaml
-memory: 16          # GB of the run's own memory; the skims, which every process shares, are not counted
+memory: 16          # GB of the run's own memory (16, 16GB, or a percent of the machine's: 80%); the skims, which every process shares, are not counted
 ```
 
-or `choicegraph run PROJECT --memory 16`. With neither, the run is given half of the machine's memory. If the whole
+or `choicegraph run PROJECT --memory 16` (also `16GB` or `80%`). With neither, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's memory; the run prints the figure and how it was worked out. If the whole
 run fits in one process it runs in one piece, as always. If it does not, the households are divided into blocks and
 only a few blocks are alive at a time, so the peak is set by the size of a block and not by the size of the region.
 A run has three parts:
