@@ -2,6 +2,7 @@
 
 Usage: python v010_charts.py OUT_DIR. The figures are the median runs of the v0.1.0 benchmark.
 """
+
 import sys
 from pathlib import Path
 
@@ -19,15 +20,19 @@ def chart(path, title, idx, unit, fmt):
     rows = len(TESTS) * 2
     h = top + rows * 26 + len(TESTS) * 14 + 8
     mx = max(v[idx] for _, a, b in TESTS for v in (a, b))
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-           'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-           f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
-           f'<text x="16" y="24" font-weight="600">{title}</text>']
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
+        f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
+        f'<text x="16" y="24" font-weight="600">{title}</text>',
+    ]
     y = top
     for label, a, b in TESTS:
         for name, v, col in (("choicegraph", a, CG), ("ActivitySim", b, ASIM)):
             bw = plot * v[idx] / mx
-            out.append(f'<text x="{left - 8}" y="{y + 13}" text-anchor="end">{label if name == "choicegraph" else ""}</text>')
+            out.append(
+                f'<text x="{left - 8}" y="{y + 13}" text-anchor="end">{label if name == "choicegraph" else ""}</text>'
+            )
             out.append(f'<rect x="{left}" y="{y}" width="{bw:.1f}" height="18" rx="3" fill="{col}"/>')
             out.append(f'<text x="{left + bw + 6:.1f}" y="{y + 14}">{fmt(v[idx])} {unit} · {name}</text>')
             y += 26
@@ -39,10 +44,12 @@ def chart(path, title, idx, unit, fmt):
 def region(path):
     h, left, plot = 150, 260, 300
     rows = [("1 core", 33, 19.3), ("8 cores", 7, 24.1)]
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
-           'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
-           f'<rect width="720" height="{h}" rx="6" fill="#fff"/>',
-           '<text x="16" y="24" font-weight="600">Whole MTC region, 2.9 million households (choicegraph)</text>']
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
+        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
+        f'<rect width="720" height="{h}" rx="6" fill="#fff"/>',
+        '<text x="16" y="24" font-weight="600">Whole MTC region, 2.9 million households (choicegraph)</text>',
+    ]
     y = 44
     for label, mins, gb in rows:
         out.append(f'<text x="{left - 8}" y="{y + 13}" text-anchor="end">{label}</text>')

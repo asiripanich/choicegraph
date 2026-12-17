@@ -12,6 +12,8 @@ from pathlib import Path
 
 import yaml
 
+from .constants import Book
+
 
 class Configs:
     def __init__(self, dirs: list[str | Path]):
@@ -19,6 +21,7 @@ class Configs:
         missing = [str(d) for d in self.dirs if not d.is_dir()]
         if missing:
             raise FileNotFoundError(f"no configs folder: {', '.join(missing)}")
+        self.constants = Book.scan(self.dirs)  # the numbers of the models' CONSTANTS that become c.name
 
     def path(self, name: str | None, suffixes: tuple[str, ...] = ("", ".csv")) -> Path | None:
         """The first folder's file called `name` (with or without its extension)."""
@@ -35,6 +38,8 @@ class Configs:
         """A model's yaml, `{}` when no folder has it."""
         found = self.path(name, (".yaml",))
         got = load_yaml_file(found) if found else {}
+        if found and isinstance(got.get("CONSTANTS"), dict):
+            got["CONSTANTS"] = self.constants.wrap(found.stem, got["CONSTANTS"])
         base = got.pop("include_settings", None)  # another model's yaml, which this one adds to
         if base and Path(base).stem != name:
             got = {**self.yaml(Path(base).stem), **got}

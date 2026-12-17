@@ -205,6 +205,24 @@ def test_tdd_alternatives_have_the_starter_columns(imported):
 LEFT: set[str] = set()  # the models whose rows are not all converted yet
 
 
+def test_the_models_numbers_are_named_constants(imported):
+    """CONSTANTS of the model yamls become constants.yaml and c.name: the cost per mile is one number read by both
+    mode choice specs, the 8 names the two yamls disagree on are one constant per model, and the codes a spec only
+    compares with stay numbers."""
+    constants = yaml.safe_load((imported / "constants.yaml").read_text())
+    assert constants["costPerMile"] == 18.29
+    assert constants["walkThresh_tour_mode_choice"] == 1.5 and constants["walkThresh_trip_mode_choice"] == 1.0
+    assert "walkThresh" not in constants and "ID_SAN_FRANCISCO" not in constants
+    assert len([n for n in constants if n.endswith("_tour_mode_choice")]) == 8
+    models = imported / "packages/activitysim/models"
+    for model in ("tour_mode_choice", "trip_mode_choice"):
+        text = (models / f"{model}.yaml").read_text()
+        assert "c.costPerMile" in text and "18.29" not in text
+    assert "c.walkThresh_trip_mode_choice" in (models / "trip_mode_choice.yaml").read_text()
+    report = (imported / "import_report.md").read_text()
+    assert "## Constants" in report and "ID_SAN_FRANCISCO" in report  # the codes left as numbers are listed
+
+
 def test_only_the_models_not_yet_converted_have_rows_left(imported):
     """`choicegraph lint` of the imported project says what is left to run it: the models in LEFT, nothing else."""
     left = {
