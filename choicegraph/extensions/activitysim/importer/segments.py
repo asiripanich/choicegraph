@@ -67,7 +67,7 @@ def _named_numbers(specs: dict[str, dict], tables: dict[str, pl.DataFrame]) -> t
             add = add.with_columns(
                 pl.lit(None).cast(dtype).alias(c) for c, dtype in df.schema.items() if c not in add.columns
             )
-            tables[seg] = pl.concat([df, add.select(df.columns).cast(dict(df.schema))])
+            tables[seg] = pl.concat([df, add.select(df.columns).cast(df.schema)])
     return specs, tables
 
 
