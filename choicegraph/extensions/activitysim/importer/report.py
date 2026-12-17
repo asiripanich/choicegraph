@@ -29,6 +29,7 @@ class Report:
     models: list[ModelLine] = field(default_factory=list)
     rows: list[Row] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    unavailable: list[tuple] = field(default_factory=list)  # (model, file, label, alternative, coefficient, segments)
 
     @property
     def not_imported(self) -> list[str]:
@@ -61,6 +62,22 @@ class Report:
             out.append(f"| {m.model} | {m.step or '-'} | {m.rows} | {m.unconverted} | {m.note} |")
         if self.notes:
             out += ["", "## Notes", ""] + [f"- {n}" for n in self.notes]
+        if self.unavailable:
+            out += [
+                "",
+                "## Unavailable (-999) made availability",
+                "",
+                "ActivitySim marks a choice unavailable with -999. Each row below became an `availability:` rule, so the",
+                "-999 is no longer a term. A coefficient that is -999 only in the segments listed makes the choice",
+                "unavailable there. If a -999 here is a value you calibrate (SANDAG's coef_av_target_share), put the",
+                "term back as a coefficient.",
+                "",
+                "| model | file | row | alternative | coefficient or value | segments |",
+                "|---|---|---|---|---|---|",
+            ]
+            for model, file, label, alt, coef, segs in self.unavailable:
+                where = ", ".join(map(str, segs)) if segs else "all"
+                out.append(f"| {model} | {file} | {_cell(str(label))} | {alt} | {_cell(str(coef))} | {where} |")
         if self.rows:
             out += [
                 "",

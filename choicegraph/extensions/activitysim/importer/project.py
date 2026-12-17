@@ -164,6 +164,7 @@ def import_model(
     step.rows += got.rows
     step.unconverted += len(got.skipped)
     report.add_rows(asim, spec_csv.name, got.skipped)
+    report.unavailable += [(asim, spec_csv.name, *u) for u in got.unavailable]
     if prepare:
         got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": {"derived": prepare}})
     _finish(got, entry, tables, wiring, over)

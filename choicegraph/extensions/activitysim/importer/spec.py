@@ -68,6 +68,9 @@ class Imported:
     yaml: dict
     coefficients: pl.DataFrame
     skipped: list = field(default_factory=list)  # (label, expression, reason)
+    unavailable: list = field(
+        default_factory=list
+    )  # (label, alternative, coefficient, segments or None): -999 made availability
     rows: int = 0
 
     def write(self, folder: str | Path, name: str | None = None) -> Path:
@@ -495,6 +498,7 @@ def import_spec(
     )
     cells: list[tuple[str, ast.AST, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
     unavail: dict[str, list] = {a: [] for a in alts}
+    converted: list[tuple] = []  # (row label, alternative, coefficient or number, segments or None for all)
     temps: dict[str, ast.AST] = {}
     locals_ = set(derived or {})
     coef_values: dict = {}  # coefficient names used as numbers in expressions
@@ -547,7 +551,18 @@ def import_spec(
                 coef is not None and template is None and coefs[coef] <= UNAVAILABLE
             ):
                 unavail[a].append(tree)
+                converted.append((label, a, cell, None))
                 continue
+            if coef is not None and template is not None and coef in template and segment:
+                low = sorted(k for k in template[coef] if _seg_value(coef, k, coefs, template) <= UNAVAILABLE)
+                if low and len(low) == len(template[coef]):  # unavailable in every segment
+                    unavail[a].append(tree)
+                    converted.append((label, a, coef, None))
+                    continue
+                if low:  # unavailable in some segments: the row is a term for the others
+                    seg_expr = ast.parse(segment, mode="eval").body
+                    unavail[a].append(ast.BoolOp(ast.And(), [tree, _isin(seg_expr, [ast.Constant(k) for k in low])]))
+                    converted.append((label, a, coef, tuple(low)))
             if value is not None:
                 if value != 0:
                     row[a] = (value, 1)
@@ -643,7 +658,12 @@ def import_spec(
     used = [c for c in listed if any(c in r for r in rows_out)]
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{c: pl.Float64 for c in used}}
     coef_df = pl.DataFrame(rows_out, schema=schema).unique(subset=["name", "index"], keep="first", maintain_order=True)
-    return Imported(out, coef_df, skipped, rows)
+    return Imported(out, coef_df, skipped, rows=rows, unavailable=converted)
+
+
+def _seg_value(coef: str, seg, coefs: dict, template: dict) -> float:
+    target = template[coef][seg]
+    return coefs[target] if isinstance(target, str) else float(target)
 
 
 def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST], list[dict]]:
