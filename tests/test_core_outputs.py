@@ -291,6 +291,29 @@ ENTITY = {
     "final_land_use": "zones",
     "final_accessibility": "zones",
 }
+# the id columns of each final table, in the order they come first: the table's own key, its parent keys nearest to
+# farthest, then any other id column (a zone, parent_tour). A starter lists them; the other columns follow.
+ID_FIRST = {
+    "final_households": ["household_id", "home_zone_id"],
+    "final_persons": ["person_id", "household_id", "home_zone_id", "school_zone_id", "workplace_zone_id"],
+    "final_tours": ["tour_id", "person_id", "household_id", "parent_tour_id"],
+    "final_trips": ["trip_id", "tour_id", "person_id", "household_id"],
+    "final_joint_tour_participants": ["participant_id", "tour_id", "person_id", "household_id"],
+    "final_land_use": ["zone_id", "county_id"],
+    "final_accessibility": ["zone_id"],
+}
+
+
+def _written(t, links):
+    """The names a table's listed columns are written under: a link as <link>_id, unless it is named."""
+    return [w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]]
+
+
+def _assert_ids_first(file, written):
+    lead = [c for c in ID_FIRST.get(file, []) if c in written]
+    assert written[: len(lead)] == lead, f"{file}: id columns first, in this order: {written}"
+    ids = [c for c in written if c.endswith("_id")]
+    assert written[: len(ids)] == ids, f"{file}: every _id column comes before the others: {written}"
 
 
 @pytest.mark.slow
@@ -308,22 +331,21 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
     )
     decl = ProjectDecl.load(start).declarations(None)
     files = {t["file"]: t for t in tables.values()}
-    extra = {
-        "final_vehicles",
-        "final_escort_bundles",
-    }  # not ActivitySim's output_tables: every column, since users read only outputs/
-    assert set(files) - extra == set(asim) - {"final_checkpoints"} and extra <= set(files)
-    assert all(files[f]["columns"] is None for f in extra)
+    extra = {  # not ActivitySim's output_tables: every column, since users read only outputs/; the key and household first
+        "final_vehicles": ["vehicle_id", "household"],
+        "final_escort_bundles": ["bundle_id", "household"],
+    }
+    assert set(files) - set(extra) == set(asim) - {"final_checkpoints"} and set(extra) <= set(files)
+    for f, lead in extra.items():
+        assert [what for _, what in files[f]["columns"]] == lead, f
     for file, columns in asim.items():
         t = files[file]
         links = {link.name for link in decl.one_links(t["table"])}
         assert t["table"] == ENTITY.get(file, file.removeprefix("final_"))
-        written = [
-            w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]
-        ]
-        # the listed columns are ActivitySim's, in its order; the rest (stored and derived) fill in the others
+        written = _written(t, links)
+        # the listed columns are ActivitySim's names; the id columns come first, the rest (stored and derived) fill in
         assert all(c in columns for c in written), f"{file}: {[c for c in written if c not in columns]}"
-        assert [c for c in written if c in columns] == [c for c in columns if c in written], f"{file}: order"
+        _assert_ids_first(file, written)
     assert describe(start).problems == [], describe(start).problems
 
 
@@ -364,9 +386,9 @@ def test_the_starters_write_their_output_tables_as_a_step(starter, files):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("starter", ["mwcog", "sandag"])
-def test_the_starters_final_tables_write_activitysim_columns_in_its_order(starter):
+def test_the_starters_final_tables_write_activitysim_columns_ids_first(starter):
     """tests/data/asim_<starter>_final_columns.json: the columns of ActivitySim 1.6.0's final tables on the example
-    (MWCOG: 100 households; SANDAG: 50,000). Every column the starter writes is one of them, in ActivitySim's order."""
+    (MWCOG: 100 households; SANDAG: 50,000). Every column the starter lists is one of them, and the id columns come first."""
     import json
 
     from choicegraph._yaml import load_yaml
@@ -382,10 +404,8 @@ def test_the_starters_final_tables_write_activitysim_columns_in_its_order(starte
         name = t["file"].removeprefix("final_")
         assert name in asim, name
         links = {link.name for link in decl.one_links(t["table"])}
-        written = [
-            w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]
-        ]
+        written = _written(t, links)
         columns = asim[name]
         assert all(c in columns for c in written), f"{name}: {[c for c in written if c not in columns]}"
-        assert [c for c in columns if c in written] == written, f"{name}: order"
+        _assert_ids_first(t["file"], written)
     assert describe(start).problems == [], describe(start).problems

@@ -1,38 +1,39 @@
-# ActivitySim's final_* tables of the MWCOG example: its output_tables, in ActivitySim's names. The columns listed
-# come first (ids); then every stored column and every derived column follows, as the writer writes them. accessibility lists its exact columns (`only: true`).
+# ActivitySim's final_* tables of the MWCOG example: its output_tables, in ActivitySim's names. The id columns come first:
+# the table's own key, then its parent keys nearest to farthest (trips: tour, person, household), then any other id column.
+# Then every stored column and every derived column follows, as the writer writes them. accessibility lists its exact columns (`only: true`).
 # A link is written as <link>_id.
 households:
   file: final_households
   columns:
-    - home_zone_id
     - household_id
+    - home_zone_id
 persons:
   file: final_persons
   columns:
-    - {household_id: household}
     - person_id
+    - {household_id: household}
 tours:
   file: final_tours
   columns:
+    - tour_id
     - {person_id: person}
-    - {destination: destination}
     - {household_id: person.household}
     - {parent_tour_id: parent_tour}
-    - tour_id
+    - {destination: destination}
 trips:
   file: final_trips
   columns:
+    - trip_id
+    - {tour_id: tour}
     - {person_id: person}
     - {household_id: person.household}
     - {destination: destination}
-    - {tour_id: tour}
-    - trip_id
 joint_tour_participants:
   file: final_joint_tour_participants
   columns:
     - {tour_id: tour}
-    - {household_id: person.household}
     - {person_id: person}
+    - {household_id: person.household}
 land_use:
   table: zones
   file: final_land_use
@@ -42,6 +43,7 @@ accessibility:
   table: zones
   file: final_accessibility
   columns:
+    - zone_id
     - auPkRetail
     - auPkTotal
     - auOpRetail
@@ -52,5 +54,4 @@ accessibility:
     - trOpTotal
     - nmRetail
     - nmTotal
-    - zone_id
   only: true

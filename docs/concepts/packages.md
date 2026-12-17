@@ -134,7 +134,7 @@ outputs:
 ```
 
 The tables are the step `use: activitysim.write_tables`, which an ActivitySim starter lists in
-its `outputs` stage. Its settings name a file of tables, in ActivitySim's names and column order
+its `outputs` stage. Its settings name a file of tables, in ActivitySim's names, with the id columns first
 (see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
 writes none, and one that replaces the file writes its own.
 
