@@ -236,6 +236,8 @@ utilities:
 - p.drive_light_rail_ASC[purpose, alt] * (drive_ferry_available == False)
 - p.drive_ferry_ASC[purpose, alt] * drive_ferry_available
 availability:
+  # drive to transit is not available on at-work subtours: ActivitySim's coefficients give those
+  # alternatives about -999 (ASC_auto_deficient and ASC_auto_sufficient, atwork) instead
   # prototype_mtc_extended's school escort lines: no driving alone with children in the car, no shared ride for two with two
   DRIVEALONEFREE: |-
     not (sov_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (chooser.is_escort) and not (chooser.escortees_in_car >= 1)
@@ -253,14 +255,14 @@ availability:
   WALK_HVY: not (walk_heavyrail_available == False)
   WALK_COM: not (walk_commuter_available == False)
   DRIVE_LOC: |-
-    not (drive_local_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
-  DRIVE_LRF: not (drive_lrf_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+    not (drive_local_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
+  DRIVE_LRF: not (drive_lrf_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
   DRIVE_EXP: |-
-    not (drive_express_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+    not (drive_express_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
   DRIVE_HVY: |-
-    not (drive_heavyrail_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+    not (drive_heavyrail_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
   DRIVE_COM: |-
-    not (drive_commuter_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16)
+    not (drive_commuter_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
 nests:
   root: [AUTO, NONMOTORIZED, TRANSIT, RIDEHAIL]
   DRIVEALONE: [DRIVEALONEFREE, DRIVEALONEPAY]
