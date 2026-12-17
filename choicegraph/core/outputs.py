@@ -20,11 +20,11 @@ tables:
         - person_id
         - household_id: household        # a link hop is person.household; logsum(model) is a model's logsum
         - age_16_p                       # a derived column, by name
-      rest: true                 # then every other stored column (default: false when columns: is given)
+      rest: false                # true (the default): then every other stored column; false: only the columns listed
 
 A column may be an attribute, a link, a derived column or one that a step made. A link is written under its
 name with `_id` after it (a person's `household` as `household_id`) unless the file says another name. A table
-that no columns: names, or one with rest: true, has every column but the derived ones, which are formulas over the
+that no columns: names, or one with rest: true (the default), has every column but the derived ones, which are formulas over the
 others and often outnumber them; name the ones to keep.
 
 The households of a table go through in chunks (`chunk_mb`), the derived columns and link hops worked out for one
@@ -124,7 +124,7 @@ def parse_tables(raw: object, where: str) -> dict[str, dict[str, Any]]:
             if len(set(written)) != len(written):
                 dup = sorted({w for w in written if written.count(w) > 1})
                 raise SpecError(f"{here}: columns: {', '.join(dup)} is written twice")
-        rest = body.get("rest", columns is None)
+        rest = body.get("rest", True)
         if not isinstance(rest, bool):
             raise SpecError(f"{here}: rest: is true or false, not {rest!r}")
         out[str(table)] = {"table": entity, "file": file, "columns": columns, "rest": rest}

@@ -27,7 +27,7 @@ persons:
     - household_id: person.household           # a link hop: the person's household
     - workplace_location_logsum: logsum(workplace_location)   # a model's logsum, from the choice log
     - origin: origin           # a link kept under its own name
-  rest: true                   # then every other stored column (the default when columns: is left out)
+  rest: false                  # true (the default): then every other stored column; false: only the ones listed
 ```
 
 - **Column names.** A link is written under its name with `_id` after it (`home_zone` as `home_zone_id`), the way ActivitySim
@@ -35,7 +35,7 @@ persons:
 - **Derived columns** are formulas over the others, and there are often many more of them than stored columns, so `rest`
   leaves them out. Name the ones to write.
 - **`logsum(model)`** is the logsum the choice log holds for the chooser of that model; the table must be the model's choosers.
-- **`rest: true`** writes the stored columns the list does not name (a weight, columns a step made), after the named ones.
+- **`rest`** is true unless the file says false: the stored columns the list does not name (a weight, columns a step made) are written after the named ones. `rest: false` writes only the list.
 
 ## Memory
 

@@ -28,6 +28,7 @@ TABLES = """
 households:
   file: final_households
   columns: [hh_id, income, income_group, home_zone]
+  rest: false
 tours:
   columns:
     - tour_id
@@ -36,10 +37,10 @@ tours:
     - tour_mode
     - mode_logsum: logsum(tour_mode)
     - income_group
-  rest: true
 persons: all
 zones:
   columns: [zone_id, parking_cost]
+  rest: false
 """
 
 
@@ -105,6 +106,11 @@ def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
     assert not set(e.derived) & set(people.columns)
     assert read(out, "zones").columns == ["zone_id", "parking_cost"]
     assert choicegraph.load(out).view("tours").height == tours.height  # still a saved run
+
+
+def test_rest_is_true_unless_the_file_says_false():
+    kept = parse_tables({"tours": {"columns": ["tour_id"]}, "persons": {"columns": ["person_id"], "rest": False}}, "t")
+    assert kept["tours"]["rest"] is True and kept["persons"]["rest"] is False
 
 
 def test_a_run_without_the_step_writes_no_tables(tmp_path):
@@ -198,7 +204,7 @@ def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):
 
 
 def test_a_column_that_is_not_there_is_said_and_left_out(tmp_path):
-    proj = loop_project(tmp_path, "tours:\n  columns: [tour_id, tour_mode, mod]\n")
+    proj = loop_project(tmp_path, "tours:\n  columns: [tour_id, tour_mode, mod]\n  rest: false\n")
     with pytest.warns(UserWarning, match="no column mod"):
         run(proj, tmp_path / "out")
     assert read(tmp_path / "out", "tours").columns == ["tour_id", "tour_mode"]
