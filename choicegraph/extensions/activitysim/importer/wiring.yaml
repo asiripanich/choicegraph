@@ -20,6 +20,15 @@ covered:
   write_trip_matrices: "the od_matrices step and matrices.write_trip_matrices of the starters"
   summarize: "summaries.yaml of the starters"
 
+# Models that are a step of python in the extension, not a spec: the step as the package lists it
+python_steps:
+  trip_purpose_and_destination:
+    python: trips.trip_purpose_and_destination
+    description: another try for the legs whose stops found no zone; what still fails is dropped
+    reads: [trips, log]
+    writes: [trips, log]
+    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
+
 # Where a chooser's own table does not hold the zone: the column that gives a model's origin zone.
 # households and persons choose from their home zone.
 origin:
@@ -230,6 +239,8 @@ models:
       file: PROBS_SPEC
       match: [primary_purpose, outbound, person_type]
       between: {start: [depart_range_start, depart_range_end]}
+  accessibility:
+    accessibility: true   # accessibility.csv is the whole spec: a column per row of jobs times a decay
   trip_destination:
     skip: [purpose_index_num]   # the size terms are the spec's own, not a column of the trip
     names: {od_logsum: logsum.trip_mode_out, dp_logsum: logsum.trip_mode_back}

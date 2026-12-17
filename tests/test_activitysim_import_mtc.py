@@ -196,7 +196,7 @@ def test_tdd_alternatives_have_the_starter_columns(imported):
         assert " ".join(str(got[column]).split()) == " ".join(str(want[column]).split()), column
 
 
-LEFT = {"accessibility"}  # the models whose rows are not all converted yet
+LEFT: set[str] = set()  # the models whose rows are not all converted yet
 
 
 def test_only_the_models_not_yet_converted_have_rows_left(imported):
@@ -219,3 +219,21 @@ def test_lint_of_the_import_lists_only_the_models_left(imported, capsys):
     problems = [ln for ln in out.split("problems", 1)[-1].splitlines() if ln.startswith("  - ")]
     assert len(problems) == len(LEFT), problems
     assert all("not_imported" in ln or "could not convert" in ln for ln in problems), problems
+
+
+def test_the_retry_step_is_the_starters(imported):
+    """trip_purpose_and_destination is a step of python, with ActivitySim's MAX_ITERATIONS."""
+
+    def python_steps(path):
+        steps = yaml.safe_load(path.read_text())["steps"]
+        return [s for s in steps if s.get("python") == "trips.trip_purpose_and_destination"]
+
+    got = python_steps(imported / "packages/activitysim/package.yaml")
+    assert got and got == python_steps(STARTER / "package.yaml")
+
+
+def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):
+    spec = yaml.safe_load((imported / "packages/activitysim/models/accessibility.yaml").read_text())
+    assert spec["alternatives"][:2] == ["auPkRetail", "auPkTotal"]
+    peak = spec["attributes"]["auPkRetail"]["jobs_auPkRetail"]
+    assert peak == "dest.RETEMPN * exp((od.SOVTOLL_TIME__AM + do.SOVTOLL_TIME__PM) * -0.05)"
