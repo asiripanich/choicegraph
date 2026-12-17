@@ -24,6 +24,7 @@ class Tables:
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name, for expressions
     known: dict[str, set[str]] = field(default_factory=dict)  # every table's columns, with the extension's and models'
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
+    attached: dict[str, set[str]] = field(default_factory=dict)  # columns a step attaches (accessibility), no attrs
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     agg_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> counts a model's preprocessor adds
     alt_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # alternatives table -> columns models need
@@ -95,4 +96,5 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
     if acc is not None:
         have = out.columns.setdefault("zones", [])
         have += [t for t in targets(str(acc)) if t not in have]
+        out.attached.setdefault("zones", set()).update(targets(str(acc)))
     return out

@@ -133,6 +133,8 @@ class _Annot(imp._Translate):
                 ) is not None:  # tours_merged: the person's and household's columns
                     return reach
                 raise imp.ImportError_(f"unknown column {table}.{name}")
+            if table == "tours" and name == "composition":  # empty on tours that are not joint, as ActivitySim has it
+                return ast.parse("where(tour_category == 'joint', composition, '')", mode="eval").body
             return ast.Name(self.state.rename(table, name), ast.Load())
         link = PARENTS.get((self.table, table))
         if link is None:
