@@ -19,7 +19,7 @@ tours:
     - {person_id: person}
     - {household_id: person.household}
     - {parent_tour_id: parent_tour}
-    - {destination: destination}
+    - {destination_id: destination}
 trips:
   file: final_trips
   columns:
@@ -27,7 +27,7 @@ trips:
     - {tour_id: tour}
     - {person_id: person}
     - {household_id: person.household}
-    - {destination: destination}
+    - {destination_id: destination}
 joint_tour_participants:
   file: final_joint_tour_participants
   columns:

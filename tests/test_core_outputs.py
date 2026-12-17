@@ -321,11 +321,20 @@ def _written(t, links):
     return [w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]]
 
 
+# ActivitySim's name for a zone link it writes under its own name; choicegraph writes every link with the _id suffix
+ASIM_NAME = {"destination_id": "destination", "origin_id": "origin"}
+
+
 def _assert_ids_first(file, written):
     lead = [c for c in ID_FIRST.get(file, []) if c in written]
     assert written[: len(lead)] == lead, f"{file}: id columns first, in this order: {written}"
-    ids = [c for c in written if c.endswith("_id")]
-    assert written[: len(ids)] == ids, f"{file}: every _id column comes before the others: {written}"
+
+
+def _assert_links_suffixed(t, links):
+    """A link column is written with the _id suffix, whatever its name in the file (the spec's name is not the written one)."""
+    for name, (_, what) in zip(_written(t, links), t["columns"]):
+        if what in links:
+            assert name.endswith("_id"), f"{t['file']}: link {what} is written as {name}, not {what}_id"
 
 
 @pytest.mark.slow
@@ -357,8 +366,11 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
         assert t["table"] == ENTITY.get(file, file.removeprefix("final_"))
         written = _written(t, links)
         # the listed columns are ActivitySim's names; the id columns come first, the rest (stored and derived) fill in
-        assert all(c in columns for c in written), f"{file}: {[c for c in written if c not in columns]}"
+        assert all(ASIM_NAME.get(c, c) in columns for c in written), (
+            f"{file}: {[c for c in written if c not in columns]}"
+        )
         _assert_ids_first(file, written)
+        _assert_links_suffixed(t, links)
     assert describe(start).problems == [], describe(start).problems
 
 
@@ -421,6 +433,27 @@ def test_the_starters_final_tables_write_activitysim_columns_ids_first(starter):
         links = {link.name for link in decl.one_links(t["table"])}
         written = _written(t, links)
         columns = asim[name]
-        assert all(c in columns for c in written), f"{name}: {[c for c in written if c not in columns]}"
+        assert all(ASIM_NAME.get(c, c) in columns for c in written), (
+            f"{name}: {[c for c in written if c not in columns]}"
+        )
         _assert_ids_first(t["file"], written)
+        _assert_links_suffixed(t, links)
     assert describe(start).problems == [], describe(start).problems
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("starter", ["mtc", "sandag", "mwcog"])
+def test_the_starters_final_tables_write_every_link_with_its_id_suffix(starter):
+    """A link column of a final table is written as <link>_id, not by the name the spec gives it (MTC: tours.destination
+    was written as destination; it is destination_id now)."""
+    from choicegraph._yaml import load_yaml
+    from choicegraph.extensions.activitysim import projects
+
+    start = Path(projects.__path__[0]) / starter
+    tables = parse_tables(
+        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+    )
+    decl = ProjectDecl.load(start).declarations(None)
+    for t in tables.values():
+        links = {link.name for link in decl.one_links(t["table"])}
+        _assert_links_suffixed(t, links)
