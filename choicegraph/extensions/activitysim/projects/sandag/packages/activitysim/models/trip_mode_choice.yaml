@@ -212,7 +212,7 @@ attributes:
     access_wait: where(shuttle_access, 12, where(out, _orig_tnc_wait, _dest_tnc_wait))
     extra_transfer: shuttle_access_transfer
     access: tf * (where(shuttle_access, max(shuttle_minutes + 6, 1.25 * shuttle_minutes), drive_access) + stop_time)
-    cost: where(shuttle_access, 0, 100 * max(3.31 + drive_access * 25 / 60 * 0.96 + drive_access * 0.33, 9.19)) + fare
+    cost: where(shuttle_access, 0, 100 * max(c.TNC_single_baseFare + drive_access * 25 / 60 * c.TNC_single_costPerMile + drive_access * c.TNC_single_costPerMinute, c.TNC_single_costMinimum)) + fare
   TNC_LOC:
     shuttle_access: _nev_LOC or _microtransit_LOC
     shuttle_minutes: _shuttle_dist_LOC * 60 / where(_nev_LOC, 17, 30)
@@ -226,11 +226,11 @@ attributes:
   TAXI:
     ivt: tf * s2_time
     wait: tf * _taxi_wait
-    cost: 100 * (3 + 3.3 * s2_dist + 0.46 * s2_time) + s2_toll
+    cost: 100 * (c.Taxi_baseFare + c.Taxi_costPerMile * s2_dist + c.Taxi_costPerMinute * s2_time) + s2_toll
   TNC_SINGLE:
     ivt: tf * s2_time
     wait: tf * _orig_tnc_wait
-    cost: 100 * max(3.31 + 0.96 * s2_dist + 0.33 * s2_time, 9.19) + s2_toll
+    cost: 100 * max(c.TNC_single_baseFare + c.TNC_single_costPerMile * s2_dist + c.TNC_single_costPerMinute * s2_time, c.TNC_single_costMinimum) + s2_toll
   TNC_SHARED:                                  # a NEV or microtransit shuttle
     ivt: tf * where(nev_available, max(_nev_time + 6, 1.25 * _nev_time), max(_microtransit_time + 6, 1.25 * _microtransit_time))
     wait: tf * 12

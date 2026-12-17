@@ -11,6 +11,7 @@ models themselves come from the activitysim extension.
 |---|---|
 | `project.yaml` | Packages, seed, where the input data is and which skims to use |
 | `project.yaml` `inputs:` | Which of the land use, household and person CSV files fills which table |
+| `constants.yaml` | The taxi and ride-hail fares the mode choice specs read as `c.name` |
 | `adapters.py` | Writes the skims between large zones and between pairs of small zones, picks the households a run uses, and makes the NAICS code |
 | `packages/activitysim/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns; it adds to the extension's tables (keys and links) |
 | `packages/activitysim/package.yaml` | The models to run, in order |

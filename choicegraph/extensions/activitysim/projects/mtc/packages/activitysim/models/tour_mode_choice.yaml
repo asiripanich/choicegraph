@@ -55,8 +55,8 @@ attributes:
   _destination_distance_to_transit: '0.333'
   walk_transit_available: _origin_distance_to_transit > 0 and _destination_distance_to_transit > 0
   drive_transit_available: _destination_distance_to_transit > 0 and chooser.auto_ownership > 0
-  origin_walk_time: _origin_distance_to_transit * 60 / 3.0
-  destination_walk_time: _destination_distance_to_transit * 60 / 3.0
+  origin_walk_time: _origin_distance_to_transit * 60 / c.walkSpeed
+  destination_walk_time: _destination_distance_to_transit * 60 / c.walkSpeed
   origin_density_measure: (orig.TOTPOP + orig.TOTEMP) / (orig.TOTACRE / 640)
   dest_density_measure: (dest.TOTPOP + dest.TOTEMP) / (dest.TOTACRE / 640)
   origin_density: where(origin_density_measure <= 500, 5, where(origin_density_measure <= 2000, 4, where(origin_density_measure <= 5000, 3, where(origin_density_measure <= 15000, 2, 1))))
@@ -101,42 +101,42 @@ attributes:
   drive_ferry_available: drive_lrf_available and od.DRV_LRF_WLK_FERRYIVT / 100 + do.WLK_LRF_WLK_FERRYIVT / 100 > 0
   destination_in_cbd: (dest.area_type < 2) * 1
   DRIVEALONEFREE:
-    ivt: od.SOV_TIME + do.SOV_TIME + 2 * 2 * terminal_time + 0.6 * ivot * 18.29 * (od.SOV_DIST + do.SOV_DIST) + 0.6 * ivot * daily_parking_cost + 0.6 * ivot * (od.SOV_BTOLL + do.SOV_BTOLL)
+    ivt: od.SOV_TIME + do.SOV_TIME + 2 * 2 * terminal_time + c.ivt_cost_multiplier * ivot * c.costPerMile * (od.SOV_DIST + do.SOV_DIST) + c.ivt_cost_multiplier * ivot * daily_parking_cost + c.ivt_cost_multiplier * ivot * (od.SOV_BTOLL + do.SOV_BTOLL)
   DRIVEALONEPAY:
-    ivt: od.SOVTOLL_TIME + do.SOVTOLL_TIME + 2 * 2 * terminal_time + 0.6 * ivot * 18.29 * (od.SOVTOLL_DIST + do.SOVTOLL_DIST) + 0.6 * ivot * daily_parking_cost + 0.6 * ivot * (od.SOVTOLL_BTOLL + do.SOVTOLL_BTOLL) + 0.6 * ivot * (od.SOVTOLL_VTOLL + do.SOVTOLL_VTOLL)
+    ivt: od.SOVTOLL_TIME + do.SOVTOLL_TIME + 2 * 2 * terminal_time + c.ivt_cost_multiplier * ivot * c.costPerMile * (od.SOVTOLL_DIST + do.SOVTOLL_DIST) + c.ivt_cost_multiplier * ivot * daily_parking_cost + c.ivt_cost_multiplier * ivot * (od.SOVTOLL_BTOLL + do.SOVTOLL_BTOLL) + c.ivt_cost_multiplier * ivot * (od.SOVTOLL_VTOLL + do.SOVTOLL_VTOLL)
   SHARED2FREE:
-    ivt: od.HOV2_TIME + do.HOV2_TIME + 2 * 2 * terminal_time + 0.6 * ivot * 18.29 * (od.HOV2_DIST + do.HOV2_DIST) + 0.6 * ivot * daily_parking_cost / 1.75 + 0.6 * ivot * (od.HOV2_BTOLL + do.HOV2_BTOLL) / 1.75
+    ivt: od.HOV2_TIME + do.HOV2_TIME + 2 * 2 * terminal_time + c.ivt_cost_multiplier * ivot * c.costPerMile * (od.HOV2_DIST + do.HOV2_DIST) + c.ivt_cost_multiplier * ivot * daily_parking_cost / c.costShareSr2 + c.ivt_cost_multiplier * ivot * (od.HOV2_BTOLL + do.HOV2_BTOLL) / c.costShareSr2
   SHARED2PAY:
-    ivt: od.HOV2TOLL_TIME + do.HOV2TOLL_TIME + 2 * 2 * terminal_time + 0.6 * ivot * 18.29 * (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) + 0.6 * ivot * daily_parking_cost / 1.75 + 0.6 * ivot * (od.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL) / 1.75 + 0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) / 1.75
+    ivt: od.HOV2TOLL_TIME + do.HOV2TOLL_TIME + 2 * 2 * terminal_time + c.ivt_cost_multiplier * ivot * c.costPerMile * (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) + c.ivt_cost_multiplier * ivot * daily_parking_cost / c.costShareSr2 + c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL) / c.costShareSr2 + c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) / c.costShareSr2
   SHARED3FREE:
-    ivt: od.HOV3_TIME + do.HOV3_TIME + 2 * 2 * terminal_time + 0.6 * ivot * 18.29 * (od.HOV3_DIST + do.HOV3_DIST) + 0.6 * ivot * daily_parking_cost / 2.5 + 0.6 * ivot * (od.HOV3_BTOLL + do.HOV3_BTOLL) / 2.5
+    ivt: od.HOV3_TIME + do.HOV3_TIME + 2 * 2 * terminal_time + c.ivt_cost_multiplier * ivot * c.costPerMile * (od.HOV3_DIST + do.HOV3_DIST) + c.ivt_cost_multiplier * ivot * daily_parking_cost / c.costShareSr3 + c.ivt_cost_multiplier * ivot * (od.HOV3_BTOLL + do.HOV3_BTOLL) / c.costShareSr3
   SHARED3PAY:
-    ivt: od.HOV3TOLL_TIME + do.HOV3TOLL_TIME + 2 * 2 * terminal_time + 0.6 * ivot * 18.29 * (od.HOV3TOLL_DIST + do.HOV3TOLL_DIST) + 0.6 * ivot * daily_parking_cost / 2.5 + 0.6 * ivot * (od.HOV3TOLL_BTOLL + do.HOV3TOLL_BTOLL) / 2.5 + 0.6 * ivot * (od.HOV3TOLL_VTOLL + do.HOV3TOLL_VTOLL) / 2.5
+    ivt: od.HOV3TOLL_TIME + do.HOV3TOLL_TIME + 2 * 2 * terminal_time + c.ivt_cost_multiplier * ivot * c.costPerMile * (od.HOV3TOLL_DIST + do.HOV3TOLL_DIST) + c.ivt_cost_multiplier * ivot * daily_parking_cost / c.costShareSr3 + c.ivt_cost_multiplier * ivot * (od.HOV3TOLL_BTOLL + do.HOV3TOLL_BTOLL) / c.costShareSr3 + c.ivt_cost_multiplier * ivot * (od.HOV3TOLL_VTOLL + do.HOV3TOLL_VTOLL) / c.costShareSr3
   WALK:
-    ivt: 2 * (min(od.DISTWALK, 1.5) + min(do.DISTWALK, 1.5)) * 60 / 3.0 + 10 * (max(od.DISTWALK - 1.5, 0) + max(do.DISTWALK - 1.5, 0)) * 60 / 3.0 - 0.2 * chooser.density_index + where(chooser.tour_purpose == 'atwork', 7.5, 15.0) * dest_topology
+    ivt: 2 * (min(od.DISTWALK, 1.5) + min(do.DISTWALK, 1.5)) * 60 / c.walkSpeed + 10 * (max(od.DISTWALK - 1.5, 0) + max(do.DISTWALK - 1.5, 0)) * 60 / c.walkSpeed - 0.2 * chooser.density_index + where(chooser.tour_purpose == 'atwork', 7.5, 15.0) * dest_topology
   BIKE:
     ivt: 4 * (min(od.DISTBIKE, 6.0) + min(do.DISTBIKE, 6.0)) * 60 / 12.0 + 20 * (max(od.DISTBIKE - 6.0, 0) + max(do.DISTBIKE - 6.0, 0)) * 60 / 12.0 - 0.2 * chooser.density_index + where(chooser.tour_purpose == 'atwork', 10.0, 20.0) * dest_topology
   for alt in walk_transit:
     ivt: >-
       od[alt].TOTIVT / 100 + do[alt].TOTIVT / 100 + key_ivt_weight * (od[alt].KEYIVT / 100
       + do[alt].KEYIVT / 100) + ferry_ivt_weight * (od[alt].FERRYIVT / 100 + do[alt].FERRYIVT / 100)
-      + 2 * (min(od[alt].IWAIT / 100, 10.0) + min(do[alt].IWAIT / 100, 10.0))
-      + 1 * (max(od[alt].IWAIT / 100 - 10.0, 0) + max(do[alt].IWAIT / 100 - 10.0, 0))
+      + 2 * (min(od[alt].IWAIT / 100, c.waitThresh) + min(do[alt].IWAIT / 100, c.waitThresh))
+      + 1 * (max(od[alt].IWAIT / 100 - c.waitThresh, 0) + max(do[alt].IWAIT / 100 - c.waitThresh, 0))
       + 2 * (od[alt].XWAIT / 100 + do[alt].XWAIT / 100) + board_weight * (max(od[alt].BOARDS - 1, 0)
       + max(do[alt].BOARDS - 1, 0)) + 2 * 2 * origin_walk_time + 2 * 2 * destination_walk_time
-      + 2 * (od[alt].WAUX / 100 + do[alt].WAUX / 100) + 0.6 * ivot * (od[alt].FAR + do[alt].FAR)
+      + 2 * (od[alt].WAUX / 100 + do[alt].WAUX / 100) + c.ivt_cost_multiplier * ivot * (od[alt].FAR + do[alt].FAR)
       - 0.2 * dest_density_index + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology
   for alt in drive_transit:
     ivt: >-
       od[alt].TOTIVT / 100 + do[alt].TOTIVT / 100 + key_ivt_weight * (od[alt].KEYIVT / 100
       + do[alt].KEYIVT / 100) + ferry_ivt_weight * (od[alt].FERRYIVT / 100 + do[alt].FERRYIVT / 100)
-      + 2 * (min(od[alt].IWAIT / 100, 10.0) + min(do[alt].IWAIT / 100, 10.0))
-      + 1 * (max(od[alt].IWAIT / 100 - 10.0, 0) + max(do[alt].IWAIT / 100 - 10.0, 0))
+      + 2 * (min(od[alt].IWAIT / 100, c.waitThresh) + min(do[alt].IWAIT / 100, c.waitThresh))
+      + 1 * (max(od[alt].IWAIT / 100 - c.waitThresh, 0) + max(do[alt].IWAIT / 100 - c.waitThresh, 0))
       + 2 * (od[alt].XWAIT / 100 + do[alt].XWAIT / 100) + board_weight * (max(od[alt].BOARDS - 1, 0)
       + max(do[alt].BOARDS - 1, 0)) + 2 * (od[alt].DTIM / 100 + do[alt].DTIM / 100)
       + 2 * destination_walk_time + 2 * destination_walk_time + 2 * (od[alt].WAUX / 100
-      + do[alt].WAUX / 100) + 0.6 * ivot * (od[alt].FAR + do[alt].FAR + (od[alt].DDIST / 100
-      + do[alt].DDIST / 100) * 18.29) - 0.2 * dest_density_index
+      + do[alt].WAUX / 100) + c.ivt_cost_multiplier * ivot * (od[alt].FAR + do[alt].FAR + (od[alt].DDIST / 100
+      + do[alt].DDIST / 100) * c.costPerMile) - 0.2 * dest_density_index
       + where(chooser.tour_purpose == 'atwork', 2.0, 2.2) * dest_topology + 270 * max(1
       - od.DIST / 15, 0)
   WALK_LOC:
@@ -180,11 +180,11 @@ attributes:
     key_ivt_weight: 0.7 - 1
     board_weight: 20
   TAXI:
-    ivt: od.HOV2TOLL_TIME + do.HOV2TOLL_TIME + 1.5 * totalWaitTaxi + 0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) + 0.6 * ivot * (od.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL) + 0.6 * ivot * (2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 2.3 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.1) * 100
+    ivt: od.HOV2TOLL_TIME + do.HOV2TOLL_TIME + 1.5 * totalWaitTaxi + c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) + c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL) + c.ivt_cost_multiplier * ivot * (2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 2.3 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.1) * 100
   TNC_SINGLE:
-    ivt: od.HOV2TOLL_TIME + do.HOV2TOLL_TIME + 1.5 * totalWaitSingleTNC + 0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) + 0.6 * ivot * (od.HOV2TOLL_BTOLL + od_back.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL + do_out.HOV2TOLL_BTOLL) + 0.6 * ivot * max(2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 1.33 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.24, 7.2) * 100
+    ivt: od.HOV2TOLL_TIME + do.HOV2TOLL_TIME + 1.5 * totalWaitSingleTNC + c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) + c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_BTOLL + od_back.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL + do_out.HOV2TOLL_BTOLL) + c.ivt_cost_multiplier * ivot * max(2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 1.33 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.24, 7.2) * 100
   TNC_SHARED:
-    ivt: (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 1.5 + 1.5 * totalWaitSharedTNC + 0.6 * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) + 0.6 * ivot * (od.HOV2TOLL_BTOLL + od_back.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL + do_out.HOV2TOLL_BTOLL) + 0.6 * ivot * max(2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 0.53 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.1, 3.0) * 100
+    ivt: (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 1.5 + 1.5 * totalWaitSharedTNC + c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_VTOLL + do.HOV2TOLL_VTOLL) + c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_BTOLL + od_back.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL + do_out.HOV2TOLL_BTOLL) + c.ivt_cost_multiplier * ivot * max(2.2 * 2 + (od.HOV2TOLL_DIST + do.HOV2TOLL_DIST) * 0.53 + (od.HOV2TOLL_TIME + do.HOV2TOLL_TIME) * 0.1, 3.0) * 100
 alternatives:
 - DRIVEALONEFREE
 - DRIVEALONEPAY

@@ -1,0 +1,8 @@
+# Fixed numbers the mode choice specs read as c.name (ActivitySim's CONSTANTS, same names).
+costPerMile: 18.29              # cents per mile of driving
+costShareSr2: 1.75              # shared-ride 2 splits parking and tolls by this
+costShareSr3: 2.5               # shared-ride 3 splits parking and tolls by this
+ivt_cost_multiplier: 0.6        # converts a cost to in-vehicle time with the value of time
+walkSpeed: 3.0                  # miles per hour
+waitThresh: 10.0                # minutes of initial wait that count in full
+topology_trn_multiplier: 2.2    # trip mode choice: transit terms of the trip topology
